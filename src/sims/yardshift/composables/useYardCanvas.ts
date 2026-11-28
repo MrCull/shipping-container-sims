@@ -1200,9 +1200,18 @@ export function useYardCanvas(
     paint(performance.now())
   }
 
-  onMounted(render)
+  // The canvas box resized (a held frame must still match it): draw at the new size.
+  let resize: ResizeObserver | null = null
+  onMounted(() => {
+    render()
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.value) {
+      resize = new ResizeObserver(() => render())
+      resize.observe(canvasRef.value)
+    }
+  })
   // A screen opened or closed, a pause began or ended: draw the frame for the new mode (and stop or start the loop).
-  const stopMode = watch(mode, render)
+  // Post flush: the canvas box is laid out for the new view before it is measured.
+  const stopMode = watch(mode, render, { flush: 'post' })
   const stop = watch([view, move], ([, m], [, prev]) => {
     // A crane move ended: the box lands (squash and dust), or the collection truck takes it away.
     if (prev && !m && carried) {
@@ -1217,12 +1226,13 @@ export function useYardCanvas(
     // draws it on its next frame.
     if (pending && wantDelay === 0) return
     if (canvasKey(view.value, move.value) !== lastKey) render()
-  })
+  }, { flush: 'post' })
   const unsubscribe = options.subscribe?.(onYardEvent)
 
   onBeforeUnmount(() => {
     stop()
     stopMode()
+    resize?.disconnect()
     unsubscribe?.()
     if (pending) cancelAnimationFrame(pending)
     pending = 0

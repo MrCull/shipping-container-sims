@@ -79,7 +79,7 @@ onBeforeUnmount(stopReveal)
   <div
     v-if="screen"
     class="screen"
-    :class="{ plain: screen === 'start' }"
+    :class="{ sheet: screen === 'start' || screen === 'intro' || screen === 'result' }"
     :data-testid="`ys-screen-${screen}`"
   >
     <div
@@ -397,8 +397,60 @@ p {
 .next .tip {
   margin-top: 4px;
 }
-.screen.plain {
-  background: var(--color-bg);
+/*
+ * Round 9 B5: intro, start choice and result are a bottom sheet over the hint and control bands, so the yard they
+ * talk about stays in view. A compact card fits `--ys-sheet-room` (set by the game: the bands plus the stack labels)
+ * where it can; the scrim darkens only the bands under it.
+ */
+.screen.sheet {
+  align-items: flex-end;
+  padding: 0 8px max(8px, env(safe-area-inset-bottom));
+  background: linear-gradient(
+    to bottom,
+    transparent calc(100% - var(--ys-sheet-room, 40%)),
+    var(--ys-scrim-strong) calc(100% - var(--ys-sheet-room, 40%))
+  );
+}
+.sheet .card {
+  width: min(440px, 100%);
+  min-height: calc(var(--ys-sheet-room, 0px) - 8px);
+  padding: 8px 14px 8px;
+  border-radius: 16px 16px 12px 12px;
+  border-top: 3px solid var(--ys-gold);
+  line-height: 1.3;
+  font-size: 0.92rem;
+}
+.sheet h2 {
+  margin-bottom: 4px;
+  font-size: 1.2rem;
+}
+.sheet p {
+  margin: 2px 0;
+}
+/* Short facts share a line in the sheet (the tip keeps its own). */
+.sheet .card > p:not(.tip) {
+  display: inline-block;
+  margin: 1px 6px;
+}
+.sheet .tip {
+  margin-top: 4px;
+}
+.sheet .big-stars {
+  font-size: 1.6rem;
+  line-height: 1.1;
+}
+.sheet .next {
+  margin-top: 6px;
+  padding-top: 6px;
+}
+.sheet .buttons {
+  margin-top: 6px;
+}
+.sheet button {
+  padding: 8px 16px;
+}
+.sheet h2 {
+  margin-bottom: 2px;
 }
 @media (prefers-reduced-motion: reduce) {
   .star.popped,

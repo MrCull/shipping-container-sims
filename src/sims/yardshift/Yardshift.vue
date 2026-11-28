@@ -43,6 +43,11 @@ const roomy = computed(() => ({
   '--ys-hint-font': `${Math.min(1, 0.85 + (screen.value.hint.h - 42) / 200).toFixed(3)}rem`,
   '--ys-button-h': `${Math.max(48, Math.min(52, screen.value.controls.h - 8))}px`,
 }))
+/**
+ * Room for a bottom sheet (round 9 B5: intro, start choice and result over the hint and control bands): from the
+ * stack labels under the yard's ground line to the bottom of the game box, so the stacks stay in view.
+ */
+const sheetRoom = computed(() => Math.max(0, box.value.height - (screen.value.surface.y + screen.value.surface.h - LABEL_PX)))
 const ready = computed(() => readyLabel(store.readyMs))
 const surface = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
@@ -166,7 +171,7 @@ onBeforeUnmount(() => {
   <div
     ref="root"
     class="yardshift"
-    :style="{ height: `${box.height}px` }"
+    :style="{ height: `${box.height}px`, '--ys-sheet-room': `${sheetRoom}px` }"
   >
     <div
       ref="probe"
