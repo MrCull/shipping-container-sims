@@ -76,7 +76,7 @@ const ROWS: V20Row[] = [
     tip: 'Tap #1 to load it. Move #4 aside to uncover #2.' },
   { name: 'Think ahead', stacks: [[2, 5], [1, 6], [3, 4], []], count: 6, capacity: 3, maxRehandles: 7, shiftSeconds: 40,
     truckSeconds: truck(12), bonusEvery: 3, bonusWindowSeconds: 2.0, overtimeMultiplier: 3,
-    tip: 'Bonus ★ boxes: collect fast for +250 and +5s.' },
+    tip: 'Bonus ★: collect fast, +250 and +5s.' },
   { name: 'Rush hour', stacks: [[1, 5, 8], [3, 6], [2, 7, 9], [4], []], count: 9, capacity: 3, maxRehandles: 9, shiftSeconds: 48,
     truckSeconds: truck(11), bonusEvery: 3, bonusWindowSeconds: 2.0, overtimeMultiplier: 3,
     tip: 'Uncover the next box while the truck is away.' },

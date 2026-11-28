@@ -588,7 +588,7 @@ coordinates so smoke tests tap real points.
   starts level 2 with no intro and the ready cue ends untapped, the reload shows the start choice, "Continue at
   level 2" opens level 2's intro and the picker shows level 1's stars and level 2 unlocked). Each spec under 10 s. Spec 1 taps "Start shift" first and waits for the ready cue to end.
   Timings (review of #374, `--repeat-each=2`, dev project): tutorial 4.6 to 4.7 s, receipt 1.4 to 2.0 s, progress
-  2.8 to 3.0 s (before the scene rework: 8.1, 4.2 to 5.5 and 2.3 to 2.9 s). A software-GL frame was about 140 ms there and a touch tap costs about 5 frames, so spec 1 reads the tap
+  2.8 to 3.0 s (before the scene rework: 8.1, 4.2 to 5.5 and 2.3 to 2.9 s). Owner round 9 (1.2 s ready cue and 1.2 s result delay): tutorial 6.0 to 6.1 s, receipt 0.9 s, progress 4.8 s. A software-GL frame was about 140 ms there and a touch tap costs about 5 frames, so spec 1 reads the tap
   points once and waits for each crane move with a `raf`-polled `waitForFunction`, not `expect` retries.
 - Music has no smoke spec (spec #374 allows three): `composables/useYardMusic.test.ts` (happy-dom, a fake `Audio`)
   covers the loop, the music channel, the sliders and mute, pause and unmount.
