@@ -21,6 +21,7 @@ import {
   numberSize,
   slotsFor,
   truckIn,
+  truckRoom,
   type Box,
   type Truck,
   type YardGeometry,
@@ -768,11 +769,12 @@ function truck(g: CanvasRenderingContext2D, t: Truck, cabColour: string, stripe:
   for (const wh of t.wheels) wheel(g, wh.x, wh.y, wheelR)
 }
 
-/** Draw a truck facing `t.facing`: mirrored about the bay centre for a left-facing one. */
+/** Draw a truck facing `t.facing`: mirrored about the centre of its room in the bay (`truckRoom`) for a left-facing one. */
 function truckFacing(g: CanvasRenderingContext2D, bayRect: Rect, geo: YardGeometry, facing: 'left' | 'right', cab: string, stripe: string): void {
   g.save()
   if (facing === 'left') {
-    const cx = bayRect.x + bayRect.w / 2
+    const room = truckRoom(bayRect)
+    const cx = room.x + room.w / 2
     g.translate(cx, 0)
     g.scale(-1, 1)
     g.translate(-cx, 0)

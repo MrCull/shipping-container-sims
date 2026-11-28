@@ -18,6 +18,8 @@ import {
   numberSize,
   slotsFor,
   truckIn,
+  truckRoom,
+  WIDE_BAY_RATIO,
   yardGeometry,
 } from './yardGeometry'
 
@@ -178,9 +180,15 @@ describe('Yardshift 2D yard geometry', () => {
         ] as const) {
           const t = truckIn(bay, g, facing)
           for (const r of [t.trailer, t.cab, boxBounds(t.cargo)]) expect(contains(bay, r)).toBe(true)
-          // The truck fills most of the bay width and sits in the middle of the room between title and status.
-          expect(t.cab.w + t.trailer.w).toBeGreaterThan(bay.w * (bay.w > 300 ? 0.45 : 0.8))
-          const room = { top: bay.y + BAY_TITLE_PX, bottom: bay.y + bay.h - BAY_STATUS_PX }
+          // The truck fills most of its room and sits in the middle of it: between title and status on a phone bay,
+          // the full height right of the label column on a wide bay (round 9 B6).
+          const r = truckRoom(bay)
+          const wide = bay.w >= WIDE_BAY_RATIO * bay.h
+          if (wide) expect(r.x).toBeGreaterThan(bay.x + 100)
+          else expect(r).toEqual({ x: bay.x, y: bay.y + BAY_TITLE_PX, w: bay.w, h: bay.h - BAY_TITLE_PX - BAY_STATUS_PX })
+          for (const part of [t.trailer, t.cab]) expect(contains(r, part)).toBe(true)
+          expect(t.cab.w + t.trailer.w).toBeGreaterThan(r.w * (r.w > 300 ? 0.45 : 0.8))
+          const room = { top: r.y, bottom: r.y + r.h }
           const truckTop = Math.min(t.cab.y, t.cargo.y - t.cargo.dy)
           expect(Math.abs(truckTop - room.top - (room.bottom - t.groundY))).toBeLessThanOrEqual(2)
           expect(overlaps(t.trailer, t.cab)).toBe(false)
@@ -207,6 +215,19 @@ describe('Yardshift 2D yard geometry', () => {
       })
     })
   }
+
+  it('a wide desktop bay scales its truck up: labels get a column, the truck the full height (round 9 B6)', () => {
+    const layout = layoutFor(5, { width: 880, height: 480 }, 3)
+    const g = yardGeometry(layout, 3)
+    const wide = { x: 16, y: 40, w: 420, h: 100 }
+    const narrow = { ...wide, w: 290 }
+    const big = truckIn(wide, g, 'right')
+    const small = truckIn(narrow, g, 'right')
+    expect(big.cargo.h).toBeGreaterThan(small.cargo.h * 1.4)
+    expect(big.cab.h).toBeGreaterThan(small.cab.h * 1.3)
+    // The collection truck stays right of the label column too.
+    expect(truckIn(wide, g, 'left').cab.x).toBeGreaterThanOrEqual(truckRoom(wide).x)
+  })
 
   it('the bonus countdown ring goes round the whole box and its arc shrinks with the window (round 9 B4)', () => {
     const b = { x: 100, y: 200, w: 52, h: 38, dx: 9, dy: 6 }
