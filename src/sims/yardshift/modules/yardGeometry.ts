@@ -145,6 +145,18 @@ export function numberSize(b: Box): number {
   return Math.round(b.h * NUMBER_SHARE)
 }
 
+/**
+ * The heavy cargo plate on a box's front (review round 9 B3: the old 10 px "H" was hard to see): at least 18 px tall
+ * (up to 60 % of a small box), at the door end right of the big number, standing on the bottom rail.
+ */
+export function heavyPlate(b: Box): Rect {
+  const h = Math.min(b.h * 0.6, Math.max(18, b.h * 0.42))
+  const numberRight = b.x + b.w * 0.42 + numberSize(b) * 0.6
+  const right = b.x + b.w - 2
+  const w = Math.max(10, Math.min(h * 0.9, right - numberRight - 1))
+  return { x: right - w, y: b.y + b.h - h - Math.max(1.5, b.h * 0.06), w, h }
+}
+
 /** Most the NEXT chevron bounces up or down from its rest (px); the renderer's bounce stays inside it. */
 export const CHEVRON_BOUNCE = 3
 

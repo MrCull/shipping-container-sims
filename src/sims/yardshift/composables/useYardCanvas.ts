@@ -16,6 +16,7 @@ import {
   boxAt,
   chevronAt,
   freeSlots,
+  heavyPlate,
   numberSize,
   slotsFor,
   truckIn,
@@ -157,19 +158,31 @@ function medallion(g: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
   g.fill()
 }
 
-function heavyTile(g: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+/** The heavy cargo plate (round 9 B3): a dark steel plate with a white rim and a bold white "H", at least 18 px tall. */
+function heavyPlateAt(g: CanvasRenderingContext2D, r: Rect): void {
   g.fillStyle = C['heavy-tile']
   g.beginPath()
-  g.roundRect(x, y, s, s, s * 0.2)
+  g.roundRect(r.x, r.y, r.w, r.h, Math.min(4, r.w * 0.2))
   g.fill()
-  g.lineWidth = 1.2
+  g.lineWidth = 1.5
   g.strokeStyle = C.rim
   g.stroke()
   g.fillStyle = C.rim
-  g.font = `900 ${Math.round(s * 0.74)}px system-ui, sans-serif`
+  g.font = `900 ${Math.round(Math.min(r.h * 0.72, r.w * 1.05))}px system-ui, sans-serif`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText('H', x + s / 2, y + s / 2 + 1)
+  g.fillText('H', r.x + r.w / 2, r.y + r.h / 2 + 1)
+}
+
+/** Heavy cargo looks heavier (round 9 B3): a dark steel band along the bottom with rivets, and a thicker top rail. */
+function heavyBand(g: CanvasRenderingContext2D, b: Box, colour: string): void {
+  const band = Math.max(3, b.h * 0.16)
+  g.fillStyle = shade(colour, -0.55)
+  g.fillRect(b.x, b.y + b.h - band, b.w, band)
+  g.fillRect(b.x, b.y, b.w, Math.max(2, b.h * 0.09))
+  g.fillStyle = 'rgb(255 255 255 / 35%)'
+  const step = Math.max(6, b.w / 9)
+  for (let x = b.x + step / 2; x < b.x + b.w - 2; x += step) g.fillRect(Math.round(x), b.y + b.h - band / 2 - 0.75, 1.5, 1.5)
 }
 
 /**
@@ -269,6 +282,7 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
   }
   // The body is always the box's own colour (owner): a bonus is shown by effects only, never by tinting it.
   containerSide(g, b, p.colour, p.next)
+  if (p.heavy) heavyBand(g, b, p.colour)
   if (p.goldRim && p.glint && !p.still) {
     // Shine sweep: a slanted light band crossing the box every 1.6 s.
     const s = shineAt(now, p.seed)
@@ -319,10 +333,7 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
   g.strokeText(p.label, nx, ny)
   g.fillStyle = C['number-ink']
   g.fillText(p.label, nx, ny)
-  if (p.heavy) {
-    const s = Math.max(9, Math.min(h * 0.5, w * 0.18))
-    heavyTile(g, x + w * 0.84 - s - 2, y + h - s - 3, s)
-  }
+  if (p.heavy) heavyPlateAt(g, heavyPlate(b))
   if (p.goldRim) {
     // Sparkles at the box ends (fast: the bonus window is open).
     if (p.glint && !p.still) {

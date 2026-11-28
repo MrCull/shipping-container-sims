@@ -13,6 +13,7 @@ import {
   CHEVRON_BOUNCE,
   chevronAt,
   freeSlots,
+  heavyPlate,
   numberSize,
   slotsFor,
   truckIn,
@@ -91,6 +92,23 @@ describe('Yardshift 2D yard geometry', () => {
             expect(cargo.x).toBeGreaterThan(g.gantry.left + g.gantry.legW)
             expect(cargo.x + cargo.w + cargo.dx).toBeLessThan(g.gantry.right - g.gantry.legW)
           }
+        }
+      })
+
+      it('the heavy plate is a clear badge: at least 18 px tall, inside the front face, clear of the big number', () => {
+        for (const n of [11, 13]) {
+          const level = LEVELS[n - 1]!
+          const layout = layoutFor(level.stacks.length, vp, level.capacity)
+          const g = yardGeometry(layout, level.capacity)
+          const b = boxAt(g, layout, 0, 0)
+          const plate = heavyPlate(b)
+          expect(plate.h).toBeGreaterThanOrEqual(Math.min(18, b.h * 0.6))
+          expect(plate.h).toBeGreaterThanOrEqual(b.h >= 30 ? 18 : 0)
+          expect(contains({ x: b.x, y: b.y, w: b.w, h: b.h }, plate)).toBe(true)
+          // The number's box (two digits) never sits under the plate.
+          const size = numberSize(b)
+          const num = { x: b.x + b.w * 0.42 - size * 0.6, y: b.y + b.h / 2 - size * 0.42, w: size * 1.2, h: size * 0.84 }
+          expect(overlaps(num, plate)).toBe(false)
         }
       })
 
