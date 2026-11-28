@@ -58,7 +58,8 @@ const move = computed(() => store.move)
 /** Redraw mode (round 9 B2): held under any screen or a player or hidden-tab pause, settling once the shift is over. */
 const canvasMode = () =>
   redrawMode({
-    overlay: store.overlay !== null,
+    // Any screen over the yard holds it, the result and fail screens too; during the result delay it settles.
+    overlay: store.screen !== null,
     paused: store.state.pauses.some((p) => p === 'player' || p === 'hidden' || p === 'intro'),
     playing: store.state.status === 'playing',
   })
