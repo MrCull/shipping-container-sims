@@ -3,8 +3,9 @@
  * reasons and the crane-busy guard. Tests go through `createShift` and `dispatch`/`tick` only.
  */
 import { describe, expect, it } from 'vitest'
-import { createShift, MAX_STEP_MS, SHIFT_LOW_SECONDS, TRUCK_LOW_SHARE } from './engine'
-import { TUTORIAL, truckSecondsFrom } from './levels'
+import { BAY_RETURN_MS, createShift, MAX_STEP_MS, SHIFT_LOW_SECONDS, TRUCK_LOW_SHARE } from './engine'
+import { levelByNumber, LEVELS, TUTORIAL, truckSecondsFrom } from './levels'
+import { FX_MS } from './yardEffects'
 import type { LevelDef, PauseReason, Shift, ShiftEvent } from '../types/engine'
 
 /** Four exposed-in-order collections and room to rehandle; first truck 12 s, shift 40 s, overtime 3x. */
@@ -48,12 +49,12 @@ describe('Yardshift clocks', () => {
     expect(shift.state.truckMs).toBe(15_000)
   })
 
-  it('other levels use first x 1, 0.5 and 0.28', () => {
+  it('other levels use first x 1, 0.6 and 0.45 (owner round 9)', () => {
     const shift = createShift(timed)
     shift.dispatch({ type: 'collect' })
-    expect(shift.state.truckAllowanceMs).toBe(6_000)
+    expect(shift.state.truckAllowanceMs).toBe(7_200)
     shift.dispatch({ type: 'collect' })
-    expect(shift.state.truckAllowanceMs).toBe(3_360)
+    expect(shift.state.truckAllowanceMs).toBe(5_400)
   })
 
   it('both clocks run 1x through tick', () => {
@@ -78,7 +79,7 @@ describe('Yardshift clocks', () => {
     shift.dispatch({ type: 'resume', reason: 'player' })
     expect(shift.state.truckMs).toBe(9_000)
     shift.dispatch({ type: 'collect' })
-    expect(shift.state.truckMs).toBe(6_000)
+    expect(shift.state.truckMs).toBe(7_200)
   })
 
   it('at 0 the shift drains at the overtime multiplier, and a collection recovers', () => {
@@ -90,7 +91,7 @@ describe('Yardshift clocks', () => {
     run(shift, 1_000)
     expect(shift.state.shiftMs).toBe(25_000)
     shift.dispatch({ type: 'collect' })
-    expect(shift.state).toMatchObject({ overtime: false, truckMs: 6_000 })
+    expect(shift.state).toMatchObject({ overtime: false, truckMs: 7_200 })
     expect(seen.filter((e) => e.type === 'overtime-end')).toHaveLength(1)
     run(shift, 1_000)
     expect(shift.state.shiftMs).toBe(24_000)
@@ -206,3 +207,81 @@ describe('Yardshift clocks', () => {
   })
 })
 
+
+/** Owner round 9 review (playtest2): the collection truck's return, the bonus window and the allowance curve. */
+describe('Yardshift clocks, round 9', () => {
+  it('the next-truck clock waits while the collection truck drives off and back (A2)', () => {
+    expect(BAY_RETURN_MS).toBe(FX_MS.collect)
+    const shift = createShift(timed)
+    shift.dispatch({ type: 'collect' })
+    expect(shift.state).toMatchObject({ bayMs: BAY_RETURN_MS, truckMs: 7_200 })
+    run(shift, BAY_RETURN_MS)
+    expect(shift.state).toMatchObject({ bayMs: 0, truckMs: 7_200, shiftMs: 40_000 + 350 - BAY_RETURN_MS })
+    run(shift, 1_000)
+    expect(shift.state.truckMs).toBe(6_200)
+  })
+
+  it('the bay clock keeps running while the crane animates (the truck drives on), not while paused', () => {
+    const shift = createShift(timed)
+    shift.dispatch({ type: 'collect' })
+    shift.dispatch({ type: 'pause', reason: 'animation' })
+    run(shift, 600)
+    expect(shift.state).toMatchObject({ bayMs: BAY_RETURN_MS - 600, shiftMs: 40_350 })
+    shift.dispatch({ type: 'resume', reason: 'animation' })
+    shift.dispatch({ type: 'pause', reason: 'player' })
+    run(shift, 600)
+    expect(shift.state.bayMs).toBe(BAY_RETURN_MS - 600)
+  })
+
+  it('the last collection sends the truck off with no return', () => {
+    const shift = createShift(timed)
+    for (let i = 0; i < 4; i++) shift.dispatch({ type: 'collect' })
+    expect(shift.state).toMatchObject({ status: 'complete', bayMs: 0 })
+  })
+
+  it('the bonus window opens when the truck stops, and counts from there (A1)', () => {
+    const level: LevelDef = { ...timed, bonusIds: [2], bonusWindowSeconds: 2 }
+    const shift = createShift(level)
+    const seen = collecting(shift)
+    shift.dispatch({ type: 'collect' })
+    expect(shift.state.bonusMs).toBe(2_000)
+    expect(seen.some((e) => e.type === 'bonus-window')).toBe(false)
+    run(shift, BAY_RETURN_MS)
+    expect(seen.filter((e) => e.type === 'bonus-window')).toEqual([{ type: 'bonus-window', id: 2, ms: 2_000 }])
+    expect(shift.state.bonusMs).toBe(2_000)
+    run(shift, 1_900)
+    expect(shift.state.bonusMs).toBe(100)
+    shift.dispatch({ type: 'collect' })
+    expect(seen.some((e) => e.type === 'bonus-awarded')).toBe(true)
+  })
+
+  it('a bonus collected before the truck is back still counts', () => {
+    const shift = createShift({ ...timed, bonusIds: [2], bonusWindowSeconds: 2 })
+    shift.dispatch({ type: 'collect' })
+    run(shift, 500)
+    shift.dispatch({ type: 'collect' })
+    expect(shift.state.golds).toBe(1)
+  })
+
+  it('every bonus window is at least 2 s, the tutorial 2.5 s (A1)', () => {
+    expect(TUTORIAL.bonusWindowSeconds).toBe(2.5)
+    for (const l of LEVELS.slice(1)) expect(l.bonusWindowSeconds).toBeGreaterThanOrEqual(2)
+  })
+
+  it('allowances step x1, x0.6, then x0.45 (A3)', () => {
+    expect(truckSecondsFrom(10)).toEqual([10, 6, 4.5])
+    expect(levelByNumber(13)!.truckSeconds).toEqual([8, 4.8, 3.6])
+    expect(TUTORIAL.truckSeconds).toEqual([30, 20, 15])
+  })
+
+  it('receipts reset the clock but never step the allowance down (A3)', () => {
+    const level: LevelDef = { ...timed, count: 5, arrivals: [{ after: 0, id: 5, moves: 3 }] }
+    const shift = createShift(level)
+    shift.dispatch({ type: 'receive', to: 4 })
+    expect(shift.state).toMatchObject({ truckAllowanceMs: 12_000, truckMs: 12_000 })
+    shift.dispatch({ type: 'collect' })
+    expect(shift.state.truckAllowanceMs).toBe(7_200)
+    shift.dispatch({ type: 'collect' })
+    expect(shift.state.truckAllowanceMs).toBe(5_400)
+  })
+})

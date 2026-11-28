@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createShift } from './engine'
+import { BAY_RETURN_MS, createShift } from './engine'
 import { TUTORIAL } from './levels'
 import type { LevelDef, ShiftAction } from '../types/engine'
 
@@ -109,8 +109,9 @@ describe('Yardshift engine', () => {
     expect(shift.state.stacks.every((s) => s.length === 0)).toBe(true)
     expect(seen.filter((t) => t === 'completed')).toHaveLength(1)
     expect(shift.dispatch({ type: 'collect' }).ok).toBe(false)
-    // Four collections, one rehandle and its time credit, the #4 bonus window and award, completed.
-    expect(shift.events).toHaveLength(9)
+    // Four collections, one rehandle and its time credit, the #4 award, completed. The #4 bonus window event waits
+    // for the collection truck to stop in its bay (owner round 9), and no tick ran here.
+    expect(shift.events).toHaveLength(8)
   })
 
   it('tick is a no-op once the shift is over', () => {
@@ -244,7 +245,7 @@ describe('Yardshift engine', () => {
       expect(shift.dispatch({ type: 'collect' }).ok).toBe(true)
       expect(shift.state.deadline).toBe(0)
       expect(shift.dispatch({ type: 'rehandle', from: 2, to: 0 }).ok).toBe(false)
-      shift.tick(100)
+      for (let t = 0; t <= BAY_RETURN_MS; t += 100) shift.tick(100)
       const before = shift.state
       expect(before.truckMs).toBeLessThan(before.truckAllowanceMs)
       const r = shift.dispatch({ type: 'receive', to: 0 })

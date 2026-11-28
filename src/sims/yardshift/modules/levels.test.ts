@@ -44,18 +44,19 @@ describe('Yardshift levels', () => {
 
   it('keeps the V20 code rules as explicit data', () => {
     expect(LEVELS[0]!.truckSeconds).toEqual([30, 20, 15])
-    expect(LEVELS[1]!.truckSeconds).toEqual([12, 6, 12 * 0.28])
+    expect(LEVELS[1]!.truckSeconds).toEqual([12, 12 * 0.6, 12 * 0.45])
     expect(LEVELS.map((l) => l.overtimeMultiplier)).toEqual([2, ...Array(12).fill(3)])
-    expect(LEVELS.map((l) => l.bonusWindowSeconds).slice(1)).toEqual([1.6, 1.3, 1.3, ...Array(9).fill(1.1)])
+    // Owner round 9: every window at least 2.0 s (V20 had 1.6, 1.3 and 1.1 s).
+    expect(LEVELS.map((l) => l.bonusWindowSeconds).slice(1)).toEqual(Array(12).fill(2))
     expect(LEVELS[9]!.bonusIds).toEqual([3, 6, 9, 12, 15])
     expect(LEVELS.filter((l) => l.heavyHints).map((l) => l.number)).toEqual([11, 12])
     expect(LEVELS.filter((l) => l.tutorialCoaching).map((l) => l.number)).toEqual([1])
   })
 
-  it('the tutorial has one bonus, its last container #4, with a generous 2.0 s window (owner round 4)', () => {
+  it('the tutorial has one bonus, its last container #4, with a generous 2.5 s window (owner rounds 4 and 9)', () => {
     // Owner decision, deviating from V20 (the tutorial had no bonus): one bonus, last in the sequence.
     expect(LEVELS[0]!.bonusIds).toEqual([4])
-    expect(LEVELS[0]!.bonusWindowSeconds).toBe(2)
+    expect(LEVELS[0]!.bonusWindowSeconds).toBe(2.5)
   })
 
   it('chooses no level value from the level number (each row states it)', () => {

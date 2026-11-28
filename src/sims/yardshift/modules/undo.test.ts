@@ -3,7 +3,7 @@
  * and receipt deadline without refunding spent time or letting a bonus be farmed. Through `createShift` only.
  */
 import { describe, expect, it } from 'vitest'
-import { createShift, MAX_STEP_MS, UNDO_POINTS, UNDO_SHIFT_MS } from './engine'
+import { BAY_RETURN_MS, createShift, MAX_STEP_MS, UNDO_POINTS, UNDO_SHIFT_MS } from './engine'
 import { TUTORIAL, truckSecondsFrom } from './levels'
 import type { LevelDef, Shift } from '../types/engine'
 
@@ -66,8 +66,8 @@ describe('undo', () => {
   it('restores bonus eligibility only as the smaller window (no farming)', () => {
     const bonus: LevelDef = { ...open, bonusIds: [2], bonusWindowSeconds: 1.5 }
     const shift = createShift(bonus)
-    shift.dispatch({ type: 'collect' }) // #2's window opens
-    run(shift, 1000)
+    shift.dispatch({ type: 'collect' }) // #2's window opens once the truck is back
+    run(shift, BAY_RETURN_MS + 1000)
     const left = shift.state.bonusMs
     expect(left).toBe(500)
     shift.dispatch({ type: 'collect' }) // gold for #2
@@ -83,7 +83,7 @@ describe('undo', () => {
     const shift = createShift(bonus)
     shift.dispatch({ type: 'collect' })
     shift.dispatch({ type: 'rehandle', from: 2, to: 4 })
-    run(shift, 400)
+    run(shift, BAY_RETURN_MS + 400)
     const left = shift.state.bonusMs
     shift.dispatch({ type: 'undo' })
     expect(shift.state.bonusMs).toBe(left)

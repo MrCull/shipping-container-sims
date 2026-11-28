@@ -2,7 +2,7 @@
  * Yardshift presentation of colours, queue, bonus badges, score and combo (#385). Through `present` only.
  */
 import { describe, expect, it } from 'vitest'
-import { createShift, MAX_STEP_MS } from './engine'
+import { BAY_RETURN_MS, createShift, MAX_STEP_MS } from './engine'
 import { fixtureFor } from './fixtures'
 import { LEVELS, levelByNumber, TUTORIAL } from './levels'
 import { GREY, present, SEQUENCE_COLOURS } from './presentation'
@@ -152,7 +152,7 @@ describe('Yardshift bonus badges', () => {
     expect(byId(shift).get(3)!.bonus).toBe(true)
     expect(view(shift).queue[0]!.bonus).toBe(true)
     expect(view(shift).bonus).toMatchObject({ id: 3, text: '1.3s' })
-    run(shift, 1300)
+    run(shift, BAY_RETURN_MS + 1300)
     expect(byId(shift).get(3)!.bonus).toBe(false)
     expect(view(shift).queue[0]!.bonus).toBe(false)
     expect(view(shift).bonus).toBeNull()
@@ -203,7 +203,7 @@ describe('Yardshift score HUD', () => {
     expect(v.queue.filter((q) => q.active)).toHaveLength(1)
     const still = present(shift.state, { selection: null, reducedMotion: true }, PHONE)
     expect(still.containers.find((c) => c.id === 3)).toMatchObject({ bonusActive: true, goldRim: true, glint: false })
-    run(shift, 1300)
+    run(shift, BAY_RETURN_MS + 1300)
     const after = present(shift.state, NONE, PHONE)
     expect(after.containers.find((c) => c.id === 3)).toMatchObject({ bonus: false, bonusActive: false, goldRim: false, glint: false, colour: SEQUENCE_COLOURS[2] })
     expect(after.queue[0]!.active).toBe(false)

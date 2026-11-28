@@ -3,7 +3,7 @@
  * `tick` only.
  */
 import { describe, expect, it } from 'vitest'
-import { createShift, MAX_STEP_MS } from './engine'
+import { BAY_RETURN_MS, createShift, MAX_STEP_MS } from './engine'
 import { levelByNumber, TUTORIAL, truckSecondsFrom } from './levels'
 import { starsFor } from './stars'
 import type { LevelDef, Shift, ShiftEvent } from '../types/engine'
@@ -117,7 +117,7 @@ describe('Yardshift time rewards', () => {
   it('a collection in overtime gets no quick-service time, only combo time', () => {
     const shift = createShift(open)
     shift.dispatch({ type: 'collect' })
-    run(shift, 6_000)
+    run(shift, BAY_RETURN_MS + 6_000)
     expect(shift.state.overtime).toBe(true)
     const before = shift.state.shiftMs
     shift.dispatch({ type: 'collect' })
@@ -145,7 +145,9 @@ describe('Yardshift bonus window', () => {
     expect(shift.state.bonusMs).toBe(0)
     shift.dispatch({ type: 'collect' })
     expect(shift.state.bonusMs).toBe(1100)
+    run(shift, BAY_RETURN_MS)
     expect(seen).toContainEqual({ type: 'bonus-window', id: 3, ms: 1100 })
+    expect(shift.state.bonusMs).toBe(1100)
   })
 
   it('collecting within the window awards +250 points, +5 s shift and a gold', () => {
@@ -167,7 +169,7 @@ describe('Yardshift bonus window', () => {
     shift.dispatch({ type: 'collect' })
     shift.dispatch({ type: 'collect' })
     const seen = collecting(shift)
-    run(shift, 1100)
+    run(shift, BAY_RETURN_MS + 1100)
     expect(shift.state.bonusMs).toBe(0)
     run(shift, 500)
     expect(seen.filter((e) => e.type === 'bonus-missed')).toEqual([{ type: 'bonus-missed', id: 3 }])
@@ -196,6 +198,7 @@ describe('Yardshift bonus window', () => {
     shift.dispatch({ type: 'collect' })
     shift.dispatch({ type: 'collect' })
     expect(shift.state).toMatchObject({ deadline: 0, bonusMs: 1100 })
+    run(shift, BAY_RETURN_MS)
     const shiftBefore = shift.state.shiftMs
     run(shift, 700)
     expect(shift.state.bonusMs).toBe(1100)
@@ -211,7 +214,7 @@ describe('Yardshift bonus window', () => {
     const shift = createShift(level)
     shift.dispatch({ type: 'collect' })
     shift.dispatch({ type: 'collect' })
-    run(shift, 400)
+    run(shift, BAY_RETURN_MS + 400)
     expect(shift.state.bonusMs).toBe(700)
   })
 
@@ -222,13 +225,13 @@ describe('Yardshift bonus window', () => {
     expect(seen.some((e) => e.type.startsWith('bonus'))).toBe(false)
   })
 
-  it('level data drives ids and windows: level 2 opens 1.6 s on #3', () => {
+  it('level data drives ids and windows: level 2 opens 2.0 s on #3 (owner round 9)', () => {
     const level = levelByNumber(2)!
     expect(level.bonusIds).toEqual([3, 6])
     const shift = createShift({ ...level, stacks: [[1], [2], [3], [4], [5], [6], []], capacity: 3 })
     shift.dispatch({ type: 'collect' })
     shift.dispatch({ type: 'collect' })
-    expect(shift.state.bonusMs).toBe(1600)
+    expect(shift.state.bonusMs).toBe(2000)
   })
 
   it('bonus does not affect stars', () => {
@@ -237,7 +240,7 @@ describe('Yardshift bonus window', () => {
     const missed = createShift(bonus)
     missed.dispatch({ type: 'collect' })
     missed.dispatch({ type: 'collect' })
-    run(missed, 2000)
+    run(missed, BAY_RETURN_MS + 2000)
     for (let i = 0; i < 2; i++) missed.dispatch({ type: 'collect' })
     expect(won.state.golds).toBe(1)
     expect(missed.state.golds).toBe(0)

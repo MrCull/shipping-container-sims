@@ -179,13 +179,21 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
 
 ## Clocks and the crane (#383)
 
-- State holds `shiftMs`, `truckMs`, `truckAllowanceMs`, `operations` (collections plus receipts), `overtime`,
+- State holds `shiftMs`, `truckMs`, `truckAllowanceMs`, `operations` (collections plus receipts), `bayMs`, `overtime`,
   `pauses` and `failure`. `tick(dtMs)` caps each step at `MAX_STEP_MS` (100 ms) and does nothing while any pause
   reason is held or the shift is over. Allowances come from `level.truckSeconds` (tutorial 30/20/15, others
-  `truckSecondsFrom(first)`: x1, 0.5, 0.28); a collect or receive resets the next-truck clock to the next allowance,
+  `truckSecondsFrom(first)`: x1, 0.6, 0.45, owner round 9, was V20's x1, 0.5, 0.28, which left level 13 about 0.9 s
+  and late levels red nearly all the time) and step on collections only (`truckAllowanceMs(level, collected)`;
+  receipts reset the clock to the current allowance but never step it down, owner round 9); a collect or receive
+  resets the next-truck clock,
   a rehandle adds `REHANDLE_CREDIT_MS` (+1 s, `time-credit` event) and never touches the shift. With the truck clock
   at 0 the part of a step past it drains the shift at `level.overtimeMultiplier` (`overtime-start`/`-end` events).
   Shift 0 sets status `failed` with `failure.reason` `timeout` (`failed` event). Clocks never go negative.
+- Bay return (owner round 9): a collect sends the collection truck off and back empty, `BAY_RETURN_MS` 1400 (equal
+  to `FX_MS.collect`, the truck animation; tested). `state.bayMs` counts it down; while it is above 0 the next-truck
+  clock and the bonus window wait (the shift clock runs). It counts down on its own while only the `animation`
+  pause is held (the truck keeps driving during a crane move), and not under any other pause. The last collection
+  sends the truck off with no return (`bayMs` 0). Tests: `clocks.test.ts`, "Yardshift clocks, round 9".
 - Pause reasons (`pause`/`resume` actions, each held on its own): `intro`, `player`, `animation`, `hidden`, `ready`
   (the ready cue, owner round 8). While
   `animation` is held every move is rejected as `crane-busy`, and `input` drops taps (no queued double move).
@@ -223,9 +231,11 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   (100 + 50 x (min(combo, 5) - 1)); rehandle `rehandlePoints(from, to)` (-25 - 5 x stack distance); rehandles and
   receipts reset the combo. Shift time: +0.35 s (`QUICK_SERVICE_MS`) for a collect or receive started outside
   overtime, plus `comboShiftMs(combo)` (min(2 s, combo x 0.4 s) from the second collection in a chain). No shift cap.
-- Bonus window: `state.bonusMs` is the window left for the next required container (0 = not eligible). It opens
-  (`bonus-window` event) when a collect makes a `level.bonusIds` container next, with `level.bonusWindowSeconds`;
-  `tick` counts it down except while a pause is held or the deadline is 0 (forced receipt); receipts and rehandles
+- Bonus window: `state.bonusMs` is the window left for the next required container (0 = not eligible). A collect
+  that makes a `level.bonusIds` container next sets it to `level.bonusWindowSeconds`; it opens (`bonus-window` event)
+  and starts counting when the collection truck stops in its bay (`bayMs` reaches 0, owner round 9: from level 5
+  the old 1.1 s window ran out before the truck was back), and a collect before then still earns it. `tick` counts
+  it down except while the bay is empty, a pause is held or the deadline is 0 (forced receipt); receipts and rehandles
   leave it alone. Collecting with `bonusMs > 0` adds +250 and +5 s and a gold (`bonus-awarded`); reaching 0 emits
   `bonus-missed` once. Undo (#386) keeps the smaller of now and the snapshot's `bonusMs` (no farming).
   Stars never read score or golds.
@@ -481,7 +491,7 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
 
 `modules/levels.ts` holds all 13 V20 levels exactly (`levels.test.ts` checks them against the V20 array). V20's code
 rules keyed on the level index are explicit fields on each row, never chosen from the level number (a test scans the
-source): `truckSeconds` (tutorial `[30, 20, 15]`, else `truck(first)`: first, x0.5, x0.28), `bonusEvery` (3 from
+source): `truckSeconds` (tutorial `[30, 20, 15]`, else `truck(first)`: first, x0.6, x0.45, owner round 9; V20 had x0.5, x0.28), `bonusEvery` (3 from
 level 2, giving `bonusIds`), `bonusIds` (an explicit list in place of the cadence), `bonusWindowSeconds`, `overtimeMultiplier` (2 on the tutorial, 3 elsewhere),
 `tutorialCoaching`, `heavyHints` (11 and 12) and `tip`. There is no hand-entered minimum: the star target comes from
 the solver fixture. Start a level in dev with `window.__ys.loadLevel(n)` (no intro) or the level picker. Arrival levels
@@ -489,10 +499,11 @@ the solver fixture. Start a level in dev with `window.__ys.loadLevel(n)` (no int
 
 | Level | Bonus ids | Bonus window |
 | --- | --- | --- |
-| 1 (tutorial) | #4 only (`bonusIds: [4]`, the last container) | 2.0 s |
-| 2 | every third (`bonusEvery: 3`) | 1.6 s |
-| 3, 4 | every third | 1.3 s |
-| 5 to 13 | every third | 1.1 s |
+| 1 (tutorial) | #4 only (`bonusIds: [4]`, the last container) | 2.5 s |
+| 2 to 13 | every third (`bonusEvery: 3`) | 2.0 s |
+
+Owner round 9 raised every window to at least 2.0 s (tutorial 2.5 s; V20 had 2.0, 1.6, 1.3 and 1.1 s), counted from
+when the collection truck stops in its bay (see Clocks).
 
 Level 1's bonus is an owner decision (round 4) deviating from V20, where the tutorial had none; `levels.test.ts`
 records it. The bonus does not change rehandles, so the solver fixtures are unchanged.

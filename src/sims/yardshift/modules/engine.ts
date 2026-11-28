@@ -42,6 +42,11 @@ export const UNDO_SHIFT_MS = 3000
 
 /** The longest clock step one `tick` applies; a longer stall loses no more than this. */
 export const MAX_STEP_MS = 100
+/**
+ * The collection truck's drive-off and return after a collect, ms (its animation, `FX_MS.collect`). The next-truck
+ * clock and the bonus window start when it stops in its bay (owner round 9).
+ */
+export const BAY_RETURN_MS = 1400
 /** Next-truck time a valid rehandle adds (never to the shift clock). */
 export const REHANDLE_CREDIT_MS = 1000
 const TIMEOUT_MESSAGE = 'Shift time ran down before the yard was clear.'
@@ -71,9 +76,9 @@ export function comboShiftMs(combo: number): number {
   return combo > 1 ? Math.min(2000, combo * 400) : 0
 }
 
-/** The next-truck allowance, ms, after `operations` truck operations have been completed. */
-export function truckAllowanceMs(level: LevelDef, operations: number): number {
-  return Math.round(level.truckSeconds[Math.min(operations, 2)]! * 1000)
+/** The next-truck allowance, ms, after `collected` collections (receipts never step it down, owner round 9). */
+export function truckAllowanceMs(level: LevelDef, collected: number): number {
+  return Math.round(level.truckSeconds[Math.min(collected, 2)]! * 1000)
 }
 
 function reject(reason: RejectReason): Rejection {
@@ -99,6 +104,7 @@ export function initialState(level: LevelDef): ShiftState {
     deadline: null,
     status: 'playing',
     operations: 0,
+    bayMs: 0,
     shiftMs: level.shiftSeconds * 1000,
     truckMs: truckAllowanceMs(level, 0),
     truckAllowanceMs: truckAllowanceMs(level, 0),
@@ -295,6 +301,7 @@ function applyUndo(state: ShiftState): { state: ShiftState; events: ShiftEvent[]
     shiftMs: Math.max(0, Math.min(state.shiftMs, snap.shiftMs) - UNDO_SHIFT_MS),
     truckMs,
     overtime: truckMs === 0,
+    bayMs: Math.min(state.bayMs, snap.bayMs),
     bonusMs: Math.min(state.bonusMs, snap.bonusMs),
     earnedMs: Math.min(state.earnedMs, snap.earnedMs),
     pauses: state.pauses,
@@ -347,7 +354,6 @@ function withScore(
     }
     const extra: ShiftEvent[] = []
     if (awarded) extra.push({ type: 'bonus-awarded', id, points: BONUS_POINTS, ms: BONUS_SHIFT_MS })
-    if (bonusMs > 0) extra.push({ type: 'bonus-window', id: s.next, ms: bonusMs })
     // Before 'completed', which `arrive` appends last.
     const at = events.findIndex((e) => e.type === 'completed')
     events.splice(at < 0 ? events.length : at, 0, ...extra)
@@ -369,7 +375,8 @@ function withPause(state: ShiftState, reason: PauseReason, held: boolean): Shift
 
 /**
  * The clock effects of a move: a completed truck operation (collect or receive) resets the next-truck clock to the
- * next allowance; a rehandle adds exactly +1 s to it (never to the shift clock).
+ * allowance for the collections so far; a rehandle adds exactly +1 s to it (never to the shift clock). A collect
+ * sends the collection truck off: the bay is empty for `BAY_RETURN_MS` (no return after the last container).
  */
 function withClocks(
   before: ShiftState,
@@ -382,25 +389,46 @@ function withClocks(
     next = { ...moved.state, truckMs: before.truckMs + REHANDLE_CREDIT_MS, overtime: false }
     events.push({ type: 'time-credit', ms: REHANDLE_CREDIT_MS })
   } else {
-    const operations = before.operations + 1
-    const allowance = truckAllowanceMs(before.level, operations)
-    next = { ...moved.state, operations, truckMs: allowance, truckAllowanceMs: allowance, overtime: false }
+    const s = moved.state
+    const allowance = truckAllowanceMs(before.level, s.collected)
+    const returns = action.type === 'collect' && s.status !== 'complete' && s.next <= s.level.count
+    const bayMs = action.type === 'collect' ? (returns ? BAY_RETURN_MS : 0) : s.bayMs
+    next = { ...s, operations: before.operations + 1, truckMs: allowance, truckAllowanceMs: allowance, overtime: false, bayMs }
   }
   events.push(...overtimeEvents(before, next))
   return { state: next, events }
 }
 
-/** Run both clocks for `dtMs` (capped). The part of the step past the next-truck clock drains the shift faster. */
+/** The bay countdown: the collection truck stops after `dt`; the bonus window opens then. */
+function bayStep(state: ShiftState, dt: number, events: ShiftEvent[]): ShiftState {
+  if (state.bayMs <= 0) return state
+  const bayMs = Math.max(0, state.bayMs - dt)
+  if (bayMs === 0 && state.bonusMs > 0) events.push({ type: 'bonus-window', id: state.next, ms: state.bonusMs })
+  return { ...state, bayMs }
+}
+
+/**
+ * Run the clocks for `dtMs` (capped). The part of the step past the next-truck clock drains the shift faster. While
+ * the collection truck returns (`bayMs`) the next-truck clock and bonus window wait; the bay countdown alone also runs
+ * while only the crane animation is held, since the truck keeps driving.
+ */
 export function advance(state: ShiftState, dtMs: number): { state: ShiftState; events: ShiftEvent[] } {
-  if (state.status !== 'playing' || state.pauses.length > 0 || !(dtMs > 0)) return { state, events: [] }
+  if (state.status !== 'playing' || !(dtMs > 0)) return { state, events: [] }
   const dt = Math.min(dtMs, MAX_STEP_MS)
-  const over = Math.max(0, dt - state.truckMs)
+  const bayEvents: ShiftEvent[] = []
+  if (state.pauses.length > 0) {
+    if (!state.pauses.every((p) => p === 'animation')) return { state, events: [] }
+    return { state: bayStep(state, dt, bayEvents), events: bayEvents }
+  }
+  const bayed = bayStep(state, dt, bayEvents)
+  const run = dt - (state.bayMs - bayed.bayMs)
+  const over = Math.max(0, run - state.truckMs)
   const shiftMs = Math.max(0, state.shiftMs - dt - (state.level.overtimeMultiplier - 1) * over)
-  const truckMs = Math.max(0, state.truckMs - dt)
+  const truckMs = Math.max(0, state.truckMs - run)
   // The bonus window waits while a receipt is forced (pauses already stop the whole tick).
-  const bonusMs = state.deadline === 0 ? state.bonusMs : Math.max(0, state.bonusMs - dt)
-  let next: ShiftState = { ...state, shiftMs, truckMs, overtime: truckMs === 0, bonusMs }
-  const events = [...thresholdEvents(state, next), ...overtimeEvents(state, next)]
+  const bonusMs = state.deadline === 0 ? state.bonusMs : Math.max(0, state.bonusMs - run)
+  let next: ShiftState = { ...bayed, shiftMs, truckMs, overtime: truckMs === 0, bonusMs }
+  const events = [...bayEvents, ...thresholdEvents(state, next), ...overtimeEvents(state, next)]
   if (state.bonusMs > 0 && bonusMs === 0) events.push({ type: 'bonus-missed', id: state.next })
   if (shiftMs === 0) {
     next = { ...next, status: 'failed', failure: { reason: 'timeout', message: TIMEOUT_MESSAGE } }

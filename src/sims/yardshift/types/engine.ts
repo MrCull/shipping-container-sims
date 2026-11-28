@@ -77,10 +77,15 @@ export interface ShiftState {
    */
   readonly deadline: number | null
   readonly status: ShiftStatus
-  /** Truck operations completed (collections and receipts); picks the next-truck allowance. */
+  /** Truck operations completed (collections and receipts). The allowance steps on collections only (`collected`). */
   readonly operations: number
   /** Shift time left, ms, never negative. */
   readonly shiftMs: number
+  /**
+   * Time until the collection truck, back from taking the last container, stops in its bay, ms (0 = ready). While
+   * above 0 the next-truck clock and the bonus window wait (owner round 9); it counts down while the crane animates.
+   */
+  readonly bayMs: number
   /** Next-truck time left, ms, never negative. 0 means overtime. */
   readonly truckMs: number
   /** The allowance the next-truck clock was last reset to, ms. */
@@ -179,7 +184,7 @@ export type ShiftEvent =
   /** A valid rehandle added time to the next-truck clock. */
   | { type: 'time-credit'; ms: number }
   | { type: 'failed'; reason: FailureReason }
-  /** A bonus container became the next required one: its window of `ms` opened. */
+  /** A bonus container is next and the collection truck has stopped in its bay: its window of `ms` opened. */
   | { type: 'bonus-window'; id: number; ms: number }
   /** A bonus container was collected within its window. */
   | { type: 'bonus-awarded'; id: number; points: number; ms: number }

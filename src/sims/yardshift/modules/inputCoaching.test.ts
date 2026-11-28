@@ -1,6 +1,6 @@
 /** #387: drag and keyboard as equal inputs, urgency shake levels and live coaching hints. */
 import { describe, expect, it } from 'vitest'
-import { createShift, waitingArrival } from './engine'
+import { BAY_RETURN_MS, createShift, waitingArrival } from './engine'
 import { levelByNumber, TUTORIAL } from './levels'
 import { input, present, urgencyRisk } from './presentation'
 import type { ShiftAction, ShiftState } from '../types/engine'
@@ -201,7 +201,7 @@ describe('Yardshift coaching hints', () => {
     shift.dispatch({ type: 'rehandle', from: 1, to: 3 })
     shift.dispatch({ type: 'collect', from: 1 })
     shift.dispatch({ type: 'collect', from: 2 })
-    for (let t = 0; t < 2100; t += 100) shift.tick(100)
+    for (let t = 0; t < BAY_RETURN_MS + 2600; t += 100) shift.tick(100)
     expect(shift.state.bonusMs).toBe(0)
     expect(present(shift.state, NONE, PHONE).hint).toBe('Tap #4 to load the next truck.')
   })
