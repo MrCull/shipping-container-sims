@@ -1,6 +1,6 @@
 /**
  * Yardshift background music (#390), pure TS: whether the track plays for a shift state. It plays while the shift is
- * running; any pause but a crane move (`animation`) stops it, as does the end of the shift.
+ * running; any pause but a crane move (`animation`) or the ready cue (`ready`) stops it, as does the end of the shift.
  */
 import type { ShiftState } from '../types/engine'
 
@@ -13,5 +13,5 @@ import type { ShiftState } from '../types/engine'
 export const MUSIC_GAIN = 0.035
 
 export function musicPlaying(state: Pick<ShiftState, 'status' | 'pauses'>): boolean {
-  return state.status === 'playing' && state.pauses.every((p) => p === 'animation')
+  return state.status === 'playing' && state.pauses.every((p) => p === 'animation' || p === 'ready')
 }

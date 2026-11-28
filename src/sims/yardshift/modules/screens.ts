@@ -3,7 +3,7 @@
  * undo button. Vue modals render these strings and nothing else.
  */
 import { undoRejection, UNDO_SHIFT_MS } from './engine'
-import { isUnlocked, type Progress } from './progress'
+import { isUnlocked, type LevelBest, type Progress } from './progress'
 import { starsFor, type Stars } from './stars'
 import type { LevelDef, ShiftState } from '../types/engine'
 
@@ -26,7 +26,24 @@ export interface ResultView {
   timeEarned: string
   /** "Next shift" when a later level exists. */
   hasNext: boolean
+  /** The next level's name, three-star target and tip (owner round 8: the result is the only stop between shifts). */
+  next: NextPreview | null
+  /** A "NEW BEST" badge: a level played before beat its best score or stars. */
+  newBest: boolean
 }
+
+/** What the intro gave, folded into the result screen. */
+export interface NextPreview {
+  title: string
+  target: string
+  tip: string
+}
+
+/**
+ * How a level starts (owner round 8): `entry` (the first level of a visit), `picker` (a level picked from the level
+ * picker), `next` (the result screen's "Next shift") or `retry` ("Retry", "Try again", Restart).
+ */
+export type LevelStart = 'entry' | 'picker' | 'next' | 'retry'
 
 export interface FailView {
   title: string
@@ -84,8 +101,15 @@ export function introView(level: LevelDef, minRehandles: number): IntroView {
   }
 }
 
-export function resultView(state: ShiftState, minRehandles: number, levelCount: number): ResultView {
+export function resultView(
+  state: ShiftState,
+  minRehandles: number,
+  levelCount: number,
+  nextLevel: { level: LevelDef; minRehandles: number } | null = null,
+  newBest = false,
+): ResultView {
   const stars = starsFor(state.rehandles, minRehandles)
+  const preview = nextLevel ? introView(nextLevel.level, nextLevel.minRehandles) : null
   return {
     title: 'YARD CLEARED',
     stars,
@@ -96,7 +120,49 @@ export function resultView(state: ShiftState, minRehandles: number, levelCount: 
     bonuses: plural(state.golds, 'star bonus', 'star bonuses') + ' collected',
     timeEarned: `+${(state.earnedMs / 1000).toFixed(1)}s shift time earned`,
     hasNext: state.level.number < levelCount,
+    next: preview ? { title: `Next: ${preview.title}`, target: preview.target, tip: preview.tip } : null,
+    newBest,
   }
+}
+
+/** Only the first level of a visit and a level picked from the picker open the intro; the rest start at once. */
+export function opensIntro(start: LevelStart): boolean {
+  return start === 'entry' || start === 'picker'
+}
+
+/** A completed shift beats a best kept from an earlier completion (a first completion is not a "new best"). */
+export function isNewBest(previous: LevelBest | undefined, stars: number, score: number): boolean {
+  if (!previous || previous.score === null) return false
+  return stars > previous.stars || score > previous.score
+}
+
+/** The ready cue after a screen closes (clocks frozen, no tap): "3", "2", "1", "Go", a quarter each. */
+export const READY_MS = 1000
+
+/** The ready cue's text with `msLeft` of it to go, or empty when it is over. */
+export function readyLabel(msLeft: number): string {
+  if (!(msLeft > 0)) return ''
+  const quarter = Math.min(3, Math.floor(((READY_MS - msLeft) / READY_MS) * 4))
+  return ['3', '2', '1', 'Go'][Math.max(0, quarter)]!
+}
+
+/** Result screen juice timing (render only): the first star pops at `STAR_FIRST_MS`, the next every `STAR_GAP_MS`. */
+export const STAR_FIRST_MS = 250
+export const STAR_GAP_MS = 300
+/** The score counts up from 0 over this long. */
+export const SCORE_COUNT_MS = 700
+/** The whole reveal is over by then (three stars and the count). */
+export const REVEAL_MS = Math.max(SCORE_COUNT_MS, STAR_FIRST_MS + 2 * STAR_GAP_MS + 200)
+
+/**
+ * The result reveal `elapsedMs` after the screen opened: stars shown so far, the score counted up so far (ease out)
+ * and whether it is over. A tap or reduced motion passes `Infinity` for the final state at once.
+ */
+export function resultReveal(elapsedMs: number, stars: number, score: number): { stars: number; score: number; done: boolean } {
+  if (elapsedMs >= REVEAL_MS) return { stars, score, done: true }
+  const shown = elapsedMs < STAR_FIRST_MS ? 0 : Math.min(stars, 1 + Math.floor((elapsedMs - STAR_FIRST_MS) / STAR_GAP_MS))
+  const t = Math.min(1, Math.max(0, elapsedMs / SCORE_COUNT_MS))
+  return { stars: shown, score: Math.round(score * (1 - (1 - t) ** 3)), done: false }
 }
 
 export function failView(state: ShiftState): FailView {

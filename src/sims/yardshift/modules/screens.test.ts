@@ -5,7 +5,22 @@ import { describe, expect, it } from 'vitest'
 import { createShift, MAX_STEP_MS } from './engine'
 import { LEVELS, TUTORIAL, truckSecondsFrom } from './levels'
 import { emptyProgress, recordCompletion } from './progress'
-import { entryPlan, failView, introView, pickerRows, resultView, undoView } from './screens'
+import {
+  entryPlan,
+  failView,
+  introView,
+  isNewBest,
+  opensIntro,
+  pickerRows,
+  READY_MS,
+  readyLabel,
+  resultReveal,
+  resultView,
+  REVEAL_MS,
+  STAR_FIRST_MS,
+  STAR_GAP_MS,
+  undoView,
+} from './screens'
 import type { LevelDef } from '../types/engine'
 
 const open: LevelDef = {
@@ -114,5 +129,50 @@ describe('entry flow (owner round 6)', () => {
 
   it('?unlock=all: no choice, level 1', () => {
     expect(entryPlan(unlockedTo(4), LEVELS, true)).toEqual({ level: 1, choice: null })
+  })
+})
+
+describe('one screen between shifts (owner round 8)', () => {
+  it('only the first level of a visit and a level picked from the picker open the intro', () => {
+    expect(opensIntro('entry')).toBe(true)
+    expect(opensIntro('picker')).toBe(true)
+    expect(opensIntro('next')).toBe(false)
+    expect(opensIntro('retry')).toBe(false)
+  })
+
+  it('the result folds in the next level: its name, three-star target and tip', () => {
+    const shift = createShift(LEVELS[0]!)
+    const r = resultView(shift.state, 1, LEVELS.length, { level: LEVELS[1]!, minRehandles: 3 })
+    expect(r.next).toEqual({ title: `Next: 2. ${LEVELS[1]!.name}`, target: '★★★ 3 rehandles · Max 7', tip: LEVELS[1]!.tip })
+    expect(resultView(shift.state, 1, LEVELS.length).next).toBeNull()
+  })
+
+  it('NEW BEST only when a level played before beats its best score or stars', () => {
+    expect(isNewBest(undefined, 3, 500)).toBe(false)
+    expect(isNewBest({ stars: 2, score: 600 }, 3, 500)).toBe(true)
+    expect(isNewBest({ stars: 3, score: 400 }, 2, 500)).toBe(true)
+    expect(isNewBest({ stars: 3, score: 500 }, 3, 500)).toBe(false)
+    expect(resultView(createShift(LEVELS[0]!).state, 1, LEVELS.length, null, true).newBest).toBe(true)
+  })
+
+  it('the ready cue counts 3, 2, 1, Go inside READY_MS (at most 1 s)', () => {
+    expect(READY_MS).toBeLessThanOrEqual(1000)
+    expect(readyLabel(READY_MS)).toBe('3')
+    expect(readyLabel(READY_MS * 0.6)).toBe('2')
+    expect(readyLabel(READY_MS * 0.4)).toBe('1')
+    expect(readyLabel(READY_MS * 0.1)).toBe('Go')
+    expect(readyLabel(0)).toBe('')
+  })
+
+  it('the result reveal pops stars one by one and counts the score up, then holds the final state', () => {
+    expect(resultReveal(0, 3, 900)).toEqual({ stars: 0, score: 0, done: false })
+    const mid = resultReveal(STAR_FIRST_MS + STAR_GAP_MS + 1, 3, 900)
+    expect(mid.stars).toBe(2)
+    expect(mid.score).toBeGreaterThan(0)
+    expect(mid.score).toBeLessThan(900)
+    expect(resultReveal(REVEAL_MS, 3, 900)).toEqual({ stars: 3, score: 900, done: true })
+    expect(resultReveal(REVEAL_MS, 1, 120)).toEqual({ stars: 1, score: 120, done: true })
+    // Skipped (a tap) or reduced motion: the final state at once.
+    expect(resultReveal(Infinity, 2, 300)).toEqual({ stars: 2, score: 300, done: true })
   })
 })

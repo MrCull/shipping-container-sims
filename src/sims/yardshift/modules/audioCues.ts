@@ -66,6 +66,7 @@ export type CueName =
   | 'deselect'
   | 'pause'
   | 'resume'
+  | 'star'
 
 /** Store-level UI outcomes the engine never sees (the store sends them to `onYardEvent` and plays `uiCue`). */
 export type UiSoundEvent =
@@ -207,6 +208,15 @@ export function winCue(stars: Stars): Cue {
   if (stars >= 2) tones.push(...[523.25, 659.25, 783.99].map((f) => tone(f, f, 0.4, 0.024, chordAt)))
   if (stars === 3) tones.push(...[12, 13, 14].map((step, i) => tone(pentatonicNote(step), pentatonicNote(step), 0.08, 0.008, chordAt + 0.05 + i * 0.06)))
   return { name: 'win', tones, detail: stars }
+}
+
+/**
+ * A result star popping in (owner round 8): a bright bell, one pentatonic step pair higher per star (star 1 G5, 2 C6,
+ * 3 E6), with a quiet octave sparkle, so the three pops rise.
+ */
+export function starCue(n: Stars): Cue {
+  const f = pentatonicNote(1 + 2 * n)
+  return { name: 'star', tones: [tone(f, f, 0.2, 0.035, 0, 'triangle'), tone(2 * f, 2 * f, 0.12, 0.008, 0.02)], detail: n }
 }
 
 /**

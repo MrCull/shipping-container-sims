@@ -8,12 +8,13 @@ import { computed, ref, shallowRef } from 'vue'
 import { LEVELS, levelByNumber } from '../modules/levels'
 import { createShift, exposedNextStack, MAX_STEP_MS, rejectionFor, waitingArrival } from '../modules/engine'
 import { craneDurationMs, hitTest, input, moveSpan, present } from '../modules/presentation'
-import { craneCues, craneStartCue, cuesForStep, PICK_AT, rejectionCue, uiCue, type Cue, type UiSoundEvent } from '../modules/audioCues'
+import { craneCues, craneStartCue, cuesForStep, PICK_AT, rejectionCue, starCue, uiCue, type Cue, type UiSoundEvent } from '../modules/audioCues'
 import type { DispatchResult, Shift, ShiftAction, ShiftEvent, ShiftState } from '../types/engine'
 import type { HitTarget, UiAction, UiEvent, UiState, Viewport } from '../types/presentation'
 import { loadProgress, recordCompletion, saveProgress, type Progress } from '../modules/progress'
 import { minRehandlesFor, starsFor } from '../modules/stars'
-import { entryPlan, type StartChoiceView } from '../modules/screens'
+import { entryPlan, isNewBest, opensIntro, READY_MS, type LevelStart, type StartChoiceView } from '../modules/screens'
+import type { Stars } from '../modules/stars'
 
 /** A screen over the yard. Result and fail follow the shift status; the others are opened by the player. */
 export type Overlay = 'start' | 'intro' | 'pause' | 'levels' | null
@@ -63,6 +64,10 @@ export const useYardshiftStore = defineStore('yardshift', () => {
   /** `?unlock=all` in a dev or smoke build (set by the host). */
   const unlockAll = ref(false)
   const overlay = ref<Overlay>(null)
+  /** Ms left of the ready cue ("3, 2, 1, Go", owner round 8): the `ready` pause holds the clocks and taps do nothing. */
+  const readyMs = ref(0)
+  /** The last completion beat a best kept from an earlier completion (the result's "NEW BEST" badge). */
+  const newBest = ref(false)
   /** The start choice while it is open, or reachable again from the level picker it opened. */
   const startChoice = ref<StartChoiceView | null>(null)
   /** The pointer that went down and has not come up yet: where, on what, and whether it became a drag. */
@@ -140,24 +145,30 @@ export const useYardshiftStore = defineStore('yardshift', () => {
   function recordResult(): void {
     const s = shift.state
     const stars = starsFor(s.rehandles, minRehandlesFor(s.level.number))
+    newBest.value = isNewBest(progress.value.levels[s.level.number], stars, s.score)
     progress.value = recordCompletion(progress.value, s.level.number, stars, s.score, LEVELS.length)
     saveProgress(progress.value)
   }
 
   /**
-   * Load level `n`. With `intro` the intro screen opens and holds the `intro` pause until `startShift`; without it
-   * (the dev hook) play starts at once.
+   * Load level `n`. With `intro` the intro screen opens and holds the `intro` pause until `startShift`. With `start`
+   * (owner round 8) `opensIntro` decides: the intro for `entry` and `picker`, else the ready cue with no screen. With
+   * neither (the dev hook) play starts at once.
    */
-  function loadLevel(n: number, options: { intro?: boolean } = {}): void {
+  function loadLevel(n: number, options: { intro?: boolean; start?: LevelStart } = {}): void {
+    const intro = options.start ? opensIntro(options.start) : !!options.intro
+    const ready = options.start !== undefined && !intro
     const level = levelByNumber(n)
     if (!level) throw new Error(`Yardshift: no level ${n}`)
     const hidden = shift.state.pauses.includes('hidden')
     shift = createShift(level)
     watchEvents()
     if (hidden) shift.dispatch({ type: 'pause', reason: 'hidden' })
-    overlay.value = options.intro ? 'intro' : null
+    overlay.value = intro ? 'intro' : null
     startChoice.value = null
-    if (options.intro) shift.dispatch({ type: 'pause', reason: 'intro' })
+    newBest.value = false
+    readyMs.value = 0
+    if (intro) shift.dispatch({ type: 'pause', reason: 'intro' })
     move.value = null
     lastFrame = null
     sync()
@@ -166,7 +177,24 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     message.value = ''
     announcement.value = ''
     announceLeftMs = 0
-    if (!options.intro) announceWaiting()
+    if (ready) beginReady()
+    else if (!intro) announceWaiting()
+  }
+
+  /** The ready cue: clocks held by the `ready` pause for `READY_MS`; `frame` releases it, no tap needed. */
+  function beginReady(): void {
+    shift.dispatch({ type: 'pause', reason: 'ready' })
+    readyMs.value = READY_MS
+    lastFrame = null
+    sync()
+  }
+
+  function endReady(): void {
+    readyMs.value = 0
+    shift.dispatch({ type: 'resume', reason: 'ready' })
+    lastFrame = null
+    sync()
+    announceWaiting()
   }
 
   function announceWaiting(): void {
@@ -180,7 +208,7 @@ export const useYardshiftStore = defineStore('yardshift', () => {
    */
   function enter(): void {
     const plan = entryPlan(progress.value, LEVELS, unlockAll.value)
-    loadLevel(plan.level, { intro: true })
+    loadLevel(plan.level, { start: 'entry' })
     if (plan.choice) {
       startChoice.value = plan.choice
       overlay.value = 'start'
@@ -195,16 +223,29 @@ export const useYardshiftStore = defineStore('yardshift', () => {
 
   /** "Start from level 1". */
   function startFromOne(): void {
-    loadLevel(1, { intro: true })
+    loadLevel(1, { start: 'entry' })
   }
 
-  /** Close the intro and start the clocks. */
+  /** A level picked from the level picker: its intro. */
+  function pickLevel(n: number): void {
+    loadLevel(n, { start: 'picker' })
+  }
+
+  /** The result screen's "Next shift": level n+1 starts at once (owner round 8: one screen between shifts). */
+  function nextShift(): void {
+    loadLevel(Math.min(LEVELS.length, shift.state.level.number + 1), { start: 'next' })
+  }
+
+  /** Close the intro and start the clocks after the ready cue. */
   function startShift(): void {
     overlay.value = null
     shift.dispatch({ type: 'resume', reason: 'intro' })
-    lastFrame = null
-    sync()
-    announceWaiting()
+    beginReady()
+  }
+
+  /** One result star popping in (render-only juice in the result screen): its rising chime, once per star. */
+  function starChime(n: Stars): void {
+    emitCues([starCue(n)])
   }
 
   function pause(): void {
@@ -296,6 +337,13 @@ export const useYardshiftStore = defineStore('yardshift', () => {
   function frame(nowMs: number): void {
     const dt = lastFrame === null ? 0 : Math.min(MAX_STEP_MS, Math.max(0, nowMs - lastFrame))
     lastFrame = nowMs
+    if (readyMs.value > 0) {
+      // The cue waits under the pause menu or a hidden tab, like the clocks.
+      if (!shift.state.pauses.every((p) => p === 'ready')) return
+      readyMs.value = Math.max(0, readyMs.value - dt)
+      if (readyMs.value === 0) endReady()
+      return
+    }
     if (announceLeftMs > 0) {
       announceLeftMs -= dt
       if (announceLeftMs <= 0) announcement.value = ''
@@ -341,6 +389,7 @@ export const useYardshiftStore = defineStore('yardshift', () => {
 
   /** Forward one raw UI event to `input`. */
   function send(event: UiEvent): void {
+    if (readyMs.value > 0) return
     const r = input(ui.value, event, state.value)
     const before = ui.value.selection
     const after = r.ui.selection
@@ -403,8 +452,9 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     if (width !== viewport.value.width || height !== viewport.value.height) viewport.value = { width, height }
   }
 
+  /** Restart, "Retry" and "Try again": the same level at once, behind the ready cue (no intro). */
   function restart(): void {
-    loadLevel(state.value.level.number)
+    loadLevel(state.value.level.number, { start: 'retry' })
   }
 
   function setUnlockAll(on: boolean): void {
@@ -442,6 +492,11 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     continueAt,
     startFromOne,
     startShift,
+    pickLevel,
+    nextShift,
+    starChime,
+    readyMs,
+    newBest,
     pause,
     resume,
     openLevels,

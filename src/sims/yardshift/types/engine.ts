@@ -52,9 +52,10 @@ export type ShiftStatus = 'playing' | 'complete' | 'failed'
 
 /**
  * Why the clocks are frozen. Each reason is held and released on its own; the clocks run only when none is held.
- * `intro` (the intro modal), `player` (the pause menu), `animation` (a crane move is playing), `hidden` (the tab).
+ * `intro` (the intro modal), `player` (the pause menu), `animation` (a crane move is playing), `hidden` (the tab),
+ * `ready` (the short "3, 2, 1, Go" cue after a screen closes, owner round 8).
  */
-export type PauseReason = 'intro' | 'player' | 'animation' | 'hidden'
+export type PauseReason = 'intro' | 'player' | 'animation' | 'hidden' | 'ready'
 
 /** `timeout`: the shift clock ran out. `blocked`: no legal move exists (including a mandatory receipt with no space). */
 export type FailureReason = 'timeout' | 'blocked'

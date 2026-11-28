@@ -84,7 +84,8 @@ describe('Yardshift present', () => {
   it('marks the selection and its legal destinations', () => {
     const vm = present(state, { selection: 1 }, PHONE)
     expect(vm.containers.find((c) => c.selected)?.id).toBe(4)
-    expect(vm.destinations).toEqual([0, 2, 3])
+    // Stack 0 holds the next container (#1): a tap there collects, so it is not highlighted (owner round 8).
+    expect(vm.destinations).toEqual([2, 3])
     expect(vm.hint).toMatch(/#4/)
     expect(present(state, NONE, PHONE).destinations).toEqual([])
   })
@@ -133,5 +134,20 @@ describe('Yardshift present', () => {
     const vm = present(r.state, r.ui, PHONE)
     expect(vm.complete).toBe(true)
     expect(vm.hud.loaded).toBe('4/4')
+  })
+})
+
+describe('owner round 8: no misleading highlight', () => {
+  it('with a selection, the stack whose top is the next container is not shown as a destination (a tap there collects)', () => {
+    const state = createShift(TUTORIAL).state
+    expect(state.next).toBe(1)
+    expect(present(state, { selection: 1 }, PHONE).destinations).toEqual([2, 3])
+    expect(input({ selection: 1 }, { type: 'tap', target: stack(0) }, state).action).toEqual({ type: 'collect', from: 0 })
+  })
+
+  it('while dragging, the drop still places, so that stack stays a destination', () => {
+    const state = createShift(TUTORIAL).state
+    const ui: UiState = { selection: 1, drag: { from: stack(1), over: null } }
+    expect(present(state, ui, PHONE).destinations).toEqual([0, 2, 3])
   })
 })

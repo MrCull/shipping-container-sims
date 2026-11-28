@@ -175,6 +175,18 @@ export function receiptDestinations(state: ShiftState): number[] {
   return state.stacks.map((_, to) => to).filter((to) => rejectionFor(state, { type: 'receive', to }) === null)
 }
 
+/**
+ * The stacks highlighted as destinations for the selection. Owner round 8: a tap on the stack whose top is the next
+ * container collects it (`tap`, nextFirst), so outside a drag that stack is never shown as a place to put the
+ * selection; a drop still places there, so a drag keeps it. At deadline 0 a tap places, so it stays too.
+ */
+function shownDestinations(state: ShiftState, ui: UiState): number[] {
+  if (ui.selection === null) return []
+  const legal = ui.selection === 'receipt' ? receiptDestinations(state) : legalDestinations(state, ui.selection)
+  if (ui.drag || state.deadline === 0) return legal
+  return legal.filter((to) => topOf(state, to) !== state.next)
+}
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 'S'}`
 
 /** The incoming band and receipt bay status: orange optional signal, red mandatory signal at deadline 0. */
@@ -347,12 +359,7 @@ export function present(state: ShiftState, ui: UiState, viewport: Viewport): Vie
     capacity: state.level.capacity,
     stackLabels: state.stacks.map((_, i) => String(i + 1).padStart(2, '0')),
     containers,
-    destinations:
-      ui.selection === 'receipt'
-        ? receiptDestinations(state)
-        : ui.selection === null
-          ? []
-          : legalDestinations(state, ui.selection),
+    destinations: shownDestinations(state, ui),
     receiptCargo:
       cargo === undefined
         ? null
