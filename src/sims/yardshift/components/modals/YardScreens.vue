@@ -1,19 +1,25 @@
 <script setup lang="ts">
 /**
- * Yardshift screens over the yard (#386): intro, pause, level picker, result and fail. Content comes from
- * modules/screens.ts; buttons call store actions.
+ * Yardshift screens over the yard (#386): start choice, intro, pause, level picker, result and fail. Content comes
+ * from modules/screens.ts; buttons call store actions. Owner round 8: the result (or fail) screen is the only stop
+ * between shifts, and its reveal (stars popping in with a chime each, the score counting up, "NEW BEST") is
+ * render-only: a tap skips it, reduced motion shows the final state at once.
  */
-import { computed } from 'vue'
-import { LEVELS } from '../../modules/levels'
-import { failView, introView, pickerRows, resultView } from '../../modules/screens'
-import { minRehandlesFor } from '../../modules/stars'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { LEVELS, levelByNumber } from '../../modules/levels'
+import { failView, introView, pickerRows, resultReveal, resultView } from '../../modules/screens'
+import { minRehandlesFor, type Stars } from '../../modules/stars'
 import { useYardshiftStore } from '../../store/yardshiftStore'
 
 const store = useYardshiftStore()
 const level = computed(() => store.state.level)
 const min = computed(() => minRehandlesFor(level.value.number))
 const intro = computed(() => introView(level.value, min.value))
-const result = computed(() => resultView(store.state, min.value, LEVELS.length))
+const result = computed(() => {
+  const next = levelByNumber(level.value.number + 1)
+  const preview = next ? { level: next, minRehandles: minRehandlesFor(next.number) } : null
+  return resultView(store.state, min.value, LEVELS.length, preview, store.newBest)
+})
 const fail = computed(() => failView(store.state))
 const rows = computed(() => pickerRows(LEVELS, store.progress, store.unlockAll))
 const screen = computed(() => {
@@ -23,18 +29,63 @@ const screen = computed(() => {
   return null
 })
 
-function play(n: number): void {
-  store.loadLevel(n, { intro: true })
+/** Ms since the result screen opened; `Infinity` once skipped or under reduced motion. */
+const revealMs = ref(Infinity)
+let revealRaf = 0
+const reveal = computed(() => resultReveal(revealMs.value, result.value.stars, store.state.score))
+
+function stopReveal(): void {
+  if (revealRaf) cancelAnimationFrame(revealRaf)
+  revealRaf = 0
 }
+
+function startReveal(): void {
+  stopReveal()
+  if (store.ui.reducedMotion || typeof requestAnimationFrame === 'undefined') {
+    revealMs.value = Infinity
+    return
+  }
+  let t0: number | null = null
+  revealMs.value = 0
+  const tick = (now: number) => {
+    t0 ??= now
+    const before = reveal.value.stars
+    revealMs.value = now - t0
+    // One rising chime per star as it pops in (a skip jumps to the end without them).
+    for (let n = before + 1; n <= reveal.value.stars; n++) store.starChime(n as Stars)
+    revealRaf = reveal.value.done ? 0 : requestAnimationFrame(tick)
+  }
+  revealRaf = requestAnimationFrame(tick)
+}
+
+/** A tap on the result card skips the reveal to its final state. */
+function skipReveal(): void {
+  stopReveal()
+  revealMs.value = Infinity
+}
+
+watch(
+  screen,
+  (s, before) => {
+    if (s === 'result' && before !== 'result') startReveal()
+    else if (s !== 'result') stopReveal()
+  },
+  { immediate: true },
+)
+onBeforeUnmount(stopReveal)
 </script>
 
 <template>
   <div
     v-if="screen"
     class="screen"
+    :class="{ plain: screen === 'start' }"
     :data-testid="`ys-screen-${screen}`"
   >
-    <div class="card">
+    <div
+      class="card"
+      @click="screen === 'result' && !reveal.done && skipReveal()"
+    >
       <template v-if="screen === 'start' && store.startChoice">
         <h2>{{ store.startChoice.title }}</h2>
         <p>{{ store.startChoice.detail }}</p>
@@ -133,7 +184,7 @@ function play(n: number): void {
               :disabled="row.locked"
               :data-testid="`ys-level-${row.number}`"
               :data-locked="row.locked"
-              @click="play(row.number)"
+              @click="store.pickLevel(row.number)"
             >
               <span class="name">{{ row.number }}. {{ row.name }}</span>
               <span class="stars">{{ row.stars }}</span>
@@ -157,25 +208,55 @@ function play(n: number): void {
           class="big-stars"
           data-testid="ys-result-stars"
           :data-stars="result.stars"
+          :data-reveal-done="reveal.done"
+          :aria-label="`${result.stars} of 3 stars`"
         >
-          {{ '★'.repeat(result.stars) }}<span class="dim-star">{{ '★'.repeat(3 - result.stars) }}</span>
+          <span
+            v-for="n in 3"
+            :key="n"
+            class="star"
+            :class="{ on: n <= reveal.stars, popped: n <= reveal.stars && !reveal.done }"
+            aria-hidden="true"
+          >★</span>
         </p>
         <p class="target">
           {{ result.verdict }}
+          <span
+            v-if="result.newBest && reveal.done"
+            class="new-best"
+            data-testid="ys-new-best"
+          >NEW BEST</span>
         </p>
         <p data-testid="ys-result-rehandles">
           {{ result.rehandles }}
         </p>
-        <p>{{ result.score }} · {{ result.combo }}</p>
-        <p>{{ result.bonuses }}</p>
-        <p>{{ result.timeEarned }}</p>
+        <p>
+          <span
+            class="score"
+            data-testid="ys-result-score"
+          >{{ reveal.score }} points</span> · {{ result.combo }}
+        </p>
+        <p>{{ result.bonuses }} · {{ result.timeEarned }}</p>
+        <section
+          v-if="result.next"
+          class="next"
+          data-testid="ys-next-preview"
+        >
+          <h3>{{ result.next.title }}</h3>
+          <p class="target">
+            {{ result.next.target }}
+          </p>
+          <p class="tip">
+            {{ result.next.tip }}
+          </p>
+        </section>
         <div class="buttons">
           <button
             v-if="result.hasNext"
             type="button"
             class="primary"
             data-testid="ys-next"
-            @click="play(level.number + 1)"
+            @click="store.nextShift()"
           >
             Next shift ›
           </button>
@@ -216,7 +297,7 @@ function play(n: number): void {
             data-testid="ys-retry"
             @click="store.restart()"
           >
-            Try again
+            Try again ›
           </button>
           <button
             type="button"
@@ -272,8 +353,58 @@ p {
   font-size: 2rem;
   color: var(--ys-gold);
 }
-.dim-star {
+.star {
+  display: inline-block;
   color: var(--ys-line);
+}
+.star.on {
+  color: var(--ys-gold);
+}
+.star.popped {
+  animation: star-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+@keyframes star-pop {
+  from {
+    transform: scale(0.2);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.new-best {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--ys-gold);
+  color: var(--ys-panel);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  animation: star-pop 0.32s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+}
+.score {
+  font-variant-numeric: tabular-nums;
+}
+.next {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ys-line);
+}
+.next h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+.next .tip {
+  margin-top: 4px;
+}
+.screen.plain {
+  background: var(--color-bg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .star.popped,
+  .new-best {
+    animation: none;
+  }
 }
 .buttons {
   display: flex;

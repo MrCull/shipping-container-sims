@@ -8,7 +8,7 @@ import YardHud from './components/ui/YardHud.vue'
 import YardQueue from './components/ui/YardQueue.vue'
 import YardScreens from './components/modals/YardScreens.vue'
 import { unlockAllRequested } from './modules/progress'
-import { undoView } from './modules/screens'
+import { readyLabel, undoView } from './modules/screens'
 import { useYardAudio } from './composables/useYardAudio'
 import { useYardMusic } from './composables/useYardMusic'
 import { useYardCanvas } from './composables/useYardCanvas'
@@ -33,7 +33,15 @@ const probe = ref<HTMLElement | null>(null)
 /** The game box (fills the window below the site header) and its safe-area insets; `screenLayout` places the bands. */
 const box = ref({ width: 390, height: 600 })
 const insets = ref<Insets>(NO_INSETS)
-const screen = computed(() => screenLayout(box.value, insets.value))
+/** Owner round 8: the surface is fitted to the level's yard, and spare height goes to the hint and controls. */
+const yardNeed = computed(() => ({ stacks: store.state.level.stacks.length, capacity: store.state.level.capacity }))
+const screen = computed(() => screenLayout(box.value, insets.value, yardNeed.value))
+/** The hint and controls grow with their bands: text and buttons scale between the base and the largest band. */
+const roomy = computed(() => ({
+  '--ys-hint-font': `${Math.min(1.15, 0.85 + (screen.value.hint.h - 42) / 260).toFixed(3)}rem`,
+  '--ys-button-h': `${Math.max(48, Math.min(64, screen.value.controls.h - 12))}px`,
+}))
+const ready = computed(() => readyLabel(store.readyMs))
 const surface = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const view = computed(() => store.view)
@@ -266,16 +274,25 @@ onBeforeUnmount(() => {
         '--fly-y': `${screen.hud.y + 50 - (screen.surface.y + view.layout.collection.y - 30)}px`,
       }"
     >+5s</span>
+    <div
+      v-if="ready"
+      class="ready band"
+      :style="rectStyle(screen.surface)"
+      data-testid="ys-ready"
+      aria-live="polite"
+    >
+      <span :key="ready">{{ ready }}</span>
+    </div>
     <footer
       class="hint band"
-      :style="rectStyle(screen.hint)"
+      :style="{ ...rectStyle(screen.hint), ...roomy }"
       data-testid="ys-hint"
     >
       {{ store.message || view.hint }}
     </footer>
     <nav
       class="controls band"
-      :style="rectStyle(screen.controls)"
+      :style="{ ...rectStyle(screen.controls), ...roomy }"
       aria-label="Shift controls"
     >
       <button
@@ -557,8 +574,40 @@ onBeforeUnmount(() => {
   margin: 0;
   padding: 2px 16px;
   background: var(--ys-panel);
-  font-size: 0.85rem;
-  line-height: 1.2;
+  font-size: var(--ys-hint-font, 0.85rem);
+  line-height: 1.25;
+}
+.ready {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 4;
+}
+.ready span {
+  padding: 6px 22px;
+  border-radius: 12px;
+  background: var(--ys-scrim);
+  color: var(--ys-gold);
+  font-size: 3rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  animation: ready-pop 0.25s ease-out both;
+}
+@keyframes ready-pop {
+  from {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ready span {
+    animation: none;
+  }
 }
 .controls {
   display: flex;
@@ -568,7 +617,9 @@ onBeforeUnmount(() => {
   background: var(--ys-panel);
 }
 .controls button {
-  padding: 6px 12px;
+  min-height: var(--ys-button-h, 48px);
+  min-width: 48px;
+  padding: 6px 14px;
   border: 1px solid var(--ys-line);
   border-radius: 6px;
   background: var(--ys-panel-raised);

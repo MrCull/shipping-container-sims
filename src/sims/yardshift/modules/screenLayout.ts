@@ -3,7 +3,12 @@
  * both truck bays), hint and control bar, stacked top to bottom inside the safe area. Pure: the host measures its
  * box and the safe-area insets and places every band at the rect this returns, so the layout tests here are the
  * layout the player sees. The play surface takes all the height the fixed bands leave, so the yard stays the hero.
+ * Owner round 8: given the level's yard (stack count and capacity), the surface is capped at what the yard can need
+ * (`surfaceNeed`: full stacks plus crane headroom at full box size), and the spare height goes to the hint (bigger
+ * text) and the controls (taller buttons) instead of empty concrete, up to their caps; the rest stays with the surface.
  */
+import { layoutFor } from './presentation'
+import { yardFit } from './yardGeometry'
 import type { Rect } from '../types/presentation'
 
 export interface Insets {
@@ -33,13 +38,48 @@ export const MAX_COLUMN_PX = 880
 /** The play surface never gets less than this, even on a very short window. */
 export const MIN_SURFACE_PX = 200
 
+/** The controls band's least height: 48 px thumb targets plus a 4 px margin above and below (owner round 8). */
+export const MIN_CONTROLS_PX = 56
+/** The most the hint and controls bands grow from spare surface height (owner round 8). */
+export const MAX_HINT_PX = 124
+export const MAX_CONTROLS_PX = 100
+
 /** Fixed band heights (CSS px) for a column of `width`. */
 export function bandHeights(width: number): { hud: number; queue: number; incoming: number; hint: number; controls: number } {
   const wide = width >= WIDE_PX
-  return { hud: wide ? 74 : 108, queue: 54, incoming: 28, hint: 42, controls: 46 }
+  return { hud: wide ? 74 : 108, queue: 54, incoming: 28, hint: 42, controls: MIN_CONTROLS_PX }
 }
 
-export function screenLayout(box: { width: number; height: number }, insets: Insets = NO_INSETS): ScreenLayout {
+/** The level's yard, for fitting the surface to it: stack count and stack capacity. */
+export interface YardNeed {
+  stacks: number
+  capacity: number
+}
+
+/**
+ * The least surface height (CSS px) at which a surface `width` wide gives the yard full-size boxes: the yard band
+ * reaches what full stacks plus crane headroom need (`yardFit` with no height limit). Any more height would only be
+ * empty concrete (after the truck bays reach their largest share).
+ */
+export function surfaceNeed(width: number, yard: YardNeed): number {
+  const enough = (h: number) => {
+    const layout = layoutFor(yard.stacks, { width, height: h }, yard.capacity)
+    const colW = layout.columns[0]?.w ?? layout.yard.w
+    return layout.yard.h >= yardFit(colW, yard.capacity, Infinity).h
+  }
+  let lo = MIN_SURFACE_PX
+  let hi = 4096
+  if (enough(lo)) return lo
+  if (!enough(hi)) return hi
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (enough(mid)) hi = mid
+    else lo = mid
+  }
+  return hi
+}
+
+export function screenLayout(box: { width: number; height: number }, insets: Insets = NO_INSETS, yard?: YardNeed): ScreenLayout {
   const safe: Rect = {
     x: insets.left,
     y: insets.top,
@@ -50,7 +90,18 @@ export function screenLayout(box: { width: number; height: number }, insets: Ins
   const x = safe.x + Math.round((safe.w - w) / 2)
   const h = bandHeights(w)
   const fixed = h.hud + h.queue + h.incoming + h.hint + h.controls
-  const surfaceH = Math.max(MIN_SURFACE_PX, safe.h - fixed)
+  let surfaceH = Math.max(MIN_SURFACE_PX, safe.h - fixed)
+  if (yard && yard.stacks > 0) {
+    // Spare height over a fitted yard grows the hint and the controls; what is left over their caps stays with the surface.
+    const spare = Math.max(0, surfaceH - surfaceNeed(w, yard))
+    // Two thirds to the hint, a third to the controls, each up to its cap; one band's overflow goes to the other.
+    let hintGrow = Math.min(Math.round((spare * 2) / 3), MAX_HINT_PX - h.hint)
+    const controlsGrow = Math.min(spare - hintGrow, MAX_CONTROLS_PX - h.controls)
+    hintGrow = Math.min(spare - controlsGrow, MAX_HINT_PX - h.hint)
+    h.hint += hintGrow
+    h.controls += controlsGrow
+    surfaceH -= hintGrow + controlsGrow
+  }
   let y = safe.y
   const band = (height: number): Rect => {
     const r = { x, y, w, h: height }

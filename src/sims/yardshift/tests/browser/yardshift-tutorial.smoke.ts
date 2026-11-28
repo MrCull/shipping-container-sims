@@ -41,6 +41,8 @@ test('the home tile opens Yardshift and the tutorial is won by taps', { tag: '@y
   await page.waitForFunction(() => window.__ys !== undefined)
   await page.getByTestId('ys-start').click()
   await expect(page.getByTestId('ys-loaded')).toHaveText('0/4')
+  // The ready cue (owner round 8, under 1 s, no tap) drops taps until it ends.
+  await expect(page.getByTestId('ys-ready')).toHaveCount(0)
 
   const points = await tapPoints(page)
   const tap = (key: string) => page.touchscreen.tap(points[key]!.x, points[key]!.y)
