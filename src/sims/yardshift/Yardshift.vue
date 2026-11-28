@@ -14,6 +14,7 @@ import { useYardMusic } from './composables/useYardMusic'
 import { useYardCanvas } from './composables/useYardCanvas'
 import { useYardshiftStore } from './store/yardshiftStore'
 import { NO_INSETS, screenLayout, type Insets } from './modules/screenLayout'
+import { LABEL_PX } from './modules/yardGeometry'
 import type { Rect } from './types/presentation'
 
 function rectStyle(r: Rect): Record<string, string> {
@@ -38,8 +39,8 @@ const yardNeed = computed(() => ({ stacks: store.state.level.stacks.length, capa
 const screen = computed(() => screenLayout(box.value, insets.value, yardNeed.value))
 /** The hint and controls grow with their bands: text and buttons scale between the base and the largest band. */
 const roomy = computed(() => ({
-  '--ys-hint-font': `${Math.min(1.15, 0.85 + (screen.value.hint.h - 42) / 260).toFixed(3)}rem`,
-  '--ys-button-h': `${Math.max(48, Math.min(64, screen.value.controls.h - 12))}px`,
+  '--ys-hint-font': `${Math.min(1, 0.85 + (screen.value.hint.h - 42) / 200).toFixed(3)}rem`,
+  '--ys-button-h': `${Math.max(48, Math.min(52, screen.value.controls.h - 8))}px`,
 }))
 const ready = computed(() => readyLabel(store.readyMs))
 const surface = ref<HTMLElement | null>(null)
@@ -215,7 +216,7 @@ onBeforeUnmount(() => {
         :key="`n${i}`"
         class="stack-no"
         data-testid="ys-stack-no"
-        :style="{ left: `${col.x}px`, top: `${view.layout.yard.y + view.layout.yard.h - 17}px`, width: `${col.w}px` }"
+        :style="{ left: `${col.x}px`, top: `${view.layout.yard.y + view.layout.yard.h - LABEL_PX + 2}px`, width: `${col.w}px` }"
       >{{ view.stackLabels[i] }}</span>
       <template
         v-for="region in view.hitRegions.filter((r) => r.kind !== 'stack')"
@@ -447,6 +448,8 @@ onBeforeUnmount(() => {
 .stack-no {
   position: absolute;
   pointer-events: none;
+  height: 16px;
+  line-height: 16px;
   text-align: center;
   font-size: 0.7rem;
   font-weight: 800;

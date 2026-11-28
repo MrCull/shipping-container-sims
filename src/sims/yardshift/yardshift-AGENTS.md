@@ -314,16 +314,19 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   `bandHeights(width)` (the HUD takes two rows below `WIDE_PX` 620, one row above); the surface takes the rest
   (never under `MIN_SURFACE_PX` 200), so the yard is the hero. On a desktop the column is at most `MAX_COLUMN_PX`
   880 wide, centred. Helpers `overlaps`, `contains`, `offset` (surface rect to page rect).
-- Fitted to the level (owner round 8): `screenLayout(box, insets, { stacks, capacity })` caps the surface at
-  `surfaceNeed(width, yard)`, the least surface height that gives full-size boxes (the yard reaches `yardFit` with no
-  height limit), so tall phones with short stacks lose the big empty concrete. The spare goes two thirds to the hint
-  and a third to the controls, up to `MAX_HINT_PX` 124 and `MAX_CONTROLS_PX` 100 (overflow to the other band; what is
-  left over both caps stays with the surface, at most about one box on a 390x844 phone). The controls band is at least
-  `MIN_CONTROLS_PX` 56 (48 px buttons). `Yardshift.vue` passes the level's yard and scales the hint text
-  (`--ys-hint-font`, 0.85 to 1.15 rem) and button height (`--ys-button-h`, 48 to 64 px) with the bands. Hit regions
-  stay layout-only. `modules/screenLayoutFit.test.ts`: every level at the five sizes (bands inside the safe area, no
-  overlaps, controls at least 56, hit regions inside the surface), level 3 on the phone (spare concrete at most one
-  box, it was over three), `surfaceNeed` exact.
+- Fitted to the level (owner round 8, rebalanced in its review): `screenLayout(box, insets, { stacks, capacity })`
+  caps the surface at `surfaceNeed(width, yard)`, the least surface height at which the truck bays reach their largest
+  share (`MAX_BAY_SHARE` 0.3, so trucks fill their bays) and the yard gives full-size boxes (`yardFit` with no height
+  limit). Spare height then goes two thirds to the hint and a third to the controls, up to `MAX_HINT_PX` 72 (one or two
+  lines) and `MAX_CONTROLS_PX` 60 (48 to 52 px buttons); only what is left over goes to concrete headroom (about 1.5
+  boxes for level 3 on a 390x844 phone, it was over three). The controls band is at least `MIN_CONTROLS_PX` 56.
+  `Yardshift.vue` passes the level's yard and scales the hint text (`--ys-hint-font`, up to 1 rem) and button height
+  (`--ys-button-h`, 48 to 52 px). The stack numbers have their own row under the ground line (`LABEL_PX` 24, the
+  label 16 px tall, clear of the gantry rail). Hit regions stay layout-only. `modules/screenLayoutFit.test.ts`: every
+  level at the five sizes (bands inside the safe area, no overlaps, controls at least 56, hit regions inside the
+  surface), level 3 on the phone (bays full, hint and controls at their caps, concrete at most two boxes),
+  `surfaceNeed` exact. Cover: `assets/cover.png` is now level 3 after `{ type: 'rehandle', from: 2, to: 4 }` at
+  1280x800, the play surface (880x493) scaled to 640x360, 8-bit palette.
 - Highlight (owner round 8): with a selection, the stack whose top is the next container is not shown as a
   destination (`shownDestinations`: a tap there collects); a drag keeps it (a drop places), and so does deadline 0.
 - `Yardshift.vue` measures its root (top edge to the window bottom, so the page never scrolls) and the safe-area

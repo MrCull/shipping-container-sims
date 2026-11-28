@@ -49,8 +49,8 @@ export interface YardGeometry {
   parkY: number
 }
 
-/** Room under the ground line for the stack numbers. */
-export const LABEL_PX = 18
+/** Room under the ground line for the stack numbers: their own row, clear of the gantry rail (owner round 8 review). */
+export const LABEL_PX = 24
 /** Share of the column a container front takes; the end face takes `DEPTH` more (0.91 of the column in all). */
 const FRONT = 0.74
 const DEPTH = 0.17

@@ -5,8 +5,8 @@
 import { describe, expect, it } from 'vitest'
 import { createShift } from './engine'
 import { LEVELS, levelByNumber } from './levels'
-import { layoutFor, present } from './presentation'
-import { bandHeights, contains, MIN_CONTROLS_PX, NO_INSETS, offset, overlaps, screenLayout, surfaceNeed, type Insets, type ScreenLayout } from './screenLayout'
+import { layoutFor, MAX_BAY_SHARE, present } from './presentation'
+import { bandHeights, contains, MAX_CONTROLS_PX, MAX_HINT_PX, MIN_CONTROLS_PX, NO_INSETS, offset, overlaps, screenLayout, surfaceNeed, type Insets, type ScreenLayout } from './screenLayout'
 import { yardFit } from './yardGeometry'
 import type { Rect } from '../types/presentation'
 
@@ -43,6 +43,12 @@ function spareConcrete(surface: Rect, yard: { stacks: number; capacity: number }
   return layout.yard.h - yardFit(colW, yard.capacity, Infinity).h
 }
 
+/** The truck bays at their largest share of the surface below the beam room. */
+function baysFull(surface: Rect, yard: { stacks: number; capacity: number }): boolean {
+  const layout = layoutFor(yard.stacks, { width: surface.w, height: surface.h }, yard.capacity)
+  return layout.road.h >= Math.round((layout.yard.y + layout.yard.h - layout.road.y) * MAX_BAY_SHARE) - 1
+}
+
 describe('Yardshift screen layout fitted to the level (owner round 8)', () => {
   it('the controls band always fits 48 px thumb targets', () => {
     for (const w of [390, 820, 1280]) expect(bandHeights(w).controls).toBeGreaterThanOrEqual(MIN_CONTROLS_PX)
@@ -73,10 +79,18 @@ describe('Yardshift screen layout fitted to the level (owner round 8)', () => {
     const plain = screenLayout({ width: 390, height: 793 })
     const fitted = screenLayout({ width: 390, height: 793 }, NO_INSETS, yard)
     expect(spareConcrete(plain.surface, yard)).toBeGreaterThan(40)
-    // At most one box of extra headroom is left over the hint and controls caps (it was over three boxes).
+    // Owner round 8 review order: the truck bays at their largest share first, then a modest hint (at most 72 px) and
+    // 48 to 52 px buttons (controls at most 60 px), and only then concrete: at most two boxes of it (it was over three).
     const boxH = yardFit(layoutFor(yard.stacks, { width: fitted.surface.w, height: fitted.surface.h }, yard.capacity).columns[0]!.w, yard.capacity, Infinity).boxH
-    expect(spareConcrete(fitted.surface, yard)).toBeLessThanOrEqual(boxH)
-    expect(spareConcrete(plain.surface, yard)).toBeGreaterThan(3 * boxH)
+    expect(spareConcrete(fitted.surface, yard)).toBeLessThanOrEqual(2 * boxH)
+    const bays = layoutFor(yard.stacks, { width: fitted.surface.w, height: fitted.surface.h }, yard.capacity)
+    const total = bays.yard.y + bays.yard.h - bays.road.y
+    expect(bays.road.h).toBeGreaterThanOrEqual(Math.round(total * MAX_BAY_SHARE) - 1)
+    expect(fitted.hint.h).toBe(MAX_HINT_PX)
+    expect(fitted.controls.h).toBe(MAX_CONTROLS_PX)
+    expect(MAX_HINT_PX).toBeLessThanOrEqual(72)
+    expect(MAX_CONTROLS_PX).toBeLessThanOrEqual(60)
+    expect(spareConcrete(plain.surface, yard)).toBeGreaterThan(spareConcrete(fitted.surface, yard))
     expect(fitted.surface.h).toBeLessThan(plain.surface.h)
     expect(fitted.hint.h).toBeGreaterThan(plain.hint.h)
     expect(fitted.controls.h).toBeGreaterThan(plain.controls.h)
@@ -93,12 +107,14 @@ describe('Yardshift screen layout fitted to the level (owner round 8)', () => {
     expect(screenLayout({ width: 390, height: 300 }, NO_INSETS, yard).surface.h).toBeGreaterThanOrEqual(200)
   })
 
-  it('surfaceNeed gives full-size boxes with no spare concrete', () => {
+  it('surfaceNeed gives full bays and full-size boxes, and one pixel less does not', () => {
     for (const level of LEVELS) {
       const yard = yardOf(level.number)
       const need = surfaceNeed(390, yard)
       expect(spareConcrete({ x: 0, y: 0, w: 390, h: need }, yard)).toBeGreaterThanOrEqual(0)
-      expect(spareConcrete({ x: 0, y: 0, w: 390, h: need - 1 }, yard)).toBeLessThan(0)
+      const below = { x: 0, y: 0, w: 390, h: need - 1 }
+      expect(spareConcrete(below, yard) < 0 || !baysFull(below, yard)).toBe(true)
+      expect(baysFull({ x: 0, y: 0, w: 390, h: need }, yard)).toBe(true)
     }
   })
 })

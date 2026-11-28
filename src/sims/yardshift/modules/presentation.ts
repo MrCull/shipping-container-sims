@@ -83,7 +83,7 @@ const BAY_GAP = 12
 /** Share of the surface the truck bays take when the layout knows the capacity (art pass 3: 20 to 24 %). */
 export const BAY_SHARE = 0.22
 /** Most of the surface the bays grow to when a tall phone leaves height over (the rest goes to the road above). */
-export const MAX_BAY_SHARE = 0.24
+export const MAX_BAY_SHARE = 0.3
 
 /** Room at the top of the surface for the gantry beam, which spans over the road strip (owner round 5). */
 export const BEAM_ROOM_PX = 26
