@@ -136,8 +136,9 @@ and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3)
   (#1 included, false once the shift ends), `bonusActive` and `glint` (active bonus, no glint under reduced motion),
   `QueueItem.active`, and `ViewModel.nextMarker` (`{ stack, buried }`, null when the shift is over, the next box is
   not in the yard, or a receipt is mandatory). Hit regions stay layout-only (tested calm, urgent, reduced and selected).
-- Screenshots: `docs/prototypes/2d/` (art pass 3, phone 390x844 at 2x: owner round 6 start choice at level 3, and
-  level 3 before and after collecting #1 (colours unchanged, #6 red); level 2 bonus window open on #3; level 4 mandatory receipt; tutorial start; tutorial with #4's bonus window open
+- Screenshots: `docs/prototypes/2d/` (art pass 3, phone 390x844 at 2x: owner round 8 start choice on a plain
+  backdrop, level 3 start fitted (`phone-l3-start.png`), the ready cue, the result reveal mid-animation and final with
+  NEW BEST and the next level preview; level 3 after collecting #1 (owner round 5 layout) (colours unchanged, #6 red); level 2 bonus window open on #3; level 4 mandatory receipt; tutorial start; tutorial with #4's bonus window open
   and its coaching line; desktop 1280x800 level 4). Re-captured in owner round 5 (five rainbow colours, bright gold,
   trucks above the yard), 8-bit palette PNGs.
 - Active bonus shine (owner round 4): the sweep is clipped inside the front face's outline, and the next box's white
@@ -181,7 +182,8 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   a rehandle adds `REHANDLE_CREDIT_MS` (+1 s, `time-credit` event) and never touches the shift. With the truck clock
   at 0 the part of a step past it drains the shift at `level.overtimeMultiplier` (`overtime-start`/`-end` events).
   Shift 0 sets status `failed` with `failure.reason` `timeout` (`failed` event). Clocks never go negative.
-- Pause reasons (`pause`/`resume` actions, each held on its own): `intro`, `player`, `animation`, `hidden`. While
+- Pause reasons (`pause`/`resume` actions, each held on its own): `intro`, `player`, `animation`, `hidden`, `ready`
+  (the ready cue, owner round 8). While
   `animation` is held every move is rejected as `crane-busy`, and `input` drops taps (no queued double move).
 - `clocksView(state)` (presentation) gives both HUD clocks: text, bar fraction (truck: value over
   max(allowance, value), never above 1), red, shake (overtime on both). `craneDurationMs(dx)` is
@@ -255,7 +257,25 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   level N loads (held by the `intro` pause) under the `start` overlay, "Welcome back" with "Start from level 1"
   (`startFromOne`, first and primary, owner round 7), "Continue at level N" (`continueAt`, its intro) and Levels (closing the picker returns to the
   choice); `yardshiftStoreEntry.test.ts`;
-  `store.loadLevel(n, { intro: true })` holds the `intro` pause until `startShift`. The control bar under the hint has
+  `store.loadLevel(n, { intro: true })` holds the `intro` pause until `startShift`.
+- **One screen between shifts (owner round 8).** The result (or fail) screen is the only stop between shifts.
+  `loadLevel(n, { start })` takes a `LevelStart` (`entry`, `picker`, `next`, `retry`) and `opensIntro(start)` decides:
+  the intro only for the first level of a visit (`enter`, `startFromOne`) and a level from the picker (`pickLevel`);
+  "Next shift ›" (`nextShift`), "Retry", "Try again ›" and Restart (`restart`) start at once. With no `start` (the dev
+  hook) play starts at once with no cue. Every start but the dev hook runs the ready cue: `beginReady` holds the
+  `ready` pause for `READY_MS` (1000), `frame` counts `store.readyMs` down (only while no other pause is held) and
+  releases it with no tap; taps and keys are dropped meanwhile (`send`), the music keeps playing. `Yardshift.vue`
+  shows `readyLabel(ms)` ("3", "2", "1", "Go") over the surface (`ys-ready`). The result folds in what the intro gave:
+  `resultView(state, min, count, { level, minRehandles }, newBest)` adds `next` (`Next: n. Name`, three-star target,
+  tip) and `newBest` (`isNewBest(previous, stars, score)`: a level completed before beats its best score or stars; a
+  first completion is not a new best; the store sets `store.newBest` on `completed`). Result juice is render-only in
+  `YardScreens.vue`: `resultReveal(elapsedMs, stars, score)` pops the stars in one by one (`STAR_FIRST_MS` 250, then
+  every `STAR_GAP_MS` 300, a scale overshoot), counts the score up over `SCORE_COUNT_MS` 700 and shows "NEW BEST" when
+  done (`REVEAL_MS`); each popped star calls `store.starChime(n)`, which sends `starCue(n)` (a rising bell, `star`,
+  detail 1 to 3) down the audio cue path. A tap on the card skips to the final state (no further chimes); reduced
+  motion shows it at once. Tests: `screens.test.ts` (one screen between shifts), `store/yardshiftStoreFlow.test.ts`
+  (Next with no intro, the clock frozen during the cue, taps dropped, Retry, the picker's intro, NEW BEST, star chimes).
+  The start choice has a plain backdrop (`.screen.plain`, no dimmed level behind it). The control bar under the hint has
   Pause, Undo (reason shown at 3 s or less) and Restart (restart skips the intro). U calls `store.undo()`; Esc opens the pause menu, and closes it (or the level
   picker) again.
 
@@ -294,6 +314,18 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   `bandHeights(width)` (the HUD takes two rows below `WIDE_PX` 620, one row above); the surface takes the rest
   (never under `MIN_SURFACE_PX` 200), so the yard is the hero. On a desktop the column is at most `MAX_COLUMN_PX`
   880 wide, centred. Helpers `overlaps`, `contains`, `offset` (surface rect to page rect).
+- Fitted to the level (owner round 8): `screenLayout(box, insets, { stacks, capacity })` caps the surface at
+  `surfaceNeed(width, yard)`, the least surface height that gives full-size boxes (the yard reaches `yardFit` with no
+  height limit), so tall phones with short stacks lose the big empty concrete. The spare goes two thirds to the hint
+  and a third to the controls, up to `MAX_HINT_PX` 124 and `MAX_CONTROLS_PX` 100 (overflow to the other band; what is
+  left over both caps stays with the surface, at most about one box on a 390x844 phone). The controls band is at least
+  `MIN_CONTROLS_PX` 56 (48 px buttons). `Yardshift.vue` passes the level's yard and scales the hint text
+  (`--ys-hint-font`, 0.85 to 1.15 rem) and button height (`--ys-button-h`, 48 to 64 px) with the bands. Hit regions
+  stay layout-only. `modules/screenLayoutFit.test.ts`: every level at the five sizes (bands inside the safe area, no
+  overlaps, controls at least 56, hit regions inside the surface), level 3 on the phone (spare concrete at most one
+  box, it was over three), `surfaceNeed` exact.
+- Highlight (owner round 8): with a selection, the stack whose top is the next container is not shown as a
+  destination (`shownDestinations`: a tap there collects); a drag keeps it (a drop places), and so does deadline 0.
 - `Yardshift.vue` measures its root (top edge to the window bottom, so the page never scrolls) and the safe-area
   insets (a hidden probe padded with `env(safe-area-inset-*)`), places every band absolutely at its rect
   (`overflow: hidden`), and gives the store the surface size as the presentation viewport. `SimPage.vue` uses
@@ -425,7 +457,7 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
 - **Music (#390):** `composables/useYardMusic.ts` (mounted by `Yardshift.vue`) loops one `Audio` element through
   `followMasterGain(element, MUSIC_GAIN, 'music')` (`MUSIC_GAIN` 0.035 in `modules/music.ts`: 0.3, then 0.18 in owner round 4, 0.08 in round 5, 0.035 in round 6), so the master and music
   sliders and mute change it live. `musicPlaying(state)` (pure, `modules/music.test.ts`): plays while the shift status
-  is `playing` with no pause but `animation`; the intro, pause menu, level picker, a hidden tab and the end of the
+  is `playing` with no pause but `animation` or `ready`; the intro, pause menu, level picker, a hidden tab and the end of the
   shift pause it. Unmount stops it and releases the element; the menu music stops when the home page unmounts. A
   blocked autoplay retries on the next pointer or key press.
 - **Sound on entry (owner round 5):** the home page starts muted by default (AGENTS.md, "Volume and mute");
@@ -512,8 +544,9 @@ coordinates so smoke tests tap real points.
   `yardshift-tutorial.smoke.ts` (phone viewport, home tile to route, tutorial won by touch taps); spec 2
   `yardshift-receipt.smoke.ts` (level 4 driven to a mandatory receipt through `window.__ys`: arrow over the receipt bay
   and dimming, both cleared by a real tap on the receipt truck); spec 3 `yardshift-progress.smoke.ts` (desktop
-  viewport: level 1's fixture through `window.__ys` gives the result screen, the reload shows the start choice, "Continue at
-  level 2" opens level 2's intro and the picker shows level 1's stars and level 2 unlocked). Each spec under 10 s. Spec 1 taps "Start shift" first.
+  viewport: level 1's fixture through `window.__ys` gives the result screen with level 2's preview, "Next shift"
+  starts level 2 with no intro and the ready cue ends untapped, the reload shows the start choice, "Continue at
+  level 2" opens level 2's intro and the picker shows level 1's stars and level 2 unlocked). Each spec under 10 s. Spec 1 taps "Start shift" first and waits for the ready cue to end.
   Timings (review of #374, `--repeat-each=2`, dev project): tutorial 4.6 to 4.7 s, receipt 1.4 to 2.0 s, progress
   2.8 to 3.0 s (before the scene rework: 8.1, 4.2 to 5.5 and 2.3 to 2.9 s). A software-GL frame was about 140 ms there and a touch tap costs about 5 frames, so spec 1 reads the tap
   points once and waits for each crane move with a `raf`-polled `waitForFunction`, not `expect` retries.
