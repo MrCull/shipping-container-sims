@@ -26,6 +26,7 @@ import {
   burst,
   chevronBounce,
   collectMotion,
+  containerLook,
   type Fx,
   fxProgress,
   liveFx,
@@ -71,8 +72,11 @@ interface Paint {
   colour: string
   /** A bonus still worth its bonus: the static star badge. */
   bonus: boolean
-  /** The active bonus (next, window open): gold body, halo, shine, sparkles (owner, art pass 3). */
-  gold?: boolean
+  /**
+   * The active bonus (next, window open): a bright gold rim glow, shine, sparkles, bouncing star and countdown ring.
+   * Effects only: the body keeps its own colour (owner: a container never changes colour, never gold or brown).
+   */
+  goldRim?: boolean
   /** The next container: a slightly brighter fill (the glow paints its outline). */
   next?: boolean
   heavy: boolean
@@ -87,8 +91,6 @@ interface Paint {
   glint?: boolean
   /** The open bonus window on this container: its remaining fraction 0..1. */
   window?: number | null
-  /** A missed bonus fading from gold, 0..1. */
-  miss?: number | null
   /** On top of its stack (or on the truck): the star badge sits over the corner, else inside the side. */
   exposed?: boolean
   /** Squash on landing. */
@@ -169,9 +171,9 @@ function heavyTile(g: CanvasRenderingContext2D, x: number, y: number, s: number)
 /**
  * The faces of a container (owner, art pass 3: the v1 look): a flat front in its colour (slightly brighter when it is
  * next), one light top face, a darker end face, a few soft ribs, subtle door bars at the right end, thin rails and
- * corner castings. No gradients or busy texture, except on the active bonus's metallic gold.
+ * corner castings. No gradients or busy texture. Always in the container's own colour (owner: a bonus never tints it).
  */
-function containerSide(g: CanvasRenderingContext2D, b: Box, colour: string, gold: boolean, bright = false): void {
+function containerSide(g: CanvasRenderingContext2D, b: Box, colour: string, bright = false): void {
   const { x, y, w, h, dx, dy } = b
   const rail = Math.max(1.5, h * 0.06)
   const door = w * 0.16
@@ -185,7 +187,7 @@ function containerSide(g: CanvasRenderingContext2D, b: Box, colour: string, gold
   g.lineTo(x + w + dx, y - dy)
   g.lineTo(x + w, y)
   g.closePath()
-  g.fillStyle = gold ? C['gold-shine'] : tone(0.38)
+  g.fillStyle = tone(0.38)
   g.fill()
   // End face, darker.
   g.beginPath()
@@ -194,28 +196,17 @@ function containerSide(g: CanvasRenderingContext2D, b: Box, colour: string, gold
   g.lineTo(x + w + dx, y + h - dy)
   g.lineTo(x + w, y + h)
   g.closePath()
-  g.fillStyle = gold ? C['gold-deep'] : tone(-0.3)
+  g.fillStyle = tone(-0.3)
   g.fill()
-  if (gold) {
-    // Bright metallic gold (owner round 5: never brown): a light gold face with a white highlight band across its upper
-    // third and a warm gold shade at the foot, distinct from every sequence colour.
-    const body = g.createLinearGradient(0, y, 0, y + h)
-    body.addColorStop(0, C['gold-body'])
-    body.addColorStop(0.2, C['gold-body'])
-    body.addColorStop(0.3, C['gold-shine'])
-    body.addColorStop(0.4, C['gold-body'])
-    body.addColorStop(0.75, C['gold-body'])
-    body.addColorStop(1, C['gold-deep'])
-    g.fillStyle = body
-  } else g.fillStyle = front
+  g.fillStyle = front
   g.fillRect(x, y, w, h)
   // A few soft ribs across the front, short of the door end.
   const ribs = Math.max(3, Math.min(6, Math.round((w - door) / 11)))
   const step = (w - door) / (ribs + 1)
-  g.fillStyle = gold ? 'rgb(214 150 20 / 30%)' : tone(-0.12)
+  g.fillStyle = tone(-0.12)
   for (let i = 1; i <= ribs; i++) g.fillRect(Math.round(x + i * step), y + rail + 1, 1.5, h - 2 * rail - 2)
   // End face ribs, two of them.
-  g.strokeStyle = gold ? 'rgb(255 255 255 / 45%)' : tone(-0.4)
+  g.strokeStyle = tone(-0.4)
   g.lineWidth = 1
   g.beginPath()
   for (const f of [0.33, 0.66]) {
@@ -225,7 +216,7 @@ function containerSide(g: CanvasRenderingContext2D, b: Box, colour: string, gold
   g.stroke()
   // Door end: two subtle locking bars.
   const dxp = x + w - door
-  g.strokeStyle = gold ? 'rgb(214 150 20 / 40%)' : tone(-0.2)
+  g.strokeStyle = tone(-0.2)
   g.lineWidth = 1.5
   g.beginPath()
   for (const f of [0.35, 0.72]) {
@@ -235,7 +226,7 @@ function containerSide(g: CanvasRenderingContext2D, b: Box, colour: string, gold
   }
   g.stroke()
   // Top and bottom rails.
-  g.fillStyle = gold ? C['gold-deep'] : tone(-0.22)
+  g.fillStyle = tone(-0.22)
   g.fillRect(x, y, w, rail)
   g.fillRect(x, y + h - rail, w, rail)
   // Four corner castings.
@@ -263,30 +254,18 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
   const { x, y, w, h } = b
   // A soft halo under the box: gold for the active bonus, white for the next container (pulsing unless still).
   const glowPulse = p.still ? 0.6 : pulse(now, 1000, p.seed)
-  if (p.gold || p.glow) {
+  if (p.goldRim || p.glow) {
     g.save()
-    g.shadowColor = p.gold ? 'rgb(255 190 60 / 95%)' : `rgb(255 255 255 / ${Math.round(55 + 40 * glowPulse)}%)`
-    g.shadowBlur = p.gold ? 16 + 8 * glowPulse : 10 + 8 * glowPulse
+    g.shadowColor = p.goldRim ? 'rgb(255 214 74 / 95%)' : `rgb(255 255 255 / ${Math.round(55 + 40 * glowPulse)}%)`
+    g.shadowBlur = p.goldRim ? 16 + 8 * glowPulse : 10 + 8 * glowPulse
     g.fillStyle = C.outline
     outline(g, b)
     g.fill()
     g.restore()
   }
-  const gold = p.gold || (p.miss != null && p.miss < 1)
-  containerSide(g, b, p.colour, false, p.next)
-  if (gold) {
-    // Gold over the box's own colour; a missed bonus fades it out.
-    g.save()
-    g.globalAlpha = p.gold ? 1 : 1 - (p.miss ?? 1)
-    containerSide(g, b, p.colour, true)
-    g.restore()
-    // The sequence colour runs along the bottom rail, so the order still reads on gold.
-    if (p.gold) {
-      g.fillStyle = p.colour
-      g.fillRect(x + w * 0.08, y + h - Math.max(2.5, h * 0.12), w * 0.66, Math.max(2.5, h * 0.12))
-    }
-  }
-  if (p.gold && p.glint && !p.still) {
+  // The body is always the box's own colour (owner): a bonus is shown by effects only, never by tinting it.
+  containerSide(g, b, p.colour, p.next)
+  if (p.goldRim && p.glint && !p.still) {
     // Shine sweep: a slanted light band crossing the box every 1.6 s.
     const s = shineAt(now, p.seed)
     if (s !== null) {
@@ -340,8 +319,8 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
     const s = Math.max(9, Math.min(h * 0.5, w * 0.18))
     heavyTile(g, x + w * 0.84 - s - 2, y + h - s - 3, s)
   }
-  if (p.gold) {
-    // Sparkles on the gold (fast: the bonus window is open).
+  if (p.goldRim) {
+    // Sparkles at the box ends (fast: the bonus window is open).
     if (p.glint && !p.still) {
       g.fillStyle = C['gold-shine']
       for (const sp of sparkles(now, p.seed, p.window != null).slice(0, 3)) {
@@ -354,7 +333,24 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
     }
     // The star badge goes on the top-left corner casting in a second pass (`badge`), over every box.
   }
-  if (p.glow && !p.red && !p.selected) {
+  if (p.goldRim && !p.red && !p.selected) {
+    // The active bonus: a bright gold rim with a breathing gold glow, outside the box only (`clipOutside`), so the
+    // gold never lies over the body and the box keeps its own colour.
+    g.save()
+    clipOutside(g, b)
+    g.shadowColor = `rgb(255 214 74 / ${Math.round(70 + 30 * glowPulse)}%)`
+    g.shadowBlur = 8 + 8 * glowPulse
+    g.lineWidth = 7
+    g.strokeStyle = C['gold-body']
+    outline(g, b)
+    g.stroke()
+    g.shadowBlur = 0
+    g.lineWidth = 2.5
+    g.strokeStyle = C['gold-shine']
+    outline(g, b)
+    g.stroke()
+    g.restore()
+  } else if (p.glow && !p.red && !p.selected) {
     // The next container: a thick bright white outline with a soft outer glow that breathes (static when still).
     // Clipped to outside the box (owner round 4), so the glow never washes a pale band over the dark end face.
     g.save()
@@ -418,12 +414,12 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
 function badge(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): void {
   const r = Math.max(6, Math.min(b.h * 0.27, 10))
   // Static until it is the active bonus (owner, art pass 3): only then does the badge bounce.
-  const bounce = p.gold && p.glint && !p.still ? -2.5 * Math.abs(Math.sin(now * 0.005 + p.seed)) : 0
+  const bounce = p.goldRim && p.glint && !p.still ? -2.5 * Math.abs(Math.sin(now * 0.005 + p.seed)) : 0
   // Over the top-left corner, kept inside its own column (art pass 3), clear of the number.
   const bx = b.x + r * 0.55
   const by = b.y - b.dy * 0.5 - 1 + bounce
   medallion(g, bx, by, r)
-  if (p.gold && p.window != null) {
+  if (p.goldRim && p.window != null) {
     g.lineCap = 'round'
     g.lineWidth = 3
     g.strokeStyle = 'rgb(255 255 255 / 45%)'
@@ -493,7 +489,7 @@ function dust(g: CanvasRenderingContext2D, b: Box, t: number): void {
   }
 }
 
-/** A grey poof where a missed bonus lost its gold. */
+/** A grey poof where a missed bonus lost its star (the body keeps its colour). */
 function poof(g: CanvasRenderingContext2D, b: Box, t: number): void {
   g.fillStyle = `rgb(239 231 214 / ${Math.round((1 - t) * 85)}%)`
   for (let i = 0; i < 5; i++) {
@@ -881,6 +877,12 @@ export function useYardCanvas(
     const above = layout.collection.y - geo.road.y
     road(g, geo.road, geo.gantry.beamY, above > 30 ? [geo.road.y + above / 2, layout.collection.y + layout.collection.h - 3] : [layout.collection.y + layout.collection.h - 3])
     floor(g, geo)
+    // A receipt is mandatory (deadline 0): the yard floor dims under the containers, never over them, so no box is
+    // darkened to brown or muddied (owner); the DOM `ys-dim` frame marks the yard.
+    if (vm.dimYard) {
+      g.fillStyle = 'rgb(8 19 29 / 45%)'
+      g.fillRect(geo.floor.x, geo.floor.y, geo.floor.w, geo.floor.h)
+    }
     // Destination columns: a soft green floor tint under the ghost.
     layout.columns.forEach((col, i) => {
       if (vm.destinations.includes(i)) {
@@ -917,7 +919,8 @@ export function useYardCanvas(
     g.translate(motion.x, motion.y)
     truckFacing(g, layout.collection, geo, 'left', C['cab-white'], C['cab-teal'])
     if (collecting && motion.carrying) {
-      const paint: Paint = { ...collecting, gold: collecting.bonus, heavy: false, exposed: true, seed: 1 }
+      // Its own colour on the trailer; a collected bonus keeps its star badge, and the gold is the coin burst.
+      const paint: Paint = { ...collecting, heavy: false, exposed: true, seed: 1 }
       container(g, collectTruck.cargo, paint, now)
       if (paint.bonus) badge(g, collectTruck.cargo, paint, now)
     }
@@ -932,7 +935,7 @@ export function useYardCanvas(
         : null
     const movingCargo = m && m.from === RECEIPT_TRUCK ? vm.receiptCargo : null
 
-    // Effects keyed to a target: the landing squash on a stack top, the reject shake, the missed-bonus fade.
+    // Effects keyed to a target: the landing squash on a stack top, the reject shake, the missed-bonus poof.
     const fxFor = (target: HitTarget, kind: 'land' | 'reject') =>
       fx.find((f) => f.kind === kind && f.target.kind === target.kind && (target.kind !== 'stack' || (f.target.kind === 'stack' && f.target.index === target.index)))
     const missFor = (id: number) => fx.find((f): f is Extract<Fx, { kind: 'bonus-miss' }> => f.kind === 'bonus-miss' && f.id === id)
@@ -952,7 +955,6 @@ export function useYardCanvas(
           red: u.red || (reject !== undefined && rt < 1),
           glow: u.glow,
           window: windowFor(c.id),
-          miss: miss ? fxProgress(miss, now) : null,
           squash: land ? squash(fxProgress(land, now)) : undefined,
           still: reduced,
         },
@@ -977,7 +979,8 @@ export function useYardCanvas(
       const bob = c.next && !c.selected ? nextBob(now, reduced) : 0
       if (c.next && !reduced) animated = true
       const b = moveBox(boxAt(geo, layout, c.stack, c.tier, lift), d.dx, bob)
-      const paint: Paint = { ...c, ...d.paint, gold: c.bonusActive, exposed: top, seed: c.id }
+      const look = containerLook(c)
+      const paint: Paint = { ...c, ...d.paint, colour: look.body, goldRim: look.goldRim, glint: look.sparkle, exposed: top, seed: c.id }
       container(g, b, paint, now)
       if (c.bonus) badges.push({ b, p: paint })
       if (d.land) dust(g, b, fxProgress(d.land, now))
@@ -1007,9 +1010,9 @@ export function useYardCanvas(
     let gripping = false
     if (m && (moving || movingCargo)) {
       const paint: Paint = moving
-        ? { ...moving, gold: moving.bonusActive, selected: false, glint: false, exposed: true, seed: moving.id }
+        ? { ...moving, colour: containerLook(moving).body, goldRim: moving.goldRim, selected: false, glint: false, exposed: true, seed: moving.id }
         : { ...movingCargo!, colour: C['receipt-cargo'], tag: 'IN', selected: false, exposed: true, seed: movingCargo!.id }
-      carried = { label: paint.label, colour: paint.colour, bonus: paint.gold ?? false }
+      carried = { label: paint.label, colour: paint.colour, bonus: paint.goldRim ?? false }
       const src = moving ? boxAt(geo, layout, m.from, moving.tier) : receiptTruck.cargo
       const dst = m.to >= 0 ? boxAt(geo, layout, m.to, stackHeight(m.to)) : collectTruck.cargo
       const p = cranePhase(m.progress)

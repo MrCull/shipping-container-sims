@@ -22,7 +22,7 @@ describe('Yardshift 2D yard palette', () => {
     for (const [name, hex] of Object.entries(YARD_COLOURS)) expect(palette).toContain(`--ys-yard-${name}: ${hex};`)
   })
 
-  it('the active bonus is bright metallic gold, never brown (owner round 5): every gold face is light and warm', () => {
+  it('the bonus gold (rim glow, sparkles, coins) is bright, never brown: every gold shade is light and warm', () => {
     const rgb = (hex: string) => [16, 8, 0].map((s) => ((parseInt(hex.slice(1), 16) >> s) & 255) / 255)
     const lum = (hex: string) =>
       rgb(hex)
@@ -32,7 +32,7 @@ describe('Yardshift 2D yard palette', () => {
     expect(YARD_COLOURS['gold-deep']).toBe('#f0b428')
     for (const name of ['gold-shine', 'gold-body', 'gold-deep'] as const) {
       const hex = YARD_COLOURS[name]
-      // Brown is a dark orange: a gold face keeps a relative luminance of at least 0.45.
+      // Brown is a dark orange: a gold shade keeps a relative luminance of at least 0.45.
       expect(lum(hex), name).toBeGreaterThanOrEqual(0.45)
       const [r, g, b] = rgb(hex)
       expect(r! >= g! && g! >= b!, name).toBe(true)

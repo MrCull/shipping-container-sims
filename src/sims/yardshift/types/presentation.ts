@@ -73,10 +73,13 @@ export interface ContainerView {
   /** Static star badge: a bonus container still worth its bonus (also when buried or grey). */
   bonus: boolean
   /**
-   * The active bonus (art pass 3): this is the next container and its bonus window is open. Only then is it gold, with
-   * shine, sparkles, a bouncing badge and the countdown ring; any other bonus keeps its sequence colour.
+   * The active bonus (art pass 3): this is the next container and its bonus window is open. Its body keeps its own
+   * colour (owner: a container never changes colour); the bonus shows only as effects: a gold rim glow, sparkles, a
+   * bouncing badge and the countdown ring.
    */
   bonusActive: boolean
+  /** A bright gold rim glow round the box: the active bonus only (equals `bonusActive`). Never a body colour. */
+  goldRim: boolean
   /** Heavy cargo (`level.heavy`): an "H" badge on the faces, also when buried or grey. */
   heavy: boolean
   /** The active bonus glints (shine sweep, sparkles, bouncing badge; render only); false under reduced motion. */
@@ -96,7 +99,7 @@ export interface QueueItem {
   colour: string
   /** A small static star: a bonus container still worth its bonus. */
   bonus: boolean
-  /** The active bonus (next, window open): the only gold chip. */
+  /** The active bonus (next, window open): its own colour with a gold star and the gold countdown ring. */
   active: boolean
 }
 

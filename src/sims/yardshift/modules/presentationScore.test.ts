@@ -6,6 +6,7 @@ import { createShift, MAX_STEP_MS } from './engine'
 import { fixtureFor } from './fixtures'
 import { LEVELS, levelByNumber, TUTORIAL } from './levels'
 import { GREY, present, SEQUENCE_COLOURS } from './presentation'
+import { containerLook } from './yardEffects'
 import { YARD_COLOURS } from './yardPalette'
 import type { LevelDef, Shift } from '../types/engine'
 import type { UiState, Viewport } from '../types/presentation'
@@ -71,8 +72,19 @@ describe('Yardshift colours and queue', () => {
     (n, level) => {
       const shift = createShift(level)
       const seen = new Map<number, string>()
+      let activeSeen = 0
       const check = () => {
         const v = vm(shift)
+        // Owner: a bonus container never changes body colour, active (next, window open) or not; gold is effects only.
+        for (const c of v.containers) {
+          const look = containerLook(c)
+          const inWindow = c.id - shift.state.next >= 0 && c.id - shift.state.next < 5
+          const own = inWindow ? SEQUENCE_COLOURS[(c.id - 1) % 5] : GREY
+          expect(look.body, `#${c.id} body (bonus ${c.bonus}, active ${c.bonusActive})`).toBe(own)
+          expect(look.goldRim, `#${c.id} gold rim`).toBe(c.bonusActive)
+          if (c.bonusActive) activeSeen++
+        }
+        for (const q of v.queue) if (q.id !== null) expect(q.colour, `chip #${q.id}`).toBe(SEQUENCE_COLOURS[(q.id - 1) % 5])
         const shown = [...v.containers.map((c) => [c.id, c.colour] as const), ...v.queue.filter((q) => q.id !== null).map((q) => [q.id!, q.colour] as const)]
         for (const [id, colour] of shown) {
           const inWindow = id - shift.state.next >= 0 && id - shift.state.next < 5
@@ -91,6 +103,8 @@ describe('Yardshift colours and queue', () => {
         check()
       }
       expect(shift.state.status).toBe('complete')
+      // Every bonus level's replay passes through active-bonus states (the window opens on a collect).
+      if (level.bonusIds.length > 0) expect(activeSeen).toBeGreaterThan(0)
     },
   )
 
@@ -170,26 +184,28 @@ describe('Yardshift score HUD', () => {
     const shift = createShift({ ...deep, stacks: [[2, 1], [3, 4], [5, 6], [9, 8, 7], []] })
     const v = present(shift.state, NONE, PHONE)
     // #6 is exposed but not next: badge only, no gold, no glint; its chip keeps its colour with a star.
-    expect(v.containers.find((c) => c.id === 6)).toMatchObject({ bonus: true, bonusActive: false, glint: false })
-    expect(v.containers.find((c) => c.id === 3)).toMatchObject({ bonus: true, bonusActive: false, glint: false })
+    expect(v.containers.find((c) => c.id === 6)).toMatchObject({ bonus: true, bonusActive: false, goldRim: false, glint: false })
+    expect(v.containers.find((c) => c.id === 3)).toMatchObject({ bonus: true, bonusActive: false, goldRim: false, glint: false })
     expect(v.queue.map((q) => q.active)).toEqual([false, false, false, false, false])
     expect(v.queue[2]).toMatchObject({ bonus: true, active: false })
   })
 
-  it('the next bonus container turns active (gold, glint) while its window is open; reduced motion keeps it still', () => {
+  it('the next bonus container turns active (gold rim, glint, own body colour) while its window is open; reduced motion keeps it still', () => {
     const shift = createShift({ ...deep, stacks: [[1], [2], [3], [4], [9, 8, 7, 6], [5], []], maxRehandles: 0 })
     shift.dispatch({ type: 'collect' })
     shift.dispatch({ type: 'collect' })
     const v = present(shift.state, NONE, PHONE)
-    expect(v.containers.find((c) => c.id === 3)).toMatchObject({ next: true, bonus: true, bonusActive: true, glint: true })
+    expect(v.containers.find((c) => c.id === 3)).toMatchObject({ next: true, bonus: true, bonusActive: true, goldRim: true, glint: true, colour: SEQUENCE_COLOURS[2] })
+    expect(v.containers.filter((c) => c.goldRim).map((c) => c.id)).toEqual([3])
+    expect(v.queue[0]).toMatchObject({ colour: SEQUENCE_COLOURS[2] })
     expect(v.containers.find((c) => c.id === 6)).toMatchObject({ bonus: true, bonusActive: false, glint: false })
     expect(v.queue[0]).toMatchObject({ id: 3, bonus: true, active: true })
     expect(v.queue.filter((q) => q.active)).toHaveLength(1)
     const still = present(shift.state, { selection: null, reducedMotion: true }, PHONE)
-    expect(still.containers.find((c) => c.id === 3)).toMatchObject({ bonusActive: true, glint: false })
+    expect(still.containers.find((c) => c.id === 3)).toMatchObject({ bonusActive: true, goldRim: true, glint: false })
     run(shift, 1300)
     const after = present(shift.state, NONE, PHONE)
-    expect(after.containers.find((c) => c.id === 3)).toMatchObject({ bonus: false, bonusActive: false, glint: false })
+    expect(after.containers.find((c) => c.id === 3)).toMatchObject({ bonus: false, bonusActive: false, goldRim: false, glint: false, colour: SEQUENCE_COLOURS[2] })
     expect(after.queue[0]!.active).toBe(false)
   })
 })

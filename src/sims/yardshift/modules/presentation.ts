@@ -24,7 +24,7 @@ import type {
 
 /**
  * The five sequence colours in rainbow order, so the sequence reads like a spectrum (owner round
- * 5): red, orange, green, blue, purple. Yellow stays out, so gold is only ever the active bonus; urgency is a white
+ * 5): red, orange, green, blue, purple. Yellow stays out, so gold is only ever a bonus effect; urgency is a white
  * outline flashing red and the receipt cargo is steel, so neither reads as a sequence colour. Each keeps the dark
  * number at 4.5:1 or more.
  */
@@ -55,7 +55,7 @@ export function showsBonus(state: ShiftState, id: number): boolean {
   return id !== state.next || state.bonusMs > 0
 }
 
-/** The active bonus (art pass 3): the next container, a bonus, with its window open. The only gold one. */
+/** The active bonus (art pass 3): the next container, a bonus, with its window open. Gold effects, own body colour. */
 export function bonusActive(state: ShiftState, id: number): boolean {
   return id === state.next && state.bonusMs > 0 && state.level.bonusIds.includes(id)
 }
@@ -345,6 +345,7 @@ export function present(state: ShiftState, ui: UiState, viewport: Viewport): Vie
         colour: colourOf(state, id),
         bonus: showsBonus(state, id),
         bonusActive: bonusActive(state, id),
+        goldRim: bonusActive(state, id),
         heavy: state.level.heavy.includes(id),
         // Art pass 3: only the active bonus glints (render only); every other bonus keeps a static badge.
         glint: !ui.reducedMotion && bonusActive(state, id),

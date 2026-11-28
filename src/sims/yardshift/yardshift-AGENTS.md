@@ -94,7 +94,7 @@ and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3)
   after each crane move onto a stack), `collect` (the collection truck bounces, drives off left with the box and
   comes back empty: it drives along the road strip out past its left edge and returns into its bay from the right,
   clipped to the road up to the bay's right edge so it never shows over the receipt bay), `bonus` (gold flash over the collection bay and a coin and star `burst`),
-  `bonus-miss` (the gold fades to the box's own colour with a poof), `reject` (a refused move shakes the tapped
+  `bonus-miss` (a poof where its star was; the body never changes colour), `reject` (a refused move shakes the tapped
   container sideways in red, `rejectX`). `sparkles` and `shineAt` drive the gold shine.
 - `composables/useYardCanvas.ts` only paints: the road strip (asphalt from the beam down, kerbs, a dashed lane line
   along the trucks' wheels), floor, dashed slot outlines up to capacity,
@@ -107,13 +107,16 @@ and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3)
   right for receipt, none in the receipt bay with no truck; the receipt cargo is a steel/white container
   (`receipt-cargo`) with a bold dark "IN" tag astride its top right edge, so it never reads as a sequence colour), containers (art pass 3, the v1 look: a flat front in its colour, one light top
   face, a darker end face, a few soft ribs, two subtle door bars, thin rails, corner castings, a big bold number with
-  a light halo; the next box is slightly brighter. A bonus box keeps its sequence colour with a static star badge on
-  its top-left corner, inside its column, drawn in a second pass so it never covers a number. Only the active bonus
-  (`bonusActive`: next, window open) is bright metallic gold (owner round 5, never brown: a light `gold-body` #ffd84a
-  face with a white `gold-shine` highlight band across its upper third, a warm `gold-deep` #f0b428 foot and end face;
-  `palette.test.ts` keeps every gold face at relative luminance 0.45 or more; the sequence colours hold no yellow)
-  with its sequence colour along the bottom rail, a gold halo, a shine sweep every 1.6 s, up to three sparkles at the
-  box ends, a bouncing badge and the countdown ring; "H" tile for `heavy`), the NEXT chevron (white, outlined,
+  a light halo; the next box is slightly brighter. **A bonus container never changes body colour** (owner, after
+  round 8: "bonus containers seem to be transferring to brown/gold"): it keeps its sequence colour (or grey beyond
+  the window) in every state, active or not, on a stack, on the crane and on the collection truck. The body fill comes
+  from `containerLook(c)` (`yardEffects.ts`), whose `body` is always `c.colour`. The bonus is effects only: a static
+  star badge on its top-left corner, inside its column, drawn in a second pass so it never covers a number; and for
+  the active bonus (`bonusActive`/`goldRim`: next, window open) a bright gold rim glow outside the box silhouette
+  (`clipOutside`, `gold-body` #ffd84a with a `gold-shine` inner line, in place of the white next rim), a gold halo,
+  a white shine sweep every 1.6 s, up to three sparkles at the box ends, a bouncing badge and the countdown ring; the
+  gold coin burst on collect. `palette.test.ts` keeps every gold shade at relative luminance 0.45 or more; the
+  sequence colours hold no yellow. "H" tile for `heavy`), the NEXT chevron (white, outlined,
   striped in the next box's colour; hidden while the crane works that stack), ghost drop boxes on `destinations`, the blue gantry and the yellow trolley with
   hoist cables and a spreader as long as a box whose twist-lock legs drop when it grips. Selection lifts the box
   `LIFT` (0.3 of its height) with a white rim. The crane move (`cranePhase`, 330 to 460 ms) slides the trolley to the
@@ -126,21 +129,23 @@ and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3)
   (`ys-receipt-status`) at the bay's bottom-left, the dim overlay (`ys-dim`), the bobbing arrow (`ys-arrow`), the
   arrival announcement (36 px down, clear of the beam), the bonus "+250" pop (overshoot scale bounce) in the middle of
   the collection bay, clear of its labels, and the "+5s" (`fly-time`, outside the surface) starting just above the bay
-  and flying to the shift clock; bonus queue chips keep their colour with a small static star, and only the active bonus's chip (`QueueItem.active`)
-  is metallic gold; the
+  and flying to the shift clock; bonus queue chips keep their colour with a small static star, and the active bonus's
+  chip (`QueueItem.active`, class `bonus-active`) keeps its colour too, with a gold glow, its gold star and the gold
+  countdown ring; the
   combo number pops when it changes (`YardQueue.vue`, re-keyed). Reduced motion: no fly, no pop.
 - HUD in the target's style: wordmark and uppercase level title, big shift and next-truck numbers with bars, LOADED
-  with "n/max REHANDLES" under it; queue chips with a top lip and lower rail (gold only for the active bonus, its sequence
-  colour kept as the rail). Band heights: `bandHeights` (HUD 108 px narrow, 74 wide; queue 54; incoming 28).
+  with "n/max REHANDLES" under it; queue chips with a top lip and lower rail, always in their own colour (the active bonus
+  adds a gold glow and ring). Band heights: `bandHeights` (HUD 108 px narrow, 74 wide; queue 54; incoming 28).
 - View-model for the art (art pass 3, `presentationScore.test.ts`): `ContainerView.next` from the start of each turn
-  (#1 included, false once the shift ends), `bonusActive` and `glint` (active bonus, no glint under reduced motion),
+  (#1 included, false once the shift ends), `bonusActive`, `goldRim` (the gold rim flag, equal to `bonusActive`) and `glint` (active bonus, no glint under reduced motion),
   `QueueItem.active`, and `ViewModel.nextMarker` (`{ stack, buried }`, null when the shift is over, the next box is
   not in the yard, or a receipt is mandatory). Hit regions stay layout-only (tested calm, urgent, reduced and selected).
 - Screenshots: `docs/prototypes/2d/` (art pass 3, phone 390x844 at 2x: owner round 8 start choice on a plain
   backdrop, level 3 start fitted (`phone-l3-start.png`), the ready cue, the result reveal mid-animation and final with
   NEW BEST and the next level preview; level 3 after collecting #1 (owner round 5 layout) (colours unchanged, #6 red); level 2 bonus window open on #3; level 4 mandatory receipt; tutorial start; tutorial with #4's bonus window open
   and its coaching line; desktop 1280x800 level 4). Re-captured in owner round 5 (five rainbow colours, bright gold,
-  trucks above the yard), 8-bit palette PNGs.
+  trucks above the yard), 8-bit palette PNGs. The tutorial bonus, level 2 bonus and level 4 mandatory shots were
+  re-captured for the bonus colour fix (own colour plus gold rim; the deadline dim under the boxes).
 - Active bonus shine (owner round 4): the sweep is clipped inside the front face's outline, and the next box's white
   rim and glow are clipped to outside the box silhouette (`clipOutside`), so neither draws a pale band over the dark
   end face or past the box's right edge.
@@ -162,8 +167,7 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   screen (projected), not at a fixed share of the yard. Trucks take 60 to 85 % of the bay length; their heights and the
   receipt cargo scale by `Built.cargoScale` (0.3 to 1.4) so the loaded truck fits under the bay label.
 - Bay labels sit top-left on a scrim pill; `arrowBox` puts the mandatory arrow beside the cab (bay's right end), so
-  it never covers the cargo number. The empty receipt bed is grey (no truck). The bonus glint flashes the body, never
-  the label, so numbers stay dark navy; the open bonus window draws a gold countdown ring round the first queue chip
+  it never covers the cargo number. The empty receipt bed is grey (no truck). The bonus shine is a white sweep (never a tint), so numbers stay dark navy; the open bonus window draws a gold countdown ring round the first queue chip
   (`view.bonus.fraction`). The "+250 · +5s" float starts 36 px above the collection bay.
 - At deadline 0 a stack tap sends `collect(from)`, which the engine rejects with "Receive truck #n first."
   (`receive-first`), so the message and the invalid cue fire. The store clears the arrival announcement on
@@ -514,7 +518,11 @@ properties: the five sequence colours in rainbow order, so the sequence reads li
 **fixed colours (owner round 6):** a container's colour never changes once it has one: `colourSlot` is
 `(n - 1) mod 5` for container n inside the next-five window (n - next in 0..4) and null (grey) beyond it, so #6 takes
 red as #1 leaves and the queue chips match; the "next" marker (outline, bob, chevron), not colour, shows which is next,
-`presentationScore.test.ts` replays every level's solver fixture and checks no container ever changes colour; yellow stays out so gold is only ever the active bonus; each
+`presentationScore.test.ts` replays every level's solver fixture and checks no container ever changes colour, in the
+view-model and in `containerLook(c).body` (bonus containers included, active-bonus states asserted to occur), and that
+`goldRim` is set exactly on the active bonus; yellow stays out so gold is only ever a bonus effect. Nothing tints a
+box: the deadline-0 dim darkens the yard floor in the canvas under the containers (a scrim over orange reads brown),
+and the DOM `ys-dim` is only an inset frame; the missed bonus is a poof, no fade; each
 holds the dark number ink at 4.5:1 or more, `presentationScore.test.ts`). Because red and orange are sequence colours,
 urgency is a white outline flashing red, the receipt cargo is steel with an "IN" tag, the receipt bay slate and the
 receipt truck cab steel blue; the deadline arrow stays red. The HUD's shift bar uses `--ys-seq-2` (green). Also grey,

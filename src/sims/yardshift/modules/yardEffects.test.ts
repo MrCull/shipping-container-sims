@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { FOCUS_BASE_RISK } from './presentation'
 import { CHEVRON_BOUNCE } from './yardGeometry'
-import { BOB_PX, burst, chevronBounce, collectMotion, nextBob, FX_MS, fxProgress, liveFx, rejectX, squash, urgencyStyle, vibrateX, VIBRATE_HZ, type Fx } from './yardEffects'
+import { BOB_PX, burst, containerLook, chevronBounce, collectMotion, nextBob, FX_MS, fxProgress, liveFx, rejectX, squash, urgencyStyle, vibrateX, VIBRATE_HZ, type Fx } from './yardEffects'
 
 describe('Yardshift yard effects (render only, deterministic)', () => {
+  it('a container body is always its own colour; the active bonus adds a gold rim and sparkles, never a gold body', () => {
+    const blue = '#4b9cf0'
+    expect(containerLook({ colour: blue, goldRim: false, glint: false })).toEqual({ body: blue, goldRim: false, sparkle: false })
+    expect(containerLook({ colour: blue, goldRim: true, glint: true })).toEqual({ body: blue, goldRim: true, sparkle: true })
+    expect(containerLook({ colour: blue, goldRim: true, glint: false })).toEqual({ body: blue, goldRim: true, sparkle: false })
+  })
+
   it('vibration is a tight sideways buzz: 1 to 2 px at about 27 Hz, none at zero risk', () => {
     expect(vibrateX(0, 123, 1)).toBe(0)
     expect(VIBRATE_HZ).toBeGreaterThanOrEqual(25)

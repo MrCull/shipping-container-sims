@@ -21,7 +21,7 @@ defineProps<{
         v-for="(item, i) in queue"
         :key="i"
         :style="{ '--chip': item.colour }"
-        :class="{ empty: item.id === null, gold: item.active }"
+        :class="{ empty: item.id === null, 'bonus-active': item.active }"
       >
         {{ item.label }}
         <span
@@ -101,15 +101,14 @@ defineProps<{
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-/* Only the active bonus (next, window open) is metallic gold, its sequence colour kept as the lower rail; any other bonus keeps its colour and a small static star (art pass 3). */
-.queue li.gold {
-  background:
-    linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 45%) 42%, transparent 54%),
-    linear-gradient(var(--ys-yard-gold-body) 20%, var(--ys-yard-gold-shine) 32%, var(--ys-yard-gold-body) 44%, var(--ys-yard-gold-deep));
+/* A bonus chip never changes colour (owner): the active bonus (next, window open) keeps its sequence colour and gets a
+   gold rim glow, its gold star and the countdown ring; any other bonus keeps its colour and a small static star. */
+.queue li.bonus-active {
   box-shadow:
     inset 0 4px 0 rgb(255 255 255 / 38%),
-    inset 0 -5px 0 var(--chip),
-    0 0 0 1.5px var(--ys-yard-outline);
+    inset 0 -5px 0 rgb(0 0 0 / 22%),
+    0 0 0 1.5px var(--ys-yard-outline),
+    0 0 8px 2px var(--ys-gold-bright);
 }
 .queue li.empty {
   color: var(--color-text-muted);

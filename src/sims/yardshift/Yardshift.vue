@@ -381,10 +381,13 @@ onBeforeUnmount(() => {
 .incoming.mandatory {
   background: var(--ys-red-dark);
 }
+/* The yard dim at deadline 0: the canvas darkens the floor under the containers, never over them (a scrim over an
+   orange box turns it brown); this frame only outlines the yard. */
 .dim {
   position: absolute;
   pointer-events: none;
-  background: var(--ys-scrim);
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--ys-scrim-strong);
 }
 .arrow {
   position: absolute;

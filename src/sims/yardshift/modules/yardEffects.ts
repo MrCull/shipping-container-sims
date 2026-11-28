@@ -16,7 +16,7 @@ export type Fx =
   | { kind: 'collect'; at: number; label: string; colour: string; bonus: boolean }
   /** A bonus was collected: coin and star burst over the collection truck, gold flash. */
   | { kind: 'bonus'; at: number }
-  /** A bonus was missed: the container's gold fades to its own colour with a poof. */
+  /** A bonus was missed: a poof where its badge was (the body never changes colour). */
   | { kind: 'bonus-miss'; at: number; id: number }
   /** A move was refused: the tapped container shakes red, sideways only. */
   | { kind: 'reject'; at: number; target: HitTarget }
@@ -27,6 +27,24 @@ export const FX_MS: Record<Fx['kind'], number> = {
   bonus: 900,
   'bonus-miss': 520,
   reject: 320,
+}
+
+/** How a container is painted: what the canvas fills its body with, and which bonus effects it adds on top. */
+export interface ContainerLook {
+  /** Body fill: always the container's own colour (sequence colour or grey), whatever its bonus state (owner). */
+  body: string
+  /** The active bonus: a bright gold rim glow round the box. */
+  goldRim: boolean
+  /** The active bonus moving: sparkles, shine and the bouncing star (never under reduced motion). */
+  sparkle: boolean
+}
+
+/**
+ * The look of one container (owner: a container never changes colour). A bonus never tints the body gold, brown or
+ * anything else; the active bonus is shown by effects only, so the body is always `colour`.
+ */
+export function containerLook(c: { colour: string; goldRim: boolean; glint: boolean }): ContainerLook {
+  return { body: c.colour, goldRim: c.goldRim, sparkle: c.goldRim && c.glint }
 }
 
 /** Progress 0..1 of an effect at `now` (1 once it is over). */
