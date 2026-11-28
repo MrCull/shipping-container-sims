@@ -157,6 +157,22 @@ export function heavyPlate(b: Box): Rect {
   return { x: right - w, y: b.y + b.h - h - Math.max(1.5, b.h * 0.06), w, h }
 }
 
+/** Gap between a box and its bonus countdown ring (px). */
+export const RING_PAD = 8
+
+/**
+ * The bonus countdown ring round the active bonus box (review round 9 B4): a rounded rect `RING_PAD` outside the whole
+ * box (front, top and end faces), and the length of its arc for the window's remaining `fraction` (0..1). The arc
+ * starts at the top centre and runs clockwise, so it shrinks back towards the top as the window closes.
+ */
+export function bonusRing(b: Box, fraction: number): { rect: Rect; r: number; perimeter: number; arc: number } {
+  const o = boxBounds(b)
+  const rect = { x: o.x - RING_PAD, y: o.y - RING_PAD, w: o.w + 2 * RING_PAD, h: o.h + 2 * RING_PAD }
+  const r = Math.min(8, rect.h / 4)
+  const perimeter = 2 * (rect.w + rect.h) - 8 * r + 2 * Math.PI * r
+  return { rect, r, perimeter, arc: perimeter * Math.max(0, Math.min(1, fraction)) }
+}
+
 /** Most the NEXT chevron bounces up or down from its rest (px); the renderer's bounce stays inside it. */
 export const CHEVRON_BOUNCE = 3
 

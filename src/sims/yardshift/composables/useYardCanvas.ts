@@ -15,6 +15,7 @@ import { RECEIPT_TRUCK, type CraneMove, type YardFxEvent } from '../store/yardsh
 import {
   boxAt,
   chevronAt,
+  bonusRing,
   freeSlots,
   heavyPlate,
   numberSize,
@@ -365,7 +366,9 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
     outline(g, b)
     g.stroke()
     g.restore()
-  } else if (p.glow && !p.red && !p.selected) {
+  }
+  if (p.goldRim && p.window != null) countdownRing(g, b, p.window)
+  if (!p.goldRim && p.glow && !p.red && !p.selected) {
     // The next container: a thick bright white outline with a soft outer glow that breathes (static when still).
     // Clipped to outside the box (owner round 4), so the glow never washes a pale band over the dark end face.
     g.save()
@@ -447,6 +450,38 @@ function badge(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): void
     g.stroke()
     g.lineCap = 'butt'
   }
+}
+
+/**
+ * The bonus countdown ring round the active bonus box (round 9 B4): a faint white track and a bright gold arc from
+ * the top centre, clockwise, as long as the window's remaining fraction, so it shrinks as the window closes.
+ */
+function countdownRing(g: CanvasRenderingContext2D, b: Box, fraction: number): void {
+  const { rect, r, perimeter, arc } = bonusRing(b, fraction)
+  const { x, y, w, h } = rect
+  const path = () => {
+    g.beginPath()
+    g.moveTo(x + w / 2, y)
+    g.arcTo(x + w, y, x + w, y + h, r)
+    g.arcTo(x + w, y + h, x, y + h, r)
+    g.arcTo(x, y + h, x, y, r)
+    g.arcTo(x, y, x + w, y, r)
+    g.closePath()
+  }
+  g.save()
+  g.lineCap = 'round'
+  g.lineWidth = 4
+  g.strokeStyle = 'rgb(27 38 48 / 45%)'
+  path()
+  g.stroke()
+  if (arc > 0) {
+    g.setLineDash([arc, perimeter + 4])
+    g.lineWidth = 4
+    g.strokeStyle = C['gold-body']
+    path()
+    g.stroke()
+  }
+  g.restore()
 }
 
 /** The NEXT chevron: a bold down-pointing arrow, white with a dark outline and a soft glow, striped in `tint`. */

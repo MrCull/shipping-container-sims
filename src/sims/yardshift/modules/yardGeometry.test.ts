@@ -12,6 +12,7 @@ import {
   boxBounds,
   CHEVRON_BOUNCE,
   chevronAt,
+  bonusRing,
   freeSlots,
   heavyPlate,
   numberSize,
@@ -206,6 +207,20 @@ describe('Yardshift 2D yard geometry', () => {
       })
     })
   }
+
+  it('the bonus countdown ring goes round the whole box and its arc shrinks with the window (round 9 B4)', () => {
+    const b = { x: 100, y: 200, w: 52, h: 38, dx: 9, dy: 6 }
+    const full = bonusRing(b, 1)
+    const bounds = boxBounds(b)
+    expect(contains(full.rect, bounds)).toBe(true)
+    expect(full.rect.x).toBeLessThanOrEqual(bounds.x - 4)
+    const p = full.perimeter
+    expect(p).toBeGreaterThan(2 * (bounds.w + bounds.h))
+    expect(full.arc).toBeCloseTo(p)
+    expect(bonusRing(b, 0.5).arc).toBeCloseTo(p / 2)
+    expect(bonusRing(b, 0).arc).toBe(0)
+    expect(bonusRing(b, 1.7).arc).toBeCloseTo(p)
+  })
 
   it('free slots count capacity times stacks less the containers', () => {
     expect(freeSlots(3, 5, 6)).toBe(9)
