@@ -89,6 +89,14 @@ export function urgencyStyle(c: { shake: number; urgent: boolean }, current: boo
   return { vibrate: c.shake, red: false, glow: false }
 }
 
+/**
+ * While a receipt is mandatory (the yard is dimmed, review round 9 B1) every yard container is calm: no glow, buzz or
+ * red outline, the next one included, so the red arrow on the receipt truck is the only call to action.
+ */
+export function calmWhileDimmed(u: UrgencyStyle, dimmed: boolean): UrgencyStyle {
+  return dimmed ? { vibrate: 0, red: false, glow: false } : u
+}
+
 /** How far the next container bobs (px, peak to peak; owner, art pass 3: about 2 px at about 1 Hz). */
 export const BOB_PX = 2
 

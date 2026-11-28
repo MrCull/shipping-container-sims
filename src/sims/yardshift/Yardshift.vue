@@ -12,6 +12,7 @@ import { readyLabel, undoView } from './modules/screens'
 import { useYardAudio } from './composables/useYardAudio'
 import { useYardMusic } from './composables/useYardMusic'
 import { useYardCanvas } from './composables/useYardCanvas'
+import { redrawMode } from './modules/redrawPolicy'
 import { useYardshiftStore } from './store/yardshiftStore'
 import { NO_INSETS, screenLayout, type Insets } from './modules/screenLayout'
 import { LABEL_PX } from './modules/yardGeometry'
@@ -47,7 +48,14 @@ const surface = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const view = computed(() => store.view)
 const move = computed(() => store.move)
-useYardCanvas(canvas, view, move, { reducedMotion: () => store.ui.reducedMotion ?? false, subscribe: store.onYardEvent })
+/** Redraw mode (round 9 B2): held under any screen or a player or hidden-tab pause, settling once the shift is over. */
+const canvasMode = () =>
+  redrawMode({
+    overlay: store.overlay !== null,
+    paused: store.state.pauses.some((p) => p === 'player' || p === 'hidden' || p === 'intro'),
+    playing: store.state.status === 'playing',
+  })
+useYardCanvas(canvas, view, move, { reducedMotion: () => store.ui.reducedMotion ?? false, subscribe: store.onYardEvent, mode: canvasMode })
 /** The collection bay's caption: the load the next collection fills. */
 const loadNo = computed(() => Math.min(store.state.level.count, store.state.collected + 1))
 useYardAudio(store.onCue)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { FOCUS_BASE_RISK } from './presentation'
 import { CHEVRON_BOUNCE } from './yardGeometry'
-import { BOB_PX, burst, containerLook, chevronBounce, collectMotion, nextBob, FX_MS, fxProgress, liveFx, rejectX, squash, urgencyStyle, vibrateX, VIBRATE_HZ, type Fx } from './yardEffects'
+import { BOB_PX, burst, calmWhileDimmed, containerLook, chevronBounce, collectMotion, nextBob, FX_MS, fxProgress, liveFx, rejectX, squash, urgencyStyle, vibrateX, VIBRATE_HZ, type Fx } from './yardEffects'
 
 describe('Yardshift yard effects (render only, deterministic)', () => {
   it('a container body is always its own colour; the active bonus adds a gold rim and sparkles, never a gold body', () => {
@@ -32,6 +32,15 @@ describe('Yardshift yard effects (render only, deterministic)', () => {
     }
     // Same time, same offset.
     expect(vibrateX(0.7, 456.5, 2)).toBe(vibrateX(0.7, 456.5, 2))
+  })
+
+  it('a mandatory receipt calms the yard: no glow, buzz or red on any container, the next one included (round 9 B1)', () => {
+    for (const shake of [FOCUS_BASE_RISK, 0.6]) {
+      expect(calmWhileDimmed(urgencyStyle({ shake, urgent: false }, true, false), true)).toEqual({ vibrate: 0, red: false, glow: false })
+    }
+    expect(calmWhileDimmed(urgencyStyle({ shake: 0, urgent: true }, true, true), true)).toEqual({ vibrate: 0, red: false, glow: false })
+    const live = urgencyStyle({ shake: 0.6, urgent: false }, true, false)
+    expect(calmWhileDimmed(live, false)).toEqual(live)
   })
 
   it('urgency: calm current glows, low truck clock vibrates red, last seconds vibrate all, reduced motion is static', () => {
