@@ -40,7 +40,7 @@ rehandle the ones in the way, clear the yard. Behavioural baseline: the V20 prot
 The owner rejected the Three.js yard on the phone ("It looks shit!! Try implement it 2d like the original reference
 prototype"), so the yard is a flat illustration in the style of `docs/prototypes/yardshift/target-look.jpg`, drawn
 with Canvas 2D. Canvas rather than SVG: one paint pass per change with no DOM node per shape, cheap per-frame shake
-and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3) for crisp lines.
+and crane frames, and a backing store scaled by `devicePixelRatio` (capped at `MAX_DPR` 2, round 9 B2) for crisp lines.
 
 - `modules/yardGeometry.ts` (pure) places every shape from `layoutFor`'s layout and the capacity (art pass 3,
   orchestrator review of pass 2; owner art pass 3 of the 2D yard, back to the v1 look in
@@ -61,8 +61,11 @@ and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3)
   collection truck's trailer, a receive lowers the receipt cargo from its truck down into the yard. `yardFit(colW, capacity, maxH)` gives the
   box height and the yard that fits it exactly. Each bay's truck (`truckIn(bay, geo, facing)`): tractor cab at the end it faces (the receipt truck faces
   right with its cab under `arrowBox`, the collection truck faces left), a heavy skeletal trailer, three axles, cargo
-  a yard box scaled up to `MAX_CARGO_SCALE` 1.6, the cab up to 28 % of the bay width, the whole truck filling most of the bay width and centred
-  vertically between the bay title and status rows. `boxAt(geo, layout, stack, tier, lift)` is a container's box;
+  a yard box scaled up to `MAX_CARGO_SCALE` 1.6, the cab up to 28 % of its room, the whole truck filling most of its room and centred
+  vertically in it. The room is `truckRoom(bay)`: on a phone bay the bay width between the title and status rows; on a
+  wide bay (at least `WIDE_BAY_RATIO` 3 times as wide as tall, desktop; round 9 B6) the labels get a
+  `BAY_LABEL_COL_PX` (132) column on the left and the truck the full height of the rest, so desktop trucks are about
+  1.5 times larger. A left-facing truck is drawn mirrored about its room's centre. `boxAt(geo, layout, stack, tier, lift)` is a container's box;
   `boxBounds` its whole drawn area. `modules/yardGeometry.test.ts` proves, for every level and five surfaces, that
   every slot (the top one lifted too) lies inside its own column hit region and under the road, the box aspect stays
   1.3 to 1.45 (under 1.35 on a phone), the number 55 to 60 % of the box, the chevron inside its column clear of the
@@ -115,16 +118,33 @@ and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3)
   the active bonus (`bonusActive`/`goldRim`: next, window open) a bright gold rim glow outside the box silhouette
   (`clipOutside`, `gold-body` #ffd84a with a `gold-shine` inner line, in place of the white next rim), a gold halo,
   a white shine sweep every 1.6 s, up to three sparkles at the box ends, a bouncing badge and the countdown ring; the
-  gold coin burst on collect. `palette.test.ts` keeps every gold shade at relative luminance 0.45 or more; the
-  sequence colours hold no yellow. "H" tile for `heavy`), the NEXT chevron (white, outlined,
+  gold coin burst on collect. The open window also draws a countdown ring round the whole box (round 9 B4,
+  `bonusRing(box, fraction)`: a rounded rect `RING_PAD` 8 px outside it, a faint dark track and a `gold-body` arc from
+  the top centre clockwise, as long as the remaining fraction). `palette.test.ts` keeps every gold shade at relative
+  luminance 0.45 or more; the sequence colours hold no yellow. Heavy cargo (round 9 B3): a dark steel band with rivets
+  along the bottom, a thicker top rail and a plate (`heavyPlate(box)`: at least 18 px tall, dark with a white rim and
+  a bold white "H", at the door end right of the number)), the NEXT chevron (white, outlined,
   striped in the next box's colour; hidden while the crane works that stack), ghost drop boxes on `destinations`, the blue gantry and the yellow trolley with
   hoist cables and a spreader as long as a box whose twist-lock legs drop when it grips. Selection lifts the box
   `LIFT` (0.3 of its height) with a white rim. The crane move (`cranePhase`, 330 to 460 ms) slides the trolley to the
   source, lowers, lifts, travels, lowers and releases; the trolley rests where the last move ended.
-- It renders on a change of the view-model or the crane move (the store's frame loop drives both while playing) and
-  schedules its own frames only while something animates (vibration, glow, gold shine, an effect in flight). Its
-  options: `reducedMotion` (no effects, static cues) and `subscribe` (the store's `onYardEvent`: every engine event
-  plus `{ type: 'rejected', action }` for a refused move).
+- Redraw policy (round 9 B2, battery; `modules/redrawPolicy.ts`, pure, `redrawPolicy.test.ts`): a frame is drawn
+  when `canvasKey(view, move)` changes (only what the canvas paints: containers, receipt cargo, destinations, dim,
+  next marker, the bonus window fraction, the crane move; never the clocks, HUD or hint, so a clock tick alone does not
+  redraw), on an engine event, a resize (a `ResizeObserver` on the canvas) or a mode change. `frameDelay(mode, needs)`
+  then picks the loop: live effects (vibration, red flash, gold glint, the crane, effects in flight) every frame; the
+  idle cues (the next box's bob and glow, the NEXT chevron) every `IDLE_FRAME_MS` (33, about 30 fps); none otherwise.
+  `redrawMode` (set by `Yardshift.vue`): `held` under any screen (`store.overlay`) or a `player`, `hidden` or `intro`
+  pause (one frame on a change, never a loop), `settle` once the shift is over (effects in flight finish, then it
+  stops), else `live`. The static yard (road, floor, both bays, the gantry frame) is drawn once per `staticKey`
+  (size, pixel ratio, layout, capacity, urgent receipt bay) to an offscreen canvas and copied in each frame; only the
+  glows use `shadowBlur`. Measured on a phone (390x844 at 2x, level 2), canvas clears in 2 s: idle play 119 to 60,
+  paused 120 to 0, behind the result card 0 to 0. The watchers flush `post`, so a held frame is drawn at the canvas
+  size the new view laid out. Options: `reducedMotion` (no effects, static cues), `subscribe` (the store's
+  `onYardEvent`: every engine event plus `{ type: 'rejected', action }` for a refused move) and `mode`.
+- While a receipt is mandatory (`dimYard`, round 9 B1) every yard container is calm (`calmWhileDimmed`): no glow,
+  bob, buzz, red outline or gold, the next one included, so the red arrow on the receipt truck is the only call to
+  action.
 - DOM over the canvas (`Yardshift.vue`): stack numbers, bay titles, "LOAD #n" and the receipt status
   (`ys-receipt-status`) at the bay's bottom-left, the dim overlay (`ys-dim`), the bobbing arrow (`ys-arrow`), the
   arrival announcement (36 px down, clear of the beam), the bonus "+250" pop (overshoot scale bounce) in the middle of
@@ -140,10 +160,13 @@ and crane frames, and a backing store scaled by `devicePixelRatio` (capped at 3)
   (#1 included, false once the shift ends), `bonusActive`, `goldRim` (the gold rim flag, equal to `bonusActive`) and `glint` (active bonus, no glint under reduced motion),
   `QueueItem.active`, and `ViewModel.nextMarker` (`{ stack, buried }`, null when the shift is over, the next box is
   not in the yard, or a receipt is mandatory). Hit regions stay layout-only (tested calm, urgent, reduced and selected).
-- Screenshots: `docs/prototypes/2d/` (art pass 3, phone 390x844 at 2x: owner round 8 start choice on a plain
-  backdrop, level 3 start fitted (`phone-l3-start.png`), the ready cue, the result reveal mid-animation and final with
+- Screenshots: `docs/prototypes/2d/` (round 9: `phone-l4-mandatory.png` with the next box calm,
+  `phone-l11-heavy.png` with the heavy plates, `phone-l2-bonus-window.png` with the countdown ring on #3,
+  `phone-intro-sheet.png` with the intro as a bottom sheet over the yard, `desktop-l13.png` with the larger desktop
+  trucks; art pass 3, phone 390x844 at 2x: owner round 8 start choice on a plain
+  backdrop (before the round 9 bottom sheet), level 3 start fitted (`phone-l3-start.png`), the ready cue, the result reveal mid-animation and final with
   NEW BEST and the next level preview; level 3 after collecting #1 (owner round 5 layout) (colours unchanged, #6 red); level 2 bonus window open on #3; level 4 mandatory receipt; tutorial start; tutorial with #4's bonus window open
-  and its coaching line; desktop 1280x800 level 4). Re-captured in owner round 5 (five rainbow colours, bright gold,
+  and its coaching line). Re-captured in owner round 5 (five rainbow colours, bright gold,
   trucks above the yard), 8-bit palette PNGs. The tutorial bonus, level 2 bonus and level 4 mandatory shots were
   re-captured for the bonus colour fix (own colour plus gold rim; the deadline dim under the boxes).
 - Active bonus shine (owner round 4): the sweep is clipped inside the front face's outline, and the next box's white
@@ -268,6 +291,12 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   `recordCompletion` keeps best stars and best score independently and unlocks the next level; `saveProgress` catches
   refused writes. Only level 1 starts unlocked; `unlockAllRequested(search, DEV, MODE)` honours `?unlock=all` in dev
   and smoke builds only. The store records a completion on the `completed` event.
+- **Screen placement** (round 9 B5): the intro, start choice and result are a bottom sheet (`.screen.sheet` in
+  `YardScreens.vue`) over the hint and control bands, so the yard stays in view; the pause menu, level picker and fail
+  screen stay centred cards. `Yardshift.vue` sets `--ys-sheet-room` (the game box below the stack labels, `LABEL_PX`
+  over the surface bottom); the compact card is at least that tall, short facts share a line, and the scrim darkens
+  only the bands. On a 390x844 phone the intro fits above the stack labels; a longer result card reaches up into the
+  (then empty) yard.
 - **Screens** (`modules/screens.ts`, rendered by `components/modals/YardScreens.vue`): `introView` (title, objective,
   three-star target and max, shift, tip), `resultView` (stars, verdict, actual and minimum rehandles, score, best combo,
   bonuses, time earned, `hasNext`), `failView` (title, reason, containers left, `canUndo` after a blocked failure),

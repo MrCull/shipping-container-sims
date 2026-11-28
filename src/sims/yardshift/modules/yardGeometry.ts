@@ -145,6 +145,34 @@ export function numberSize(b: Box): number {
   return Math.round(b.h * NUMBER_SHARE)
 }
 
+/**
+ * The heavy cargo plate on a box's front (review round 9 B3: the old 10 px "H" was hard to see): at least 18 px tall
+ * (up to 60 % of a small box), at the door end right of the big number, standing on the bottom rail.
+ */
+export function heavyPlate(b: Box): Rect {
+  const h = Math.min(b.h * 0.6, Math.max(18, b.h * 0.42))
+  const numberRight = b.x + b.w * 0.42 + numberSize(b) * 0.6
+  const right = b.x + b.w - 2
+  const w = Math.max(10, Math.min(h * 0.9, right - numberRight - 1))
+  return { x: right - w, y: b.y + b.h - h - Math.max(1.5, b.h * 0.06), w, h }
+}
+
+/** Gap between a box and its bonus countdown ring (px). */
+export const RING_PAD = 8
+
+/**
+ * The bonus countdown ring round the active bonus box (review round 9 B4): a rounded rect `RING_PAD` outside the whole
+ * box (front, top and end faces), and the length of its arc for the window's remaining `fraction` (0..1). The arc
+ * starts at the top centre and runs clockwise, so it shrinks back towards the top as the window closes.
+ */
+export function bonusRing(b: Box, fraction: number): { rect: Rect; r: number; perimeter: number; arc: number } {
+  const o = boxBounds(b)
+  const rect = { x: o.x - RING_PAD, y: o.y - RING_PAD, w: o.w + 2 * RING_PAD, h: o.h + 2 * RING_PAD }
+  const r = Math.min(8, rect.h / 4)
+  const perimeter = 2 * (rect.w + rect.h) - 8 * r + 2 * Math.PI * r
+  return { rect, r, perimeter, arc: perimeter * Math.max(0, Math.min(1, fraction)) }
+}
+
 /** Most the NEXT chevron bounces up or down from its rest (px); the renderer's bounce stays inside it. */
 export const CHEVRON_BOUNCE = 3
 
@@ -201,21 +229,39 @@ export const MAX_CARGO_SCALE = 1.6
  * `arrowBox`, sits over it) pulling a skeletal trailer, and the container slot on the trailer, sized like a yard
  * container but never longer than the trailer.
  */
+/** A bay at least this many times as wide as it is tall is a wide bay (desktop): its labels get a column of their own. */
+export const WIDE_BAY_RATIO = 3
+/** Width of a wide bay's label column (title and status at its left), clear of the truck. */
+export const BAY_LABEL_COL_PX = 132
+
+/**
+ * Where a truck stands in a bay. A phone bay keeps its title and status rows clear above and below the truck. A wide
+ * bay (review round 9 B6: desktop trucks looked small) gives its labels a column on the left instead, and the truck
+ * takes the full height of the rest, so it scales up with the bay.
+ */
+export function truckRoom(bay: Rect): Rect {
+  if (bay.w >= WIDE_BAY_RATIO * bay.h) {
+    return { x: bay.x + BAY_LABEL_COL_PX, y: bay.y + 6, w: bay.w - BAY_LABEL_COL_PX, h: bay.h - 10 }
+  }
+  return { x: bay.x, y: bay.y + BAY_TITLE_PX, w: bay.w, h: bay.h - BAY_TITLE_PX - BAY_STATUS_PX }
+}
+
 export function truckIn(bay: Rect, g: YardGeometry, facing: 'left' | 'right' = 'right'): Truck {
   const pad = 8
-  const top = bay.y + BAY_TITLE_PX
-  const bottom = bay.y + bay.h - BAY_STATUS_PX
+  const room = truckRoom(bay)
+  const top = room.y
+  const bottom = room.y + room.h
   const h = Math.max(12, bottom - top)
   // The truck fills most of the bay width (art pass 3), led by the cab; its height follows from the cab and cargo.
-  const cabW = Math.max(20, Math.min(72, bay.w * 0.28, h * 0.8))
+  const cabW = Math.max(20, Math.min(72, room.w * 0.28, h * 0.8))
   const cabH = Math.max(14, Math.min(h * 0.92, cabW * 1.12))
   const wheelR = Math.max(3.5, Math.min(12, cabW * 0.16))
   const beamH = Math.max(4, wheelR * 0.95)
   const under = wheelR * 1.55 + beamH
-  const trailerMax = bay.w - 2 * pad - cabW - 3
+  const trailerMax = room.w - 2 * pad - cabW - 3
   const scale = Math.min(MAX_CARGO_SCALE, (trailerMax - 6) / (g.boxW + g.dx), (h - under - 2) / (g.boxH + g.dy))
   // The trailer carries its box with a little deck to spare; on a wide bay it stays a believable length.
-  const trailerW = Math.min(trailerMax, Math.max(cabW * 2.2, (g.boxW + g.dx) * scale + 14, Math.min(bay.w * 0.62, cabW * 4)))
+  const trailerW = Math.min(trailerMax, Math.max(cabW * 2.2, (g.boxW + g.dx) * scale + 14, Math.min(room.w * 0.62, cabW * 4)))
   const cargoH = (g.boxH + g.dy) * scale
   const truckH = Math.max(cabH + wheelR * 0.8, under + cargoH)
   // Centred in the room between the bay title and its status line.
@@ -223,7 +269,7 @@ export function truckIn(bay: Rect, g: YardGeometry, facing: 'left' | 'right' = '
   const axleY = groundY - wheelR
   const deckY = axleY - wheelR * 0.55 - beamH
   const cabBottom = axleY + wheelR * 0.2
-  const cabX = facing === 'right' ? bay.x + bay.w - pad - cabW : bay.x + pad
+  const cabX = facing === 'right' ? room.x + room.w - pad - cabW : room.x + pad
   const cab: Rect = { x: cabX, y: cabBottom - cabH, w: cabW, h: cabH }
   const trailerX = facing === 'right' ? cab.x - 3 - trailerW : cab.x + cabW + 3
   const trailer: Rect = { x: trailerX, y: deckY, w: trailerW, h: beamH }

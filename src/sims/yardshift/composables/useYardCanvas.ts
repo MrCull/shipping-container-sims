@@ -4,8 +4,10 @@
  * juice). Every shape comes from `modules/yardGeometry.ts`, which places it from the view-model's layout, so what is
  * drawn lines up with the hit regions; every effect comes from `modules/yardEffects.ts`, pure in time. This file only
  * paints: effects offset what is painted, never a hit region. The canvas backing store follows `devicePixelRatio` for
- * crisp lines. It renders when the view-model or the crane move changes, and keeps drawing frame by frame only while
- * something animates (vibration, glow, gold shine, an effect in flight).
+ * crisp lines (capped at `MAX_DPR`). Redraws follow `modules/redrawPolicy.ts` (review round 9 B2, battery): a frame is
+ * drawn when what the canvas paints changes (`canvasKey`), and a frame loop runs only while something moves (live
+ * effects every frame, the idle bob and chevron at about 30 fps), never behind a screen or while paused. The static
+ * yard (road, floor, bays, gantry frame) is drawn once per layout to an offscreen canvas and copied in each frame.
  */
 import { onBeforeUnmount, onMounted, watch, type Ref } from 'vue'
 import type { ContainerView, HitTarget, Rect, ViewModel } from '../types/presentation'
@@ -13,10 +15,13 @@ import { RECEIPT_TRUCK, type CraneMove, type YardFxEvent } from '../store/yardsh
 import {
   boxAt,
   chevronAt,
+  bonusRing,
   freeSlots,
+  heavyPlate,
   numberSize,
   slotsFor,
   truckIn,
+  truckRoom,
   type Box,
   type Truck,
   type YardGeometry,
@@ -36,10 +41,12 @@ import {
   shineAt,
   sparkles,
   squash,
+  calmWhileDimmed,
   urgencyStyle,
   vibrateX,
 } from '../modules/yardEffects'
 import { shade, YARD_COLOURS as C } from '../modules/yardPalette'
+import { canvasKey, frameDelay, MAX_DPR, type FrameNeeds, type RedrawMode, staticKey } from '../modules/redrawPolicy'
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * Math.min(1, Math.max(0, t))
 
@@ -153,19 +160,31 @@ function medallion(g: CanvasRenderingContext2D, cx: number, cy: number, r: numbe
   g.fill()
 }
 
-function heavyTile(g: CanvasRenderingContext2D, x: number, y: number, s: number): void {
+/** The heavy cargo plate (round 9 B3): a dark steel plate with a white rim and a bold white "H", at least 18 px tall. */
+function heavyPlateAt(g: CanvasRenderingContext2D, r: Rect): void {
   g.fillStyle = C['heavy-tile']
   g.beginPath()
-  g.roundRect(x, y, s, s, s * 0.2)
+  g.roundRect(r.x, r.y, r.w, r.h, Math.min(4, r.w * 0.2))
   g.fill()
-  g.lineWidth = 1.2
+  g.lineWidth = 1.5
   g.strokeStyle = C.rim
   g.stroke()
   g.fillStyle = C.rim
-  g.font = `900 ${Math.round(s * 0.74)}px system-ui, sans-serif`
+  g.font = `900 ${Math.round(Math.min(r.h * 0.72, r.w * 1.05))}px system-ui, sans-serif`
   g.textAlign = 'center'
   g.textBaseline = 'middle'
-  g.fillText('H', x + s / 2, y + s / 2 + 1)
+  g.fillText('H', r.x + r.w / 2, r.y + r.h / 2 + 1)
+}
+
+/** Heavy cargo looks heavier (round 9 B3): a dark steel band along the bottom with rivets, and a thicker top rail. */
+function heavyBand(g: CanvasRenderingContext2D, b: Box, colour: string): void {
+  const band = Math.max(3, b.h * 0.16)
+  g.fillStyle = shade(colour, -0.55)
+  g.fillRect(b.x, b.y + b.h - band, b.w, band)
+  g.fillRect(b.x, b.y, b.w, Math.max(2, b.h * 0.09))
+  g.fillStyle = 'rgb(255 255 255 / 35%)'
+  const step = Math.max(6, b.w / 9)
+  for (let x = b.x + step / 2; x < b.x + b.w - 2; x += step) g.fillRect(Math.round(x), b.y + b.h - band / 2 - 0.75, 1.5, 1.5)
 }
 
 /**
@@ -265,6 +284,7 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
   }
   // The body is always the box's own colour (owner): a bonus is shown by effects only, never by tinting it.
   containerSide(g, b, p.colour, p.next)
+  if (p.heavy) heavyBand(g, b, p.colour)
   if (p.goldRim && p.glint && !p.still) {
     // Shine sweep: a slanted light band crossing the box every 1.6 s.
     const s = shineAt(now, p.seed)
@@ -315,10 +335,7 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
   g.strokeText(p.label, nx, ny)
   g.fillStyle = C['number-ink']
   g.fillText(p.label, nx, ny)
-  if (p.heavy) {
-    const s = Math.max(9, Math.min(h * 0.5, w * 0.18))
-    heavyTile(g, x + w * 0.84 - s - 2, y + h - s - 3, s)
-  }
+  if (p.heavy) heavyPlateAt(g, heavyPlate(b))
   if (p.goldRim) {
     // Sparkles at the box ends (fast: the bonus window is open).
     if (p.glint && !p.still) {
@@ -350,7 +367,9 @@ function container(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): 
     outline(g, b)
     g.stroke()
     g.restore()
-  } else if (p.glow && !p.red && !p.selected) {
+  }
+  if (p.goldRim && p.window != null) countdownRing(g, b, p.window)
+  if (!p.goldRim && p.glow && !p.red && !p.selected) {
     // The next container: a thick bright white outline with a soft outer glow that breathes (static when still).
     // Clipped to outside the box (owner round 4), so the glow never washes a pale band over the dark end face.
     g.save()
@@ -432,6 +451,38 @@ function badge(g: CanvasRenderingContext2D, b: Box, p: Paint, now: number): void
     g.stroke()
     g.lineCap = 'butt'
   }
+}
+
+/**
+ * The bonus countdown ring round the active bonus box (round 9 B4): a faint white track and a bright gold arc from
+ * the top centre, clockwise, as long as the window's remaining fraction, so it shrinks as the window closes.
+ */
+function countdownRing(g: CanvasRenderingContext2D, b: Box, fraction: number): void {
+  const { rect, r, perimeter, arc } = bonusRing(b, fraction)
+  const { x, y, w, h } = rect
+  const path = () => {
+    g.beginPath()
+    g.moveTo(x + w / 2, y)
+    g.arcTo(x + w, y, x + w, y + h, r)
+    g.arcTo(x + w, y + h, x, y + h, r)
+    g.arcTo(x, y + h, x, y, r)
+    g.arcTo(x, y, x + w, y, r)
+    g.closePath()
+  }
+  g.save()
+  g.lineCap = 'round'
+  g.lineWidth = 4
+  g.strokeStyle = 'rgb(27 38 48 / 45%)'
+  path()
+  g.stroke()
+  if (arc > 0) {
+    g.setLineDash([arc, perimeter + 4])
+    g.lineWidth = 4
+    g.strokeStyle = C['gold-body']
+    path()
+    g.stroke()
+  }
+  g.restore()
 }
 
 /** The NEXT chevron: a bold down-pointing arrow, white with a dark outline and a soft glow, striped in `tint`. */
@@ -718,11 +769,12 @@ function truck(g: CanvasRenderingContext2D, t: Truck, cabColour: string, stripe:
   for (const wh of t.wheels) wheel(g, wh.x, wh.y, wheelR)
 }
 
-/** Draw a truck facing `t.facing`: mirrored about the bay centre for a left-facing one. */
+/** Draw a truck facing `t.facing`: mirrored about the centre of its room in the bay (`truckRoom`) for a left-facing one. */
 function truckFacing(g: CanvasRenderingContext2D, bayRect: Rect, geo: YardGeometry, facing: 'left' | 'right', cab: string, stripe: string): void {
   g.save()
   if (facing === 'left') {
-    const cx = bayRect.x + bayRect.w / 2
+    const room = truckRoom(bayRect)
+    const cx = room.x + room.w / 2
     g.translate(cx, 0)
     g.scale(-1, 1)
     g.translate(-cx, 0)
@@ -801,6 +853,23 @@ export interface YardCanvasOptions {
   reducedMotion?: () => boolean
   /** Subscribe to engine events and refused moves (the store's `onYardEvent`); returns an unsubscribe function. */
   subscribe?: (listener: (e: YardFxEvent) => void) => () => void
+  /** The redraw mode (`redrawMode`): held behind a screen or while paused, settling once the shift is over. */
+  mode?: () => RedrawMode
+}
+
+/** The static yard layer: road, floor, both bays and the gantry frame (nothing here changes during a shift). */
+function staticYard(g: CanvasRenderingContext2D, geo: YardGeometry, layout: ViewModel['layout'], urgentBay: boolean): void {
+  const collectTruck = truckIn(layout.collection, geo, 'left')
+  const receiptTruck = truckIn(layout.receipt, geo, 'right')
+  // Lane lines: the trucks' kerb lane, and the middle of any road above the bays.
+  const above = layout.collection.y - geo.road.y
+  road(g, geo.road, geo.gantry.beamY, above > 30 ? [geo.road.y + above / 2, layout.collection.y + layout.collection.h - 3] : [layout.collection.y + layout.collection.h - 3])
+  floor(g, geo)
+  const stall = (t: Truck): Rect => ({ x: Math.min(t.cab.x, t.trailer.x) - 4, y: t.cab.y - 4, w: t.cab.w + t.trailer.w + 11, h: t.groundY - t.cab.y + 6 })
+  bay(g, layout.collection, C['collection-bay'], C['collection-line'], stall(collectTruck))
+  bay(g, layout.receipt, urgentBay ? C['receipt-urgent'] : C['receipt-bay'], urgentBay ? C.urgent : C['receipt-line'], stall(receiptTruck))
+  // The gantry legs stand outside every column and the beam over the road, so nothing drawn later passes under them.
+  gantryFrame(g, geo)
 }
 
 export function useYardCanvas(
@@ -813,6 +882,13 @@ export function useYardCanvas(
   let restX: number | null = null
   let layoutKey = ''
   let pending = 0
+  /** When the last frame was drawn, the canvas key it drew, and the delay its animation asked for (null: none). */
+  let lastDraw = 0
+  let lastKey = ''
+  let wantDelay: number | null = null
+  /** The offscreen static yard and its key. */
+  let base: HTMLCanvasElement | null = null
+  let baseKey = ''
   /** Effects in flight. */
   let fx: Fx[] = []
   /** What the crane carried on the last frame of a move, for the landing and the collection truck's drive-off. */
@@ -844,20 +920,19 @@ export function useYardCanvas(
     render()
   }
 
-  function draw(now: number): boolean {
+  function draw(now: number): FrameNeeds {
+    const none = { live: false, idle: false }
     const canvas = canvasRef.value
     const g = canvas?.getContext('2d')
-    if (!canvas || !g) return false
+    if (!canvas || !g) return none
     const width = canvas.clientWidth
     const height = canvas.clientHeight
-    if (width === 0 || height === 0) return false
-    const dpr = Math.min(3, window.devicePixelRatio || 1)
+    if (width === 0 || height === 0) return none
+    const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1)
     if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
       canvas.width = Math.round(width * dpr)
       canvas.height = Math.round(height * dpr)
     }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0)
-    g.clearRect(0, 0, width, height)
     const vm = view.value
     const { layout } = vm
     const key = `${width}x${height}x${layout.columns.length}x${vm.capacity}`
@@ -869,14 +944,31 @@ export function useYardCanvas(
     const m = move.value
     const reduced = still()
     fx = liveFx(fx, now)
+    /** Live effects (every frame) and idle cues (about 30 fps) this frame animates. */
     let animated = fx.length > 0
+    let idle = false
+    const urgentBay = vm.incoming.status === 'mandatory'
+    // The static yard, drawn once per layout to an offscreen canvas and copied in.
+    const sk = staticKey(width, height, dpr, layout, vm.capacity, urgentBay)
+    if (sk !== baseKey || !base) {
+      base ??= document.createElement('canvas')
+      base.width = canvas.width
+      base.height = canvas.height
+      const bg = base.getContext('2d')
+      if (bg) {
+        bg.setTransform(dpr, 0, 0, dpr, 0, 0)
+        bg.clearRect(0, 0, width, height)
+        staticYard(bg, geo, layout, urgentBay)
+      }
+      baseKey = sk
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    g.clearRect(0, 0, canvas.width, canvas.height)
+    g.drawImage(base, 0, 0)
+    g.setTransform(dpr, 0, 0, dpr, 0, 0)
 
     const collectTruck = truckIn(layout.collection, geo, 'left')
     const receiptTruck = truckIn(layout.receipt, geo, 'right')
-    // Lane lines: the trucks' kerb lane, and the middle of any road above the bays.
-    const above = layout.collection.y - geo.road.y
-    road(g, geo.road, geo.gantry.beamY, above > 30 ? [geo.road.y + above / 2, layout.collection.y + layout.collection.h - 3] : [layout.collection.y + layout.collection.h - 3])
-    floor(g, geo)
     // A receipt is mandatory (deadline 0): the yard floor dims under the containers, never over them, so no box is
     // darkened to brown or muddied (owner); the DOM `ys-dim` frame marks the yard.
     if (vm.dimYard) {
@@ -901,11 +993,7 @@ export function useYardCanvas(
     const free = freeSlots(vm.capacity, layout.columns.length, vm.containers.length)
     g.fillText(`${free} FREE SLOT${free === 1 ? '' : 'S'}`, geo.floor.x + geo.floor.w - 8, geo.floor.y + 13)
 
-    // Bays and trucks.
-    const urgentBay = vm.incoming.status === 'mandatory'
-    const stall = (t: Truck): Rect => ({ x: Math.min(t.cab.x, t.trailer.x) - 4, y: t.cab.y - 4, w: t.cab.w + t.trailer.w + 11, h: t.groundY - t.cab.y + 6 })
-    bay(g, layout.collection, C['collection-bay'], C['collection-line'], stall(collectTruck))
-    bay(g, layout.receipt, urgentBay ? C['receipt-urgent'] : C['receipt-bay'], urgentBay ? C.urgent : C['receipt-line'], stall(receiptTruck))
+    // Trucks (their bays are in the static layer).
     // The collection truck: bounces when it takes a box, drives off with it and comes back empty.
     const collecting = fx.find((f): f is Extract<Fx, { kind: 'collect' }> => f.kind === 'collect')
     // It drives off left along the road strip, out past the road's edge, and comes back empty into its bay from the
@@ -942,13 +1030,14 @@ export function useYardCanvas(
     const windowFor = (id: number) => (vm.bonus && vm.bonus.id === id ? vm.bonus.fraction : null)
 
     /** Paint and offset of a resting container from its urgency, effects and the bonus window. */
-    function dressed(c: { id: number; shake: number; urgent: boolean }, current: boolean, target: HitTarget, top: boolean) {
-      const u = urgencyStyle(c, current, reduced)
+    function dressed(c: { id: number; shake: number; urgent: boolean }, current: boolean, target: HitTarget, top: boolean, calm = false) {
+      const u = calmWhileDimmed(urgencyStyle(c, current, reduced), calm)
       const reject = top ? fxFor(target, 'reject') : undefined
       const land = top ? fxFor(target, 'land') : undefined
       const miss = missFor(c.id)
       const rt = reject ? fxProgress(reject, now) : 0
-      if (u.vibrate > 0 || (u.glow && !reduced) || (u.red && !reduced)) animated = true
+      if (u.vibrate > 0 || (u.red && !reduced)) animated = true
+      if (u.glow && !reduced) idle = true
       return {
         dx: vibrateX(u.vibrate, now, c.id) + rejectX(rt),
         paint: {
@@ -969,18 +1058,22 @@ export function useYardCanvas(
       else if (stackHeight(i) > 1) shadow(g, boxAt(geo, layout, i, 0), geo.groundY)
     })
     const badges: { b: Box; p: Paint }[] = []
+    // A mandatory receipt (round 9 B1): the yard's containers are calm (no glow, bob, buzz or gold), so the red arrow
+    // on the receipt truck is the only call to action.
+    const calm = vm.dimYard
     for (const c of vm.containers) {
       if (c === moving) continue
       const lift = c.selected && !m ? geo.lift : 0
       const top = c.tier === stackHeight(c.stack) - 1
-      const d = dressed(c, c.next, { kind: 'stack', index: c.stack }, top)
-      if (c.glint) animated = true
+      const d = dressed(c, c.next, { kind: 'stack', index: c.stack }, top, calm)
+      const look = containerLook(calm ? { ...c, goldRim: false, glint: false } : c)
+      if (look.sparkle) animated = true
       // The next container bobs gently (paint only; its hit region is the column).
-      const bob = c.next && !c.selected ? nextBob(now, reduced) : 0
-      if (c.next && !reduced) animated = true
+      const cue = c.next && !calm
+      const bob = cue && !c.selected ? nextBob(now, reduced) : 0
+      if (cue && !reduced) idle = true
       const b = moveBox(boxAt(geo, layout, c.stack, c.tier, lift), d.dx, bob)
-      const look = containerLook(c)
-      const paint: Paint = { ...c, ...d.paint, colour: look.body, goldRim: look.goldRim, glint: look.sparkle, exposed: top, seed: c.id }
+      const paint: Paint = { ...c, ...d.paint, next: cue, colour: look.body, goldRim: look.goldRim, glint: look.sparkle, exposed: top, seed: c.id }
       container(g, b, paint, now)
       if (c.bonus) badges.push({ b, p: paint })
       if (d.land) dust(g, b, fxProgress(d.land, now))
@@ -999,8 +1092,6 @@ export function useYardCanvas(
     for (const { b, p } of badges) badge(g, b, p, now)
     // Ghost drop slots on every legal destination.
     if (!m) for (const to of vm.destinations) ghost(g, boxAt(geo, layout, to, stackHeight(to)))
-
-    gantryFrame(g, geo)
 
     // The crane: the trolley rests where the last move ended; a move animates hook, spreader and box.
     const yardMid = layout.yard.x + layout.yard.w / 2
@@ -1048,7 +1139,7 @@ export function useYardCanvas(
     if (vm.nextMarker && !(m && (m.from === vm.nextMarker.stack || m.to === vm.nextMarker.stack))) {
       const r = chevronAt(geo, layout, vm.nextMarker.stack, stackHeight(vm.nextMarker.stack))
       chevron(g, { ...r, y: r.y + chevronBounce(now, reduced) }, vm.containers.find((c) => c.next)?.colour ?? C.rim)
-      if (!reduced) animated = true
+      if (!reduced) idle = true
     }
 
     // The bonus collect: gold flash over the collection bay and a coin and star burst from the truck.
@@ -1077,22 +1168,52 @@ export function useYardCanvas(
       }
       g.globalAlpha = 1
     }
-    return animated
+    // The crane at work animates every frame (its progress is in the canvas key too).
+    if (m) animated = true
+    return { live: animated, idle }
   }
 
-  function render(): void {
-    if (pending) return
-    const animated = draw(performance.now())
-    // Keep drawing only while something animates and nothing else drives a render.
-    if (animated) {
-      pending = requestAnimationFrame(() => {
-        pending = 0
-        render()
-      })
+  const mode = (): RedrawMode => options.mode?.() ?? 'live'
+
+  /** Draw one frame now, then schedule the next one as the redraw policy asks (`frameDelay`). */
+  function paint(now: number): void {
+    const needs = draw(now)
+    lastDraw = now
+    lastKey = canvasKey(view.value, move.value)
+    wantDelay = frameDelay(mode(), needs)
+    if (wantDelay !== null && !pending) pending = requestAnimationFrame(tick)
+  }
+
+  /** A scheduled frame: draws once the asked delay has passed (the idle cues run at about 30 fps). */
+  function tick(now: number): void {
+    pending = 0
+    if (wantDelay === null) return
+    if (now - lastDraw < wantDelay - 4) {
+      pending = requestAnimationFrame(tick)
+      return
     }
+    paint(now)
   }
 
-  onMounted(render)
+  /** Draw now (something changed), replacing any scheduled frame. */
+  function render(): void {
+    if (pending) cancelAnimationFrame(pending)
+    pending = 0
+    paint(performance.now())
+  }
+
+  // The canvas box resized (a held frame must still match it): draw at the new size.
+  let resize: ResizeObserver | null = null
+  onMounted(() => {
+    render()
+    if (typeof ResizeObserver !== 'undefined' && canvasRef.value) {
+      resize = new ResizeObserver(() => render())
+      resize.observe(canvasRef.value)
+    }
+  })
+  // A screen opened or closed, a pause began or ended: draw the frame for the new mode (and stop or start the loop).
+  // Post flush: the canvas box is laid out for the new view before it is measured.
+  const stopMode = watch(mode, render, { flush: 'post' })
   const stop = watch([view, move], ([, m], [, prev]) => {
     // A crane move ended: the box lands (squash and dust), or the collection truck takes it away.
     if (prev && !m && carried) {
@@ -1100,17 +1221,20 @@ export function useYardCanvas(
       if (prev.to >= 0) addFx({ kind: 'land', at: now, target: { kind: 'stack', index: prev.to } })
       else addFx({ kind: 'collect', at: now, ...carried })
       carried = null
+      render()
+      return
     }
-    if (pending) {
-      cancelAnimationFrame(pending)
-      pending = 0
-    }
-    render()
-  })
+    // Only a change the canvas paints draws a frame: a clock tick alone (DOM text) does not. A running live loop
+    // draws it on its next frame.
+    if (pending && wantDelay === 0) return
+    if (canvasKey(view.value, move.value) !== lastKey) render()
+  }, { flush: 'post' })
   const unsubscribe = options.subscribe?.(onYardEvent)
 
   onBeforeUnmount(() => {
     stop()
+    stopMode()
+    resize?.disconnect()
     unsubscribe?.()
     if (pending) cancelAnimationFrame(pending)
     pending = 0

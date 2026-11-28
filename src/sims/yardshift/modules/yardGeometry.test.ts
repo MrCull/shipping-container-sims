@@ -12,10 +12,14 @@ import {
   boxBounds,
   CHEVRON_BOUNCE,
   chevronAt,
+  bonusRing,
   freeSlots,
+  heavyPlate,
   numberSize,
   slotsFor,
   truckIn,
+  truckRoom,
+  WIDE_BAY_RATIO,
   yardGeometry,
 } from './yardGeometry'
 
@@ -94,6 +98,23 @@ describe('Yardshift 2D yard geometry', () => {
         }
       })
 
+      it('the heavy plate is a clear badge: at least 18 px tall, inside the front face, clear of the big number', () => {
+        for (const n of [11, 13]) {
+          const level = LEVELS[n - 1]!
+          const layout = layoutFor(level.stacks.length, vp, level.capacity)
+          const g = yardGeometry(layout, level.capacity)
+          const b = boxAt(g, layout, 0, 0)
+          const plate = heavyPlate(b)
+          expect(plate.h).toBeGreaterThanOrEqual(Math.min(18, b.h * 0.6))
+          expect(plate.h).toBeGreaterThanOrEqual(b.h >= 30 ? 18 : 0)
+          expect(contains({ x: b.x, y: b.y, w: b.w, h: b.h }, plate)).toBe(true)
+          // The number's box (two digits) never sits under the plate.
+          const size = numberSize(b)
+          const num = { x: b.x + b.w * 0.42 - size * 0.6, y: b.y + b.h / 2 - size * 0.42, w: size * 1.2, h: size * 0.84 }
+          expect(overlaps(num, plate)).toBe(false)
+        }
+      })
+
       it('the NEXT chevron sits over its stack, inside its column and under the beam, at every stack height', () => {
         for (const level of LEVELS) {
           const layout = layoutFor(level.stacks.length, vp, level.capacity)
@@ -159,9 +180,15 @@ describe('Yardshift 2D yard geometry', () => {
         ] as const) {
           const t = truckIn(bay, g, facing)
           for (const r of [t.trailer, t.cab, boxBounds(t.cargo)]) expect(contains(bay, r)).toBe(true)
-          // The truck fills most of the bay width and sits in the middle of the room between title and status.
-          expect(t.cab.w + t.trailer.w).toBeGreaterThan(bay.w * (bay.w > 300 ? 0.45 : 0.8))
-          const room = { top: bay.y + BAY_TITLE_PX, bottom: bay.y + bay.h - BAY_STATUS_PX }
+          // The truck fills most of its room and sits in the middle of it: between title and status on a phone bay,
+          // the full height right of the label column on a wide bay (round 9 B6).
+          const r = truckRoom(bay)
+          const wide = bay.w >= WIDE_BAY_RATIO * bay.h
+          if (wide) expect(r.x).toBeGreaterThan(bay.x + 100)
+          else expect(r).toEqual({ x: bay.x, y: bay.y + BAY_TITLE_PX, w: bay.w, h: bay.h - BAY_TITLE_PX - BAY_STATUS_PX })
+          for (const part of [t.trailer, t.cab]) expect(contains(r, part)).toBe(true)
+          expect(t.cab.w + t.trailer.w).toBeGreaterThan(r.w * (r.w > 300 ? 0.45 : 0.8))
+          const room = { top: r.y, bottom: r.y + r.h }
           const truckTop = Math.min(t.cab.y, t.cargo.y - t.cargo.dy)
           expect(Math.abs(truckTop - room.top - (room.bottom - t.groundY))).toBeLessThanOrEqual(2)
           expect(overlaps(t.trailer, t.cab)).toBe(false)
@@ -188,6 +215,33 @@ describe('Yardshift 2D yard geometry', () => {
       })
     })
   }
+
+  it('a wide desktop bay scales its truck up: labels get a column, the truck the full height (round 9 B6)', () => {
+    const layout = layoutFor(5, { width: 880, height: 480 }, 3)
+    const g = yardGeometry(layout, 3)
+    const wide = { x: 16, y: 40, w: 420, h: 100 }
+    const narrow = { ...wide, w: 290 }
+    const big = truckIn(wide, g, 'right')
+    const small = truckIn(narrow, g, 'right')
+    expect(big.cargo.h).toBeGreaterThan(small.cargo.h * 1.4)
+    expect(big.cab.h).toBeGreaterThan(small.cab.h * 1.3)
+    // The collection truck stays right of the label column too.
+    expect(truckIn(wide, g, 'left').cab.x).toBeGreaterThanOrEqual(truckRoom(wide).x)
+  })
+
+  it('the bonus countdown ring goes round the whole box and its arc shrinks with the window (round 9 B4)', () => {
+    const b = { x: 100, y: 200, w: 52, h: 38, dx: 9, dy: 6 }
+    const full = bonusRing(b, 1)
+    const bounds = boxBounds(b)
+    expect(contains(full.rect, bounds)).toBe(true)
+    expect(full.rect.x).toBeLessThanOrEqual(bounds.x - 4)
+    const p = full.perimeter
+    expect(p).toBeGreaterThan(2 * (bounds.w + bounds.h))
+    expect(full.arc).toBeCloseTo(p)
+    expect(bonusRing(b, 0.5).arc).toBeCloseTo(p / 2)
+    expect(bonusRing(b, 0).arc).toBe(0)
+    expect(bonusRing(b, 1.7).arc).toBeCloseTo(p)
+  })
 
   it('free slots count capacity times stacks less the containers', () => {
     expect(freeSlots(3, 5, 6)).toBe(9)
