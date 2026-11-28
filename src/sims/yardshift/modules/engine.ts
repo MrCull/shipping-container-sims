@@ -18,8 +18,8 @@ const MESSAGES: Record<RejectReason, string> = {
   'shift-over': 'The shift is over.',
   'no-such-stack': 'Choose a yard stack.',
   'empty-stack': 'That stack is empty.',
-  'wrong-order': 'Invalid move: check the collection order.',
-  'not-exposed': 'The next container is not on top yet.',
+  'wrong-order': 'Collect the next container first.',
+  'not-exposed': 'Uncover the next container first.',
   'same-stack': 'Choose a different stack.',
   'stack-full': 'Stack full.',
   'rehandle-cap': 'Rehandle limit reached. Collections only.',
@@ -83,6 +83,16 @@ export function truckAllowanceMs(level: LevelDef, collected: number): number {
 
 function reject(reason: RejectReason): Rejection {
   return { reason, message: MESSAGES[reason] }
+}
+
+/**
+ * A collect of anything but the next container names it (owner round 9): "uncover it first" while it is buried,
+ * else "collect in order" (it is on top of another stack).
+ */
+function buried(state: ShiftState, reason: 'not-exposed' | 'wrong-order'): Rejection {
+  const n = state.next
+  const message = exposedNextStack(state) < 0 ? `#${n} is next: uncover it first.` : `#${n} is next: collect in order.`
+  return { reason, message }
 }
 
 /** Activates the next incoming truck when none waits and enough containers have been collected. */
@@ -173,11 +183,11 @@ export function rejectionFor(state: ShiftState, action: ShiftAction): Rejection 
   }
   if (state.deadline === 0) return { reason: 'receive-first', message: `Receive truck #${waitingArrival(state)} first.` }
   if (action.type === 'collect') {
-    if (action.from === undefined) return exposedNextStack(state) < 0 ? reject('not-exposed') : null
+    if (action.from === undefined) return exposedNextStack(state) < 0 ? buried(state, 'not-exposed') : null
     if (!hasStack(state, action.from)) return reject('no-such-stack')
     const stack = state.stacks[action.from]!
     if (stack.length === 0) return reject('empty-stack')
-    return stack[stack.length - 1] === state.next ? null : reject('wrong-order')
+    return stack[stack.length - 1] === state.next ? null : buried(state, 'wrong-order')
   }
   const { from, to } = action
   if (!hasStack(state, from) || !hasStack(state, to)) return reject('no-such-stack')

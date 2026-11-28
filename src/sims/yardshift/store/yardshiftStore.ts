@@ -8,12 +8,24 @@ import { computed, ref, shallowRef } from 'vue'
 import { LEVELS, levelByNumber } from '../modules/levels'
 import { createShift, exposedNextStack, MAX_STEP_MS, rejectionFor, waitingArrival } from '../modules/engine'
 import { craneDurationMs, hitTest, input, moveSpan, present } from '../modules/presentation'
-import { craneCues, craneStartCue, cuesForStep, PICK_AT, rejectionCue, starCue, uiCue, type Cue, type UiSoundEvent } from '../modules/audioCues'
+import { craneCues, craneStartCue, cuesForStep, PICK_AT, readyTickCue, rejectionCue, starCue, uiCue, type Cue, type UiSoundEvent } from '../modules/audioCues'
 import type { DispatchResult, Shift, ShiftAction, ShiftEvent, ShiftState } from '../types/engine'
 import type { HitTarget, UiAction, UiEvent, UiState, Viewport } from '../types/presentation'
 import { loadProgress, recordCompletion, saveProgress, type Progress } from '../modules/progress'
 import { minRehandlesFor, starsFor } from '../modules/stars'
-import { entryPlan, isNewBest, opensIntro, READY_MS, type LevelStart, type StartChoiceView } from '../modules/screens'
+import {
+  entryPlan,
+  isNewBest,
+  opensIntro,
+  READY_MS,
+  readyBeat,
+  RESTART_CONFIRM_MS,
+  restartLabel as restartLabelFor,
+  RESULT_DELAY_MS,
+  screenFor,
+  type LevelStart,
+  type StartChoiceView,
+} from '../modules/screens'
 import type { Stars } from '../modules/stars'
 
 /** A screen over the yard. Result and fail follow the shift status; the others are opened by the player. */
@@ -64,8 +76,16 @@ export const useYardshiftStore = defineStore('yardshift', () => {
   /** `?unlock=all` in a dev or smoke build (set by the host). */
   const unlockAll = ref(false)
   const overlay = ref<Overlay>(null)
-  /** Ms left of the ready cue ("3, 2, 1, Go", owner round 8): the `ready` pause holds the clocks and taps do nothing. */
+  /**
+   * Ms left of the ready cue ("Ready", "Go", owner round 9): the `ready` pause holds the clocks; taps and keys made
+   * meanwhile are buffered (`readyBuffer`) and applied when play starts.
+   */
   const readyMs = ref(0)
+  let readyBuffer: UiEvent[] = []
+  /** Ms left before the result card opens after `completed` (owner round 9), counted down in `frame`. */
+  const resultHoldMs = ref(0)
+  /** Ms left of the Restart confirmation window (owner round 9): a second tap within it restarts. */
+  const restartArmedMs = ref(0)
   /** The last completion beat a best kept from an earlier completion (the result's "NEW BEST" badge). */
   const newBest = ref(false)
   /** The start choice while it is open, or reachable again from the level picker it opened. */
@@ -134,12 +154,18 @@ export const useYardshiftStore = defineStore('yardshift', () => {
         announceLeftMs = 0
       }
       if (e.type === 'bonus-awarded') bonusPulse.value++
-      if (e.type === 'completed') recordResult()
+      if (e.type === 'completed') {
+        recordResult()
+        resultHoldMs.value = reducedMotion ? 0 : RESULT_DELAY_MS
+      }
     })
   }
   watchEvents()
 
   const view = computed(() => present(state.value, ui.value, viewport.value))
+  /** The screen over the yard: an overlay, the result once its delay is over, or the fail screen (`screenFor`). */
+  const screen = computed(() => screenFor(overlay.value, state.value.status, resultHoldMs.value))
+  const restartLabel = computed(() => restartLabelFor(restartArmedMs.value))
 
   /** Best stars and score kept, next level unlocked; a refused storage write keeps the progress for this visit. */
   function recordResult(): void {
@@ -168,6 +194,9 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     startChoice.value = null
     newBest.value = false
     readyMs.value = 0
+    readyBuffer = []
+    resultHoldMs.value = 0
+    restartArmedMs.value = 0
     if (intro) shift.dispatch({ type: 'pause', reason: 'intro' })
     move.value = null
     lastFrame = null
@@ -187,6 +216,7 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     readyMs.value = READY_MS
     lastFrame = null
     sync()
+    emitCues([readyTickCue(1)])
   }
 
   function endReady(): void {
@@ -195,6 +225,9 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     lastFrame = null
     sync()
     announceWaiting()
+    const buffered = readyBuffer
+    readyBuffer = []
+    for (const e of buffered) send(e)
   }
 
   function announceWaiting(): void {
@@ -337,10 +370,14 @@ export const useYardshiftStore = defineStore('yardshift', () => {
   function frame(nowMs: number): void {
     const dt = lastFrame === null ? 0 : Math.min(MAX_STEP_MS, Math.max(0, nowMs - lastFrame))
     lastFrame = nowMs
+    if (resultHoldMs.value > 0) resultHoldMs.value = Math.max(0, resultHoldMs.value - dt)
+    if (restartArmedMs.value > 0) restartArmedMs.value = Math.max(0, restartArmedMs.value - dt)
     if (readyMs.value > 0) {
       // The cue waits under the pause menu or a hidden tab, like the clocks.
       if (!shift.state.pauses.every((p) => p === 'ready')) return
+      const beat = readyBeat(readyMs.value)
       readyMs.value = Math.max(0, readyMs.value - dt)
+      if (beat === 1 && readyBeat(readyMs.value) === 2) emitCues([readyTickCue(2)])
       if (readyMs.value === 0) endReady()
       return
     }
@@ -389,7 +426,12 @@ export const useYardshiftStore = defineStore('yardshift', () => {
 
   /** Forward one raw UI event to `input`. */
   function send(event: UiEvent): void {
-    if (readyMs.value > 0) return
+    if (readyMs.value > 0) {
+      // A tap or key during the ready cue is applied when play starts (owner round 9); the last two are kept, enough
+      // for a select and a place.
+      if (event.type === 'tap' || event.type === 'key') readyBuffer = [...readyBuffer, event].slice(-2)
+      return
+    }
     const r = input(ui.value, event, state.value)
     const before = ui.value.selection
     const after = r.ui.selection
@@ -457,6 +499,12 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     loadLevel(state.value.level.number, { start: 'retry' })
   }
 
+  /** The control bar's Restart (owner round 9): the first tap arms it for `RESTART_CONFIRM_MS`, a second restarts. */
+  function requestRestart(): void {
+    if (restartArmedMs.value > 0) restart()
+    else restartArmedMs.value = RESTART_CONFIRM_MS
+  }
+
   function setUnlockAll(on: boolean): void {
     unlockAll.value = on
   }
@@ -484,6 +532,9 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     pointerCancel,
     setViewport,
     restart,
+    requestRestart,
+    restartLabel,
+    screen,
     progress,
     unlockAll,
     overlay,

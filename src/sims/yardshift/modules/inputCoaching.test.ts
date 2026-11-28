@@ -192,7 +192,7 @@ describe('Yardshift coaching hints', () => {
     shift.dispatch({ type: 'collect', from: 2 })
     // #4 is the tutorial's one bonus: its window opens as it becomes next (owner round 4).
     expect(shift.state.bonusMs).toBeGreaterThan(0)
-    expect(hint()).toBe('Gold bonus! Load #4 fast for +250')
+    expect(hint()).toBe('Bonus ★ Load #4 fast for +250')
   })
 
   it('once the tutorial bonus window closes, the plain coaching returns', () => {

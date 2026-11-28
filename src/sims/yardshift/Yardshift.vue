@@ -8,7 +8,7 @@ import YardHud from './components/ui/YardHud.vue'
 import YardQueue from './components/ui/YardQueue.vue'
 import YardScreens from './components/modals/YardScreens.vue'
 import { unlockAllRequested } from './modules/progress'
-import { readyLabel, undoView } from './modules/screens'
+import { keyLegend, readyLabel, undoView } from './modules/screens'
 import { useYardAudio } from './composables/useYardAudio'
 import { useYardMusic } from './composables/useYardMusic'
 import { useYardCanvas } from './composables/useYardCanvas'
@@ -43,6 +43,8 @@ const roomy = computed(() => ({
   '--ys-button-h': `${Math.max(48, Math.min(52, screen.value.controls.h - 8))}px`,
 }))
 const ready = computed(() => readyLabel(store.readyMs))
+/** Owner round 9: a small key legend on wide (desktop) screens only. */
+const legend = computed(() => keyLegend(box.value.width))
 const surface = ref<HTMLElement | null>(null)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const view = computed(() => store.view)
@@ -317,13 +319,19 @@ onBeforeUnmount(() => {
         class="undo-reason"
         data-testid="ys-undo-reason"
       >{{ undo.reason }}</small>
+      <small
+        v-if="legend"
+        class="keys"
+        data-testid="ys-key-legend"
+      >{{ legend }}</small>
       <button
         type="button"
         class="restart"
+        :class="{ armed: store.restartLabel !== 'Restart' }"
         data-testid="ys-restart"
-        @click="store.restart()"
+        @click="store.requestRestart()"
       >
-        Restart
+        {{ store.restartLabel }}
       </button>
     </nav>
     <YardScreens />
@@ -649,6 +657,19 @@ onBeforeUnmount(() => {
 }
 .undo-reason {
   font-size: 0.7rem;
+  color: var(--ys-red-light);
+}
+.keys {
+  margin-left: auto;
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.keys + .restart {
+  margin-left: 0;
+}
+.controls .restart.armed {
+  border-color: var(--ys-red-light);
   color: var(--ys-red-light);
 }
 </style>

@@ -41,7 +41,7 @@ describe('screens', () => {
     expect(introView(TUTORIAL, 1)).toEqual({
       title: '1. ' + TUTORIAL.name,
       objective: `Load ${TUTORIAL.count} containers in order.`,
-      target: `★★★ 1 rehandle · Max ${TUTORIAL.maxRehandles}`,
+      target: `★★★ 1 rehandle · ★★ 2 · fail above ${TUTORIAL.maxRehandles}`,
       shift: `${TUTORIAL.shiftSeconds}s shift`,
       tip: TUTORIAL.tip,
     })
@@ -58,8 +58,8 @@ describe('screens', () => {
     expect(r.rehandles).toBe('1 rehandle · minimum 0')
     expect(r.score).toBe(`${shift.state.score} points`)
     expect(r.combo).toBe('Best combo ×2')
-    expect(r.bonuses).toBe('0 star bonuses collected')
-    expect(r.timeEarned).toBe('+1.5s shift time earned') // 0.35 + 0.35 + 0.8 combo
+    expect(r.bonuses).toBe('0 bonuses')
+    expect(r.timeEarned).toBe('+1.5s earned') // 0.35 + 0.35 + 0.8 combo
     expect(r.hasNext).toBe(true)
     expect(resultView({ ...shift.state, level: LEVELS.at(-1)! }, 0, LEVELS.length).hasNext).toBe(false)
   })
@@ -143,7 +143,7 @@ describe('one screen between shifts (owner round 8)', () => {
   it('the result folds in the next level: its name, three-star target and tip', () => {
     const shift = createShift(LEVELS[0]!)
     const r = resultView(shift.state, 1, LEVELS.length, { level: LEVELS[1]!, minRehandles: 3 })
-    expect(r.next).toEqual({ title: `Next: 2. ${LEVELS[1]!.name}`, target: '★★★ 3 rehandles · Max 7', tip: LEVELS[1]!.tip })
+    expect(r.next).toEqual({ title: `Next: 2. ${LEVELS[1]!.name}`, target: '★★★ 3 rehandles · ★★ 4 · fail above 7', tip: LEVELS[1]!.tip })
     expect(resultView(shift.state, 1, LEVELS.length).next).toBeNull()
   })
 
@@ -155,11 +155,9 @@ describe('one screen between shifts (owner round 8)', () => {
     expect(resultView(createShift(LEVELS[0]!).state, 1, LEVELS.length, null, true).newBest).toBe(true)
   })
 
-  it('the ready cue counts 3, 2, 1, Go inside READY_MS (at most 1 s)', () => {
-    expect(READY_MS).toBeLessThanOrEqual(1000)
-    expect(readyLabel(READY_MS)).toBe('3')
-    expect(readyLabel(READY_MS * 0.6)).toBe('2')
-    expect(readyLabel(READY_MS * 0.4)).toBe('1')
+  it('the ready cue reads Ready, then Go, inside READY_MS (owner round 9: about 1.2 s)', () => {
+    expect(READY_MS).toBeLessThanOrEqual(1200)
+    expect(readyLabel(READY_MS)).toBe('Ready')
     expect(readyLabel(READY_MS * 0.1)).toBe('Go')
     expect(readyLabel(0)).toBe('')
   })

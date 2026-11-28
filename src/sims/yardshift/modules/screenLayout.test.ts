@@ -92,8 +92,8 @@ describe('Yardshift screen layout (#389)', () => {
 
 describe('Yardshift singular and plural copy (#389)', () => {
   it('one of a thing reads singular, more read plural', () => {
-    expect(introView(levelByNumber(1)!, 1).target).toBe('★★★ 1 rehandle · Max 5')
-    expect(introView(levelByNumber(2)!, 3).target).toBe('★★★ 3 rehandles · Max 7')
+    expect(introView(levelByNumber(1)!, 1).target).toBe('★★★ 1 rehandle · ★★ 2 · fail above 5')
+    expect(introView(levelByNumber(2)!, 3).target).toBe('★★★ 3 rehandles · ★★ 4 · fail above 7')
     const shift = createShift(levelByNumber(4)!)
     shift.dispatch({ type: 'rehandle', from: 0, to: 4 })
     shift.dispatch({ type: 'collect', from: 0 })
@@ -102,7 +102,7 @@ describe('Yardshift singular and plural copy (#389)', () => {
     expect(vm.incoming.bay).toBe('1 MOVE LEFT')
     const result = resultView({ ...shift.state, rehandles: 1, golds: 1 }, 1, LEVELS.length)
     expect(result.rehandles).toBe('1 rehandle · minimum 1')
-    expect(result.bonuses).toBe('1 star bonus collected')
+    expect(result.bonuses).toBe('1 bonus')
   })
 
   it('no HUD string pairs a 1 with a plural word', () => {

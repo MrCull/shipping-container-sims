@@ -256,7 +256,13 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   and `earnedMs` each min(now, snapshot) (no refund, no farming), clears the selection, re-runs the blocked check and
   re-announces (`arrival` event) a truck the undone move had served. Rejections: `nothing-to-undo`, `undo-used`,
   `undo-low-time` (shift 3 s or less). Event `undone`.
-- `state.earnedMs`: shift time earned (quick service, combo, bonus), shown as "time earned" on the result screen.
+- `state.earnedMs`: shift time earned (quick service, combo, bonus), shown as "+n.ns earned" on the result screen.
+- **Copy (owner round 9):** the bonus is called "Bonus" (gold star) everywhere, never "gold bonus", "star bonus" or
+  "star cargo" (`round9Copy.test.ts` scans the copy sources); result lines are short ("1 bonus · +8.4s earned"); the
+  intro and next-level preview show every star target with the limit as "fail above N" (`starTargets(min, max)`:
+  "★★★ 1 rehandle · ★★ 2 · fail above 5"); every level has its own tip (no shared default; level 13 names heavy boxes
+  and receipts); a collect of anything but the next container says "#n is next: uncover it first." while it is
+  buried, else "#n is next: collect in order." (engine `rejectionFor`).
 - **Progress** (`modules/progress.ts`): `{ version, unlocked, levels: { [n]: { stars, score } } }` in
   `storage.sims.yardshift` of `src/utils/localStorage.ts`. `parseProgress` discards another version or a bad shape;
   `recordCompletion` keeps best stars and best score independently and unlocks the next level; `saveProgress` catches
@@ -277,9 +283,15 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   the intro only for the first level of a visit (`enter`, `startFromOne`) and a level from the picker (`pickLevel`);
   "Next shift ›" (`nextShift`), "Retry", "Try again ›" and Restart (`restart`) start at once. With no `start` (the dev
   hook) play starts at once with no cue. Every start but the dev hook runs the ready cue: `beginReady` holds the
-  `ready` pause for `READY_MS` (1000), `frame` counts `store.readyMs` down (only while no other pause is held) and
-  releases it with no tap; taps and keys are dropped meanwhile (`send`), the music keeps playing. `Yardshift.vue`
-  shows `readyLabel(ms)` ("3", "2", "1", "Go") over the surface (`ys-ready`). The result folds in what the intro gave:
+  `ready` pause for `READY_MS` (1200, owner round 9), `frame` counts `store.readyMs` down (only while no other pause
+  is held) and releases it with no tap; the music keeps playing. Two beats (`readyBeat`): "Ready" then "Go", half
+  each, each with a `ready-tick` cue (`readyTickCue(beat)`, a dry click, "Go" a fifth higher) sent once down the cue
+  path. A tap or key made during the cue is buffered (the last two, enough for a select and a place) and applied when
+  play starts (`send`, `endReady`), never dropped. `Yardshift.vue` shows `readyLabel(ms)` over the surface
+  (`ys-ready`). The result card opens `RESULT_DELAY_MS` (1200) after `completed` (owner round 9; the clocks have
+  stopped): `store.screen` is `screenFor(overlay, status, resultHoldMs)`, so the last collect's burst, the truck
+  driving off and the final flourish play first and the star chimes do not overlap them (reduced motion: at once).
+  The result folds in what the intro gave:
   `resultView(state, min, count, { level, minRehandles }, newBest)` adds `next` (`Next: n. Name`, three-star target,
   tip) and `newBest` (`isNewBest(previous, stars, score)`: a level completed before beats its best score or stars; a
   first completion is not a new best; the store sets `store.newBest` on `completed`). Result juice is render-only in
@@ -288,9 +300,14 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   done (`REVEAL_MS`); each popped star calls `store.starChime(n)`, which sends `starCue(n)` (a rising bell, `star`,
   detail 1 to 3) down the audio cue path. A tap on the card skips to the final state (no further chimes); reduced
   motion shows it at once. Tests: `screens.test.ts` (one screen between shifts), `store/yardshiftStoreFlow.test.ts`
-  (Next with no intro, the clock frozen during the cue, taps dropped, Retry, the picker's intro, NEW BEST, star chimes).
+  (Next with no intro, the clock frozen during the cue, taps held, Retry, the picker's intro, NEW BEST, star chimes),
+  `store/yardshiftStoreRound9.test.ts` (result delay, ready ticks and the buffered tap, restart confirmation).
   The start choice has a plain backdrop (`.screen.plain`, no dimmed level behind it). The control bar under the hint has
-  Pause, Undo (reason shown at 3 s or less) and Restart (restart skips the intro). U calls `store.undo()`; Esc opens the pause menu, and closes it (or the level
+  Pause, Undo (reason shown at 3 s or less) and Restart (restart skips the intro). Restart needs confirmation (owner
+  round 9): the first tap (`store.requestRestart`) arms it for `RESTART_CONFIRM_MS` 2 s and the button reads "Tap
+  again to restart" (`restartLabel`); a second tap within it restarts. The pause menu's Restart is already behind the
+  pause and restarts at once. On wide screens (`keyLegend(width)`, `WIDE_PX`) the bar shows a small key legend
+  ("1-9 stacks · C collect · R receipt · U undo · Esc pause", `ys-key-legend`). U calls `store.undo()`; Esc opens the pause menu, and closes it (or the level
   picker) again.
 
 ## Input, urgency and coaching (#387)
@@ -317,7 +334,7 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   `URGENT_RISK` 0.5). `UiState.reducedMotion` comes from `setReducedMotion`. The scene offsets the mesh only
   (amplitude 0.65 + 3.35 x risk px) or adds a static red glow; hit regions never move.
 - Coaching (hint): `tutorialCoaching` levels coach collect #1, move the blocker to an empty stack, then collect in
-  order, and while a bonus window is open (level 1's #4) say "Gold bonus! Load #4 fast for +250"; `heavyHints` levels (11, 12) say "Heavy #n · Choose a highlighted stack: heavy on heavy or empty." or
+  order, and while a bonus window is open (level 1's #4) say "Bonus ★ Load #4 fast for +250"; `heavyHints` levels (11, 12) say "Heavy #n · Choose a highlighted stack: heavy on heavy or empty." or
   "... No valid stack. Make space first." while heavy cargo is selected; 13 has none. Rejection messages (the store's
   `message`, shown over the hint) stay on every level.
 
@@ -352,7 +369,7 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
 - `modules/screenLayout.test.ts`: at 390 px (under the site header, and full screen with notch insets), tablet and
   two desktop sizes, no band overlaps another or leaves the safe area, the surface is the tallest band and over 55 %
   of the safe height, every level's stack and bay regions sit inside the surface without overlapping, the arrow is
-  in the receipt bay; plus singular and plural copy ("1 MOVE LEFT", "1 rehandle", "1 star bonus").
+  in the receipt bay; plus singular and plural copy ("1 MOVE LEFT", "1 rehandle", "1 bonus").
 - Scene: the gantry beam runs along the slanted row of stacks (first to last column, legs just outside) and moves
   across it with the trolley; the trolley rest point resets when the surface size or stack count changes.
 - Cover: `assets/cover.png` (re-cut in owner round 5) is the play surface of the desktop level 4 capture
@@ -455,6 +472,7 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   | Fail, shift out (`failed` `timeout`) | `timeout` | low triangle drop then three falling notes |
   | Fail, blocked (`failed` `blocked`) | `blocked` | sawtooth then triangle drops, low thud |
   | Time credit (`time-credit`) | none | the rehandle sound covers it |
+  | Ready cue beat (store, owner round 9) | `ready-tick` | dry square click over a low triangle knock: "Ready" A5, "Go" E6 and longer |
 - `composables/useYardAudio.ts` (mounted by `Yardshift.vue`): one Web Audio bus `GainNode` set from
   `gainFor(1, 'sfx')` and watched, so the shared sliders and mute change every sound live, then the makeup gain
   and limiter (owner round 5, above). No fixed volumes.

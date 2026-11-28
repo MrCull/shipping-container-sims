@@ -18,6 +18,7 @@ import {
   rejectionCue,
   SFX_BOOST,
   SHIFT_TICK_SECONDS,
+  readyTickCue,
   starCue,
   uiCue,
   winCue,
@@ -454,6 +455,8 @@ function allCues(): Cue[] {
     starCue(1),
     starCue(2),
     starCue(3),
+    readyTickCue(1),
+    readyTickCue(2),
   ]
 }
 
@@ -539,7 +542,7 @@ describe('Yardshift sound coverage (art pass 3)', () => {
       expect(seen.get(sig), `${cue.name} sounds like ${seen.get(sig)}`).toBeUndefined()
       seen.set(sig, `${cue.name}${cue.detail ?? ''}`)
     }
-    expect(new Set(all.map((c) => c.name)).size).toBe(32) // every CueName
+    expect(new Set(all.map((c) => c.name)).size).toBe(33) // every CueName
     for (const cue of all) expect(peakGain(cue), cue.name).toBeLessThanOrEqual(CUE_PEAK_CAP)
   })
 

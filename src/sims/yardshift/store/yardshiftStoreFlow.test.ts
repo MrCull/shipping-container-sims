@@ -50,7 +50,7 @@ describe('Yardshift store: one screen between shifts (owner round 8)', () => {
     expect(store.state.shiftMs).toBeLessThan(full)
   })
 
-  it('taps during the ready cue do nothing (no move, no rejection sound)', () => {
+  it('taps during the ready cue do nothing yet (no move, no rejection sound; round 9 applies them after the cue)', () => {
     const store = useYardshiftStore()
     const cues: Cue[] = []
     store.onCue((c) => cues.push(c))
@@ -59,7 +59,7 @@ describe('Yardshift store: one screen between shifts (owner round 8)', () => {
     store.tapTarget({ kind: 'stack', index: 0 })
     expect(store.move).toBeNull()
     expect(store.ui.selection).toBeNull()
-    expect(cues).toEqual([])
+    expect(cues.map((c) => c.name)).toEqual(['ready-tick'])
   })
 
   it('Retry and Try again restart the same level at once, no intro', () => {

@@ -67,6 +67,7 @@ export type CueName =
   | 'pause'
   | 'resume'
   | 'star'
+  | 'ready-tick'
 
 /** Store-level UI outcomes the engine never sees (the store sends them to `onYardEvent` and plays `uiCue`). */
 export type UiSoundEvent =
@@ -217,6 +218,16 @@ export function winCue(stars: Stars): Cue {
 export function starCue(n: Stars): Cue {
   const f = pentatonicNote(1 + 2 * n)
   return { name: 'star', tones: [tone(f, f, 0.2, 0.035, 0, 'triangle'), tone(2 * f, 2 * f, 0.12, 0.008, 0.02)], detail: n }
+}
+
+/**
+ * The ready cue's tick (owner round 9): a short woodblock-like click per beat, a dry square blip over a low triangle
+ * knock; "Ready" (beat 1) at A5, "Go" (beat 2) a fifth higher at E6 and a little longer.
+ */
+export function readyTickCue(beat: 1 | 2): Cue {
+  const f = beat === 1 ? 880 : 1318.5
+  const dur = beat === 1 ? 0.04 : 0.07
+  return { name: 'ready-tick', tones: [tone(f, f, dur, 0.02, 0, 'square'), tone(f / 4, f / 4, 0.05, 0.03, 0, 'triangle')], detail: beat }
 }
 
 /**

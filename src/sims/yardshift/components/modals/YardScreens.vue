@@ -22,12 +22,8 @@ const result = computed(() => {
 })
 const fail = computed(() => failView(store.state))
 const rows = computed(() => pickerRows(LEVELS, store.progress, store.unlockAll))
-const screen = computed(() => {
-  if (store.overlay) return store.overlay
-  if (store.state.status === 'complete') return 'result'
-  if (store.state.status === 'failed') return 'fail'
-  return null
-})
+/** Owner round 9: the result card waits `RESULT_DELAY_MS` after completion (`store.screen`, `screenFor`). */
+const screen = computed(() => store.screen)
 
 /** Ms since the result screen opened; `Infinity` once skipped or under reduced motion. */
 const revealMs = ref(Infinity)

@@ -4,6 +4,7 @@
  */
 import { undoRejection, UNDO_SHIFT_MS } from './engine'
 import { isUnlocked, type LevelBest, type Progress } from './progress'
+import { WIDE_PX } from './screenLayout'
 import { starsFor, type Stars } from './stars'
 import type { LevelDef, ShiftState } from '../types/engine'
 
@@ -91,11 +92,19 @@ function starText(stars: number): string {
   return '★'.repeat(stars) + '☆'.repeat(3 - stars)
 }
 
+/**
+ * Every star target and the rehandle limit on one short line (owner round 9): three stars at the minimum, two at one
+ * more, and the limit read as "fail above N" (one star covers the rest).
+ */
+export function starTargets(minRehandles: number, maxRehandles: number): string {
+  return `★★★ ${plural(minRehandles, 'rehandle', 'rehandles')} · ★★ ${minRehandles + 1} · fail above ${maxRehandles}`
+}
+
 export function introView(level: LevelDef, minRehandles: number): IntroView {
   return {
     title: `${level.number}. ${level.name}`,
     objective: `Load ${level.count} containers in order.`,
-    target: `★★★ ${plural(minRehandles, 'rehandle', 'rehandles')} · Max ${level.maxRehandles}`,
+    target: starTargets(minRehandles, level.maxRehandles),
     shift: `${level.shiftSeconds}s shift`,
     tip: level.tip,
   }
@@ -117,8 +126,9 @@ export function resultView(
     rehandles: `${plural(state.rehandles, 'rehandle', 'rehandles')} · minimum ${minRehandles}`,
     score: `${state.score} points`,
     combo: `Best combo ×${state.bestCombo}`,
-    bonuses: plural(state.golds, 'star bonus', 'star bonuses') + ' collected',
-    timeEarned: `+${(state.earnedMs / 1000).toFixed(1)}s shift time earned`,
+    // Owner round 9: short lines, no single-word orphan; the bonus is "Bonus" everywhere.
+    bonuses: plural(state.golds, 'bonus', 'bonuses'),
+    timeEarned: `+${(state.earnedMs / 1000).toFixed(1)}s earned`,
     hasNext: state.level.number < levelCount,
     next: preview ? { title: `Next: ${preview.title}`, target: preview.target, tip: preview.tip } : null,
     newBest,
@@ -136,14 +146,50 @@ export function isNewBest(previous: LevelBest | undefined, stars: number, score:
   return stars > previous.stars || score > previous.score
 }
 
-/** The ready cue after a screen closes (clocks frozen, no tap): "3", "2", "1", "Go", a quarter each. */
-export const READY_MS = 1000
+/**
+ * The ready cue after a screen closes (clocks frozen, owner round 9): two beats, "Ready" then "Go", half each, each
+ * with a tick (`readyTickCue`). A tap made during it is buffered and applied when play starts.
+ */
+export const READY_MS = 1200
+
+/** The ready cue's beat with `msLeft` to go: 1 ("Ready"), 2 ("Go"), or 0 when it is over. */
+export function readyBeat(msLeft: number): 0 | 1 | 2 {
+  if (!(msLeft > 0)) return 0
+  return msLeft > READY_MS / 2 ? 1 : 2
+}
 
 /** The ready cue's text with `msLeft` of it to go, or empty when it is over. */
 export function readyLabel(msLeft: number): string {
-  if (!(msLeft > 0)) return ''
-  const quarter = Math.min(3, Math.floor(((READY_MS - msLeft) / READY_MS) * 4))
-  return ['3', '2', '1', 'Go'][Math.max(0, quarter)]!
+  return ['', 'Ready', 'Go'][readyBeat(msLeft)]!
+}
+
+/**
+ * The result card waits this long after `completed` (owner round 9; the clocks have stopped), so the last collect's
+ * burst, the truck driving off and the final flourish play first and the star chimes do not overlap them.
+ */
+export const RESULT_DELAY_MS = 1200
+
+export type Screen = 'start' | 'intro' | 'pause' | 'levels' | 'result' | 'fail'
+
+/** The screen over the yard: an overlay first, then the result (once its delay is over) or the fail screen. */
+export function screenFor(overlay: Screen | null, status: ShiftState['status'], resultHoldMs: number): Screen | null {
+  if (overlay) return overlay
+  if (status === 'complete') return resultHoldMs > 0 ? null : 'result'
+  if (status === 'failed') return 'fail'
+  return null
+}
+
+/** Restart asks for a second tap within this window (owner round 9). */
+export const RESTART_CONFIRM_MS = 2000
+
+/** The Restart button's label while `armedMs` of its confirmation window is left. */
+export function restartLabel(armedMs: number): string {
+  return armedMs > 0 ? 'Tap again to restart' : 'Restart'
+}
+
+/** The desktop key legend (owner round 9), on wide screens only (`WIDE_PX`), else null. */
+export function keyLegend(width: number): string | null {
+  return width >= WIDE_PX ? '1-9 stacks · C collect · R receipt · U undo · Esc pause' : null
 }
 
 /** Result screen juice timing (render only): the first star pops at `STAR_FIRST_MS`, the next every `STAR_GAP_MS`. */

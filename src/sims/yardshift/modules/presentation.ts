@@ -223,7 +223,7 @@ function tutorialHint(state: ShiftState, ui: UiState): string | null {
   if (!state.level.tutorialCoaching) return null
   if (ui.selection !== null) return null
   if (state.collected === 0) return `Tap container #${state.next} to load the first truck.`
-  if (state.bonusMs > 0) return `Gold bonus! Load #${state.next} fast for +${BONUS_POINTS}`
+  if (state.bonusMs > 0) return `Bonus ★ Load #${state.next} fast for +${BONUS_POINTS}`
   if (exposedNextStack(state) >= 0) return `Tap #${state.next} to load the next truck.`
   const holder = state.stacks.find((s) => s.includes(state.next))
   const blocker = holder?.[holder.length - 1]
