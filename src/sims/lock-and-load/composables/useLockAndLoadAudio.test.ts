@@ -81,7 +81,7 @@ function setup(haptics = true) {
   const source = reactive({
     version: 0,
     onShiftEvent: (l: (e: ShiftEvent) => void) => (listeners.add(l), () => listeners.delete(l)),
-    engineState: () => ({ trolleyV: 7, ropeV: 0, load: null }) as unknown as ShiftState,
+    engineState: () => ({ trolleyV: 7, ropeV: 0, load: null, paused: false }) as unknown as ShiftState,
   })
   const ctx = new FakeContext()
   const target = new EventTarget()

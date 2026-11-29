@@ -4,9 +4,10 @@
  * engine; this component only forwards input and draws. The cab panel element follows the renderer's `cabPanel`
  * rectangle (the cab view in split, the full screen in single views); LL6 puts the alignment bar and gauge in it.
  */
-import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/palette.css'
-import HoistJoystick from './components/ui/HoistJoystick.vue'
+import CraneJoystick from './components/ui/CraneJoystick.vue'
+import CraneSliders from './components/ui/CraneSliders.vue'
 import { useLockAndLoadAudio } from './composables/useLockAndLoadAudio'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { S } from './modules/strings'
@@ -44,32 +45,34 @@ function loop(now: number): void {
   }
 }
 
-const KEYS: Record<string, 'up' | 'down'> = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' }
-function onKey(e: KeyboardEvent, down: boolean): void {
-  const dir = KEYS[e.key]
-  if (dir) {
-    e.preventDefault()
-    store.setKey(dir, down)
-  } else if (down && (e.key === 'v' || e.key === 'V')) {
-    store.cycleViewMode()
-  } else if (down && (e.key === ' ' || e.key === 'Enter' || e.key === 'l' || e.key === 'L')) {
-    e.preventDefault()
-    store.pressLock()
-  }
+const keyDown = (e: KeyboardEvent) => {
+  if (e.code === 'KeyV' && !e.repeat) store.cycleViewMode()
+  else if (store.keyDown(e.code, e.timeStamp, e.repeat)) e.preventDefault()
 }
-const keyDown = (e: KeyboardEvent) => onKey(e, true)
-const keyUp = (e: KeyboardEvent) => onKey(e, false)
-const release = () => store.releaseAll()
+const keyUp = (e: KeyboardEvent) => store.keyUp(e.code)
+const release = () => store.onBlur()
 const onVisibility = () => {
-  if (document.hidden) store.releaseAll()
+  if (document.hidden) store.onBlur()
 }
 
 function restart(): void {
   store.loadLevel(store.level.n)
 }
+function nextLevel(): void {
+  store.loadLevel(store.level.n + 1)
+}
+
+function buildScene(): void {
+  scene?.dispose()
+  if (canvas.value) scene = createCraneScene(canvas.value, store.level.jobs[0]?.kind ?? 'std', store.level.bay)
+}
+watch(
+  () => store.level,
+  () => buildScene(),
+)
 
 onMounted(async () => {
-  if (canvas.value) scene = createCraneScene(canvas.value, store.level.jobs[0]?.kind ?? 'std', store.level.bay)
+  buildScene()
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', release)
@@ -120,14 +123,6 @@ onBeforeUnmount(() => {
       :style="layout.landscape ? { left: `${layout.cabPanel.x - 12}px`, bottom: '12px', transform: 'translateX(-100%)' } : { right: '16px', top: `${layout.cabPanel.y - 30}px` }"
     >{{ S.sideChip }}</span>
     <div class="hud">
-      <button
-        class="view-btn pill"
-        type="button"
-        data-testid="ll-view"
-        @click="store.cycleViewMode()"
-      >
-        {{ S.viewButton(S.viewName[store.viewMode]) }}
-      </button>
       <div class="top-left pill">
         <span class="badge">{{ store.view.levelBadge }}</span>{{ store.view.levelName }}
       </div>
@@ -166,7 +161,56 @@ onBeforeUnmount(() => {
       >
         {{ store.message }}
       </div>
-      <HoistJoystick @axis="store.setJoystick" />
+      <div
+        v-if="store.view.swingHint"
+        class="swing-hint pill"
+        data-testid="ll-swing-hint"
+      >
+        {{ store.view.swingHint }}
+      </div>
+      <div
+        v-if="store.view.autoLabel"
+        class="auto pill-dark"
+      >
+        {{ store.view.autoLabel }}
+      </div>
+      <CraneJoystick
+        v-if="store.scheme === 'joystick'"
+        @axes="store.setTouch"
+        @flick="store.autoMove"
+      />
+      <CraneSliders
+        v-else
+        @axes="store.setTouch"
+        @flick="store.autoMove"
+      />
+      <div class="top-right">
+        <button
+          class="view-btn pill"
+          type="button"
+          data-testid="ll-view"
+          @click="store.cycleViewMode()"
+        >
+          {{ S.viewButton(S.viewName[store.viewMode]) }}
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="ll-scheme"
+          @click="store.setScheme(store.scheme === 'joystick' ? 'sliders' : 'joystick')"
+        >
+          {{ store.scheme === 'joystick' ? S.schemeSliders : S.schemeJoystick }}
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="ll-pause"
+          :aria-label="S.pause"
+          @click="store.setPaused(true)"
+        >
+          ❚❚
+        </button>
+      </div>
       <button
         v-if="store.view.lockButton"
         class="lock-btn"
@@ -176,6 +220,33 @@ onBeforeUnmount(() => {
       >
         {{ store.view.lockButton.label }}
       </button>
+    </div>
+    <div
+      v-if="store.view.paused"
+      class="result"
+      data-testid="ll-paused"
+    >
+      <div class="card">
+        <h2>{{ S.paused }}</h2>
+        <div class="buttons">
+          <button
+            type="button"
+            class="again"
+            data-testid="ll-resume"
+            @click="store.setPaused(false)"
+          >
+            {{ S.resume }}
+          </button>
+          <button
+            type="button"
+            class="again secondary"
+            data-testid="ll-restart-level"
+            @click="restart"
+          >
+            {{ S.restartLevel }}
+          </button>
+        </div>
+      </div>
     </div>
     <div
       v-if="store.view.result"
@@ -201,6 +272,15 @@ onBeforeUnmount(() => {
           @click="restart"
         >
           {{ S.restart }}
+        </button>
+        <button
+          v-if="store.view.hasNext"
+          type="button"
+          class="again"
+          data-testid="ll-next"
+          @click="nextLevel"
+        >
+          {{ S.nextLevel }}
         </button>
       </div>
     </div>
@@ -252,9 +332,6 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
 }
 .view-btn {
-  position: absolute;
-  top: 12px;
-  right: 16px;
   border: 0;
   font-size: 13px;
   pointer-events: auto;
@@ -339,6 +416,46 @@ onBeforeUnmount(() => {
   bottom: 96px;
   left: 50%;
   transform: translateX(-50%);
+}
+.swing-hint {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.auto {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+}
+.top-right {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+.icon-btn {
+  border: 0;
+  background: var(--ll-pill);
+  color: var(--ll-ink);
+  border-radius: 999px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px var(--ll-shadow);
+  cursor: pointer;
+}
+.buttons {
+  display: flex;
+  gap: 10px;
+}
+.again.secondary {
+  background: var(--ll-pill-dark);
 }
 .lock-btn {
   position: absolute;

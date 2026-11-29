@@ -159,7 +159,7 @@ describe('music layers', () => {
 })
 
 describe('motor', () => {
-  const idle = { trolleyV: 0, ropeV: 0, load: null }
+  const idle = { trolleyV: 0, ropeV: 0, load: null, paused: false }
   it('idles low and quiet, and rises in pitch and level with trolley and hoist speed', () => {
     const a = motorTargets(idle)
     const b = motorTargets({ ...idle, trolleyV: 7 })
@@ -170,10 +170,15 @@ describe('motor', () => {
     expect(c.whineVol).toBeGreaterThan(b.whineVol)
   })
   it('a load drops the pitch and raises the level', () => {
-    const empty = motorTargets({ trolleyV: 3, ropeV: 1, load: null })
-    const loaded = motorTargets({ trolleyV: 3, ropeV: 1, load: { kind: 'std' } })
+    const empty = motorTargets({ ...idle, trolleyV: 3, ropeV: 1 })
+    const loaded = motorTargets({ ...idle, trolleyV: 3, ropeV: 1, load: { kind: 'std' } })
     expect(loaded.motorHz).toBeLessThan(empty.motorHz)
     expect(loaded.motorVol).toBeGreaterThan(empty.motorVol)
+  })
+  it('falls silent while paused', () => {
+    const m = motorTargets({ ...idle, trolleyV: 7, ropeV: 3, paused: true })
+    expect(m.motorVol).toBe(0)
+    expect(m.whineVol).toBe(0)
   })
 })
 

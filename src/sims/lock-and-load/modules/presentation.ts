@@ -5,6 +5,7 @@
 import type { LevelData, Medal, ShiftState } from '../types/engine'
 import { lockOption } from './engine'
 import { BOX_H, DECK_Y, ROW_LABELS, tierLabel } from './geometry'
+import { LEVELS } from './levels'
 import { formatTime, S } from './strings'
 
 export interface HudView {
@@ -20,9 +21,18 @@ export interface HudView {
   /** Height of the box underside above its landing cell, e.g. `↓ 6.5 m`, or null when not carrying. */
   dropLabel: string | null
   result: { medal: Medal; medalName: string; time: string } | null
+  /** The one-time "lift higher" hint, shown for `SWING_HINT_S` after the load first swings far on a long rope. */
+  swingHint: string | null
+  /** The automatic hoist move in progress (`Travel height`, `Approach height`), or null. */
+  autoLabel: string | null
+  paused: boolean
+  /** A next level exists (the result card offers it). */
+  hasNext: boolean
 }
 
-const HINTS: Record<number, string> = { 1: S.hintLevel1 }
+const HINTS: Record<number, string> = { 1: S.hintLevel1, 2: S.hintLevel2 }
+/** How long the swing hint shows (s of sim time). */
+export const SWING_HINT_S = 2.8
 
 export function targetCellLabel(state: ShiftState, level: LevelData): { row: string; tier: string } | null {
   const job = level.jobs[state.jobIndex]
@@ -57,6 +67,10 @@ export function present(state: ShiftState, level: LevelData): HudView {
     hint: !state.running && !state.done ? (HINTS[level.n] ?? null) : null,
     lockButton: option ? { action: option, label: option === 'lock' ? S.lock : S.unlock } : null,
     dropLabel,
+    swingHint: state.swingHintAt !== null && state.time - state.swingHintAt < SWING_HINT_S ? S.hintSwing : null,
+    autoLabel: state.auto ? (state.auto.target === 'travel' ? S.autoTravel : S.autoApproach) : null,
+    paused: state.paused,
+    hasNext: LEVELS.some((l) => l.n === level.n + 1),
     result: state.result
       ? { medal: state.result.medal, medalName: S.medalName[state.result.medal], time: formatTime(state.result.time) }
       : null,

@@ -191,17 +191,19 @@ export interface MotorTargets {
   whineVol: number
 }
 
-export function motorTargets(s: Pick<ShiftState, 'trolleyV' | 'ropeV' | 'load'>): MotorTargets {
+/** The motor and whine targets; silent while paused (the engine holds the speeds). */
+export function motorTargets(s: Pick<ShiftState, 'trolleyV' | 'ropeV' | 'load' | 'paused'>): MotorTargets {
   const loaded = s.load !== null
+  const on = s.paused ? 0 : 1
   const tr = clamp01(Math.abs(s.trolleyV) / ARCADE_V1.trolleySpeed)
   const ho = clamp01(Math.abs(s.ropeV) / (loaded ? ARCADE_V1.hoistLoaded : ARCADE_V1.hoistEmpty))
   const sp = Math.max(tr, ho)
   return {
     motorHz: 42 + tr * 26 + ho * 34 - (loaded ? 6 : 0),
-    motorVol: (0.02 + sp * 0.14) * (loaded ? 1.25 : 1),
+    motorVol: on * (0.02 + sp * 0.14) * (loaded ? 1.25 : 1),
     filterHz: 300 + sp * 900,
     whineHz: 240 + ho * 420 + tr * 180,
-    whineVol: ho * 0.04 + tr * 0.01,
+    whineVol: on * (ho * 0.04 + tr * 0.01),
   }
 }
 

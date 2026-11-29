@@ -39,3 +39,6 @@ export const ROPE_MIN = 3
 export const ROPE_MAX = 36
 /** Water surface height (a box below it is in the harbour). */
 export const WATER_Y = -2.2
+/** The truck lane under the landside of the crane: lane centre x, and the chassis (box seat) top. */
+export const TRUCK_X = -15
+export const CHASSIS_TOP = 1.35

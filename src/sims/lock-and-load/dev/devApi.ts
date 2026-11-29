@@ -23,6 +23,9 @@ export interface CraneSnapshot {
   rest: Rest | null
   twistlock: 'lock' | 'unlock' | null
   hoistInput: number
+  trolleyInput: number
+  paused: boolean
+  auto: 'travel' | 'approach' | null
 }
 
 export interface LockAndLoadDevApi {
@@ -54,6 +57,9 @@ export function installDevApi(store: ReturnType<typeof useLockAndLoadStore>): ()
         rest: s.rest ? { ...s.rest } : null,
         twistlock: s.twistlock?.action ?? null,
         hoistInput: s.input.hoist,
+        trolleyInput: s.input.trolley,
+        paused: s.paused,
+        auto: s.auto?.target ?? null,
       }
     },
     lastResult: () => (store.lastResult ? { ...store.lastResult } : null),

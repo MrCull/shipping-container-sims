@@ -1,15 +1,17 @@
 /**
- * Lock & Load Pinia store: glue only. It holds the engine `Shift`, turns keys and the joystick into axis input,
+ * Lock & Load Pinia store: glue only. It holds the engine `Shift`, sums the keyboard and the touch scheme (mapped
+ * by modules/controls.ts) into axis input, pauses on request and on blur,
  * advances the engine with fixed 120 Hz steps from the frame clock, and exposes the presentation view. Rules live in
  * modules/engine.ts, view logic in modules/presentation.ts.
  */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
+import { createKeyboard, type ControlScheme } from '../modules/controls'
 import { createShift, STEP_S } from '../modules/engine'
 import { levelByNumber } from '../modules/levels'
 import { present } from '../modules/presentation'
 import { DEFAULT_VIEW_MODE, nextViewMode, type ViewMode } from '../modules/viewLayout'
-import type { LevelData, LevelResult, Shift, ShiftEvent, ShiftState } from '../types/engine'
+import type { AutoTarget, LevelData, LevelResult, Shift, ShiftEvent, ShiftState } from '../types/engine'
 
 /** A frame longer than this (ms) is clamped, so a background tab never runs a burst of steps. */
 export const MAX_FRAME_MS = 100
@@ -21,9 +23,11 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   const version = ref(0)
   const lastResult = ref<LevelResult | null>(null)
   const message = ref('')
+  /** Touch control scheme: A, the floating joystick, or B, the trolley and hoist sliders. */
+  const scheme = ref<ControlScheme>('joystick')
   let acc = 0
-  const keys = { up: false, down: false }
-  let joystickY = 0
+  const keyboard = createKeyboard()
+  const touch = { trolley: 0, hoist: 0 }
   /** The camera setting (split by default); input mapping never depends on it. */
   const viewMode = ref<ViewMode>(DEFAULT_VIEW_MODE)
 
@@ -55,34 +59,73 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     shift = createShift(level.value)
     attach()
     acc = 0
-    keys.up = keys.down = false
-    joystickY = 0
+    keyboard.release()
+    touch.trolley = touch.hoist = 0
     message.value = ''
     version.value++
   }
 
   function sendInput(): void {
-    if (shift.state.done) return
-    const hoist = Math.max(-1, Math.min(1, (keys.up ? 1 : 0) - (keys.down ? 1 : 0) + joystickY))
-    shift.dispatch({ type: 'input', trolley: 0, hoist })
+    if (shift.state.done || shift.state.paused) return
+    const k = keyboard.axes()
+    const c = (v: number) => Math.max(-1, Math.min(1, v))
+    shift.dispatch({ type: 'input', trolley: c(k.trolley + touch.trolley), hoist: c(k.hoist + touch.hoist) })
   }
 
-  function setKey(dir: 'up' | 'down', down: boolean): void {
-    keys[dir] = down
+  /** A key press (`KeyboardEvent.code`) at time `t` (ms). Returns true when the key was a game key. */
+  function keyDown(code: string, t: number, repeat = false): boolean {
+    const cmd = keyboard.down(code, t, repeat)
+    if (cmd.type === 'pause') setPaused(!shift.state.paused)
+    else if (shift.state.paused) return cmd.type !== 'none'
+    else if (cmd.type === 'axes') sendInput()
+    else if (cmd.type === 'auto') autoMove(cmd.target)
+    else if (cmd.type === 'lock') pressLock()
+    if (cmd.type === 'auto') sendInput()
+    return cmd.type !== 'none'
+  }
+  function keyUp(code: string): void {
+    if (keyboard.up(code).type === 'axes') sendInput()
+  }
+
+  /** The touch scheme's axes (joystick or sliders, after their dead zones). */
+  function setTouch(trolley: number, hoist: number): void {
+    touch.trolley = trolley
+    touch.hoist = hoist
     sendInput()
   }
 
-  /** The joystick's vertical axis, -1 (down) to 1 (up). */
-  function setJoystick(y: number): void {
-    joystickY = y
-    sendInput()
+  /** Travel height (flick up, E, double tap) or approach height (flick down, Q). */
+  function autoMove(target: AutoTarget): void {
+    const r = shift.dispatch({ type: 'auto', target })
+    if (!r.ok && r.rejection.code !== 'paused') message.value = r.rejection.message
+    version.value++
   }
 
-  /** Releases every control (blur, hidden tab). */
+  /** Releases every control (pause, blur, hidden tab, pointer cancel). */
   function releaseAll(): void {
-    keys.up = keys.down = false
-    joystickY = 0
+    keyboard.release()
+    touch.trolley = touch.hoist = 0
     sendInput()
+  }
+
+  /** Pauses or resumes. Every control is released either way, and the frame clock restarts so resuming never
+   * runs a burst of steps. */
+  function setPaused(on: boolean): void {
+    releaseAll()
+    shift.dispatch({ type: 'pause', paused: on })
+    acc = 0
+    version.value++
+  }
+
+  /** The window lost focus or the tab was hidden: release everything and pause a running level. */
+  function onBlur(): void {
+    releaseAll()
+    if (shift.state.running && !shift.state.done) setPaused(true)
+  }
+
+  function setScheme(s: ControlScheme): void {
+    releaseAll()
+    scheme.value = s
   }
 
   function pressLock(): void {
@@ -93,6 +136,10 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   /** Advances the engine by a frame of `dtMs` in fixed steps. */
   function frame(dtMs: number): void {
+    if (shift.state.paused) {
+      acc = 0
+      return
+    }
     acc += Math.min(MAX_FRAME_MS, Math.max(0, dtMs)) / 1000
     while (acc >= STEP_S) {
       shift.tick(STEP_S)
@@ -117,15 +164,21 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     view,
     lastResult,
     message,
+    scheme,
     viewMode,
     setViewMode,
     cycleViewMode,
     engineState,
     onShiftEvent,
     loadLevel,
-    setKey,
-    setJoystick,
+    keyDown,
+    keyUp,
+    setTouch,
+    autoMove,
     releaseAll,
+    setPaused,
+    onBlur,
+    setScheme,
     pressLock,
     frame,
   }

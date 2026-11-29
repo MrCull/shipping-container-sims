@@ -6,6 +6,7 @@
  * contact (detected within `REST_EPS` above a surface, clamped only when it penetrates).
  */
 import type {
+  AutoTarget,
   DispatchResult,
   HandlingProfile,
   InputRecord,
@@ -70,6 +71,21 @@ export const LOCK_TIME = 0.35
 export const DRAG_DIST = 1.3
 /** Off-cell by less than this (m) and the box rests on the cones; more and it slides off. */
 export const EDGE_REST = 1.0
+/** A box lifted this far (m) above where it rested is clear of it: its next touch is a new landing for the drag. */
+export const LIFT_CLEAR = 0.3
+/** How fast (m/s) a box resting beyond `EDGE_REST` slides off its stack. */
+export const SLIDE_SPEED = 0.3
+/** Travel height (flick up): the underside clears every stack on the route by this (m)... */
+export const TRAVEL_CLEARANCE = 2.4
+/** ...and the rope is at most this long (m). */
+export const TRAVEL_ROPE = 10
+/** Approach height (flick down): the underside this far (m) above the target. */
+export const APPROACH_HEIGHT = 1.8
+/** Manual hoist input beyond this cancels an automatic move. */
+export const AUTO_CANCEL = 0.3
+/** The one-time swing hint: the load swings this far (m) sideways on a rope longer than `SWING_HINT_ROPE`. */
+export const SWING_HINT_DIST = 1.3
+export const SWING_HINT_ROPE = 12
 
 interface Rect {
   x0: number
@@ -92,6 +108,30 @@ export function medalFor(time: number, contacts: number, hardImpacts: number, me
 }
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v)
+
+/** From the headblock top to the underside of what hangs from it (the spreader, plus the box when loaded). */
+const belowHeadblock = (state: ShiftState) => HEADBLOCK_TO_BOTTOM + (state.load ? BOX_H : 0)
+
+/** The highest stack top on the trolley route (m). */
+export function routeTop(state: ShiftState): number {
+  return DECK_Y + Math.max(0, ...state.bay) * BOX_H
+}
+
+/** Travel height: the underside height that clears every stack on the route by `TRAVEL_CLEARANCE` with a rope of
+ * at most `TRAVEL_ROPE`. */
+export function travelBottom(state: ShiftState): number {
+  return Math.max(routeTop(state) + TRAVEL_CLEARANCE, SHEAVE_Y - belowHeadblock(state) - TRAVEL_ROPE)
+}
+
+/** The rope length an automatic move ends at, or null when there is no target (approach with no box). Flick up
+ * only ever lifts. */
+export function autoRope(state: ShiftState, level: LevelData, target: AutoTarget): number | null {
+  const ropeFor = (bottom: number) => Math.max(ROPE_MIN, SHEAVE_Y - (bottom + belowHeadblock(state)))
+  if (target === 'travel') return Math.min(state.rope, ropeFor(travelBottom(state)))
+  const job = level.jobs[state.jobIndex]
+  if (!state.load || !job) return null
+  return ropeFor(DECK_Y + state.bay[job.target]! * BOX_H + APPROACH_HEIGHT)
+}
 
 /** A small seeded generator (LCG), so later randomness (truck timing, box colours) replays from the seed. */
 export function seededRandom(seed: number): () => number {
@@ -119,6 +159,9 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
   let lastRest = false
   let cool = 0
   let dragged = false
+  /** Where a resting box sits (m): held there until it slides off or is dragged. */
+  let restX = 0
+  let restTop = -Infinity
   let moveContacts = 0
   let chain = 0
 
@@ -129,6 +172,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     levelTime: 0,
     running: false,
     done: false,
+    paused: false,
     trolleyX: 0,
     trolleyV: 0,
     rope: 10,
@@ -150,6 +194,8 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     landing: null,
     result: null,
     input: { trolley: 0, hoist: 0 },
+    auto: null,
+    swingHintAt: null,
   }
   if (first?.from === 'attached' && first.start) {
     st.load = { kind: first.kind }
@@ -160,7 +206,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
   prevBottom = st.bottomY
 
   function below(): number {
-    return HEADBLOCK_TO_BOTTOM + (st.load ? BOX_H : 0)
+    return belowHeadblock(st)
   }
   function derive(): void {
     st.loadX = st.trolleyX + st.rope * Math.sin(st.swing)
@@ -213,7 +259,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
   function contact(speed: number): void {
     if (cool > 0) return
     cool = 0.6
-    if (speed > HARD_LOADED) return hard(speed)
+    if (speed > (st.load ? HARD_LOADED : HARD_EMPTY)) return hard(speed)
     if (speed < CONTACT_MIN) return
     st.contacts++
     moveContacts++
@@ -230,6 +276,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
 
   function rejection(): Rejection {
     if (st.done) return { code: 'done', message: S.rejectDone }
+    if (st.paused) return { code: 'paused', message: S.rejectPaused }
     if (st.twistlock) return { code: 'busy', message: S.rejectBusy }
     if (st.load && st.rest?.seated) return { code: 'not-target', message: S.rejectNotTarget }
     if (st.load) return { code: 'not-seated', message: S.rejectNotSeated }
@@ -281,6 +328,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       }
       st.result = result
       st.input = { trolley: 0, hoist: 0 }
+      st.auto = null
       emit({ type: 'levelComplete', t: st.time, result })
     }
   }
@@ -290,6 +338,15 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     let uy = clamp(st.input.hoist, -1, 1)
     if (st.done) ux = uy = 0
     if (level.hoistOnly) ux = 0
+    if (st.auto && Math.abs(uy) > AUTO_CANCEL) st.auto = null
+    if (st.auto) {
+      const e = st.rope - st.auto.rope
+      uy = clamp(e * 1.4, -1, 1)
+      if (Math.abs(e) < 0.08) {
+        st.auto = null
+        uy = 0
+      }
+    }
     if ((ux || uy) && !st.running && !st.done) st.running = true
     if (st.running && !st.done) st.levelTime += dt
     if (st.twistlock) ux = uy = 0
@@ -324,6 +381,14 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       st.ropeV = 0
     }
     derive()
+    if (
+      st.load &&
+      st.swingHintAt === null &&
+      !st.done &&
+      st.rope > SWING_HINT_ROPE &&
+      Math.abs(st.rope * Math.sin(st.swing)) > SWING_HINT_DIST
+    )
+      st.swingHintAt = st.time
 
     let rest: Rect | null = null
     let impact = 0
@@ -368,27 +433,36 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       const offset = cell ? bx - cell.x : 0
       const seated = rest.kind === 'ground' || (cell?.row != null && Math.abs(offset) <= SEAT_TOLERANCE)
       const restInfo: Rest = { kind: rest.kind === 'water' ? 'ground' : rest.kind, row: cell?.row ?? null, seated, offset }
-      if (!lastRest) landing(impact, seated, rest, offset)
-      if (seated || Math.abs(offset) < EDGE_REST) st.swingV *= 0.86
-      else st.swingV += Math.sign(offset) * 0.5 * dt
+      if (!lastRest) {
+        landing(impact, seated, rest, offset)
+        restX = bx
+      }
+      restTop = rest.y1
       st.rest = restInfo
-      if (rest.kind !== 'ground' && rest.kind !== 'water' && Math.abs(st.trolleyX - bx) > DRAG_DIST) {
-        const dir = Math.sign(st.trolleyX - bx)
-        const nbx = bx + dir * Math.min(0.8 * dt, Math.abs(st.trolleyX - bx) - DRAG_DIST)
-        st.swing = Math.asin(clamp((nbx - st.trolleyX) / st.rope, -0.95, 0.95))
+      if (rest.kind === 'ground' || rest.kind === 'water') st.swingV *= 0.86
+      else {
+        // Held where it landed (on the cones when off-cell); beyond `EDGE_REST` it slides off slowly; a trolley more
+        // than `DRAG_DIST` away drags it, once per landing.
+        if (!seated && Math.abs(offset) >= EDGE_REST) restX += Math.sign(offset) * SLIDE_SPEED * dt
+        const gap = st.trolleyX - restX
+        if (Math.abs(gap) > DRAG_DIST) {
+          restX += Math.sign(gap) * Math.min(0.8 * dt, Math.abs(gap) - DRAG_DIST)
+          if (!dragged) {
+            dragged = true
+            st.contacts++
+            moveContacts++
+            chain = 0
+            emit({ type: 'drag', t: st.time })
+          }
+        }
+        st.swing = Math.asin(clamp((restX - st.trolleyX) / st.rope, -0.95, 0.95))
         st.swingV = 0
         derive()
-        if (!dragged) {
-          dragged = true
-          st.contacts++
-          moveContacts++
-          chain = 0
-          emit({ type: 'drag', t: st.time })
-        }
       }
     } else {
       st.rest = null
-      dragged = false
+      // A new landing only once the box is lifted clear, so a box bumping along under a drag is one landing.
+      if (st.bottomY > restTop + LIFT_CLEAR) dragged = false
     }
     lastRest = !!rest
     prevBottom = st.bottomY
@@ -414,6 +488,23 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     record,
     dispatch(action: ShiftAction): DispatchResult {
       if (st.done) return { ok: false, state: st, rejection: rejection() }
+      if (action.type === 'pause') {
+        if (action.paused === st.paused) return { ok: true, state: st }
+        st.paused = action.paused
+        if (st.paused && (st.input.trolley || st.input.hoist)) {
+          st.input = { trolley: 0, hoist: 0 }
+          record.inputs.push({ step: stepCount, action: { type: 'input', trolley: 0, hoist: 0 } })
+        }
+        return { ok: true, state: st }
+      }
+      if (st.paused) return { ok: false, state: st, rejection: rejection() }
+      if (action.type === 'auto') {
+        const rope = autoRope(st, level, action.target)
+        if (rope === null) return { ok: false, state: st, rejection: { code: 'no-target', message: S.rejectNoTarget } }
+        st.auto = { target: action.target, rope }
+        record.inputs.push({ step: stepCount, action })
+        return { ok: true, state: st }
+      }
       if (action.type === 'input') {
         const trolley = clamp(action.trolley, -1, 1)
         const hoist = clamp(action.hoist, -1, 1)
@@ -430,7 +521,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       return { ok: true, state: st }
     },
     tick(dt: number): ShiftState {
-      if (!(dt > 0)) return st
+      if (!(dt > 0) || st.paused) return st
       step(dt)
       stepCount++
       return st
