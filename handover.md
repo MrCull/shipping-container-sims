@@ -16,7 +16,7 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 | #408 | LL6 destination guidance | #405, #407 | in progress | orchestrator session |
 | #409 | LL7 scoring, coins, medals, results, saves | #405 | merged in branch (978e01d) | |
 | #410 | LL8 expert autopilot, medal calibration | #406, #409 | open | |
-| #411 | LL9 ship level select, onboarding | #409 | open | |
+| #411 | LL9 ship level select, onboarding | #409 | in progress | orchestrator session |
 | #412 | LL10 audio, music, haptics | #403 | merged in branch (8993f6c) | |
 | #413 | LL11 phone polish, settings, cover, guide | #407, #408, #411 | open | |
 | #414 | LL12 (optional) 20 ft and 40 ft mix | #406, #410 | open | |
@@ -33,3 +33,4 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 - LL2 follow-ups for LL11: top-right buttons partly cover the cab-view label in split view; left- or right-handed layout not built.
 - LL10 follow-ups: LL7 passes `cleanStreak` into `useLockAndLoadAudio` (fixed 0 until then); LL11 passes the `haptics` setting (default on); music is a synthesised three-layer loop, a CC0 track in stems is still to source; entering the sim unmutes for the visit (`holdSoundMuted(false)`, as Yardshift) pending owner view.
 - LL3 notes: lock legal only on the current job box; `moveComplete.hotOnTime` for LL7; unlocking onto a chassis is LL4; the smoke spec is full at 3 tests.
+- LL7 notes: a first medal pays its own value (not the sum of lower tiers); coins of an unfinished run are lost if the tab closes; save export and import sit on the pause card (LL11 may move them to settings); results panel unchecked on a real phone.
