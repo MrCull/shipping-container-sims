@@ -6,9 +6,13 @@
  *   __ll.crane()       // live crane state: trolley, rope, swing, load position, rest, timer, truck, hot box
  *   __ll.lastResult()  // the last level result (time, medal, contacts), or null
  *   __ll.loadLevel(1)
+ *   __ll.touch(0, -0.2)  // the touch scheme's axes (trolley, hoist), as the joystick sets them
+ *   __ll.score()       // coins this run, clean streak, Perfect chain, best streak, splits (LL7)
+ *   __ll.save()        // the saved wallet and per-level bests (LL7)
  */
 import type { useLockAndLoadStore } from '../store/lockAndLoadStore'
-import type { LevelResult, Rest, TruckState } from '../types/engine'
+import type { SaveData } from '../modules/saves'
+import type { LevelResult, Rest, ScoreState, TruckState } from '../types/engine'
 
 export interface CraneSnapshot {
   levelTime: number
@@ -35,6 +39,9 @@ export interface LockAndLoadDevApi {
   crane(): CraneSnapshot
   lastResult(): LevelResult | null
   loadLevel(n: number): void
+  touch(trolley: number, hoist: number): void
+  score(): Pick<ScoreState, 'coins' | 'cleanStreak' | 'perfectChain' | 'bestStreak' | 'splits' | 'earned'>
+  save(): SaveData
 }
 
 declare global {
@@ -69,6 +76,13 @@ export function installDevApi(store: ReturnType<typeof useLockAndLoadStore>): ()
     },
     lastResult: () => (store.lastResult ? { ...store.lastResult } : null),
     loadLevel: (n) => store.loadLevel(n),
+    touch: (trolley, hoist) => store.setTouch(trolley, hoist),
+    score() {
+      const sc = store.engineState().score
+      const { coins, cleanStreak, perfectChain, bestStreak } = sc
+      return { coins, cleanStreak, perfectChain, bestStreak, splits: sc.splits.slice(), earned: { ...sc.earned } }
+    },
+    save: () => JSON.parse(store.exportSave()) as SaveData,
   }
   window.__ll = api
   return () => {

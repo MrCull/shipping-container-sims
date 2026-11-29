@@ -21,4 +21,20 @@
   --ll-al-track: rgba(27, 40, 56, 0.75);
   --ll-al-seat: rgba(125, 255, 201, 0.5);
   --ll-al-perfect: rgba(255, 227, 107, 0.75);
+  /* LL7: medal faces (rim, face), ribbon, PB delta chips, muted results text and the coin. */
+  --ll-bronze-face: #e9a46a;
+  --ll-silver-face: #dfe6ec;
+  --ll-gold-face: #ffd23a;
+  --ll-master-face: #8fe9ff;
+  --ll-ribbon: #2f7be0;
+  --ll-ribbon-dark: #1d5fbf;
+  --ll-good: #0b7a55;
+  --ll-good-bg: #e2fbf0;
+  --ll-slow: #b85500;
+  --ll-slow-bg: #fff1e6;
+  --ll-bad: #d8352b;
+  --ll-muted: #56677a;
+  --ll-panel-soft: #eef3f8;
+  --ll-coin: #ffc22e;
+  --ll-coin-edge: #c98a00;
 }

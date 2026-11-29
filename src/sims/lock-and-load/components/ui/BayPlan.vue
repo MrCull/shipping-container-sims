@@ -87,7 +87,7 @@ const marker = computed(() => {
 <style scoped>
 .bayplan {
   position: absolute;
-  top: 58px;
+  top: 96px;
   left: 16px;
   width: 140px;
   background: var(--ll-pill);

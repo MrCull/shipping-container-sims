@@ -10,6 +10,8 @@ import './styles/palette.css'
 import CraneJoystick from './components/ui/CraneJoystick.vue'
 import BayPlan from './components/ui/BayPlan.vue'
 import CraneSliders from './components/ui/CraneSliders.vue'
+import ResultsPanel from './components/ui/ResultsPanel.vue'
+import RewardFloats from './components/ui/RewardFloats.vue'
 import { useLockAndLoadAudio } from './composables/useLockAndLoadAudio'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { guideTarget } from './modules/engine'
@@ -19,7 +21,7 @@ import type { Rect, ViewLayout } from './modules/viewLayout'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
 
 const store = useLockAndLoadStore()
-useLockAndLoadAudio(store)
+useLockAndLoadAudio(store, { cleanStreak: () => store.view.cleanStreak })
 store.loadLevel(1)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const devApiEnabled = import.meta.env.DEV || import.meta.env.MODE === 'smoke'
@@ -37,6 +39,34 @@ const hotAt = shallowRef<{ x: number; y: number } | null>(null)
 const nudgeAt = shallowRef<{ x: number; y: number }[]>([])
 const edgeAt = shallowRef<{ x: number; y: number; angle: number } | null>(null)
 const pts = (a: { x: number; y: number }[]) => a.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')
+/** The box on screen at the last frame (not reactive): where reward floats start. */
+let boxAt: { x: number; y: number } | null = null
+const root = ref<HTMLElement | null>(null)
+const coinsEl = ref<HTMLElement | null>(null)
+const fileInput = ref<HTMLInputElement | null>(null)
+const saveMessage = ref('')
+function coinTarget(): { x: number; y: number } | null {
+  const r = coinsEl.value?.getBoundingClientRect()
+  const o = root.value?.getBoundingClientRect()
+  return r && o ? { x: r.left - o.left + 12, y: r.top - o.top + r.height / 2 } : null
+}
+
+/** Downloads the save as a JSON file. */
+function exportSave(): void {
+  const url = URL.createObjectURL(new Blob([store.exportSave()], { type: 'application/json' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'lock-and-load-save.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+async function importSave(e: Event): Promise<void> {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  saveMessage.value = store.importSaveText(await file.text()) ? S.importDone : S.importFailed
+}
 const px = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
 
 function loop(now: number): void {
@@ -51,6 +81,7 @@ function loop(now: number): void {
     if (pts(l.nudgeAt) !== pts(nudgeAt.value)) nudgeAt.value = l.nudgeAt.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
     const e = l.edgeAt ? { x: Math.round(l.edgeAt.x), y: Math.round(l.edgeAt.y), angle: Math.round(l.edgeAt.angle * 20) / 20 } : null
     if (e?.x !== edgeAt.value?.x || e?.y !== edgeAt.value?.y || e?.angle !== edgeAt.value?.angle) edgeAt.value = e
+    boxAt = l.boxAt
     // The hot-box tag follows the box; updated only while it shows.
     const at = store.view.hotTimer ? l.boxAt : null
     if (at?.x !== hotAt.value?.x || at?.y !== hotAt.value?.y) hotAt.value = at ? { x: Math.round(at.x), y: Math.round(at.y) } : null
@@ -73,7 +104,8 @@ const onVisibility = () => {
 }
 
 function restart(): void {
-  store.loadLevel(store.level.n)
+  saveMessage.value = ''
+  store.restartLevel()
 }
 function nextLevel(): void {
   store.loadLevel(store.level.n + 1)
@@ -118,6 +150,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div
+    ref="root"
     class="ll-root"
     data-testid="ll-root"
   >
@@ -213,8 +246,18 @@ onBeforeUnmount(() => {
           :style="{ transform: `rotate(${edgeAt.angle}rad)` }"
         >➜</span>{{ store.guide.edge }}
       </div>
-      <div class="top-left pill">
-        <span class="badge">{{ store.view.levelBadge }}</span>{{ store.view.levelName }}
+      <div class="top-left">
+        <div class="pill">
+          <span class="badge">{{ store.view.levelBadge }}</span>{{ store.view.levelName }}
+        </div>
+        <div
+          ref="coinsEl"
+          class="pill coins"
+          data-testid="ll-coins"
+          :aria-label="S.coinsLabel"
+        >
+          <i class="coin" />{{ store.view.coinsLabel }}
+        </div>
       </div>
       <div class="top-centre">
         <div
@@ -223,8 +266,22 @@ onBeforeUnmount(() => {
         >
           {{ store.view.timer }}
         </div>
-        <div class="target pill-dark">
+        <div
+          class="target pill-dark"
+          data-testid="ll-target"
+        >
           {{ store.view.medalTarget }}
+          <span
+            v-if="store.view.splitDelta"
+            :class="store.view.splitDelta.good ? 'good' : 'bad'"
+          >{{ store.view.splitDelta.text }}</span>
+        </div>
+        <div
+          v-if="store.view.streakChip"
+          class="streak"
+          data-testid="ll-streak"
+        >
+          {{ store.view.streakChip }}
         </div>
         <div
           class="objective pill-dark"
@@ -273,6 +330,11 @@ onBeforeUnmount(() => {
       >
         {{ store.view.autoLabel }}
       </div>
+      <RewardFloats
+        :float="store.view.awardFloat"
+        :origin="() => boxAt"
+        :target="coinTarget"
+      />
       <CraneJoystick
         v-if="store.scheme === 'joystick'"
         @axes="store.setTouch"
@@ -353,43 +415,50 @@ onBeforeUnmount(() => {
         >
           {{ S.guidanceButton(S.guidanceName[store.guidance]) }}
         </button>
+        <div class="save-row">
+          <button
+            type="button"
+            class="link-btn"
+            data-testid="ll-export"
+            @click="exportSave"
+          >
+            {{ S.exportSave }}
+          </button>
+          <button
+            type="button"
+            class="link-btn"
+            data-testid="ll-import"
+            @click="fileInput?.click()"
+          >
+            {{ S.importSave }}
+          </button>
+          <input
+            ref="fileInput"
+            type="file"
+            accept="application/json,.json"
+            hidden
+            @change="importSave"
+          >
+        </div>
+        <div
+          v-if="saveMessage"
+          class="save-msg"
+        >
+          {{ saveMessage }}
+        </div>
       </div>
     </div>
     <div
-      v-if="store.view.result"
+      v-if="store.results"
       class="result"
       data-testid="ll-result"
     >
-      <div class="card">
-        <h2>{{ S.resultTitle }}</h2>
-        <div
-          class="medal"
-          :class="store.view.result.medal"
-          data-testid="ll-medal"
-        >
-          {{ store.view.result.medalName }}
-        </div>
-        <div class="time">
-          {{ store.view.result.time }}
-        </div>
-        <button
-          type="button"
-          class="again"
-          data-testid="ll-restart"
-          @click="restart"
-        >
-          {{ S.restart }}
-        </button>
-        <button
-          v-if="store.view.hasNext"
-          type="button"
-          class="again"
-          data-testid="ll-next"
-          @click="nextLevel"
-        >
-          {{ S.nextLevel }}
-        </button>
-      </div>
+      <ResultsPanel
+        :results="store.results"
+        :has-next="store.view.hasNext"
+        @restart="restart"
+        @next="nextLevel"
+      />
     </div>
   </div>
 </template>
@@ -681,6 +750,61 @@ onBeforeUnmount(() => {
 .target {
   font-size: 12px;
 }
+.target .good {
+  color: var(--ll-go);
+  font-weight: 800;
+}
+.target .bad {
+  color: var(--ll-hot);
+  font-weight: 800;
+}
+.streak {
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--ll-badge);
+  -webkit-text-stroke: 3px var(--ll-ink);
+  paint-order: stroke fill;
+}
+.top-left {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.top-left .pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.coins {
+  font-variant-numeric: tabular-nums;
+}
+.coin {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--ll-coin);
+  border: 2px solid var(--ll-coin-edge);
+}
+.save-row {
+  display: flex;
+  gap: 16px;
+  justify-content: center;
+  margin-top: 12px;
+}
+.link-btn {
+  border: 0;
+  background: none;
+  color: var(--ll-muted);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: 14px;
+}
+.save-msg {
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--ll-muted);
+}
 .objective {
   font-size: 15px;
 }
@@ -803,28 +927,6 @@ onBeforeUnmount(() => {
 }
 .card h2 {
   margin: 0 0 8px;
-}
-.medal {
-  font-size: 28px;
-  font-weight: 800;
-}
-.medal.bronze {
-  color: var(--ll-bronze);
-}
-.medal.silver {
-  color: var(--ll-silver);
-}
-.medal.gold {
-  color: var(--ll-gold);
-}
-.medal.master {
-  color: var(--ll-master);
-}
-.time {
-  font-size: 22px;
-  font-weight: 700;
-  margin: 4px 0 12px;
-  font-variant-numeric: tabular-nums;
 }
 .again {
   border: 0;

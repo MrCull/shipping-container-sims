@@ -2,9 +2,11 @@
  * Lock & Load presentation: pure view logic over the engine state (no DOM, timers or Three.js). The Vue HUD shows
  * exactly what `present` returns.
  */
-import type { LevelData, Medal, ShiftState } from '../types/engine'
+import type { LevelData, LevelResult, Medal, ScoreState, ShiftState } from '../types/engine'
 import { guideTarget, lockOption, TRUCK_CLEAR } from './engine'
 import { CHASSIS_TOP, ROW_LABELS, tierLabel, TRUCK_X } from './geometry'
+import type { LevelBest, Settlement } from './saves'
+import { MEDAL_ORDER } from './scoring'
 import { LEVELS } from './levels'
 import { formatTime, S } from './strings'
 
@@ -12,7 +14,20 @@ export interface HudView {
   levelBadge: string
   levelName: string
   timer: string
+  /** The medal to chase (`Target · Gold 0:04.5`) before the first box; after a box, its split. */
   medalTarget: string
+  /** After a box: the split against the personal best's split for that box (`−0.9`, good when not slower). */
+  splitDelta: { text: string; good: boolean } | null
+  /** The run's clean streak and Perfect chain (the music builds on the streak). */
+  cleanStreak: number
+  perfectChain: number
+  /** `Perfect ×3` from a chain of 2, else `Clean ×4` from a streak of 2, else null. */
+  streakChip: string | null
+  /** The wallet as the counter shows it: saved coins plus this run's net coins, never below zero. */
+  coins: number
+  coinsLabel: string
+  /** The latest awards floating up from the box (`key` changes for each new one), shown for `FLOAT_S`. */
+  awardFloat: { key: number; lines: string[]; negative: boolean; perfect: boolean; coins: number } | null
   objective: string
   /** The level's first-control hint, shown until the first input. */
   hint: string | null
@@ -40,6 +55,65 @@ export const HOT_LOW_S = 6
 export function cellLabel(row: number, tier: number): { row: string; tier: string } {
   return { row: ROW_LABELS[row]!, tier: tierLabel(tier) }
 }
+/** How long a reward float shows (s of sim time). */
+export const FLOAT_S = 1.2
+
+/** What the player has saved for this level, and the wallet before this run. */
+export interface Progress {
+  best: LevelBest | null
+  coins: number
+}
+const NO_PROGRESS: Progress = { best: null, coins: 0 }
+
+const medalWord = (m: Medal) => S.medalName[m]
+/** A medal's target time (Bronze has none: it is any finish, so it reads as Silver's). */
+const medalTime = (level: LevelData, m: Medal) => level.medals[m === 'bronze' ? 'silver' : m]
+
+/** The medal to chase next: Gold on a first try, else the one above the best (Silver at least, Master at most). */
+export function nextMedal(best: Medal | null): Medal {
+  if (!best) return 'gold'
+  return MEDAL_ORDER[Math.min(3, Math.max(1, MEDAL_ORDER.indexOf(best) + 1))]!
+}
+
+export function medalTargetText(level: LevelData, best: Medal | null): string {
+  const m = nextMedal(best)
+  return S.medalTarget(medalWord(m), formatTime(medalTime(level, m)))
+}
+
+/** The HUD split after box `n` (1-based) at `time`, against the personal best's split for that box. */
+export function splitText(n: number, time: number, best: LevelBest | null): { text: string; delta: { text: string; good: boolean } | null } {
+  const prev = best?.splits[n - 1]
+  return {
+    text: S.split(n, formatTime(time)),
+    delta: prev === undefined ? null : { text: S.splitDelta(time - prev), good: time <= prev },
+  }
+}
+
+export function streakChip(score: ScoreState): string | null {
+  if (score.perfectChain >= 2) return S.chipPerfect(score.perfectChain)
+  if (score.cleanStreak >= 2) return S.chipClean(score.cleanStreak)
+  return null
+}
+
+function awardFloat(state: ShiftState): HudView['awardFloat'] {
+  const sc = state.score
+  if (sc.awardAt === null || state.time - sc.awardAt > FLOAT_S || !sc.lastAwards.length) return null
+  const lines: string[] = []
+  let total = 0
+  let perfect = false
+  for (const a of sc.lastAwards) {
+    total += a.amount
+    if (a.kind === 'perfect') {
+      perfect = true
+      lines.push(S.floatPerfect(Number(a.detail)))
+    }
+  }
+  const claim = sc.lastAwards.find((a) => a.kind === 'claims')
+  lines.push(claim ? `${S.floatCoins(claim.amount)} ${claim.amount <= -20 ? S.floatClaim.hard : S.floatClaim.contact}` : S.floatCoins(total))
+  for (const a of sc.lastAwards) if (a.kind === 'bonus' && a.detail) lines.push(`${S.bonusName[a.detail]} ${S.floatCoins(a.amount)}`)
+  return { key: sc.awardAt, lines, negative: total < 0, perfect, coins: total }
+}
+
 /** How long the swing hint shows (s of sim time). */
 export const SWING_HINT_S = 2.8
 
@@ -100,17 +174,27 @@ function dischargeObjective(state: ShiftState, level: LevelData): string {
   return guideTarget(state, level) ? S.objectiveToTruck : S.objectiveWaitTruck
 }
 
-export function present(state: ShiftState, level: LevelData): HudView {
+export function present(state: ShiftState, level: LevelData, progress: Progress = NO_PROGRESS): HudView {
   const option = lockOption(state, level)
   const job = level.jobs[state.jobIndex]
   let dropLabel: string | null = null
   const guide = state.load && job && !state.rest ? guideTarget(state, level) : null
   if (guide) dropLabel = `↓ ${Math.max(0, state.bottomY - guide.surface).toFixed(1)} m`
+  const splits = state.score.splits
+  const split = splits.length ? splitText(splits.length, splits[splits.length - 1]!, progress.best) : null
+  const coins = Math.max(0, progress.coins + state.score.coins)
   return {
     levelBadge: `L${level.n}`,
     levelName: level.name,
     timer: formatTime(state.levelTime),
-    medalTarget: S.medalTarget(S.medalName.gold, formatTime(level.medals.gold)),
+    medalTarget: split ? split.text : medalTargetText(level, progress.best?.medal ?? null),
+    splitDelta: split?.delta ?? null,
+    cleanStreak: state.score.cleanStreak,
+    perfectChain: state.score.perfectChain,
+    streakChip: streakChip(state.score),
+    coins,
+    coinsLabel: coins.toLocaleString('en-GB'),
+    awardFloat: awardFloat(state),
     objective: objectiveFor(state, level),
     hint: !state.running && !state.done ? (HINTS[level.n] ?? null) : null,
     lockButton: option ? { action: option, label: option === 'lock' ? S.lock : S.unlock } : null,
@@ -129,5 +213,70 @@ export function present(state: ShiftState, level: LevelData): HudView {
     result: state.result
       ? { medal: state.result.medal, medalName: S.medalName[state.result.medal], time: formatTime(state.result.time) }
       : null,
+  }
+}
+
+/** The results screen. */
+export interface ResultsView {
+  heading: string
+  medal: Medal
+  medalName: string
+  /** Stars on the medal: Bronze 1 to Master 4. */
+  stars: number
+  time: string
+  delta: { text: string; slow: boolean }
+  next: string
+  stats: { label: string; value: string }[]
+  breakdown: { label: string; amount: string }[]
+  total: string
+}
+
+const signed = (n: number) => `${n >= 0 ? '+' : '\u2212'}${Math.abs(n)}`
+
+/** The results screen for a finished run: medal, time, PB delta, next medal target, stats and the coin breakdown
+ * (rows that earned nothing are left out). `settlement` is null for a demo run, which saves and pays nothing. */
+export function presentResults(
+  result: LevelResult,
+  score: ScoreState,
+  settlement: Settlement | null,
+  level: LevelData,
+  demo = false,
+): ResultsView {
+  const prev = settlement?.previous ?? null
+  const delta = settlement?.delta ?? null
+  const rank = MEDAL_ORDER.indexOf(result.medal)
+  const bestRank = Math.max(rank, prev ? MEDAL_ORDER.indexOf(prev.medal) : -1)
+  const nm = MEDAL_ORDER[Math.min(3, bestRank + 1)]!
+  const medalCoins = settlement?.medalCoins ?? 0
+  const e = score.earned
+  const rows: [string, number][] = [
+    [S.earnMoves, e.moves],
+    [S.earnStreak, e.streak],
+    [S.earnPerfect, e.perfect],
+    [S.earnBonus, e.bonus],
+    [S.earnClaims, e.claims],
+    [S.earnMedal(medalWord(result.medal)), medalCoins],
+  ]
+  return {
+    heading: S.resultHeading(level.n, level.name, demo),
+    medal: result.medal,
+    medalName: medalWord(result.medal),
+    stars: rank + 1,
+    time: formatTime(result.time),
+    delta:
+      delta === null || !prev
+        ? { text: S.resultFirstRun, slow: false }
+        : delta < 0
+          ? { text: S.resultNewBest(S.splitDelta(delta)), slow: false }
+          : { text: S.resultSlower(formatTime(prev.time), `+${delta.toFixed(1)}`), slow: true },
+    next: rank === 3 ? S.resultTop : S.resultNext(medalWord(nm), formatTime(medalTime(level, nm)), nm === 'gold' || nm === 'master'),
+    stats: [
+      { label: S.statBoxes, value: String(score.splits.length) },
+      { label: S.statPerfects, value: String(result.perfects) },
+      { label: S.statContacts, value: String(result.contacts) },
+      { label: S.statBestStreak, value: `×${score.bestStreak}` },
+    ],
+    breakdown: rows.filter(([, n]) => n !== 0).map(([label, n]) => ({ label, amount: signed(n) })),
+    total: signed(score.coins + medalCoins),
   }
 }

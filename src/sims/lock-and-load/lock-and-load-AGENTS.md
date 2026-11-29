@@ -18,9 +18,10 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
 - **Event vocabulary** (owned by LL1): `lock`, `unlock`, `landed` (speed, offset, seated), `contact`, `hardImpact`,
   `drag`, `perfect`, `moveComplete` (with `hotOnTime` for a hot box), `levelComplete`, `truckArrived` (a truck
   parks under the crane) and `truckLeft` (it starts to drive off, its box lifted clear).
-- **Presentation** (`modules/presentation.ts`): `present(state, level)` gives the HUD strings (level badge, timer,
-  medal target, objective, first-control hint, drop height) and the Lock/Unlock button, shown only when legal
-  (`lockOption` in the engine). Every player-facing string is in `modules/strings.ts`.
+- **Presentation** (`modules/presentation.ts`): `present(state, level, progress?)` gives the HUD strings (level badge,
+  timer, medal target or split, objective, first-control hint, drop height, coins, streak chip, reward float) and the
+  Lock/Unlock button, shown only when legal (`lockOption` in the engine); `presentResults` the results screen (LL7,
+  below). Every player-facing string is in `modules/strings.ts`.
 - **Geometry** (`modules/geometry.ts`): world constants in metres shared by the engine and the renderer (x across
   the quay, + waterside; y up; z along the quay). Bay 14 rows by index: `ROW_LABELS` 06, 04, 02, 01, 03, 05; deck
   tiers 82 and up.
@@ -45,7 +46,44 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   and Next level on the result card. The scene is rebuilt when the level changes.
 - **Dev hook** (`dev/devApi.ts`, dev and smoke builds only): `__ll.crane()` (live crane state, including
   `trolleyInput`, `hoistInput`, `paused`, `auto`, `truck` phase and `hotLeft`), `__ll.lastResult()`,
-  `__ll.loadLevel(n)`.
+  `__ll.loadLevel(n)`, `__ll.touch(trolley, hoist)` (the touch axes), `__ll.score()` and `__ll.save()` (LL7).
+
+## Scoring, results and saves (LL7, #409)
+
+- **Score** (`modules/scoring.ts`, engine layer, pure, `scoring.test.ts`): `scoreEvent(score, event, levelTime)` folds
+  each event into `state.score` (`ScoreState`); the engine calls it in `emit`, so the score replays with the run.
+  +10 a move (`moveComplete`); a clean move (`clean`) adds 1 to `cleanStreak` and pays 2 x it; `perfect` pays 15 x
+  its `chain` (`perfectChain`); a reefer with a clean move whose last `landed` speed is under 0.55 m/s +50; a clean
+  `hazard` +50 (any move: the kind comes from the event, so LL4's discharge pays it too); `hotOnTime` +80; `contact`
+  and `drag` -5, `hardImpact` -20, each breaking the streak and chain at once. A move that is not Perfect breaks the
+  chain. `splits` holds the level time at each move; `lastAwards` and `awardAt` the latest paying event's awards
+  (a Perfect and its move fire in one step and stay together). `medalPayout(prev, medal)`: first medals are worth
+  20, 50, 120 and 250; an improvement pays the difference, the same or a lower medal nothing.
+- **Medals** (`medalFor` in the engine): the timer starts on the first input; Gold and Master need no contact (drags
+  count); any hard impact caps at Bronze. No move retry: `store.restartLevel()` only.
+- **HUD** (`present(state, level, { best, coins })`): `medalTarget` is `Target · Gold 0:04.5` before the first box
+  (Gold on a first try, else the medal above the best, Silver at least) and `Box 2 · 0:31.4` after each box, with
+  `splitDelta` (`−0.9` good, `+1.2` bad) against the best's split for that box; `cleanStreak` and `perfectChain`
+  as numbers; `streakChip` `Perfect ×N` from a chain of 2, else `Clean ×N` from a streak of 2; `coins` (the wallet
+  plus the run's net coins, never below 0) and `awardFloat` for `FLOAT_S` 1.2 s after each award.
+  `components/ui/RewardFloats.vue` floats the lines from the box (`SceneLayout.boxAt`), a ring on a Perfect, and
+  flies coins to the counter; pointer events pass through, so input is never blocked.
+- **Results** (`presentResults(result, score, settlement, level, demo)`, `components/ui/ResultsPanel.vue`): medal
+  (SVG, 1 to 4 stars), time, PB delta (`First run`, `New PB · −0.4 s`, `PB 0:04.0 · +0.2 s`), next medal line
+  (`Next: Master 0:03.5, no contact`, or `Master. That is as good as it gets.`), Boxes, Perfect, Contacts, Best
+  streak, the coin rows that earned something (Moves, Clean streak, Perfect landings, Box bonuses, Claims, First
+  <medal>) and the total; Restart and Next level.
+- **Saves** (`modules/saves.ts`, pure, storage injected, `saves.test.ts`): key `lock-and-load-save`, `SAVE_VERSION`
+  1, `{ version, coins, levels: { [n]: { time, medal, splits, profileVersion, upgrades } } }`. `migrateSave`: the
+  current version is validated field by field; an older version keeps its coins and drops its bests; junk or a newer
+  version resets. `settleLevel` keeps the best time (with its splits, profile version and upgrades) and the best
+  medal separately and pays `medalPayout`. `exportSave` / `importSave` (JSON text; the pause card's Export save and
+  Import save make it a file). The store banks the run's coins at the finish, or when an unfinished started run is
+  left (restart, next level); `demo` (LL8 sets it) saves and pays nothing.
+- **Analytics** (`trackEvent` from `src/utils/analytics.ts`, in the store): `lock_and_load_level_start` (level,
+  demo) on every level load, `lock_and_load_level_complete` (level, medal, time, contacts, perfects, demo),
+  `lock_and_load_level_restart` (level, `replay` true when the level was finished: a voluntary replay).
+- Screenshot: `docs/prototypes/409/results.png`.
 
 ## Views and layout contract (LL5, #407)
 
@@ -91,9 +129,9 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   both fall silent while `state.paused` (LL2's pause holds the speeds).
 - **Music:** a synthesised 112 bpm four-bar loop (`musicStep`, `MUSIC_LOOP_STEPS` 64 sixteenths) in three layers:
   bass, kick and hats; arpeggio; lead. `musicLayerTargets(streak)` is `[1, streak >= 2, streak >= 4]`, faded with a
-  `MUSIC_FADE_S` time constant both ways. **Contract:** the streak is LL7's clean streak (a number the presentation
-  will expose); until LL7 lands the player reads `FIXED_CLEAN_STREAK` (0), so only the base plays. LL7 passes
-  `cleanStreak: () => store.view.cleanStreak` to `useLockAndLoadAudio`, and LL11 passes `haptics`.
+  `MUSIC_FADE_S` time constant both ways. The streak is LL7's clean streak: `LockAndLoad.vue` passes
+  `cleanStreak: () => store.view.cleanStreak` to `useLockAndLoadAudio` (without it the player reads
+  `FIXED_CLEAN_STREAK`, 0, so only the base plays); LL11 passes `haptics`.
 - **Player** (`composables/useLockAndLoadAudio.ts`, mounted by `LockAndLoad.vue` with the store): an sfx bus and a
   music bus, each a `GainNode` kept at `followMasterGain(..., 1, 'sfx')` and `followMasterGain(..., MUSIC_GAIN,
   'music')` through a `{ volume }` adapter, so the sliders and mute act live. The context starts on the first

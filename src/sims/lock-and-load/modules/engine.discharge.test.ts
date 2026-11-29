@@ -116,6 +116,10 @@ describe('level 4, Coming Ashore', () => {
     const moves = shift.events.filter((e) => e.type === 'moveComplete')
     expect(moves.map((e) => (e.type === 'moveComplete' ? e.kind : ''))).toEqual(['std', 'hazard'])
     expect(moves[1]).toHaveProperty('clean')
+    // LL7 pays the hazardous bonus from the event: +50 only when that move was clean.
+    const hazardClean = moves[1]!.type === 'moveComplete' && moves[1]!.clean
+    expect(shift.state.score.earned.bonus).toBe(hazardClean ? 50 : 0)
+    expect(shift.state.score.splits).toHaveLength(2)
     expect(shift.events.filter((e) => e.type === 'truckArrived')).toHaveLength(1)
     expect(shift.events.filter((e) => e.type === 'truckLeft')).toHaveLength(2)
   })
