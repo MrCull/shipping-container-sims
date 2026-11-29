@@ -1,6 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { VIEW_MODES } from '../modules/viewLayout'
+import type { ShiftEvent } from '../types/engine'
 import { useLockAndLoadStore } from './lockAndLoadStore'
 
 describe('lock-and-load store', () => {
@@ -38,5 +39,21 @@ describe('lock-and-load store', () => {
     expect(new Set(drops).size).toBe(1)
     store.cycleViewMode()
     expect(store.viewMode).toBe('split')
+  })
+
+  it('forwards every engine event to subscribers across level loads, until unsubscribed (audio and haptics)', () => {
+    const store = useLockAndLoadStore()
+    const seen: ShiftEvent['type'][] = []
+    const stop = store.onShiftEvent((e) => seen.push(e.type))
+    store.loadLevel(1)
+    store.setKey('down', true)
+    for (let i = 0; i < 80 && !seen.includes('landed'); i++) store.frame(50)
+    expect(seen).toContain('landed')
+    stop()
+    const n = seen.length
+    store.releaseAll()
+    store.pressLock()
+    for (let i = 0; i < 20; i++) store.frame(50)
+    expect(seen).toHaveLength(n)
   })
 })

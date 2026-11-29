@@ -7,12 +7,14 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import './styles/palette.css'
 import HoistJoystick from './components/ui/HoistJoystick.vue'
+import { useLockAndLoadAudio } from './composables/useLockAndLoadAudio'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { S } from './modules/strings'
 import type { Rect, ViewLayout } from './modules/viewLayout'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
 
 const store = useLockAndLoadStore()
+useLockAndLoadAudio(store)
 store.loadLevel(1)
 const canvas = ref<HTMLCanvasElement | null>(null)
 const devApiEnabled = import.meta.env.DEV || import.meta.env.MODE === 'smoke'
