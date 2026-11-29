@@ -79,6 +79,18 @@ export const S = {
   schemeJoystick: 'Joystick',
   schemeSliders: 'Sliders',
   home: 'Home',
+  selectChapter: 'Chapter 1',
+  selectSubtitle: (bays: number) => `First Shift · ${bays} bays to load`,
+  selectPlay: 'Play',
+  selectLocked: 'Locked',
+  selectSoon: 'Coming soon',
+  selectSettings: 'Settings',
+  selectSettingsSoon: 'Settings arrive with the next update',
+  levels: 'Levels',
+  thumbHoist: 'Drag down to lower the box',
+  thumbTrolley: 'Push sideways to move the trolley',
+  thumbFlick: 'Flick up to lift to travel height',
+  thumbLock: 'Tap Lock to lock on',
 } as const
 
 /** `m:ss.s`, as the prototype's timer. */
