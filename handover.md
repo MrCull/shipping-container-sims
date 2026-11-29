@@ -17,7 +17,7 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 | #409 | LL7 scoring, coins, medals, results, saves | #405 | open | |
 | #410 | LL8 expert autopilot, medal calibration | #406, #409 | open | |
 | #411 | LL9 ship level select, onboarding | #409 | open | |
-| #412 | LL10 audio, music, haptics | #403 | in progress | orchestrator session |
+| #412 | LL10 audio, music, haptics | #403 | merged in branch (8993f6c) | |
 | #413 | LL11 phone polish, settings, cover, guide | #407, #408, #411 | open | |
 | #414 | LL12 (optional) 20 ft and 40 ft mix | #406, #410 | open | |
 | #415 | LL13 browser smoke suite and regressions | #403 to #413 | open | |
@@ -31,3 +31,4 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 - 3D look on a real phone: review LL1 and LL5 screenshots (spec #402 risk; fallback is a 2D canvas renderer).
 
 - LL2 follow-ups for LL11: top-right buttons partly cover the cab-view label in split view; left- or right-handed layout not built.
+- LL10 follow-ups: LL7 passes `cleanStreak` into `useLockAndLoadAudio` (fixed 0 until then); LL11 passes the `haptics` setting (default on); music is a synthesised three-layer loop, a CC0 track in stems is still to source; entering the sim unmutes for the visit (`holdSoundMuted(false)`, as Yardshift) pending owner view.

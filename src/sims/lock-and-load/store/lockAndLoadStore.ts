@@ -11,7 +11,7 @@ import { createShift, STEP_S } from '../modules/engine'
 import { levelByNumber } from '../modules/levels'
 import { present } from '../modules/presentation'
 import { DEFAULT_VIEW_MODE, nextViewMode, type ViewMode } from '../modules/viewLayout'
-import type { AutoTarget, LevelData, LevelResult, Shift, ShiftState } from '../types/engine'
+import type { AutoTarget, LevelData, LevelResult, Shift, ShiftEvent, ShiftState } from '../types/engine'
 
 /** A frame longer than this (ms) is clamped, so a background tab never runs a burst of steps. */
 export const MAX_FRAME_MS = 100
@@ -38,9 +38,18 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     viewMode.value = nextViewMode(viewMode.value)
   }
 
+  /** Listeners to every engine event of every shift (audio and haptics, LL10). */
+  const eventListeners = new Set<(e: ShiftEvent) => void>()
+  /** Subscribe to the engine's events across level loads; returns the unsubscribe. */
+  function onShiftEvent(listener: (e: ShiftEvent) => void): () => void {
+    eventListeners.add(listener)
+    return () => eventListeners.delete(listener)
+  }
+
   function attach(): void {
     shift.onEvent((e) => {
       if (e.type === 'levelComplete') lastResult.value = e.result
+      for (const l of eventListeners) l(e)
     })
   }
   attach()
@@ -160,6 +169,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     setViewMode,
     cycleViewMode,
     engineState,
+    onShiftEvent,
     loadLevel,
     keyDown,
     keyUp,

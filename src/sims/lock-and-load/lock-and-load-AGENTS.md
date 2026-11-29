@@ -75,6 +75,35 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   0.5 s (hidden tab) is ignored. It never steps back up. Headless smoke and screenshot runs (software WebGL) reach
   tier 2 within about 5 s.
 
+## Audio, music and haptics (LL10, #412)
+
+- **Cues** (`modules/audioCues.ts`, pure, `audioCues.test.ts`): `cuesFor(event, rand)` maps each engine event to
+  cues of tone and sample layers (relative gains): lock and unlock the twistlock clunk (sample, clank, hydraulic
+  hiss; unlock pitched up), `landed` the thud scaled by `strength(speed)` (speed over `HARD_LOADED`; none below
+  0.05 m/s), `contact` the clang scaled the same way, `hardImpact` a louder clang plus thud, `drag` a scrape,
+  `perfect` the chime (root up two semitones per chain link, capped at 7), `moveComplete` coins (one more when
+  clean), `levelComplete` the ship's horn and a fanfare of 3 to 6 notes by medal, `truckArrived` a brake hiss,
+  `truckLeft` a rumble. Samples get random pitch (+-6%) and level (+-10%) from the injected `rand`. No cue sums over
+  1.5. `hapticFor(event, enabled)`: taps on lock, unlock, contact, hard impact (longest) and Perfect; null when the
+  setting is off (`HAPTICS_DEFAULT` true until LL11's setting lands).
+- **Motor:** `motorTargets(state)`: sawtooth motor pitch, filter and level and the triangle hoist whine follow
+  trolley and hoist speed (over `ARCADE_V1`'s top speeds); a load lowers the pitch 6 Hz and raises the level 25%;
+  both fall silent while `state.paused` (LL2's pause holds the speeds).
+- **Music:** a synthesised 112 bpm four-bar loop (`musicStep`, `MUSIC_LOOP_STEPS` 64 sixteenths) in three layers:
+  bass, kick and hats; arpeggio; lead. `musicLayerTargets(streak)` is `[1, streak >= 2, streak >= 4]`, faded with a
+  `MUSIC_FADE_S` time constant both ways. **Contract:** the streak is LL7's clean streak (a number the presentation
+  will expose); until LL7 lands the player reads `FIXED_CLEAN_STREAK` (0), so only the base plays. LL7 passes
+  `cleanStreak: () => store.view.cleanStreak` to `useLockAndLoadAudio`, and LL11 passes `haptics`.
+- **Player** (`composables/useLockAndLoadAudio.ts`, mounted by `LockAndLoad.vue` with the store): an sfx bus and a
+  music bus, each a `GainNode` kept at `followMasterGain(..., 1, 'sfx')` and `followMasterGain(..., MUSIC_GAIN,
+  'music')` through a `{ volume }` adapter, so the sliders and mute act live. The context starts on the first
+  `pointerdown`, `touchend` or `keydown` (with the iOS silent-buffer unlock); a hidden tab suspends it. Events come
+  from `store.onShiftEvent` (every shift's events across level loads); the motor updates on each `version` bump.
+  Entering the sim unmutes for the visit (`holdSoundMuted(false)`), as Yardshift does. A test greps the player for
+  `new Audio(` and `.volume =` (none allowed) and both `followMasterGain` channels.
+- **Files:** `assets/audio/README.md` lists each sample with its source and licence (three WAVs from this repo's
+  own synthesiser via Terminal Twin; nothing from `available-media/`, which records no licence).
+
 ## Handling profile
 
 `ARCADE_V1` (version 1): game gravity 24, damping 0.32, coupling 0.6, trolley 7 m/s at 5 m/s2, hoist 3.4 m/s
