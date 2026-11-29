@@ -169,7 +169,7 @@ test('a departure shows a banner that does not block clicks', { tag: '@yard' }, 
   expect(blocked).toBe(false)
 })
 
-test('sky reflections are built once per lighting mode, never per frame, and Low draws none (#248)', { tag: '@yard' }, async ({ page }) => {
+test('sky reflections are built once per lighting mode, never per frame, and Low keeps them (#248)', { tag: '@yard' }, async ({ page }) => {
   await open(page, TRACER, '2026-10-26T13:00:00.000Z')
   await page.evaluate(() => window.__tt!.setQuality('high'))
   await expect.poll(async () => (await atmosphere(page)).scene?.environment).toBe(true)
@@ -179,9 +179,9 @@ test('sky reflections are built once per lighting mode, never per frame, and Low
   await page.waitForFunction((n) => window.__tt!.scene()!.frames > n + 20, f0)
   expect((await atmosphere(page)).scene!.environmentBuilds).toBe(1)
 
-  // Low draws none; back to Medium reuses the day environment (no rebuild)
+  // Low keeps the same day environment (it once dropped it and the scene went dark); Medium reuses it too (no rebuild)
   await page.evaluate(() => window.__tt!.setQuality('low'))
-  await expect.poll(async () => (await atmosphere(page)).scene?.environment).toBe(false)
+  await expect.poll(async () => (await atmosphere(page)).scene?.environment).toBe(true)
   await page.evaluate(() => window.__tt!.setQuality('medium'))
   await expect.poll(async () => (await atmosphere(page)).scene?.environment).toBe(true)
   expect((await atmosphere(page)).scene!.environmentBuilds).toBe(1)

@@ -47,8 +47,8 @@ describe('sky environment (#248)', () => {
     expect(made).toBe(2)
   })
 
-  it('Low draws neither reflections nor contact shadows; Medium and High draw both', () => {
-    expect(QUALITY_PROFILES.low.environmentReflections).toBe(false)
+  it('every level draws reflections (Low without them went dark); Low has no contact shadows, Medium and High do', () => {
+    expect(QUALITY_PROFILES.low.environmentReflections).toBe(true)
     expect(QUALITY_PROFILES.low.contactShadows).toBe(false)
     for (const l of ['medium', 'high'] as const) {
       expect(QUALITY_PROFILES[l].environmentReflections).toBe(true)
