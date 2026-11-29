@@ -12,6 +12,7 @@ import { createShift, STEP_S } from '../modules/engine'
 import { presentLevelSelect, startScreen, VISIT_KEY, type StartScreen } from '../modules/levelSelect'
 import { levelByNumber } from '../modules/levels'
 import { learn, thumbHint as hintFor, type Control } from '../modules/onboarding'
+import { alignerView, bayPlan, edgeLabel, GUIDANCE_SETTINGS, guidanceItems, heightGauge, nudgeDir, settleMarker, travelLineY, type GuidanceSetting } from '../modules/guidance'
 import { present, presentResults } from '../modules/presentation'
 import {
   addCoins,
@@ -132,6 +133,11 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   }
   function cycleViewMode(): void {
     viewMode.value = nextViewMode(viewMode.value)
+  }
+  /** The Guidance setting (Full, Light, Off); the ghost box and bay plan always show. */
+  const guidance = ref<GuidanceSetting>('full')
+  function cycleGuidance(): void {
+    guidance.value = GUIDANCE_SETTINGS[(GUIDANCE_SETTINGS.indexOf(guidance.value) + 1) % GUIDANCE_SETTINGS.length]!
   }
 
   /** Listeners to every engine event of every shift (audio and haptics, LL10). */
@@ -292,6 +298,22 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     const r = shift.state.result
     return r ? presentResults(r, shift.state.score, settlement.value, level.value, demo.value) : null
   })
+  /** The destination guidance this frame, thinned by the setting and the chapter (modules/guidance.ts). */
+  const guide = computed(() => {
+    void version.value
+    const st = shift.state
+    const lv = level.value
+    const on = guidanceItems(guidance.value, lv.n)
+    return {
+      bayPlan: bayPlan(st, lv),
+      aligner: on.aligner ? alignerView(st, lv) : null,
+      nudge: on.nudges ? nudgeDir(st, lv) : null,
+      settle: on.settleMarker ? settleMarker(st, lv) : null,
+      travelY: on.travelLine ? travelLineY(st, lv) : null,
+      edge: on.edgePointer ? edgeLabel(st) : null,
+      gauge: heightGauge(st, lv),
+    }
+  })
 
   return {
     level,
@@ -312,6 +334,9 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     message,
     scheme,
     viewMode,
+    guidance,
+    cycleGuidance,
+    guide,
     setViewMode,
     cycleViewMode,
     engineState,

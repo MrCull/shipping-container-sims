@@ -126,7 +126,7 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
 - **Side cameras:** long lens from the near side (`splitSide` 15 degrees span 40 m, `side` span 56 m, `close`
   oblique 24 degrees). Focus follows the box gently (`focusX`, `focusY`). Near-side steel (legs and portal beams at
   z > 0) is faded in side passes, opaque in the cab pass.
-- **Layout contract (for LL6's alignment bar and height gauge):** every `frame` returns `ViewLayout`
+- **Layout contract (LL6 puts the alignment bar and height gauge here):** every `frame` returns `ViewLayout`
   `{ mode, landscape, passes, cabPanel }`, rectangles in CSS pixels from the top-left of the canvas. `cabPanel` is the
   cab pass in split, the full canvas in single views. `LockAndLoad.vue` mirrors it in the absolutely positioned
   `.cab-panel` element (`data-testid="ll-cab-panel"`, `pointer-events: none`, updated only when a rectangle
@@ -137,6 +137,33 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   tier 2 also renders the cab pass at half resolution into a render target drawn into its viewport. A frame over
   0.5 s (hidden tab) is ignored. It never steps back up. Headless smoke and screenshot runs (software WebGL) reach
   tier 2 within about 5 s.
+
+## Destination guidance (LL6, #408)
+
+White with dark outlines, never a container colour. Pure logic in `modules/guidance.ts` (`guidance.test.ts`); the
+store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting, level)`.
+
+- **3D** (`craneScene.ts`, `frame(..., guides: SceneGuides)`): ghost box (translucent white, white bars over dark
+  bars) where the box will sit while carrying (ship cell or truck chassis); a pick frame round the box to lift while
+  empty; four corner posts fading upwards and a bobbing white arrow with a dark back-face shell (side passes only);
+  the dark footprint under the load on `surfaceBelow(state, loadX)`; the settle marker (white diamond ring) at
+  `settleMarker` under the trolley; the dashed travel line at `travelLineY` (`travelBottom`, side passes only, not on
+  hoist-only levels). `frame` also returns `nudgeAt` (one point per pass, beside the box) and `edgeAt` (the primary
+  pass's `edgePointer` when the target is off screen, 34 px margin).
+- **HUD:** `components/ui/BayPlan.vue` draws `bayPlan` top left under the coin pill (`Bay 14`, ` · pick-up on
+  truck` while empty for a truck job, real row labels, target cell dashed, `Row .. · Tier ..`, marker over the row
+  the load is above, green within ±25 cm; while carrying a discharged box the target is the truck, so none). In the
+  `.cab-panel`: the alignment bar (`alignerView`, within 2.6 m across and 7 m above the target, hidden while the
+  twistlocks turn) and, in split and cab modes, the height gauge (`heightGauge`, 0 to 14 m). Bar scale
+  `alignerPos(d) = 50 ± sqrt(min(1, |d| / 1.5)) * 50` %, seat band ±25 cm (`ALIGNER_SEAT_BAND`), Perfect band
+  ±5 cm. Messages, first match: `Seated, Lock|Unlock`; resting off the slot `Lift ▲ a little, then trolley ◀|▶ X m`
+  (◇ hidden); trolley more than 0.25 m off `◀ Trolley left X m` / `Trolley right ▶ X m`; box and trolley more than
+  0.12 m apart `Hold, let the swing settle`; else `▼ Lower now`. Nudge arrows (`nudgeDir`) below 2.5 m when the
+  trolley is off by more than 0.25 m, or resting off the slot. Edge pointer label `Slot` (carrying) or `Box`.
+- **Amount:** chapter = `ceil(level / 6)`. Full in chapter 1: everything; Full later: aligner, settle marker, edge
+  pointer (no nudges, no travel line); Light: settle marker and edge pointer; Off: none of these. The ghost, pick
+  frame, posts, arrow, footprint, bay plan and gauge always show. The setting (`store.guidance`, `cycleGuidance`) is
+  the `Guidance · Full` button on the pause card; it is not saved yet (LL11's settings own persistence).
 
 ## Audio, music and haptics (LL10, #412)
 

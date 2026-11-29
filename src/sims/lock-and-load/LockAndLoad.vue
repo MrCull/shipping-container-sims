@@ -2,12 +2,14 @@
 /**
  * Lock & Load root: the Three.js views (split by default), a minimal HUD and the controls. The store advances the
  * engine; this component only forwards input and draws. The cab panel element follows the renderer's `cabPanel`
- * rectangle (the cab view in split, the full screen in single views); LL6 puts the alignment bar and gauge in it.
+ * rectangle (the cab view in split, the full screen in single views); it holds the alignment bar and height gauge.
+ * Destination guidance (bay plan, nudges, edge pointer) comes from `store.guide` (modules/guidance.ts).
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/palette.css'
 import LevelSelect from './components/LevelSelect.vue'
 import CraneJoystick from './components/ui/CraneJoystick.vue'
+import BayPlan from './components/ui/BayPlan.vue'
 import CraneSliders from './components/ui/CraneSliders.vue'
 import ResultsPanel from './components/ui/ResultsPanel.vue'
 import RewardFloats from './components/ui/RewardFloats.vue'
@@ -15,6 +17,7 @@ import ThumbHint from './components/ui/ThumbHint.vue'
 import { useLockAndLoadAudio } from './composables/useLockAndLoadAudio'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { guideTarget } from './modules/engine'
+import { ALIGNER_PERFECT_BAND, ALIGNER_SEAT_BAND } from './modules/guidance'
 import { S } from './modules/strings'
 import type { Rect, ViewLayout } from './modules/viewLayout'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
@@ -34,6 +37,10 @@ const layout = shallowRef<ViewLayout | null>(null)
 let layoutKey = ''
 /** Where the hot-box tag sits (CSS pixels), above the carried box. */
 const hotAt = shallowRef<{ x: number; y: number } | null>(null)
+/** Nudge arrows (one per pass) and the edge pointer, in CSS pixels; replaced only when they move a whole pixel. */
+const nudgeAt = shallowRef<{ x: number; y: number }[]>([])
+const edgeAt = shallowRef<{ x: number; y: number; angle: number } | null>(null)
+const pts = (a: { x: number; y: number }[]) => a.map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(';')
 /** The box on screen at the last frame (not reactive): where reward floats start. */
 let boxAt: { x: number; y: number } | null = null
 const root = ref<HTMLElement | null>(null)
@@ -69,8 +76,13 @@ function loop(now: number): void {
   const dt = last === null ? 0 : now - last
   last = now
   if (!document.hidden) store.frame(dt)
-  const l = scene?.frame(store.engineState(), guideTarget(store.engineState(), store.level), dt / 1000, store.viewMode)
+  const g = store.guide
+  const guides = { settle: g.settle, travelY: g.travelY, nudge: g.nudge, edge: g.edge !== null }
+  const l = scene?.frame(store.engineState(), guideTarget(store.engineState(), store.level), dt / 1000, store.viewMode, guides)
   if (l) {
+    if (pts(l.nudgeAt) !== pts(nudgeAt.value)) nudgeAt.value = l.nudgeAt.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) }))
+    const e = l.edgeAt ? { x: Math.round(l.edgeAt.x), y: Math.round(l.edgeAt.y), angle: Math.round(l.edgeAt.angle * 20) / 20 } : null
+    if (e?.x !== edgeAt.value?.x || e?.y !== edgeAt.value?.y || e?.angle !== edgeAt.value?.angle) edgeAt.value = e
     boxAt = l.boxAt
     // The hot-box tag follows the box; updated only while it shows.
     const at = store.view.hotTimer ? l.boxAt : null
@@ -159,6 +171,54 @@ onBeforeUnmount(() => {
         v-if="layout.mode === 'split'"
         class="chip cab-chip"
       >{{ S.cabChip }}</span>
+      <div
+        v-if="store.guide.gauge && (layout.mode === 'split' || layout.mode === 'cab')"
+        class="gauge"
+        data-testid="ll-gauge"
+      >
+        <b>{{ store.guide.gauge.value }}</b>
+        <div class="gauge-bar">
+          <div
+            class="gauge-lvl"
+            :style="{ bottom: `${store.guide.gauge.fill}%` }"
+          />
+        </div>
+        <b>m</b>
+      </div>
+      <div
+        v-if="store.guide.aligner"
+        class="aligner"
+        data-testid="ll-aligner"
+      >
+        <div
+          class="al-msg"
+          :class="store.guide.aligner.tone"
+        >
+          {{ store.guide.aligner.message }}
+        </div>
+        <div class="al-bar">
+          <i
+            class="al-seat"
+            :style="{ width: `${ALIGNER_SEAT_BAND}%` }"
+          />
+          <i
+            class="al-pf"
+            :style="{ width: `${ALIGNER_PERFECT_BAND}%` }"
+          />
+          <i
+            v-if="store.guide.aligner.settle !== null"
+            class="al-set"
+            :style="{ left: `${store.guide.aligner.settle}%` }"
+          />
+          <i
+            class="al-load"
+            :style="{ left: `${store.guide.aligner.load}%` }"
+          />
+        </div>
+        <div class="al-key">
+          <span>{{ S.alignKeyLoad }}</span><span>{{ S.alignKeySettle }}</span>
+        </div>
+      </div>
     </div>
     <span
       v-if="layout && layout.mode === 'split'"
@@ -166,6 +226,28 @@ onBeforeUnmount(() => {
       :style="layout.landscape ? { left: `${layout.cabPanel.x - 12}px`, bottom: '12px', transform: 'translateX(-100%)' } : { right: '16px', top: `${layout.cabPanel.y - 30}px` }"
     >{{ S.sideChip }}</span>
     <div class="hud">
+      <BayPlan :plan="store.guide.bayPlan" />
+      <div
+        v-for="(n, i) in store.guide.nudge ? nudgeAt : []"
+        :key="i"
+        class="nudge"
+        :class="store.guide.nudge === 'left' ? 'l' : 'r'"
+        :style="{ left: `${n.x}px`, top: `${n.y}px` }"
+        data-testid="ll-nudge"
+      >
+        <i>{{ store.guide.nudge === 'left' ? '◀' : '▶' }}</i><i>{{ store.guide.nudge === 'left' ? '◀' : '▶' }}</i><i>{{ store.guide.nudge === 'left' ? '◀' : '▶' }}</i>
+      </div>
+      <div
+        v-if="store.guide.edge && edgeAt"
+        class="edge"
+        :style="{ left: `${edgeAt.x}px`, top: `${edgeAt.y}px` }"
+        data-testid="ll-edge"
+      >
+        <span
+          class="ar"
+          :style="{ transform: `rotate(${edgeAt.angle}rad)` }"
+        >➜</span>{{ store.guide.edge }}
+      </div>
       <div class="top-left">
         <div class="pill">
           <span class="badge">{{ store.view.levelBadge }}</span>{{ store.view.levelName }}
@@ -339,6 +421,14 @@ onBeforeUnmount(() => {
             {{ S.levels }}
           </button>
         </div>
+        <button
+          type="button"
+          class="again secondary guidance-btn"
+          data-testid="ll-guidance"
+          @click="store.cycleGuidance()"
+        >
+          {{ S.guidanceButton(S.guidanceName[store.guidance]) }}
+        </button>
         <div class="save-row">
           <button
             type="button"
@@ -421,6 +511,186 @@ onBeforeUnmount(() => {
 }
 .cab-panel.split.p {
   border-top: 3px solid var(--ll-white);
+}
+.gauge {
+  position: absolute;
+  top: 64px;
+  bottom: 96px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  color: var(--ll-white);
+  font-size: 13px;
+  text-shadow: 0 1px 2px var(--ll-ink);
+}
+.gauge-bar {
+  position: relative;
+  flex: 1;
+  width: 10px;
+  border-radius: 999px;
+  background: var(--ll-al-track);
+  box-shadow: 0 0 0 2px var(--ll-white);
+}
+.gauge-lvl {
+  position: absolute;
+  left: -5px;
+  right: -5px;
+  height: 4px;
+  margin-bottom: -2px;
+  border-radius: 2px;
+  background: var(--ll-white);
+  box-shadow: 0 0 0 1.5px var(--ll-ink);
+}
+.aligner {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(224px, 80%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  color: var(--ll-white);
+}
+.cab-panel.split.p .aligner {
+  bottom: auto;
+  top: 40px;
+}
+.al-msg {
+  background: var(--ll-pill-dark);
+  border-radius: 999px;
+  padding: 3px 12px;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.al-msg.go {
+  background: var(--ll-go);
+}
+.al-msg.warn {
+  background: var(--ll-hot);
+}
+.al-bar {
+  position: relative;
+  width: 100%;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--ll-al-track);
+  box-shadow: 0 0 0 2px var(--ll-white);
+}
+.al-bar::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ll-white);
+  border-radius: 1px;
+}
+.al-bar i {
+  position: absolute;
+  font-style: normal;
+}
+.al-seat,
+.al-pf {
+  top: 3px;
+  bottom: 3px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 5px;
+}
+.al-seat {
+  background: var(--ll-al-seat);
+}
+.al-pf {
+  background: var(--ll-al-perfect);
+}
+.al-load {
+  top: -12px;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 12px solid var(--ll-white);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 1px 0 var(--ll-ink));
+}
+.al-set {
+  top: 50%;
+  width: 12px;
+  height: 12px;
+  border: 3px solid var(--ll-white);
+  transform: translate(-50%, -50%) rotate(45deg);
+  border-radius: 2px;
+}
+.al-key {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  text-shadow: 0 1px 2px var(--ll-ink);
+}
+.nudge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  gap: 1px;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ll-white);
+  -webkit-text-stroke: 2px var(--ll-ink);
+  paint-order: stroke fill;
+  pointer-events: none;
+}
+.nudge i {
+  font-style: normal;
+  animation: ll-nudge 0.9s ease-in-out infinite;
+}
+.nudge i:nth-child(2) {
+  animation-delay: 0.15s;
+}
+.nudge.l i:nth-child(3),
+.nudge.r i:nth-child(1) {
+  animation-delay: 0.3s;
+}
+@keyframes ll-nudge {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+.edge {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-50%, -50%);
+  background: var(--ll-white);
+  color: var(--ll-ink);
+  border: 2px solid var(--ll-ink);
+  border-radius: 999px;
+  padding: 2px 10px 2px 6px;
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.edge .ar {
+  display: inline-block;
+  width: 18px;
+  text-align: center;
+}
+.guidance-btn {
+  margin-top: 10px;
+  pointer-events: auto;
 }
 .chip {
   position: absolute;
@@ -587,7 +857,8 @@ onBeforeUnmount(() => {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hot-tag.low {
+  .hot-tag.low,
+  .nudge i {
     animation: none;
   }
 }

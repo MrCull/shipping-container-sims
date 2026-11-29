@@ -20,6 +20,23 @@ describe('lock-and-load store', () => {
     expect(store.engineState().input.hoist).toBe(0)
   })
 
+  it('the Guidance setting cycles Full, Light, Off and thins the guide; the bay plan always shows', () => {
+    const store = useLockAndLoadStore()
+    store.loadLevel(1)
+    expect(store.guidance).toBe('full')
+    expect(store.guide.aligner?.message).toBe('▼ Lower now')
+    store.cycleGuidance()
+    expect(store.guidance).toBe('light')
+    expect(store.guide.aligner).toBeNull()
+    expect(store.guide.settle).not.toBeNull()
+    store.cycleGuidance()
+    expect(store.guidance).toBe('off')
+    expect([store.guide.aligner, store.guide.settle, store.guide.edge, store.guide.nudge, store.guide.travelY]).toEqual([null, null, null, null, null])
+    expect(store.guide.bayPlan.head).toBe('Row 03 · Tier 82')
+    store.cycleGuidance()
+    expect(store.guidance).toBe('full')
+  })
+
   it('pause releases every control and holds the clock; resume runs no burst of steps; blur pauses a running level', () => {
     const store = useLockAndLoadStore()
     store.loadLevel(2)

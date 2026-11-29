@@ -183,7 +183,7 @@ function boxClass(row: number, height: number): string {
 .bow,
 .stern {
   width: var(--hull-w);
-  background: var(--ll-hull);
+  background: var(--ll-ship-hull);
 }
 .bow {
   height: 64px;
@@ -211,8 +211,8 @@ function boxClass(row: number, height: number): string {
   padding: 6px 10px;
   border-top: 0;
   border-bottom: 3px solid var(--ll-hatch);
-  border-left: 8px solid var(--ll-hull);
-  border-right: 8px solid var(--ll-hull);
+  border-left: 8px solid var(--ll-ship-hull);
+  border-right: 8px solid var(--ll-ship-hull);
   background: var(--ll-deck);
   cursor: pointer;
 }

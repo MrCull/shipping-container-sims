@@ -91,6 +91,20 @@ export const S = {
   thumbTrolley: 'Push sideways to move the trolley',
   thumbFlick: 'Flick up to lift to travel height',
   thumbLock: 'Tap Lock to lock on',
+  alignSeated: (action: string) => `Seated, ${action}`,
+  alignLiftThen: (dir: 'left' | 'right', m: string) => `Lift ▲ a little, then trolley ${dir === 'left' ? '◀' : '▶'} ${m} m`,
+  alignTrolley: (dir: 'left' | 'right', m: string) => (dir === 'left' ? `◀ Trolley left ${m} m` : `Trolley right ▶ ${m} m`),
+  alignHold: 'Hold, let the swing settle',
+  alignLower: '▼ Lower now',
+  alignKeyLoad: '▼ box now',
+  alignKeySettle: '◇ where it settles',
+  edgeSlot: 'Slot',
+  edgeBox: 'Box',
+  bayTitle: 'Bay 14',
+  bayTitlePickup: 'Bay 14 · pick-up on truck',
+  cellName: (row: string, tier: string) => `Row ${row} · Tier ${tier}`,
+  guidanceButton: (name: string) => `Guidance · ${name}`,
+  guidanceName: { full: 'Full', light: 'Light', off: 'Off' },
 } as const
 
 /** `m:ss.s`, as the prototype's timer. */
