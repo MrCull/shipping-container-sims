@@ -66,8 +66,9 @@ describe('level data: the stow sequence', () => {
     for (const level of LEVELS) {
       const loaded = level.bay.reduce((a, h) => a + h, 0)
       expect(level.bay, `L${level.n}`).toEqual(bayFrom(loaded))
+      // A 20 ft box at the aft end shares the cell of the fore one before it (LL12).
       level.jobs
-        .filter((job) => job.from !== 'deck')
+        .filter((job) => job.from !== 'deck' && !(job.size === 20 && job.end === 'aft'))
         .forEach((job, i) => expect(job.target, `L${level.n} job ${i}`).toBe(stowCell(loaded + i).row))
     }
   })

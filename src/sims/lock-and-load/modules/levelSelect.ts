@@ -12,7 +12,6 @@ import { S } from './strings'
 
 /** Chapter 1's levels past the slice: shown locked, coming soon. */
 export const COMING_SOON: readonly { n: number; name: string }[] = [
-  { n: 5, name: 'Far Side' },
   { n: 6, name: 'First Departure' },
 ]
 
@@ -59,7 +58,8 @@ export interface LevelSelectView {
 /** The bay as a level leaves it: its start profile plus every loaded box, minus every discharged one. */
 export function finalBay(level: LevelData): number[] {
   const bay = level.bay.slice()
-  for (const j of level.jobs) bay[j.target]! += j.from === 'deck' ? -1 : 1
+  // A 20 ft box at the aft end shares its tier with the fore one before it (LL12), so only the fore end adds a tier.
+  for (const j of level.jobs) bay[j.target]! += j.from === 'deck' ? -1 : j.size === 20 && j.end === 'aft' ? 0 : 1
   return bay
 }
 

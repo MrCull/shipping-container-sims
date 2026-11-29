@@ -61,6 +61,8 @@ export const S = {
   rejectBusy: 'Twistlocks are turning',
   rejectNotSeated: 'Not seated: lift and try again',
   rejectNotTarget: 'Land on the marked slot to unlock',
+  rejectNotSupported: 'A 20 ft box sits only on the deck or a 20 ft box; a 40 ft box needs both 20 ft halves',
+  rejectSpreader: 'Wait for the spreader to telescope to the box length',
   rejectNothing: 'Nothing to lock onto',
   rejectNotTop: 'Top tier first: the box above comes off first',
   rejectPaused: 'Paused',

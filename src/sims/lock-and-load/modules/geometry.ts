@@ -8,6 +8,12 @@ export const BOX_W = 2.44
 export const BOX_H = 2.59
 export const BOX_L = 12.19
 export const BOX_HALF = BOX_W / 2
+/** A 20 ft box's length (m): same width and height. Two sit end to end, fore and aft, in a 40 ft bay. */
+export const BOX_L_20 = 6.06
+/** Box length (m) for a size class (ft). */
+export const boxLength = (size: 20 | 40 | undefined): number => (size === 20 ? BOX_L_20 : BOX_L)
+/** A 20 ft box's centre along the quay (z) from the 40 ft bay centre: aft is +z, fore is -z. */
+export const END_Z = (BOX_L - BOX_L_20) / 2 + 0.03
 
 /** Boom underside height, and the rope sheave height on the trolley the pendulum hangs from. */
 export const BOOM_Y = 28

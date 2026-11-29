@@ -17,6 +17,26 @@ export interface HandlingProfile {
 }
 
 export type BoxKind = 'std' | 'reefer' | 'hazard' | 'hot'
+/** Box length class (ft): a 40 ft bay holds one 40 ft box or two 20 ft boxes end to end (LL12). */
+export type BoxSize = 20 | 40
+/** Which half of a 40 ft bay a 20 ft box takes: fore or aft (along the quay; the crane lines up on it itself). */
+export type BayEnd = 'fore' | 'aft'
+/** A box on a truck or the spreader. `size` absent is a 40 ft box. */
+export interface Box {
+  kind: BoxKind
+  size?: BoxSize
+}
+/** A 20 ft box on deck: its row, tier index (0 is tier 82) and end. */
+export interface Twenty {
+  row: number
+  tier: number
+  end: BayEnd
+}
+/** The telescoping spreader: its length (ft) and a telescope move in progress (`left` seconds to `to`). */
+export interface SpreaderState {
+  length: BoxSize
+  telescope: { to: BoxSize; left: number } | null
+}
 export type Medal = 'bronze' | 'silver' | 'gold' | 'master'
 
 /**
@@ -36,6 +56,10 @@ export interface Job {
   hot?: number
   /** For `deck`: the tier index (0 is tier 82) of the box to discharge; by default the top of the row. */
   tier?: number
+  /** Box length (LL12): 20 ft boxes land in a 20 ft position at `end` of the target row; absent is 40 ft. Loading
+   * jobs only (`attached` or `truck`). */
+  size?: BoxSize
+  end?: BayEnd
 }
 
 /** The truck lane under the crane: one truck at a time. `z` is its distance along the quay from the crane (0 is
@@ -43,7 +67,7 @@ export interface Job {
 export interface TruckState {
   phase: 'none' | 'arrive' | 'parked' | 'leave' | 'gone'
   z: number
-  box: { kind: BoxKind } | null
+  box: Box | null
 }
 
 export interface LevelData {
@@ -53,6 +77,8 @@ export interface LevelData {
   hoistOnly: boolean
   /** Stack heights per row index at the start. */
   bay: number[]
+  /** 20 ft boxes already on deck at the start (each also counted in `bay`). */
+  twenties?: Twenty[]
   jobs: Job[]
   /** Medal times (s): at or under each wins it. Set from `reference` by `medalsFrom` (modules/levels.ts). */
   medals: { master: number; gold: number; silver: number }
@@ -71,7 +97,7 @@ export type ShiftAction =
 /** Travel height (flick up) or approach height (flick down). */
 export type AutoTarget = 'travel' | 'approach'
 
-export type RejectionCode = 'done' | 'not-seated' | 'not-target' | 'busy' | 'nothing-to-lock' | 'paused' | 'no-target' | 'not-top'
+export type RejectionCode = 'done' | 'not-seated' | 'not-target' | 'busy' | 'nothing-to-lock' | 'paused' | 'no-target' | 'not-top' | 'spreader' | 'not-supported'
 export interface Rejection {
   code: RejectionCode
   message: string
@@ -138,12 +164,16 @@ export interface ShiftState {
   loadX: number
   headblockY: number
   bottomY: number
-  load: { kind: BoxKind } | null
+  load: Box | null
   rest: Rest | null
   /** A lock or unlock in progress, and the seconds left. */
   twistlock: { action: 'lock' | 'unlock'; left: number } | null
-  /** Stack heights per row in the working bay. */
+  /** Stack heights per row in the working bay (a tier holding one 20 ft box counts). */
   bay: number[]
+  /** The 20 ft boxes on deck (LL12). */
+  twenties: Twenty[]
+  /** The telescoping spreader (LL12): it telescopes itself to the next box's length while empty. */
+  spreader: SpreaderState
   jobIndex: number
   moves: number
   contacts: number

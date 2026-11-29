@@ -31,16 +31,16 @@ describe('level select', () => {
       [2, 'next', true],
       [3, 'locked', false],
       [4, 'locked', false],
-      [5, 'soon', false],
+      [5, 'locked', false],
       [6, 'soon', false],
     ])
   })
 
-  it('a fresh save highlights level 1, shows levels 5 and 6 as coming soon, and every bay empty', () => {
+  it('a fresh save highlights level 1, shows level 6 as coming soon, and every bay empty', () => {
     const v = presentLevelSelect(emptySave())
     expect(v.next).toBe(1)
     expect(v.bays.filter((b) => b.highlight).map((b) => b.n)).toEqual([1])
-    expect(v.bays.map((b) => b.label)).toEqual(['Play', 'Locked', 'Locked', 'Locked', 'Coming soon', 'Coming soon'])
+    expect(v.bays.map((b) => b.label)).toEqual(['Play', 'Locked', 'Locked', 'Locked', 'Locked', 'Coming soon'])
     expect(v.bays.every((b) => b.cells.every((h) => h === 0))).toBe(true)
     expect(v.chapter).toBe('Chapter 1')
     expect(v.subtitle).toBe('First Shift · 6 bays to load')
@@ -60,8 +60,10 @@ describe('level select', () => {
   })
 
   it('with every slice level done, the last one stays highlighted', () => {
-    const v = presentLevelSelect(saveWith({ 1: 'bronze', 2: 'bronze', 3: 'bronze', 4: 'bronze' }))
-    expect(v.next).toBe(4)
-    expect(v.bays.filter((b) => b.playable).map((b) => b.n)).toEqual([1, 2, 3, 4])
+    const v = presentLevelSelect(saveWith({ 1: 'bronze', 2: 'bronze', 3: 'bronze', 4: 'bronze', 5: 'bronze' }))
+    expect(v.next).toBe(5)
+    expect(v.bays.filter((b) => b.playable).map((b) => b.n)).toEqual([1, 2, 3, 4, 5])
+    // Level 5 (LL12): two 20 ft boxes end to end fill one cell, then a 40 ft box the next.
+    expect(finalBay(LEVELS[4]!).reduce((a, h) => a + h, 0)).toBe(6)
   })
 })

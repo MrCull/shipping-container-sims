@@ -80,6 +80,21 @@ export const LEVELS: readonly LevelData[] = [
     reference: 57.6,
     medals: medalsFrom(57.6),
   },
+  {
+    // LL12: 20 ft and 40 ft from trucks. Two 20 ft boxes fill the next stow cell end to end (fore, then aft); the
+    // spreader telescopes to 20 ft before the first pick and back to 40 ft for the last box.
+    n: 5,
+    name: 'Twenty, Twenty, Forty',
+    hoistOnly: false,
+    bay: bayFrom(4),
+    jobs: [
+      { from: 'truck', kind: 'std', target: stowCell(4).row, size: 20, end: 'fore' },
+      { from: 'truck', kind: 'reefer', target: stowCell(4).row, size: 20, end: 'aft' },
+      { from: 'truck', kind: 'std', target: stowCell(5).row },
+    ],
+    reference: 104.9,
+    medals: medalsFrom(104.9),
+  },
 ]
 
 export function levelByNumber(n: number): LevelData {

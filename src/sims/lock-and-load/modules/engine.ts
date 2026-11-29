@@ -7,12 +7,16 @@
  */
 import type {
   AutoTarget,
+  BayEnd,
+  Box,
+  BoxSize,
   DispatchResult,
   HandlingProfile,
   InputRecord,
   LevelData,
   LevelResult,
   Medal,
+  Job,
   Rejection,
   Rest,
   Shift,
@@ -102,6 +106,34 @@ export const TRUCK_LEAVE_SPEED = 15
 export const PICKUP_START_HEIGHT = 3.2
 /** A hot box's timer when its job names none (s). */
 export const HOT_DEFAULT_S = 20
+/** The spreader telescopes between 20 ft and 40 ft in this long (s), by itself while empty (LL12). */
+export const TELESCOPE_TIME = 1.2
+
+/** The box length (ft) of a job (absent is 40 ft). */
+export const jobSize = (job: Job | undefined): BoxSize => (job?.size === 20 ? 20 : 40)
+
+/** The tier index (0 is tier 82) a box of `size` lands on in `row`: a 20 ft box beside a single 20 ft box at the
+ * other end shares its tier. */
+export function landingTier(state: Pick<ShiftState, 'bay' | 'twenties'>, row: number, size: BoxSize, end: BayEnd | null): number {
+  const h = state.bay[row]!
+  if (size !== 20 || h === 0) return h
+  const top = state.twenties.filter((t) => t.row === row && t.tier === h - 1)
+  return top.length === 1 && top[0]!.end !== end ? h - 1 : h
+}
+
+/** Whether a box of `size` is supported at `tier` of `row`: a 20 ft box needs the deck or a 20 ft box at its end
+ * below it (it seats only in a 20 ft position); a 40 ft box can't land on a single 20 ft box. */
+export function supportedAt(
+  state: Pick<ShiftState, 'twenties'>,
+  row: number,
+  tier: number,
+  size: BoxSize,
+  end: BayEnd | null,
+): boolean {
+  if (tier === 0) return true
+  const under = state.twenties.filter((t) => t.row === row && t.tier === tier - 1)
+  return size === 20 ? under.some((t) => t.end === end) : under.length !== 1
+}
 
 interface Rect {
   x0: number
@@ -111,6 +143,8 @@ interface Rect {
   kind: 'stack' | 'deck' | 'ground' | 'water' | 'truck'
   row: number | null
   top: boolean
+  /** For a stack rect: its tier index. */
+  tier?: number
 }
 
 /** The medal for a finished time: a hard impact caps at Bronze; Gold and Master need no contact at all. */
@@ -148,7 +182,7 @@ export function guideTarget(state: ShiftState, level: LevelData): { x: number; s
   const cell = (row: number, h: number) => ({ x: ROW_X[row]!, surface: DECK_Y + h * BOX_H, row })
   const parked = state.truck.phase === 'parked'
   if (state.load && job.from === 'deck') return parked && !state.truck.box ? { x: TRUCK_X, surface: CHASSIS_TOP, row: null } : null
-  if (state.load) return cell(job.target, state.bay[job.target]!)
+  if (state.load) return cell(job.target, landingTier(state, job.target, jobSize(job), job.end ?? null))
   if (job.from === 'truck')
     return state.truck.phase === 'parked' && state.truck.box ? { x: TRUCK_X, surface: CHASSIS_TOP + BOX_H, row: null } : null
   if (job.from === 'deck' && state.bay[job.target]! > 0) return cell(job.target, state.bay[job.target]!)
@@ -199,6 +233,8 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
   let pickedFromTruck = false
   /** A discharged box was unlocked onto the parked truck: it drives off once the spreader is lifted clear. */
   let deliveredToTruck = false
+  /** The load rests on a cell that can't carry it (a 20 ft box on a 40 ft one, a 40 ft box on a single 20 ft). */
+  let unsupported = false
 
   const first = level.jobs[0]
   const st: ShiftState = {
@@ -221,6 +257,8 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     rest: null,
     twistlock: null,
     bay: level.bay.slice(),
+    twenties: (level.twenties ?? []).map((t) => ({ ...t })),
+    spreader: { length: 40, telescope: null },
     jobIndex: 0,
     moves: 0,
     contacts: 0,
@@ -236,13 +274,14 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     score: createScore(),
   }
   if (first?.from === 'attached' && first.start) {
-    st.load = { kind: first.kind }
+    st.load = boxOf(first)
+    st.spreader.length = jobSize(first)
     st.trolleyX = first.start.x
     st.rope = SHEAVE_Y - (first.start.bottom + HEADBLOCK_TO_BOTTOM + BOX_H)
   }
   if (level.jobs.some((j) => j.from === 'truck' || j.from === 'deck')) st.truck.phase = 'gone'
   if (first?.from === 'truck') {
-    st.truck = { phase: 'parked', z: 0, box: { kind: first.kind } }
+    st.truck = { phase: 'parked', z: 0, box: boxOf(first) }
     st.trolleyX = TRUCK_X
     st.rope = SHEAVE_Y - (CHASSIS_TOP + BOX_H + PICKUP_START_HEIGHT + HEADBLOCK_TO_BOTTOM)
   }
@@ -268,12 +307,19 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     events.push(e)
     for (const l of listeners) l(e)
   }
+  /** The end of the bay the load lines up on (a 20 ft box: its job's end), or null. */
+  function loadEnd(): BayEnd | null {
+    return st.load?.size === 20 ? (level.jobs[st.jobIndex]?.end ?? 'fore') : null
+  }
   function rects(): Rect[] {
     const out: Rect[] = []
+    const end = loadEnd()
     st.bay.forEach((h, row) => {
       for (let i = 0; i < h; i++) {
+        // A 20 ft load passes beside a single 20 ft box at the other end of the bay.
+        if (end && i === h - 1 && landingTier(st, row, 20, end) === i) continue
         const x = ROW_X[row]!
-        out.push({ x0: x - BOX_HALF, x1: x + BOX_HALF, y0: DECK_Y + i * BOX_H, y1: DECK_Y + (i + 1) * BOX_H, kind: 'stack', row, top: i === h - 1 })
+        out.push({ x0: x - BOX_HALF, x1: x + BOX_HALF, y0: DECK_Y + i * BOX_H, y1: DECK_Y + (i + 1) * BOX_H, kind: 'stack', row, top: i === h - 1, tier: i })
       }
     })
     if (st.truck.phase === 'parked') {
@@ -295,9 +341,9 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     if (r.kind !== 'deck') return null
     let best: number | null = null
     let bd = Infinity
-    st.bay.forEach((h, row) => {
+    st.bay.forEach((_h, row) => {
       const d = Math.abs(ROW_X[row]! - bx)
-      if (h === 0 && d < bd) {
+      if (landingTier(st, row, st.load?.size ?? 40, loadEnd()) === 0 && d < bd) {
         bd = d
         best = row
       }
@@ -336,12 +382,15 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     if (st.done) return { code: 'done', message: S.rejectDone }
     if (st.paused) return { code: 'paused', message: S.rejectPaused }
     if (st.twistlock) return { code: 'busy', message: S.rejectBusy }
+    if (st.load && unsupported) return { code: 'not-supported', message: S.rejectNotSupported }
     if (st.load && st.rest?.seated) return { code: 'not-target', message: S.rejectNotTarget }
     if (st.load) return { code: 'not-seated', message: S.rejectNotSeated }
     const job = level.jobs[st.jobIndex]
     if (job?.from === 'deck' && st.rest?.kind === 'stack' && st.rest.row === job.target && job.tier !== undefined && st.bay[job.target]! - 1 > job.tier)
       return { code: 'not-top', message: S.rejectNotTop }
     if (st.rest && !st.rest.seated && st.rest.kind !== 'ground') return { code: 'not-seated', message: S.rejectNotSeated }
+    if (st.rest?.kind === 'truck' && st.truck.box && (st.spreader.telescope || st.spreader.length !== (st.truck.box.size ?? 40)))
+      return { code: 'spreader', message: S.rejectSpreader }
     return { code: 'nothing-to-lock', message: S.rejectNothing }
   }
 
@@ -375,7 +424,12 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     }
     if (action === 'unlock' && row !== null && st.load) {
       const kind = st.load.kind
-      st.bay[row]!++
+      if (st.load.size === 20) {
+        const end = loadEnd() ?? 'fore'
+        const tier = landingTier(st, row, 20, end)
+        st.twenties.push({ row, tier, end })
+        st.bay[row] = Math.max(st.bay[row]!, tier + 1)
+      } else st.bay[row]!++
       st.load = null
       emit({ type: 'unlock', t: st.time, row })
       completeMove(kind)
@@ -519,8 +573,12 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     if (rest) {
       const cell = cellFor(rest, bx)
       const offset = cell ? bx - cell.x : 0
+      const tier = rest.kind === 'stack' ? rest.tier! + 1 : 0
+      unsupported =
+        !!st.load && cell?.row != null && rest.kind !== 'truck' && !supportedAt(st, cell.row, tier, st.load.size ?? 40, loadEnd())
       const seated =
-        rest.kind === 'ground' || ((cell?.row != null || rest.kind === 'truck') && Math.abs(offset) <= SEAT_TOLERANCE)
+        rest.kind === 'ground' ||
+        ((cell?.row != null || rest.kind === 'truck') && Math.abs(offset) <= SEAT_TOLERANCE && !unsupported)
       const restInfo: Rest = { kind: rest.kind === 'water' ? 'ground' : rest.kind, row: cell?.row ?? null, seated, offset }
       if (!lastRest) {
         landing(impact, seated, rest, offset)
@@ -550,6 +608,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       }
     } else {
       st.rest = null
+      unsupported = false
       // A new landing only once the box is lifted clear, so a box bumping along under a drag is one landing.
       if (st.bottomY > restTop + LIFT_CLEAR) dragged = false
     }
@@ -568,8 +627,25 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       }
     }
     if (st.load?.kind === 'hot' && st.hotLeft !== null) st.hotLeft = Math.max(0, st.hotLeft - dt)
+    telescopeStep(dt)
     truckStep(dt)
     st.time += dt
+  }
+
+  /** While empty, the spreader telescopes to the length of the next box (a short move, before the pick). */
+  function telescopeStep(dt: number): void {
+    const sp = st.spreader
+    if (!sp.telescope && !st.load && !st.twistlock && !st.done) {
+      const want = jobSize(level.jobs[st.jobIndex])
+      if (want !== sp.length) sp.telescope = { to: want, left: TELESCOPE_TIME }
+    }
+    if (sp.telescope) {
+      sp.telescope.left -= dt
+      if (sp.telescope.left <= 1e-9) {
+        sp.length = sp.telescope.to
+        sp.telescope = null
+      }
+    }
   }
 
   /** The next job that needs a truck (a `truck` job brings its box, a `deck` job an empty chassis): after the
@@ -602,7 +678,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       const job = nextTruckJob()
       if (job) {
         tr.z = TRUCK_FAR_Z
-        tr.box = job.from === 'truck' ? { kind: job.kind } : null
+        tr.box = job.from === 'truck' ? boxOf(job) : null
         tr.phase = 'arrive'
       }
     }
@@ -671,6 +747,11 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
   return shift
 }
 
+/** The box a loading job brings (a 20 ft box carries its size). */
+function boxOf(job: Job): Box {
+  return job.size === 20 ? { kind: job.kind, size: 20 } : { kind: job.kind }
+}
+
 /** Lock/Unlock legality for the presentation: which button the player may press now, if any. */
 export function lockOption(state: ShiftState, level: LevelData): 'lock' | 'unlock' | null {
   if (state.done || state.twistlock || !state.rest || !state.rest.seated) return null
@@ -680,7 +761,12 @@ export function lockOption(state: ShiftState, level: LevelData): 'lock' | 'unloc
   const parked = state.truck.phase === 'parked'
   if (state.load && job.from === 'deck') return state.rest.kind === 'truck' && parked && !state.truck.box ? 'unlock' : null
   if (state.load) return row !== null && row === job.target && state.rest.kind !== 'truck' ? 'unlock' : null
-  if (job.from === 'truck') return state.rest.kind === 'truck' && parked && state.truck.box ? 'lock' : null
+  if (job.from === 'truck') {
+    // The spreader length must match the box to lock (it telescopes itself before the pick).
+    const box = state.truck.box
+    const fits = !!box && !state.spreader.telescope && state.spreader.length === (box.size ?? 40)
+    return state.rest.kind === 'truck' && parked && fits ? 'lock' : null
+  }
   if (job.from === 'deck') {
     // Top tier first: the job's box locks only once every box above it is gone.
     const top = state.bay[job.target]! - 1
