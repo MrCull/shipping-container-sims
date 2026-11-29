@@ -1,13 +1,15 @@
 <script setup lang="ts">
 /**
- * Lock & Load root: the Three.js side view, a minimal HUD and the controls. The store advances the engine; this
- * component only forwards input and draws.
+ * Lock & Load root: the Three.js views (split by default), a minimal HUD and the controls. The store advances the
+ * engine; this component only forwards input and draws. The cab panel element follows the renderer's `cabPanel`
+ * rectangle (the cab view in split, the full screen in single views); LL6 puts the alignment bar and gauge in it.
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import './styles/palette.css'
 import HoistJoystick from './components/ui/HoistJoystick.vue'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { S } from './modules/strings'
+import type { Rect, ViewLayout } from './modules/viewLayout'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
 
 const store = useLockAndLoadStore()
@@ -19,6 +21,10 @@ let raf = 0
 let last: number | null = null
 let unmounted = false
 let uninstallDevApi: (() => void) | null = null
+/** The last view layout drawn; replaced only when a rectangle changes, so the HUD re-renders rarely. */
+const layout = shallowRef<ViewLayout | null>(null)
+let layoutKey = ''
+const px = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
 
 function loop(now: number): void {
   raf = requestAnimationFrame(loop)
@@ -26,7 +32,14 @@ function loop(now: number): void {
   last = now
   if (!document.hidden) store.frame(dt)
   const job = store.level.jobs[store.engineState().jobIndex]
-  scene?.frame(store.engineState(), job ? { row: job.target } : null, dt / 1000)
+  const l = scene?.frame(store.engineState(), job ? { row: job.target } : null, dt / 1000, store.viewMode)
+  if (l) {
+    const key = l.mode + l.passes.map((p) => `;${p.rect.x},${p.rect.y},${p.rect.w},${p.rect.h}`).join('')
+    if (key !== layoutKey) {
+      layoutKey = key
+      layout.value = l
+    }
+  }
 }
 
 const KEYS: Record<string, 'up' | 'down'> = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' }
@@ -35,6 +48,8 @@ function onKey(e: KeyboardEvent, down: boolean): void {
   if (dir) {
     e.preventDefault()
     store.setKey(dir, down)
+  } else if (down && (e.key === 'v' || e.key === 'V')) {
+    store.cycleViewMode()
   } else if (down && (e.key === ' ' || e.key === 'Enter' || e.key === 'l' || e.key === 'L')) {
     e.preventDefault()
     store.pressLock()
@@ -85,7 +100,32 @@ onBeforeUnmount(() => {
       ref="canvas"
       class="view"
     />
+    <div
+      v-if="layout"
+      class="cab-panel"
+      :class="layout.mode === 'split' ? ['split', layout.landscape ? 'l' : 'p'] : []"
+      :style="px(layout.cabPanel)"
+      data-testid="ll-cab-panel"
+    >
+      <span
+        v-if="layout.mode === 'split'"
+        class="chip cab-chip"
+      >{{ S.cabChip }}</span>
+    </div>
+    <span
+      v-if="layout && layout.mode === 'split'"
+      class="chip side-chip"
+      :style="layout.landscape ? { left: `${layout.cabPanel.x - 12}px`, bottom: '12px', transform: 'translateX(-100%)' } : { right: '16px', top: `${layout.cabPanel.y - 30}px` }"
+    >{{ S.sideChip }}</span>
     <div class="hud">
+      <button
+        class="view-btn pill"
+        type="button"
+        data-testid="ll-view"
+        @click="store.cycleViewMode()"
+      >
+        {{ S.viewButton(S.viewName[store.viewMode]) }}
+      </button>
       <div class="top-left pill">
         <span class="badge">{{ store.view.levelBadge }}</span>{{ store.view.levelName }}
       </div>
@@ -183,6 +223,40 @@ onBeforeUnmount(() => {
   width: 100%;
   height: 100%;
   display: block;
+}
+.cab-panel {
+  position: absolute;
+  pointer-events: none;
+}
+.cab-panel.split.l {
+  border-left: 3px solid var(--ll-white);
+}
+.cab-panel.split.p {
+  border-top: 3px solid var(--ll-white);
+}
+.chip {
+  position: absolute;
+  background: var(--ll-pill-dark);
+  color: var(--ll-white);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.cab-chip {
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.view-btn {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  border: 0;
+  font-size: 13px;
+  pointer-events: auto;
+  cursor: pointer;
 }
 .hud {
   position: absolute;

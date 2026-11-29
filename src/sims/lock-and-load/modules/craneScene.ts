@@ -1,7 +1,9 @@
 /**
  * Lock & Load thin Three.js renderer: the stylised STS crane, the feeder with bay 14 and the quay, seen from the
- * side along the quay with a long lens. It only draws the engine state (`frame`); it owns no rules. Ported from the
- * prototype's `buildCrane`, `buildWorld`, container canvas atlas and side camera (docs/prototypes/lock-and-load/).
+ * side along the quay with a long lens and from the operator's cab looking down. It only draws the engine state
+ * (`frame`); it owns no rules. Ported from the prototype's `buildCrane`, `buildWorld`, container canvas atlas and
+ * `liveRender` cameras (docs/prototypes/lock-and-load/): scissor viewports for the split, a second camera for the
+ * cab pass, one shadow map update per frame. Layout and camera numbers come from the pure `viewLayout.ts`.
  */
 import * as T from 'three'
 import type { BoxKind, ShiftState } from '../types/engine'
@@ -21,6 +23,24 @@ import {
   WATERSIDE_LEG_X,
 } from './geometry'
 import { seededRandom } from './engine'
+import {
+  aimCamera,
+  BLEND_S,
+  cabCentreX,
+  cabZoomTarget,
+  createQualityGovernor,
+  DEFAULT_VIEW_MODE,
+  easeInOut,
+  easeToward,
+  focusX,
+  focusY,
+  layoutViews,
+  QUALITY_TIERS,
+  splitRatioTarget,
+  type CameraAim,
+  type ViewLayout,
+  type ViewMode,
+} from './viewLayout'
 
 const WL = WATERSIDE_LEG_X
 const LL = LANDSIDE_LEG_X
@@ -207,6 +227,7 @@ interface Crane {
   ropes: T.Mesh[]
   lights: T.MeshStandardMaterial
   near: T.MeshStandardMaterial[]
+  cab: T.Mesh[]
 }
 
 function buildCrane(): Crane {
@@ -263,9 +284,12 @@ function buildCrane(): Crane {
   steel.add(trolley)
   box(trolley, mY, -2.6, 2.6, BY + 2.4, BY + 3.9, -4.2, 4.2)
   box(trolley, mD, -2.7, 2.7, BY + 3.9, BY + 4.2, -4.3, 4.3)
-  box(trolley, mD, -0.3, 0.3, BY - 0.6, BY + 2.4, 5.1, 5.7)
-  box(trolley, mW, -1.4, 1.4, BY - 3.5, BY - 0.6, 4.4, 6.6)
-  box(trolley, mG, -1.46, 1.46, BY - 2.8, BY - 1.3, 4.34, 6.66, false)
+  // The operator's cab, hidden from its own (cab) view.
+  const cab = [
+    box(trolley, mD, -0.3, 0.3, BY - 0.6, BY + 2.4, 5.1, 5.7),
+    box(trolley, mW, -1.4, 1.4, BY - 3.5, BY - 0.6, 4.4, 6.6),
+    box(trolley, mG, -1.46, 1.46, BY - 2.8, BY - 1.3, 4.34, 6.66, false),
+  ]
   // Hoist: headblock and spreader, origin at the headblock top.
   const hoist = new T.Group()
   g.add(hoist)
@@ -293,7 +317,7 @@ function buildCrane(): Crane {
     g.add(r)
     ropes.push(r)
   }
-  return { group: g, steel, trolley, hoist, load, ropes, lights, near: [mYn, mDn] }
+  return { group: g, steel, trolley, hoist, load, ropes, lights, near: [mYn, mDn], cab }
 }
 
 const _a = new T.Vector3()
@@ -318,8 +342,13 @@ function poseCrane(c: Crane, tx: number, bx: number, hb: number): void {
 }
 
 export interface CraneScene {
-  /** Draws the state; `dt` (s) eases the camera. */
-  frame(state: ShiftState, target: { row: number } | null, dt: number): void
+  /**
+   * Draws the state in `mode` (split by default) and returns the view layout, whose `cabPanel` is where the cab HUD
+   * goes (CSS pixels from the top-left of the canvas). `dt` (s) eases the cameras and feeds the quality tiers.
+   */
+  frame(state: ShiftState, target: { row: number } | null, dt: number, mode?: ViewMode): ViewLayout | null
+  /** The current quality tier index into `QUALITY_TIERS` (0 is best). */
+  qualityTier(): number
   dispose(): void
 }
 
@@ -468,8 +497,9 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
   scene.add(crane.group)
   crane.load.add(makeBox(loadKind, 0))
 
+  // Two perspective cameras: the primary (full screen, or the split's side view) and the split's cab view.
   const cam = new T.PerspectiveCamera(15, 1, 1, 900)
-  let fx: number | null = null
+  const cabCam = new T.PerspectiveCamera(33, 1, 1, 600)
   let nearFaded = false
   const fadeNear = (on: boolean) => {
     if (nearFaded === on) return
@@ -481,12 +511,46 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
       m.needsUpdate = true
     }
   }
+  const setCabHidden = (on: boolean) => {
+    for (const m of crane.cab) m.visible = !on
+  }
+  const applyAim = (c: T.PerspectiveCamera, a: CameraAim, aspect: number) => {
+    c.fov = a.fov
+    c.aspect = aspect
+    c.far = a.far
+    c.up.set(...a.up)
+    c.position.set(...a.position)
+    c.lookAt(...a.target)
+    c.updateProjectionMatrix()
+    const fog = scene.fog as T.Fog
+    fog.near = a.fogNear
+    fog.far = a.fogFar
+    fadeNear(a.fadeNear)
+  }
+
+  // Quality tiers: shadows rendered once per frame for both views; on a slow device shadows go, then the cab view
+  // renders at reduced resolution into a target that is drawn into its viewport.
+  renderer.shadowMap.autoUpdate = false
+  const quality = createQualityGovernor()
+  let tierShown = 0
+  let cabTarget: T.WebGLRenderTarget | null = null
+  const blitScene = new T.Scene()
+  const blitCam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const blitMat = new T.MeshBasicMaterial({ depthTest: false, depthWrite: false })
+  blitScene.add(new T.Mesh(new T.PlaneGeometry(2, 2), blitMat))
+
+  let split = 0.62
+  let cabZoom = 0
+  let cabX: number | null = null
+  let fx: number | null = null
+  let lastMode: ViewMode | null = null
+  let blend: { p: T.Vector3; q: T.Quaternion; fov: number; t: number } | null = null
 
   return {
-    frame(state, target, dt) {
+    frame(state, target, dt, mode = DEFAULT_VIEW_MODE) {
       const w = canvas.clientWidth
       const h = canvas.clientHeight
-      if (!w || !h) return
+      if (!w || !h) return null
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
       const pw = Math.round(w * dpr)
       const ph = Math.round(h * dpr)
@@ -500,32 +564,93 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
       crane.lights.color.setHex(lit === 'locked' ? 0x2bd67b : lit === 'turn' ? 0xffb000 : 0x3a3f46)
       crane.lights.emissive.setHex(lit === 'locked' ? 0x14c060 : lit === 'turn' ? 0xff8a00 : 0x000000)
       ghost.visible = !!target && !!state.load
-      if (target) ghost.position.set(ROW_X[target.row]!, DECK_Y + state.bay[target.row]! * BOX_H + BOX_H / 2 + 0.03, 0)
+      const tx = target ? ROW_X[target.row]! : null
+      const surface = target ? DECK_Y + state.bay[target.row]! * BOX_H : null
+      if (target) ghost.position.set(tx!, surface! + BOX_H / 2 + 0.03, 0)
 
-      // Side view along the quay: a long lens from the near side, slightly above, framing the crane and the bay.
-      const aspect = w / h
-      const fov = 15
-      const yaw = (-14 * Math.PI) / 180
-      const pitch = (13 * Math.PI) / 180
-      const span = aspect > 1 ? 56 : 31
-      const wantF = state.loadX * 0.35 + 3 * 0.65
-      fx = fx === null ? wantF : fx + (wantF - fx) * Math.min(1, dt * 7.2)
-      const ty = 11
-      const hf = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect)
-      const d = span / 2 / Math.tan(hf / 2)
-      cam.fov = fov
-      cam.aspect = aspect
-      cam.position.set(fx + d * Math.sin(yaw) * Math.cos(pitch), ty + d * Math.sin(pitch), d * Math.cos(yaw) * Math.cos(pitch))
-      cam.lookAt(fx, ty, 0)
-      cam.far = d + 600
-      cam.updateProjectionMatrix()
-      const fog = scene.fog as T.Fog
-      fog.near = d + 90
-      fog.far = d + 330
-      fadeNear(true)
-      renderer.render(scene, cam)
+      // Quality tier.
+      const tier = quality.sample(dt)
+      if (tier !== tierShown) {
+        tierShown = tier
+        sun.castShadow = QUALITY_TIERS[tier]!.shadows
+      }
+      const cabScale = QUALITY_TIERS[tier]!.cabScale
+
+      // Layout: the adaptive split, the cab zoom and centre, the side focus.
+      const dx = tx === null ? null : state.loadX - tx
+      const landscape = w >= h
+      split = easeToward(split, splitRatioTarget(dx, landscape), 0.05, dt)
+      const layout = layoutViews(mode, w, h, split)
+      const zoomWant = dx === null || surface === null ? 0 : cabZoomTarget(dx, state.bottomY - surface)
+      cabZoom = easeToward(cabZoom, zoomWant, 0.06, dt)
+      const cWant = cabCentreX(state.trolleyX, state.loadX)
+      cabX = cabX === null ? cWant : easeToward(cabX, cWant, 0.12, dt)
+      const primary = layout.passes[0]!.camera
+      const wantF = focusX(primary, state.loadX, tx)
+      fx = fx === null ? wantF : easeToward(fx, wantF, 0.06, dt)
+      if (lastMode !== null && mode !== lastMode && mode !== 'split') {
+        blend = { p: cam.position.clone(), q: cam.quaternion.clone(), fov: cam.fov, t: 0 }
+      } else if (mode === 'split') blend = null
+      lastMode = mode
+
+      renderer.shadowMap.needsUpdate = true
+      renderer.setScissorTest(layout.passes.length > 1)
+      for (const pass of layout.passes) {
+        const r = pass.rect
+        const isCab = pass.camera === 'cab'
+        const c = isCab && mode === 'split' ? cabCam : cam
+        const aim = isCab
+          ? aimCamera('cab', r.w / r.h, cabX, null, cabZoom)
+          : aimCamera(pass.camera, r.w / r.h, fx, focusY(pass.camera, state.bottomY, surface), 0)
+        applyAim(c, aim, r.w / r.h)
+        if (blend && c === cam) {
+          blend.t = Math.min(1, blend.t + Math.max(0, dt) / BLEND_S)
+          const e = easeInOut(blend.t)
+          const tp = cam.position.clone()
+          const tq = cam.quaternion.clone()
+          const tf = cam.fov
+          cam.position.lerpVectors(blend.p, tp, e)
+          cam.quaternion.copy(blend.q).slerp(tq, e)
+          cam.fov = blend.fov + (tf - blend.fov) * e
+          cam.updateProjectionMatrix()
+          if (blend.t >= 1) blend = null
+        }
+        setCabHidden(isCab)
+        const vx = Math.round(r.x * dpr)
+        const vy = Math.round((h - r.y - r.h) * dpr)
+        const vw = Math.round(r.w * dpr)
+        const vh = Math.round(r.h * dpr)
+        if (isCab && cabScale < 1) {
+          const tw = Math.max(1, Math.round(vw * cabScale))
+          const th = Math.max(1, Math.round(vh * cabScale))
+          if (!cabTarget) {
+            cabTarget = new T.WebGLRenderTarget(tw, th, { depthBuffer: true })
+            blitMat.map = cabTarget.texture
+            blitMat.needsUpdate = true
+          } else if (cabTarget.width !== tw || cabTarget.height !== th) cabTarget.setSize(tw, th)
+          renderer.setRenderTarget(cabTarget)
+          renderer.render(scene, c)
+          renderer.setRenderTarget(null)
+          renderer.setViewport(vx, vy, vw, vh)
+          renderer.setScissor(vx, vy, vw, vh)
+          renderer.render(blitScene, blitCam)
+        } else {
+          renderer.setViewport(vx, vy, vw, vh)
+          renderer.setScissor(vx, vy, vw, vh)
+          renderer.render(scene, c)
+        }
+        // Shadows once per frame: the second pass reuses the shadow map the first one drew.
+        renderer.shadowMap.needsUpdate = false
+      }
+      setCabHidden(false)
+      renderer.setScissorTest(false)
+      renderer.setViewport(0, 0, pw, ph)
+      return layout
     },
+    qualityTier: () => quality.tier(),
     dispose() {
+      cabTarget?.dispose()
+      blitMat.dispose()
       renderer.dispose()
       scene.traverse((o) => {
         if (o instanceof T.Mesh) o.geometry.dispose()

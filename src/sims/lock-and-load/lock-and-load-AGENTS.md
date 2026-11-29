@@ -22,12 +22,43 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   the quay, + waterside; y up; z along the quay). Bay 14 rows by index: `ROW_LABELS` 06, 04, 02, 01, 03, 05; deck
   tiers 82 and up.
 - **Renderer** (`modules/craneScene.ts`): `createCraneScene(canvas, loadKind, startBay)` builds the stylised crane,
-  feeder, quay and yard (container canvas atlas, one draw call per box) and `frame(state, target, dt)` draws the side
-  view along the quay (15 degree lens, near-side legs faded). It owns no rules.
+  feeder, quay and yard (container canvas atlas, one draw call per box) and `frame(state, target, dt, mode)` draws
+  the views (below) and returns the `ViewLayout`. It owns no rules.
+- **Views** (`modules/viewLayout.ts`, pure, tested in `viewLayout.test.ts`): view modes, layout, camera aims and
+  quality tiers as plain numbers; the renderer only applies them. See **Views and layout contract**.
 - **Store** (`store/lockAndLoadStore.ts`): keys and the joystick's vertical axis to axis input, fixed steps from
-  the frame clock (`MAX_FRAME_MS` clamps a long frame), `view` from `present`.
+  the frame clock (`MAX_FRAME_MS` clamps a long frame), `view` from `present`, and `viewMode` (`setViewMode`,
+  `cycleViewMode`; the V key and the View button cycle it). Input mapping never reads `viewMode`.
 - **Dev hook** (`dev/devApi.ts`, dev and smoke builds only): `__ll.crane()` (live crane state), `__ll.lastResult()`,
   `__ll.loadLevel(n)`.
+
+## Views and layout contract (LL5, #407)
+
+- **Modes:** `split` (default), then `side`, `close`, `cab` as single full-screen views (`VIEW_MODES`). Nothing
+  switches by itself. Switching between single views blends the camera over `BLEND_S` (0.45 s, ease in-out); to
+  or from split cuts. Left and right always move the trolley and up and down always hoist, in every mode.
+- **Split:** landscape side left, cab right; portrait side on top, cab below. The side share eases (0.05 of the gap
+  per 60 Hz frame) to `splitRatioTarget(loadX - targetX, landscape)`: 0.62 travelling, 0.50 within 3 m of the target
+  across the quay (portrait 0.56 to 0.50), linear from 13 m to 3 m.
+- **Cab camera:** rides at the trolley (`BOOM_Y - 2.1`), looks straight down, centred midway between the trolley
+  and the box (`cabCentreX`, eased 0.12 per frame). Zoom `cabZoomTarget(dx, height above landing surface)`: 0 above
+  8 m or more than 5 m off target, 1 on the surface; full zoom narrows the field of view by 38% (`cabFov`: 33
+  degrees landscape, 60 portrait). The cab body meshes are hidden in the cab pass only. The split's cab pass has
+  its own camera; the full-screen cab view uses the primary one so it can blend.
+- **Side cameras:** long lens from the near side (`splitSide` 15 degrees span 40 m, `side` span 56 m, `close`
+  oblique 24 degrees). Focus follows the box gently (`focusX`, `focusY`). Near-side steel (legs and portal beams at
+  z > 0) is faded in side passes, opaque in the cab pass.
+- **Layout contract (for LL6's alignment bar and height gauge):** every `frame` returns `ViewLayout`
+  `{ mode, landscape, passes, cabPanel }`, rectangles in CSS pixels from the top-left of the canvas. `cabPanel` is the
+  cab pass in split, the full canvas in single views. `LockAndLoad.vue` mirrors it in the absolutely positioned
+  `.cab-panel` element (`data-testid="ll-cab-panel"`, `pointer-events: none`, updated only when a rectangle
+  changes): put cab HUD widgets inside that element, positioned relative to it.
+- **Quality tiers** (`QUALITY_TIERS`, `createQualityGovernor`): the shadow map updates once per frame
+  (`shadowMap.autoUpdate = false`) and both passes share it. After a 1 s warm-up, frame rate is counted in 1 s
+  windows; two windows below `MIN_FPS` (45) in a row step one tier down: tier 1 drops shadows (`sun.castShadow`),
+  tier 2 also renders the cab pass at half resolution into a render target drawn into its viewport. A frame over
+  0.5 s (hidden tab) is ignored. It never steps back up. Headless smoke and screenshot runs (software WebGL) reach
+  tier 2 within about 5 s.
 
 ## Handling profile
 

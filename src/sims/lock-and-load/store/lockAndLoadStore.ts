@@ -8,6 +8,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { createShift, STEP_S } from '../modules/engine'
 import { levelByNumber } from '../modules/levels'
 import { present } from '../modules/presentation'
+import { DEFAULT_VIEW_MODE, nextViewMode, type ViewMode } from '../modules/viewLayout'
 import type { LevelData, LevelResult, Shift, ShiftState } from '../types/engine'
 
 /** A frame longer than this (ms) is clamped, so a background tab never runs a burst of steps. */
@@ -23,6 +24,15 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   let acc = 0
   const keys = { up: false, down: false }
   let joystickY = 0
+  /** The camera setting (split by default); input mapping never depends on it. */
+  const viewMode = ref<ViewMode>(DEFAULT_VIEW_MODE)
+
+  function setViewMode(mode: ViewMode): void {
+    viewMode.value = mode
+  }
+  function cycleViewMode(): void {
+    viewMode.value = nextViewMode(viewMode.value)
+  }
 
   function attach(): void {
     shift.onEvent((e) => {
@@ -98,6 +108,9 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     view,
     lastResult,
     message,
+    viewMode,
+    setViewMode,
+    cycleViewMode,
     engineState,
     loadLevel,
     setKey,
