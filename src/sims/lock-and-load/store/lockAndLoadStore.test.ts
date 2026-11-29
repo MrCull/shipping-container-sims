@@ -125,10 +125,15 @@ describe('lock-and-load store', () => {
     expect(best.splits).toHaveLength(1)
     expect(store.view.coins).toBe(store.save.coins)
     expect(store.save.coins).toBe(77 + MEDAL_COINS[r.medal])
+    // The split compares with the best from before this run: none on a first finish.
+    expect(store.view.splitDelta).toBeNull()
     store.restartLevel()
     expect(store.results).toBeNull()
     expect(store.view.medalTarget).toMatch(/^Target · /)
     expect(store.view.coins).toBe(store.save.coins)
+    finishLevel1(store)
+    expect(store.view.splitDelta).toMatchObject({ good: expect.any(Boolean) })
+    expect(store.results!.breakdown.some((b) => b.label.startsWith('First'))).toBe(false)
   })
 
   it('a demo run saves nothing; an unfinished run banks its coins when the level is left', () => {

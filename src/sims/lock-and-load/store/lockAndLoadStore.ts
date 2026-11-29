@@ -236,7 +236,8 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   const view = computed(() => {
     void version.value
-    const best = save.value.levels[String(level.value.n)] ?? null
+    // Splits compare with the best from before this run, also once the finish has replaced it.
+    const best = settlement.value ? settlement.value.previous : (save.value.levels[String(level.value.n)] ?? null)
     // Once banked (the finish settled it) or never paid (a demo), the run's coins are not added again.
     const banked = demo.value || settlement.value !== null
     const coins = banked ? save.value.coins - shift.state.score.coins : save.value.coins
