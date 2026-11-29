@@ -85,6 +85,31 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   `lock_and_load_level_restart` (level, `replay` true when the level was finished: a voluntary replay).
 - Screenshot: `docs/prototypes/409/results.png`.
 
+## Level select and onboarding (LL9, #411)
+
+- **Routing** (`modules/levelSelect.ts`, presentation, pure): `startScreen(visitedBefore, save)` is `play` (straight
+  into level 1, no menu) on the first visit and `select` on every later one (or when the save has a finished level).
+  The visit mark is its own storage key, `VISIT_KEY` `lock-and-load-visited`, outside the save (export and import
+  never carry it). `store.enter()` (called by `LockAndLoad.vue` on setup) reads and sets it; `store.screen` is
+  `play` or `select`; `loadLevel` always switches to `play`, so `__ll.loadLevel(n)` and the smoke tests still land
+  in a level. On `select` the keys do nothing (`keyDown` returns false).
+- **Level select** (`presentLevelSelect(save)`, `components/LevelSelect.vue`): chapter 1 "First Shift" as the ship
+  from above (bow at the top, an HTML/CSS hull, not the 3D scene), one bay per level, level 1 first, `COMING_SOON`
+  levels 5 Far Side and 6 First Departure shown locked. A level unlocks on any medal (Bronze or better) of the one
+  before (`isUnlocked`); a finished bay shows `finalBay(level)` (its start profile plus the loaded boxes, minus the
+  discharged ones) as coloured boxes and the best medal as 1 to 4 stars; the others show empty hatches. `next` (the
+  first unlocked unfinished level, else the last playable) is highlighted (`highlight`, a glowing outline and a
+  green Play chip). Coins from the save. Settings is a disabled slot until LL11 lands. Reached from the pause card's
+  Levels button and the results card's Levels button (`store.showLevelSelect()`, which banks an unfinished run's
+  coins and pauses it). Screenshot: `docs/prototypes/411/level-select.png`.
+- **Onboarding** (`modules/onboarding.ts`, presentation, pure; `components/ui/ThumbHint.vue`): `LEVEL_CONTROLS`
+  (level 1 hoist; level 2 trolley, then the travel flick; level 3 Lock). `learn(learned, state)` adds what the live
+  state shows done (hoist or trolley input, `auto.target` travel, a lock under way); the store folds it in every
+  frame and after Lock, and resets it on each level load. `thumbHint(level, state, learned)` is the first control not
+  yet done (Lock's only while the Lock button shows), null while paused or done. The component animates a thumb
+  (drag down, push sideways, flick up, tap) with one short line, pointer events passing through; while it shows, the
+  older text `hint` pill is hidden.
+
 ## Views and layout contract (LL5, #407)
 
 - **Modes:** `split` (default), then `side`, `close`, `cab` as single full-screen views (`VIEW_MODES`). Nothing
