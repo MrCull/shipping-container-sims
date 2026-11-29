@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Shift } from '../types/engine'
 import { createShift, STEP_S } from './engine'
-import { ROW_X } from './geometry'
+import { DECK_Y, ROW_LABELS, ROW_X } from './geometry'
 import { LEVELS } from './levels'
-import { present } from './presentation'
+import { cellLabel, present } from './presentation'
 
 const L1 = LEVELS[0]!
 
@@ -88,6 +88,68 @@ describe('presentation, level 2 handling', () => {
     expect(present(shift.state, L2).swingHint).toBe('Lift higher: a short rope swings less')
     swing(4, 0)
     expect(present(shift.state, L2).swingHint).toBeNull()
+  })
+})
+
+describe('presentation, level 3 pick-up cycle', () => {
+  const L3 = LEVELS[2]!
+  const tick = (shift: Shift, seconds: number, trolley = 0, hoist = 0) => {
+    shift.dispatch({ type: 'input', trolley, hoist })
+    for (let i = 0; i < Math.round(seconds / STEP_S); i++) shift.tick(STEP_S)
+  }
+
+  it('labels every cell of bay 14 with its real row and tier', () => {
+    expect([0, 1, 2, 3, 4, 5].map((r) => cellLabel(r, 0).row)).toEqual(['06', '04', '02', '01', '03', '05'])
+    expect([0, 1, 2, 3, 4, 5].map((t) => cellLabel(0, t).tier)).toEqual(['82', '84', '86', '88', '90', '92'])
+    for (let r = 0; r < 6; r++)
+      for (let t = 0; t < 6; t++) expect(cellLabel(r, t)).toEqual({ row: ROW_LABELS[r], tier: String(82 + 2 * t) })
+  })
+
+  it('objectives for pick-up, lock, lift clear, land and unlock; Lock/Unlock only when legal', () => {
+    const shift = createShift(L3)
+    let v = present(shift.state, L3)
+    expect(v.hint).toMatch(/box on the truck/)
+    expect(v.objective).toBe('Lower the spreader onto the box')
+    expect(v.lockButton).toBeNull()
+    lowerToRest(shift)
+    v = present(shift.state, L3)
+    expect(v.objective).toBe('Seated: lock on')
+    expect(v.lockButton).toEqual({ action: 'lock', label: 'Lock' })
+    shift.dispatch({ type: 'lock' })
+    expect(present(shift.state, L3).objective).toBe('Locking')
+    expect(present(shift.state, L3).lockButton).toBeNull()
+    tick(shift, 0.4)
+    v = present(shift.state, L3)
+    expect(v.objective).toBe('Lift clear')
+    expect(v.lockButton).toBeNull()
+    tick(shift, 1.2, 0, 1)
+    expect(present(shift.state, L3).objective).toBe('Lower onto Row 05 · Tier 82')
+    expect(present(shift.state, L3).hotTimer).toBeNull()
+  })
+
+  it('tells the player the next truck is coming while the lane is empty', () => {
+    const attached = { from: 'attached' as const, kind: 'std' as const, target: 5, start: { x: ROW_X[5]!, bottom: DECK_Y + 1 } }
+    const level = { ...L3, jobs: [attached, L3.jobs[1]!] }
+    const shift = createShift(level)
+    lowerToRest(shift)
+    expect(present(shift.state, level).objective).toBe('Seated. Unlock to release the box')
+    shift.dispatch({ type: 'lock' })
+    tick(shift, 0.4)
+    expect(shift.state.truck.phase).toBe('arrive')
+    expect(present(shift.state, level).objective).toBe('Next truck on its way · move back over the lane')
+  })
+
+  it('shows the hot-box timer above a carried hot box, urgent when low, missed at zero', () => {
+    const level = { ...L3, jobs: [L3.jobs[1]!] }
+    const shift = createShift(level)
+    lowerToRest(shift)
+    shift.dispatch({ type: 'lock' })
+    tick(shift, 0.4)
+    expect(present(shift.state, level).hotTimer).toEqual({ label: 'Hot box · 21.9 s', low: false })
+    tick(shift, 17)
+    expect(present(shift.state, level).hotTimer).toEqual({ label: 'Hot box · 4.9 s', low: true })
+    tick(shift, 6)
+    expect(present(shift.state, level).hotTimer).toEqual({ label: 'Hot bonus missed', low: true })
   })
 })
 

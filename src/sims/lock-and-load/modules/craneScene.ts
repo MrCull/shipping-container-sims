@@ -12,6 +12,7 @@ import {
   BOX_H,
   BOX_L,
   BOX_W,
+  CHASSIS_TOP,
   DECK_Y,
   HEADBLOCK_TO_BOTTOM,
   HULL_X0,
@@ -20,6 +21,7 @@ import {
   ROW_X,
   SHEAVE_Y,
   SHIP_CX,
+  TRUCK_X,
   WATERSIDE_LEG_X,
 } from './geometry'
 import { seededRandom } from './engine'
@@ -66,6 +68,13 @@ const PAL = {
   rope: 0x22262c,
   grey: 0x9aa3ab,
   sky: 0xd8eef9,
+}
+/** How a job's box kind looks: a hot box is a red dry box (its timer is a HUD tag), a standard box blue. */
+const LOOK: Record<BoxKind, [BoxKind, number]> = {
+  std: ['std', 0x2f6fd6],
+  hot: ['std', 0xe04a3a],
+  reefer: ['reefer', 0],
+  hazard: ['hazard', 0xf08a24],
 }
 const BOX_COLOURS = [0x2f6fd6, 0xe04a3a, 0x2fa36a, 0xf08a24, 0x1f9fb0, 0xc8382d, 0x2a58a6, 0xe2ad1f, 0x7b8a99]
 const OTHER_BAYS = [
@@ -341,12 +350,22 @@ function poseCrane(c: Crane, tx: number, bx: number, hb: number): void {
     }
 }
 
+/** Where the player is heading (the engine's `guideTarget`): x, landing surface height, and the ship row or null
+ * for the truck. The ghost box shows only over a ship cell while carrying. */
+export interface SceneTarget {
+  x: number
+  surface: number
+  row: number | null
+}
+/** The view layout plus where the carried box's top is on screen (CSS pixels, primary pass), for the hot-box tag. */
+export type SceneLayout = ViewLayout & { boxAt: { x: number; y: number } | null }
+
 export interface CraneScene {
   /**
    * Draws the state in `mode` (split by default) and returns the view layout, whose `cabPanel` is where the cab HUD
    * goes (CSS pixels from the top-left of the canvas). `dt` (s) eases the cameras and feeds the quality tiers.
    */
-  frame(state: ShiftState, target: { row: number } | null, dt: number, mode?: ViewMode): ViewLayout | null
+  frame(state: ShiftState, target: SceneTarget | null, dt: number, mode?: ViewMode): SceneLayout | null
   /** The current quality tier index into `QUALITY_TIERS` (0 is best). */
   qualityTier(): number
   dispose(): void
@@ -466,6 +485,9 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
   scene.add(bayCargo)
   const bayColours = [0xe04a3a, 0x2fa36a, 0xf08a24, 0x2f6fd6, 0xe2ad1f, 0x1f9fb0]
   let shownBay = ''
+  /** Boxes placed this level keep the look they were carried with (`row,tier` to kind). */
+  const placedKinds = new Map<string, BoxKind>()
+  let carried: BoxKind = loadKind
   const syncBay = (bay: number[]) => {
     const key = bay.join(',')
     if (key === shownBay) return
@@ -474,7 +496,10 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
     bay.forEach((h, ri) => {
       for (let t = 0; t < h; t++) {
         const placed = t >= (startBay[ri] ?? 0)
-        const m = placed ? makeBox(loadKind, 0) : makeBox('std', bayColours[(ri + t) % bayColours.length]!)
+        const key = `${ri},${t}`
+        if (placed && !placedKinds.has(key)) placedKinds.set(key, carried)
+        const look = LOOK[placedKinds.get(key) ?? 'std']
+        const m = placed ? makeBox(...look) : makeBox('std', bayColours[(ri + t) % bayColours.length]!)
         m.position.set(ROW_X[ri]!, DECK_Y + BOX_H / 2 + t * BOX_H, 0)
         bayCargo.add(m)
       }
@@ -495,7 +520,46 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
 
   const crane = buildCrane()
   scene.add(crane.group)
-  crane.load.add(makeBox(loadKind, 0))
+  let loadShown: BoxKind | null = null
+  const syncLoad = (kind: BoxKind | null) => {
+    if (kind === null || kind === loadShown) return
+    loadShown = kind
+    crane.load.clear()
+    crane.load.add(makeBox(...LOOK[kind]))
+  }
+  syncLoad(loadKind)
+
+  // The truck in the lane under the crane: tractor, skeletal chassis and the box it brings (prototype `buildTruck`).
+  const truck = new T.Group()
+  {
+    const mT = M(0xd9482b, { roughness: 0.5 })
+    const mD = M(0x23272d)
+    const mG = M(0x203448, { roughness: 0.2, metalness: 0.2 })
+    const mWt = M(0xe9ecef)
+    box(truck, mT, -1.25, 1.25, 0.9, 3.7, -10.4, -7.3)
+    box(truck, mG, -1.18, 1.18, 2.5, 3.4, -10.46, -9.9, false)
+    box(truck, mWt, -1.27, 1.27, 3.7, 3.95, -10.2, -7.6)
+    box(truck, mD, -1.1, -0.7, 0.95, CHASSIS_TOP, -7.3, 6.2)
+    box(truck, mD, 0.7, 1.1, 0.95, CHASSIS_TOP, -7.3, 6.2)
+    for (const z of [-6, -3, 0, 3, 6]) box(truck, mD, -1.2, 1.2, 1, 1.3, z - 0.15, z + 0.15)
+    for (const z of [-9.4, -6.6, 3.8, 5.2]) for (const sx of [-1, 1]) box(truck, mD, sx > 0 ? 0.7 : -1.3, sx > 0 ? 1.3 : -0.7, 0, 1, z - 0.5, z + 0.5)
+  }
+  const truckCargo = new T.Group()
+  truckCargo.position.y = CHASSIS_TOP + BOX_H / 2
+  truck.add(truckCargo)
+  truck.position.x = TRUCK_X
+  scene.add(truck)
+  let truckBoxShown: BoxKind | null = null
+  const syncTruck = (tr: ShiftState['truck']) => {
+    truck.visible = tr.phase === 'arrive' || tr.phase === 'parked' || tr.phase === 'leave'
+    truck.position.z = tr.z
+    const kind = tr.box?.kind ?? null
+    if (kind === truckBoxShown) return
+    truckBoxShown = kind
+    truckCargo.clear()
+    if (kind) truckCargo.add(makeBox(...LOOK[kind]))
+  }
+  const boxTop = new T.Vector3()
 
   // Two perspective cameras: the primary (full screen, or the split's side view) and the split's cab view.
   const cam = new T.PerspectiveCamera(15, 1, 1, 900)
@@ -555,7 +619,10 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
       const pw = Math.round(w * dpr)
       const ph = Math.round(h * dpr)
       if (canvas.width !== pw || canvas.height !== ph) renderer.setSize(pw, ph, false)
+      if (state.load) carried = state.load.kind
       syncBay(state.bay)
+      syncLoad(state.load?.kind ?? null)
+      syncTruck(state.truck)
       crane.load.visible = !!state.load
       poseCrane(crane, state.trolleyX, state.loadX, state.headblockY)
       const tilt = state.rest && !state.rest.seated && state.rest.kind !== 'ground' ? Math.max(-1, Math.min(1, state.rest.offset)) * 0.07 : 0
@@ -563,9 +630,9 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
       const lit = state.twistlock ? 'turn' : state.load ? 'locked' : 'off'
       crane.lights.color.setHex(lit === 'locked' ? 0x2bd67b : lit === 'turn' ? 0xffb000 : 0x3a3f46)
       crane.lights.emissive.setHex(lit === 'locked' ? 0x14c060 : lit === 'turn' ? 0xff8a00 : 0x000000)
-      ghost.visible = !!target && !!state.load
-      const tx = target ? ROW_X[target.row]! : null
-      const surface = target ? DECK_Y + state.bay[target.row]! * BOX_H : null
+      ghost.visible = !!target && target.row !== null && !!state.load
+      const tx = target ? target.x : null
+      const surface = target ? target.surface : null
       if (target) ghost.position.set(tx!, surface! + BOX_H / 2 + 0.03, 0)
 
       // Quality tier.
@@ -645,7 +712,14 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
       setCabHidden(false)
       renderer.setScissorTest(false)
       renderer.setViewport(0, 0, pw, ph)
-      return layout
+      let boxAt: SceneLayout['boxAt'] = null
+      if (state.load) {
+        const r = layout.passes[0]!.rect
+        const c = layout.passes[0]!.camera === 'cab' && mode === 'split' ? cabCam : cam
+        boxTop.set(state.loadX, state.bottomY + BOX_H + 0.4, 0).project(c)
+        boxAt = { x: r.x + ((boxTop.x + 1) / 2) * r.w, y: r.y + ((1 - boxTop.y) / 2) * r.h }
+      }
+      return { ...layout, boxAt }
     },
     qualityTier: () => quality.tier(),
     dispose() {
