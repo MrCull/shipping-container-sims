@@ -28,6 +28,9 @@ export const S = {
   medalName: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', master: 'Master' } satisfies Record<Medal, string>,
   resultTitle: 'Level complete',
   restart: 'Play again',
+  nextLevel: 'Next level',
+  schemeJoystick: 'Joystick',
+  schemeSliders: 'Sliders',
   home: 'Home',
 } as const
 

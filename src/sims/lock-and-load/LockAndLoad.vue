@@ -3,9 +3,10 @@
  * Lock & Load root: the Three.js side view, a minimal HUD and the controls. The store advances the engine; this
  * component only forwards input and draws.
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import './styles/palette.css'
-import HoistJoystick from './components/ui/HoistJoystick.vue'
+import CraneJoystick from './components/ui/CraneJoystick.vue'
+import CraneSliders from './components/ui/CraneSliders.vue'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { S } from './modules/strings'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
@@ -29,30 +30,33 @@ function loop(now: number): void {
   scene?.frame(store.engineState(), job ? { row: job.target } : null, dt / 1000)
 }
 
-const KEYS: Record<string, 'up' | 'down'> = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' }
-function onKey(e: KeyboardEvent, down: boolean): void {
-  const dir = KEYS[e.key]
-  if (dir) {
-    e.preventDefault()
-    store.setKey(dir, down)
-  } else if (down && (e.key === ' ' || e.key === 'Enter' || e.key === 'l' || e.key === 'L')) {
-    e.preventDefault()
-    store.pressLock()
-  }
+const keyDown = (e: KeyboardEvent) => {
+  if (store.keyDown(e.code, e.timeStamp, e.repeat)) e.preventDefault()
 }
-const keyDown = (e: KeyboardEvent) => onKey(e, true)
-const keyUp = (e: KeyboardEvent) => onKey(e, false)
-const release = () => store.releaseAll()
+const keyUp = (e: KeyboardEvent) => store.keyUp(e.code)
+const release = () => store.onBlur()
 const onVisibility = () => {
-  if (document.hidden) store.releaseAll()
+  if (document.hidden) store.onBlur()
 }
 
 function restart(): void {
   store.loadLevel(store.level.n)
 }
+function nextLevel(): void {
+  store.loadLevel(store.level.n + 1)
+}
+
+function buildScene(): void {
+  scene?.dispose()
+  if (canvas.value) scene = createCraneScene(canvas.value, store.level.jobs[0]?.kind ?? 'std', store.level.bay)
+}
+watch(
+  () => store.level,
+  () => buildScene(),
+)
 
 onMounted(async () => {
-  if (canvas.value) scene = createCraneScene(canvas.value, store.level.jobs[0]?.kind ?? 'std', store.level.bay)
+  buildScene()
   window.addEventListener('keydown', keyDown)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', release)
@@ -124,7 +128,48 @@ onBeforeUnmount(() => {
       >
         {{ store.message }}
       </div>
-      <HoistJoystick @axis="store.setJoystick" />
+      <div
+        v-if="store.view.swingHint"
+        class="swing-hint pill"
+        data-testid="ll-swing-hint"
+      >
+        {{ store.view.swingHint }}
+      </div>
+      <div
+        v-if="store.view.autoLabel"
+        class="auto pill-dark"
+      >
+        {{ store.view.autoLabel }}
+      </div>
+      <CraneJoystick
+        v-if="store.scheme === 'joystick'"
+        @axes="store.setTouch"
+        @flick="store.autoMove"
+      />
+      <CraneSliders
+        v-else
+        @axes="store.setTouch"
+        @flick="store.autoMove"
+      />
+      <div class="top-right">
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="ll-scheme"
+          @click="store.setScheme(store.scheme === 'joystick' ? 'sliders' : 'joystick')"
+        >
+          {{ store.scheme === 'joystick' ? S.schemeSliders : S.schemeJoystick }}
+        </button>
+        <button
+          type="button"
+          class="icon-btn"
+          data-testid="ll-pause"
+          :aria-label="S.pause"
+          @click="store.setPaused(true)"
+        >
+          ❚❚
+        </button>
+      </div>
       <button
         v-if="store.view.lockButton"
         class="lock-btn"
@@ -134,6 +179,33 @@ onBeforeUnmount(() => {
       >
         {{ store.view.lockButton.label }}
       </button>
+    </div>
+    <div
+      v-if="store.view.paused"
+      class="result"
+      data-testid="ll-paused"
+    >
+      <div class="card">
+        <h2>{{ S.paused }}</h2>
+        <div class="buttons">
+          <button
+            type="button"
+            class="again"
+            data-testid="ll-resume"
+            @click="store.setPaused(false)"
+          >
+            {{ S.resume }}
+          </button>
+          <button
+            type="button"
+            class="again secondary"
+            data-testid="ll-restart-level"
+            @click="restart"
+          >
+            {{ S.restartLevel }}
+          </button>
+        </div>
+      </div>
     </div>
     <div
       v-if="store.view.result"
@@ -159,6 +231,15 @@ onBeforeUnmount(() => {
           @click="restart"
         >
           {{ S.restart }}
+        </button>
+        <button
+          v-if="store.view.hasNext"
+          type="button"
+          class="again"
+          data-testid="ll-next"
+          @click="nextLevel"
+        >
+          {{ S.nextLevel }}
         </button>
       </div>
     </div>
@@ -263,6 +344,46 @@ onBeforeUnmount(() => {
   bottom: 96px;
   left: 50%;
   transform: translateX(-50%);
+}
+.swing-hint {
+  position: absolute;
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.auto {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+}
+.top-right {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  display: flex;
+  gap: 8px;
+  pointer-events: auto;
+}
+.icon-btn {
+  border: 0;
+  background: var(--ll-pill);
+  color: var(--ll-ink);
+  border-radius: 999px;
+  min-width: 40px;
+  height: 40px;
+  padding: 0 12px;
+  font-weight: 700;
+  box-shadow: 0 2px 8px var(--ll-shadow);
+  cursor: pointer;
+}
+.buttons {
+  display: flex;
+  gap: 10px;
+}
+.again.secondary {
+  background: var(--ll-pill-dark);
 }
 .lock-btn {
   position: absolute;

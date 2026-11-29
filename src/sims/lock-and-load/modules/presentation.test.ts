@@ -59,9 +59,41 @@ describe('presentation', () => {
   })
 })
 
+describe('presentation, level 2 handling', () => {
+  const L2 = LEVELS[1]!
+
+  it('shows the level 2 hint, the auto move label, pause, and offers no next level after the last', () => {
+    const shift = createShift(L2)
+    let v = present(shift.state, L2)
+    expect(v.hint).toMatch(/Flick up/)
+    expect(v.objective).toBe('Lower onto Row 04 · Tier 82')
+    expect(present(shift.state, L1).hasNext).toBe(true)
+    shift.dispatch({ type: 'auto', target: 'travel' })
+    expect(present(shift.state, L2).autoLabel).toBe('Travel height')
+    shift.dispatch({ type: 'pause', paused: true })
+    v = present(shift.state, L2)
+    expect(v.paused).toBe(true)
+    expect(v.hasNext).toBe(LEVELS.length > 2)
+  })
+
+  it('shows the swing hint once, for a few seconds, when a long rope swings far', () => {
+    const shift = createShift(L2)
+    const swing = (secs: number, trolley: number) => {
+      shift.dispatch({ type: 'input', trolley, hoist: 0 })
+      for (let i = 0; i < Math.round(secs / STEP_S); i++) shift.tick(STEP_S)
+    }
+    expect(present(shift.state, L2).swingHint).toBeNull()
+    swing(1.5, 1)
+    swing(0.6, -1)
+    expect(present(shift.state, L2).swingHint).toBe('Lift higher: a short rope swings less')
+    swing(4, 0)
+    expect(present(shift.state, L2).swingHint).toBeNull()
+  })
+})
+
 describe('layer purity', () => {
   it('engine and presentation import no DOM, timers, Three.js or Date.now', () => {
-    for (const f of ['engine.ts', 'presentation.ts', 'geometry.ts', 'levels.ts', 'strings.ts']) {
+    for (const f of ['engine.ts', 'presentation.ts', 'controls.ts', 'geometry.ts', 'levels.ts', 'strings.ts']) {
       const src = readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')
         .replace(/\/\*[\s\S]*?\*\//g, '')
         .replace(/\/\/.*$/gm, '')

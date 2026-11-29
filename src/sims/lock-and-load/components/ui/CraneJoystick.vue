@@ -1,34 +1,46 @@
 <script setup lang="ts">
 /**
- * Floating joystick, vertical axis only in LL1: press anywhere in the pad, drag down to lower and up to hoist.
- * Emits the axis (-1 down to 1 up) and 0 on release.
+ * Control scheme A: a floating joystick. Press anywhere in the pad and the stick appears under the finger; push
+ * sideways to travel the trolley and up or down to hoist, both at once. A quick flick up or down starts the travel
+ * or approach height move. Mapping, dead zone and flick rules are in modules/controls.ts; this only feeds pointers.
  */
 import { ref } from 'vue'
+import { createFlick, joystickAxes } from '../../modules/controls'
+import type { AutoTarget } from '../../types/engine'
 
-const emit = defineEmits<{ axis: [y: number] }>()
+const emit = defineEmits<{ axes: [trolley: number, hoist: number]; flick: [target: AutoTarget] }>()
 const RADIUS = 48
-const knobY = ref(0)
+const knob = ref({ x: 0, y: 0 })
+const base = ref<{ x: number; y: number } | null>(null)
+const flick = createFlick()
 let pointer: number | null = null
-let originY = 0
+let origin = { x: 0, y: 0 }
 
 function down(e: PointerEvent): void {
   if (pointer !== null) return
   pointer = e.pointerId
-  originY = e.clientY
+  origin = { x: e.clientX, y: e.clientY }
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
+  base.value = { x: e.clientX - r.left, y: e.clientY - r.top }
   ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+  flick.start(e.timeStamp)
   move(e)
 }
 function move(e: PointerEvent): void {
   if (e.pointerId !== pointer) return
-  const dy = Math.max(-RADIUS, Math.min(RADIUS, e.clientY - originY))
-  knobY.value = dy
-  emit('axis', Math.abs(dy) < 6 ? 0 : -dy / RADIUS)
+  const a = joystickAxes(e.clientX - origin.x, e.clientY - origin.y, RADIUS)
+  knob.value = { x: a.knobX, y: a.knobY }
+  flick.sample(a.nx, a.ny)
+  emit('axes', a.trolley, a.hoist)
 }
-function up(e: PointerEvent): void {
+function end(e: PointerEvent, cancelled: boolean): void {
   if (e.pointerId !== pointer) return
   pointer = null
-  knobY.value = 0
-  emit('axis', 0)
+  knob.value = { x: 0, y: 0 }
+  base.value = null
+  emit('axes', 0, 0)
+  const target = flick.end(e.timeStamp, cancelled)
+  if (target) emit('flick', target)
 }
 </script>
 
@@ -38,13 +50,18 @@ function up(e: PointerEvent): void {
     data-testid="ll-joystick"
     @pointerdown="down"
     @pointermove="move"
-    @pointerup="up"
-    @pointercancel="up"
+    @pointerup="end($event, false)"
+    @pointercancel="end($event, true)"
+    @lostpointercapture="end($event, true)"
   >
-    <div class="joy">
+    <div
+      class="joy"
+      :class="{ floating: base }"
+      :style="base ? { left: `${base.x}px`, top: `${base.y}px` } : undefined"
+    >
       <div
         class="knob"
-        :style="{ transform: `translate(-50%, calc(-50% + ${knobY}px))` }"
+        :style="{ transform: `translate(calc(-50% + ${knob.x}px), calc(-50% + ${knob.y}px))` }"
       />
       <span class="arrow up">▲</span>
       <span class="arrow down">▼</span>
@@ -76,6 +93,10 @@ function up(e: PointerEvent): void {
   border: 3px solid var(--ll-pill);
   background: rgba(255, 255, 255, 0.22);
   box-shadow: 0 2px 10px var(--ll-shadow);
+}
+.joy.floating {
+  position: absolute;
+  transform: translate(-50%, -50%);
 }
 .knob {
   position: absolute;
