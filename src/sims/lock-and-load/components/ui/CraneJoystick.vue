@@ -8,6 +8,8 @@ import { ref } from 'vue'
 import { createFlick, joystickAxes } from '../../modules/controls'
 import type { AutoTarget } from '../../types/engine'
 
+/** The side of the screen the pad sits on (left for a right-handed layout). */
+defineProps<{ side?: 'left' | 'right' }>()
 const emit = defineEmits<{ axes: [trolley: number, hoist: number]; flick: [target: AutoTarget] }>()
 const RADIUS = 48
 const knob = ref({ x: 0, y: 0 })
@@ -47,6 +49,7 @@ function end(e: PointerEvent, cancelled: boolean): void {
 <template>
   <div
     class="joy-pad"
+    :class="{ right: side === 'right' }"
     data-testid="ll-joystick"
     @pointerdown="down"
     @pointermove="move"
@@ -82,8 +85,14 @@ function end(e: PointerEvent, cancelled: boolean): void {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  padding: 0 0 12px 24px;
+  padding: 0 0 12px max(24px, env(safe-area-inset-left));
   pointer-events: auto;
+}
+.joy-pad.right {
+  left: auto;
+  right: 0;
+  align-items: flex-end;
+  padding: 0 max(24px, env(safe-area-inset-right)) 12px 0;
 }
 .joy {
   position: relative;

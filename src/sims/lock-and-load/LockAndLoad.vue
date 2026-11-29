@@ -5,7 +5,7 @@
  * rectangle (the cab view in split, the full screen in single views); it holds the alignment bar and height gauge.
  * Destination guidance (bay plan, nudges, edge pointer) comes from `store.guide` (modules/guidance.ts).
  */
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/palette.css'
 import LevelSelect from './components/LevelSelect.vue'
 import CraneJoystick from './components/ui/CraneJoystick.vue'
@@ -13,17 +13,19 @@ import BayPlan from './components/ui/BayPlan.vue'
 import CraneSliders from './components/ui/CraneSliders.vue'
 import ResultsPanel from './components/ui/ResultsPanel.vue'
 import RewardFloats from './components/ui/RewardFloats.vue'
+import SettingsCard from './components/ui/SettingsCard.vue'
 import ThumbHint from './components/ui/ThumbHint.vue'
 import { useLockAndLoadAudio } from './composables/useLockAndLoadAudio'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { guideTarget } from './modules/engine'
+import { controlPlacement } from './modules/settings'
 import { ALIGNER_PERFECT_BAND, ALIGNER_SEAT_BAND } from './modules/guidance'
 import { S } from './modules/strings'
 import type { Rect, ViewLayout } from './modules/viewLayout'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
 
 const store = useLockAndLoadStore()
-useLockAndLoadAudio(store, { cleanStreak: () => store.view.cleanStreak })
+useLockAndLoadAudio(store, { cleanStreak: () => store.view.cleanStreak, haptics: () => store.settings.haptics })
 store.enter()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const devApiEnabled = import.meta.env.DEV || import.meta.env.MODE === 'smoke'
@@ -47,6 +49,10 @@ const root = ref<HTMLElement | null>(null)
 const coinsEl = ref<HTMLElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const saveMessage = ref('')
+/** The settings card is open (from the pause card). */
+const settingsOpen = ref(false)
+/** Where the controls sit for the handedness setting. */
+const place = computed(() => controlPlacement(store.settings.handed))
 function coinTarget(): { x: number; y: number } | null {
   const r = coinsEl.value?.getBoundingClientRect()
   const o = root.value?.getBoundingClientRect()
@@ -107,6 +113,7 @@ const onVisibility = () => {
 
 function restart(): void {
   saveMessage.value = ''
+  settingsOpen.value = false
   store.restartLevel()
 }
 function nextLevel(): void {
@@ -170,6 +177,7 @@ onBeforeUnmount(() => {
       <span
         v-if="layout.mode === 'split'"
         class="chip cab-chip"
+        data-testid="ll-cab-chip"
       >{{ S.cabChip }}</span>
       <div
         v-if="store.guide.gauge && (layout.mode === 'split' || layout.mode === 'cab')"
@@ -226,7 +234,10 @@ onBeforeUnmount(() => {
       :style="layout.landscape ? { left: `${layout.cabPanel.x - 12}px`, bottom: '12px', transform: 'translateX(-100%)' } : { right: '16px', top: `${layout.cabPanel.y - 30}px` }"
     >{{ S.sideChip }}</span>
     <div class="hud">
-      <BayPlan :plan="store.guide.bayPlan" />
+      <BayPlan
+        :plan="store.guide.bayPlan"
+        :side="place.plan"
+      />
       <div
         v-for="(n, i) in store.guide.nudge ? nudgeAt : []"
         :key="i"
@@ -312,7 +323,7 @@ onBeforeUnmount(() => {
         {{ store.view.hotTimer.label }}
       </div>
       <div
-        v-if="store.view.dropLabel"
+        v-if="store.view.dropLabel && !(store.guide.gauge && layout && (layout.mode === 'split' || layout.mode === 'cab'))"
         class="drop pill-dark"
       >
         {{ store.view.dropLabel }}
@@ -343,11 +354,14 @@ onBeforeUnmount(() => {
       />
       <CraneJoystick
         v-if="store.scheme === 'joystick'"
+        :side="place.stick"
         @axes="store.setTouch"
         @flick="store.autoMove"
       />
       <CraneSliders
         v-else
+        :trolley-side="place.trolley"
+        :hoist-side="place.hoist"
         @axes="store.setTouch"
         @flick="store.autoMove"
       />
@@ -393,7 +407,19 @@ onBeforeUnmount(() => {
       class="result"
       data-testid="ll-paused"
     >
-      <div class="card">
+      <SettingsCard
+        v-if="settingsOpen"
+        :settings="store.settings"
+        :message="saveMessage"
+        @change="store.setSettings"
+        @export="exportSave"
+        @import="fileInput?.click()"
+        @done="settingsOpen = false"
+      />
+      <div
+        v-else
+        class="card"
+      >
         <h2>{{ S.paused }}</h2>
         <div class="buttons">
           <button
@@ -421,46 +447,24 @@ onBeforeUnmount(() => {
             {{ S.levels }}
           </button>
         </div>
-        <button
-          type="button"
-          class="again secondary guidance-btn"
-          data-testid="ll-guidance"
-          @click="store.cycleGuidance()"
-        >
-          {{ S.guidanceButton(S.guidanceName[store.guidance]) }}
-        </button>
-        <div class="save-row">
+        <div class="extra-row">
           <button
             type="button"
-            class="link-btn"
-            data-testid="ll-export"
-            @click="exportSave"
+            class="again secondary"
+            data-testid="ll-settings-open"
+            @click="settingsOpen = true"
           >
-            {{ S.exportSave }}
+            {{ S.settings }}
           </button>
-          <button
-            type="button"
-            class="link-btn"
-            data-testid="ll-import"
-            @click="fileInput?.click()"
-          >
-            {{ S.importSave }}
-          </button>
-          <input
-            ref="fileInput"
-            type="file"
-            accept="application/json,.json"
-            hidden
-            @change="importSave"
-          >
-        </div>
-        <div
-          v-if="saveMessage"
-          class="save-msg"
-        >
-          {{ saveMessage }}
         </div>
       </div>
+      <input
+        ref="fileInput"
+        type="file"
+        accept="application/json,.json"
+        hidden
+        @change="importSave"
+      >
     </div>
     <div
       v-if="store.results"
@@ -486,6 +490,8 @@ onBeforeUnmount(() => {
 <style scoped>
 .ll-root {
   position: relative;
+  touch-action: none;
+  overscroll-behavior: none;
   flex: 1;
   min-height: 320px;
   overflow: hidden;
@@ -688,10 +694,6 @@ onBeforeUnmount(() => {
   width: 18px;
   text-align: center;
 }
-.guidance-btn {
-  margin-top: 10px;
-  pointer-events: auto;
-}
 .chip {
   position: absolute;
   background: var(--ll-pill-dark);
@@ -706,6 +708,11 @@ onBeforeUnmount(() => {
   top: 10px;
   left: 50%;
   transform: translateX(-50%);
+  white-space: nowrap;
+}
+/* Landscape split: the cab view is the right-hand pane under the top-right buttons, so the chip sits below them. */
+.cab-panel.split.l .cab-chip {
+  top: 60px;
 }
 .view-btn {
   border: 0;
@@ -735,8 +742,8 @@ onBeforeUnmount(() => {
 }
 .top-left {
   position: absolute;
-  top: 12px;
-  left: 16px;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
   display: flex;
   align-items: center;
   gap: 8px;
@@ -806,24 +813,13 @@ onBeforeUnmount(() => {
   background: var(--ll-coin);
   border: 2px solid var(--ll-coin-edge);
 }
-.save-row {
+/* Settings, and room for more secondary actions (the expert demo, LL8). */
+.extra-row {
   display: flex;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
   justify-content: center;
-  margin-top: 12px;
-}
-.link-btn {
-  border: 0;
-  background: none;
-  color: var(--ll-muted);
-  text-decoration: underline;
-  cursor: pointer;
-  font-size: 14px;
-}
-.save-msg {
-  margin-top: 6px;
-  font-size: 13px;
-  color: var(--ll-muted);
+  margin-top: 10px;
 }
 .objective {
   font-size: 15px;
@@ -889,8 +885,8 @@ onBeforeUnmount(() => {
 }
 .top-right {
   position: absolute;
-  top: 12px;
-  right: 16px;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
   display: flex;
   gap: 8px;
   pointer-events: auto;
@@ -916,7 +912,7 @@ onBeforeUnmount(() => {
 }
 .lock-btn {
   position: absolute;
-  bottom: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
   left: 50%;
   transform: translateX(-50%);
   pointer-events: auto;

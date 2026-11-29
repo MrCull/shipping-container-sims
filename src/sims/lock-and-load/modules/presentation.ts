@@ -229,6 +229,8 @@ export interface ResultsView {
   stats: { label: string; value: string }[]
   breakdown: { label: string; amount: string }[]
   total: string
+  /** The personal best for this level was set with steady hands on (shown as an Assisted tag). */
+  assisted: boolean
 }
 
 const signed = (n: number) => `${n >= 0 ? '+' : '\u2212'}${Math.abs(n)}`
@@ -278,5 +280,6 @@ export function presentResults(
     ],
     breakdown: rows.filter(([, n]) => n !== 0).map(([label, n]) => ({ label, amount: signed(n) })),
     total: signed(score.coins + medalCoins),
+    assisted: settlement?.save.levels[String(result.level)]?.assisted ?? false,
   }
 }

@@ -105,6 +105,21 @@ export const S = {
   cellName: (row: string, tier: string) => `Row ${row} · Tier ${tier}`,
   guidanceButton: (name: string) => `Guidance · ${name}`,
   guidanceName: { full: 'Full', light: 'Light', off: 'Off' },
+  settings: 'Settings',
+  settingsDone: 'Done',
+  setControls: 'Controls',
+  setHand: 'Layout',
+  handName: { right: 'Right-handed', left: 'Left-handed' },
+  setHaptics: 'Vibration',
+  setSteady: 'Steady hands',
+  steadyNote: 'Calmer crane input; bests are tagged Assisted',
+  setGuidance: 'Guidance',
+  setCamera: 'Camera',
+  setSound: 'Sound',
+  setSave: 'Save',
+  on: 'On',
+  off: 'Off',
+  assisted: 'Assisted',
 } as const
 
 /** `m:ss.s`, as the prototype's timer. */

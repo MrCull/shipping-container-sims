@@ -159,7 +159,8 @@ describe('lock-and-load store', () => {
     store.loadLevel(1)
     finishLevel1(store)
     expect(store.results?.heading).toMatch(/^Expert demo/)
-    expect(store.save).toEqual({ version: 1, coins: 0, levels: {} })
+    expect(store.save.coins).toBe(0)
+    expect(store.save.levels).toEqual({})
     store.demo = false
     store.loadLevel(1)
     store.setTouch(0, -0.1)
@@ -188,5 +189,15 @@ describe('lock-and-load store', () => {
     expect(store.thumbHint).toBeNull()
     store.loadLevel(1)
     expect(store.thumbHint?.control).toBe('hoist')
+  })
+
+  it('settings are saved, open the default camera and steady hands damps touch input', () => {
+    const store = useLockAndLoadStore()
+    store.loadLevel(1)
+    store.setSettings({ steadyHands: true, camera: 'cab', scheme: 'sliders', guidance: 'off' })
+    expect(store.save.settings).toMatchObject({ steadyHands: true, camera: 'cab', scheme: 'sliders', guidance: 'off' })
+    expect([store.viewMode, store.scheme, store.guidance]).toEqual(['cab', 'sliders', 'off'])
+    store.setTouch(1, 0)
+    expect(store.engineState().input.trolley).toBeCloseTo(0.6)
   })
 })

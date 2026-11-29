@@ -7,7 +7,7 @@ import { emptySave, settleLevel, type LevelBest } from './saves'
 import { createScore } from './scoring'
 
 const L1 = LEVELS[0]!
-const best: LevelBest = { time: 4.0, medal: 'silver', splits: [4.0], profileVersion: 1, upgrades: [] }
+const best: LevelBest = { time: 4.0, medal: 'silver', splits: [4.0], profileVersion: 1, upgrades: [], assisted: false }
 const run = { splits: [] as number[], profileVersion: 1, upgrades: [] as string[] }
 
 describe('scoring HUD (LL7)', () => {

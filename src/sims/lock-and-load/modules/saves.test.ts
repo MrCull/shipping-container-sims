@@ -34,13 +34,13 @@ describe('saves', () => {
     writeSave(store, s)
     expect(JSON.parse(store.data.get(SAVE_KEY)!).version).toBe(SAVE_VERSION)
     expect(loadSave(store)).toEqual(s)
-    expect(s.levels['1']).toEqual({ time: 4.2, medal: 'gold', splits: [2.1, 4.2], profileVersion: 1, upgrades: [] })
+    expect(s.levels['1']).toEqual({ time: 4.2, medal: 'gold', splits: [2.1, 4.2], profileVersion: 1, upgrades: [], assisted: false })
   })
 
   it('migrates an older version (keeps coins, drops bests) and resets junk or a newer version', () => {
     const store = memory()
     store.setItem(SAVE_KEY, JSON.stringify({ version: 0, coins: 90, levels: { 1: { time: 1 } } }))
-    expect(loadSave(store)).toEqual({ version: SAVE_VERSION, coins: 90, levels: {} })
+    expect(loadSave(store)).toEqual({ ...emptySave(), coins: 90 })
     store.setItem(SAVE_KEY, '{not json')
     expect(loadSave(store)).toEqual(emptySave())
     store.setItem(SAVE_KEY, JSON.stringify({ version: 99, coins: 5 }))

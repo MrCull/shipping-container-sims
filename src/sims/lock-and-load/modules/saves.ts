@@ -5,24 +5,29 @@
  */
 import type { LevelResult, Medal } from '../types/engine'
 import { bestMedal, medalPayout, MEDAL_ORDER } from './scoring'
+import { cleanSettings, DEFAULT_SETTINGS, type Settings } from './settings'
 
 export const SAVE_VERSION = 1
 export const SAVE_KEY = 'lock-and-load-save'
 
 /** A level's personal best: the best time and the best medal (each may come from a different run), the splits of
- * the best-time run, and the handling profile version and upgrades it was set with. */
+ * the best-time run, the handling profile version and upgrades it was set with, and whether steady hands was on. */
 export interface LevelBest {
   time: number
   medal: Medal
   splits: number[]
   profileVersion: number
   upgrades: string[]
+  /** Set with the steady hands assist (LL11): shown tagged as assisted. */
+  assisted: boolean
 }
 
 export interface SaveData {
   version: number
   coins: number
   levels: Record<string, LevelBest>
+  /** The player's settings (LL11); a save without them takes the defaults. */
+  settings: Settings
 }
 
 /** The part of browser storage the save uses (the store passes `localStorage`). */
@@ -32,7 +37,7 @@ export interface SaveStorage {
 }
 
 export function emptySave(): SaveData {
-  return { version: SAVE_VERSION, coins: 0, levels: {} }
+  return { version: SAVE_VERSION, coins: 0, levels: {}, settings: { ...DEFAULT_SETTINGS } }
 }
 
 const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
@@ -47,6 +52,7 @@ function cleanBest(v: unknown): LevelBest | null {
     splits: Array.isArray(b.splits) ? b.splits.filter(isNum) : [],
     profileVersion: isNum(b.profileVersion) ? b.profileVersion : 1,
     upgrades: Array.isArray(b.upgrades) ? b.upgrades.filter((u): u is string => typeof u === 'string') : [],
+    assisted: b.assisted === true,
   }
 }
 
@@ -59,6 +65,7 @@ export function migrateSave(raw: unknown): SaveData {
   if (!raw || typeof raw !== 'object') return emptySave()
   const r = raw as Record<string, unknown>
   const coins = isNum(r.coins) ? Math.max(0, Math.floor(r.coins)) : 0
+  const settings = cleanSettings(r.settings)
   if (r.version === SAVE_VERSION) {
     const levels: Record<string, LevelBest> = {}
     if (r.levels && typeof r.levels === 'object') {
@@ -67,9 +74,9 @@ export function migrateSave(raw: unknown): SaveData {
         if (b) levels[k] = b
       }
     }
-    return { version: SAVE_VERSION, coins, levels }
+    return { version: SAVE_VERSION, coins, levels, settings }
   }
-  if (isNum(r.version) && r.version < SAVE_VERSION) return { ...emptySave(), coins }
+  if (isNum(r.version) && r.version < SAVE_VERSION) return { ...emptySave(), coins, settings }
   return emptySave()
 }
 
@@ -129,7 +136,7 @@ export interface Settlement {
 export function settleLevel(
   save: SaveData,
   result: LevelResult,
-  run: { splits: number[]; profileVersion: number; upgrades: string[] },
+  run: { splits: number[]; profileVersion: number; upgrades: string[]; assisted?: boolean },
 ): Settlement {
   const key = String(result.level)
   const previous = save.levels[key] ?? null
@@ -137,7 +144,14 @@ export function settleLevel(
   const newBest = !previous || result.time < previous.time
   const medal = bestMedal(previous?.medal ?? null, result.medal)!
   const best: LevelBest = newBest
-    ? { time: result.time, medal, splits: run.splits.slice(), profileVersion: run.profileVersion, upgrades: run.upgrades.slice() }
+    ? {
+        time: result.time,
+        medal,
+        splits: run.splits.slice(),
+        profileVersion: run.profileVersion,
+        upgrades: run.upgrades.slice(),
+        assisted: run.assisted === true,
+      }
     : { ...previous!, medal }
   return {
     save: { ...save, coins: save.coins + medalCoins, levels: { ...save.levels, [key]: best } },

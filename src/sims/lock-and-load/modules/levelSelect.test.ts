@@ -6,7 +6,7 @@ import { emptySave, type SaveData } from './saves'
 
 function saveWith(medals: Record<number, Medal>, coins = 0): SaveData {
   const levels: SaveData['levels'] = {}
-  for (const [n, medal] of Object.entries(medals)) levels[n] = { time: 10, medal, splits: [], profileVersion: 1, upgrades: [] }
+  for (const [n, medal] of Object.entries(medals)) levels[n] = { time: 10, medal, splits: [], profileVersion: 1, upgrades: [], assisted: false }
   return { ...emptySave(), coins, levels }
 }
 

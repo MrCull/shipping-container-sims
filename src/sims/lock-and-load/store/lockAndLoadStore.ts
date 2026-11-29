@@ -25,7 +25,8 @@ import {
   type SaveStorage,
   type Settlement,
 } from '../modules/saves'
-import { DEFAULT_VIEW_MODE, nextViewMode, type ViewMode } from '../modules/viewLayout'
+import { steadyAxes, updateSettings, type Settings } from '../modules/settings'
+import { nextViewMode, type ViewMode } from '../modules/viewLayout'
 import type { AutoTarget, LevelData, LevelResult, Shift, ShiftEvent, ShiftState } from '../types/engine'
 
 /** A frame longer than this (ms) is clamped, so a background tab never runs a burst of steps. */
@@ -47,16 +48,18 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   const version = ref(0)
   const lastResult = ref<LevelResult | null>(null)
   const message = ref('')
-  /** Touch control scheme: A, the floating joystick, or B, the trolley and hoist sliders. */
-  const scheme = ref<ControlScheme>('joystick')
   let acc = 0
   const keyboard = createKeyboard()
   const touch = { trolley: 0, hoist: 0 }
-  /** The camera setting (split by default); input mapping never depends on it. */
-  const viewMode = ref<ViewMode>(DEFAULT_VIEW_MODE)
-  /** The save (coins, bests per level), loaded once from browser storage and written after each change. */
+  /** The save (coins, bests per level, settings), loaded once from browser storage and written after each change. */
   const storage = browserStorage()
   const save = shallowRef<SaveData>(loadSave(storage))
+  /** The settings card's choices (modules/settings.ts), kept in the save. */
+  const settings = computed(() => save.value.settings)
+  /** Touch control scheme: A, the floating joystick, or B, the trolley and hoist sliders (a saved setting). */
+  const scheme = computed<ControlScheme>(() => save.value.settings.scheme)
+  /** The camera, opened on the saved default camera; input mapping never depends on it. */
+  const viewMode = ref<ViewMode>(save.value.settings.camera)
   /** A demo run (the expert autopilot, LL8) saves nothing and pays nothing. */
   const demo = ref(false)
   /** What finishing the current level did to the save (null before the finish and for a demo). */
@@ -104,6 +107,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
         splits: st.score.splits,
         profileVersion: shift.record.profileVersion,
         upgrades: shift.record.upgrades,
+        assisted: save.value.settings.steadyHands,
       })
       setSave(settlement.value.save)
     }
@@ -124,7 +128,9 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   function importSaveText(text: string): boolean {
     const next = importSave(text)
     if (!next) return false
+    releaseAll()
     setSave(next)
+    viewMode.value = next.settings.camera
     return true
   }
 
@@ -134,10 +140,16 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   function cycleViewMode(): void {
     viewMode.value = nextViewMode(viewMode.value)
   }
-  /** The Guidance setting (Full, Light, Off); the ghost box and bay plan always show. */
-  const guidance = ref<GuidanceSetting>('full')
+  /** Changes some settings and saves them; a new default camera switches the camera now. */
+  function setSettings(change: Partial<Settings>): void {
+    if (change.scheme || change.steadyHands !== undefined) releaseAll()
+    setSave(updateSettings(save.value, change))
+    if (change.camera) viewMode.value = change.camera
+  }
+  /** The Guidance setting (Full, Light, Off, saved); the ghost box and bay plan always show. */
+  const guidance = computed<GuidanceSetting>(() => save.value.settings.guidance)
   function cycleGuidance(): void {
-    guidance.value = GUIDANCE_SETTINGS[(GUIDANCE_SETTINGS.indexOf(guidance.value) + 1) % GUIDANCE_SETTINGS.length]!
+    setSettings({ guidance: GUIDANCE_SETTINGS[(GUIDANCE_SETTINGS.indexOf(guidance.value) + 1) % GUIDANCE_SETTINGS.length]! })
   }
 
   /** Listeners to every engine event of every shift (audio and haptics, LL10). */
@@ -186,7 +198,8 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     if (shift.state.done || shift.state.paused) return
     const k = keyboard.axes()
     const c = (v: number) => Math.max(-1, Math.min(1, v))
-    shift.dispatch({ type: 'input', trolley: c(k.trolley + touch.trolley), hoist: c(k.hoist + touch.hoist) })
+    const axes = steadyAxes({ trolley: c(k.trolley + touch.trolley), hoist: c(k.hoist + touch.hoist) }, save.value.settings.steadyHands)
+    shift.dispatch({ type: 'input', ...axes })
   }
 
   /** A key press (`KeyboardEvent.code`) at time `t` (ms). Returns true when the key was a game key. */
@@ -242,8 +255,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   }
 
   function setScheme(s: ControlScheme): void {
-    releaseAll()
-    scheme.value = s
+    setSettings({ scheme: s })
   }
 
   function pressLock(): void {
@@ -321,6 +333,8 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     view,
     results,
     save,
+    settings,
+    setSettings,
     screen,
     enter,
     showLevelSelect,

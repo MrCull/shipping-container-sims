@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * Control scheme B: a trolley slider for the left thumb and a hoist slider for the right. Each springs back to the
+ * Control scheme B: a trolley slider for one thumb and a hoist slider for the other (sides from
+ * `controlPlacement`; trolley left by default). Each springs back to the
  * centre on release; a quick flick of the hoist slider starts the travel or approach height move. Mapping, dead
  * zones and flick rules are in modules/controls.ts; this only feeds pointers.
  */
@@ -8,6 +9,10 @@ import { ref } from 'vue'
 import { createFlick, sliderAxis } from '../../modules/controls'
 import type { AutoTarget } from '../../types/engine'
 
+withDefaults(defineProps<{ trolleySide?: 'left' | 'right'; hoistSide?: 'left' | 'right' }>(), {
+  trolleySide: 'left',
+  hoistSide: 'right',
+})
 const emit = defineEmits<{ axes: [trolley: number, hoist: number]; flick: [target: AutoTarget] }>()
 const value = ref({ trolley: 0, hoist: 0 })
 const out = { trolley: 0, hoist: 0 }
@@ -49,6 +54,7 @@ function end(e: PointerEvent, axis: 'trolley' | 'hoist', cancelled: boolean): vo
 <template>
   <div
     class="slider trolley"
+    :class="trolleySide"
     data-testid="ll-slider-trolley"
     @pointerdown="down($event, 'trolley')"
     @pointermove="move($event, 'trolley')"
@@ -63,6 +69,7 @@ function end(e: PointerEvent, axis: 'trolley' | 'hoist', cancelled: boolean): vo
   </div>
   <div
     class="slider hoist"
+    :class="hoistSide"
     data-testid="ll-slider-hoist"
     @pointerdown="down($event, 'hoist')"
     @pointermove="move($event, 'hoist')"
@@ -88,16 +95,20 @@ function end(e: PointerEvent, axis: 'trolley' | 'hoist', cancelled: boolean): vo
   box-shadow: 0 2px 10px var(--ll-shadow);
 }
 .slider.trolley {
-  left: 24px;
   bottom: 24px;
   width: min(36%, 260px);
   height: 56px;
 }
 .slider.hoist {
-  right: 24px;
   bottom: 24px;
   width: 56px;
   height: min(55%, 200px);
+}
+.slider.left {
+  left: max(24px, env(safe-area-inset-left));
+}
+.slider.right {
+  right: max(24px, env(safe-area-inset-right));
 }
 .thumb {
   position: absolute;

@@ -67,6 +67,11 @@ const stars = computed(() =>
         class="delta"
         :class="{ slow: results.delta.slow }"
       >{{ results.delta.text }}</span>
+      <span
+        v-if="results.assisted"
+        class="delta assisted"
+        data-testid="ll-assisted"
+      >{{ S.assisted }}</span>
     </div>
     <div class="lright">
       <h3>{{ results.heading }}</h3>
@@ -217,6 +222,10 @@ const stars = computed(() =>
   font-weight: 600;
   font-size: 13px;
   white-space: nowrap;
+}
+.delta.assisted {
+  background: var(--ll-panel-soft);
+  color: var(--ll-muted);
 }
 .delta.slow {
   background: var(--ll-slow-bg);
