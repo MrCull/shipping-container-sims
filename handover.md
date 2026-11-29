@@ -19,7 +19,7 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 | #411 | LL9 ship level select, onboarding | #409 | merged in branch (a511ff2) | |
 | #412 | LL10 audio, music, haptics | #403 | merged in branch (8993f6c) | |
 | #413 | LL11 phone polish, settings, cover, guide | #407, #408, #411 | merged in branch (d773f0e) | |
-| #414 | LL12 (optional) 20 ft and 40 ft mix | #406, #410 | open | |
+| #414 | LL12 (optional) 20 ft and 40 ft mix | #406, #410 | ready to merge (ll/414-twenty-forty) | |
 | #415 | LL13 browser smoke suite and regressions | #403 to #413 | open | |
 
 ## Next steps
