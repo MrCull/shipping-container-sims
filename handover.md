@@ -31,3 +31,4 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 - 3D look on a real phone: review LL1 and LL5 screenshots (spec #402 risk; fallback is a 2D canvas renderer).
 
 - LL2 follow-ups for LL11: top-right buttons partly cover the cab-view label in split view; left- or right-handed layout not built.
+- LL10 follow-ups: LL7 passes `cleanStreak` into `useLockAndLoadAudio` (fixed 0 until then); LL11 passes the `haptics` setting (default on); music is a synthesised three-layer loop, a CC0 track in stems is still to source; entering the sim unmutes for the visit (`holdSoundMuted(false)`, as Yardshift) pending owner view.
