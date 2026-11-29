@@ -8,7 +8,7 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 
 | Ticket | Title | Blocked by | Status | Claimed by |
 | --- | --- | --- | --- | --- |
-| #403 | LL1 tracer bullet, level 1 | none | in progress | orchestrator session |
+| #403 | LL1 tracer bullet, level 1 | none | merged in branch (9b06532) | |
 | #404 | LL2 crane handling, contacts, level 2 | #403 | open | |
 | #405 | LL3 pick-up cycle, trucks, stow data, level 3 | #404 | open | |
 | #406 | LL4 discharge, level 4 | #405 | open | |
