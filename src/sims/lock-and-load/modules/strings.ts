@@ -72,6 +72,9 @@ export const S = {
   paused: 'Paused',
   resume: 'Resume',
   restartLevel: 'Restart level',
+  /** LL8: the expert autopilot plays the current level; any touch or key takes over. */
+  watchExpert: 'Watch an expert',
+  demoChip: 'Expert demo · touch or press a key to take over',
   pause: 'Pause',
   medalName: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', master: 'Master' } satisfies Record<Medal, string>,
   restart: 'Restart',

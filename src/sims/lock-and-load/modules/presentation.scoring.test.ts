@@ -13,7 +13,7 @@ const run = { splits: [] as number[], profileVersion: 1, upgrades: [] as string[
 describe('scoring HUD (LL7)', () => {
   it('medal target before the first box: Gold first, then the medal above the best', () => {
     expect(medalTargetText(L1, null)).toBe('Target · Gold 0:04.5')
-    expect(medalTargetText(L1, 'bronze')).toBe('Target · Silver 0:06.6')
+    expect(medalTargetText(L1, 'bronze')).toBe('Target · Silver 0:06.5')
     expect(medalTargetText(L1, 'silver')).toBe('Target · Gold 0:04.5')
     expect(medalTargetText(L1, 'master')).toBe('Target · Master 0:03.5')
     expect(present(createShift(L1).state, L1, { best, coins: 0 }).medalTarget).toBe('Target · Gold 0:04.5')

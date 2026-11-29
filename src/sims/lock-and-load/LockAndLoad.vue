@@ -100,6 +100,8 @@ const keyDown = (e: KeyboardEvent) => {
   else if (store.keyDown(e.code, e.timeStamp, e.repeat)) e.preventDefault()
 }
 const keyUp = (e: KeyboardEvent) => store.keyUp(e.code)
+/** Any touch during the expert demo hands control to the player (keys do so in the store). */
+const takeOver = () => store.takeOver()
 const release = () => store.onBlur()
 const onVisibility = () => {
   if (document.hidden) store.onBlur()
@@ -128,6 +130,7 @@ watch(
 onMounted(async () => {
   buildScene()
   window.addEventListener('keydown', keyDown)
+  window.addEventListener('pointerdown', takeOver, true)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', release)
   document.addEventListener('visibilitychange', onVisibility)
@@ -142,6 +145,7 @@ onBeforeUnmount(() => {
   unmounted = true
   cancelAnimationFrame(raf)
   window.removeEventListener('keydown', keyDown)
+  window.removeEventListener('pointerdown', takeOver, true)
   window.removeEventListener('keyup', keyUp)
   window.removeEventListener('blur', release)
   document.removeEventListener('visibilitychange', onVisibility)
@@ -171,6 +175,11 @@ onBeforeUnmount(() => {
         v-if="layout.mode === 'split'"
         class="chip cab-chip"
       >{{ S.cabChip }}</span>
+      <span
+        v-if="store.demoRunning && !store.results"
+        class="chip demo-chip"
+        data-testid="ll-demo-chip"
+      >{{ S.demoChip }}</span>
       <div
         v-if="store.guide.gauge && (layout.mode === 'split' || layout.mode === 'cab')"
         class="gauge"
@@ -415,6 +424,14 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="again secondary"
+            data-testid="ll-watch-expert"
+            @click="store.watchExpert()"
+          >
+            {{ S.watchExpert }}
+          </button>
+          <button
+            type="button"
+            class="again secondary"
             data-testid="ll-levels"
             @click="store.showLevelSelect()"
           >
@@ -473,6 +490,7 @@ onBeforeUnmount(() => {
         @restart="restart"
         @next="nextLevel"
         @levels="store.showLevelSelect()"
+        @expert="store.watchExpert()"
       />
     </div>
     <LevelSelect
@@ -701,6 +719,12 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 600;
   pointer-events: none;
+}
+.demo-chip {
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
 }
 .cab-chip {
   top: 10px;

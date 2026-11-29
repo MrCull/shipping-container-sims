@@ -29,6 +29,15 @@ export function dischargeJob(loaded: number, i: number, kind: Job['kind']): Job 
   return { from: 'deck', kind, target: row, tier }
 }
 
+/** Medal times from the reference time B (s): Master 0.85 B, Gold 1.1 B, Silver 1.6 B, each rounded to the
+ * nearest `MEDAL_STEP` seconds. A unit test re-runs the autopilot and fails when B drifts from `reference`. */
+export const MEDAL_FACTORS = { master: 0.85, gold: 1.1, silver: 1.6 } as const
+export const MEDAL_STEP = 0.5
+export function medalsFrom(b: number): LevelData['medals'] {
+  const r = (f: number) => Math.round((f * b) / MEDAL_STEP) * MEDAL_STEP
+  return { master: r(MEDAL_FACTORS.master), gold: r(MEDAL_FACTORS.gold), silver: r(MEDAL_FACTORS.silver) }
+}
+
 export const LEVELS: readonly LevelData[] = [
   {
     n: 1,
@@ -36,7 +45,8 @@ export const LEVELS: readonly LevelData[] = [
     hoistOnly: true,
     bay: bayFrom(2),
     jobs: [{ from: 'attached', kind: 'reefer', target: 4, start: { x: ROW_X[4]!, bottom: DECK_Y + 6.5 } }],
-    medals: { master: 3.5, gold: 4.5, silver: 6.6 },
+    reference: 4.1,
+    medals: medalsFrom(4.1),
   },
   {
     n: 2,
@@ -46,7 +56,8 @@ export const LEVELS: readonly LevelData[] = [
     jobs: [
       { from: 'attached', kind: 'std', target: STOW_ORDER[3]!, start: { x: TRUCK_X, bottom: CHASSIS_TOP + BOX_H + 3 } },
     ],
-    medals: { master: 19, gold: 25, silver: 36 },
+    reference: 21.2,
+    medals: medalsFrom(21.2),
   },
   {
     n: 3,
@@ -57,7 +68,8 @@ export const LEVELS: readonly LevelData[] = [
       { from: 'truck', kind: 'std', target: stowCell(4).row },
       { from: 'truck', kind: 'hot', target: stowCell(5).row, hot: 22 },
     ],
-    medals: { master: 46, gold: 60, silver: 86 },
+    reference: 65,
+    medals: medalsFrom(65),
   },
   {
     n: 4,
@@ -65,7 +77,8 @@ export const LEVELS: readonly LevelData[] = [
     hoistOnly: false,
     bay: bayFrom(8),
     jobs: [dischargeJob(8, 0, 'std'), dischargeJob(8, 1, 'hazard')],
-    medals: { master: 46, gold: 60, silver: 86 },
+    reference: 57.6,
+    medals: medalsFrom(57.6),
   },
 ]
 

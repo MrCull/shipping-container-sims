@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { emptySave } from '../modules/saves'
 import { MEDAL_COINS } from '../modules/scoring'
 import { VIEW_MODES } from '../modules/viewLayout'
 import type { ShiftEvent } from '../types/engine'
@@ -155,18 +156,38 @@ describe('lock-and-load store', () => {
 
   it('a demo run saves nothing; an unfinished run banks its coins when the level is left', () => {
     const store = useLockAndLoadStore()
-    store.demo = true
     store.loadLevel(1)
-    finishLevel1(store)
+    store.watchExpert()
+    expect(store.demoRunning).toBe(true)
+    for (let i = 0; i < 200 && !store.results; i++) store.frame(50)
     expect(store.results?.heading).toMatch(/^Expert demo/)
-    expect(store.save).toEqual({ version: 1, coins: 0, levels: {} })
-    store.demo = false
+    expect(store.results?.medal).toMatch(/gold|master/)
+    expect(store.save).toEqual(emptySave())
     store.loadLevel(1)
+    expect(store.demo).toBe(false)
     store.setTouch(0, -0.1)
     store.frame(50)
     store.engineState().score.coins = 7
     store.loadLevel(2)
     expect(store.save.coins).toBe(7)
+  })
+
+  it('watch an expert: the autopilot drives; any key or touch hands control to the player, still a demo', () => {
+    const store = useLockAndLoadStore()
+    store.loadLevel(2)
+    store.watchExpert()
+    for (let i = 0; i < 20; i++) store.frame(50)
+    expect(store.engineState().levelTime).toBeGreaterThan(0)
+    store.keyDown('ArrowLeft', 0)
+    expect(store.demoRunning).toBe(false)
+    expect(store.engineState().input.trolley).toBe(-1)
+    store.keyUp('ArrowLeft')
+    store.watchExpert()
+    store.setTouch(0, 0.5)
+    expect(store.demoRunning).toBe(false)
+    expect(store.demo).toBe(true)
+    store.restartLevel()
+    expect(store.demo).toBe(false)
   })
 
   it('the level select takes over the keys; loading a level plays it; the thumb hint clears once done (LL9)', () => {

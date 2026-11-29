@@ -6,7 +6,7 @@ import type { ResultsView } from '../../modules/presentation'
 import { S } from '../../modules/strings'
 
 const props = defineProps<{ results: ResultsView; hasNext: boolean }>()
-defineEmits<{ restart: []; next: []; levels: [] }>()
+defineEmits<{ restart: []; next: []; levels: []; expert: [] }>()
 
 const STAR = 'M0-18l5.3 10.8 11.9 1.7-8.6 8.4 2 11.9L0 9.2l-10.6 5.6 2-11.9-8.6-8.4 11.9-1.7z'
 const stars = computed(() =>
@@ -110,6 +110,14 @@ const stars = computed(() =>
         @click="$emit('levels')"
       >
         {{ S.levels }}
+      </button>
+      <button
+        type="button"
+        class="gbtn sec"
+        data-testid="ll-results-expert"
+        @click="$emit('expert')"
+      >
+        {{ S.watchExpert }}
       </button>
       <button
         v-if="hasNext"
