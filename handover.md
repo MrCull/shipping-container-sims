@@ -14,7 +14,7 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 | #406 | LL4 discharge, level 4 | #405 | merged in branch (0e1afea) | |
 | #407 | LL5 split view, cab camera, quality tiers | #403 | merged in branch (35e0962) | |
 | #408 | LL6 destination guidance | #405, #407 | in progress | orchestrator session |
-| #409 | LL7 scoring, coins, medals, results, saves | #405 | in progress | orchestrator session |
+| #409 | LL7 scoring, coins, medals, results, saves | #405 | merged in branch (978e01d) | |
 | #410 | LL8 expert autopilot, medal calibration | #406, #409 | open | |
 | #411 | LL9 ship level select, onboarding | #409 | open | |
 | #412 | LL10 audio, music, haptics | #403 | merged in branch (8993f6c) | |
