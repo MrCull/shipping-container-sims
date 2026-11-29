@@ -234,10 +234,7 @@ onBeforeUnmount(() => {
       :style="layout.landscape ? { left: `${layout.cabPanel.x - 12}px`, bottom: '12px', transform: 'translateX(-100%)' } : { right: '16px', top: `${layout.cabPanel.y - 30}px` }"
     >{{ S.sideChip }}</span>
     <div class="hud">
-      <BayPlan
-        :plan="store.guide.bayPlan"
-        :side="place.plan"
-      />
+      <BayPlan :plan="store.guide.bayPlan" />
       <div
         v-for="(n, i) in store.guide.nudge ? nudgeAt : []"
         :key="i"
@@ -261,7 +258,7 @@ onBeforeUnmount(() => {
       </div>
       <div class="top-left">
         <div class="pill">
-          <span class="badge">{{ store.view.levelBadge }}</span>{{ store.view.levelName }}
+          <span class="badge">{{ store.view.levelBadge }}</span><span class="lvl-name">{{ store.view.levelName }}</span>
         </div>
         <div
           ref="coinsEl"
@@ -372,15 +369,7 @@ onBeforeUnmount(() => {
           data-testid="ll-view"
           @click="store.cycleViewMode()"
         >
-          {{ S.viewButton(S.viewName[store.viewMode]) }}
-        </button>
-        <button
-          type="button"
-          class="icon-btn"
-          data-testid="ll-scheme"
-          @click="store.setScheme(store.scheme === 'joystick' ? 'sliders' : 'joystick')"
-        >
-          {{ store.scheme === 'joystick' ? S.schemeSliders : S.schemeJoystick }}
+          <span class="view-word">{{ S.viewWord }}</span>{{ S.viewName[store.viewMode] }}
         </button>
         <button
           type="button"
@@ -458,13 +447,6 @@ onBeforeUnmount(() => {
           </button>
         </div>
       </div>
-      <input
-        ref="fileInput"
-        type="file"
-        accept="application/json,.json"
-        hidden
-        @change="importSave"
-      >
     </div>
     <div
       v-if="store.results"
@@ -483,7 +465,28 @@ onBeforeUnmount(() => {
       v-if="store.screen === 'select'"
       :view="store.levelSelect"
       @play="store.loadLevel"
+      @settings="settingsOpen = true"
     />
+    <input
+      ref="fileInput"
+      type="file"
+      accept="application/json,.json"
+      hidden
+      @change="importSave"
+    >
+    <div
+      v-if="settingsOpen && store.screen === 'select'"
+      class="result"
+    >
+      <SettingsCard
+        :settings="store.settings"
+        :message="saveMessage"
+        @change="store.setSettings"
+        @export="exportSave"
+        @import="fileInput?.click()"
+        @done="settingsOpen = false"
+      />
+    </div>
   </div>
 </template>
 
@@ -560,6 +563,10 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   color: var(--ll-white);
+}
+/* Landscape split: above a bottom-row control (the trolley slider of a left-handed layout, the Lock button). */
+.cab-panel.split.l .aligner {
+  bottom: 96px;
 }
 .cab-panel.split.p .aligner {
   bottom: auto;
@@ -890,6 +897,24 @@ onBeforeUnmount(() => {
   display: flex;
   gap: 8px;
   pointer-events: auto;
+}
+/* Phone portrait: the level name and the word View drop out and the timer column moves under the top row, so the
+ * level pill, timer and buttons never overlap. */
+@media (max-width: 520px) {
+  .lvl-name,
+  .view-word {
+    display: none;
+  }
+  .top-left {
+    flex-direction: row;
+  }
+  .top-centre {
+    top: 58px;
+    width: calc(100% - 32px);
+  }
+  .objective {
+    text-align: center;
+  }
 }
 .icon-btn {
   border: 0;

@@ -40,13 +40,15 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   resume runs no burst), `onBlur` (window blur or hidden tab: release, and pause a running level), fixed steps from
   the frame clock (`MAX_FRAME_MS` clamps a long frame), `view` from `present`, and `viewMode` (`setViewMode`,
   `cycleViewMode`; the V key and the View button cycle it). Input mapping never reads `viewMode` (a store test
-  checks left, right, up and down in every mode).
-- **HUD** (`LockAndLoad.vue`, `components/ui/CraneJoystick.vue`, `components/ui/CraneSliders.vue`): the View,
-  scheme and pause buttons top right, the pause card (Resume, Restart level), the swing hint, the auto move label,
-  and Next level on the result card. The scene is rebuilt when the level changes.
+  checks left, right, up and down in every mode). `settings` and `setSettings(change)` (LL11, below): `scheme`
+  and `guidance` read the saved settings; `viewMode` opens on the saved default camera.
+- **HUD** (`LockAndLoad.vue`, `components/ui/CraneJoystick.vue`, `components/ui/CraneSliders.vue`): the View and
+  pause buttons top right, the pause card (Resume, Restart level, Levels, Settings), the swing hint, the auto move
+  label, and Next level on the result card. The scene is rebuilt when the level changes.
 - **Dev hook** (`dev/devApi.ts`, dev and smoke builds only): `__ll.crane()` (live crane state, including
   `trolleyInput`, `hoistInput`, `paused`, `auto`, `truck` phase and `hotLeft`), `__ll.lastResult()`,
-  `__ll.loadLevel(n)`, `__ll.touch(trolley, hoist)` (the touch axes), `__ll.score()` and `__ll.save()` (LL7).
+  `__ll.loadLevel(n)`, `__ll.touch(trolley, hoist)` (the touch axes), `__ll.score()`, `__ll.save()` (LL7) and
+  `__ll.settings(change?)` (LL11: applies a partial change as the settings card does, returns the settings).
 
 ## Scoring, results and saves (LL7, #409)
 
@@ -74,11 +76,12 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   streak, the coin rows that earned something (Moves, Clean streak, Perfect landings, Box bonuses, Claims, First
   <medal>) and the total; Restart and Next level.
 - **Saves** (`modules/saves.ts`, pure, storage injected, `saves.test.ts`): key `lock-and-load-save`, `SAVE_VERSION`
-  1, `{ version, coins, levels: { [n]: { time, medal, splits, profileVersion, upgrades } } }`. `migrateSave`: the
+  1, `{ version, coins, levels: { [n]: { time, medal, splits, profileVersion, upgrades, assisted } }, settings }`
+  (`settings` and `assisted` from LL11; a save without them reads the defaults and false). `migrateSave`: the
   current version is validated field by field; an older version keeps its coins and drops its bests; junk or a newer
   version resets. `settleLevel` keeps the best time (with its splits, profile version and upgrades) and the best
-  medal separately and pays `medalPayout`. `exportSave` / `importSave` (JSON text; the pause card's Export save and
-  Import save make it a file). The store banks the run's coins at the finish, or when an unfinished started run is
+  medal separately and pays `medalPayout`. `exportSave` / `importSave` (JSON text; the settings card's Export save
+  and Import save make it a file; an import also carries the settings). The store banks the run's coins at the finish, or when an unfinished started run is
   left (restart, next level); `demo` (LL8 sets it) saves and pays nothing.
 - **Analytics** (`trackEvent` from `src/utils/analytics.ts`, in the store): `lock_and_load_level_start` (level,
   demo) on every level load, `lock_and_load_level_complete` (level, medal, time, contacts, perfects, demo),
@@ -99,7 +102,7 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   before (`isUnlocked`); a finished bay shows `finalBay(level)` (its start profile plus the loaded boxes, minus the
   discharged ones) as coloured boxes and the best medal as 1 to 4 stars; the others show empty hatches. `next` (the
   first unlocked unfinished level, else the last playable) is highlighted (`highlight`, a glowing outline and a
-  green Play chip). Coins from the save. Settings is a disabled slot until LL11 lands. Reached from the pause card's
+  green Play chip). Coins from the save. The Settings button opens the settings card (LL11). Reached from the pause card's
   Levels button and the results card's Levels button (`store.showLevelSelect()`, which banks an unfinished run's
   coins and pauses it). Screenshot: `docs/prototypes/411/level-select.png`.
 - **Onboarding** (`modules/onboarding.ts`, presentation, pure; `components/ui/ThumbHint.vue`): `LEVEL_CONTROLS`
@@ -162,8 +165,8 @@ store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting
   trolley is off by more than 0.25 m, or resting off the slot. Edge pointer label `Slot` (carrying) or `Box`.
 - **Amount:** chapter = `ceil(level / 6)`. Full in chapter 1: everything; Full later: aligner, settle marker, edge
   pointer (no nudges, no travel line); Light: settle marker and edge pointer; Off: none of these. The ghost, pick
-  frame, posts, arrow, footprint, bay plan and gauge always show. The setting (`store.guidance`, `cycleGuidance`) is
-  the `Guidance · Full` button on the pause card; it is not saved yet (LL11's settings own persistence).
+  frame, posts, arrow, footprint, bay plan and gauge always show. The setting (`store.guidance`) is the settings
+  card's Guidance row, saved with the other settings (`cycleGuidance` steps it, for tests).
 
 ## Audio, music and haptics (LL10, #412)
 
@@ -175,7 +178,8 @@ store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting
   clean), `levelComplete` the ship's horn and a fanfare of 3 to 6 notes by medal, `truckArrived` a brake hiss,
   `truckLeft` a rumble. Samples get random pitch (+-6%) and level (+-10%) from the injected `rand`. No cue sums over
   1.5. `hapticFor(event, enabled)`: taps on lock, unlock, contact, hard impact (longest) and Perfect; null when the
-  setting is off (`HAPTICS_DEFAULT` true until LL11's setting lands).
+  setting is off (`LockAndLoad.vue` passes `haptics: () => store.settings.haptics`; `HAPTICS_DEFAULT` true is the
+  fallback without it).
 - **Motor:** `motorTargets(state)`: sawtooth motor pitch, filter and level and the triangle hoist whine follow
   trolley and hoist speed (over `ARCADE_V1`'s top speeds); a load lowers the pitch 6 Hz and raises the level 25%;
   both fall silent while `state.paused` (LL2's pause holds the speeds).
@@ -183,7 +187,7 @@ store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting
   bass, kick and hats; arpeggio; lead. `musicLayerTargets(streak)` is `[1, streak >= 2, streak >= 4]`, faded with a
   `MUSIC_FADE_S` time constant both ways. The streak is LL7's clean streak: `LockAndLoad.vue` passes
   `cleanStreak: () => store.view.cleanStreak` to `useLockAndLoadAudio` (without it the player reads
-  `FIXED_CLEAN_STREAK`, 0, so only the base plays); LL11 passes `haptics`.
+  `FIXED_CLEAN_STREAK`, 0, so only the base plays).
 - **Player** (`composables/useLockAndLoadAudio.ts`, mounted by `LockAndLoad.vue` with the store): an sfx bus and a
   music bus, each a `GainNode` kept at `followMasterGain(..., 1, 'sfx')` and `followMasterGain(..., MUSIC_GAIN,
   'music')` through a `{ volume }` adapter, so the sliders and mute act live. The context starts on the first
@@ -193,6 +197,35 @@ store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting
   `new Audio(` and `.volume =` (none allowed) and both `followMasterGain` channels.
 - **Files:** `assets/audio/README.md` lists each sample with its source and licence (three WAVs from this repo's
   own synthesiser via Terminal Twin; nothing from `available-media/`, which records no licence).
+
+## Settings and phone layout (LL11, #413)
+
+- **Settings** (`modules/settings.ts`, presentation, pure, `settings.test.ts`): `Settings` is `scheme` (joystick A,
+  sliders B), `handed` (`right` default, `left`), `haptics`, `steadyHands`, `guidance` and `camera` (the default
+  view mode). They live in the save (`SaveData.settings`), so storage, export and import carry them; `cleanSettings`
+  keeps each valid field and defaults the rest; `updateSettings(save, change)` changes some. The store's
+  `setSettings` saves at once; a new camera switches the view now.
+- **Settings card** (`components/ui/SettingsCard.vue`, `data-testid="ll-settings"`): one segmented row per
+  setting, the shared `AudioControls` (inline) and Export save / Import save. Opened from the pause card's Settings
+  button and the level select's Settings button. The pause card's secondary row (`.extra-row`) has room for more
+  buttons (LL8's expert demo).
+- **Handedness:** `controlPlacement(handed)` gives the side of the joystick pad and of each slider; left-handed
+  mirrors them all (`CraneJoystick` `side`, `CraneSliders` `trolley-side` / `hoist-side`). The bay plan stays top
+  left in both: on the right it would cover the cab view's height gauge.
+- **Steady hands** (accessibility assist): `steadyAxes` scales every crane axis by `STEADY_HANDS_GAIN` (0.6) in the
+  store's `sendInput`, so it is in the recorded input stream. A best set with it on is saved `assisted: true` (a
+  faster unassisted run clears it); `presentResults(...).assisted` shows an `Assisted` chip on the results card.
+- **Phone layout** (`LockAndLoad.vue` styles): top-left, top-right, the Lock button and the controls keep clear of
+  `env(safe-area-inset-*)` (non-zero only once the page's viewport meta has `viewport-fit=cover`, which is
+  app-wide and not set yet); `.ll-root` has `touch-action: none` and `overscroll-behavior: none`, so the game area
+  never scrolls or zooms (the settings card scrolls with `pan-y`). Width 520 px or less: the level name and the
+  word View drop out, coins sit beside the level badge, the timer column moves under the top row and the bay plan
+  to 200 px. Height 460 px or less: the bay plan scales to 0.78 at 84 px and the hoist slider to 45 % height, so
+  they clear the controls. Landscape split: the cab chip sits 60 px down, under the top-right buttons. The drop
+  label (`↓ m`) shows only in side and close views; split and cab have the height gauge.
+- **Cover:** `assets/cover.png` (the `cardImage`) is an in-engine 1280 x 720 capture of the split view on level 1,
+  scaled to 640 x 360 (`pnpm run screenshot --path /sim/lock-and-load --eval "__ll.loadLevel(1)"`). Phone captures:
+  `docs/prototypes/413/`.
 
 ## Handling profile
 

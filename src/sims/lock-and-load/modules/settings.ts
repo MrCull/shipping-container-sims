@@ -55,22 +55,21 @@ export function updateSettings<T extends { settings: Settings }>(save: T, change
   return { ...save, settings: { ...save.settings, ...change } }
 }
 
-/** Where each control sits: the joystick pad, the trolley and hoist sliders, and the bay plan (on the stick's side,
- * above the drag area). */
+/** Where each control sits: the joystick pad and the trolley and hoist sliders. The bay plan stays top left in both
+ * layouts (on the right it would cover the cab view's height gauge). */
 export interface ControlPlacement {
   stick: Side
   trolley: Side
   hoist: Side
-  plan: Side
 }
 
 const flip = (s: Side): Side => (s === 'left' ? 'right' : 'left')
 
 /** The control layout for a handedness; left-handed mirrors every control. */
 export function controlPlacement(handed: Handed): ControlPlacement {
-  const right: ControlPlacement = { stick: 'left', trolley: 'left', hoist: 'right', plan: 'left' }
+  const right: ControlPlacement = { stick: 'left', trolley: 'left', hoist: 'right' }
   if (handed === 'right') return right
-  return { stick: flip(right.stick), trolley: flip(right.trolley), hoist: flip(right.hoist), plan: flip(right.plan) }
+  return { stick: flip(right.stick), trolley: flip(right.trolley), hoist: flip(right.hoist) }
 }
 
 /** The crane axes after the steady hands damping. */

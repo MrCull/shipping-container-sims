@@ -8,10 +8,12 @@
  *   __ll.loadLevel(1)
  *   __ll.touch(0, -0.2)  // the touch scheme's axes (trolley, hoist), as the joystick sets them
  *   __ll.score()       // coins this run, clean streak, Perfect chain, best streak, splits (LL7)
- *   __ll.save()        // the saved wallet and per-level bests (LL7)
+ *   __ll.save()        // the saved wallet, per-level bests and settings (LL7, LL11)
+ *   __ll.settings({ handed: 'left' })  // change settings as the settings card does; returns them (LL11)
  */
 import type { useLockAndLoadStore } from '../store/lockAndLoadStore'
 import type { SaveData } from '../modules/saves'
+import type { Settings } from '../modules/settings'
 import type { LevelResult, Rest, ScoreState, TruckState } from '../types/engine'
 
 export interface CraneSnapshot {
@@ -42,6 +44,7 @@ export interface LockAndLoadDevApi {
   touch(trolley: number, hoist: number): void
   score(): Pick<ScoreState, 'coins' | 'cleanStreak' | 'perfectChain' | 'bestStreak' | 'splits' | 'earned'>
   save(): SaveData
+  settings(change?: Partial<Settings>): Settings
 }
 
 declare global {
@@ -83,6 +86,10 @@ export function installDevApi(store: ReturnType<typeof useLockAndLoadStore>): ()
       return { coins, cleanStreak, perfectChain, bestStreak, splits: sc.splits.slice(), earned: { ...sc.earned } }
     },
     save: () => JSON.parse(store.exportSave()) as SaveData,
+    settings(change) {
+      if (change) store.setSettings(change)
+      return { ...store.settings }
+    },
   }
   window.__ll = api
   return () => {

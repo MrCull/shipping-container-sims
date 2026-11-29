@@ -4,7 +4,7 @@
 import { computed } from 'vue'
 import type { BayPlanView } from '../../modules/guidance'
 
-const props = defineProps<{ plan: BayPlanView; side?: 'left' | 'right' }>()
+const props = defineProps<{ plan: BayPlanView }>()
 const CW = 15
 const CH = 9
 const X0 = 6
@@ -26,7 +26,6 @@ const marker = computed(() => {
 <template>
   <div
     class="bayplan"
-    :class="{ right: side === 'right' }"
     data-testid="ll-bayplan"
   >
     <div class="bh">
@@ -102,10 +101,11 @@ const marker = computed(() => {
   pointer-events: none;
   transform-origin: top left;
 }
-.bayplan.right {
-  left: auto;
-  right: 16px;
-  transform-origin: top right;
+/* Phone portrait: below the timer column. */
+@media (max-width: 520px) {
+  .bayplan {
+    top: 200px;
+  }
 }
 /* Short landscape phones: smaller and higher, so it clears the joystick pad. */
 @media (max-height: 460px) {

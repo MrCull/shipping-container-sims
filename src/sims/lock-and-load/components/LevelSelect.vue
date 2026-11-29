@@ -8,7 +8,7 @@ import type { LevelSelectView } from '../modules/levelSelect'
 import { S } from '../modules/strings'
 
 defineProps<{ view: LevelSelectView }>()
-const emit = defineEmits<{ play: [n: number] }>()
+const emit = defineEmits<{ play: [n: number]; settings: [] }>()
 
 const BOX_CLASSES = ['a', 'b', 'c', 'd']
 function boxClass(row: number, height: number): string {
@@ -109,9 +109,8 @@ function boxClass(row: number, height: number): string {
       <button
         type="button"
         class="gbtn"
-        disabled
-        :title="S.selectSettingsSoon"
         data-testid="ll-select-settings"
+        @click="emit('settings')"
       >
         {{ S.selectSettings }}
       </button>

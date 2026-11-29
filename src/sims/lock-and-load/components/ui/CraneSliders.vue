@@ -110,6 +110,12 @@ function end(e: PointerEvent, axis: 'trolley' | 'hoist', cancelled: boolean): vo
 .slider.right {
   right: max(24px, env(safe-area-inset-right));
 }
+/* Short landscape phones: the hoist slider clears the bay plan above it. */
+@media (max-height: 460px) {
+  .slider.hoist {
+    height: 45%;
+  }
+}
 .thumb {
   position: absolute;
   width: 48px;

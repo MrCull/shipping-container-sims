@@ -46,7 +46,7 @@ describe('settings', () => {
   it('mirrors control placement for a left-handed player', () => {
     const right = controlPlacement('right')
     const left = controlPlacement('left')
-    expect(right).toEqual({ stick: 'left', trolley: 'left', hoist: 'right', plan: 'left' })
+    expect(right).toEqual({ stick: 'left', trolley: 'left', hoist: 'right' })
     for (const k of Object.keys(right) as (keyof typeof right)[]) expect(left[k]).not.toBe(right[k])
   })
 
