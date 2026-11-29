@@ -142,6 +142,7 @@ export function createKeyboard() {
     release(): void {
       held.clear()
       ignoreY = false
+      lastUp = -Infinity
     },
   }
 }
