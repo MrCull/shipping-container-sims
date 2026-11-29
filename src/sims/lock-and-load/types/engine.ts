@@ -41,10 +41,18 @@ export interface LevelData {
   medals: { master: number; gold: number; silver: number }
 }
 
-/** Axis input: `trolley` +1 is waterside, `hoist` +1 is up. Both in -1..1. */
-export type ShiftAction = { type: 'input'; trolley: number; hoist: number } | { type: 'lock' }
+/** Axis input: `trolley` +1 is waterside, `hoist` +1 is up. Both in -1..1. `auto` starts a travel-height
+ * (flick up) or approach-height (flick down) hoist move; `pause` holds the clock and the state. */
+export type ShiftAction =
+  | { type: 'input'; trolley: number; hoist: number }
+  | { type: 'lock' }
+  | { type: 'auto'; target: AutoTarget }
+  | { type: 'pause'; paused: boolean }
 
-export type RejectionCode = 'done' | 'not-seated' | 'not-target' | 'busy' | 'nothing-to-lock'
+/** Travel height (flick up) or approach height (flick down). */
+export type AutoTarget = 'travel' | 'approach'
+
+export type RejectionCode = 'done' | 'not-seated' | 'not-target' | 'busy' | 'nothing-to-lock' | 'paused' | 'no-target'
 export interface Rejection {
   code: RejectionCode
   message: string
@@ -77,6 +85,8 @@ export interface ShiftState {
   levelTime: number
   running: boolean
   done: boolean
+  /** Paused: `tick` advances nothing and input is released. */
+  paused: boolean
   /** Trolley position and speed. */
   trolleyX: number
   trolleyV: number
@@ -106,6 +116,10 @@ export interface ShiftState {
   result: LevelResult | null
   /** Current axis input. */
   input: { trolley: number; hoist: number }
+  /** An automatic hoist move in progress and the rope length it ends at; manual hoist input cancels it. */
+  auto: { target: AutoTarget; rope: number } | null
+  /** Sim time the load first swung far on a long rope (the one-time "lift higher" hint), or null. */
+  swingHintAt: number | null
 }
 
 /** The event vocabulary. LL1 emits lock, unlock, landed, contact, hardImpact, drag, perfect, moveComplete and
