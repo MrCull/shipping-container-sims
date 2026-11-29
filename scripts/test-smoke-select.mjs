@@ -135,3 +135,13 @@ test('every map line is scoped to a folder or is a shared src/ path outside src/
 test('every group named in the map is a known group', () => {
   for (const { groups } of map) for (const g of groups) assert.ok(g === 'all' || GROUPS.includes(g), g)
 })
+
+test('a Lock & Load file named like a Terminal Twin area selects only its own group (#403)', () => {
+  const files = [
+    'src/sims/lock-and-load/modules/spreader.ts',
+    'src/sims/lock-and-load/modules/truckLane.ts',
+    'src/sims/lock-and-load/components/VesselBay.vue',
+    'src/sims/lock-and-load/composables/useCamera.ts',
+  ]
+  for (const f of files) assert.deepEqual(names(pick([], [f])), ['home-wall', 'lock-and-load'], f)
+})
