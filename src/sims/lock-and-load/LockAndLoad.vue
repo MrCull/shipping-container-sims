@@ -172,12 +172,12 @@ onBeforeUnmount(() => {
       data-testid="ll-cab-panel"
     >
       <span
-        v-if="layout.mode === 'split'"
+        v-if="layout.mode === 'split' && !store.demoRunning"
         class="chip cab-chip"
       >{{ S.cabChip }}</span>
       <span
         v-if="store.demoRunning && !store.results"
-        class="chip demo-chip"
+        class="chip cab-chip demo-chip"
         data-testid="ll-demo-chip"
       >{{ S.demoChip }}</span>
       <div
@@ -721,9 +721,6 @@ onBeforeUnmount(() => {
   pointer-events: none;
 }
 .demo-chip {
-  bottom: 10px;
-  left: 50%;
-  transform: translateX(-50%);
   white-space: nowrap;
 }
 .cab-chip {

@@ -292,7 +292,7 @@ at a given point.
 
 Feature: "Watch an expert" on the pause card (`ll-watch-expert`) and the results panel (`ll-results-expert`) calls
 `store.watchExpert()`: the current level reloads as a demo (`loadLevel(n, true)`) and the store's `frame` applies the
-pilot's actions before each fixed step. `store.demoRunning` shows the `ll-demo-chip`. Any key (`keyDown`), touch
+pilot's actions before each fixed step. `store.demoRunning` shows the `ll-demo-chip` (in the cab chip's place; screenshot `docs/prototypes/410/demo-running.png`). Any key (`keyDown`), touch
 input, auto move, Lock or any pointer down on the page (`takeOver`) hands control to the player; the run stays a
 demo (`store.demo`), so it saves nothing and pays nothing (store test through `emptySave`). Any other level load
 clears demo.
