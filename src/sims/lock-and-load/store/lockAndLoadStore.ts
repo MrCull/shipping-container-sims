@@ -8,7 +8,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { createShift, STEP_S } from '../modules/engine'
 import { levelByNumber } from '../modules/levels'
 import { present } from '../modules/presentation'
-import type { LevelData, LevelResult, Shift } from '../types/engine'
+import type { LevelData, LevelResult, Shift, ShiftState } from '../types/engine'
 
 /** A frame longer than this (ms) is clamped, so a background tab never runs a burst of steps. */
 export const MAX_FRAME_MS = 100
@@ -82,6 +82,11 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     version.value++
   }
 
+  /** The live engine state (mutated in place each step; read it every frame, never keep it). */
+  function engineState(): ShiftState {
+    return shift.state
+  }
+
   const view = computed(() => {
     void version.value
     return present(shift.state, level.value)
@@ -93,9 +98,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     view,
     lastResult,
     message,
-    get state() {
-      return shift.state
-    },
+    engineState,
     loadLevel,
     setKey,
     setJoystick,

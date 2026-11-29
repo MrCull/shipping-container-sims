@@ -25,8 +25,8 @@ function loop(now: number): void {
   const dt = last === null ? 0 : now - last
   last = now
   if (!document.hidden) store.frame(dt)
-  const job = store.level.jobs[store.state.jobIndex]
-  scene?.frame(store.state, job ? { row: job.target } : null, dt / 1000)
+  const job = store.level.jobs[store.engineState().jobIndex]
+  scene?.frame(store.engineState(), job ? { row: job.target } : null, dt / 1000)
 }
 
 const KEYS: Record<string, 'up' | 'down'> = { ArrowUp: 'up', w: 'up', W: 'up', ArrowDown: 'down', s: 'down', S: 'down' }
@@ -168,8 +168,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .ll-root {
   position: relative;
-  width: 100%;
-  height: 100%;
+  flex: 1;
   min-height: 320px;
   overflow: hidden;
   background: var(--ll-sky);

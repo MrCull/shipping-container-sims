@@ -40,7 +40,7 @@ declare global {
 export function installDevApi(store: ReturnType<typeof useLockAndLoadStore>): () => void {
   const api: LockAndLoadDevApi = {
     crane() {
-      const s = store.state
+      const s = store.engineState()
       return {
         levelTime: s.levelTime,
         running: s.running,
