@@ -320,9 +320,11 @@ fourth in the stow order (Row 04 Tier 82). L3 Pick It Up: four cells loaded, two
 L4 Coming Ashore: `bayFrom(8)`, two boxes discharged in reverse stow order (Row 02 Tier 84, then a hazardous box
 from Row 01 Tier 84) onto trucks; `engine.discharge.test.ts` plays it. The renderer draws a non-standard deck box of
 a discharge job in its kind's look (`createCraneScene`'s `deckKinds`).
-L5 Twenty, Twenty, Forty (LL12, #414): `bayFrom(4)`, three truck boxes: a 20 ft box to Row 05 Tier 82 fore, a 20 ft
-reefer to its aft half, then a 40 ft box to Row 06 Tier 82. It replaced the coming-soon "Far Side" bay in
-`COMING_SOON` (level 6 stays coming soon).
+L5 Bay of Twenties (LL12, #414, redesigned after the owner's play): a bay of 20s. `bayFrom(4)` with
+`twentiesFrom(4)` (every loaded cell holds a fore and an aft 20 ft box), four 20 ft truck boxes: Row 05 Tier 82 fore,
+a reefer to its aft half, then Row 06 Tier 82 fore and aft. No 20 ft row sits beside a 40 ft row (the owner: rare on
+a real ship), so the level has no 40 ft move. It replaced the coming-soon "Far Side" bay in `COMING_SOON` (level 6
+stays coming soon).
 
 ### 20 ft boxes and the telescoping spreader (LL12, #414)
 
@@ -341,7 +343,16 @@ reefer to its aft half, then a 40 ft box to Row 06 Tier 82. It replaced the comi
   `dispatch` rejects `spreader`). Levels with only 40 ft boxes never telescope, so L1 to L4 B are unchanged.
 - **Guidance:** `guideTarget` returns `z` (the cell end along the quay, `END_Z` from the bay centre, aft +z) for a
   carried 20 ft box. `bayPlan` puts `end` on the target and `twenties` on each row; `BayPlan.vue` draws them as half
-  cells (fore left, aft right), and the head reads `Row 05 · Tier 82 · 20 ft aft`.
+  cells (fore left, aft right), and the head reads `Row 05 · Tier 82 · 20 ft aft`. A 20 ft move names the odd bay
+  of its half (40 ft bay 14 is 20 ft bays 13 fore and 15 aft, `S.bay20`): the bay plan title (`Bay 15`, `Bay 13 ·
+  pick-up on truck`) and the objective (`Lower onto Bay 15 · Row 05 · Tier 82`). `surfaceBelow(state, x, end)`
+  (settle marker, footprint) skips a tier holding only a 20 ft box at the other end; the footprint, pick frame
+  (a 20 ft truck box) and corner posts use the 20 ft length at the cell's end.
+- **Resting box against neighbours:** a box resting off-cell that slides (`EDGE_REST`) or is dragged by the trolley
+  (`DRAG_DIST`) stops against any stack or truck box beside it (`clearOfStacks`, the same `rects()` the collision
+  uses). Before, the rest code moved it without that check, so a box on the deck, the stick held a little down
+  while trolleying towards a neighbour, slid into the neighbour's box (owner's L5 report, any size;
+  `engine.twenty.test.ts`).
 - **Renderer:** `spreaderHalfLength` eases the end beams in and out while it telescopes (side beams stretch); 20 ft
   boxes are drawn half length (`BOX_L_20` 6.06 m) at their end; while a 20 ft box is carried the whole crane
   gantries to that end (`crane.group.position.z`) and back once it is released. Screenshot:
@@ -350,7 +361,7 @@ reefer to its aft half, then a 40 ft box to Row 06 Tier 82. It replaced the comi
 Medal times (LL8, #410): each level records `reference`, B, the expert autopilot's clean time on a stock crane, and
 `medals: medalsFrom(B)`: Master 0.85 B, Gold 1.1 B, Silver 1.6 B, each rounded to the nearest 0.5 s
 (`MEDAL_FACTORS`, `MEDAL_STEP`). B and medals (Master, Gold, Silver, s): L1 4.1 (3.5, 4.5, 6.5), L2 21.2 (18, 23.5,
-34), L3 65 (55, 71.5, 104), L4 57.6 (49, 63.5, 92), L5 104.9 (89, 115.5, 168). Prototype B: L1 4.1, L2 23, L3 53 (L3 is slower here: the
+34), L3 65 (55, 71.5, 104), L4 57.6 (49, 63.5, 92), L5 148.5 (126, 163.5, 237.5). Prototype B: L1 4.1, L2 23, L3 53 (L3 is slower here: the
 autopilot pauses its descent near the surface while the load is off the slot, and waits for the second truck).
 `autopilot.test.ts` re-runs the autopilot headless and fails when B drifts more than 0.05 s from `reference` or a
 medal time from its factor times B by more than half the rounding step: after a handling or level change, re-run it
