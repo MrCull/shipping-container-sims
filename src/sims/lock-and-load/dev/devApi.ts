@@ -3,12 +3,12 @@
  * this module dynamically only when `import.meta.env.DEV || import.meta.env.MODE === 'smoke'`, so production builds
  * contain none of it.
  *
- *   __ll.crane()       // live crane state: trolley, rope, swing, load position, rest, timer
+ *   __ll.crane()       // live crane state: trolley, rope, swing, load position, rest, timer, truck, hot box
  *   __ll.lastResult()  // the last level result (time, medal, contacts), or null
  *   __ll.loadLevel(1)
  */
 import type { useLockAndLoadStore } from '../store/lockAndLoadStore'
-import type { LevelResult, Rest } from '../types/engine'
+import type { LevelResult, Rest, TruckState } from '../types/engine'
 
 export interface CraneSnapshot {
   levelTime: number
@@ -26,6 +26,9 @@ export interface CraneSnapshot {
   trolleyInput: number
   paused: boolean
   auto: 'travel' | 'approach' | null
+  /** The truck lane phase, and the hot-box seconds left (null unless a hot box is carried). */
+  truck: TruckState['phase']
+  hotLeft: number | null
 }
 
 export interface LockAndLoadDevApi {
@@ -60,6 +63,8 @@ export function installDevApi(store: ReturnType<typeof useLockAndLoadStore>): ()
         trolleyInput: s.input.trolley,
         paused: s.paused,
         auto: s.auto?.target ?? null,
+        truck: s.truck.phase,
+        hotLeft: s.hotLeft,
       }
     },
     lastResult: () => (store.lastResult ? { ...store.lastResult } : null),

@@ -3,8 +3,9 @@
  * viewport the home tile opens /sim/lock-and-load and the level-1 reefer is lowered with the joystick and unlocked
  * with the Unlock button, both by real input. Crane state is read through the smoke-build `window.__ll` hook.
  * Test 2 (#404): on level 2, blur and the pause button release the controls held by touch and keyboard, the clock
- * holds while paused, and Resume continues with nothing held. Test 3 (touch drives the crane through a lock) comes
- * with the pick-up ticket.
+ * holds while paused, and Resume continues with nothing held. Test 3 (#405): on level 3, touch lowers the empty
+ * spreader onto the truck's box, the Lock button appears only when seated and locks it on, and lifting it clear
+ * sends the truck off.
  */
 import { expect, test } from '@playwright/test'
 import type {} from '../../dev/devApi' // window.__ll typing
@@ -80,4 +81,35 @@ test('blur and pause release the controls and hold the clock', { tag: '@lock-and
   await expect(page.getByTestId('ll-paused')).toBeVisible()
   expect(await page.evaluate(() => window.__ll!.crane())).toMatchObject({ paused: true, trolleyInput: 0, hoistInput: 0 })
   await page.keyboard.up('ArrowLeft')
+})
+
+test('touch drives the crane through a lock: pick a box off the truck', { tag: '@lock-and-load' }, async ({ page }) => {
+  await page.goto('/sim/lock-and-load')
+  await page.waitForFunction(() => window.__ll !== undefined)
+  await page.evaluate(() => window.__ll!.loadLevel(3))
+  await expect(page.getByTestId('ll-objective')).toHaveText('Lower the spreader onto the box')
+  await expect(page.getByTestId('ll-lock')).toHaveCount(0)
+
+  const pad = await page.getByTestId('ll-joystick').locator('.joy').boundingBox()
+  const cx = pad!.x + pad!.width / 2
+  const cy = pad!.y + pad!.height / 2
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx, cy + 24, { steps: 3 })
+  await page.waitForFunction(() => window.__ll!.crane().rest !== null, undefined, { polling: 'raf', timeout: 20_000 })
+  await page.mouse.up()
+  expect(await page.evaluate(() => window.__ll!.crane().rest)).toMatchObject({ kind: 'truck', seated: true })
+  await expect(page.getByTestId('ll-objective')).toHaveText('Seated: lock on')
+
+  await page.getByTestId('ll-lock').tap()
+  await page.waitForFunction(() => window.__ll!.crane().loaded, undefined, { polling: 'raf' })
+  await expect(page.getByTestId('ll-objective')).toHaveText('Lift clear')
+
+  // Lift with the joystick: once the box is clear of the chassis the truck drives off.
+  await page.mouse.move(cx, cy)
+  await page.mouse.down()
+  await page.mouse.move(cx, cy - 40, { steps: 3 })
+  await page.waitForFunction(() => window.__ll!.crane().truck === 'leave', undefined, { polling: 'raf', timeout: 10_000 })
+  await page.mouse.up()
+  await expect(page.getByTestId('ll-objective')).toHaveText('Lower onto Row 05 · Tier 82')
 })

@@ -44,7 +44,7 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   scheme and pause buttons top right, the pause card (Resume, Restart level), the swing hint, the auto move label,
   and Next level on the result card. The scene is rebuilt when the level changes.
 - **Dev hook** (`dev/devApi.ts`, dev and smoke builds only): `__ll.crane()` (live crane state, including
-  `trolleyInput`, `hoistInput`, `paused` and `auto`), `__ll.lastResult()`,
+  `trolleyInput`, `hoistInput`, `paused`, `auto`, `truck` phase and `hotLeft`), `__ll.lastResult()`,
   `__ll.loadLevel(n)`.
 
 ## Views and layout contract (LL5, #407)
@@ -168,6 +168,8 @@ test (`engine.trucks.test.ts`) plays it to a medal with the same controller, rel
   through the engine and presentation seams only. `pnpm test:sim lock-and-load`.
 - Smoke: exactly one spec, `tests/browser/lock-and-load.smoke.ts`, group `@lock-and-load`, at most 3 tests each
   under 30 s. Test 1: home tile, level 1 lowered with the joystick and unlocked by real input. Test 2: blur and
-  the pause button release the joystick and keyboard and hold the clock. Test 3 comes with a later ticket.
+  the pause button release the joystick and keyboard and hold the clock. Test 3 (#405): on level 3 touch lowers
+  the spreader onto the truck box, Lock shows only when seated, and lifting clear sends the truck off. The spec is
+  full: a new behaviour goes into an existing test or a unit test.
 - Smoke map: `^src/sims/lock-and-load/ => lock-and-load`; Terminal Twin's `spreader`, `truck`, `vessel` and `camera`
   patterns are scoped to its folder, so this sim's files never select them.
