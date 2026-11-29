@@ -68,33 +68,35 @@ function boxClass(row: number, height: number): string {
           @click="emit('play', bay.n)"
         >
           <span class="n">{{ bay.n }}</span>
-          <span class="name">{{ bay.name }}</span>
-          <span
-            v-if="bay.stars"
-            class="stars"
-            :class="bay.medal ?? ''"
-          >{{ '★'.repeat(bay.stars) }}<span class="dim">{{ '★'.repeat(4 - bay.stars) }}</span></span>
-          <span
-            v-else
-            class="state"
-          >
-            <svg
-              v-if="!bay.playable"
-              viewBox="0 0 16 16"
-              class="lock"
-              aria-hidden="true"
-            ><rect
-              x="3"
-              y="7"
-              width="10"
-              height="8"
-              rx="1.5"
-            /><path
-              d="M5 7V5a3 3 0 0 1 6 0v2"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.8"
-            /></svg>{{ bay.label }}
+          <span class="lines">
+            <span class="name">{{ bay.name }}</span>
+            <span
+              v-if="bay.stars"
+              class="stars"
+              :class="bay.medal ?? ''"
+            >{{ '★'.repeat(bay.stars) }}<span class="dim">{{ '★'.repeat(4 - bay.stars) }}</span></span>
+            <span
+              v-else
+              class="state"
+            >
+              <svg
+                v-if="!bay.playable"
+                viewBox="0 0 16 16"
+                class="lock"
+                aria-hidden="true"
+              ><rect
+                x="3"
+                y="7"
+                width="10"
+                height="8"
+                rx="1.5"
+              /><path
+                d="M5 7V5a3 3 0 0 1 6 0v2"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.8"
+              /></svg>{{ bay.label }}
+            </span>
           </span>
         </button>
       </div>
@@ -126,6 +128,7 @@ function boxClass(row: number, height: number): string {
   flex-direction: column;
   align-items: center;
   gap: 10px;
+  justify-content: center;
   padding: 14px 16px;
   overflow-y: auto;
   background: linear-gradient(180deg, var(--ll-sea), var(--ll-sea-deep));
@@ -171,7 +174,7 @@ function boxClass(row: number, height: number): string {
   box-shadow: inset 0 0 0 2px var(--ll-coin-edge);
 }
 .ship {
-  --hull-w: min(46vw, 190px);
+  --hull-w: min(40vw, 180px);
   width: 100%;
   max-width: 460px;
   display: flex;
@@ -183,8 +186,8 @@ function boxClass(row: number, height: number): string {
   background: var(--ll-hull);
 }
 .bow {
-  height: 54px;
-  clip-path: polygon(50% 0, 100% 75%, 100% 100%, 0 100%, 0 75%);
+  height: 64px;
+  clip-path: polygon(50% 0, 88% 45%, 100% 100%, 0 100%, 12% 45%);
 }
 .stern {
   height: 26px;
@@ -192,16 +195,22 @@ function boxClass(row: number, height: number): string {
 }
 .row {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 10px;
+}
+.row .chip {
+  align-self: center;
+  margin: 3px 0;
 }
 .bay {
   width: var(--hull-w);
   display: grid;
   grid-template-columns: repeat(6, 1fr);
+  align-content: center;
   gap: 3px;
   padding: 6px 10px;
-  border: 0;
+  border-top: 0;
+  border-bottom: 3px solid var(--ll-hatch);
   border-left: 8px solid var(--ll-hull);
   border-right: 8px solid var(--ll-hull);
   background: var(--ll-deck);
@@ -275,9 +284,14 @@ function boxClass(row: number, height: number): string {
   color: var(--ll-ink);
   font-size: 13px;
 }
-.chip .name {
+.lines {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.chip .name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -299,10 +313,10 @@ function boxClass(row: number, height: number): string {
   color: var(--ll-master);
 }
 .stars .dim {
-  color: var(--ll-hatch);
+  color: var(--ll-ink);
+  opacity: 0.18;
 }
 .state {
-  flex: none;
   display: flex;
   align-items: center;
   gap: 4px;
