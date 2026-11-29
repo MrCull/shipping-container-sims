@@ -47,7 +47,7 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   label, and Next level on the result card. The scene is rebuilt when the level changes.
 - **Dev hook** (`dev/devApi.ts`, dev and smoke builds only): `__ll.crane()` (live crane state, including
   `trolleyInput`, `hoistInput`, `paused`, `auto`, `truck` phase and `hotLeft`), `__ll.lastResult()`,
-  `__ll.loadLevel(n)`, `__ll.touch(trolley, hoist)` (the touch axes), `__ll.score()`, `__ll.save()` (LL7) and
+  `__ll.loadLevel(n)`, `__ll.watchExpert(n)` (the expert drives, LL12), `__ll.touch(trolley, hoist)` (the touch axes), `__ll.score()`, `__ll.save()` (LL7) and
   `__ll.settings(change?)` (LL11: applies a partial change as the settings card does, returns the settings).
 
 ## Scoring, results and saves (LL7, #409)
@@ -300,11 +300,37 @@ fourth in the stow order (Row 04 Tier 82). L3 Pick It Up: four cells loaded, two
 L4 Coming Ashore: `bayFrom(8)`, two boxes discharged in reverse stow order (Row 02 Tier 84, then a hazardous box
 from Row 01 Tier 84) onto trucks; `engine.discharge.test.ts` plays it. The renderer draws a non-standard deck box of
 a discharge job in its kind's look (`createCraneScene`'s `deckKinds`).
+L5 Twenty, Twenty, Forty (LL12, #414): `bayFrom(4)`, three truck boxes: a 20 ft box to Row 05 Tier 82 fore, a 20 ft
+reefer to its aft half, then a 40 ft box to Row 06 Tier 82. It replaced the coming-soon "Far Side" bay in
+`COMING_SOON` (level 6 stays coming soon).
+
+### 20 ft boxes and the telescoping spreader (LL12, #414)
+
+- **Data:** `Job.size` 20 (absent is 40) and `Job.end` `fore` or `aft` (loading jobs only; no 20 ft discharge yet).
+  `Box` (`load`, `truck.box`) carries `size: 20`. `state.twenties` lists the 20 ft boxes on deck (`{ row, tier,
+  end }`), each also counted in `state.bay` (a tier holding one 20 ft box counts as a tier); `LevelData.twenties`
+  seeds it.
+- **Rules** (engine, pure): `landingTier(state, row, size, end)` is the tier a box lands on (a 20 ft box beside a
+  single 20 ft box at the other end shares its tier; the collision rects skip that box for it).
+  `supportedAt(state, row, tier, size, end)`: a 20 ft box needs the deck or a 20 ft box at its end below (a 20 ft
+  position); a 40 ft box can't land on a single 20 ft box (a pair is fine). An unsupported rest is not seated, and
+  unlock is rejected `not-supported`.
+- **Spreader:** `state.spreader` `{ length, telescope }` starts at 40 (an `attached` first job: that job's size). While
+  empty it telescopes itself to the current job's box length (`TELESCOPE_TIME` 1.2 s, so it is done before the
+  pick). Lock on a truck box needs `length` equal to the box size and no telescope running (`lockOption` null;
+  `dispatch` rejects `spreader`). Levels with only 40 ft boxes never telescope, so L1 to L4 B are unchanged.
+- **Guidance:** `guideTarget` returns `z` (the cell end along the quay, `END_Z` from the bay centre, aft +z) for a
+  carried 20 ft box. `bayPlan` puts `end` on the target and `twenties` on each row; `BayPlan.vue` draws them as half
+  cells (fore left, aft right), and the head reads `Row 05 · Tier 82 · 20 ft aft`.
+- **Renderer:** `spreaderHalfLength` eases the end beams in and out while it telescopes (side beams stretch); 20 ft
+  boxes are drawn half length (`BOX_L_20` 6.06 m) at their end; while a 20 ft box is carried the whole crane
+  gantries to that end (`crane.group.position.z`) and back once it is released. Screenshot:
+  `docs/prototypes/414/level5-twenties.png`. `__ll.watchExpert(n)` starts a level with the expert driving.
 
 Medal times (LL8, #410): each level records `reference`, B, the expert autopilot's clean time on a stock crane, and
 `medals: medalsFrom(B)`: Master 0.85 B, Gold 1.1 B, Silver 1.6 B, each rounded to the nearest 0.5 s
 (`MEDAL_FACTORS`, `MEDAL_STEP`). B and medals (Master, Gold, Silver, s): L1 4.1 (3.5, 4.5, 6.5), L2 21.2 (18, 23.5,
-34), L3 65 (55, 71.5, 104), L4 57.6 (49, 63.5, 92). Prototype B: L1 4.1, L2 23, L3 53 (L3 is slower here: the
+34), L3 65 (55, 71.5, 104), L4 57.6 (49, 63.5, 92), L5 104.9 (89, 115.5, 168). Prototype B: L1 4.1, L2 23, L3 53 (L3 is slower here: the
 autopilot pauses its descent near the surface while the load is off the slot, and waits for the second truck).
 `autopilot.test.ts` re-runs the autopilot headless and fails when B drifts more than 0.05 s from `reference` or a
 medal time from its factor times B by more than half the rounding step: after a handling or level change, re-run it

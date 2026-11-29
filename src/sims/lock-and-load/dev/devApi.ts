@@ -6,6 +6,7 @@
  *   __ll.crane()       // live crane state: trolley, rope, swing, load position, rest, timer, truck, hot box
  *   __ll.lastResult()  // the last level result (time, medal, contacts), or null
  *   __ll.loadLevel(1)
+ *   __ll.watchExpert(5)  // load a level with the expert autopilot driving (a demo run, saves nothing)
  *   __ll.touch(0, -0.2)  // the touch scheme's axes (trolley, hoist), as the joystick sets them
  *   __ll.score()       // coins this run, clean streak, Perfect chain, best streak, splits (LL7)
  *   __ll.save()        // the saved wallet, per-level bests and settings (LL7, LL11)
@@ -41,6 +42,7 @@ export interface LockAndLoadDevApi {
   crane(): CraneSnapshot
   lastResult(): LevelResult | null
   loadLevel(n: number): void
+  watchExpert(n: number): void
   touch(trolley: number, hoist: number): void
   score(): Pick<ScoreState, 'coins' | 'cleanStreak' | 'perfectChain' | 'bestStreak' | 'splits' | 'earned'>
   save(): SaveData
@@ -79,6 +81,7 @@ export function installDevApi(store: ReturnType<typeof useLockAndLoadStore>): ()
     },
     lastResult: () => (store.lastResult ? { ...store.lastResult } : null),
     loadLevel: (n) => store.loadLevel(n),
+    watchExpert: (n) => store.loadLevel(n, true),
     touch: (trolley, hoist) => store.setTouch(trolley, hoist),
     score() {
       const sc = store.engineState().score
