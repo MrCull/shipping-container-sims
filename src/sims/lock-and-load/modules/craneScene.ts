@@ -372,7 +372,13 @@ export interface CraneScene {
 }
 
 /** Builds the world on `canvas` and returns the per-frame renderer. */
-export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, startBay: readonly number[]): CraneScene {
+/** `deckKinds`: start-bay boxes a discharge job takes off (a hazardous box is drawn as one before it is lifted). */
+export function createCraneScene(
+  canvas: HTMLCanvasElement,
+  loadKind: BoxKind,
+  startBay: readonly number[],
+  deckKinds: readonly { row: number; tier: number; kind: BoxKind }[] = [],
+): CraneScene {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFSoftShadowMap
@@ -487,6 +493,7 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
   let shownBay = ''
   /** Boxes placed this level keep the look they were carried with (`row,tier` to kind). */
   const placedKinds = new Map<string, BoxKind>()
+  for (const d of deckKinds) if (d.kind !== 'std') placedKinds.set(`${d.row},${d.tier}`, d.kind)
   let carried: BoxKind = loadKind
   const syncBay = (bay: number[]) => {
     const key = bay.join(',')
@@ -498,8 +505,8 @@ export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, s
         const placed = t >= (startBay[ri] ?? 0)
         const key = `${ri},${t}`
         if (placed && !placedKinds.has(key)) placedKinds.set(key, carried)
-        const look = LOOK[placedKinds.get(key) ?? 'std']
-        const m = placed ? makeBox(...look) : makeBox('std', bayColours[(ri + t) % bayColours.length]!)
+        const kind = placedKinds.get(key)
+        const m = placed || kind ? makeBox(...LOOK[kind ?? 'std']) : makeBox('std', bayColours[(ri + t) % bayColours.length]!)
         m.position.set(ROW_X[ri]!, DECK_Y + BOX_H / 2 + t * BOX_H, 0)
         bayCargo.add(m)
       }

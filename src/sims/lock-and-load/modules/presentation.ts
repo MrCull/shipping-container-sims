@@ -3,8 +3,8 @@
  * exactly what `present` returns.
  */
 import type { LevelData, Medal, ShiftState } from '../types/engine'
-import { lockOption, TRUCK_CLEAR } from './engine'
-import { BOX_H, CHASSIS_TOP, DECK_Y, ROW_LABELS, tierLabel, TRUCK_X } from './geometry'
+import { guideTarget, lockOption, TRUCK_CLEAR } from './engine'
+import { CHASSIS_TOP, ROW_LABELS, tierLabel, TRUCK_X } from './geometry'
 import { LEVELS } from './levels'
 import { formatTime, S } from './strings'
 
@@ -32,7 +32,7 @@ export interface HudView {
   hotTimer: { label: string; low: boolean } | null
 }
 
-const HINTS: Record<number, string> = { 1: S.hintLevel1, 2: S.hintLevel2, 3: S.hintLevel3 }
+const HINTS: Record<number, string> = { 1: S.hintLevel1, 2: S.hintLevel2, 3: S.hintLevel3, 4: S.hintLevel4 }
 /** The hot-box timer turns urgent below this (s). */
 export const HOT_LOW_S = 6
 
@@ -45,8 +45,23 @@ export const SWING_HINT_S = 2.8
 
 export function targetCellLabel(state: ShiftState, level: LevelData): { row: string; tier: string } | null {
   const job = level.jobs[state.jobIndex]
-  if (!job) return null
+  if (!job || job.from === 'deck') return null
   return { row: ROW_LABELS[job.target]!, tier: tierLabel(state.bay[job.target]!) }
+}
+
+/** One end of the current move on the bay plan: a cell's real labels, or the truck lane. */
+export type MoveEnd = { row: string; tier: string } | 'truck'
+
+/** The bay-plan cells of the current move: where the box comes from and where it goes (loading: truck or spreader
+ * to a cell; discharge: the box's deck cell to the truck), or null when the level is done. */
+export function moveCells(state: ShiftState, level: LevelData): { from: MoveEnd; to: MoveEnd } | null {
+  const job = level.jobs[state.jobIndex]
+  if (state.done || !job) return null
+  if (job.from === 'deck') {
+    const tier = state.load ? (job.tier ?? state.bay[job.target]!) : (job.tier ?? state.bay[job.target]! - 1)
+    return { from: cellLabel(job.target, tier), to: 'truck' }
+  }
+  return { from: 'truck', to: cellLabel(job.target, state.bay[job.target]!) }
 }
 
 export function objectiveFor(state: ShiftState, level: LevelData): string {
@@ -54,6 +69,7 @@ export function objectiveFor(state: ShiftState, level: LevelData): string {
   const cell = targetCellLabel(state, level)
   const job = level.jobs[state.jobIndex]
   if (state.twistlock?.action === 'lock') return S.objectiveLocking
+  if (job?.from === 'deck') return dischargeObjective(state, level)
   if (!state.load && job?.from === 'truck') {
     if (state.truck.phase !== 'parked' || !state.truck.box) return S.objectiveNextTruck
     if (lockOption(state, level) === 'lock') return S.objectiveLockOn
@@ -68,14 +84,28 @@ export function objectiveFor(state: ShiftState, level: LevelData): string {
   return cell ? S.objectiveLower(cell.row, cell.tier) : ''
 }
 
+/** Discharge: down onto the deck box, lock on, carry it to the waiting truck, unlock on the chassis. */
+function dischargeObjective(state: ShiftState, level: LevelData): string {
+  const option = lockOption(state, level)
+  if (option === 'lock') return S.objectiveLockOn
+  if (option === 'unlock' || state.twistlock?.action === 'unlock') return S.objectiveUnlock
+  if (state.rest && !state.rest.seated && state.rest.kind !== 'ground') return S.objectiveOffTarget
+  if (!state.load) {
+    // Just unlocked on the truck: lift clear so it can drive off.
+    if (state.rest?.kind === 'truck') return S.objectiveLiftClear
+    const cells = moveCells(state, level)
+    return cells && cells.from !== 'truck' ? S.objectivePickFrom(cells.from.row, cells.from.tier) : ''
+  }
+  if (state.rest?.kind === 'stack' || state.rest?.kind === 'deck') return S.objectiveOffTarget
+  return guideTarget(state, level) ? S.objectiveToTruck : S.objectiveWaitTruck
+}
+
 export function present(state: ShiftState, level: LevelData): HudView {
   const option = lockOption(state, level)
   const job = level.jobs[state.jobIndex]
   let dropLabel: string | null = null
-  if (state.load && job && !state.rest) {
-    const surface = DECK_Y + state.bay[job.target]! * BOX_H
-    dropLabel = `↓ ${Math.max(0, state.bottomY - surface).toFixed(1)} m`
-  }
+  const guide = state.load && job && !state.rest ? guideTarget(state, level) : null
+  if (guide) dropLabel = `↓ ${Math.max(0, state.bottomY - guide.surface).toFixed(1)} m`
   return {
     levelBadge: `L${level.n}`,
     levelName: level.name,
