@@ -496,7 +496,10 @@ export class SceneRenderer {
     return this.quality
   }
 
-  /** Water: a flat Lambert quad at the lowest detail, else the standard material on a gently displaced grid of `segments` per side. */
+  /**
+   * Water: the standard material at every detail (a flat quad at the lowest, else a gently displaced grid of `segments` per
+   * side). Low once drew a Lambert quad: no sky reflection, so the sea snapped from sky-tinted to dark blue when Auto shed to Low.
+   */
   private setOceanDetail(segments: number): void {
     if (segments === this.waterSegments) return
     this.waterSegments = segments
@@ -504,7 +507,6 @@ export class SceneRenderer {
     const oldMat = this.water.material as THREE.Material
     if (segments <= 1) {
       this.water.geometry = this.waterBase
-      this.water.material = this.track(new THREE.MeshLambertMaterial({ color: '#2d5873' }))
     } else {
       const { width, height } = (this.waterBase as THREE.PlaneGeometry).parameters
       const geo = this.track(new THREE.PlaneGeometry(width, height, segments, Math.max(1, Math.round(segments / 3))))
@@ -513,10 +515,12 @@ export class SceneRenderer {
       for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.18 * Math.sin(pos.getX(i) * 0.0039) * Math.cos(pos.getY(i) * 0.0063))
       geo.computeVertexNormals()
       this.water.geometry = geo
-      this.water.material = this.track(new THREE.MeshStandardMaterial({ color: '#2d5873', roughness: 0.35, metalness: 0.1 }))
     }
-    if (old !== this.waterBase) old.dispose()
-    oldMat.dispose()
+    if (!(oldMat instanceof THREE.MeshStandardMaterial)) {
+      this.water.material = this.track(new THREE.MeshStandardMaterial({ color: '#2d5873', roughness: 0.35, metalness: 0.1 }))
+      oldMat.dispose()
+    }
+    if (old !== this.waterBase && old !== this.water.geometry) old.dispose()
   }
 
   /** Apply the time-of-day lighting (day/dusk/night; cheap, call when it changes). */

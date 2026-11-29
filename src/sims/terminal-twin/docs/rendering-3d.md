@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.60.0.
+Checked against ENGINE_VERSION 0.62.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -657,9 +657,9 @@ top is clipped over every open bay (needed so a crane never works under a solid 
 | `heroBoxes` | 0 | 12 | 32 | `HeroLevel.setLimits` via `SceneRenderer.setQuality`: boxes' worth of hero faces (x3 faces; #258) |
 | `lodScale` | 0.4 | 0.7 | 1 | `KindFrame.lodScale` (STS, SHC, ASC) |
 | `resolutionScale` | 0.65 | 0.85 | 1 | pixel ratio |
-| `oceanSegments` | 1 (flat Lambert quad) | 24 | 96 (standard material, 0.18 m swell) | `SceneRenderer.setOceanDetail` |
+| `oceanSegments` | 1 (flat quad) | 24 | 96 (0.18 m swell; the standard material on every level) | `SceneRenderer.setOceanDetail` |
 | `nightLights` | 24 | 120 | 400 | mast glow points drawn at night |
-| `environmentReflections` | off | on | on | `AtmosphereRig.setQuality`: `scene.environment` is the sky environment or null (#248) |
+| `environmentReflections` | on | on | on | `AtmosphereRig.setQuality`: `scene.environment` is the sky environment or null (#248) |
 | `contactShadows` | off | on | on | `SceneRenderer.setQuality` sets the shared contact-shadow uniform to 0 or 0.5 (#248) |
 
 Antialiasing is chosen at renderer creation and is not part of a live profile.
