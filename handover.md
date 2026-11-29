@@ -2,7 +2,7 @@
 
 Per-run tracking file for `/implement-spec`; delete before the PR merges to `main`.
 
-- Integration branch: `claude/clever-albattani-8egop5` (PR #400). Ticket branches: `ll/<N>-<slug>` (local only).
+- Integration branch: `claude/clever-albattani-8egop5` (PR #400). From LL8 on, a later session works on `claude/nifty-mendel-kaahfy` (branched from that tip) and merges back through a PR into it. Ticket branches: `ll/<N>-<slug>` (local only).
 - Spec and ticket bodies: `node scripts/fetch-issues.mjs <dir> 402`.
 - Prototype (behavioural baseline): `docs/prototypes/lock-and-load/`. Plan: `.ai/plans/lock-and-load.md`.
 
@@ -15,10 +15,10 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 | #407 | LL5 split view, cab camera, quality tiers | #403 | merged in branch (35e0962) | |
 | #408 | LL6 destination guidance | #405, #407 | merged in branch (0273aab) | |
 | #409 | LL7 scoring, coins, medals, results, saves | #405 | merged in branch (978e01d) | |
-| #410 | LL8 expert autopilot, medal calibration | #406, #409 | in progress | orchestrator session |
+| #410 | LL8 expert autopilot, medal calibration | #406, #409 | in progress | session nifty-mendel |
 | #411 | LL9 ship level select, onboarding | #409 | merged in branch (a511ff2) | |
 | #412 | LL10 audio, music, haptics | #403 | merged in branch (8993f6c) | |
-| #413 | LL11 phone polish, settings, cover, guide | #407, #408, #411 | open | |
+| #413 | LL11 phone polish, settings, cover, guide | #407, #408, #411 | in progress | session nifty-mendel |
 | #414 | LL12 (optional) 20 ft and 40 ft mix | #406, #410 | open | |
 | #415 | LL13 browser smoke suite and regressions | #403 to #413 | open | |
 
