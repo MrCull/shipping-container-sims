@@ -41,6 +41,7 @@ import {
   WATER_Y,
 } from './geometry'
 import { S } from './strings'
+import { createScore, scoreEvent } from './scoring'
 
 /** Arcade profile v1 (spec #402). */
 export const ARCADE_V1: Readonly<HandlingProfile> = {
@@ -227,6 +228,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     swingHintAt: null,
     truck: { phase: 'none', z: TRUCK_FAR_Z, box: null },
     hotLeft: null,
+    score: createScore(),
   }
   if (first?.from === 'attached' && first.start) {
     st.load = { kind: first.kind }
@@ -251,6 +253,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     st.bottomY = st.headblockY - below()
   }
   function emit(e: ShiftEvent): void {
+    scoreEvent(st.score, e, st.levelTime)
     events.push(e)
     for (const l of listeners) l(e)
   }

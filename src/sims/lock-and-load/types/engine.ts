@@ -92,6 +92,25 @@ export interface LevelResult {
   perfects: number
 }
 
+/** The run's coins and streaks (LL7), folded from the events by `scoreEvent` in modules/scoring.ts. */
+export interface ScoreState {
+  /** Net coins earned this run (claims included); medal payouts are settled against the save at the end. */
+  coins: number
+  earned: { moves: number; streak: number; perfect: number; bonus: number; claims: number }
+  /** Clean moves in a row (a contact, drag or hard impact breaks it); the music builds on it. */
+  cleanStreak: number
+  bestStreak: number
+  /** Perfects in a row (a contact or a move that is not Perfect breaks it). */
+  perfectChain: number
+  /** The level timer at each completed move. */
+  splits: number[]
+  /** The awards of the latest paying event (several when they fire in one step), and the sim time it fired. */
+  lastAwards: { kind: keyof ScoreState['earned']; amount: number; detail?: string }[]
+  awardAt: number | null
+  /** The load's last landing speed in the current move (m/s), for the soft reefer bonus. */
+  lastLandingSpeed: number | null
+}
+
 export interface ShiftState {
   level: number
   /** Sim time since the shift was created, and the level timer (starts on the first input). */
@@ -138,6 +157,8 @@ export interface ShiftState {
   hotLeft: number | null
   /** Sim time the load first swung far on a long rope (the one-time "lift higher" hint), or null. */
   swingHintAt: number | null
+  /** Coins, clean streak, Perfect chain and splits for this run (LL7). */
+  score: ScoreState
 }
 
 /** The event vocabulary. `truckArrived`: a truck parks under the crane; `truckLeft`: it starts to drive off (its
