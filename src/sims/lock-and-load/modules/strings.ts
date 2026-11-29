@@ -15,6 +15,7 @@ export const S = {
   objectiveToTruck: 'Lower onto the waiting truck',
   objectiveWaitTruck: 'Truck on its way · hold the box clear of the lane',
   hintLevel4: 'Discharge: lift the top box off the ship and land it on the waiting truck.',
+  hintLevel5: 'Twenties: the spreader telescopes to 20 ft by itself. Land two 20 ft boxes end to end in one cell.',
   hintLevel3: 'Lower onto the box on the truck. Lock appears when you are seated.',
   hotTimer: (secs: string) => `Hot box · ${secs} s`,
   hotMissed: 'Hot bonus missed',
@@ -107,6 +108,8 @@ export const S = {
   bayTitle: 'Bay 14',
   bayTitlePickup: 'Bay 14 · pick-up on truck',
   cellName: (row: string, tier: string) => `Row ${row} · Tier ${tier}`,
+  /** A 20 ft cell's end after its cell name (LL12). */
+  cellEnd: (end: 'fore' | 'aft') => (end === 'fore' ? ' · 20 ft fore' : ' · 20 ft aft'),
   guidanceButton: (name: string) => `Guidance · ${name}`,
   guidanceName: { full: 'Full', light: 'Light', off: 'Off' },
   settings: 'Settings',

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Job, LevelData, Shift, Twenty } from '../types/engine'
-import { createShift, landingTier, lockOption, LOCK_TIME, STEP_S, TELESCOPE_TIME } from './engine'
+import { createShift, guideTarget, landingTier, lockOption, LOCK_TIME, STEP_S, TELESCOPE_TIME } from './engine'
 import { BOX_H, DECK_Y, ROW_X } from './geometry'
+import { bayPlan } from './guidance'
 import { levelByNumber, medalsFrom } from './levels'
+import { moveCells } from './presentation'
 
 function run(shift: Shift, seconds: number, trolley = 0, hoist = 0): void {
   shift.dispatch({ type: 'input', trolley, hoist })
@@ -108,5 +110,18 @@ describe('the telescoping spreader: its length must match the box to lock', () =
     expect(shift.dispatch({ type: 'lock' }).ok).toBe(true)
     run(shift, LOCK_TIME + 0.05)
     expect(shift.state.load).toEqual({ kind: lv.jobs[0]!.kind, size: 20 })
+  })
+})
+
+describe('20 ft cells in the guidance and the bay plan', () => {
+  it('aims at the free half of the bay, beside the single 20 ft box, and names its end', () => {
+    const lv = attachedLevel({ kind: 'std', target: 2, size: 20, end: 'aft' }, [0, 0, 1, 0, 0, 0], [{ row: 2, tier: 0, end: 'fore' }])
+    const shift = createShift(lv)
+    expect(guideTarget(shift.state, lv)?.surface).toBeCloseTo(DECK_Y)
+    const plan = bayPlan(shift.state, lv)
+    expect(plan.target).toEqual({ row: 2, tier: 0, end: 'aft' })
+    expect(plan.head).toBe('Row 02 · Tier 82 · 20 ft aft')
+    expect(plan.rows[2]!.twenties).toEqual([{ tier: 0, end: 'fore' }])
+    expect(moveCells(shift.state, lv)?.to).toEqual({ row: '02', tier: '82' })
   })
 })

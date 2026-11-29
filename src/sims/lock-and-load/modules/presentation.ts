@@ -3,7 +3,7 @@
  * exactly what `present` returns.
  */
 import type { LevelData, LevelResult, Medal, ScoreState, ShiftState } from '../types/engine'
-import { guideTarget, lockOption, TRUCK_CLEAR } from './engine'
+import { guideTarget, jobSize, landingTier, lockOption, TRUCK_CLEAR } from './engine'
 import { CHASSIS_TOP, ROW_LABELS, tierLabel, TRUCK_X } from './geometry'
 import type { LevelBest, Settlement } from './saves'
 import { MEDAL_ORDER } from './scoring'
@@ -47,7 +47,7 @@ export interface HudView {
   hotTimer: { label: string; low: boolean } | null
 }
 
-const HINTS: Record<number, string> = { 1: S.hintLevel1, 2: S.hintLevel2, 3: S.hintLevel3, 4: S.hintLevel4 }
+const HINTS: Record<number, string> = { 1: S.hintLevel1, 2: S.hintLevel2, 3: S.hintLevel3, 4: S.hintLevel4, 5: S.hintLevel5 }
 /** The hot-box timer turns urgent below this (s). */
 export const HOT_LOW_S = 6
 
@@ -120,7 +120,7 @@ export const SWING_HINT_S = 2.8
 export function targetCellLabel(state: ShiftState, level: LevelData): { row: string; tier: string } | null {
   const job = level.jobs[state.jobIndex]
   if (!job || job.from === 'deck') return null
-  return { row: ROW_LABELS[job.target]!, tier: tierLabel(state.bay[job.target]!) }
+  return { row: ROW_LABELS[job.target]!, tier: tierLabel(landingTier(state, job.target, jobSize(job), job.end ?? null)) }
 }
 
 /** One end of the current move on the bay plan: a cell's real labels, or the truck lane. */
@@ -135,7 +135,7 @@ export function moveCells(state: ShiftState, level: LevelData): { from: MoveEnd;
     const tier = state.load ? (job.tier ?? state.bay[job.target]!) : (job.tier ?? state.bay[job.target]! - 1)
     return { from: cellLabel(job.target, tier), to: 'truck' }
   }
-  return { from: 'truck', to: cellLabel(job.target, state.bay[job.target]!) }
+  return { from: 'truck', to: cellLabel(job.target, landingTier(state, job.target, jobSize(job), job.end ?? null)) }
 }
 
 export function objectiveFor(state: ShiftState, level: LevelData): string {

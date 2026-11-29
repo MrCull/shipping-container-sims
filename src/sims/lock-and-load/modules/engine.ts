@@ -32,6 +32,7 @@ import {
   CHASSIS_HALF,
   CHASSIS_TOP,
   DECK_Y,
+  END_Z,
   HEADBLOCK_TO_BOTTOM,
   HULL_X0,
   HULL_X1,
@@ -176,13 +177,21 @@ export function travelBottom(state: ShiftState): number {
 /** Where the player is heading now: the target cell while carrying (a `deck` job: the empty chassis of the parked
  * truck), the box on the parked truck (or a `deck` job's box) while empty. `surface` is the height the load lands on
  * (m); `row` is null for the truck. */
-export function guideTarget(state: ShiftState, level: LevelData): { x: number; surface: number; row: number | null } | null {
+export function guideTarget(
+  state: ShiftState,
+  level: LevelData,
+): { x: number; surface: number; row: number | null; z?: number } | null {
   const job = level.jobs[state.jobIndex]
   if (state.done || !job) return null
   const cell = (row: number, h: number) => ({ x: ROW_X[row]!, surface: DECK_Y + h * BOX_H, row })
   const parked = state.truck.phase === 'parked'
   if (state.load && job.from === 'deck') return parked && !state.truck.box ? { x: TRUCK_X, surface: CHASSIS_TOP, row: null } : null
-  if (state.load) return cell(job.target, landingTier(state, job.target, jobSize(job), job.end ?? null))
+  if (state.load && jobSize(job) === 20) {
+    // A 20 ft cell: its end of the 40 ft bay along the quay (`z`), where the crane lines up for the landing.
+    const z = job.end === 'aft' ? END_Z : -END_Z
+    return { ...cell(job.target, landingTier(state, job.target, 20, job.end ?? 'fore')), z }
+  }
+  if (state.load) return cell(job.target, state.bay[job.target]!)
   if (job.from === 'truck')
     return state.truck.phase === 'parked' && state.truck.box ? { x: TRUCK_X, surface: CHASSIS_TOP + BOX_H, row: null } : null
   if (job.from === 'deck' && state.bay[job.target]! > 0) return cell(job.target, state.bay[job.target]!)

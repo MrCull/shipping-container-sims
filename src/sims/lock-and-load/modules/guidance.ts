@@ -3,8 +3,8 @@
  * The renderer places the 3D guides and the Vue HUD draws the bay plan, alignment bar, nudges, edge pointer and
  * height gauge from what these functions return. Guidance is white with dark outlines, never a container colour.
  */
-import type { LevelData, ShiftState } from '../types/engine'
-import { guideTarget, lockOption, SEAT_TOLERANCE, travelBottom } from './engine'
+import type { BayEnd, LevelData, ShiftState } from '../types/engine'
+import { guideTarget, jobSize, landingTier, lockOption, SEAT_TOLERANCE, travelBottom } from './engine'
 import { BOX_HALF, CHASSIS_HALF, CHASSIS_TOP, DECK_Y, BOX_H, ROW_GAP, ROW_LABELS, ROW_X, tierLabel, TRUCK_X } from './geometry'
 import { moveCells } from './presentation'
 import { S } from './strings'
@@ -173,6 +173,8 @@ export interface BayPlanRow {
   label: string
   /** Boxes on deck in this row. */
   height: number
+  /** The 20 ft boxes in this row (LL12): tier index and end, drawn as half cells (fore left, aft right). */
+  twenties: { tier: number; end: BayEnd }[]
 }
 export interface BayPlanView {
   /** `Bay 14`, with ` · pick-up on truck` while the empty spreader goes to a truck box. */
@@ -181,7 +183,7 @@ export interface BayPlanView {
   head: string | null
   rows: BayPlanRow[]
   /** The target cell on the plan: row index and tier index (0 is tier 82), or null (the truck). */
-  target: { row: number; tier: number } | null
+  target: { row: number; tier: number; end?: BayEnd } | null
   /** The marker over the row the load is above (column position, 0 is row index 0's centre), green when `hit`
    * (within ±25 cm of the target cell); `'left'` when the load is landside of the bay, null when waterside of it. */
   marker: { col: number; hit: boolean } | 'left' | null
@@ -194,7 +196,10 @@ export function bayPlan(state: ShiftState, level: LevelData): BayPlanView {
   let target: BayPlanView['target'] = null
   if (job && cells) {
     if (job.from === 'deck' && !state.load) target = { row: job.target, tier: job.tier ?? state.bay[job.target]! - 1 }
-    else if (job.from !== 'deck') target = { row: job.target, tier: state.bay[job.target]! }
+    else if (job.from !== 'deck') {
+      const end = job.size === 20 ? (job.end ?? 'fore') : null
+      target = { row: job.target, tier: landingTier(state, job.target, jobSize(job), end), ...(end ? { end } : {}) }
+    }
   }
   const col = (state.loadX - ROW_X[0]!) / ROW_GAP
   let marker: BayPlanView['marker'] = null
@@ -204,8 +209,12 @@ export function bayPlan(state: ShiftState, level: LevelData): BayPlanView {
   const pickup = !state.load && job?.from === 'truck'
   return {
     title: pickup ? S.bayTitlePickup : S.bayTitle,
-    head: target ? S.cellName(ROW_LABELS[target.row]!, tierLabel(target.tier)) : null,
-    rows: state.bay.map((height, i) => ({ label: ROW_LABELS[i]!, height })),
+    head: target ? S.cellName(ROW_LABELS[target.row]!, tierLabel(target.tier)) + (target.end ? S.cellEnd(target.end) : '') : null,
+    rows: state.bay.map((height, i) => ({
+      label: ROW_LABELS[i]!,
+      height,
+      twenties: state.twenties.filter((t) => t.row === i).map(({ tier, end }) => ({ tier, end })),
+    })),
     target,
     marker,
   }

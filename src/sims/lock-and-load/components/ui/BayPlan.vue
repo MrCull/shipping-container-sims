@@ -10,12 +10,23 @@ const CH = 9
 const X0 = 6
 const DECK = 60
 const width = 6 * CW + 12
+/** A 20 ft box or cell is drawn as half a cell: fore on the left, aft on the right (LL12). */
+const HALF = (CW - 2) / 2
+const halfX = (end: 'fore' | 'aft' | undefined) => (end === 'aft' ? HALF : 0)
 const boxes = computed(() =>
-  props.plan.rows.flatMap((r, i) => Array.from({ length: r.height }, (_, t) => ({ key: `${i}.${t}`, x: X0 + i * CW + 1, y: DECK - (t + 1) * CH + 1 }))),
+  props.plan.rows.flatMap((r, i) =>
+    Array.from({ length: r.height }, (_, t) => {
+      const halves = r.twenties.filter((h) => h.tier === t)
+      const y = DECK - (t + 1) * CH + 1
+      if (!halves.length) return [{ key: `${i}.${t}`, x: X0 + i * CW + 1, y, w: CW - 2 }]
+      return halves.map((h) => ({ key: `${i}.${t}.${h.end}`, x: X0 + i * CW + 1 + halfX(h.end), y, w: HALF - 0.5 }))
+    }).flat(),
+  ),
 )
 const target = computed(() => {
   const t = props.plan.target
-  return t ? { x: X0 + t.row * CW + 1, y: DECK - (t.tier + 1) * CH + 1 } : null
+  if (!t) return null
+  return { x: X0 + t.row * CW + 1 + halfX(t.end), y: DECK - (t.tier + 1) * CH + 1, w: t.end ? HALF - 0.5 : CW - 2 }
 })
 const marker = computed(() => {
   const m = props.plan.marker
@@ -42,7 +53,7 @@ const marker = computed(() => {
         class="box"
         :x="b.x"
         :y="b.y"
-        :width="CW - 2"
+        :width="b.w"
         :height="CH - 2"
         rx="1.5"
       />
@@ -59,7 +70,7 @@ const marker = computed(() => {
         class="target"
         :x="target.x"
         :y="target.y"
-        :width="CW - 2"
+        :width="target.w"
         :height="CH - 2"
         rx="1.5"
       />

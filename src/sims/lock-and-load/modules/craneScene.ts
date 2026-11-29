@@ -11,9 +11,11 @@ import {
   BOOM_Y,
   BOX_H,
   BOX_L,
+  BOX_L_20,
   BOX_W,
   CHASSIS_TOP,
   DECK_Y,
+  END_Z,
   HEADBLOCK_TO_BOTTOM,
   HULL_X0,
   HULL_X1,
@@ -24,7 +26,7 @@ import {
   TRUCK_X,
   WATERSIDE_LEG_X,
 } from './geometry'
-import { seededRandom } from './engine'
+import { seededRandom, TELESCOPE_TIME } from './engine'
 import { edgePointer, surfaceBelow } from './guidance'
 import {
   aimCamera,
@@ -238,6 +240,21 @@ interface Crane {
   lights: T.MeshStandardMaterial
   near: T.MeshStandardMaterial[]
   cab: T.Mesh[]
+  /** The telescoping spreader (LL12): its fore and aft end beams (with their twistlock lights) slide in and out, the
+   * side beams stretch with them. */
+  tele: { ends: T.Group[]; sides: T.Mesh[] }
+}
+
+/** Half the spreader length (m) at full 40 ft, and the spreader half length for a box length class. */
+const SPREADER_HALF_40 = 6.1
+const spreaderHalf = (len: number) => (len === 20 ? SPREADER_HALF_40 - (BOX_L - BOX_L_20) / 2 : SPREADER_HALF_40)
+/** The spreader's half length (m) this state: eased while it telescopes (`TELESCOPE_TIME` in modules/engine.ts). */
+export function spreaderHalfLength(sp: ShiftState['spreader'], telescopeS: number): number {
+  const from = spreaderHalf(sp.length)
+  if (!sp.telescope) return from
+  const p = Math.max(0, Math.min(1, 1 - sp.telescope.left / telescopeS))
+  const e = p * p * (3 - 2 * p)
+  return from + (spreaderHalf(sp.telescope.to) - from) * e
 }
 
 function buildCrane(): Crane {
@@ -307,14 +324,19 @@ function buildCrane(): Crane {
   const mSD = M(PAL.craneDark, { roughness: 0.7 })
   box(hoist, mSD, -1, 1, -0.7, 0, -1.8, 1.8)
   box(hoist, mS, -1.22, 1.22, -1.15, -0.7, -1.6, 1.6)
-  box(hoist, mS, -1.22, -0.84, -1.15, -0.78, -6.1, 6.1)
-  box(hoist, mS, 0.84, 1.22, -1.15, -0.78, -6.1, 6.1)
-  box(hoist, mS, -1.22, 1.22, -1.15, -0.72, -6.1, -5.55)
-  box(hoist, mS, -1.22, 1.22, -1.15, -0.72, 5.55, 6.1)
-  box(hoist, mSD, -0.6, 0.6, -1.05, -0.85, -5.55, 5.55)
+  const sides = [
+    box(hoist, mS, -1.22, -0.84, -1.15, -0.78, -6.1, 6.1),
+    box(hoist, mS, 0.84, 1.22, -1.15, -0.78, -6.1, 6.1),
+    box(hoist, mSD, -0.6, 0.6, -1.05, -0.85, -5.55, 5.55),
+  ]
   const lights = new T.MeshStandardMaterial({ color: 0x3a3f46, emissive: 0x000000, roughness: 0.4 })
-  for (const sx of [-1, 1])
-    for (const sz of [-1, 1]) box(hoist, lights, sx - 0.16, sx + 0.16, -0.72, -0.42, sz * 5.82 - 0.16, sz * 5.82 + 0.16, false)
+  const ends = [-1, 1].map((sz) => {
+    const e = new T.Group()
+    hoist.add(e)
+    box(e, mS, -1.22, 1.22, -1.15, -0.72, sz < 0 ? -6.1 : 5.55, sz < 0 ? -5.55 : 6.1)
+    for (const sx of [-1, 1]) box(e, lights, sx - 0.16, sx + 0.16, -0.72, -0.42, sz * 5.82 - 0.16, sz * 5.82 + 0.16, false)
+    return e
+  })
   const load = new T.Group()
   load.position.y = -HEADBLOCK_TO_BOTTOM - BOX_H / 2
   hoist.add(load)
@@ -327,7 +349,7 @@ function buildCrane(): Crane {
     g.add(r)
     ropes.push(r)
   }
-  return { group: g, steel, trolley, hoist, load, ropes, lights, near: [mYn, mDn], cab }
+  return { group: g, steel, trolley, hoist, load, ropes, lights, near: [mYn, mDn], cab, tele: { ends, sides } }
 }
 
 const _a = new T.Vector3()
@@ -357,6 +379,8 @@ export interface SceneTarget {
   x: number
   surface: number
   row: number | null
+  /** A 20 ft cell's end along the quay (m from the 40 ft bay centre), or absent. */
+  z?: number
 }
 /** The thinned guidance the renderer places this frame (modules/guidance.ts decides what shows). */
 export interface SceneGuides {
@@ -512,20 +536,25 @@ export function createCraneScene(
   const placedKinds = new Map<string, BoxKind>()
   for (const d of deckKinds) if (d.kind !== 'std') placedKinds.set(`${d.row},${d.tier}`, d.kind)
   let carried: BoxKind = loadKind
-  const syncBay = (bay: number[]) => {
-    const key = bay.join(',')
+  const syncBay = (bay: number[], twenties: ShiftState['twenties']) => {
+    const key = bay.join(',') + '|' + twenties.length
     if (key === shownBay) return
     shownBay = key
     bayCargo.clear()
     bay.forEach((h, ri) => {
       for (let t = 0; t < h; t++) {
-        const placed = t >= (startBay[ri] ?? 0)
-        const key = `${ri},${t}`
-        if (placed && !placedKinds.has(key)) placedKinds.set(key, carried)
-        const kind = placedKinds.get(key)
-        const m = placed || kind ? makeBox(...LOOK[kind ?? 'std']) : makeBox('std', bayColours[(ri + t) % bayColours.length]!)
-        m.position.set(ROW_X[ri]!, DECK_Y + BOX_H / 2 + t * BOX_H, 0)
-        bayCargo.add(m)
+        // A tier of 20 ft boxes (LL12): each box half length at its end of the bay.
+        const halves = twenties.filter((w) => w.row === ri && w.tier === t)
+        for (const end of halves.length ? halves.map((w) => w.end) : [null]) {
+          const placed = t >= (startBay[ri] ?? 0)
+          const key = end ? `${ri},${t},${end}` : `${ri},${t}`
+          if (placed && !placedKinds.has(key)) placedKinds.set(key, carried)
+          const kind = placedKinds.get(key)
+          const m = placed || kind ? makeBox(...LOOK[kind ?? 'std']) : makeBox('std', bayColours[(ri + t) % bayColours.length]!)
+          m.position.set(ROW_X[ri]!, DECK_Y + BOX_H / 2 + t * BOX_H, end ? (end === 'aft' ? END_Z : -END_Z) : 0)
+          if (end) m.scale.z = BOX_L_20 / BOX_L
+          bayCargo.add(m)
+        }
       }
     })
   }
@@ -616,14 +645,17 @@ export function createCraneScene(
 
   const crane = buildCrane()
   scene.add(crane.group)
-  let loadShown: BoxKind | null = null
-  const syncLoad = (kind: BoxKind | null) => {
-    if (kind === null || kind === loadShown) return
-    loadShown = kind
+  let loadShown: string | null = null
+  const syncLoad = (kind: BoxKind | null, size: 20 | 40 = 40) => {
+    if (kind === null || `${kind}:${size}` === loadShown) return
+    loadShown = `${kind}:${size}`
     crane.load.clear()
-    crane.load.add(makeBox(...LOOK[kind]))
+    const m = makeBox(...LOOK[kind])
+    if (size === 20) m.scale.z = BOX_L_20 / BOX_L
+    crane.load.add(m)
   }
   syncLoad(loadKind)
+  let craneZ = 0
 
   // The truck in the lane under the crane: tractor, skeletal chassis and the box it brings (prototype `buildTruck`).
   const truck = new T.Group()
@@ -645,15 +677,20 @@ export function createCraneScene(
   truck.add(truckCargo)
   truck.position.x = TRUCK_X
   scene.add(truck)
-  let truckBoxShown: BoxKind | null = null
+  let truckBoxShown: string | null = null
   const syncTruck = (tr: ShiftState['truck']) => {
     truck.visible = tr.phase === 'arrive' || tr.phase === 'parked' || tr.phase === 'leave'
     truck.position.z = tr.z
     const kind = tr.box?.kind ?? null
-    if (kind === truckBoxShown) return
-    truckBoxShown = kind
+    const shown = kind && `${kind}:${tr.box?.size ?? 40}`
+    if (shown === truckBoxShown) return
+    truckBoxShown = shown
     truckCargo.clear()
-    if (kind) truckCargo.add(makeBox(...LOOK[kind]))
+    if (kind) {
+      const m = makeBox(...LOOK[kind])
+      if (tr.box?.size === 20) m.scale.z = BOX_L_20 / BOX_L
+      truckCargo.add(m)
+    }
   }
   const boxTop = new T.Vector3()
 
@@ -716,11 +753,19 @@ export function createCraneScene(
       const ph = Math.round(h * dpr)
       if (canvas.width !== pw || canvas.height !== ph) renderer.setSize(pw, ph, false)
       if (state.load) carried = state.load.kind
-      syncBay(state.bay)
-      syncLoad(state.load?.kind ?? null)
+      syncBay(state.bay, state.twenties)
+      syncLoad(state.load?.kind ?? null, state.load?.size ?? 40)
       syncTruck(state.truck)
       crane.load.visible = !!state.load
       poseCrane(crane, state.trolleyX, state.loadX, state.headblockY)
+      // LL12: the spreader telescopes (end beams slide, side beams stretch); with a 20 ft box the whole crane
+      // gantries a few metres along the quay to its end of the bay, easing there and back.
+      const half = spreaderHalfLength(state.spreader, TELESCOPE_TIME)
+      crane.tele.ends.forEach((e, i) => (e.position.z = (i === 0 ? 1 : -1) * (SPREADER_HALF_40 - half)))
+      for (const s of crane.tele.sides) s.scale.z = half / SPREADER_HALF_40
+      const wantZ = state.load?.size === 20 && target?.z !== undefined ? target.z : 0
+      craneZ += (wantZ - craneZ) * Math.min(1, Math.max(0, dt) * 2.5)
+      crane.group.position.z = craneZ
       const tilt = state.rest && !state.rest.seated && state.rest.kind !== 'ground' ? Math.max(-1, Math.min(1, state.rest.offset)) * 0.07 : 0
       crane.hoist.rotation.z = -tilt
       const lit = state.twistlock ? 'turn' : state.load ? 'locked' : 'off'
@@ -733,7 +778,8 @@ export function createCraneScene(
       ghost.visible = !!target && !!state.load
       pick.visible = !!target && !state.load
       if (target) {
-        ghost.position.set(target.x, target.surface + BOX_H / 2 + 0.03, 0)
+        ghost.position.set(target.x, target.surface + BOX_H / 2 + 0.03, target.z ?? 0)
+        ghost.scale.z = target.z !== undefined ? BOX_L_20 / BOX_L : 1
         pick.position.set(target.x, target.surface - BOX_H / 2, 0)
         const base = target.surface + (state.load ? BOX_H : 0)
         posts.position.set(target.x, base, 0)
