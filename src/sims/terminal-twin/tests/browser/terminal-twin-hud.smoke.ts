@@ -22,7 +22,10 @@ const CASES = [
 async function open(page: Page, preset: string, viewport?: { width: number; height: number }): Promise<void> {
   await openTwin(page, { scenario: preset, viewport })
   await expect(page.getByRole('dialog', { name: /new scenario/i })).toBeHidden()
-  await page.evaluate(() => window.__tt!.runUntil({ maxEvents: 300 }))
+  // Short of every preset's end: an ended run opens the final report over the HUD a moment later, which raced the
+  // panel toggles (the tracer ends after about 100 events).
+  const run = await page.evaluate(() => window.__tt!.runUntil({ maxEvents: 60 }))
+  expect(run.reason, 'the run must still be going').not.toBe('ended')
   await expect(page.getByTestId('tt-kpi-strip')).toBeVisible()
 }
 
