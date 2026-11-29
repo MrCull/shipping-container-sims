@@ -10,7 +10,7 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 | --- | --- | --- | --- | --- |
 | #403 | LL1 tracer bullet, level 1 | none | merged in branch (9b06532) | |
 | #404 | LL2 crane handling, contacts, level 2 | #403 | merged in branch (1cff8a9) | |
-| #405 | LL3 pick-up cycle, trucks, stow data, level 3 | #404 | open | |
+| #405 | LL3 pick-up cycle, trucks, stow data, level 3 | #404 | in progress | orchestrator session |
 | #406 | LL4 discharge, level 4 | #405 | open | |
 | #407 | LL5 split view, cab camera, quality tiers | #403 | merged in branch (35e0962) | |
 | #408 | LL6 destination guidance | #405, #407 | open | |
@@ -29,3 +29,5 @@ Per-run tracking file for `/implement-spec`; delete before the PR merges to `mai
 ## Open points
 
 - 3D look on a real phone: review LL1 and LL5 screenshots (spec #402 risk; fallback is a 2D canvas renderer).
+
+- LL2 follow-ups for LL11: top-right buttons partly cover the cab-view label in split view; left- or right-handed layout not built.
