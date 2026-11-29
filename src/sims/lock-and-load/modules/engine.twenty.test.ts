@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Job, LevelData, Shift, Twenty } from '../types/engine'
-import { createShift, guideTarget, landingTier, lockOption, LOCK_TIME, STEP_S, TELESCOPE_TIME } from './engine'
+import { createShift, guideTarget, landingTier, lockOption, LOCK_TIME, moveCells, STEP_S, TELESCOPE_TIME } from './engine'
 import { BOX_H, DECK_Y, ROW_X } from './geometry'
 import { bayPlan } from './guidance'
 import { levelByNumber, medalsFrom } from './levels'
-import { moveCells } from './presentation'
 
 function run(shift: Shift, seconds: number, trolley = 0, hoist = 0): void {
   shift.dispatch({ type: 'input', trolley, hoist })

@@ -7,10 +7,22 @@
  * spreader onto the truck's box, the Lock button appears only when seated and locks it on, and lifting it clear
  * sends the truck off.
  */
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import type {} from '../../dev/devApi' // window.__ll typing
 
 test.use({ viewport: { width: 844, height: 390 }, hasTouch: true })
+
+/** Presses the centre of the joystick (`knob`: its `.joy` pad; else the whole joystick area) and drags it by (`dx`,
+ * `dy`) px, leaving the button held: the caller releases it with `page.mouse.up()`. */
+async function dragJoystick(page: Page, dx: number, dy: number, knob = true): Promise<void> {
+  const joystick = page.getByTestId('ll-joystick')
+  const pad = await (knob ? joystick.locator('.joy') : joystick).boundingBox()
+  const x = pad!.x + pad!.width / 2
+  const y = pad!.y + pad!.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + dx, y + dy, { steps: 3 })
+}
 
 test('the home tile opens Lock & Load and level 1 is lowered and unlocked by real input', { tag: '@lock-and-load' }, async ({ page }) => {
   await page.goto('/')
@@ -21,12 +33,7 @@ test('the home tile opens Lock & Load and level 1 is lowered and unlocked by rea
   await expect(page.getByTestId('ll-lock')).toHaveCount(0)
 
   // Drag the joystick knob half way down (a gentle lowering speed that lands softly), hold until the box rests.
-  const pad = await page.getByTestId('ll-joystick').locator('.joy').boundingBox()
-  const cx = pad!.x + pad!.width / 2
-  const cy = pad!.y + pad!.height / 2
-  await page.mouse.move(cx, cy)
-  await page.mouse.down()
-  await page.mouse.move(cx, cy + 24, { steps: 3 })
+  await dragJoystick(page, 0, 24)
   await page.waitForFunction(() => window.__ll!.crane().rest !== null, undefined, { polling: 'raf', timeout: 20_000 })
   await page.mouse.up()
   expect(await page.evaluate(() => window.__ll!.crane().rest?.seated)).toBe(true)
@@ -45,12 +52,7 @@ test('blur and pause release the controls and hold the clock', { tag: '@lock-and
   await expect(page.getByTestId('ll-objective')).toHaveText('Lower onto Row 04 · Tier 82')
 
   // Hold the joystick right (trolley waterside) and the up key: both controls are live.
-  const pad = await page.getByTestId('ll-joystick').boundingBox()
-  const x = pad!.x + pad!.width / 2
-  const y = pad!.y + pad!.height / 2
-  await page.mouse.move(x, y)
-  await page.mouse.down()
-  await page.mouse.move(x + 40, y, { steps: 3 })
+  await dragJoystick(page, 40, 0, false)
   await page.keyboard.down('ArrowUp')
   await page.waitForFunction(() => window.__ll!.crane().trolleyInput > 0.5 && window.__ll!.crane().hoistInput > 0, undefined, { polling: 'raf' })
 
@@ -90,12 +92,7 @@ test('touch drives the crane through a lock: pick a box off the truck', { tag: '
   await expect(page.getByTestId('ll-objective')).toHaveText('Lower the spreader onto the box')
   await expect(page.getByTestId('ll-lock')).toHaveCount(0)
 
-  const pad = await page.getByTestId('ll-joystick').locator('.joy').boundingBox()
-  const cx = pad!.x + pad!.width / 2
-  const cy = pad!.y + pad!.height / 2
-  await page.mouse.move(cx, cy)
-  await page.mouse.down()
-  await page.mouse.move(cx, cy + 24, { steps: 3 })
+  await dragJoystick(page, 0, 24)
   await page.waitForFunction(() => window.__ll!.crane().rest !== null, undefined, { polling: 'raf', timeout: 20_000 })
   await page.mouse.up()
   expect(await page.evaluate(() => window.__ll!.crane().rest)).toMatchObject({ kind: 'truck', seated: true })
@@ -106,9 +103,7 @@ test('touch drives the crane through a lock: pick a box off the truck', { tag: '
   await expect(page.getByTestId('ll-objective')).toHaveText('Lift clear')
 
   // Lift with the joystick: once the box is clear of the chassis the truck drives off.
-  await page.mouse.move(cx, cy)
-  await page.mouse.down()
-  await page.mouse.move(cx, cy - 40, { steps: 3 })
+  await dragJoystick(page, 0, -40)
   await page.waitForFunction(() => window.__ll!.crane().truck === 'leave', undefined, { polling: 'raf', timeout: 10_000 })
   await page.mouse.up()
   await expect(page.getByTestId('ll-objective')).toHaveText('Lower onto Row 05 · Tier 82')

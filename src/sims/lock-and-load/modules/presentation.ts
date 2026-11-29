@@ -3,7 +3,7 @@
  * exactly what `present` returns.
  */
 import type { LevelData, LevelResult, Medal, ScoreState, ShiftState } from '../types/engine'
-import { guideTarget, jobSize, landingTier, lockOption, TRUCK_CLEAR } from './engine'
+import { guideTarget, jobSize, landingTier, lockOption, moveCells, TRUCK_CLEAR } from './engine'
 import { CHASSIS_TOP, ROW_LABELS, tierLabel, TRUCK_X } from './geometry'
 import type { LevelBest, Settlement } from './saves'
 import { MEDAL_ORDER } from './scoring'
@@ -51,10 +51,6 @@ const HINTS: Record<number, string> = { 1: S.hintLevel1, 2: S.hintLevel2, 3: S.h
 /** The hot-box timer turns urgent below this (s). */
 export const HOT_LOW_S = 6
 
-/** The real labels of a cell in bay 14: row index (0..5) and tier index (0 is deck tier 82). */
-export function cellLabel(row: number, tier: number): { row: string; tier: string } {
-  return { row: ROW_LABELS[row]!, tier: tierLabel(tier) }
-}
 /** How long a reward float shows (s of sim time). */
 export const FLOAT_S = 1.2
 
@@ -121,21 +117,6 @@ export function targetCellLabel(state: ShiftState, level: LevelData): { row: str
   const job = level.jobs[state.jobIndex]
   if (!job || job.from === 'deck') return null
   return { row: ROW_LABELS[job.target]!, tier: tierLabel(landingTier(state, job.target, jobSize(job), job.end ?? null)) }
-}
-
-/** One end of the current move on the bay plan: a cell's real labels, or the truck lane. */
-export type MoveEnd = { row: string; tier: string } | 'truck'
-
-/** The bay-plan cells of the current move: where the box comes from and where it goes (loading: truck or spreader
- * to a cell; discharge: the box's deck cell to the truck), or null when the level is done. */
-export function moveCells(state: ShiftState, level: LevelData): { from: MoveEnd; to: MoveEnd } | null {
-  const job = level.jobs[state.jobIndex]
-  if (state.done || !job) return null
-  if (job.from === 'deck') {
-    const tier = state.load ? (job.tier ?? state.bay[job.target]!) : (job.tier ?? state.bay[job.target]! - 1)
-    return { from: cellLabel(job.target, tier), to: 'truck' }
-  }
-  return { from: 'truck', to: cellLabel(job.target, landingTier(state, job.target, jobSize(job), job.end ?? null)) }
 }
 
 export function objectiveFor(state: ShiftState, level: LevelData): string {

@@ -150,6 +150,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => {
   unmounted = true
+  store.leave()
   cancelAnimationFrame(raf)
   window.removeEventListener('keydown', keyDown)
   window.removeEventListener('pointerdown', takeOver, true)

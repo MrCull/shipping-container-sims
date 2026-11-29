@@ -33,6 +33,10 @@ export const ROW_X: readonly number[] = [0, 1, 2, 3, 4, 5].map((i) => SHIP_CX + 
 export const ROW_LABELS: readonly string[] = ['06', '04', '02', '01', '03', '05']
 /** Deck tier number of the box placed on a stack of `height` boxes (82, 84, ...). */
 export const tierLabel = (height: number): string => String(82 + 2 * height)
+/** The real labels of a cell in bay 14: row index (0..5) and tier index (0 is deck tier 82). */
+export function cellLabel(row: number, tier: number): { row: string; tier: string } {
+  return { row: ROW_LABELS[row]!, tier: tierLabel(tier) }
+}
 
 /** The crane's legs: waterside and landside rails. */
 export const WATERSIDE_LEG_X = -3

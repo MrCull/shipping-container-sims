@@ -32,7 +32,10 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   key stops hoisting until released). Components pass pointer positions and event time stamps in.
 - **Renderer** (`modules/craneScene.ts`): `createCraneScene(canvas, loadKind, startBay)` builds the stylised crane,
   feeder, quay and yard (container canvas atlas, one draw call per box) and `frame(state, target, dt, mode)` draws
-  the views (below) and returns the `ViewLayout`. It owns no rules.
+  the views (below) and returns the `ViewLayout`. It owns no rules. `dispose()` (every level change rebuilds the
+  scene) frees everything through `disposeObjects(roots, extra)`: each geometry, material and material texture under
+  the scene and the blit scene, plus the cached box materials, once (`craneScene.test.ts`, headless). A new material
+  needs no bookkeeping as long as it is attached to the scene or passed in `extra`.
 - **Views** (`modules/viewLayout.ts`, pure, tested in `viewLayout.test.ts`): view modes, layout, camera aims and
   quality tiers as plain numbers; the renderer only applies them. See **Views and layout contract**.
 - **Store** (`store/lockAndLoadStore.ts`): sums the keyboard and the touch scheme (`scheme`: `joystick` is A,
@@ -82,10 +85,14 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   version resets. `settleLevel` keeps the best time (with its splits, profile version and upgrades) and the best
   medal separately and pays `medalPayout`. `exportSave` / `importSave` (JSON text; the settings card's Export save
   and Import save make it a file; an import also carries the settings). The store banks the run's coins at the finish, or when an unfinished started run is
-  left (restart, next level); `demo` (LL8 sets it) saves and pays nothing.
+  left (`leaveRun`: restart, another level, the level select, or the menu via `store.leave()` on unmount; once per
+  run); `demo` (LL8 sets it) saves and pays nothing.
 - **Analytics** (`trackEvent` from `src/utils/analytics.ts`, in the store): `lock_and_load_level_start` (level,
   demo) on every level load, `lock_and_load_level_complete` (level, medal, time, contacts, perfects, demo),
-  `lock_and_load_level_restart` (level, `replay` true when the level was finished: a voluntary replay).
+  `lock_and_load_level_restart` (level, `replay` true when the level was finished: a voluntary replay) and
+  `lock_and_load_level_fail` (level, `reason: 'abandon'`, `to`: `levels`, `menu`, `restart` or `level`, time,
+  contacts, hard_impacts). There is no fail screen (story 12), so the fail event is a started, unfinished run left
+  behind, sent once per run by `leaveRun`; a demo or a run with no input yet sends none.
 - Screenshot: `docs/prototypes/409/results.png`.
 
 ## Level select and onboarding (LL9, #411)
@@ -106,10 +113,10 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   Levels button and the results card's Levels button (`store.showLevelSelect()`, which banks an unfinished run's
   coins and pauses it). Screenshot: `docs/prototypes/411/level-select.png`.
 - **Onboarding** (`modules/onboarding.ts`, presentation, pure; `components/ui/ThumbHint.vue`): `LEVEL_CONTROLS`
-  (level 1 hoist; level 2 trolley, then the travel flick; level 3 Lock). `learn(learned, state)` adds what the live
-  state shows done (hoist or trolley input, `auto.target` travel, a lock under way); the store folds it in every
-  frame and after Lock, and resets it on each level load. `thumbHint(level, state, learned)` is the first control not
-  yet done (Lock's only while the Lock button shows), null while paused or done. The component animates a thumb
+  (level 1 hoist, then Unlock; level 2 trolley, then the travel flick; level 3 Lock). `learn(learned, state)` adds
+  what the live state shows done (hoist or trolley input, `auto.target` travel, a lock or unlock under way); the
+  store folds it in every frame and after Lock, and resets it on each level load. `thumbHint(level, state, learned)`
+  is the first control not yet done (Lock's or Unlock's only while that button shows), null while paused or done. The component animates a thumb
   (drag down, push sideways, flick up, tap) with one short line, pointer events passing through; while it shows, the
   older text `hint` pill is hidden.
 
@@ -212,9 +219,11 @@ store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting
 - **Handedness:** `controlPlacement(handed)` gives the side of the joystick pad and of each slider; left-handed
   mirrors them all (`CraneJoystick` `side`, `CraneSliders` `trolley-side` / `hoist-side`). The bay plan stays top
   left in both: on the right it would cover the cab view's height gauge.
-- **Steady hands** (accessibility assist): `steadyAxes` scales every crane axis by `STEADY_HANDS_GAIN` (0.6) in the
-  store's `sendInput`, so it is in the recorded input stream. A best set with it on is saved `assisted: true` (a
-  faster unassisted run clears it); `presentResults(...).assisted` shows an `Assisted` chip on the results card.
+- **Steady hands** (accessibility assist): damps the load's swing, not the crane. `steadyProfile(on)` is `ARCADE_V1`,
+  or with the assist the same profile with `damping` times `STEADY_HANDS_DAMPING` (3): same speeds and accelerations,
+  the swing settles about three times faster. The store builds each run's shift with it at level load (a change
+  mid-run applies from the next load or restart) and saves that run's best `assisted: true` (a faster unassisted run
+  clears it); the medal reference times (L1 to L4, L5 autopilot) stay on the stock profile. `presentResults(...).assisted` shows an `Assisted` chip on the results card.
 - **Phone layout** (`LockAndLoad.vue` styles): top-left, top-right, the Lock button and the controls keep clear of
   `env(safe-area-inset-*)` (non-zero only once the page's viewport meta has `viewport-fit=cover`, which is
   app-wide and not set yet); `.ll-root` has `touch-action: none` and `overscroll-behavior: none`, so the game area
@@ -282,7 +291,7 @@ The one-time swing hint fires (`state.swingHintAt`) when a load on a rope over 1
 - **Hot box:** `state.hotLeft` is set on lock and runs down only while it is carried (a pause stops it);
   `moveComplete.hotOnTime` reports it, LL7 pays the bonus. `present().hotTimer` (`Hot box · 12.3 s`, `low` under 6 s,
   `Hot bonus missed` at 0) is drawn above the box at `SceneLayout.boxAt` (`frame` returns it).
-- **Bay-plan cells:** `moveCells(state, level)` (presentation) is the current move's `{ from, to }`, each a cell's
+- **Bay-plan cells:** `moveCells(state, level)` (engine, shared by presentation and guidance; `cellLabel` is in `geometry.ts`) is the current move's `{ from, to }`, each a cell's
   real labels or `'truck'` (loading: truck to cell; discharge: deck cell to truck).
 - **Objectives** (discharge): `Lower the spreader onto Row .. · Tier ..`, `Seated: lock on`, `Locking`, `Lower onto
   the waiting truck` (or `Truck on its way · hold the box clear of the lane`), `Seated. Unlock to release the box`,

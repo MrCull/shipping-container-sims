@@ -1,13 +1,21 @@
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { trackEvent } from '@/utils/analytics'
 import { emptySave } from '../modules/saves'
 import { MEDAL_COINS } from '../modules/scoring'
 import { VIEW_MODES } from '../modules/viewLayout'
 import type { ShiftEvent } from '../types/engine'
 import { useLockAndLoadStore } from './lockAndLoadStore'
 
+vi.mock('@/utils/analytics', () => ({ trackEvent: vi.fn() }))
+const tracked = vi.mocked(trackEvent)
+const named = (name: string) => tracked.mock.calls.filter(([n]) => n === name).map(([, p]) => p)
+
 describe('lock-and-load store', () => {
-  beforeEach(() => setActivePinia(createPinia()))
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    tracked.mockClear()
+  })
 
   it('reads the live engine state after a level load, and the down key lowers the box in fixed steps', () => {
     const store = useLockAndLoadStore()
@@ -211,13 +219,52 @@ describe('lock-and-load store', () => {
     expect(store.thumbHint?.control).toBe('hoist')
   })
 
-  it('settings are saved, open the default camera and steady hands damps touch input', () => {
+  it('settings are saved and open the default camera; steady hands keeps full input and tags the next run assisted', () => {
     const store = useLockAndLoadStore()
     store.loadLevel(1)
     store.setSettings({ steadyHands: true, camera: 'cab', scheme: 'sliders', guidance: 'off' })
     expect(store.save.settings).toMatchObject({ steadyHands: true, camera: 'cab', scheme: 'sliders', guidance: 'off' })
     expect([store.viewMode, store.scheme, store.guidance]).toEqual(['cab', 'sliders', 'off'])
     store.setTouch(1, 0)
-    expect(store.engineState().input.trolley).toBeCloseTo(0.6)
+    expect(store.engineState().input.trolley).toBe(1)
+    // The assist (its damped profile) applies from the next level load.
+    store.loadLevel(1)
+    finishLevel1(store)
+    expect(store.save.levels['1']!.assisted).toBe(true)
+  })
+
+  it('analytics: start, complete, voluntary replay, and a fail (abandon) for a run left unfinished, once per run', () => {
+    const store = useLockAndLoadStore()
+    store.loadLevel(1)
+    // Not started yet (no input): leaving sends no fail.
+    store.loadLevel(2)
+    expect(named('lock_and_load_level_fail')).toEqual([])
+    store.setTouch(0.5, 0)
+    store.frame(200)
+    store.showLevelSelect()
+    store.loadLevel(2)
+    expect(named('lock_and_load_level_fail')).toEqual([
+      expect.objectContaining({ level: 2, reason: 'abandon', to: 'levels', contacts: 0, hard_impacts: 0 }),
+    ])
+    store.setTouch(0, 0.5)
+    store.frame(200)
+    store.restartLevel()
+    store.setTouch(0, 0.5)
+    store.frame(200)
+    store.leave()
+    expect(named('lock_and_load_level_fail').map((p) => p!.to)).toEqual(['levels', 'restart', 'menu'])
+    expect(named('lock_and_load_level_restart')).toEqual([{ level: 2, replay: false }])
+    tracked.mockClear()
+    store.loadLevel(1)
+    finishLevel1(store)
+    store.restartLevel()
+    expect(tracked.mock.calls.map(([n]) => n)).toEqual([
+      'lock_and_load_level_start',
+      'lock_and_load_level_complete',
+      'lock_and_load_level_restart',
+      'lock_and_load_level_start',
+    ])
+    expect(named('lock_and_load_level_restart')).toEqual([{ level: 1, replay: true }])
+    expect(named('lock_and_load_level_complete')[0]).toMatchObject({ level: 1, medal: expect.any(String), contacts: expect.any(Number) })
   })
 })

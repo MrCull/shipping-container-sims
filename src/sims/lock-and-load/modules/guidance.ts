@@ -4,9 +4,8 @@
  * height gauge from what these functions return. Guidance is white with dark outlines, never a container colour.
  */
 import type { BayEnd, LevelData, ShiftState } from '../types/engine'
-import { guideTarget, jobSize, landingTier, lockOption, SEAT_TOLERANCE, travelBottom } from './engine'
+import { guideTarget, jobSize, landingTier, lockOption, moveCells, SEAT_TOLERANCE, travelBottom } from './engine'
 import { BOX_HALF, CHASSIS_HALF, CHASSIS_TOP, DECK_Y, BOX_H, ROW_GAP, ROW_LABELS, ROW_X, tierLabel, TRUCK_X } from './geometry'
-import { moveCells } from './presentation'
 import { S } from './strings'
 
 /** The player's Guidance setting. */

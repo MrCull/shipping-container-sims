@@ -26,7 +26,7 @@ import {
   type SaveStorage,
   type Settlement,
 } from '../modules/saves'
-import { steadyAxes, updateSettings, type Settings } from '../modules/settings'
+import { steadyProfile, updateSettings, type Settings } from '../modules/settings'
 import { nextViewMode, type ViewMode } from '../modules/viewLayout'
 import type { AutoTarget, LevelData, LevelResult, Shift, ShiftEvent, ShiftState } from '../types/engine'
 
@@ -45,6 +45,8 @@ function browserStorage(): SaveStorage | null {
 export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   const level = shallowRef<LevelData>(levelByNumber(1))
   let shift: Shift = createShift(level.value)
+  /** This run is played with steady hands (its profile was made with the assist on), so its best is assisted. */
+  let runAssisted = false
   /** Bumped every frame that advanced the engine, so computed views re-read the mutable engine state. */
   const version = ref(0)
   const lastResult = ref<LevelResult | null>(null)
@@ -89,7 +91,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   }
   /** Back to the level select (pause card, results); an unfinished run banks its coins. */
   function showLevelSelect(): void {
-    bankRun()
+    leaveRun('levels')
     releaseAll()
     if (shift.state.running && !shift.state.done && !shift.state.paused) shift.dispatch({ type: 'pause', paused: true })
     screen.value = 'select'
@@ -100,10 +102,29 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     save.value = next
     writeSave(storage, next)
   }
-  /** Banks the run's net coins into the wallet (on the finish, or when a run is left unfinished). */
-  function bankRun(): void {
-    if (demo.value || !shift.state.running || shift.state.done) return
-    if (shift.state.score.coins !== 0) setSave(addCoins(save.value, shift.state.score.coins))
+  /** Leaves a started, unfinished run (to the level select, the menu, a restart or another level), once per run:
+   * banks its net coins and sends the level's fail event. The game has no fail screen (story 12), so a fail is a run
+   * left before the finish: `lock_and_load_level_fail` with `reason: 'abandon'` and `to`. A demo saves, pays and
+   * reports nothing. */
+  let runLeft = false
+  function leaveRun(to: 'levels' | 'menu' | 'restart' | 'level'): void {
+    const st = shift.state
+    if (runLeft || demo.value || !st.running || st.done) return
+    runLeft = true
+    if (st.score.coins !== 0) setSave(addCoins(save.value, st.score.coins))
+    trackEvent('lock_and_load_level_fail', {
+      level: level.value.n,
+      reason: 'abandon',
+      to,
+      time: Number(st.levelTime.toFixed(1)),
+      contacts: st.contacts,
+      hard_impacts: st.hardImpacts,
+    })
+  }
+  /** Leaving the sim (back to the menu, on unmount): an unfinished run is left. */
+  function leave(): void {
+    leaveRun('menu')
+    releaseAll()
   }
   function finish(result: LevelResult): void {
     const st = shift.state
@@ -112,7 +133,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
         splits: st.score.splits,
         profileVersion: shift.record.profileVersion,
         upgrades: shift.record.upgrades,
-        assisted: save.value.settings.steadyHands,
+        assisted: runAssisted,
       })
       setSave(settlement.value.save)
     }
@@ -147,7 +168,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   }
   /** Changes some settings and saves them; a new default camera switches the camera now. */
   function setSettings(change: Partial<Settings>): void {
-    if (change.scheme || change.steadyHands !== undefined) releaseAll()
+    if (change.scheme) releaseAll()
     setSave(updateSettings(save.value, change))
     if (change.camera) viewMode.value = change.camera
   }
@@ -176,14 +197,16 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   }
   attach()
 
-  function loadLevel(n: number, asDemo = false): void {
-    bankRun()
+  function loadLevel(n: number, asDemo = false, reason: 'restart' | 'level' = 'level'): void {
+    leaveRun(reason)
     demo.value = asDemo
     pilot = null
     demoRunning.value = false
     settlement.value = null
     level.value = levelByNumber(n)
-    shift = createShift(level.value)
+    runLeft = false
+    runAssisted = save.value.settings.steadyHands
+    shift = createShift(level.value, { profile: steadyProfile(runAssisted) })
     attach()
     acc = 0
     keyboard.release()
@@ -216,15 +239,14 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
    * level was finished (a voluntary replay). */
   function restartLevel(): void {
     trackEvent('lock_and_load_level_restart', { level: level.value.n, replay: shift.state.done })
-    loadLevel(level.value.n)
+    loadLevel(level.value.n, false, 'restart')
   }
 
   function sendInput(): void {
     if (shift.state.done || shift.state.paused) return
     const k = keyboard.axes()
     const c = (v: number) => Math.max(-1, Math.min(1, v))
-    const axes = steadyAxes({ trolley: c(k.trolley + touch.trolley), hoist: c(k.hoist + touch.hoist) }, save.value.settings.steadyHands)
-    shift.dispatch({ type: 'input', ...axes })
+    shift.dispatch({ type: 'input', trolley: c(k.trolley + touch.trolley), hoist: c(k.hoist + touch.hoist) })
   }
 
   /** A key press (`KeyboardEvent.code`) at time `t` (ms). Returns true when the key was a game key. */
@@ -368,6 +390,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     screen,
     enter,
     showLevelSelect,
+    leave,
     thumbHint,
     levelSelect,
     demo,

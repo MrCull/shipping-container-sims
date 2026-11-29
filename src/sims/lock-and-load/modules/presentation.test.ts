@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Shift } from '../types/engine'
-import { createShift, STEP_S } from './engine'
-import { CHASSIS_TOP, DECK_Y, ROW_LABELS, ROW_X, TRUCK_X } from './geometry'
+import { createShift, moveCells, STEP_S } from './engine'
+import { cellLabel, CHASSIS_TOP, DECK_Y, ROW_LABELS, ROW_X, TRUCK_X } from './geometry'
 import { LEVELS } from './levels'
-import { cellLabel, moveCells, present } from './presentation'
+import { present } from './presentation'
 import { flyTo } from './testPilot'
 
 const L1 = LEVELS[0]!

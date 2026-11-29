@@ -3,7 +3,8 @@ import type { LevelResult, ScoreState } from '../types/engine'
 import { levelByNumber } from './levels'
 import { presentResults } from './presentation'
 import { emptySave, exportSave, importSave, loadSave, settleLevel, writeSave, type SaveStorage } from './saves'
-import { controlPlacement, DEFAULT_SETTINGS, steadyAxes, STEADY_HANDS_GAIN, updateSettings, type Settings } from './settings'
+import { ARCADE_V1, createShift, STEP_S } from './engine'
+import { controlPlacement, DEFAULT_SETTINGS, steadyProfile, updateSettings, type Settings } from './settings'
 
 function memory(): SaveStorage {
   const data = new Map<string, string>()
@@ -50,9 +51,32 @@ describe('settings', () => {
     for (const k of Object.keys(right) as (keyof typeof right)[]) expect(left[k]).not.toBe(right[k])
   })
 
-  it('steady hands damps the crane input and leaves it untouched when off', () => {
-    expect(steadyAxes({ trolley: 1, hoist: -0.5 }, false)).toEqual({ trolley: 1, hoist: -0.5 })
-    expect(steadyAxes({ trolley: 1, hoist: -0.5 }, true)).toEqual({ trolley: STEADY_HANDS_GAIN, hoist: -0.5 * STEADY_HANDS_GAIN })
+  it('steady hands damps the swing at full crane speed; off is the stock profile', () => {
+    expect(steadyProfile(false)).toBe(ARCADE_V1)
+    /** Drives level 2's trolley at full input for 1.5 s, stops it, and returns the top trolley speed and the largest
+     * sideways swing of the load (m) from 3 s to 6 s after the stop: the swing still left. */
+    const drive = (on: boolean) => {
+      const shift = createShift(levelByNumber(2), { profile: steadyProfile(on) })
+      let speed = 0
+      let swing = 0
+      shift.dispatch({ type: 'input', trolley: 1, hoist: 0 })
+      for (let i = 0; i < 1.5 / STEP_S; i++) {
+        shift.tick(STEP_S)
+        speed = Math.max(speed, Math.abs(shift.state.trolleyV))
+      }
+      shift.dispatch({ type: 'input', trolley: 0, hoist: 0 })
+      for (let i = 0; i < 3 / STEP_S; i++) shift.tick(STEP_S)
+      for (let i = 0; i < 3 / STEP_S; i++) {
+        shift.tick(STEP_S)
+        swing = Math.max(swing, Math.abs(shift.state.loadX - shift.state.trolleyX))
+      }
+      return { speed, swing }
+    }
+    const stock = drive(false)
+    const steady = drive(true)
+    expect(steady.speed).toBe(stock.speed)
+    expect(stock.swing).toBeGreaterThan(0.2)
+    expect(steady.swing).toBeLessThan(stock.swing * 0.5)
   })
 
   it('steady hands marks the personal best and its results screen as assisted', () => {

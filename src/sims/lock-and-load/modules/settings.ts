@@ -2,7 +2,9 @@
  * Lock & Load settings (LL11): the player's choices, kept in the save so export and import carry them. Pure: the
  * store reads them, the settings card writes them through `updateSettings`.
  */
+import type { HandlingProfile } from '../types/engine'
 import type { ControlScheme } from './controls'
+import { ARCADE_V1 } from './engine'
 import { GUIDANCE_SETTINGS, type GuidanceSetting } from './guidance'
 import { VIEW_MODES, type ViewMode } from './viewLayout'
 
@@ -14,7 +16,7 @@ export interface Settings {
   scheme: ControlScheme
   handed: Handed
   haptics: boolean
-  /** Accessibility assist: damps the crane input; personal bests set with it are tagged assisted. */
+  /** Accessibility assist: damps the load's swing (full crane speed); personal bests set with it are tagged assisted. */
   steadyHands: boolean
   guidance: GuidanceSetting
   /** The camera a level opens with. */
@@ -30,8 +32,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = {
   camera: 'split',
 }
 
-/** Steady hands scales every crane axis by this. */
-export const STEADY_HANDS_GAIN = 0.6
+/** Steady hands multiplies the pendulum damping by this: the load settles in about a third of the time, while the
+ * trolley and hoist keep their full speed. */
+export const STEADY_HANDS_DAMPING = 3
 
 const pick = <T>(v: unknown, allowed: readonly T[], fallback: T): T => (allowed.includes(v as T) ? (v as T) : fallback)
 const bool = (v: unknown, fallback: boolean) => (typeof v === 'boolean' ? v : fallback)
@@ -72,7 +75,8 @@ export function controlPlacement(handed: Handed): ControlPlacement {
   return { stick: flip(right.stick), trolley: flip(right.trolley), hoist: flip(right.hoist) }
 }
 
-/** The crane axes after the steady hands damping. */
-export function steadyAxes(axes: { trolley: number; hoist: number }, on: boolean): { trolley: number; hoist: number } {
-  return on ? { trolley: axes.trolley * STEADY_HANDS_GAIN, hoist: axes.hoist * STEADY_HANDS_GAIN } : axes
+/** The handling profile a level is played with: the stock arcade profile, or with steady hands the same profile
+ * with a stronger swing damping (same speeds and accelerations). */
+export function steadyProfile(on: boolean, base: Readonly<HandlingProfile> = ARCADE_V1): Readonly<HandlingProfile> {
+  return on ? { ...base, damping: base.damping * STEADY_HANDS_DAMPING } : base
 }

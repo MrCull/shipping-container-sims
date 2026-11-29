@@ -10,13 +10,24 @@ function run(shift: Shift, seconds: number, trolley = 0, hoist = 0): void {
 }
 
 describe('thumb hints', () => {
-  it('level 1 shows the hoist hint until the hoist is used, then none', () => {
-    const shift = createShift(LEVELS[0]!)
+  it('level 1 shows the hoist hint until the hoist is used, then the Unlock hint once seated, gone once unlocked', () => {
+    const L1 = LEVELS[0]!
+    const shift = createShift(L1)
     let learned: ReadonlySet<Control> = new Set()
-    expect(thumbHint(LEVELS[0]!, shift.state, learned)).toMatchObject({ control: 'hoist', gesture: 'down' })
+    expect(thumbHint(L1, shift.state, learned)).toMatchObject({ control: 'hoist', gesture: 'down' })
     run(shift, 0.1, 0, -0.5)
     learned = learn(learned, shift.state)
-    expect(thumbHint(LEVELS[0]!, shift.state, learned)).toBeNull()
+    // Unlock's hint waits for the Unlock button.
+    expect(thumbHint(L1, shift.state, learned)).toBeNull()
+    shift.dispatch({ type: 'input', trolley: 0, hoist: -0.12 })
+    for (let i = 0; i < 4800 && !shift.state.rest; i++) shift.tick(STEP_S)
+    run(shift, 0.1)
+    expect(thumbHint(L1, shift.state, learned)).toMatchObject({ control: 'unlock', gesture: 'tap' })
+    expect(shift.dispatch({ type: 'lock' }).ok).toBe(true)
+    learned = learn(learned, shift.state)
+    expect(learned.has('unlock')).toBe(true)
+    run(shift, LOCK_TIME + 0.05)
+    expect(thumbHint(L1, shift.state, learned)).toBeNull()
   })
 
   it('level 2 shows the trolley hint, then the travel flick, each gone once done', () => {

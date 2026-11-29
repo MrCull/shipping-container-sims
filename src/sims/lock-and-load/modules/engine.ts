@@ -29,6 +29,7 @@ import {
   BOX_H,
   BOX_HALF,
   BOX_W,
+  cellLabel,
   CHASSIS_HALF,
   CHASSIS_TOP,
   DECK_Y,
@@ -172,6 +173,22 @@ export function routeTop(state: ShiftState): number {
  * at most `TRAVEL_ROPE`. */
 export function travelBottom(state: ShiftState): number {
   return Math.max(routeTop(state) + TRAVEL_CLEARANCE, SHEAVE_Y - belowHeadblock(state) - TRAVEL_ROPE)
+}
+
+/** One end of the current move on the bay plan: a cell's real labels, or the truck lane. */
+export type MoveEnd = { row: string; tier: string } | 'truck'
+
+/** The bay-plan cells of the current move: where the box comes from and where it goes (loading: truck or spreader
+ * to a cell; discharge: the box's deck cell to the truck), or null when the level is done. Shared by presentation and
+ * guidance, so it lives here, below both. */
+export function moveCells(state: ShiftState, level: LevelData): { from: MoveEnd; to: MoveEnd } | null {
+  const job = level.jobs[state.jobIndex]
+  if (state.done || !job) return null
+  if (job.from === 'deck') {
+    const tier = state.load ? (job.tier ?? state.bay[job.target]!) : (job.tier ?? state.bay[job.target]! - 1)
+    return { from: cellLabel(job.target, tier), to: 'truck' }
+  }
+  return { from: 'truck', to: cellLabel(job.target, landingTier(state, job.target, jobSize(job), job.end ?? null)) }
 }
 
 /** Where the player is heading now: the target cell while carrying (a `deck` job: the empty chassis of the parked

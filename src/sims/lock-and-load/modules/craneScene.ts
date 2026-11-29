@@ -412,6 +412,26 @@ export interface CraneScene {
   dispose(): void
 }
 
+/** Frees every geometry, material and texture (any texture a material holds, such as `map`) under `roots`, plus the
+ * `extra` materials, each exactly once even when shared. The scene is rebuilt on every level change, so anything it
+ * made and this misses leaks GPU memory. */
+export function disposeObjects(roots: readonly T.Object3D[], extra: readonly T.Material[] = []): void {
+  const geometries = new Set<T.BufferGeometry>()
+  const materials = new Set<T.Material>(extra)
+  const textures = new Set<T.Texture>()
+  for (const root of roots) {
+    root.traverse((o) => {
+      const { geometry, material } = o as Partial<T.Mesh>
+      if (geometry) geometries.add(geometry)
+      if (material) for (const m of Array.isArray(material) ? material : [material]) materials.add(m)
+    })
+  }
+  for (const m of materials) for (const v of Object.values(m)) if (v instanceof T.Texture) textures.add(v)
+  for (const g of geometries) g.dispose()
+  for (const m of materials) m.dispose()
+  for (const t of textures) t.dispose()
+}
+
 /** Builds the world on `canvas` and returns the per-frame renderer. */
 /** `deckKinds`: start-bay boxes a discharge job takes off (a hazardous box is drawn as one before it is lifted). */
 export function createCraneScene(
@@ -904,16 +924,9 @@ export function createCraneScene(
     qualityTier: () => quality.tier(),
     dispose() {
       cabTarget?.dispose()
-      blitMat.dispose()
-      postMat.map?.dispose()
+      // Box materials can be cached but no longer drawn (a cleared load or bay), so they are passed in as well.
+      disposeObjects([scene, blitScene], [...mats.values(), postMat, blitMat])
       renderer.dispose()
-      scene.traverse((o) => {
-        if (o instanceof T.Mesh) o.geometry.dispose()
-      })
-      for (const m of mats.values()) {
-        m.map?.dispose()
-        m.dispose()
-      }
     },
   }
 }

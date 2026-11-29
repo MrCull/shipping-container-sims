@@ -96,6 +96,7 @@ export const S = {
   thumbTrolley: 'Push sideways to move the trolley',
   thumbFlick: 'Flick up to lift to travel height',
   thumbLock: 'Tap Lock to lock on',
+  thumbUnlock: 'Tap Unlock to release the box',
   alignSeated: (action: string) => `Seated, ${action}`,
   alignLiftThen: (dir: 'left' | 'right', m: string) => `Lift ▲ a little, then trolley ${dir === 'left' ? '◀' : '▶'} ${m} m`,
   alignTrolley: (dir: 'left' | 'right', m: string) => (dir === 'left' ? `◀ Trolley left ${m} m` : `Trolley right ▶ ${m} m`),
