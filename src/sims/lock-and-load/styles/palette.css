@@ -1,0 +1,17 @@
+/* Lock & Load HUD tokens: white guidance with dark outlines, never a container colour. */
+.ll-root {
+  --ll-ink: #1b2838;
+  --ll-ink-soft: rgba(27, 40, 56, 0.72);
+  --ll-pill: rgba(255, 255, 255, 0.92);
+  --ll-pill-dark: rgba(27, 40, 56, 0.78);
+  --ll-white: #ffffff;
+  --ll-go: #17b38a;
+  --ll-go-dark: #0e8a69;
+  --ll-badge: #ffcf3d;
+  --ll-shadow: rgba(10, 18, 30, 0.28);
+  --ll-bronze: #b8692e;
+  --ll-silver: #8d9aa8;
+  --ll-gold: #e9a100;
+  --ll-master: #0f8fb3;
+  --ll-sky: #d8eef9;
+}

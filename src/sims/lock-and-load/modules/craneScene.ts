@@ -1,0 +1,539 @@
+/**
+ * Lock & Load thin Three.js renderer: the stylised STS crane, the feeder with bay 14 and the quay, seen from the
+ * side along the quay with a long lens. It only draws the engine state (`frame`); it owns no rules. Ported from the
+ * prototype's `buildCrane`, `buildWorld`, container canvas atlas and side camera (docs/prototypes/lock-and-load/).
+ */
+import * as T from 'three'
+import type { BoxKind, ShiftState } from '../types/engine'
+import {
+  BOOM_Y,
+  BOX_H,
+  BOX_L,
+  BOX_W,
+  DECK_Y,
+  HEADBLOCK_TO_BOTTOM,
+  HULL_X0,
+  HULL_X1,
+  LANDSIDE_LEG_X,
+  ROW_X,
+  SHEAVE_Y,
+  SHIP_CX,
+  WATERSIDE_LEG_X,
+} from './geometry'
+import { seededRandom } from './engine'
+
+const WL = WATERSIDE_LEG_X
+const LL = LANDSIDE_LEG_X
+const LZ = 9
+const BY = BOOM_Y
+const PY = SHEAVE_Y
+/** Bay centres along the ship; index 3 is the working bay 14 at z 0. */
+const BAY_Z = [-40.5, -27, -13.5, 0, 13.5, 27]
+const PAL = {
+  crane: 0xffb21f,
+  craneDark: 0x2d3540,
+  white: 0xf2f3ef,
+  glass: 0x2b4d6e,
+  quay: 0xe6d8bd,
+  asphalt: 0x6c7078,
+  lineY: 0xffcf3d,
+  lineW: 0xf4f4ef,
+  water: 0x2a90cd,
+  hull: 0x23416c,
+  boot: 0xcc4335,
+  hatch: 0x5f8175,
+  rail: 0x4a4f57,
+  rope: 0x22262c,
+  grey: 0x9aa3ab,
+  sky: 0xd8eef9,
+}
+const BOX_COLOURS = [0x2f6fd6, 0xe04a3a, 0x2fa36a, 0xf08a24, 0x1f9fb0, 0xc8382d, 0x2a58a6, 0xe2ad1f, 0x7b8a99]
+const OTHER_BAYS = [
+  [3, 3, 4, 4, 3, 3],
+  [2, 3, 3, 3, 3, 2],
+  [1, 2, 2, 3, 2, 1],
+  null,
+  [0, 0, 1, 1, 0, 0],
+  [0, 0, 0, 0, 0, 0],
+]
+
+const M = (c: number, o: T.MeshStandardMaterialParameters = {}) =>
+  new T.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, ...o })
+
+function box(parent: T.Object3D, mat: T.Material, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, cast = true): T.Mesh {
+  const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), mat)
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+  m.castShadow = cast
+  m.receiveShadow = true
+  parent.add(m)
+  return m
+}
+function beam(parent: T.Object3D, mat: T.Material, a: [number, number, number], b: [number, number, number], w: number, h: number): void {
+  const A = new T.Vector3(...a)
+  const B = new T.Vector3(...b)
+  const m = new T.Mesh(new T.BoxGeometry(w, h, A.distanceTo(B)), mat)
+  m.position.copy(A).add(B).multiplyScalar(0.5)
+  m.lookAt(B)
+  m.castShadow = true
+  m.receiveShadow = true
+  parent.add(m)
+}
+function shade(hex: number, f: number): string {
+  const c = new T.Color(hex)
+  if (f <= 1) c.multiplyScalar(f)
+  else c.lerp(new T.Color(1, 1, 1), f - 1)
+  return '#' + c.getHexString()
+}
+
+/** One box geometry whose UVs map into a 512 x 256 atlas: long sides, door ends and roof. */
+function boxGeometry(): T.BoxGeometry {
+  const g = new T.BoxGeometry(BOX_W, BOX_H, BOX_L)
+  const p = g.attributes.position!
+  const uv = g.attributes.uv!
+  for (let f = 0; f < 6; f++)
+    for (let k = 0; k < 4; k++) {
+      const i = f * 4 + k
+      const xn = (p.getX(i) + BOX_W / 2) / BOX_W
+      const yn = (p.getY(i) + BOX_H / 2) / BOX_H
+      const zn = (p.getZ(i) + BOX_L / 2) / BOX_L
+      let U: number
+      let V: number
+      if (f < 2) {
+        U = zn
+        V = 1 - (112 * (1 - yn)) / 256
+      } else if (f < 4) {
+        U = (256 + zn * 256) / 512
+        V = 1 - (112 + xn * 56) / 256
+      } else {
+        const off = f === 4 ? 128 : 0
+        U = (off + xn * 128) / 512
+        V = 1 - (112 + (1 - yn) * 128) / 256
+      }
+      uv.setXY(i, U, V)
+    }
+  uv.needsUpdate = true
+  return g
+}
+
+function boxTexture(kind: BoxKind, color: number): T.CanvasTexture {
+  const cv = document.createElement('canvas')
+  cv.width = 512
+  cv.height = 256
+  const g = cv.getContext('2d')!
+  const base = kind === 'reefer' ? 0xeef1f4 : color
+  const sh = (f: number) => shade(base, f)
+  const dark = '#262b31'
+  g.fillStyle = sh(1)
+  g.fillRect(0, 0, 512, 256)
+  const n = 36
+  const w = 512 / n
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = sh(0.84)
+    g.fillRect(i * w + w * 0.6, 10, w * 0.28, 92)
+    g.fillStyle = sh(1.1)
+    g.fillRect(i * w + w * 0.08, 10, w * 0.22, 92)
+  }
+  g.fillStyle = sh(0.6)
+  g.fillRect(0, 0, 512, 10)
+  g.fillRect(0, 102, 512, 10)
+  g.fillRect(0, 0, 10, 112)
+  g.fillRect(502, 0, 10, 112)
+  g.fillStyle = dark
+  for (const [x, y] of [[0, 0], [494, 0], [0, 96], [494, 96]] as const) g.fillRect(x, y, 18, 16)
+  if (kind === 'reefer') {
+    g.fillStyle = '#2f78d6'
+    g.fillRect(14, 30, 6, 52)
+    g.fillRect(492, 30, 6, 52)
+    g.strokeStyle = '#2f78d6'
+    g.lineWidth = 5
+    for (let a = 0; a < 3; a++) {
+      const an = (a * Math.PI) / 3
+      g.beginPath()
+      g.moveTo(256 - 18 * Math.cos(an), 56 - 18 * Math.sin(an))
+      g.lineTo(256 + 18 * Math.cos(an), 56 + 18 * Math.sin(an))
+      g.stroke()
+    }
+  }
+  const door = (ox: number, machinery: boolean) => {
+    g.fillStyle = sh(0.95)
+    g.fillRect(ox, 112, 128, 128)
+    g.fillStyle = sh(0.6)
+    g.fillRect(ox, 112, 128, 8)
+    g.fillRect(ox, 232, 128, 8)
+    g.fillRect(ox, 112, 8, 128)
+    g.fillRect(ox + 120, 112, 8, 128)
+    if (machinery) {
+      g.fillStyle = '#3a4048'
+      g.fillRect(ox + 14, 126, 100, 96)
+      g.fillStyle = '#4c535c'
+      for (let y = 132; y < 218; y += 8) g.fillRect(ox + 18, y, 92, 4)
+      g.fillStyle = '#242930'
+      g.beginPath()
+      g.arc(ox + 42, 160, 16, 0, 7)
+      g.arc(ox + 86, 160, 16, 0, 7)
+      g.fill()
+      g.fillStyle = '#7dffc9'
+      g.fillRect(ox + 48, 198, 32, 10)
+    } else {
+      g.fillStyle = sh(0.6)
+      g.fillRect(ox + 62, 112, 4, 128)
+      g.fillStyle = sh(0.72)
+      for (const x of [22, 44, 84, 106]) g.fillRect(ox + x - 2, 120, 4, 112)
+    }
+    g.fillStyle = dark
+    for (const [x, y] of [[0, 112], [112, 112], [0, 224], [112, 224]] as const) g.fillRect(ox + x, y, 16, 16)
+  }
+  door(0, false)
+  door(128, kind === 'reefer')
+  g.fillStyle = sh(0.93)
+  g.fillRect(256, 112, 256, 56)
+  g.fillStyle = sh(0.82)
+  for (let x = 264; x < 508; x += 12) g.fillRect(x, 116, 3, 48)
+  g.fillStyle = sh(0.6)
+  g.fillRect(256, 112, 256, 4)
+  g.fillRect(256, 164, 256, 4)
+  const tex = new T.CanvasTexture(cv)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.anisotropy = 4
+  return tex
+}
+
+interface Crane {
+  group: T.Group
+  steel: T.Group
+  trolley: T.Group
+  hoist: T.Group
+  load: T.Group
+  ropes: T.Mesh[]
+  lights: T.MeshStandardMaterial
+  near: T.MeshStandardMaterial[]
+}
+
+function buildCrane(): Crane {
+  const g = new T.Group()
+  const steel = new T.Group()
+  g.add(steel)
+  const mY = M(PAL.crane, { roughness: 0.55 })
+  const mD = M(PAL.craneDark, { roughness: 0.7 })
+  const mW = M(PAL.white)
+  const mG = M(PAL.glass, { roughness: 0.25, metalness: 0.2 })
+  const mYn = M(PAL.crane, { roughness: 0.55 })
+  const mDn = M(PAL.craneDark, { roughness: 0.7 })
+  for (const x of [WL, LL])
+    for (const z of [-LZ, LZ]) {
+      const y = z > 0 ? mYn : mY
+      const d = z > 0 ? mDn : mD
+      box(steel, d, x - 0.95, x + 0.95, 0.45, 1.4, z - 2.7, z + 2.7)
+      box(steel, d, x - 0.6, x + 0.6, 0, 0.6, z - 2.5, z - 0.5)
+      box(steel, d, x - 0.6, x + 0.6, 0, 0.6, z + 0.5, z + 2.5)
+      box(steel, y, x - 0.8, x + 0.8, 1.4, BY + 2.2, z - 0.8, z + 0.8)
+    }
+  for (const z of [-LZ, LZ]) {
+    const y = z > 0 ? mYn : mY
+    box(steel, y, LL, WL, 11, 12.4, z - 0.6, z + 0.6)
+    box(steel, y, LL - 0.8, WL + 0.8, BY, BY + 2.2, z - 0.75, z + 0.75)
+  }
+  for (const x of [WL, LL]) box(steel, mY, x - 0.9, x + 0.9, BY, BY + 2.2, -LZ, LZ)
+  beam(steel, mY, [LL, 12.4, -LZ], [LL, BY, 0], 0.7, 0.7)
+  beam(steel, mYn, [LL, 12.4, LZ], [LL, BY, 0], 0.7, 0.7)
+  for (const z of [-3.2, 3.2]) {
+    box(steel, mY, -48, WL + 0.4, BY, BY + 2.2, z - 0.55, z + 0.55)
+    box(steel, mD, -47, WL + 0.2, BY + 2.2, BY + 2.4, z - 0.18, z + 0.18)
+  }
+  const boom = new T.Group()
+  boom.position.set(WL + 0.6, BY + 1.1, 0)
+  steel.add(boom)
+  for (const z of [-3.2, 3.2]) {
+    box(boom, mY, 0.2, 34 - WL - 0.6, -0.9, 1.1, z - 0.55, z + 0.55)
+    box(boom, mD, 0.2, 33.5 - WL - 0.6, 1.1, 1.3, z - 0.18, z + 0.18)
+  }
+  box(boom, mY, 33.2 - WL - 0.6, 34 - WL - 0.6, -0.9, 1.1, -3.2, 3.2)
+  for (const s of [-1, 1]) {
+    beam(steel, mY, [WL, BY + 2.2, s * 3.6], [-9, 50, s * 2.4], 0.9, 0.9)
+    beam(steel, mY, [-16, BY + 2.2, s * 3.6], [-9, 50, s * 2.4], 0.9, 0.9)
+    beam(steel, mD, [-9, 50, s * 2.4], [14, BY + 2.2, s * 3.2], 0.32, 0.32)
+    beam(steel, mD, [-9, 50, s * 2.4], [33, BY + 2.2, s * 3.2], 0.32, 0.32)
+    beam(steel, mD, [-9, 50, s * 2.4], [-46, BY + 2.2, s * 3.2], 0.38, 0.38)
+  }
+  box(steel, mY, -9.7, -8.3, 49.3, 51, -3, 3)
+  box(steel, mW, -47.5, -37, BY + 2.2, BY + 7.2, -5, 5)
+  box(steel, mD, -47.8, -36.7, BY + 7.2, BY + 7.7, -5.3, 5.3)
+  box(steel, mY, -47.6, -36.9, BY + 2.2, BY + 3.1, -5.05, 5.05)
+  const trolley = new T.Group()
+  steel.add(trolley)
+  box(trolley, mY, -2.6, 2.6, BY + 2.4, BY + 3.9, -4.2, 4.2)
+  box(trolley, mD, -2.7, 2.7, BY + 3.9, BY + 4.2, -4.3, 4.3)
+  box(trolley, mD, -0.3, 0.3, BY - 0.6, BY + 2.4, 5.1, 5.7)
+  box(trolley, mW, -1.4, 1.4, BY - 3.5, BY - 0.6, 4.4, 6.6)
+  box(trolley, mG, -1.46, 1.46, BY - 2.8, BY - 1.3, 4.34, 6.66, false)
+  // Hoist: headblock and spreader, origin at the headblock top.
+  const hoist = new T.Group()
+  g.add(hoist)
+  const mS = M(PAL.crane, { roughness: 0.55 })
+  const mSD = M(PAL.craneDark, { roughness: 0.7 })
+  box(hoist, mSD, -1, 1, -0.7, 0, -1.8, 1.8)
+  box(hoist, mS, -1.22, 1.22, -1.15, -0.7, -1.6, 1.6)
+  box(hoist, mS, -1.22, -0.84, -1.15, -0.78, -6.1, 6.1)
+  box(hoist, mS, 0.84, 1.22, -1.15, -0.78, -6.1, 6.1)
+  box(hoist, mS, -1.22, 1.22, -1.15, -0.72, -6.1, -5.55)
+  box(hoist, mS, -1.22, 1.22, -1.15, -0.72, 5.55, 6.1)
+  box(hoist, mSD, -0.6, 0.6, -1.05, -0.85, -5.55, 5.55)
+  const lights = new T.MeshStandardMaterial({ color: 0x3a3f46, emissive: 0x000000, roughness: 0.4 })
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) box(hoist, lights, sx - 0.16, sx + 0.16, -0.72, -0.42, sz * 5.82 - 0.16, sz * 5.82 + 0.16, false)
+  const load = new T.Group()
+  load.position.y = -HEADBLOCK_TO_BOTTOM - BOX_H / 2
+  hoist.add(load)
+  const ropes: T.Mesh[] = []
+  const rm = M(PAL.rope, { roughness: 0.5 })
+  const rg = new T.CylinderGeometry(0.07, 0.07, 1, 5)
+  for (let i = 0; i < 4; i++) {
+    const r = new T.Mesh(rg, rm)
+    r.castShadow = true
+    g.add(r)
+    ropes.push(r)
+  }
+  return { group: g, steel, trolley, hoist, load, ropes, lights, near: [mYn, mDn] }
+}
+
+const _a = new T.Vector3()
+const _b = new T.Vector3()
+const _d = new T.Vector3()
+const _up = new T.Vector3(0, 1, 0)
+function poseCrane(c: Crane, tx: number, bx: number, hb: number): void {
+  c.trolley.position.x = tx
+  c.hoist.position.set(bx, hb, 0)
+  let i = 0
+  for (const dz of [-1.5, 1.5])
+    for (const dx of [-0.9, 0.9]) {
+      _a.set(tx + dx, PY, dz)
+      _b.set(bx + dx * 0.8, hb, dz)
+      const r = c.ropes[i++]!
+      _d.copy(_b).sub(_a)
+      const len = _d.length()
+      r.position.copy(_a).add(_b).multiplyScalar(0.5)
+      r.scale.set(1, len, 1)
+      r.quaternion.setFromUnitVectors(_up, _d.normalize())
+    }
+}
+
+export interface CraneScene {
+  /** Draws the state; `dt` (s) eases the camera. */
+  frame(state: ShiftState, target: { row: number } | null, dt: number): void
+  dispose(): void
+}
+
+/** Builds the world on `canvas` and returns the per-frame renderer. */
+export function createCraneScene(canvas: HTMLCanvasElement, loadKind: BoxKind, startBay: readonly number[]): CraneScene {
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.setClearColor(PAL.sky)
+  const scene = new T.Scene()
+  scene.background = new T.Color(PAL.sky)
+  scene.fog = new T.Fog(PAL.sky, 170, 380)
+  scene.add(new T.HemisphereLight(0xe2f2ff, 0xd8c6a0, 2.4))
+  const sun = new T.DirectionalLight(0xfff0d8, 2.6)
+  sun.position.set(-30, 90, 55)
+  sun.target.position.set(0, 0, -8)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  Object.assign(sun.shadow.camera, { left: -80, right: 80, top: 80, bottom: -80, near: 10, far: 260 })
+  sun.shadow.bias = -0.0006
+  sun.shadow.normalBias = 0.03
+  scene.add(sun, sun.target)
+
+  const geo = boxGeometry()
+  const mats = new Map<string, T.MeshStandardMaterial>()
+  const boxMat = (kind: BoxKind, color: number) => {
+    const key = `${kind}:${color}`
+    let m = mats.get(key)
+    if (!m) {
+      m = new T.MeshStandardMaterial({ map: boxTexture(kind, color), roughness: 0.72, metalness: 0.05 })
+      mats.set(key, m)
+    }
+    return m
+  }
+  const makeBox = (kind: BoxKind, color: number) => {
+    const m = new T.Mesh(geo, boxMat(kind, color))
+    m.castShadow = true
+    m.receiveShadow = true
+    return m
+  }
+
+  // Water and quay.
+  const water = new T.Mesh(new T.PlaneGeometry(1400, 1400), M(PAL.water, { roughness: 0.35, metalness: 0.05 }))
+  water.rotation.x = -Math.PI / 2
+  water.position.set(300, -2.2, 0)
+  water.receiveShadow = true
+  scene.add(water)
+  box(scene, M(PAL.quay), -180, 0, -4, 0, -260, 260, false)
+  const mDk = M(0x23272d)
+  box(scene, M(0xf3ead6), -1.2, 0, 0, 0.06, -260, 260, false)
+  for (let z = -250; z <= 250; z += 16) box(scene, mDk, 0, 0.55, -2, -0.3, z - 0.8, z + 0.8)
+  for (const x of [WL, LL]) box(scene, M(PAL.rail), x - 0.32, x + 0.32, 0, 0.07, -260, 260, false)
+  box(scene, M(PAL.asphalt, { roughness: 0.95 }), -28.75, -6.75, 0, 0.03, -260, 260, false)
+  const mLY = M(PAL.lineY)
+  const mLW = M(PAL.lineW)
+  for (const x of [-28.6, -6.9]) box(scene, mLY, x - 0.12, x + 0.12, 0, 0.05, -260, 260, false)
+  for (const x of [-23.25, -17.75, -12.25]) for (let z = -250; z < 250; z += 7) box(scene, mLW, x - 0.1, x + 0.1, 0, 0.05, z, z + 3.5, false)
+
+  // Yard stacks behind the crane (instanced per colour).
+  const rand = seededRandom(7)
+  const per = new Map<number, [number, number, number][]>()
+  for (let xi = 0; xi < 12; xi++)
+    for (let bz = -6; bz <= 6; bz++) {
+      const h = Math.floor(rand() * 5)
+      for (let t = 0; t < h; t++) {
+        const c = BOX_COLOURS[Math.floor(rand() * BOX_COLOURS.length)]!
+        if (!per.has(c)) per.set(c, [])
+        per.get(c)!.push([-46 - xi * 2.75, BOX_H / 2 + t * BOX_H, bz * 13.5])
+      }
+    }
+  const dummy = new T.Object3D()
+  for (const [c, list] of per) {
+    const im = new T.InstancedMesh(geo, boxMat('std', c), list.length)
+    list.forEach((p, i) => {
+      dummy.position.set(...p)
+      dummy.updateMatrix()
+      im.setMatrixAt(i, dummy.matrix)
+    })
+    im.castShadow = true
+    im.receiveShadow = true
+    scene.add(im)
+  }
+
+  // Ship: hull, boot topping, sheer strip, hatch covers, deck house.
+  const ship = new T.Group()
+  scene.add(ship)
+  const mH = M(PAL.hull, { roughness: 0.6 })
+  const mB = M(PAL.boot, { roughness: 0.6 })
+  const mW = M(PAL.white)
+  box(ship, mH, HULL_X0, HULL_X1, -1.2, 2.6, -62, 34)
+  box(ship, mB, HULL_X0 + 0.02, HULL_X1 - 0.02, -6, -1.2, -62, 34)
+  box(ship, mW, HULL_X0 - 0.04, HULL_X1 + 0.04, 2.6, 3.0, -62, 34)
+  box(ship, M(0x8d978f), HULL_X0 + 0.4, HULL_X1 - 0.4, 2.9, 3.0, -61, 40, false)
+  const mHt = M(PAL.hatch, { roughness: 0.7 })
+  for (const z of BAY_Z) box(ship, mHt, 6, 24, 3.0, DECK_Y, z - 6.4, z + 6.4)
+  for (const z of [-47.25, -33.75, -20.25, -6.75, 6.75, 20.25]) box(ship, M(PAL.grey), 6, 24, 3.0, 3.5, z - 0.25, z + 0.25)
+  const mDG = M(0x1f3346, { roughness: 0.25 })
+  box(ship, mW, 7, 23, 3.0, 19, -61, -52)
+  box(ship, mDG, 6.9, 23.1, 16.1, 17.6, -61.1, -51.9, false)
+  box(ship, mW, 4.4, 25.6, 19, 19.6, -58.5, -54.5)
+  box(ship, mH, 12.5, 17.5, 19, 25, -61.6, -57.6)
+  box(ship, mW, SHIP_CX - 0.25, SHIP_CX + 0.25, 3, 13, 44.5, 45)
+  const crand = seededRandom(11)
+  OTHER_BAYS.forEach((bay, bi) => {
+    if (!bay) return
+    bay.forEach((h, ri) => {
+      for (let t = 0; t < h; t++) {
+        const m = makeBox('std', BOX_COLOURS[Math.floor(crand() * BOX_COLOURS.length)]!)
+        m.position.set(ROW_X[ri]!, DECK_Y + BOX_H / 2 + t * BOX_H, BAY_Z[bi]!)
+        ship.add(m)
+      }
+    })
+  })
+  const bayCargo = new T.Group()
+  scene.add(bayCargo)
+  const bayColours = [0xe04a3a, 0x2fa36a, 0xf08a24, 0x2f6fd6, 0xe2ad1f, 0x1f9fb0]
+  let shownBay = ''
+  const syncBay = (bay: number[]) => {
+    const key = bay.join(',')
+    if (key === shownBay) return
+    shownBay = key
+    bayCargo.clear()
+    bay.forEach((h, ri) => {
+      for (let t = 0; t < h; t++) {
+        const placed = t >= (startBay[ri] ?? 0)
+        const m = placed ? makeBox(loadKind, 0) : makeBox('std', bayColours[(ri + t) % bayColours.length]!)
+        m.position.set(ROW_X[ri]!, DECK_Y + BOX_H / 2 + t * BOX_H, 0)
+        bayCargo.add(m)
+      }
+    })
+  }
+
+  // Ghost box at the target cell: white guidance, never a cargo colour.
+  const ghost = new T.Group()
+  ghost.add(
+    new T.Mesh(
+      new T.BoxGeometry(BOX_W, BOX_H, BOX_L),
+      new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false }),
+    ),
+  )
+  const edges = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(BOX_W + 0.1, BOX_H + 0.1, BOX_L + 0.1)), new T.LineBasicMaterial({ color: 0xffffff }))
+  ghost.add(edges)
+  scene.add(ghost)
+
+  const crane = buildCrane()
+  scene.add(crane.group)
+  crane.load.add(makeBox(loadKind, 0))
+
+  const cam = new T.PerspectiveCamera(15, 1, 1, 900)
+  let fx: number | null = null
+  let nearFaded = false
+  const fadeNear = (on: boolean) => {
+    if (nearFaded === on) return
+    nearFaded = on
+    for (const m of crane.near) {
+      m.transparent = on
+      m.opacity = on ? 0.16 : 1
+      m.depthWrite = !on
+      m.needsUpdate = true
+    }
+  }
+
+  return {
+    frame(state, target, dt) {
+      const w = canvas.clientWidth
+      const h = canvas.clientHeight
+      if (!w || !h) return
+      const dpr = Math.min(window.devicePixelRatio || 1, 2)
+      const pw = Math.round(w * dpr)
+      const ph = Math.round(h * dpr)
+      if (canvas.width !== pw || canvas.height !== ph) renderer.setSize(pw, ph, false)
+      syncBay(state.bay)
+      crane.load.visible = !!state.load
+      poseCrane(crane, state.trolleyX, state.loadX, state.headblockY)
+      const tilt = state.rest && !state.rest.seated && state.rest.kind !== 'ground' ? Math.max(-1, Math.min(1, state.rest.offset)) * 0.07 : 0
+      crane.hoist.rotation.z = -tilt
+      const lit = state.twistlock ? 'turn' : state.load ? 'locked' : 'off'
+      crane.lights.color.setHex(lit === 'locked' ? 0x2bd67b : lit === 'turn' ? 0xffb000 : 0x3a3f46)
+      crane.lights.emissive.setHex(lit === 'locked' ? 0x14c060 : lit === 'turn' ? 0xff8a00 : 0x000000)
+      ghost.visible = !!target && !!state.load
+      if (target) ghost.position.set(ROW_X[target.row]!, DECK_Y + state.bay[target.row]! * BOX_H + BOX_H / 2 + 0.03, 0)
+
+      // Side view along the quay: a long lens from the near side, slightly above, framing the crane and the bay.
+      const aspect = w / h
+      const fov = 15
+      const yaw = (-14 * Math.PI) / 180
+      const pitch = (13 * Math.PI) / 180
+      const span = aspect > 1 ? 56 : 31
+      const wantF = state.loadX * 0.35 + 3 * 0.65
+      fx = fx === null ? wantF : fx + (wantF - fx) * Math.min(1, dt * 7.2)
+      const ty = 11
+      const hf = 2 * Math.atan(Math.tan((fov * Math.PI) / 360) * aspect)
+      const d = span / 2 / Math.tan(hf / 2)
+      cam.fov = fov
+      cam.aspect = aspect
+      cam.position.set(fx + d * Math.sin(yaw) * Math.cos(pitch), ty + d * Math.sin(pitch), d * Math.cos(yaw) * Math.cos(pitch))
+      cam.lookAt(fx, ty, 0)
+      cam.far = d + 600
+      cam.updateProjectionMatrix()
+      const fog = scene.fog as T.Fog
+      fog.near = d + 90
+      fog.far = d + 330
+      fadeNear(true)
+      renderer.render(scene, cam)
+    },
+    dispose() {
+      renderer.dispose()
+      scene.traverse((o) => {
+        if (o instanceof T.Mesh) o.geometry.dispose()
+      })
+      for (const m of mats.values()) {
+        m.map?.dispose()
+        m.dispose()
+      }
+    },
+  }
+}

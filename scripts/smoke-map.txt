@@ -14,6 +14,11 @@
 [src/sims/yardshift/]
 ^src/sims/yardshift/ => yardshift
 
+# Lock & Load: any change in its folder runs its own group (its spreader, truck, vessel and camera files never
+# select a Terminal Twin group: those patterns sit under the Terminal Twin scope below).
+[src/sims/lock-and-load/]
+^src/sims/lock-and-load/ => lock-and-load
+
 [src/sims/terminal-twin/]
 (^|/)tests/browser/(openTwin|frameSampling)\.ts$ => all
 (^|/)(sceneDriver|sceneState|useTwinScene)\.ts$ => all
