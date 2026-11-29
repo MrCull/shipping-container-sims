@@ -54,8 +54,10 @@ export interface LevelData {
   /** Stack heights per row index at the start. */
   bay: number[]
   jobs: Job[]
-  /** Medal times (s): at or under each wins it. */
+  /** Medal times (s): at or under each wins it. Set from `reference` by `medalsFrom` (modules/levels.ts). */
   medals: { master: number; gold: number; silver: number }
+  /** B: the expert autopilot's clean time (s) on a stock crane (LL8), the reference the medal times come from. */
+  reference: number
 }
 
 /** Axis input: `trolley` +1 is waterside, `hoist` +1 is up. Both in -1..1. `auto` starts a travel-height

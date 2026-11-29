@@ -106,6 +106,8 @@ const keyDown = (e: KeyboardEvent) => {
   else if (store.keyDown(e.code, e.timeStamp, e.repeat)) e.preventDefault()
 }
 const keyUp = (e: KeyboardEvent) => store.keyUp(e.code)
+/** Any touch during the expert demo hands control to the player (keys do so in the store). */
+const takeOver = () => store.takeOver()
 const release = () => store.onBlur()
 const onVisibility = () => {
   if (document.hidden) store.onBlur()
@@ -135,6 +137,7 @@ watch(
 onMounted(async () => {
   buildScene()
   window.addEventListener('keydown', keyDown)
+  window.addEventListener('pointerdown', takeOver, true)
   window.addEventListener('keyup', keyUp)
   window.addEventListener('blur', release)
   document.addEventListener('visibilitychange', onVisibility)
@@ -149,6 +152,7 @@ onBeforeUnmount(() => {
   unmounted = true
   cancelAnimationFrame(raf)
   window.removeEventListener('keydown', keyDown)
+  window.removeEventListener('pointerdown', takeOver, true)
   window.removeEventListener('keyup', keyUp)
   window.removeEventListener('blur', release)
   document.removeEventListener('visibilitychange', onVisibility)
@@ -175,10 +179,15 @@ onBeforeUnmount(() => {
       data-testid="ll-cab-panel"
     >
       <span
-        v-if="layout.mode === 'split'"
+        v-if="layout.mode === 'split' && !store.demoRunning"
         class="chip cab-chip"
         data-testid="ll-cab-chip"
       >{{ S.cabChip }}</span>
+      <span
+        v-if="store.demoRunning && !store.results"
+        class="chip cab-chip demo-chip"
+        data-testid="ll-demo-chip"
+      >{{ S.demoChip }}</span>
       <div
         v-if="store.guide.gauge && (layout.mode === 'split' || layout.mode === 'cab')"
         class="gauge"
@@ -430,6 +439,14 @@ onBeforeUnmount(() => {
           <button
             type="button"
             class="again secondary"
+            data-testid="ll-watch-expert"
+            @click="store.watchExpert()"
+          >
+            {{ S.watchExpert }}
+          </button>
+          <button
+            type="button"
+            class="again secondary"
             data-testid="ll-levels"
             @click="store.showLevelSelect()"
           >
@@ -459,6 +476,7 @@ onBeforeUnmount(() => {
         @restart="restart"
         @next="nextLevel"
         @levels="store.showLevelSelect()"
+        @expert="store.watchExpert()"
       />
     </div>
     <LevelSelect
@@ -711,6 +729,14 @@ onBeforeUnmount(() => {
   font-weight: 600;
   pointer-events: none;
 }
+.demo-chip {
+  white-space: nowrap;
+}
+/* Single views: the cab panel is the whole canvas, so the demo chip sits low, clear of the timer column. */
+.cab-panel:not(.split) .demo-chip {
+  top: auto;
+  bottom: 110px;
+}
 .cab-chip {
   top: 10px;
   left: 50%;
@@ -930,6 +956,8 @@ onBeforeUnmount(() => {
 }
 .buttons {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 10px;
 }
 .again.secondary {

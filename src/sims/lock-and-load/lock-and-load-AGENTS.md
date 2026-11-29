@@ -248,7 +248,7 @@ The one-time swing hint fires (`state.swingHintAt`) when a load on a rope over 1
 ## Level data model (LL3, #405; LL4, LL7, LL8 and LL9 build on it)
 
 - **`LevelData`** (`types/engine.ts`): `n`, `name`, `hoistOnly`, `bay` (the start profile: stack height per row
-  index), `jobs` (ordered; `state.jobIndex` is the current one) and `medals` (Master, Gold, Silver seconds).
+  index), `jobs` (ordered; `state.jobIndex` is the current one) and `medals` (Master, Gold, Silver seconds), plus `reference` (B, LL8).
 - **`Job`**: `from` (`attached`: hangs from the spreader at `start`; `truck`: a truck brings it; `deck`: discharge,
   the box at `tier` of row `target`), `kind` (`std`, `reefer`, `hazard`, `hot`), `target` (row index of the target
   cell, its tier the stack height when the box lands; for `deck` the row the box is lifted from), `hot` (a hot box's
@@ -293,18 +293,42 @@ The one-time swing hint fires (`state.swingHintAt`) when a load on a rope over 1
 
 ## Levels
 
-`modules/levels.ts`. L1 First Touch: the reefer hangs 6.5 m over Row 03 Tier 82, hoist only; medals Master 3.5 s,
-Gold 4.5 s, Silver 6.6 s (prototype values). L2 Across the Quay: a standard box hangs 3 m over the truck lane
-(`TRUCK_X` -15, chassis top 1.35 m), three cells loaded, target the fourth in the stow order (Row 04 Tier 82); medals
-Master 19 s, Gold 25 s, Silver 36 s (prototype values). An engine test flies it to Silver or better with a
-chase-the-swing controller. L3 Pick It Up: four cells loaded, two truck boxes (a standard box to Row 05 Tier 82,
-then a hot box, 22 s, to Row 06 Tier 82); medals Master 46 s, Gold 60 s, Silver 86 s (prototype values). An engine
-test (`engine.trucks.test.ts`) plays it to a medal with the same controller, relanding when not seated. L4 Coming
-Ashore: `bayFrom(8)`, two boxes discharged in reverse stow order (Row 02 Tier 84, then a hazardous box from Row 01
-Tier 84) onto trucks; medals Master 46 s, Gold 60 s, Silver 86 s (L3's values until LL8 calibrates; the test
-controller finishes in 56.7 s, Gold). `engine.discharge.test.ts` plays it to a medal. The chase-the-swing test
-controller is `modules/testPilot.ts` (`flyTo`; only tests import it). The renderer draws a non-standard deck box of
+`modules/levels.ts`. L1 First Touch: the reefer hangs 6.5 m over Row 03 Tier 82, hoist only. L2 Across the Quay: a
+standard box hangs 3 m over the truck lane (`TRUCK_X` -15, chassis top 1.35 m), three cells loaded, target the
+fourth in the stow order (Row 04 Tier 82). L3 Pick It Up: four cells loaded, two truck boxes (a standard box to Row
+05 Tier 82, then a hot box, 22 s, to Row 06 Tier 82); `engine.trucks.test.ts` plays it, relanding when not seated.
+L4 Coming Ashore: `bayFrom(8)`, two boxes discharged in reverse stow order (Row 02 Tier 84, then a hazardous box
+from Row 01 Tier 84) onto trucks; `engine.discharge.test.ts` plays it. The renderer draws a non-standard deck box of
 a discharge job in its kind's look (`createCraneScene`'s `deckKinds`).
+
+Medal times (LL8, #410): each level records `reference`, B, the expert autopilot's clean time on a stock crane, and
+`medals: medalsFrom(B)`: Master 0.85 B, Gold 1.1 B, Silver 1.6 B, each rounded to the nearest 0.5 s
+(`MEDAL_FACTORS`, `MEDAL_STEP`). B and medals (Master, Gold, Silver, s): L1 4.1 (3.5, 4.5, 6.5), L2 21.2 (18, 23.5,
+34), L3 65 (55, 71.5, 104), L4 57.6 (49, 63.5, 92). Prototype B: L1 4.1, L2 23, L3 53 (L3 is slower here: the
+autopilot pauses its descent near the surface while the load is off the slot, and waits for the second truck).
+`autopilot.test.ts` re-runs the autopilot headless and fails when B drifts more than 0.05 s from `reference` or a
+medal time from its factor times B by more than half the rounding step: after a handling or level change, re-run it
+and set `reference` from the reported B.
+
+## Expert autopilot (LL8, #410)
+
+`modules/autopilot.ts`, pure. `createAutopilot(level).step(state)` returns the actions a player could send this step
+(`input`, `auto` travel, `lock`), aimed at the engine's `guideTarget`; `runAutopilot(level)` plays a level headless
+(no rendering, about 0.1 s for all four). Behaviour: on each new move lift to travel height (skipped when already
+settled over the target, as in L1); trolley to the target while chasing the swing (`chase`); once settled (swing
+under `SETTLE_SWING` 0.12 m and `SETTLE_SWING_V`, aligned within `SETTLE_ALIGN` 0.08 m) lower straight down
+(`descentHoist`, slowing to a soft landing); within `LAND_CHECK_H` 2 m of the surface the descent pauses while the
+load is more than `LAND_ALIGN` 0.15 m off; lock or unlock as soon as seated; lift a little and re-align when resting
+off the slot; hold still with no target (waiting for a truck). Travel height keeps it above neighbouring stacks.
+The test helper `modules/testPilot.ts` (`flyTo`, only tests import it) uses the same `chase` and `descentHoist`, aimed
+at a given point.
+
+Feature: "Watch an expert" on the pause card (`ll-watch-expert`) and the results panel (`ll-results-expert`) calls
+`store.watchExpert()`: the current level reloads as a demo (`loadLevel(n, true)`) and the store's `frame` applies the
+pilot's actions before each fixed step. `store.demoRunning` shows the `ll-demo-chip` (in the cab chip's place; screenshot `docs/prototypes/410/demo-running.png`). Any key (`keyDown`), touch
+input, auto move, Lock or any pointer down on the page (`takeOver`) hands control to the player; the run stays a
+demo (`store.demo`), so it saves nothing and pays nothing (store test through `emptySave`). Any other level load
+clears demo.
 
 ## Tests and budgets
 

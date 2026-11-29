@@ -7,6 +7,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import { trackEvent } from '@/utils/analytics'
+import { createAutopilot, type Autopilot } from '../modules/autopilot'
 import { createKeyboard, type ControlScheme } from '../modules/controls'
 import { createShift, STEP_S } from '../modules/engine'
 import { presentLevelSelect, startScreen, VISIT_KEY, type StartScreen } from '../modules/levelSelect'
@@ -60,8 +61,12 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   const scheme = computed<ControlScheme>(() => save.value.settings.scheme)
   /** The camera, opened on the saved default camera; input mapping never depends on it. */
   const viewMode = ref<ViewMode>(save.value.settings.camera)
-  /** A demo run (the expert autopilot, LL8) saves nothing and pays nothing. */
+  /** A demo run (the expert autopilot, LL8) saves nothing and pays nothing, also after the player takes over. */
   const demo = ref(false)
+  /** The expert driving this run ("Watch an expert"), until any touch or key hands control to the player. */
+  let pilot: Autopilot | null = null
+  /** The "demo running" chip: the expert is driving. */
+  const demoRunning = ref(false)
   /** What finishing the current level did to the save (null before the finish and for a demo). */
   const settlement = shallowRef<Settlement | null>(null)
   /** The screen: the level being played, or the level select (the ship). */
@@ -171,8 +176,11 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   }
   attach()
 
-  function loadLevel(n: number): void {
+  function loadLevel(n: number, asDemo = false): void {
     bankRun()
+    demo.value = asDemo
+    pilot = null
+    demoRunning.value = false
     settlement.value = null
     level.value = levelByNumber(n)
     shift = createShift(level.value)
@@ -184,7 +192,24 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     learned = new Set()
     screen.value = 'play'
     version.value++
+    if (asDemo) {
+      pilot = createAutopilot(level.value)
+      demoRunning.value = true
+    }
     trackEvent('lock_and_load_level_start', { level: level.value.n, demo: demo.value })
+  }
+
+  /** "Watch an expert" (pause card, results): the autopilot plays the current level from the start. */
+  function watchExpert(): void {
+    loadLevel(level.value.n, true)
+  }
+  /** Any touch or key during the demo: the player has the crane (the run stays a demo and saves nothing). */
+  function takeOver(): void {
+    if (!pilot) return
+    pilot = null
+    demoRunning.value = false
+    shift.dispatch({ type: 'input', trolley: 0, hoist: 0 })
+    version.value++
   }
 
   /** Restart level (the pause card and the results screen): there is no move retry. `replay` is true when the
@@ -205,6 +230,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   /** A key press (`KeyboardEvent.code`) at time `t` (ms). Returns true when the key was a game key. */
   function keyDown(code: string, t: number, repeat = false): boolean {
     if (screen.value === 'select') return false
+    takeOver()
     const cmd = keyboard.down(code, t, repeat)
     if (cmd.type === 'pause') setPaused(!shift.state.paused)
     else if (shift.state.paused) return cmd.type !== 'none'
@@ -220,6 +246,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   /** The touch scheme's axes (joystick or sliders, after their dead zones). */
   function setTouch(trolley: number, hoist: number): void {
+    if (trolley !== 0 || hoist !== 0) takeOver()
     touch.trolley = trolley
     touch.hoist = hoist
     sendInput()
@@ -227,6 +254,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   /** Travel height (flick up, E, double tap) or approach height (flick down, Q). */
   function autoMove(target: AutoTarget): void {
+    takeOver()
     const r = shift.dispatch({ type: 'auto', target })
     if (!r.ok && r.rejection.code !== 'paused') message.value = r.rejection.message
     version.value++
@@ -259,6 +287,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   }
 
   function pressLock(): void {
+    takeOver()
     const r = shift.dispatch({ type: 'lock' })
     learned = learn(learned, shift.state)
     message.value = r.ok ? '' : r.rejection.message
@@ -273,6 +302,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     }
     acc += Math.min(MAX_FRAME_MS, Math.max(0, dtMs)) / 1000
     while (acc >= STEP_S) {
+      if (pilot) for (const a of pilot.step(shift.state)) shift.dispatch(a)
       shift.tick(STEP_S)
       acc -= STEP_S
     }
@@ -341,6 +371,9 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     thumbHint,
     levelSelect,
     demo,
+    demoRunning,
+    watchExpert,
+    takeOver,
     exportSave,
     importSaveText,
     restartLevel,

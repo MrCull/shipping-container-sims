@@ -154,8 +154,8 @@ describe('level timer and medals', () => {
     expect(medalFor(3.4, 0, 0, m)).toBe('master')
     expect(medalFor(4.5, 0, 0, m)).toBe('gold')
     expect(medalFor(4.0, 1, 0, m)).toBe('silver')
-    expect(medalFor(6.6, 0, 0, m)).toBe('silver')
-    expect(medalFor(6.7, 0, 0, m)).toBe('bronze')
+    expect(medalFor(6.5, 0, 0, m)).toBe('silver')
+    expect(medalFor(6.6, 0, 0, m)).toBe('bronze')
     expect(medalFor(3.0, 1, 1, m)).toBe('bronze')
   })
 
