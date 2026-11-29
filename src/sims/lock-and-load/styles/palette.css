@@ -31,4 +31,14 @@
   --ll-panel-soft: #eef3f8;
   --ll-coin: #ffc22e;
   --ll-coin-edge: #c98a00;
+  /* LL9: the level select ship from above (sea, hull, deck, hatch) and the box colours of loaded bays. */
+  --ll-sea: #3fa7d6;
+  --ll-sea-deep: #1f7fb3;
+  --ll-hull: #2b3a4d;
+  --ll-deck: #c9d3dc;
+  --ll-hatch: #9fb0bf;
+  --ll-box-a: #e8432f;
+  --ll-box-b: #2f7be0;
+  --ll-box-c: #17b38a;
+  --ll-box-d: #f29a1f;
 }

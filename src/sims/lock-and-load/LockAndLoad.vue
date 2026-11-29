@@ -6,10 +6,12 @@
  */
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import './styles/palette.css'
+import LevelSelect from './components/LevelSelect.vue'
 import CraneJoystick from './components/ui/CraneJoystick.vue'
 import CraneSliders from './components/ui/CraneSliders.vue'
 import ResultsPanel from './components/ui/ResultsPanel.vue'
 import RewardFloats from './components/ui/RewardFloats.vue'
+import ThumbHint from './components/ui/ThumbHint.vue'
 import { useLockAndLoadAudio } from './composables/useLockAndLoadAudio'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
 import { guideTarget } from './modules/engine'
@@ -19,7 +21,7 @@ import { useLockAndLoadStore } from './store/lockAndLoadStore'
 
 const store = useLockAndLoadStore()
 useLockAndLoadAudio(store, { cleanStreak: () => store.view.cleanStreak })
-store.loadLevel(1)
+store.enter()
 const canvas = ref<HTMLCanvasElement | null>(null)
 const devApiEnabled = import.meta.env.DEV || import.meta.env.MODE === 'smoke'
 let scene: CraneScene | null = null
@@ -209,11 +211,15 @@ onBeforeUnmount(() => {
         </div>
       </div>
       <div
-        v-if="store.view.hint"
+        v-if="store.view.hint && !store.thumbHint"
         class="hint pill"
       >
         {{ store.view.hint }}
       </div>
+      <ThumbHint
+        v-if="store.thumbHint"
+        :hint="store.thumbHint"
+      />
       <div
         v-if="store.view.hotTimer && hotAt"
         class="hot-tag"
@@ -301,7 +307,7 @@ onBeforeUnmount(() => {
       </button>
     </div>
     <div
-      v-if="store.view.paused"
+      v-if="store.view.paused && store.screen === 'play'"
       class="result"
       data-testid="ll-paused"
     >
@@ -323,6 +329,14 @@ onBeforeUnmount(() => {
             @click="restart"
           >
             {{ S.restartLevel }}
+          </button>
+          <button
+            type="button"
+            class="again secondary"
+            data-testid="ll-levels"
+            @click="store.showLevelSelect()"
+          >
+            {{ S.levels }}
           </button>
         </div>
         <div class="save-row">
@@ -368,8 +382,14 @@ onBeforeUnmount(() => {
         :has-next="store.view.hasNext"
         @restart="restart"
         @next="nextLevel"
+        @levels="store.showLevelSelect()"
       />
     </div>
+    <LevelSelect
+      v-if="store.screen === 'select'"
+      :view="store.levelSelect"
+      @play="store.loadLevel"
+    />
   </div>
 </template>
 

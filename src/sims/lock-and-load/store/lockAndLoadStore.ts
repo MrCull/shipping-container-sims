@@ -9,7 +9,9 @@ import { computed, ref, shallowRef } from 'vue'
 import { trackEvent } from '@/utils/analytics'
 import { createKeyboard, type ControlScheme } from '../modules/controls'
 import { createShift, STEP_S } from '../modules/engine'
+import { presentLevelSelect, startScreen, VISIT_KEY, type StartScreen } from '../modules/levelSelect'
 import { levelByNumber } from '../modules/levels'
+import { learn, thumbHint as hintFor, type Control } from '../modules/onboarding'
 import { present, presentResults } from '../modules/presentation'
 import {
   addCoins,
@@ -58,6 +60,32 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   const demo = ref(false)
   /** What finishing the current level did to the save (null before the finish and for a demo). */
   const settlement = shallowRef<Settlement | null>(null)
+  /** The screen: the level being played, or the level select (the ship). */
+  const screen = ref<StartScreen>('play')
+  /** Controls done this run (onboarding hints clear on them, LL9). */
+  let learned: ReadonlySet<Control> = new Set()
+
+  /** Opens the sim: the first visit goes straight into level 1, any later one to the level select. */
+  function enter(): void {
+    let visited = false
+    try {
+      visited = storage?.getItem(VISIT_KEY) === '1'
+      storage?.setItem(VISIT_KEY, '1')
+    } catch {
+      // Storage blocked: every visit is a first visit.
+    }
+    const to = startScreen(visited, save.value)
+    loadLevel(to === 'play' ? 1 : levelSelect.value.next)
+    screen.value = to
+  }
+  /** Back to the level select (pause card, results); an unfinished run banks its coins. */
+  function showLevelSelect(): void {
+    bankRun()
+    releaseAll()
+    if (shift.state.running && !shift.state.done && !shift.state.paused) shift.dispatch({ type: 'pause', paused: true })
+    screen.value = 'select'
+    version.value++
+  }
 
   function setSave(next: SaveData): void {
     save.value = next
@@ -135,6 +163,8 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     keyboard.release()
     touch.trolley = touch.hoist = 0
     message.value = ''
+    learned = new Set()
+    screen.value = 'play'
     version.value++
     trackEvent('lock_and_load_level_start', { level: level.value.n, demo: demo.value })
   }
@@ -155,6 +185,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   /** A key press (`KeyboardEvent.code`) at time `t` (ms). Returns true when the key was a game key. */
   function keyDown(code: string, t: number, repeat = false): boolean {
+    if (screen.value === 'select') return false
     const cmd = keyboard.down(code, t, repeat)
     if (cmd.type === 'pause') setPaused(!shift.state.paused)
     else if (shift.state.paused) return cmd.type !== 'none'
@@ -211,6 +242,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   function pressLock(): void {
     const r = shift.dispatch({ type: 'lock' })
+    learned = learn(learned, shift.state)
     message.value = r.ok ? '' : r.rejection.message
     version.value++
   }
@@ -226,6 +258,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
       shift.tick(STEP_S)
       acc -= STEP_S
     }
+    learned = learn(learned, shift.state)
     version.value++
   }
 
@@ -244,6 +277,15 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     return present(shift.state, level.value, { best, coins })
   })
 
+  /** The onboarding thumb hint for the control the level introduces, until it has been done (LL9). */
+  const thumbHint = computed(() => {
+    void version.value
+    return screen.value === 'play' ? hintFor(level.value, shift.state, learned) : null
+  })
+
+  /** The level select: chapter 1 as the ship, from the save (LL9). */
+  const levelSelect = computed(() => presentLevelSelect(save.value))
+
   /** The results screen once the level is finished, else null. */
   const results = computed(() => {
     void version.value
@@ -257,6 +299,11 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     view,
     results,
     save,
+    screen,
+    enter,
+    showLevelSelect,
+    thumbHint,
+    levelSelect,
     demo,
     exportSave,
     importSaveText,
