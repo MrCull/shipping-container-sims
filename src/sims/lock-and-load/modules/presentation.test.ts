@@ -2,9 +2,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { Shift } from '../types/engine'
 import { createShift, STEP_S } from './engine'
-import { DECK_Y, ROW_LABELS, ROW_X } from './geometry'
+import { CHASSIS_TOP, DECK_Y, ROW_LABELS, ROW_X, TRUCK_X } from './geometry'
 import { LEVELS } from './levels'
-import { cellLabel, present } from './presentation'
+import { cellLabel, moveCells, present } from './presentation'
+import { flyTo } from './testPilot'
 
 const L1 = LEVELS[0]!
 
@@ -150,6 +151,56 @@ describe('presentation, level 3 pick-up cycle', () => {
     expect(present(shift.state, level).hotTimer).toEqual({ label: 'Hot box · 4.9 s', low: true })
     tick(shift, 6)
     expect(present(shift.state, level).hotTimer).toEqual({ label: 'Hot bonus missed', low: true })
+  })
+})
+
+describe('presentation, level 4 discharge', () => {
+  const L4 = LEVELS[3]!
+  const tick = (shift: Shift, seconds: number, trolley = 0, hoist = 0) => {
+    shift.dispatch({ type: 'input', trolley, hoist })
+    for (let i = 0; i < Math.round(seconds / STEP_S); i++) shift.tick(STEP_S)
+  }
+  it('bay-plan cells: from the deck cell to the truck, the next box from the next cell; loading the other way', () => {
+    const shift = createShift(L4)
+    expect(moveCells(shift.state, L4)).toEqual({ from: { row: '02', tier: '84' }, to: 'truck' })
+    lowerToRest(shift)
+    shift.dispatch({ type: 'lock' })
+    tick(shift, 0.4)
+    expect(moveCells(shift.state, L4)).toEqual({ from: { row: '02', tier: '84' }, to: 'truck' })
+    const after = createShift({ ...L4, jobs: [L4.jobs[1]!], bay: [1, 1, 1, 2, 1, 1] })
+    expect(moveCells(after.state, { ...L4, jobs: [L4.jobs[1]!] })).toEqual({ from: { row: '01', tier: '84' }, to: 'truck' })
+    const L3 = LEVELS[2]!
+    expect(moveCells(createShift(L3).state, L3)).toEqual({ from: 'truck', to: { row: '05', tier: '82' } })
+  })
+
+  it('objectives: pick from the cell, lock on, lower onto the truck, unlock on the chassis, lift clear', () => {
+    const shift = createShift(L4)
+    let v = present(shift.state, L4)
+    expect(v.hint).toMatch(/Discharge/)
+    expect(v.objective).toBe('Lower the spreader onto Row 02 · Tier 84')
+    expect(v.lockButton).toBeNull()
+    lowerToRest(shift)
+    v = present(shift.state, L4)
+    expect(v.objective).toBe('Seated: lock on')
+    expect(v.lockButton).toEqual({ action: 'lock', label: 'Lock' })
+    shift.dispatch({ type: 'lock' })
+    expect(present(shift.state, L4).objective).toBe('Locking')
+    tick(shift, 0.4)
+    tick(shift, 0.5, 0, 1)
+    v = present(shift.state, L4)
+    expect(v.objective).toBe('Lower onto the waiting truck')
+    expect(v.dropLabel).toBe(`↓ ${(shift.state.bottomY - CHASSIS_TOP).toFixed(1)} m`)
+    flyTo(shift, TRUCK_X, CHASSIS_TOP, 40, false)
+    expect(shift.state.rest).toMatchObject({ kind: 'truck', seated: true })
+    v = present(shift.state, L4)
+    expect(v.objective).toBe('Seated. Unlock to release the box')
+    expect(v.lockButton).toEqual({ action: 'unlock', label: 'Unlock' })
+    shift.dispatch({ type: 'lock' })
+    tick(shift, 0.4)
+    expect(shift.state.jobIndex).toBe(1)
+    expect(present(shift.state, L4).objective).toBe('Lift clear')
+    tick(shift, 1.5, 0, 1)
+    expect(present(shift.state, L4).objective).toBe('Lower the spreader onto Row 01 · Tier 84')
   })
 })
 

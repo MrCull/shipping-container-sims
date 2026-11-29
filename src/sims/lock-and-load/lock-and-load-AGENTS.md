@@ -165,20 +165,31 @@ The one-time swing hint fires (`state.swingHintAt`) when a load on a rope over 1
 - **`LevelData`** (`types/engine.ts`): `n`, `name`, `hoistOnly`, `bay` (the start profile: stack height per row
   index), `jobs` (ordered; `state.jobIndex` is the current one) and `medals` (Master, Gold, Silver seconds).
 - **`Job`**: `from` (`attached`: hangs from the spreader at `start`; `truck`: a truck brings it; `deck`: discharge,
-  the top box of row `target`, for LL4), `kind` (`std`, `reefer`, `hazard`, `hot`), `target` (row index of the
-  target cell; its tier is the stack height when the box lands), `hot` (a hot box's timer in s, default 20).
+  the box at `tier` of row `target`), `kind` (`std`, `reefer`, `hazard`, `hot`), `target` (row index of the target
+  cell, its tier the stack height when the box lands; for `deck` the row the box is lifted from), `hot` (a hot box's
+  timer in s, default 20), `tier` (`deck` only: tier index of the box, 0 is tier 82; default the top).
 - **Numbering:** bay 14; rows by index 0..5 are `ROW_LABELS` 06 04 02 01 03 05 (landside to waterside); deck tiers 82
   and up (`tierLabel(h)` is the tier a box landing on a stack of `h` gets). `cellLabel(row, tier)` in the presentation
   gives both labels for any cell.
 - **Stow sequence:** `STOW_ORDER` [3, 2, 4, 1, 5, 0] (rows 01, 02, 03, 04, 05, 06, alternating either side of the
   centreline), tier by tier: `stowCell(k)` is the k-th cell, `bayFrom(n)` the bay with the first n cells loaded. A
-  unit test checks every level's start bay is `bayFrom(n)` and its jobs target the next cells in the sequence.
+  unit test checks every level's start bay is `bayFrom(n)` and its loading jobs target the next cells in the
+  sequence. Discharge runs the sequence in reverse: `dischargeJob(n, i, kind)` is the i-th box off a bay of n cells
+  (a test checks each discharge job's box is the top of its row when its turn comes).
 - **Trucks** (`state.truck`: `phase` none, arrive, parked, leave, gone; `z` along the quay, 0 under the crane; `box`):
   one lane at `TRUCK_X`. A level with truck jobs and a truck job first starts with that truck parked and the empty
   spreader 3.2 m above its box. Once the box locked off a parked truck is lifted `TRUCK_CLEAR` (1.5 m) above the
   chassis, the truck leaves (`truckLeft`, 15 m/s to z -95); when it is gone, the next truck job's truck arrives from
   z 95 at 20 m/s and parks (`truckArrived`), about 11 s after the lift-off. A parked truck is a landing surface: its
   box (lock seats within 0.25 m of `TRUCK_X`), or the empty chassis (`CHASSIS_TOP`), with `rest.kind` `truck`.
+- **Discharge (LL4, #406):** a level whose first job is `deck` starts with an empty truck parked and the empty
+  spreader 3.2 m above the first box. Lock on the deck box only once it is the top of its row (top tier first;
+  otherwise lock is rejected `not-top`); carry it to the lane; unlock only seated on the empty chassis of the parked
+  truck (`unlock` event `row` null). The truck leaves with the box once the empty spreader is lifted `TRUCK_CLEAR`
+  above the box (or at once when the level is done); then the next job's truck arrives: a `truck` job's with its box,
+  a `deck` job's empty. `guideTarget` while carrying a `deck` job's box is the empty chassis (surface
+  `CHASSIS_TOP`), null while the lane is empty. A hazardous box is `kind: 'hazard'`; `moveComplete.clean` (no
+  contact from lock to unlock) is what LL7 pays its bonus on.
 - **Lock:** legal only on the current job's box with the empty spreader seated (truck job: the parked truck's box;
   deck job: the top of row `target`). The twistlocks take 0.35 s, during which the trolley and hoist are held still
   (speeds zeroed, auto cancelled). Unlock only in the target cell. `guideTarget(state, level)` (engine) is where the
@@ -186,6 +197,11 @@ The one-time swing hint fires (`state.swingHintAt`) when a load on a rope over 1
 - **Hot box:** `state.hotLeft` is set on lock and runs down only while it is carried (a pause stops it);
   `moveComplete.hotOnTime` reports it, LL7 pays the bonus. `present().hotTimer` (`Hot box · 12.3 s`, `low` under 6 s,
   `Hot bonus missed` at 0) is drawn above the box at `SceneLayout.boxAt` (`frame` returns it).
+- **Bay-plan cells:** `moveCells(state, level)` (presentation) is the current move's `{ from, to }`, each a cell's
+  real labels or `'truck'` (loading: truck to cell; discharge: deck cell to truck).
+- **Objectives** (discharge): `Lower the spreader onto Row .. · Tier ..`, `Seated: lock on`, `Locking`, `Lower onto
+  the waiting truck` (or `Truck on its way · hold the box clear of the lane`), `Seated. Unlock to release the box`,
+  `Lift clear` (empty, still on the truck box).
 - **Objectives** (pick-up levels): `Lower the spreader onto the box`, `Seated: lock on`, `Locking`, `Lift clear`
   (box under 1.5 m above the chassis near the lane), `Lower onto Row .. · Tier ..`, `Seated. Unlock to release the
   box`, and `Next truck on its way · move back over the lane` while the lane is empty.
@@ -198,7 +214,12 @@ Gold 4.5 s, Silver 6.6 s (prototype values). L2 Across the Quay: a standard box 
 Master 19 s, Gold 25 s, Silver 36 s (prototype values). An engine test flies it to Silver or better with a
 chase-the-swing controller. L3 Pick It Up: four cells loaded, two truck boxes (a standard box to Row 05 Tier 82,
 then a hot box, 22 s, to Row 06 Tier 82); medals Master 46 s, Gold 60 s, Silver 86 s (prototype values). An engine
-test (`engine.trucks.test.ts`) plays it to a medal with the same controller, relanding when not seated.
+test (`engine.trucks.test.ts`) plays it to a medal with the same controller, relanding when not seated. L4 Coming
+Ashore: `bayFrom(8)`, two boxes discharged in reverse stow order (Row 02 Tier 84, then a hazardous box from Row 01
+Tier 84) onto trucks; medals Master 46 s, Gold 60 s, Silver 86 s (L3's values until LL8 calibrates; the test
+controller finishes in 56.7 s, Gold). `engine.discharge.test.ts` plays it to a medal. The chase-the-swing test
+controller is `modules/testPilot.ts` (`flyTo`; only tests import it). The renderer draws a non-standard deck box of
+a discharge job in its kind's look (`createCraneScene`'s `deckKinds`).
 
 ## Tests and budgets
 

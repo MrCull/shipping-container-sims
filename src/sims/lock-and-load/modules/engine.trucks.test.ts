@@ -66,7 +66,9 @@ describe('level data: the stow sequence', () => {
     for (const level of LEVELS) {
       const loaded = level.bay.reduce((a, h) => a + h, 0)
       expect(level.bay, `L${level.n}`).toEqual(bayFrom(loaded))
-      level.jobs.forEach((job, i) => expect(job.target, `L${level.n} job ${i}`).toBe(stowCell(loaded + i).row))
+      level.jobs
+        .filter((job) => job.from !== 'deck')
+        .forEach((job, i) => expect(job.target, `L${level.n} job ${i}`).toBe(stowCell(loaded + i).row))
     }
   })
 

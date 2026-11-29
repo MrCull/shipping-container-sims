@@ -101,7 +101,10 @@ function nextLevel(): void {
 
 function buildScene(): void {
   scene?.dispose()
-  if (canvas.value) scene = createCraneScene(canvas.value, store.level.jobs[0]?.kind ?? 'std', store.level.bay)
+  const deckKinds = store.level.jobs.flatMap((j) =>
+    j.from === 'deck' && j.tier !== undefined ? [{ row: j.target, tier: j.tier, kind: j.kind }] : [],
+  )
+  if (canvas.value) scene = createCraneScene(canvas.value, store.level.jobs[0]?.kind ?? 'std', store.level.bay, deckKinds)
 }
 watch(
   () => store.level,

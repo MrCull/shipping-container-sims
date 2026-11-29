@@ -22,7 +22,8 @@ export type Medal = 'bronze' | 'silver' | 'gold' | 'master'
 /**
  * A job the level asks for, in the order the player does them. `attached`: the box already hangs from the spreader.
  * `truck`: a truck brings the box into the lane under the crane; the player locks on, lifts it clear and lands it in
- * `target`. `deck` (discharge, LL4): the box is the top one of row `target`, and it goes to a truck.
+ * `target`. `deck` (discharge, LL4): the box is the one at `tier` in row `target`; it is locked only once it is the
+ * top of its row (top tier first) and lands on the empty chassis of the truck waiting in the lane.
  */
 export interface Job {
   from: 'attached' | 'truck' | 'deck'
@@ -33,6 +34,8 @@ export interface Job {
   start?: { x: number; bottom: number }
   /** For a `hot` box: the bonus timer (s), started when the box is locked on. */
   hot?: number
+  /** For `deck`: the tier index (0 is tier 82) of the box to discharge; by default the top of the row. */
+  tier?: number
 }
 
 /** The truck lane under the crane: one truck at a time. `z` is its distance along the quay from the crane (0 is
@@ -66,7 +69,7 @@ export type ShiftAction =
 /** Travel height (flick up) or approach height (flick down). */
 export type AutoTarget = 'travel' | 'approach'
 
-export type RejectionCode = 'done' | 'not-seated' | 'not-target' | 'busy' | 'nothing-to-lock' | 'paused' | 'no-target'
+export type RejectionCode = 'done' | 'not-seated' | 'not-target' | 'busy' | 'nothing-to-lock' | 'paused' | 'no-target' | 'not-top'
 export interface Rejection {
   code: RejectionCode
   message: string
@@ -162,10 +165,11 @@ export interface ShiftState {
 }
 
 /** The event vocabulary. `truckArrived`: a truck parks under the crane; `truckLeft`: it starts to drive off (its
- * box was lifted clear). `moveComplete` carries `hotOnTime` for a hot box. */
+ * box was lifted clear, or a discharged box was unlocked on it and the spreader lifted clear). `unlock` has `row`
+ * null when the box was released onto a truck (discharge). `moveComplete` carries `hotOnTime` for a hot box. */
 export type ShiftEvent =
   | { type: 'lock'; t: number; row: number | null }
-  | { type: 'unlock'; t: number; row: number }
+  | { type: 'unlock'; t: number; row: number | null }
   | { type: 'landed'; t: number; speed: number; offset: number; seated: boolean }
   | { type: 'contact'; t: number; speed: number }
   | { type: 'hardImpact'; t: number; speed: number }
