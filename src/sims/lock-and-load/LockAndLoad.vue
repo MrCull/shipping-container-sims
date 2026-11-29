@@ -494,7 +494,7 @@ onBeforeUnmount(() => {
 }
 .gauge {
   position: absolute;
-  top: 44px;
+  top: 64px;
   bottom: 96px;
   right: 14px;
   display: flex;
