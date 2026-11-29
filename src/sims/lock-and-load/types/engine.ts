@@ -19,14 +19,28 @@ export interface HandlingProfile {
 export type BoxKind = 'std' | 'reefer' | 'hazard' | 'hot'
 export type Medal = 'bronze' | 'silver' | 'gold' | 'master'
 
-/** A job the level asks for. LL1 has only `attached` (the box already hangs from the spreader). */
+/**
+ * A job the level asks for, in the order the player does them. `attached`: the box already hangs from the spreader.
+ * `truck`: a truck brings the box into the lane under the crane; the player locks on, lifts it clear and lands it in
+ * `target`. `deck` (discharge, LL4): the box is the top one of row `target`, and it goes to a truck.
+ */
 export interface Job {
   from: 'attached' | 'truck' | 'deck'
   kind: BoxKind
-  /** Row index (0..5) of the target cell in the working bay. */
+  /** Row index (0..5) of the target cell in the working bay (for `deck`, the row the box is lifted from). */
   target: number
   /** For `attached`: where the box hangs at the start, its centre x and underside y (m). */
   start?: { x: number; bottom: number }
+  /** For a `hot` box: the bonus timer (s), started when the box is locked on. */
+  hot?: number
+}
+
+/** The truck lane under the crane: one truck at a time. `z` is its distance along the quay from the crane (0 is
+ * parked under it; it arrives from +z and leaves towards -z). `box` is the box on its chassis. */
+export interface TruckState {
+  phase: 'none' | 'arrive' | 'parked' | 'leave' | 'gone'
+  z: number
+  box: { kind: BoxKind } | null
 }
 
 export interface LevelData {
@@ -60,7 +74,7 @@ export interface Rejection {
 
 /** What the load (or the empty spreader) rests on. */
 export interface Rest {
-  kind: 'stack' | 'deck' | 'ground'
+  kind: 'stack' | 'deck' | 'ground' | 'truck'
   /** Row index of the cell under the box, or null when not over a cell. */
   row: number | null
   /** Seated: within the tolerance of the cell. */
@@ -118,12 +132,16 @@ export interface ShiftState {
   input: { trolley: number; hoist: number }
   /** An automatic hoist move in progress and the rope length it ends at; manual hoist input cancels it. */
   auto: { target: AutoTarget; rope: number } | null
+  /** The truck lane. */
+  truck: TruckState
+  /** A hot box's bonus seconds left: set on lock, runs down only while it is carried, null otherwise. */
+  hotLeft: number | null
   /** Sim time the load first swung far on a long rope (the one-time "lift higher" hint), or null. */
   swingHintAt: number | null
 }
 
-/** The event vocabulary. LL1 emits lock, unlock, landed, contact, hardImpact, drag, perfect, moveComplete and
- * levelComplete; truckArrived and truckLeft are declared for the truck tickets. */
+/** The event vocabulary. `truckArrived`: a truck parks under the crane; `truckLeft`: it starts to drive off (its
+ * box was lifted clear). `moveComplete` carries `hotOnTime` for a hot box. */
 export type ShiftEvent =
   | { type: 'lock'; t: number; row: number | null }
   | { type: 'unlock'; t: number; row: number }
@@ -132,7 +150,7 @@ export type ShiftEvent =
   | { type: 'hardImpact'; t: number; speed: number }
   | { type: 'drag'; t: number }
   | { type: 'perfect'; t: number; chain: number }
-  | { type: 'moveComplete'; t: number; move: number; clean: boolean; perfect: boolean; kind: BoxKind }
+  | { type: 'moveComplete'; t: number; move: number; clean: boolean; perfect: boolean; kind: BoxKind; hotOnTime?: boolean }
   | { type: 'levelComplete'; t: number; result: LevelResult }
   | { type: 'truckArrived'; t: number }
   | { type: 'truckLeft'; t: number }

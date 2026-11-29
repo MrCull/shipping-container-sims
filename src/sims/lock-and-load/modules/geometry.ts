@@ -42,3 +42,5 @@ export const WATER_Y = -2.2
 /** The truck lane under the landside of the crane: lane centre x, and the chassis (box seat) top. */
 export const TRUCK_X = -15
 export const CHASSIS_TOP = 1.35
+/** Half the chassis width (m): an empty chassis is what a box lands on in the lane. */
+export const CHASSIS_HALF = 1.25

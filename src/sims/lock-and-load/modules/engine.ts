@@ -17,6 +17,7 @@ import type {
   Rest,
   Shift,
   ShiftAction,
+  TruckState,
   ShiftEvent,
   ShiftState,
 } from '../types/engine'
@@ -24,6 +25,8 @@ import {
   BOX_H,
   BOX_HALF,
   BOX_W,
+  CHASSIS_HALF,
+  CHASSIS_TOP,
   DECK_Y,
   HEADBLOCK_TO_BOTTOM,
   HULL_X0,
@@ -34,6 +37,7 @@ import {
   SHEAVE_Y,
   TROLLEY_MAX_X,
   TROLLEY_MIN_X,
+  TRUCK_X,
   WATER_Y,
 } from './geometry'
 import { S } from './strings'
@@ -86,13 +90,24 @@ export const AUTO_CANCEL = 0.3
 /** The one-time swing hint: the load swings this far (m) sideways on a rope longer than `SWING_HINT_ROPE`. */
 export const SWING_HINT_DIST = 1.3
 export const SWING_HINT_ROPE = 12
+/** A truck's box lifted this far (m) above the chassis is clear: the truck drives off. */
+export const TRUCK_CLEAR = 1.5
+/** Trucks appear and disappear this far (m) along the quay, arrive at `TRUCK_ARRIVE_SPEED` and leave at
+ * `TRUCK_LEAVE_SPEED` (m/s): the next truck parks about 11 s after the last box was lifted clear. */
+export const TRUCK_FAR_Z = 95
+export const TRUCK_ARRIVE_SPEED = 20
+export const TRUCK_LEAVE_SPEED = 15
+/** A pick-up level starts with the empty spreader this far (m) above the box on the first truck. */
+export const PICKUP_START_HEIGHT = 3.2
+/** A hot box's timer when its job names none (s). */
+export const HOT_DEFAULT_S = 20
 
 interface Rect {
   x0: number
   x1: number
   y0: number
   y1: number
-  kind: 'stack' | 'deck' | 'ground' | 'water'
+  kind: 'stack' | 'deck' | 'ground' | 'water' | 'truck'
   row: number | null
   top: boolean
 }
@@ -123,14 +138,26 @@ export function travelBottom(state: ShiftState): number {
   return Math.max(routeTop(state) + TRAVEL_CLEARANCE, SHEAVE_Y - belowHeadblock(state) - TRAVEL_ROPE)
 }
 
-/** The rope length an automatic move ends at, or null when there is no target (approach with no box). Flick up
- * only ever lifts. */
+/** Where the player is heading now: the target cell while carrying, the box on the parked truck (or the top box of
+ * a `deck` job's row) while empty. `surface` is the height the load lands on (m); `row` is null for the truck. */
+export function guideTarget(state: ShiftState, level: LevelData): { x: number; surface: number; row: number | null } | null {
+  const job = level.jobs[state.jobIndex]
+  if (state.done || !job) return null
+  const cell = (row: number, h: number) => ({ x: ROW_X[row]!, surface: DECK_Y + h * BOX_H, row })
+  if (state.load) return cell(job.target, state.bay[job.target]!)
+  if (job.from === 'truck')
+    return state.truck.phase === 'parked' && state.truck.box ? { x: TRUCK_X, surface: CHASSIS_TOP + BOX_H, row: null } : null
+  if (job.from === 'deck' && state.bay[job.target]! > 0) return cell(job.target, state.bay[job.target]!)
+  return null
+}
+
+/** The rope length an automatic move ends at, or null when there is no target (approach with nothing to go to).
+ * Flick up only ever lifts. */
 export function autoRope(state: ShiftState, level: LevelData, target: AutoTarget): number | null {
   const ropeFor = (bottom: number) => Math.max(ROPE_MIN, SHEAVE_Y - (bottom + belowHeadblock(state)))
   if (target === 'travel') return Math.min(state.rope, ropeFor(travelBottom(state)))
-  const job = level.jobs[state.jobIndex]
-  if (!state.load || !job) return null
-  return ropeFor(DECK_Y + state.bay[job.target]! * BOX_H + APPROACH_HEIGHT)
+  const g = guideTarget(state, level)
+  return g ? ropeFor(g.surface + APPROACH_HEIGHT) : null
 }
 
 /** A small seeded generator (LCG), so later randomness (truck timing, box colours) replays from the seed. */
@@ -164,6 +191,8 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
   let restTop = -Infinity
   let moveContacts = 0
   let chain = 0
+  /** The parked truck's box was locked onto: the truck drives off once it is lifted clear. */
+  let pickedFromTruck = false
 
   const first = level.jobs[0]
   const st: ShiftState = {
@@ -196,11 +225,19 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     input: { trolley: 0, hoist: 0 },
     auto: null,
     swingHintAt: null,
+    truck: { phase: 'none', z: TRUCK_FAR_Z, box: null },
+    hotLeft: null,
   }
   if (first?.from === 'attached' && first.start) {
     st.load = { kind: first.kind }
     st.trolleyX = first.start.x
     st.rope = SHEAVE_Y - (first.start.bottom + HEADBLOCK_TO_BOTTOM + BOX_H)
+  }
+  if (level.jobs.some((j) => j.from === 'truck')) st.truck.phase = 'gone'
+  if (first?.from === 'truck') {
+    st.truck = { phase: 'parked', z: 0, box: { kind: first.kind } }
+    st.trolleyX = TRUCK_X
+    st.rope = SHEAVE_Y - (CHASSIS_TOP + BOX_H + PICKUP_START_HEIGHT + HEADBLOCK_TO_BOTTOM)
   }
   derive()
   prevBottom = st.bottomY
@@ -225,6 +262,12 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
         out.push({ x0: x - BOX_HALF, x1: x + BOX_HALF, y0: DECK_Y + i * BOX_H, y1: DECK_Y + (i + 1) * BOX_H, kind: 'stack', row, top: i === h - 1 })
       }
     })
+    if (st.truck.phase === 'parked') {
+      const half = st.truck.box ? BOX_HALF : CHASSIS_HALF
+      const y0 = st.truck.box ? CHASSIS_TOP : 0
+      const y1 = st.truck.box ? CHASSIS_TOP + BOX_H : CHASSIS_TOP
+      out.push({ x0: TRUCK_X - half, x1: TRUCK_X + half, y0, y1, kind: 'truck', row: null, top: true })
+    }
     out.push({ x0: HULL_X0, x1: HULL_X1, y0: -8, y1: DECK_Y, kind: 'deck', row: null, top: true })
     out.push({ x0: -200, x1: 0, y0: -6, y1: 0, kind: 'ground', row: null, top: true })
     out.push({ x0: 0, x1: HULL_X0, y0: -12, y1: WATER_Y, kind: 'water', row: null, top: true })
@@ -234,6 +277,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
   /** The cell a rest sits in: a stack's row, or on the deck the nearest empty row within a box width. */
   function cellFor(r: Rect, bx: number): { row: number | null; x: number } | null {
     if (r.kind === 'stack') return { row: r.row, x: ROW_X[r.row!]! }
+    if (r.kind === 'truck') return { row: null, x: TRUCK_X }
     if (r.kind !== 'deck') return null
     let best: number | null = null
     let bd = Infinity
@@ -280,14 +324,23 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     if (st.twistlock) return { code: 'busy', message: S.rejectBusy }
     if (st.load && st.rest?.seated) return { code: 'not-target', message: S.rejectNotTarget }
     if (st.load) return { code: 'not-seated', message: S.rejectNotSeated }
+    if (st.rest && !st.rest.seated && st.rest.kind !== 'ground') return { code: 'not-seated', message: S.rejectNotSeated }
     return { code: 'nothing-to-lock', message: S.rejectNothing }
   }
 
   function finishTwistlock(action: 'lock' | 'unlock'): void {
     const row = st.rest?.row ?? null
-    if (action === 'lock' && row !== null && st.bay[row]! > 0) {
+    const job = level.jobs[st.jobIndex]
+    if (action === 'lock' && st.rest?.kind === 'truck' && st.truck.box) {
+      st.load = st.truck.box
+      st.truck.box = null
+      pickedFromTruck = true
+    } else if (action === 'lock' && row !== null && st.bay[row]! > 0) {
       st.bay[row]!--
-      st.load = { kind: level.jobs[st.jobIndex]?.kind ?? 'std' }
+      st.load = { kind: job?.kind ?? 'std' }
+    }
+    if (action === 'lock' && st.load) {
+      if (st.load.kind === 'hot') st.hotLeft = job?.hot ?? HOT_DEFAULT_S
       moveContacts = 0
       st.landing = null
       emit({ type: 'lock', t: st.time, row })
@@ -311,7 +364,9 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       st.perfects++
       emit({ type: 'perfect', t: st.time, chain })
     } else chain = 0
-    emit({ type: 'moveComplete', t: st.time, move: st.moves, clean, perfect, kind })
+    const hot = kind === 'hot' ? { hotOnTime: (st.hotLeft ?? 0) > 0 } : {}
+    st.hotLeft = null
+    emit({ type: 'moveComplete', t: st.time, move: st.moves, clean, perfect, kind, ...hot })
     moveContacts = 0
     st.landing = null
     st.jobIndex++
@@ -349,9 +404,15 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     }
     if ((ux || uy) && !st.running && !st.done) st.running = true
     if (st.running && !st.done) st.levelTime += dt
-    if (st.twistlock) ux = uy = 0
+    if (st.twistlock) {
+      // No crane movement while the twistlocks turn.
+      ux = uy = 0
+      st.trolleyV = 0
+      st.ropeV = 0
+      st.auto = null
+    }
 
-    const dv = clamp(ux * P.trolleySpeed - st.trolleyV, -P.trolleyAccel * dt, P.trolleyAccel * dt)
+    const dv = st.twistlock ? 0 : clamp(ux * P.trolleySpeed - st.trolleyV, -P.trolleyAccel * dt, P.trolleyAccel * dt)
     const a = dv / dt
     st.trolleyV += dv
     st.trolleyX += st.trolleyV * dt
@@ -364,7 +425,7 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       st.trolleyV = 0
     }
     const vh = st.load ? P.hoistLoaded : P.hoistEmpty
-    st.ropeV += clamp(-uy * vh - st.ropeV, -P.hoistAccel * dt, P.hoistAccel * dt)
+    if (!st.twistlock) st.ropeV += clamp(-uy * vh - st.ropeV, -P.hoistAccel * dt, P.hoistAccel * dt)
 
     const alpha =
       (-P.gravity * Math.sin(st.swing) - P.coupling * a * Math.cos(st.swing) - 2 * st.ropeV * st.swingV) / st.rope -
@@ -431,7 +492,8 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     if (rest) {
       const cell = cellFor(rest, bx)
       const offset = cell ? bx - cell.x : 0
-      const seated = rest.kind === 'ground' || (cell?.row != null && Math.abs(offset) <= SEAT_TOLERANCE)
+      const seated =
+        rest.kind === 'ground' || ((cell?.row != null || rest.kind === 'truck') && Math.abs(offset) <= SEAT_TOLERANCE)
       const restInfo: Rest = { kind: rest.kind === 'water' ? 'ground' : rest.kind, row: cell?.row ?? null, seated, offset }
       if (!lastRest) {
         landing(impact, seated, rest, offset)
@@ -473,9 +535,48 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
         const action = st.twistlock.action
         st.twistlock = null
         finishTwistlock(action)
+        // The underside moved with the box: re-derive so this step's checks see it.
+        derive()
+        prevBottom = st.bottomY
       }
     }
+    if (st.load?.kind === 'hot' && st.hotLeft !== null) st.hotLeft = Math.max(0, st.hotLeft - dt)
+    truckStep(dt)
     st.time += dt
+  }
+
+  /** The next truck job's box: after the current job when a box is already carried. */
+  function nextTruckJob() {
+    for (let i = st.jobIndex + (st.load ? 1 : 0); i < level.jobs.length; i++) if (level.jobs[i]!.from === 'truck') return level.jobs[i]!
+    return null
+  }
+  function truckStep(dt: number): void {
+    const tr: TruckState = st.truck
+    if (tr.phase === 'none') return
+    if (tr.phase === 'parked' && pickedFromTruck && st.load && st.bottomY > CHASSIS_TOP + TRUCK_CLEAR) {
+      pickedFromTruck = false
+      tr.phase = 'leave'
+      emit({ type: 'truckLeft', t: st.time })
+    }
+    if (tr.phase === 'leave') {
+      tr.z -= TRUCK_LEAVE_SPEED * dt
+      if (tr.z < -TRUCK_FAR_Z) tr.phase = 'gone'
+    }
+    if (tr.phase === 'gone' && !st.done) {
+      const job = nextTruckJob()
+      if (job) {
+        tr.z = TRUCK_FAR_Z
+        tr.box = { kind: job.kind }
+        tr.phase = 'arrive'
+      }
+    }
+    if (tr.phase === 'arrive') {
+      tr.z = Math.max(0, tr.z - TRUCK_ARRIVE_SPEED * dt)
+      if (tr.z <= 0) {
+        tr.phase = 'parked'
+        emit({ type: 'truckArrived', t: st.time })
+      }
+    }
   }
 
   const shift: Shift = {
@@ -536,7 +637,12 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
 
 /** Lock/Unlock legality for the presentation: which button the player may press now, if any. */
 export function lockOption(state: ShiftState, level: LevelData): 'lock' | 'unlock' | null {
-  if (state.done || state.twistlock || !state.rest || !state.rest.seated || state.rest.row === null) return null
-  if (state.load) return state.rest.row === level.jobs[state.jobIndex]?.target ? 'unlock' : null
-  return state.rest.kind === 'stack' && state.bay[state.rest.row]! > 0 ? 'lock' : null
+  if (state.done || state.twistlock || !state.rest || !state.rest.seated) return null
+  const job = level.jobs[state.jobIndex]
+  if (!job) return null
+  const row = state.rest.row
+  if (state.load) return row !== null && row === job.target && state.rest.kind !== 'truck' ? 'unlock' : null
+  if (job.from === 'truck') return state.rest.kind === 'truck' && state.truck.phase === 'parked' && state.truck.box ? 'lock' : null
+  if (job.from === 'deck') return state.rest.kind === 'stack' && row === job.target && state.bay[row]! > 0 ? 'lock' : null
+  return null
 }
