@@ -16,8 +16,8 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   rejected with `paused`). `autoRope`, `travelBottom` and `routeTop` are exported for guidance. No DOM, timers, Three.js or `Date.now` (a unit
   test greps for them).
 - **Event vocabulary** (owned by LL1): `lock`, `unlock`, `landed` (speed, offset, seated), `contact`, `hardImpact`,
-  `drag`, `perfect`, `moveComplete`, `levelComplete`, `truckArrived`, `truckLeft` (the last two are declared for the
-  truck tickets).
+  `drag`, `perfect`, `moveComplete` (with `hotOnTime` for a hot box), `levelComplete`, `truckArrived` (a truck
+  parks under the crane) and `truckLeft` (it starts to drive off, its box lifted clear).
 - **Presentation** (`modules/presentation.ts`): `present(state, level)` gives the HUD strings (level badge, timer,
   medal target, objective, first-control hint, drop height) and the Lock/Unlock button, shown only when legal
   (`lockOption` in the engine). Every player-facing string is in `modules/strings.ts`.
@@ -122,13 +122,45 @@ stack by 2.4 m with a rope of 10 m or shorter (flick up only ever lifts); approa
 The one-time swing hint fires (`state.swingHintAt`) when a load on a rope over 12 m swings more than 1.3 m sideways;
 `present` shows it for 2.8 s.
 
+## Level data model (LL3, #405; LL4, LL7, LL8 and LL9 build on it)
+
+- **`LevelData`** (`types/engine.ts`): `n`, `name`, `hoistOnly`, `bay` (the start profile: stack height per row
+  index), `jobs` (ordered; `state.jobIndex` is the current one) and `medals` (Master, Gold, Silver seconds).
+- **`Job`**: `from` (`attached`: hangs from the spreader at `start`; `truck`: a truck brings it; `deck`: discharge,
+  the top box of row `target`, for LL4), `kind` (`std`, `reefer`, `hazard`, `hot`), `target` (row index of the
+  target cell; its tier is the stack height when the box lands), `hot` (a hot box's timer in s, default 20).
+- **Numbering:** bay 14; rows by index 0..5 are `ROW_LABELS` 06 04 02 01 03 05 (landside to waterside); deck tiers 82
+  and up (`tierLabel(h)` is the tier a box landing on a stack of `h` gets). `cellLabel(row, tier)` in the presentation
+  gives both labels for any cell.
+- **Stow sequence:** `STOW_ORDER` [3, 2, 4, 1, 5, 0] (rows 01, 02, 03, 04, 05, 06, alternating either side of the
+  centreline), tier by tier: `stowCell(k)` is the k-th cell, `bayFrom(n)` the bay with the first n cells loaded. A
+  unit test checks every level's start bay is `bayFrom(n)` and its jobs target the next cells in the sequence.
+- **Trucks** (`state.truck`: `phase` none, arrive, parked, leave, gone; `z` along the quay, 0 under the crane; `box`):
+  one lane at `TRUCK_X`. A level with truck jobs and a truck job first starts with that truck parked and the empty
+  spreader 3.2 m above its box. Once the box locked off a parked truck is lifted `TRUCK_CLEAR` (1.5 m) above the
+  chassis, the truck leaves (`truckLeft`, 15 m/s to z -95); when it is gone, the next truck job's truck arrives from
+  z 95 at 20 m/s and parks (`truckArrived`), about 11 s after the lift-off. A parked truck is a landing surface: its
+  box (lock seats within 0.25 m of `TRUCK_X`), or the empty chassis (`CHASSIS_TOP`), with `rest.kind` `truck`.
+- **Lock:** legal only on the current job's box with the empty spreader seated (truck job: the parked truck's box;
+  deck job: the top of row `target`). The twistlocks take 0.35 s, during which the trolley and hoist are held still
+  (speeds zeroed, auto cancelled). Unlock only in the target cell. `guideTarget(state, level)` (engine) is where the
+  player is heading (the cell while carrying, the truck box while empty); the approach flick and the renderer use it.
+- **Hot box:** `state.hotLeft` is set on lock and runs down only while it is carried (a pause stops it);
+  `moveComplete.hotOnTime` reports it, LL7 pays the bonus. `present().hotTimer` (`Hot box · 12.3 s`, `low` under 6 s,
+  `Hot bonus missed` at 0) is drawn above the box at `SceneLayout.boxAt` (`frame` returns it).
+- **Objectives** (pick-up levels): `Lower the spreader onto the box`, `Seated: lock on`, `Locking`, `Lift clear`
+  (box under 1.5 m above the chassis near the lane), `Lower onto Row .. · Tier ..`, `Seated. Unlock to release the
+  box`, and `Next truck on its way · move back over the lane` while the lane is empty.
+
 ## Levels
 
 `modules/levels.ts`. L1 First Touch: the reefer hangs 6.5 m over Row 03 Tier 82, hoist only; medals Master 3.5 s,
 Gold 4.5 s, Silver 6.6 s (prototype values). L2 Across the Quay: a standard box hangs 3 m over the truck lane
 (`TRUCK_X` -15, chassis top 1.35 m), three cells loaded, target the fourth in the stow order (Row 04 Tier 82); medals
 Master 19 s, Gold 25 s, Silver 36 s (prototype values). An engine test flies it to Silver or better with a
-chase-the-swing controller.
+chase-the-swing controller. L3 Pick It Up: four cells loaded, two truck boxes (a standard box to Row 05 Tier 82,
+then a hot box, 22 s, to Row 06 Tier 82); medals Master 46 s, Gold 60 s, Silver 86 s (prototype values). An engine
+test (`engine.trucks.test.ts`) plays it to a medal with the same controller, relanding when not seated.
 
 ## Tests and budgets
 

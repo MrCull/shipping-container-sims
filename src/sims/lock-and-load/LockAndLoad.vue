@@ -10,6 +10,7 @@ import CraneJoystick from './components/ui/CraneJoystick.vue'
 import CraneSliders from './components/ui/CraneSliders.vue'
 import { useLockAndLoadAudio } from './composables/useLockAndLoadAudio'
 import { createCraneScene, type CraneScene } from './modules/craneScene'
+import { guideTarget } from './modules/engine'
 import { S } from './modules/strings'
 import type { Rect, ViewLayout } from './modules/viewLayout'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
@@ -27,6 +28,8 @@ let uninstallDevApi: (() => void) | null = null
 /** The last view layout drawn; replaced only when a rectangle changes, so the HUD re-renders rarely. */
 const layout = shallowRef<ViewLayout | null>(null)
 let layoutKey = ''
+/** Where the hot-box tag sits (CSS pixels), above the carried box. */
+const hotAt = shallowRef<{ x: number; y: number } | null>(null)
 const px = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
 
 function loop(now: number): void {
@@ -34,9 +37,11 @@ function loop(now: number): void {
   const dt = last === null ? 0 : now - last
   last = now
   if (!document.hidden) store.frame(dt)
-  const job = store.level.jobs[store.engineState().jobIndex]
-  const l = scene?.frame(store.engineState(), job ? { row: job.target } : null, dt / 1000, store.viewMode)
+  const l = scene?.frame(store.engineState(), guideTarget(store.engineState(), store.level), dt / 1000, store.viewMode)
   if (l) {
+    // The hot-box tag follows the box; updated only while it shows.
+    const at = store.view.hotTimer ? l.boxAt : null
+    if (at?.x !== hotAt.value?.x || at?.y !== hotAt.value?.y) hotAt.value = at ? { x: Math.round(at.x), y: Math.round(at.y) } : null
     const key = l.mode + l.passes.map((p) => `;${p.rect.x},${p.rect.y},${p.rect.w},${p.rect.h}`).join('')
     if (key !== layoutKey) {
       layoutKey = key
@@ -148,6 +153,15 @@ onBeforeUnmount(() => {
         class="hint pill"
       >
         {{ store.view.hint }}
+      </div>
+      <div
+        v-if="store.view.hotTimer && hotAt"
+        class="hot-tag"
+        :class="{ low: store.view.hotTimer.low }"
+        :style="{ left: `${hotAt.x}px`, top: `${hotAt.y}px` }"
+        data-testid="ll-hot-timer"
+      >
+        {{ store.view.hotTimer.label }}
       </div>
       <div
         v-if="store.view.dropLabel"
@@ -404,6 +418,31 @@ onBeforeUnmount(() => {
   transform: translate(-50%, -50%);
   max-width: 80%;
   text-align: center;
+}
+.hot-tag {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--ll-hot);
+  color: var(--ll-white);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hot-tag.low {
+  animation: ll-blink 0.5s steps(2) infinite;
+}
+@keyframes ll-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hot-tag.low {
+    animation: none;
+  }
 }
 .drop {
   position: absolute;
