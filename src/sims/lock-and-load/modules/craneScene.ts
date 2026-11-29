@@ -25,6 +25,7 @@ import {
   WATERSIDE_LEG_X,
 } from './geometry'
 import { seededRandom } from './engine'
+import { edgePointer, surfaceBelow } from './guidance'
 import {
   aimCamera,
   BLEND_S,
@@ -351,21 +352,37 @@ function poseCrane(c: Crane, tx: number, bx: number, hb: number): void {
 }
 
 /** Where the player is heading (the engine's `guideTarget`): x, landing surface height, and the ship row or null
- * for the truck. The ghost box shows only over a ship cell while carrying. */
+ * for the truck. The ghost box shows there while carrying; the pick frame round the box to lift while empty. */
 export interface SceneTarget {
   x: number
   surface: number
   row: number | null
 }
-/** The view layout plus where the carried box's top is on screen (CSS pixels, primary pass), for the hot-box tag. */
-export type SceneLayout = ViewLayout & { boxAt: { x: number; y: number } | null }
+/** The thinned guidance the renderer places this frame (modules/guidance.ts decides what shows). */
+export interface SceneGuides {
+  /** The "where it settles" marker under the trolley, or null. */
+  settle: { x: number; y: number } | null
+  /** The dashed travel line's height (box underside), or null. */
+  travelY: number | null
+  /** Nudge arrows beside the box: the direction to move, or null. */
+  nudge: 'left' | 'right' | null
+  /** Place the edge pointer when the target is off screen. */
+  edge: boolean
+}
+/** The view layout plus screen anchors (CSS pixels from the canvas top-left): the carried box's top in the primary
+ * pass (hot-box tag), the nudge arrows per pass (side first, cab second in split), and the edge pointer. */
+export type SceneLayout = ViewLayout & {
+  boxAt: { x: number; y: number } | null
+  nudgeAt: { x: number; y: number; cab: boolean }[]
+  edgeAt: { x: number; y: number; angle: number } | null
+}
 
 export interface CraneScene {
   /**
    * Draws the state in `mode` (split by default) and returns the view layout, whose `cabPanel` is where the cab HUD
    * goes (CSS pixels from the top-left of the canvas). `dt` (s) eases the cameras and feeds the quality tiers.
    */
-  frame(state: ShiftState, target: SceneTarget | null, dt: number, mode?: ViewMode): SceneLayout | null
+  frame(state: ShiftState, target: SceneTarget | null, dt: number, mode?: ViewMode, guides?: SceneGuides): SceneLayout | null
   /** The current quality tier index into `QUALITY_TIERS` (0 is best). */
   qualityTier(): number
   dispose(): void
@@ -513,7 +530,23 @@ export function createCraneScene(
     })
   }
 
-  // Ghost box at the target cell: white guidance, never a cargo colour.
+  // Destination guidance: white with dark outlines, never a cargo colour (prototype `buildWorld` guides).
+  const whiteM = new T.MeshBasicMaterial({ color: 0xffffff })
+  const darkM = new T.MeshBasicMaterial({ color: 0x1b2838 })
+  /** A box-edge wireframe of thin bars, `w` by `h` by `d`, bar thickness `t`. */
+  const wire = (w: number, h: number, d: number, t: number, mat: T.Material): T.Group => {
+    const g = new T.Group()
+    const bar = (sx: number, sy: number, sz: number, x: number, y: number, z: number) => {
+      const m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mat)
+      m.position.set(x, y, z)
+      g.add(m)
+    }
+    for (const y of [-h / 2, h / 2]) for (const x of [-w / 2, w / 2]) bar(t, t, d + t, x, y, 0)
+    for (const y of [-h / 2, h / 2]) for (const z of [-d / 2, d / 2]) bar(w + t, t, t, 0, y, z)
+    for (const x of [-w / 2, w / 2]) for (const z of [-d / 2, d / 2]) bar(t, h, t, x, 0, z)
+    return g
+  }
+  // Ghost box where the box will sit; pick frame round the box to lift.
   const ghost = new T.Group()
   ghost.add(
     new T.Mesh(
@@ -521,9 +554,65 @@ export function createCraneScene(
       new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false }),
     ),
   )
-  const edges = new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(BOX_W + 0.1, BOX_H + 0.1, BOX_L + 0.1)), new T.LineBasicMaterial({ color: 0xffffff }))
-  ghost.add(edges)
+  ghost.add(wire(BOX_W + 0.14, BOX_H + 0.14, BOX_L + 0.14, 0.16, darkM), wire(BOX_W + 0.1, BOX_H + 0.1, BOX_L + 0.1, 0.11, whiteM))
   scene.add(ghost)
+  const pick = new T.Group()
+  pick.add(wire(BOX_W + 0.5, BOX_H + 0.5, BOX_L + 0.5, 0.16, darkM), wire(BOX_W + 0.46, BOX_H + 0.46, BOX_L + 0.46, 0.11, whiteM))
+  scene.add(pick)
+  // Four thin white corner posts rising from the cell, fading out upwards (side views only).
+  const postCanvas = document.createElement('canvas')
+  postCanvas.width = 4
+  postCanvas.height = 128
+  const pctx = postCanvas.getContext('2d')
+  if (pctx) {
+    const gr = pctx.createLinearGradient(0, 0, 0, 128)
+    gr.addColorStop(0, 'rgba(255,255,255,0)')
+    gr.addColorStop(1, 'rgba(255,255,255,1)')
+    pctx.fillStyle = gr
+    pctx.fillRect(0, 0, 4, 128)
+  }
+  const postMat = new T.MeshBasicMaterial({ map: new T.CanvasTexture(postCanvas), transparent: true, depthWrite: false })
+  const posts = new T.Group()
+  for (const sx of [-1, 1])
+    for (const sz of [-1, 1]) {
+      const m = new T.Mesh(new T.BoxGeometry(0.12, 7, 0.12), postMat)
+      m.position.set(sx * (BOX_W / 2 + 0.05), 3.5, sz * (BOX_L / 2 + 0.05))
+      m.renderOrder = 7
+      posts.add(m)
+    }
+  scene.add(posts)
+  // The bobbing arrow: white, with a dark outline (a back-face shell), side views only.
+  const arrow = new T.Group()
+  {
+    const cone = new T.ConeGeometry(1.0, 1.7, 4)
+    const shell = new T.Mesh(cone, new T.MeshBasicMaterial({ color: 0x1b2838, side: T.BackSide }))
+    shell.scale.set(1.18, 1.14, 1.18)
+    arrow.add(shell, new T.Mesh(cone, new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0x777777, roughness: 0.4 })))
+  }
+  scene.add(arrow)
+  // The dark footprint straight under the load, and the white "where it settles" marker under the trolley.
+  const footprint = new T.Mesh(
+    new T.PlaneGeometry(BOX_W, BOX_L),
+    new T.MeshBasicMaterial({ color: 0x1b2838, transparent: true, opacity: 0.35, depthWrite: false }),
+  )
+  footprint.rotation.x = -Math.PI / 2
+  footprint.renderOrder = 5
+  scene.add(footprint)
+  const settle = new T.Mesh(
+    new T.RingGeometry(0.35, 0.62, 4),
+    new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, side: T.DoubleSide }),
+  )
+  settle.rotation.set(-Math.PI / 2, 0, Math.PI / 4)
+  settle.renderOrder = 6
+  scene.add(settle)
+  // The dashed travel line across the quay at travel height while carrying (side views only).
+  const travelLine = new T.Line(
+    new T.BufferGeometry().setFromPoints([new T.Vector3(TRUCK_X - 6, 0, BOX_L / 2 + 0.2), new T.Vector3(HULL_X1 + 2, 0, BOX_L / 2 + 0.2)]),
+    new T.LineDashedMaterial({ color: 0xffffff, dashSize: 0.8, gapSize: 0.6 }),
+  )
+  travelLine.computeLineDistances()
+  scene.add(travelLine)
+  let guideClock = 0
 
   const crane = buildCrane()
   scene.add(crane.group)
@@ -618,7 +707,7 @@ export function createCraneScene(
   let blend: { p: T.Vector3; q: T.Quaternion; fov: number; t: number } | null = null
 
   return {
-    frame(state, target, dt, mode = DEFAULT_VIEW_MODE) {
+    frame(state, target, dt, mode = DEFAULT_VIEW_MODE, guides) {
       const w = canvas.clientWidth
       const h = canvas.clientHeight
       if (!w || !h) return null
@@ -637,10 +726,26 @@ export function createCraneScene(
       const lit = state.twistlock ? 'turn' : state.load ? 'locked' : 'off'
       crane.lights.color.setHex(lit === 'locked' ? 0x2bd67b : lit === 'turn' ? 0xffb000 : 0x3a3f46)
       crane.lights.emissive.setHex(lit === 'locked' ? 0x14c060 : lit === 'turn' ? 0xff8a00 : 0x000000)
-      ghost.visible = !!target && target.row !== null && !!state.load
       const tx = target ? target.x : null
       const surface = target ? target.surface : null
-      if (target) ghost.position.set(tx!, surface! + BOX_H / 2 + 0.03, 0)
+      guideClock += Math.max(0, dt)
+      const g = guides ?? { settle: null, travelY: null, nudge: null, edge: false }
+      ghost.visible = !!target && !!state.load
+      pick.visible = !!target && !state.load
+      if (target) {
+        ghost.position.set(target.x, target.surface + BOX_H / 2 + 0.03, 0)
+        pick.position.set(target.x, target.surface - BOX_H / 2, 0)
+        const base = target.surface + (state.load ? BOX_H : 0)
+        posts.position.set(target.x, base, 0)
+        arrow.position.set(target.x, base + 3.4 + Math.sin(guideClock * 3) * 0.45, 0)
+        arrow.rotation.set(Math.PI, guideClock * 1.4, 0)
+      }
+      const under = surfaceBelow(state, state.loadX)
+      footprint.visible = state.bottomY - under > 0.25
+      footprint.position.set(state.loadX, under + 0.06, 0)
+      settle.visible = !!g.settle
+      if (g.settle) settle.position.set(g.settle.x, g.settle.y + 0.09, 0)
+      if (g.travelY !== null) travelLine.position.y = g.travelY
 
       // Quality tier.
       const tier = quality.sample(dt)
@@ -690,6 +795,8 @@ export function createCraneScene(
           if (blend.t >= 1) blend = null
         }
         setCabHidden(isCab)
+        posts.visible = arrow.visible = !!target && !isCab
+        travelLine.visible = g.travelY !== null && !isCab
         const vx = Math.round(r.x * dpr)
         const vy = Math.round((h - r.y - r.h) * dpr)
         const vw = Math.round(r.w * dpr)
@@ -726,12 +833,33 @@ export function createCraneScene(
         boxTop.set(state.loadX, state.bottomY + BOX_H + 0.4, 0).project(c)
         boxAt = { x: r.x + ((boxTop.x + 1) / 2) * r.w, y: r.y + ((1 - boxTop.y) / 2) * r.h }
       }
-      return { ...layout, boxAt }
+      // Nudge arrows beside the box in every pass; the edge pointer when the target is off the primary pass.
+      const nudgeAt: SceneLayout['nudgeAt'] = []
+      if (g.nudge) {
+        for (const pass of layout.passes) {
+          const isCab = pass.camera === 'cab'
+          const c = isCab && mode === 'split' ? cabCam : cam
+          const side = g.nudge === 'left' ? -1 : 1
+          boxTop.set(state.loadX + side * (BOX_W / 2 + 1.2), state.bottomY + (state.load ? BOX_H / 2 : 0.4), 0).project(c)
+          const r = pass.rect
+          nudgeAt.push({ x: r.x + ((boxTop.x + 1) / 2) * r.w, y: r.y + ((1 - boxTop.y) / 2) * r.h, cab: isCab })
+        }
+      }
+      let edgeAt: SceneLayout['edgeAt'] = null
+      if (g.edge && target) {
+        const r = layout.passes[0]!.rect
+        const c = layout.passes[0]!.camera === 'cab' && mode === 'split' ? cabCam : cam
+        boxTop.set(target.x, target.surface + (state.load ? BOX_H / 2 : -BOX_H / 2), 0).project(c)
+        const p = edgePointer(((boxTop.x + 1) / 2) * r.w, ((1 - boxTop.y) / 2) * r.h, boxTop.z > 1, r.w, r.h)
+        if (p) edgeAt = { x: r.x + p.x, y: r.y + p.y, angle: p.angle }
+      }
+      return { ...layout, boxAt, nudgeAt, edgeAt }
     },
     qualityTier: () => quality.tier(),
     dispose() {
       cabTarget?.dispose()
       blitMat.dispose()
+      postMat.map?.dispose()
       renderer.dispose()
       scene.traverse((o) => {
         if (o instanceof T.Mesh) o.geometry.dispose()

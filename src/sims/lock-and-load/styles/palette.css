@@ -15,4 +15,10 @@
   --ll-master: #0f8fb3;
   --ll-sky: #d8eef9;
   --ll-hot: #e8432f;
+  --ll-hull: #23416c;
+  --ll-plan-box: #b9c7d6;
+  --ll-plan-box-edge: #8496a9;
+  --ll-al-track: rgba(27, 40, 56, 0.75);
+  --ll-al-seat: rgba(125, 255, 201, 0.5);
+  --ll-al-perfect: rgba(255, 227, 107, 0.75);
 }

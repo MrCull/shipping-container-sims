@@ -110,6 +110,13 @@ export function nudgeDir(state: ShiftState, level: LevelData): 'left' | 'right' 
 export function settleMarker(state: ShiftState, level: LevelData): { x: number; y: number } | null {
   if (!near(state, level) || restingOff(state)) return null
   const x = state.trolleyX
+  const y = surfaceBelow(state, x)
+  return { x, y }
+}
+
+/** The highest landing surface (stack top, deck, truck box or chassis, else the ground) under a box centred at
+ * `x` and not above its underside: where the settle marker and the footprint sit. */
+export function surfaceBelow(state: ShiftState, x: number): number {
   let y = 0
   const overlaps = (cx: number, half: number) => x + BOX_HALF > cx - half && x - BOX_HALF < cx + half
   state.bay.forEach((h, row) => {
@@ -120,7 +127,7 @@ export function settleMarker(state: ShiftState, level: LevelData): { x: number; 
     const top = state.truck.box ? CHASSIS_TOP + BOX_H : CHASSIS_TOP
     if (top <= state.bottomY + 0.05) y = Math.max(y, top)
   }
-  return { x, y }
+  return y
 }
 
 /** The dashed travel line's height (box underside at travel height) while carrying, or null. */
