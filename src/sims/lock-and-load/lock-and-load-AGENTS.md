@@ -127,7 +127,14 @@ baseline is the prototype in `docs/prototypes/lock-and-load/`; its code is not t
   or from split cuts. Left and right always move the trolley and up and down always hoist, in every mode.
 - **Split:** landscape side left, cab right; portrait side on top, cab below. The side share eases (0.05 of the gap
   per 60 Hz frame) to `splitRatioTarget(loadX - targetX, landscape)`: 0.62 travelling, 0.50 within 3 m of the target
-  across the quay (portrait 0.56 to 0.50), linear from 13 m to 3 m.
+  across the quay (portrait 0.56 to 0.50), linear from 13 m to 3 m. The panes sit `SPLIT_GUTTER` (10 px) apart and
+  nothing is drawn in the gap (#402: on a desktop the two views read as one picture). `LockAndLoad.vue` paints it:
+  `.split-gutter` fills the strip in `--ll-gutter` navy, and `.side-frame` and the split `.cab-panel` frame each pane
+  (rounded `--ll-pane-radius` corners, a navy spread of `--ll-gutter-half`). The cab pane is a monitor: a steel
+  bezel (`--ll-monitor-edge`) and an inset vignette (`--ll-vignette`). In landscape split the centred HUD (timer
+  column, hints, toast) centres on the side pane through `--ll-side-cx` (at least 300 px, or half the width, from
+  the left), so nothing straddles the gutter. The rejection toast (`store.toast`) drops "Not seated" while the
+  objective already says it. Before and after: `docs/prototypes/402/split-view-desktop.png`.
 - **Cab camera:** rides at the trolley (`BOOM_Y - 2.1`), looks straight down, centred midway between the trolley
   and the box (`cabCentreX`, eased 0.12 per frame). Zoom `cabZoomTarget(dx, height above landing surface)`: 0 above
   8 m or more than 5 m off target, 1 on the surface; full zoom narrows the field of view by 38% (`cabFov`: 33
@@ -180,7 +187,10 @@ store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting
 - **Cues** (`modules/audioCues.ts`, pure, `audioCues.test.ts`): `cuesFor(event, rand)` maps each engine event to
   cues of tone and sample layers (relative gains): lock and unlock the twistlock clunk (sample, clank, hydraulic
   hiss; unlock pitched up), `landed` the thud scaled by `strength(speed)` (speed over `HARD_LOADED`; none below
-  0.05 m/s), `contact` the clang scaled the same way, `hardImpact` a louder clang plus thud, `drag` a scrape,
+  0.05 m/s), `contact` a knock and `hardImpact` a crash (#402), both `crashLayers`: a low sine thump, the thud
+  sample pitched down, a noise burst whose low-pass opens with strength and a four-partial steel ring, all under
+  0.8 s; a contact scales by `strength(speed) * 0.8` (light: mostly thump), a hard impact by `impactStrength`
+  (0.75 at `HARD_LOADED`, 1 at twice it) and adds a short rattle, `drag` a scrape,
   `perfect` the chime (root up two semitones per chain link, capped at 7), `moveComplete` coins (one more when
   clean), `levelComplete` the ship's horn and a fanfare of 3 to 6 notes by medal, `truckArrived` a brake hiss,
   `truckLeft` a rumble. Samples get random pitch (+-6%) and level (+-10%) from the injected `rand`. No cue sums over
@@ -203,7 +213,8 @@ store's `guide` computed bundles it per frame, thinned by `guidanceItems(setting
   Entering the sim unmutes for the visit (`holdSoundMuted(false)`), as Yardshift does. A test greps the player for
   `new Audio(` and `.volume =` (none allowed) and both `followMasterGain` channels.
 - **Files:** `assets/audio/README.md` lists each sample with its source and licence (three WAVs from this repo's
-  own synthesiser via Terminal Twin; nothing from `available-media/`, which records no licence).
+  own synthesiser via Terminal Twin; nothing from `available-media/`, which records no licence, so the crash is
+  synthesised rather than a sample from there).
 
 ## Settings and phone layout (LL11, #413)
 

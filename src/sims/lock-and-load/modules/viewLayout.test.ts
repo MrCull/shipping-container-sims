@@ -7,6 +7,7 @@ import {
   createQualityGovernor,
   DEFAULT_VIEW_MODE,
   layoutViews,
+  SPLIT_GUTTER,
   nextViewMode,
   QUALITY_TIERS,
   splitRatioTarget,
@@ -21,16 +22,17 @@ describe('view mode setting', () => {
     expect(nextViewMode('cab')).toBe('split')
   })
 
-  it('split: landscape puts side left and cab right; portrait side on top and cab below; the cab panel is the cab pass', () => {
+  it('split: landscape puts side left and cab right; portrait side on top and cab below, a gutter apart; the cab panel is the cab pass', () => {
+    expect(SPLIT_GUTTER).toBe(10)
     const land = layoutViews('split', 800, 400, 0.62)
     expect(land.passes.map((p) => p.camera)).toEqual(['splitSide', 'cab'])
-    expect(land.passes[0]!.rect).toEqual({ x: 0, y: 0, w: 496, h: 400 })
-    expect(land.passes[1]!.rect).toEqual({ x: 496, y: 0, w: 304, h: 400 })
+    expect(land.passes[0]!.rect).toEqual({ x: 0, y: 0, w: 491, h: 400 })
+    expect(land.passes[1]!.rect).toEqual({ x: 501, y: 0, w: 299, h: 400 })
     expect(land.cabPanel).toEqual(land.passes[1]!.rect)
 
     const port = layoutViews('split', 400, 800, 0.56)
-    expect(port.passes[0]!.rect).toEqual({ x: 0, y: 0, w: 400, h: 448 })
-    expect(port.passes[1]!.rect).toEqual({ x: 0, y: 448, w: 400, h: 352 })
+    expect(port.passes[0]!.rect).toEqual({ x: 0, y: 0, w: 400, h: 443 })
+    expect(port.passes[1]!.rect).toEqual({ x: 0, y: 453, w: 400, h: 347 })
     expect(port.cabPanel).toEqual(port.passes[1]!.rect)
   })
 

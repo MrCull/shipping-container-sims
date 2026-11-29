@@ -47,4 +47,11 @@
   --ll-box-b: #2f7be0;
   --ll-box-c: #17b38a;
   --ll-box-d: #f29a1f;
+  /* #402: the split view's frames. The gutter is the app bar's navy; the cab pane is a monitor with a steel bezel. */
+  --ll-gutter: #111a26;
+  --ll-gutter-half: 5px;
+  --ll-pane-radius: 10px;
+  --ll-pane-edge: rgba(255, 255, 255, 0.35);
+  --ll-monitor-edge: #4a5d73;
+  --ll-vignette: rgba(6, 12, 22, 0.6);
 }
