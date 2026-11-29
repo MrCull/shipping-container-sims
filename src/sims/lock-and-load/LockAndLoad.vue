@@ -76,6 +76,28 @@ async function importSave(e: Event): Promise<void> {
   saveMessage.value = store.importSaveText(await file.text()) ? S.importDone : S.importFailed
 }
 const px = (r: Rect) => ({ left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` })
+/**
+ * Landscape split: the centred HUD (timer column, hints, toast) centres on the side pane, so nothing straddles the
+ * gutter between the two views; on narrow screens it keeps at least 300 px (or half the width) from the left edge,
+ * clear of the level pill and bay plan.
+ */
+/** The strip between the split's panes, painted navy (the frames' rounded corners leave its ends uncovered). */
+const gutter = computed<Rect | null>(() => {
+  const l = layout.value
+  if (!l || l.mode !== 'split') return null
+  const side = l.passes[0]!.rect
+  const cab = l.cabPanel
+  return l.landscape
+    ? { x: side.w, y: 0, w: cab.x - side.w, h: cab.h }
+    : { x: 0, y: side.h, w: cab.w, h: cab.y - side.h }
+})
+const hudVars = computed(() => {
+  const l = layout.value
+  if (!l || l.mode !== 'split' || !l.landscape) return {}
+  const side = l.passes[0]!.rect
+  const width = l.cabPanel.x + l.cabPanel.w
+  return { '--ll-side-cx': `${Math.round(Math.max(side.w / 2, Math.min(width / 2, 300)))}px` }
+})
 
 function loop(now: number): void {
   raf = requestAnimationFrame(loop)
@@ -173,6 +195,17 @@ onBeforeUnmount(() => {
       class="view"
     />
     <div
+      v-if="gutter"
+      class="split-gutter"
+      :style="px(gutter)"
+    />
+    <div
+      v-if="layout && layout.mode === 'split'"
+      class="side-frame"
+      :style="px(layout.passes[0]!.rect)"
+      data-testid="ll-side-frame"
+    />
+    <div
       v-if="layout"
       class="cab-panel"
       :class="layout.mode === 'split' ? ['split', layout.landscape ? 'l' : 'p'] : []"
@@ -243,7 +276,10 @@ onBeforeUnmount(() => {
       class="chip side-chip"
       :style="layout.landscape ? { left: `${layout.cabPanel.x - 12}px`, bottom: '12px', transform: 'translateX(-100%)' } : { right: '16px', top: `${layout.cabPanel.y - 30}px` }"
     >{{ S.sideChip }}</span>
-    <div class="hud">
+    <div
+      class="hud"
+      :style="hudVars"
+    >
       <BayPlan :plan="store.guide.bayPlan" />
       <div
         v-for="(n, i) in store.guide.nudge ? nudgeAt : []"
@@ -336,10 +372,11 @@ onBeforeUnmount(() => {
         {{ store.view.dropLabel }}
       </div>
       <div
-        v-if="store.message"
+        v-if="store.toast"
         class="message pill-dark"
+        data-testid="ll-message"
       >
-        {{ store.message }}
+        {{ store.toast }}
       </div>
       <div
         v-if="store.view.swingHint"
@@ -534,11 +571,29 @@ onBeforeUnmount(() => {
   position: absolute;
   pointer-events: none;
 }
-.cab-panel.split.l {
-  border-left: 3px solid var(--ll-white);
+/* Split: each pane is framed with rounded corners; the frames' navy spread fills the gutter between them
+ * (SPLIT_GUTTER, half each), so the two views read as two screens, not one picture. The cab pane is the operator's
+ * monitor: a steel bezel and a dark vignette. */
+.side-frame,
+.cab-panel.split {
+  border-radius: var(--ll-pane-radius);
+  box-shadow:
+    0 0 0 var(--ll-gutter-half) var(--ll-gutter),
+    inset 0 0 0 1px var(--ll-pane-edge);
 }
-.cab-panel.split.p {
-  border-top: 3px solid var(--ll-white);
+.side-frame,
+.split-gutter {
+  position: absolute;
+  pointer-events: none;
+}
+.split-gutter {
+  background: var(--ll-gutter);
+}
+.cab-panel.split {
+  box-shadow:
+    0 0 0 var(--ll-gutter-half) var(--ll-gutter),
+    inset 0 0 0 2px var(--ll-monitor-edge),
+    inset 0 0 70px var(--ll-vignette);
 }
 .gauge {
   position: absolute;
@@ -792,7 +847,7 @@ onBeforeUnmount(() => {
 .top-centre {
   position: absolute;
   top: 8px;
-  left: 50%;
+  left: var(--ll-side-cx, 50%);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -861,7 +916,7 @@ onBeforeUnmount(() => {
 .hint {
   position: absolute;
   top: 42%;
-  left: 50%;
+  left: var(--ll-side-cx, 50%);
   transform: translate(-50%, -50%);
   max-width: 80%;
   text-align: center;
@@ -901,19 +956,19 @@ onBeforeUnmount(() => {
 .message {
   position: absolute;
   bottom: 96px;
-  left: 50%;
+  left: var(--ll-side-cx, 50%);
   transform: translateX(-50%);
 }
 .swing-hint {
   position: absolute;
   top: 30%;
-  left: 50%;
+  left: var(--ll-side-cx, 50%);
   transform: translateX(-50%);
 }
 .auto {
   position: absolute;
   top: 46%;
-  left: 50%;
+  left: var(--ll-side-cx, 50%);
   transform: translateX(-50%);
   font-size: 13px;
 }

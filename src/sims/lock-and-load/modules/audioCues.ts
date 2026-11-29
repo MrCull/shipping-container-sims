@@ -42,7 +42,7 @@ export interface SampleLayer {
 
 export type Layer = ToneLayer | SampleLayer
 
-export type CueName = 'clunk' | 'thud' | 'clang' | 'impact' | 'scrape' | 'chime' | 'coins' | 'horn' | 'fanfare' | 'brake' | 'rumble'
+export type CueName = 'clunk' | 'thud' | 'knock' | 'impact' | 'scrape' | 'chime' | 'coins' | 'horn' | 'fanfare' | 'brake' | 'rumble'
 
 export interface Cue {
   name: CueName
@@ -93,11 +93,29 @@ function thud(speed: number, rand: () => number): Cue {
   }
 }
 
-function clangLayers(v: number, rand: () => number): ToneLayer[] {
-  const partials = [523, 1316, 2093].map((f, i) =>
-    tone('sine', f * (0.985 + 0.03 * rand()), f * 0.99, (0.22 - i * 0.05) * (0.5 + v), 0.6 - i * 0.12),
+/**
+ * A metal crash (#402: the owner wanted the hard impact to sound like a crash or bang, not a clang). Four layers,
+ * all scaled by `v` (0 a light touch, 1 the hardest hit): a punchy low thump (sine sweeping down), the recorded
+ * thud pitched down, a noise burst whose low-pass opens with `v` (the crack) and an inharmonic ring of a steel box
+ * (four partials, longer the harder). A light contact is mostly thump and thud: a knock. `hard` adds a short
+ * rattle after the hit (the box and spreader shaking). Every layer ends within 0.8 s.
+ */
+function crashLayers(v: number, rand: () => number, hard: boolean): Layer[] {
+  const ring = [311, 487, 742, 1187].map((f, i) =>
+    tone('sine', f * (0.98 + 0.04 * rand()), f * 0.97, (0.03 + 0.07 * v) * (1 - i * 0.15), 0.25 + 0.45 * v, 0.005),
   )
-  return [...partials, tone('noise', 2500, 2200, 0.3 * v, 0.08, 0, { filter: { type: 'bandpass', freq: 2500, q: 2 } })]
+  return [
+    tone('sine', 120, 38, 0.1 + 0.3 * v, 0.2 + 0.15 * v, 0, { attack: 0.002 }),
+    sample('thud', 0.12 + 0.22 * v, rand, 0.9 - 0.15 * v),
+    tone('noise', 1000, 800, 0.05 + 0.2 * v, 0.06 + 0.12 * v, 0, { attack: 0.001, filter: { type: 'lowpass', freq: 1200 + 3000 * v } }),
+    ...ring,
+    ...(hard ? [tone('noise', 1600, 1400, 0.1, 0.18, 0.07, { filter: { type: 'bandpass', freq: 1600, q: 1.5 } })] : []),
+  ]
+}
+
+/** A hard impact's crash strength: 0.75 at the hard-impact speed, full at twice it. */
+export function impactStrength(speed: number): number {
+  return 0.75 + 0.25 * clamp01(speed / HARD_LOADED - 1)
 }
 
 /** The Perfect chime: a rising arpeggio whose root climbs two semitones per link of the chain (capped at 7). */
@@ -127,9 +145,9 @@ export function cuesFor(e: ShiftEvent, rand: () => number): Cue[] {
     case 'landed':
       return e.speed < 0.05 ? [] : [thud(e.speed, rand)]
     case 'contact':
-      return [{ name: 'clang', layers: clangLayers(strength(e.speed) * 0.8, rand) }]
+      return [{ name: 'knock', layers: crashLayers(strength(e.speed) * 0.8, rand, false) }]
     case 'hardImpact':
-      return [{ name: 'impact', layers: [...clangLayers(0.8, rand), sample('thud', 0.35, rand, 0.85), tone('sine', 80, 35, 0.18, 0.4)] }]
+      return [{ name: 'impact', layers: crashLayers(impactStrength(e.speed), rand, true) }]
     case 'drag':
       return [{ name: 'scrape', layers: [tone('noise', 900, 600, 0.12, 0.25, 0, { filter: { type: 'bandpass', freq: 800, q: 3 } })] }]
     case 'perfect':

@@ -52,20 +52,28 @@ export function easeToward(current: number, target: number, ratePerFrame: number
   return current + (target - current) * (1 - Math.pow(1 - ratePerFrame, Math.max(0, dt) * 60))
 }
 
+/**
+ * The dark gutter between the split's two panes, in CSS pixels. Nothing is drawn there: the HUD frames each pane
+ * (rounded corners, the cab pane's monitor look) and the gutter shows the frame's navy, so the two views never read
+ * as one picture (owner feedback on desktop, #402).
+ */
+export const SPLIT_GUTTER = 10
+
 export function layoutViews(mode: ViewMode, width: number, height: number, splitRatio: number): ViewLayout {
   const landscape = width >= height
   const full: Rect = { x: 0, y: 0, w: width, h: height }
   if (mode !== 'split') return { mode, landscape, passes: [{ camera: mode, rect: full }], cabPanel: full }
   let side: Rect
   let cab: Rect
+  const G = SPLIT_GUTTER / 2
   if (landscape) {
     const sw = Math.round(width * splitRatio)
-    side = { x: 0, y: 0, w: sw, h: height }
-    cab = { x: sw, y: 0, w: width - sw, h: height }
+    side = { x: 0, y: 0, w: sw - G, h: height }
+    cab = { x: sw + G, y: 0, w: width - sw - G, h: height }
   } else {
     const sh = Math.round(height * splitRatio)
-    side = { x: 0, y: 0, w: width, h: sh }
-    cab = { x: 0, y: sh, w: width, h: height - sh }
+    side = { x: 0, y: 0, w: width, h: sh - G }
+    cab = { x: 0, y: sh + G, w: width, h: height - sh - G }
   }
   return {
     mode,

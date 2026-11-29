@@ -10,6 +10,7 @@ import { trackEvent } from '@/utils/analytics'
 import { createAutopilot, type Autopilot } from '../modules/autopilot'
 import { createKeyboard, type ControlScheme } from '../modules/controls'
 import { createShift, STEP_S } from '../modules/engine'
+import { S } from '../modules/strings'
 import { presentLevelSelect, startScreen, VISIT_KEY, type StartScreen } from '../modules/levelSelect'
 import { levelByNumber } from '../modules/levels'
 import { learn, thumbHint as hintFor, type Control } from '../modules/onboarding'
@@ -347,6 +348,12 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     return present(shift.state, level.value, { best, coins })
   })
 
+  /** The rejection toast, unless the objective line already says the same thing (a box resting off its slot: the
+   * objective reads "Not seated: ..." and a second "Not seated" toast in another pane only doubled it, #402). */
+  const toast = computed(() =>
+    message.value === S.rejectNotSeated && view.value.objective === S.objectiveOffTarget ? '' : message.value,
+  )
+
   /** The onboarding thumb hint for the control the level introduces, until it has been done (LL9). */
   const thumbHint = computed(() => {
     void version.value
@@ -402,6 +409,7 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     restartLevel,
     lastResult,
     message,
+    toast,
     scheme,
     viewMode,
     guidance,

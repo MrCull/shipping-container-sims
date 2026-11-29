@@ -45,15 +45,27 @@ describe('event to sound mapping', () => {
     expect(cuesFor({ type: 'landed', t: 0, speed: 0.01, offset: 0, seated: true }, mid)).toEqual([])
   })
 
-  it('a contact clangs, louder the faster; a hard impact is louder than any contact and adds a thud', () => {
+  it('a contact knocks, louder the faster; a hard impact is a crash, louder than any contact, harder the faster', () => {
     const light = only({ type: 'contact', t: 0, speed: 0.3 })
     const firm = only({ type: 'contact', t: 0, speed: 2.3 })
     const impact = only({ type: 'hardImpact', t: 0, speed: 3 })
-    expect(light.name).toBe('clang')
+    const crash = only({ type: 'hardImpact', t: 0, speed: 6 })
+    expect(light.name).toBe('knock')
     expect(cuePeak(firm)).toBeGreaterThan(cuePeak(light))
     expect(impact.name).toBe('impact')
     expect(samples(impact)).toContain('thud')
     expect(cuePeak(impact)).toBeGreaterThan(cuePeak(firm))
+    expect(cuePeak(crash)).toBeGreaterThan(cuePeak(impact))
+    // A crash, not a clang: a low thump under 150 Hz, an open noise burst and a ring; all of it under 0.8 s.
+    const tones = crash.layers.filter((l): l is Extract<Layer, { kind: 'tone' }> => l.kind === 'tone')
+    expect(tones.some((l) => l.wave === 'sine' && l.f0 < 150 && l.vol >= 0.3)).toBe(true)
+    expect(tones.some((l) => l.wave === 'noise' && l.filter?.type === 'lowpass' && l.filter.freq > 3000)).toBe(true)
+    expect(tones.filter((l) => l.wave === 'sine' && l.f0 > 300).length).toBeGreaterThanOrEqual(4)
+    for (const l of tones) expect(l.delay + l.dur).toBeLessThan(0.8)
+    // A light contact is a knock: its ring is quiet next to its thump.
+    const lt = light.layers.filter((l): l is Extract<Layer, { kind: 'tone' }> => l.kind === 'tone')
+    const ringVol = lt.filter((l) => l.wave === 'sine' && l.f0 > 300).reduce((a, l) => a + l.vol, 0)
+    expect(ringVol).toBeLessThan(lt[0]!.vol * 1.5)
   })
 
   it('a Perfect plays the chime, its pitch rising with the chain', () => {
