@@ -1,5 +1,6 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { MEDAL_COINS } from '../modules/scoring'
 import { VIEW_MODES } from '../modules/viewLayout'
 import type { ShiftEvent } from '../types/engine'
 import { useLockAndLoadStore } from './lockAndLoadStore'
@@ -100,5 +101,49 @@ describe('lock-and-load store', () => {
     store.pressLock()
     for (let i = 0; i < 20; i++) store.frame(50)
     expect(seen).toHaveLength(n)
+  })
+
+  /** Lowers level 1's reefer softly and unlocks it. */
+  function finishLevel1(store: ReturnType<typeof useLockAndLoadStore>): void {
+    store.setTouch(0, -0.12)
+    for (let i = 0; i < 400 && !store.engineState().rest; i++) store.frame(50)
+    store.setTouch(0, 0)
+    store.frame(100)
+    store.pressLock()
+    for (let i = 0; i < 10; i++) store.frame(50)
+  }
+
+  it('settles a finish into the save: run coins, first-medal coins, the best; the counter counts them once', () => {
+    const store = useLockAndLoadStore()
+    store.loadLevel(1)
+    finishLevel1(store)
+    const r = store.results!
+    expect(r.breakdown.map((b) => b.label)).toEqual(['Moves', 'Clean streak', 'Perfect landings', 'Box bonuses', `First ${r.medalName}`])
+    expect(r.delta.text).toBe('First run')
+    const best = store.save.levels['1']!
+    expect(best).toMatchObject({ profileVersion: 1, upgrades: [] })
+    expect(best.splits).toHaveLength(1)
+    expect(store.view.coins).toBe(store.save.coins)
+    expect(store.save.coins).toBe(77 + MEDAL_COINS[r.medal])
+    store.restartLevel()
+    expect(store.results).toBeNull()
+    expect(store.view.medalTarget).toMatch(/^Target · /)
+    expect(store.view.coins).toBe(store.save.coins)
+  })
+
+  it('a demo run saves nothing; an unfinished run banks its coins when the level is left', () => {
+    const store = useLockAndLoadStore()
+    store.demo = true
+    store.loadLevel(1)
+    finishLevel1(store)
+    expect(store.results?.heading).toMatch(/^Expert demo/)
+    expect(store.save).toEqual({ version: 1, coins: 0, levels: {} })
+    store.demo = false
+    store.loadLevel(1)
+    store.setTouch(0, -0.1)
+    store.frame(50)
+    store.engineState().score.coins = 7
+    store.loadLevel(2)
+    expect(store.save.coins).toBe(7)
   })
 })

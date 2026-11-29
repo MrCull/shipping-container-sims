@@ -6,15 +6,36 @@
  */
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
+import { trackEvent } from '@/utils/analytics'
 import { createKeyboard, type ControlScheme } from '../modules/controls'
 import { createShift, STEP_S } from '../modules/engine'
 import { levelByNumber } from '../modules/levels'
-import { present } from '../modules/presentation'
+import { present, presentResults } from '../modules/presentation'
+import {
+  addCoins,
+  exportSave as saveText,
+  importSave,
+  loadSave,
+  settleLevel,
+  writeSave,
+  type SaveData,
+  type SaveStorage,
+  type Settlement,
+} from '../modules/saves'
 import { DEFAULT_VIEW_MODE, nextViewMode, type ViewMode } from '../modules/viewLayout'
 import type { AutoTarget, LevelData, LevelResult, Shift, ShiftEvent, ShiftState } from '../types/engine'
 
 /** A frame longer than this (ms) is clamped, so a background tab never runs a burst of steps. */
 export const MAX_FRAME_MS = 100
+
+/** Browser storage, or null where it is blocked (private mode, tests without a DOM). */
+function browserStorage(): SaveStorage | null {
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage
+  } catch {
+    return null
+  }
+}
 
 export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   const level = shallowRef<LevelData>(levelByNumber(1))
@@ -30,6 +51,53 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
   const touch = { trolley: 0, hoist: 0 }
   /** The camera setting (split by default); input mapping never depends on it. */
   const viewMode = ref<ViewMode>(DEFAULT_VIEW_MODE)
+  /** The save (coins, bests per level), loaded once from browser storage and written after each change. */
+  const storage = browserStorage()
+  const save = shallowRef<SaveData>(loadSave(storage))
+  /** A demo run (the expert autopilot, LL8) saves nothing and pays nothing. */
+  const demo = ref(false)
+  /** What finishing the current level did to the save (null before the finish and for a demo). */
+  const settlement = shallowRef<Settlement | null>(null)
+
+  function setSave(next: SaveData): void {
+    save.value = next
+    writeSave(storage, next)
+  }
+  /** Banks the run's net coins into the wallet (on the finish, or when a run is left unfinished). */
+  function bankRun(): void {
+    if (demo.value || !shift.state.running || shift.state.done) return
+    if (shift.state.score.coins !== 0) setSave(addCoins(save.value, shift.state.score.coins))
+  }
+  function finish(result: LevelResult): void {
+    const st = shift.state
+    if (!demo.value) {
+      settlement.value = settleLevel(addCoins(save.value, st.score.coins), result, {
+        splits: st.score.splits,
+        profileVersion: shift.record.profileVersion,
+        upgrades: shift.record.upgrades,
+      })
+      setSave(settlement.value.save)
+    }
+    trackEvent('lock_and_load_level_complete', {
+      level: result.level,
+      medal: result.medal,
+      time: Number(result.time.toFixed(1)),
+      contacts: result.contacts,
+      perfects: result.perfects,
+      demo: demo.value,
+    })
+  }
+  /** The save as file text, for the export download. */
+  function exportSave(): string {
+    return saveText(save.value)
+  }
+  /** Replaces the save with an imported file's; false (and nothing changed) when it is not a save. */
+  function importSaveText(text: string): boolean {
+    const next = importSave(text)
+    if (!next) return false
+    setSave(next)
+    return true
+  }
 
   function setViewMode(mode: ViewMode): void {
     viewMode.value = mode
@@ -48,13 +116,18 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   function attach(): void {
     shift.onEvent((e) => {
-      if (e.type === 'levelComplete') lastResult.value = e.result
+      if (e.type === 'levelComplete') {
+        lastResult.value = e.result
+        finish(e.result)
+      }
       for (const l of eventListeners) l(e)
     })
   }
   attach()
 
   function loadLevel(n: number): void {
+    bankRun()
+    settlement.value = null
     level.value = levelByNumber(n)
     shift = createShift(level.value)
     attach()
@@ -63,6 +136,14 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
     touch.trolley = touch.hoist = 0
     message.value = ''
     version.value++
+    trackEvent('lock_and_load_level_start', { level: level.value.n, demo: demo.value })
+  }
+
+  /** Restart level (the pause card and the results screen): there is no move retry. `replay` is true when the
+   * level was finished (a voluntary replay). */
+  function restartLevel(): void {
+    trackEvent('lock_and_load_level_restart', { level: level.value.n, replay: shift.state.done })
+    loadLevel(level.value.n)
   }
 
   function sendInput(): void {
@@ -155,13 +236,30 @@ export const useLockAndLoadStore = defineStore('lock-and-load', () => {
 
   const view = computed(() => {
     void version.value
-    return present(shift.state, level.value)
+    const best = save.value.levels[String(level.value.n)] ?? null
+    // Once banked (the finish settled it) or never paid (a demo), the run's coins are not added again.
+    const banked = demo.value || settlement.value !== null
+    const coins = banked ? save.value.coins - shift.state.score.coins : save.value.coins
+    return present(shift.state, level.value, { best, coins })
+  })
+
+  /** The results screen once the level is finished, else null. */
+  const results = computed(() => {
+    void version.value
+    const r = shift.state.result
+    return r ? presentResults(r, shift.state.score, settlement.value, level.value, demo.value) : null
   })
 
   return {
     level,
     version,
     view,
+    results,
+    save,
+    demo,
+    exportSave,
+    importSaveText,
+    restartLevel,
     lastResult,
     message,
     scheme,

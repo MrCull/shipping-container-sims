@@ -69,7 +69,6 @@ export const S = {
   restartLevel: 'Restart level',
   pause: 'Pause',
   medalName: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', master: 'Master' } satisfies Record<Medal, string>,
-  resultTitle: 'Level complete',
   restart: 'Restart',
   nextLevel: 'Next level',
   schemeJoystick: 'Joystick',
