@@ -4,7 +4,7 @@
  * first `n` cells of the sequence and its loading jobs target the cells that come next; discharge jobs take the
  * loaded cells off in reverse (`dischargeJob`).
  */
-import type { Job, LevelData } from '../types/engine'
+import type { Job, LevelData, Twenty } from '../types/engine'
 import { BOX_H, CHASSIS_TOP, DECK_Y, ROW_X, TRUCK_X } from './geometry'
 
 /** Row indices in stowage order: 01, 02, 03, 04, 05, 06. */
@@ -20,6 +20,16 @@ export function bayFrom(n: number): number[] {
   const bay = [0, 0, 0, 0, 0, 0]
   for (let k = 0; k < n; k++) bay[stowCell(k).row]!++
   return bay
+}
+
+/** The 20 ft boxes of a bay of 20s with the first `n` stow cells loaded: each cell holds a fore and an aft box. */
+export function twentiesFrom(n: number): Twenty[] {
+  const out: Twenty[] = []
+  for (let k = 0; k < n; k++) {
+    const { row, tier } = stowCell(k)
+    out.push({ row, tier, end: 'fore' }, { row, tier, end: 'aft' })
+  }
+  return out
 }
 
 /** The `i`-th discharge job (0-based) from a bay of `loaded` cells: discharge is the stow sequence in reverse, so
@@ -81,19 +91,22 @@ export const LEVELS: readonly LevelData[] = [
     medals: medalsFrom(57.6),
   },
   {
-    // LL12: 20 ft and 40 ft from trucks. Two 20 ft boxes fill the next stow cell end to end (fore, then aft); the
-    // spreader telescopes to 20 ft before the first pick and back to 40 ft for the last box.
+    // LL12: a bay of 20s. Every loaded cell of bay 14 holds two 20 ft boxes end to end (fore bay 13, aft bay 15), and
+    // four 20 ft boxes come by truck to fill Row 05 and Row 06, fore then aft. No 20 ft box sits beside a 40 ft one
+    // (rare on a real ship); the spreader telescopes to 20 ft before the first pick and stays there.
     n: 5,
-    name: 'Twenty, Twenty, Forty',
+    name: 'Bay of Twenties',
     hoistOnly: false,
     bay: bayFrom(4),
+    twenties: twentiesFrom(4),
     jobs: [
       { from: 'truck', kind: 'std', target: stowCell(4).row, size: 20, end: 'fore' },
       { from: 'truck', kind: 'reefer', target: stowCell(4).row, size: 20, end: 'aft' },
-      { from: 'truck', kind: 'std', target: stowCell(5).row },
+      { from: 'truck', kind: 'std', target: stowCell(5).row, size: 20, end: 'fore' },
+      { from: 'truck', kind: 'std', target: stowCell(5).row, size: 20, end: 'aft' },
     ],
-    reference: 104.9,
-    medals: medalsFrom(104.9),
+    reference: 148.5,
+    medals: medalsFrom(148.5),
   },
 ]
 

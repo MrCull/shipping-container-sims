@@ -3,6 +3,8 @@ import type { Medal } from '../types/engine'
 
 export const S = {
   objectiveLower: (row: string, tier: string) => `Lower onto Row ${row} · Tier ${tier}`,
+  /** A 20 ft cell names its odd bay first (LL12). */
+  objectiveLower20: (bay: string, row: string, tier: string) => `Lower onto ${bay} · Row ${row} · Tier ${tier}`,
   objectiveUnlock: 'Seated. Unlock to release the box',
   objectiveOffTarget: 'Not seated: lift a little and try again',
   objectiveComplete: 'Level complete',
@@ -108,6 +110,9 @@ export const S = {
   edgeBox: 'Box',
   bayTitle: 'Bay 14',
   bayTitlePickup: 'Bay 14 · pick-up on truck',
+  /** The odd bay a 20 ft half of the 40 ft bay 14 is numbered by: fore is bay 13, aft is bay 15 (LL12). */
+  bay20: (end: 'fore' | 'aft') => (end === 'fore' ? 'Bay 13' : 'Bay 15'),
+  bayTitlePickup20: (end: 'fore' | 'aft') => `${end === 'fore' ? 'Bay 13' : 'Bay 15'} · pick-up on truck`,
   cellName: (row: string, tier: string) => `Row ${row} · Tier ${tier}`,
   /** A 20 ft cell's end after its cell name (LL12). */
   cellEnd: (end: 'fore' | 'aft') => (end === 'fore' ? ' · 20 ft fore' : ' · 20 ft aft'),

@@ -801,16 +801,22 @@ export function createCraneScene(
         ghost.position.set(target.x, target.surface + BOX_H / 2 + 0.03, target.z ?? 0)
         ghost.scale.z = target.z !== undefined ? BOX_L_20 / BOX_L : 1
         pick.position.set(target.x, target.surface - BOX_H / 2, 0)
+        // LL12: a 20 ft box on the truck gets a 20 ft pick frame; the posts stand at the 20 ft cell's corners.
+        pick.scale.z = !state.load && target.row === null && state.truck.box?.size === 20 ? BOX_L_20 / BOX_L : 1
         const base = target.surface + (state.load ? BOX_H : 0)
-        posts.position.set(target.x, base, 0)
+        posts.position.set(target.x, base, state.load ? (target.z ?? 0) : 0)
+        const postHalf = (state.load && target.z !== undefined ? BOX_L_20 : BOX_L) / 2 + 0.05
+        for (const p of posts.children) p.position.z = Math.sign(p.position.z) * postHalf
         arrow.position.set(target.x, base + 3.4 + Math.sin(guideClock * 3) * 0.45, 0)
         arrow.rotation.set(Math.PI, guideClock * 1.4, 0)
       }
-      const under = surfaceBelow(state, state.loadX)
+      const loadEnd = state.load?.size === 20 && target?.z !== undefined ? (target.z > 0 ? 'aft' : 'fore') : null
+      const under = surfaceBelow(state, state.loadX, loadEnd)
       footprint.visible = state.bottomY - under > 0.25
-      footprint.position.set(state.loadX, under + 0.06, 0)
+      footprint.position.set(state.loadX, under + 0.06, craneZ)
+      footprint.scale.y = state.load?.size === 20 ? BOX_L_20 / BOX_L : 1
       settle.visible = !!g.settle
-      if (g.settle) settle.position.set(g.settle.x, g.settle.y + 0.09, 0)
+      if (g.settle) settle.position.set(g.settle.x, g.settle.y + 0.09, craneZ)
       if (g.travelY !== null) travelLine.position.y = g.travelY
 
       // Quality tier.

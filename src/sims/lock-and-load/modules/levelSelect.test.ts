@@ -63,7 +63,7 @@ describe('level select', () => {
     const v = presentLevelSelect(saveWith({ 1: 'bronze', 2: 'bronze', 3: 'bronze', 4: 'bronze', 5: 'bronze' }))
     expect(v.next).toBe(5)
     expect(v.bays.filter((b) => b.playable).map((b) => b.n)).toEqual([1, 2, 3, 4, 5])
-    // Level 5 (LL12): two 20 ft boxes end to end fill one cell, then a 40 ft box the next.
+    // Level 5 (LL12): a bay of 20s; four 20 ft boxes fill two cells end to end.
     expect(finalBay(LEVELS[4]!).reduce((a, h) => a + h, 0)).toBe(6)
   })
 })

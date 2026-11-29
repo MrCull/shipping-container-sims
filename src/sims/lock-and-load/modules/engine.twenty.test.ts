@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { Job, LevelData, Shift, Twenty } from '../types/engine'
 import { createShift, guideTarget, landingTier, lockOption, LOCK_TIME, moveCells, STEP_S, TELESCOPE_TIME } from './engine'
-import { BOX_H, DECK_Y, ROW_X } from './geometry'
-import { bayPlan } from './guidance'
+import { BOX_H, BOX_HALF, DECK_Y, ROW_X } from './geometry'
+import { bayPlan, surfaceBelow } from './guidance'
+import { objectiveFor } from './presentation'
 import { levelByNumber, medalsFrom } from './levels'
 
 function run(shift: Shift, seconds: number, trolley = 0, hoist = 0): void {
@@ -122,5 +123,85 @@ describe('20 ft cells in the guidance and the bay plan', () => {
     expect(plan.head).toBe('Row 02 · Tier 82 · 20 ft aft')
     expect(plan.rows[2]!.twenties).toEqual([{ tier: 0, end: 'fore' }])
     expect(moveCells(shift.state, lv)?.to).toEqual({ row: '02', tier: '82' })
+  })
+})
+
+/** A one-job level with the box hanging 1.5 m above one box height at `x` (trolley free). */
+function hangingAt(job: Omit<Job, 'from' | 'start'>, bay: number[], twenties: Twenty[], x: number): LevelData {
+  return { ...attachedLevel(job, bay, twenties), hoistOnly: false, jobs: [{ ...job, from: 'attached', start: { x, bottom: DECK_Y + BOX_H + 1.5 } }] }
+}
+
+describe('a carried box meets neighbouring stacks by its real footprint (owner bug, L5)', () => {
+  // The owner's L5 report: a box resting on the deck beside Row 03, the stick held a little down (slack rope) while
+  // trolleying towards Row 03, was dragged (`DRAG_DIST`) along the deck straight into Row 03's box: the rest code moved
+  // it without checking the stacks beside it. 20 ft into a 40 ft stack, 40 ft into a 20 ft pair, 20 ft into 20 ft.
+  const cases: { name: string; job: Omit<Job, 'from' | 'start'>; twenties: Twenty[] }[] = [
+    { name: '20 ft into a 40 ft stack', job: { kind: 'std', target: 5, size: 20, end: 'fore' }, twenties: [] },
+    { name: '40 ft into a 20 ft pair', job: { kind: 'std', target: 5 }, twenties: [{ row: 4, tier: 0, end: 'fore' }, { row: 4, tier: 0, end: 'aft' }] },
+    { name: '20 ft into a 20 ft stack', job: { kind: 'std', target: 5, size: 20, end: 'fore' }, twenties: [{ row: 4, tier: 0, end: 'fore' }] },
+  ]
+  it.each(cases)('a box resting on the deck is not dragged into the stack beside it: $name', ({ job, twenties }) => {
+    for (const trolley of [-0.1, -0.3]) {
+      const shift = createShift(hangingAt(job, [0, 0, 0, 0, 1, 0], twenties, ROW_X[5]! - 0.3))
+      lowerToRest(shift)
+      expect(shift.state.rest?.kind).toBe('deck')
+      let inside = 0
+      for (let i = 0; i < 7 / STEP_S; i++) {
+        shift.dispatch({ type: 'input', trolley, hoist: shift.state.rest ? -0.05 : -0.4 })
+        shift.tick(STEP_S)
+        const s = shift.state
+        const overlapX = ROW_X[4]! + BOX_HALF - (s.loadX - BOX_HALF)
+        const overlapY = DECK_Y + BOX_H - s.bottomY
+        if (overlapX > 0.02 && s.loadX + BOX_HALF > ROW_X[4]! - BOX_HALF) inside = Math.max(inside, Math.min(overlapX, overlapY))
+      }
+      expect(inside, `trolley ${trolley}`).toBeLessThan(0.05)
+    }
+  })
+
+  it('a fore 20 ft box lowered over a row holding only an aft 20 ft box passes beside it to the deck', () => {
+    // Row 03 is a neighbour here (the job targets Row 01), so only the footprint lets it pass.
+    const lv = hangingAt({ kind: 'std', target: 3, size: 20, end: 'fore' }, [0, 0, 0, 0, 1, 0], [{ row: 4, tier: 0, end: 'aft' }], ROW_X[4]!)
+    const shift = createShift(lv)
+    lowerToRest(shift)
+    expect(shift.state.rest?.kind).toBe('deck')
+    expect(shift.state.bottomY).toBeCloseTo(DECK_Y, 1)
+  })
+
+  it('a 40 ft box lowered over a row holding a single 20 ft box lands on it', () => {
+    const shift = createShift(hangingAt({ kind: 'std', target: 4 }, [0, 0, 0, 0, 1, 0], [{ row: 4, tier: 0, end: 'aft' }], ROW_X[4]!))
+    lowerToRest(shift)
+    expect(shift.state.rest?.kind).toBe('stack')
+    expect(shift.state.bottomY).toBeCloseTo(DECK_Y + BOX_H, 1)
+  })
+
+  it('a fore 20 ft box lowered over a 40 ft box lands on it', () => {
+    const shift = createShift(hangingAt({ kind: 'std', target: 3, size: 20, end: 'fore' }, [0, 0, 0, 0, 1, 0], [], ROW_X[4]!))
+    lowerToRest(shift)
+    expect(shift.state.rest?.kind).toBe('stack')
+  })
+})
+
+describe('level 5, a bay of 20s, names the odd bays and the settle marker sees 20 ft ends', () => {
+  it('every loaded cell holds a fore and an aft 20 ft box, and every move is a 20 ft load in bay 13 or 15', () => {
+    const lv = levelByNumber(5)
+    expect(lv.name).not.toMatch(/Forty/)
+    expect(lv.jobs.every((j) => j.size === 20)).toBe(true)
+    const shift = createShift(lv)
+    lv.bay.forEach((h, row) => {
+      for (let tier = 0; tier < h; tier++) expect(shift.state.twenties.filter((t) => t.row === row && t.tier === tier)).toHaveLength(2)
+    })
+    expect(bayPlan(shift.state, lv).title).toBe('Bay 13 · pick-up on truck')
+    const carrying = { ...shift.state, load: { kind: 'std' as const, size: 20 as const } }
+    expect(bayPlan(carrying, lv).title).toBe('Bay 13')
+    expect(objectiveFor(carrying, lv)).toBe('Lower onto Bay 13 · Row 05 · Tier 82')
+    const aft = { ...carrying, jobIndex: 1 }
+    expect(bayPlan(aft, lv).title).toBe('Bay 15')
+  })
+
+  it('surfaceBelow: a fore 20 ft load sees the deck beside a lone aft 20 ft box, a 40 ft load sees its top', () => {
+    const shift = createShift(attachedLevel({ kind: 'std', target: 4, size: 20, end: 'fore' }, [0, 0, 0, 0, 1, 0], [{ row: 4, tier: 0, end: 'aft' }]))
+    expect(surfaceBelow(shift.state, ROW_X[4]!, 'fore')).toBeCloseTo(DECK_Y)
+    expect(surfaceBelow(shift.state, ROW_X[4]!, 'aft')).toBeCloseTo(DECK_Y + BOX_H)
+    expect(surfaceBelow(shift.state, ROW_X[4]!)).toBeCloseTo(DECK_Y + BOX_H)
   })
 })

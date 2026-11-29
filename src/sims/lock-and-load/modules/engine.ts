@@ -360,6 +360,16 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
     out.push({ x0: HULL_X1, x1: 200, y0: -12, y1: WATER_Y, kind: 'water', row: null, top: true })
     return out
   }
+  /** A resting box slides or is dragged to `x` (from `from`): it stops against any stack or truck box that rises
+   * beside it (one `rects()` keeps, so a 20 ft load passes a lone 20 ft box at the other end), never into it. */
+  function clearOfStacks(x: number, from: number, restY: number, height: number): number {
+    for (const r of rects()) {
+      if ((r.kind !== 'stack' && r.kind !== 'truck') || r.y1 <= restY + 0.05 || r.y0 >= restY + height) continue
+      if (x + BOX_HALF <= r.x0 || x - BOX_HALF >= r.x1) continue
+      x = from < (r.x0 + r.x1) / 2 ? Math.min(x, r.x0 - BOX_HALF) : Math.max(x, r.x1 + BOX_HALF)
+    }
+    return x
+  }
   /** The cell a rest sits in: a stack's row, or on the deck the nearest empty row within a box width. */
   function cellFor(r: Rect, bx: number): { row: number | null; x: number } | null {
     if (r.kind === 'stack') return { row: r.row, x: ROW_X[r.row!]! }
@@ -616,10 +626,11 @@ export function createShift(level: LevelData, options: ShiftOptions = {}): Shift
       else {
         // Held where it landed (on the cones when off-cell); beyond `EDGE_REST` it slides off slowly; a trolley more
         // than `DRAG_DIST` away drags it, once per landing.
-        if (!seated && Math.abs(offset) >= EDGE_REST) restX += Math.sign(offset) * SLIDE_SPEED * dt
+        if (!seated && Math.abs(offset) >= EDGE_REST) restX = clearOfStacks(restX + Math.sign(offset) * SLIDE_SPEED * dt, bx, restTop, bl)
         const gap = st.trolleyX - restX
         if (Math.abs(gap) > DRAG_DIST) {
           restX += Math.sign(gap) * Math.min(0.8 * dt, Math.abs(gap) - DRAG_DIST)
+          restX = clearOfStacks(restX, bx, restTop, bl)
           if (!dragged) {
             dragged = true
             st.contacts++

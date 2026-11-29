@@ -109,17 +109,27 @@ export function nudgeDir(state: ShiftState, level: LevelData): 'left' | 'right' 
 export function settleMarker(state: ShiftState, level: LevelData): { x: number; y: number } | null {
   if (!near(state, level) || restingOff(state)) return null
   const x = state.trolleyX
-  const y = surfaceBelow(state, x)
+  const job = level.jobs[state.jobIndex]
+  const y = surfaceBelow(state, x, state.load?.size === 20 ? (job?.end ?? 'fore') : null)
   return { x, y }
+}
+
+/** Whether a tier holds 20 ft boxes and none at `end`, so a 20 ft load at `end` misses it. */
+function blocksNot(state: ShiftState, row: number, tier: number, end: BayEnd): boolean {
+  const halves = state.twenties.filter((w) => w.row === row && w.tier === tier)
+  return halves.length > 0 && !halves.some((w) => w.end === end)
 }
 
 /** The highest landing surface (stack top, deck, truck box or chassis, else the ground) under a box centred at
  * `x` and not above its underside: where the settle marker and the footprint sit. */
-export function surfaceBelow(state: ShiftState, x: number): number {
+export function surfaceBelow(state: ShiftState, x: number, end: BayEnd | null = null): number {
   let y = 0
   const overlaps = (cx: number, half: number) => x + BOX_HALF > cx - half && x - BOX_HALF < cx + half
   state.bay.forEach((h, row) => {
-    const top = DECK_Y + h * BOX_H
+    // A 20 ft load at `end` passes beside a tier holding only a 20 ft box at the other end (LL12).
+    let t = h
+    while (end && t > 0 && blocksNot(state, row, t - 1, end)) t--
+    const top = DECK_Y + t * BOX_H
     if (overlaps(ROW_X[row]!, BOX_HALF) && top <= state.bottomY + 0.05) y = Math.max(y, top)
   })
   if (state.truck.phase === 'parked' && overlaps(TRUCK_X, CHASSIS_HALF)) {
@@ -206,8 +216,10 @@ export function bayPlan(state: ShiftState, level: LevelData): BayPlanView {
     marker = { col, hit: !!target && Math.abs(state.loadX - ROW_X[target.row]!) <= SEAT_TOLERANCE }
   } else if (col <= -0.6) marker = 'left'
   const pickup = !state.load && job?.from === 'truck'
+  // A 20 ft move is named by the odd bay of its half (fore 13, aft 15), from the pick-up on.
+  const twentyEnd = job && job.from !== 'deck' && job.size === 20 ? (job.end ?? 'fore') : null
   return {
-    title: pickup ? S.bayTitlePickup : S.bayTitle,
+    title: twentyEnd ? (pickup ? S.bayTitlePickup20(twentyEnd) : S.bay20(twentyEnd)) : pickup ? S.bayTitlePickup : S.bayTitle,
     head: target ? S.cellName(ROW_LABELS[target.row]!, tierLabel(target.tier)) + (target.end ? S.cellEnd(target.end) : '') : null,
     rows: state.bay.map((height, i) => ({
       label: ROW_LABELS[i]!,

@@ -136,6 +136,7 @@ export function objectiveFor(state: ShiftState, level: LevelData): string {
     if (lockOption(state, level) === 'unlock' || state.twistlock?.action === 'unlock') return S.objectiveUnlock
     if (!state.rest.seated || state.rest.row !== level.jobs[state.jobIndex]?.target) return S.objectiveOffTarget
   }
+  if (cell && job?.size === 20) return S.objectiveLower20(S.bay20(job.end ?? 'fore'), cell.row, cell.tier)
   return cell ? S.objectiveLower(cell.row, cell.tier) : ''
 }
 
