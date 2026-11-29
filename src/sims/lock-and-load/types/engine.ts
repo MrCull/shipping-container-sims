@@ -1,0 +1,145 @@
+/** Lock & Load engine types: level data, actions, state, events and the `Shift` seam. Pure types, no runtime. */
+
+/** The handling profile: one versioned object, so personal bests and recorded inputs name the feel they used. */
+export interface HandlingProfile {
+  version: number
+  /** Trolley top speed (m/s) and acceleration (m/s2). */
+  trolleySpeed: number
+  trolleyAccel: number
+  /** Hoist top speed loaded and empty (m/s), and acceleration (m/s2). */
+  hoistLoaded: number
+  hoistEmpty: number
+  hoistAccel: number
+  /** Game gravity for the swing (m/s2), angular damping (1/s), swing coupling to trolley acceleration. */
+  gravity: number
+  damping: number
+  coupling: number
+}
+
+export type BoxKind = 'std' | 'reefer' | 'hazard' | 'hot'
+export type Medal = 'bronze' | 'silver' | 'gold' | 'master'
+
+/** A job the level asks for. LL1 has only `attached` (the box already hangs from the spreader). */
+export interface Job {
+  from: 'attached' | 'truck' | 'deck'
+  kind: BoxKind
+  /** Row index (0..5) of the target cell in the working bay. */
+  target: number
+  /** For `attached`: where the box hangs at the start, its centre x and underside y (m). */
+  start?: { x: number; bottom: number }
+}
+
+export interface LevelData {
+  n: number
+  name: string
+  /** Only the hoist works (trolley input ignored). */
+  hoistOnly: boolean
+  /** Stack heights per row index at the start. */
+  bay: number[]
+  jobs: Job[]
+  /** Medal times (s): at or under each wins it. */
+  medals: { master: number; gold: number; silver: number }
+}
+
+/** Axis input: `trolley` +1 is waterside, `hoist` +1 is up. Both in -1..1. */
+export type ShiftAction = { type: 'input'; trolley: number; hoist: number } | { type: 'lock' }
+
+export type RejectionCode = 'done' | 'not-seated' | 'not-target' | 'busy' | 'nothing-to-lock'
+export interface Rejection {
+  code: RejectionCode
+  message: string
+}
+
+/** What the load (or the empty spreader) rests on. */
+export interface Rest {
+  kind: 'stack' | 'deck' | 'ground'
+  /** Row index of the cell under the box, or null when not over a cell. */
+  row: number | null
+  /** Seated: within the tolerance of the cell. */
+  seated: boolean
+  /** Box centre minus cell centre (m). */
+  offset: number
+}
+
+export interface LevelResult {
+  level: number
+  time: number
+  medal: Medal
+  contacts: number
+  hardImpacts: number
+  perfects: number
+}
+
+export interface ShiftState {
+  level: number
+  /** Sim time since the shift was created, and the level timer (starts on the first input). */
+  time: number
+  levelTime: number
+  running: boolean
+  done: boolean
+  /** Trolley position and speed. */
+  trolleyX: number
+  trolleyV: number
+  /** Rope length and its rate (positive = paying out, lowering). */
+  rope: number
+  ropeV: number
+  /** Swing angle (rad, + towards waterside) and its rate. */
+  swing: number
+  swingV: number
+  /** Derived: the box (or spreader) centre x, the headblock y and the underside y. */
+  loadX: number
+  headblockY: number
+  bottomY: number
+  load: { kind: BoxKind } | null
+  rest: Rest | null
+  /** A lock or unlock in progress, and the seconds left. */
+  twistlock: { action: 'lock' | 'unlock'; left: number } | null
+  /** Stack heights per row in the working bay. */
+  bay: number[]
+  jobIndex: number
+  moves: number
+  contacts: number
+  hardImpacts: number
+  perfects: number
+  /** The last landing of the current move. */
+  landing: { speed: number; offset: number } | null
+  result: LevelResult | null
+  /** Current axis input. */
+  input: { trolley: number; hoist: number }
+}
+
+/** The event vocabulary. LL1 emits lock, unlock, landed, contact, hardImpact, drag, perfect, moveComplete and
+ * levelComplete; truckArrived and truckLeft are declared for the truck tickets. */
+export type ShiftEvent =
+  | { type: 'lock'; t: number; row: number | null }
+  | { type: 'unlock'; t: number; row: number }
+  | { type: 'landed'; t: number; speed: number; offset: number; seated: boolean }
+  | { type: 'contact'; t: number; speed: number }
+  | { type: 'hardImpact'; t: number; speed: number }
+  | { type: 'drag'; t: number }
+  | { type: 'perfect'; t: number; chain: number }
+  | { type: 'moveComplete'; t: number; move: number; clean: boolean; perfect: boolean; kind: BoxKind }
+  | { type: 'levelComplete'; t: number; result: LevelResult }
+  | { type: 'truckArrived'; t: number }
+  | { type: 'truckLeft'; t: number }
+
+export type DispatchResult = { ok: true; state: ShiftState } | { ok: false; state: ShiftState; rejection: Rejection }
+
+/** Everything needed to replay a run: seed, profile version, upgrades and the input stream by fixed step. */
+export interface InputRecord {
+  level: number
+  seed: number
+  profileVersion: number
+  upgrades: string[]
+  inputs: { step: number; action: ShiftAction }[]
+}
+
+export interface Shift {
+  readonly state: ShiftState
+  dispatch(action: ShiftAction): DispatchResult
+  /** Advance one fixed step of `dt` seconds (the caller injects it; the game uses `STEP_S`, 120 Hz). */
+  tick(dt: number): ShiftState
+  readonly events: readonly ShiftEvent[]
+  onEvent(listener: (event: ShiftEvent) => void): () => void
+  readonly record: InputRecord
+}

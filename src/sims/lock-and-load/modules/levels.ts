@@ -1,0 +1,28 @@
+/** Lock & Load level data. Bay 14, rows by index (see `ROW_LABELS`); loading order alternates about the centreline. */
+import type { LevelData } from '../types/engine'
+import { DECK_Y, ROW_X } from './geometry'
+
+/** Row indices in stowage order: 01, 02, 03, 04, 05, 06. */
+export const STOW_ORDER: readonly number[] = [3, 2, 4, 1, 5, 0]
+
+/** A bay with the first `n` cells of the stow order loaded on deck (one tier). */
+export function bayFrom(n: number): number[] {
+  const bay = [0, 0, 0, 0, 0, 0]
+  for (const i of STOW_ORDER.slice(0, n)) bay[i] = 1
+  return bay
+}
+
+export const LEVELS: readonly LevelData[] = [
+  {
+    n: 1,
+    name: 'First Touch',
+    hoistOnly: true,
+    bay: bayFrom(2),
+    jobs: [{ from: 'attached', kind: 'reefer', target: 4, start: { x: ROW_X[4]!, bottom: DECK_Y + 6.5 } }],
+    medals: { master: 3.5, gold: 4.5, silver: 6.6 },
+  },
+]
+
+export function levelByNumber(n: number): LevelData {
+  return LEVELS.find((l) => l.n === n) ?? LEVELS[0]!
+}

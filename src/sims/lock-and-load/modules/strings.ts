@@ -1,0 +1,30 @@
+/** Every player-facing Lock & Load string, in one place (English only). Pure data and formatters. */
+import type { Medal } from '../types/engine'
+
+export const S = {
+  objectiveLower: (row: string, tier: string) => `Lower onto Row ${row} · Tier ${tier}`,
+  objectiveUnlock: 'Seated. Unlock to release the box',
+  objectiveOffTarget: 'Not seated: lift a little and try again',
+  objectiveComplete: 'Level complete',
+  hintLevel1: 'Hold ▼ or drag down to lower the reefer. Land it softly.',
+  medalTarget: (medal: string, time: string) => `Target · ${medal} ${time}`,
+  lock: 'Lock',
+  unlock: 'Unlock',
+  rejectDone: 'The level is over',
+  rejectBusy: 'Twistlocks are turning',
+  rejectNotSeated: 'Not seated: lift and try again',
+  rejectNotTarget: 'Land on the marked slot to unlock',
+  rejectNothing: 'Nothing to lock onto',
+  medalName: { bronze: 'Bronze', silver: 'Silver', gold: 'Gold', master: 'Master' } satisfies Record<Medal, string>,
+  resultTitle: 'Level complete',
+  restart: 'Play again',
+  home: 'Home',
+} as const
+
+/** `m:ss.s`, as the prototype's timer. */
+export function formatTime(t: number): string {
+  const tenths = Math.floor(Math.max(0, t) * 10 + 1e-6)
+  const m = Math.floor(tenths / 600)
+  const s = (tenths - m * 600) / 10
+  return `${m}:${s < 10 ? '0' : ''}${s.toFixed(1)}`
+}
