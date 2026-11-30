@@ -1,6 +1,6 @@
 # Optimising terminal throughput
 
-Checked against ENGINE_VERSION 0.53.0.
+Checked against ENGINE_VERSION 0.62.0.
 
 Read this when you want the simulated terminal to move more boxes per hour, idle its STS less, drive SHCs empty less,
 rehandle less or turn vessels round faster, or when you compare two TOS strategies. It says what limits throughput
@@ -20,6 +20,23 @@ x1.4: the quay is better used at the larger volume. The scale-1 `tt:profile` (0.
 20:35; crane windows are 44 % cycle, 12 % rail (STS105 80,481 s), 19 % reposition, 18 % done; anchorage waits 175,714 s
 (V003), 175,015 s (V004) and 268,337 s (V005); load boxes wait 662 s horizontal and 388 s at the STS on average; SHC
 idle 85 % (7 of 23 never used), ASC idle 81 %. The other breakdowns below are at 0.5.
+
+### Peak day status (ENGINE_VERSION 0.62.0)
+
+From 0.58.0 the peak day (`--until vessels:5`) went idle at 2 of 5 vessels: first-fit berthed the ULCV V003 at 0 m,
+below the rail reach of every crane able to work it (#303 crane classes), so its cranes waited for the rail for ever.
+The rail-reach fix (#365, 0.60.0: berth reach window, laydown within reach, `sts.rail-reachable`) berths V003 at
+33.067 m and gets past that stall; the run now fails later at a `yard.no-progress` in B14 (one claimed retrieve, every
+WTP pad taken; 5,215 moves, sim day 2 06:58). Cause (#367, 0.61.0): every B14 pad held a box released ahead
+(`padded`) for STS104, STS106, STS107 and STS108, all still discharging, so STS105's next box (job A9897) had no pad.
+`stageAhead` had counted only waiting retrievals with an empty `wtpPadId`, but `nextPadRetrieval` writes its pick to a
+job whose `ascDispatch` reply is still null, so that job looked like neither a taken pad nor a waiting one and boxes
+released ahead took the pad kept free. Every unstarted retrieval now counts. The run then gets 3 of 5 vessels done
+(8,177 moves, sim day 3 20:40 on 0.61.0 with the #310 RNG streams) and fails at `sts.rail-reachable`: V005 (Feedermax) berths at 0 m and STS102 must reach
+23.93 m, below its 27 m rail limit. Cause (#369, 0.62.0): the crane split chose STS102 to STS104, the free run nearest
+the work centre, while STS101 stood idle at 14 m, and gave bay 0 (20 ft slots at 23.93 m) to STS102. The request now
+names each crane's `unreachableBays` and the split never gives one to that crane, so V005 gets STS101 to STS103. The
+peak day now reaches 5 of 5 vessels with 0 violations (9,163 moves, sim day 4 13:41).
 
 ### Where crane time goes
 
@@ -93,7 +110,8 @@ These end a run instead of slowing it, so they cap the usable `TTI_MOVES_SCALE`:
 - **`rehandle: full`**: `pumpRehandle` sets it when `rehandleCandidates` is empty; it is retried only when an ASC lifts a
   box (`reopenFullJobs` on `AscRetrieved`). Room that appears without a lift is an unproven gap.
 - **Pads full of non-head load boxes** (baseline 0.5 B14 at 81,017 s): fixed by the head box pad reserve (#213,
-  `stageAhead`: a non-head box takes a pad only when `free - waiting retrievals - headsWithoutPad >= 2`).
+  `stageAhead`: a non-head box takes a pad only when `free - waiting retrievals - headsWithoutPad >= 2`). A waiting
+  retrieval is every one not started yet, including one that already has a pad picked (#367, peak day B14 at 195,000 s).
 - **Three cranes waiting for each other** (0.5 peak day idle at 89,151 s): fixed by #212.
 
 What makes scale 1 work (all in `scenario/presets.ts`): `TTI_YARD_RESERVE` 0.1 (pairs of bays kept free of pre-fill and
@@ -134,7 +152,7 @@ Full table of points, contracts and strategies: [../decision-points.md](../decis
 | hatch timings | `HATCH_DEFAULTS`, `config.hatch` | above | `hatch.enabled: false` removes cover work |
 | `vesselPlanning.ordering` | `engine/vesselOrdering.ts` | `pod-weight` | `as-today` rolls back; affects rehandles and stow order |
 | equipment counts | presets | 8 STS, 23 SHC, 16 blocks x 2 ASC (`ascsPerBlock` 1 or 2) | more of a non-bottleneck adds nothing |
-| yard pre-fill | `yardStart` | baseline 60 %, peak 75 % | higher fill means more buried retrievals |
+| yard pre-fill | `yardStart` | baseline 60 %, peak 75 % (both reached in full) | higher fill means more buried retrievals |
 | `queueAreas` | presets | 3 per STS, 3 per block | needed by `chained-nearest` and `predispatch` |
 
 Full-size presets take minutes per run. For a quick loop set `TTI_MOVES_SCALE` to 0.1 locally (never commit it; the

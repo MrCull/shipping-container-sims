@@ -158,7 +158,11 @@ __pycache__/
 .smoke-dist/
 .smoke-build/
 .smoke-results/
+.smoke-shards/
 test-results/
 
 .merge-ticket.log
 /smoke-report/
+
+# Terminal Twin experiment reports (pnpm run tt:experiment default output)
+.tt-experiments/

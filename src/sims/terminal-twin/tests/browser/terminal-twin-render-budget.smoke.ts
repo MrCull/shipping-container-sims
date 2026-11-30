@@ -7,12 +7,12 @@
  *
  * Why the `dev` project and not `prod`: the real production build has no dev API, so it cannot fix the run point or
  * the camera pose, nor draw one frame on demand (the in-app Benchmark plays at speed and is not deterministic). The
- * guard runs on the smoke build instead (`SMOKE_SERVER=build`, the CI default for `dev`, #323): a production bundle
- * with the dev API kept, so the renderer code it measures is the one users get. Locally the Vite dev server gives the
- * same counts. Run alone with `pnpm run test:smoke --project=dev terminal-twin-render-budget`.
+ * guard runs on the smoke build instead (the default server for `dev`, locally and in CI, #323, #344): a production
+ * bundle with the dev API kept, so the renderer code it measures is the one users get. The opt-in Vite dev server
+ * (`SMOKE_SERVER=dev`) gives the same counts. Run alone with `pnpm run test:smoke --project=dev terminal-twin-render-budget`.
  * Belongs to the core smoke set (`@core`): it runs on every PR that changes `src/`.
  */
-import { expect, test } from '@playwright/test'
+import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import type { CameraPose } from '../../modules/cameraKeys'
 import { openTwin } from './openTwin'
@@ -37,12 +37,12 @@ test('TTI baseline on High at fixed cameras stays within the rendering budget @c
   test.setTimeout(300_000)
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`))
-  await openTwin(page, { scenario: 'TTI Algeciras baseline', quality: 'high' }) // the budget is for High; draws only via renderOnce
+  await openTwin(page, { scenario: 'TTI Algeciras baseline', quality: 'high', assets: ['sts', 'vessel', 'container', 'shc', 'asc'] }) // the budget is for High; draws only via renderOnce
   await page.evaluate((n) => window.__tt!.runUntil({ maxEvents: n }), RUN_EVENTS)
   await page.evaluate(() => window.__tt!.pause())
   await page.waitForFunction(() => {
     const s = window.__tt!.scene()
-    return !!s && s.containers > 8_000 && s.containerAssets === 'loaded' && s.vesselAssets === 'loaded'
+    return !!s && s.containers > 8_000
   }, undefined, { timeout: 150_000 })
   expect((await page.evaluate(() => window.__tt!.perf())).effective).toBe('high')
 

@@ -1,6 +1,6 @@
 # Decision points (TOS seams)
 
-Checked against ENGINE_VERSION 0.58.0.
+Checked against ENGINE_VERSION 0.62.0.
 
 Read this when you want to change how the terminal decides (which job, which pad, which slot, which crane, which lane),
 compare strategies, plug in an external TOS, inject TOS latency, or add a strategy or a decision point. It is the main
@@ -82,7 +82,7 @@ Configured per point as `points.<dp>.latency: LatencySpec { delay?, timeoutPct?,
 
 `drawInjection` order: timeout first (`r * 100 < timeoutPct` gives `{ kind: 'timeout' }`), then error, then the delay; a
 delay at or above `timeoutMs` also becomes a timeout. No spec means no draws at all. Draws come from a separate stream
-(`SimState.decisions.rngState`, seeded `seed ^ 0x5bd1e995`), never the main RNG, so injecting latency in pause mode leaves
+(`SimState.decisions.rngState`, seeded `streamSeedState(seed, 'latency')`, salt 0x1b873593, distinct from the landside salt since 0.59.0), never a reactor stream, so injecting latency in pause mode leaves
 the event log identical to the no-latency run, and in keep-running mode only the reply times move.
 
 Per-handler counters (`engine/decisions/runtime.ts#HandlerKpiCounters`, reported as `kpiReport().handlers[dp]`, `engine/kpis.ts#HandlerKpiReport`):
@@ -108,10 +108,10 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 | `stsGroundPosition` | an STS holds a discharged box and needs a ground position; or (`direction: 'load'`) an export box is fetched and needs one | `stsId, containerId, direction?, groundPositions[{id, lane, occupiedBy}]` in lane order | `{ groundPositionId \| null }` (null: STS waits) | **`lowest-free-lane`** (default, nearest the quay); `highest-free-lane` | inline in `strategies.ts` | `engine/subsystems/quay.ts#requestGroundPosition`, `subsystems/loadPrep.ts` |
 | `shcDispatch` | a free SHC pulls its next job while open jobs exceed SHCs already asking (`engine/subsystems/shc.ts#maybeDispatch`) | `shcId, nodeId, x, z, lastJobKind?, jobs[{jobId, readyAt, x, z, kind?, padId?, distanceM}], wtpPads[]` | `{ jobId \| null }` (null: SHC parks) | **`oldest-job`** (default, FIFO by `readyAt`); `nearest-job`; `chained-nearest`; `paired-dual-cycle`; `predispatch` | inline | `engine/subsystems/shc.ts#requestDispatch` |
 | `wtpPadSelection` | dispatch picked a discharge job; the SHC holds it while asking (load jobs carry their pad and never ask) | `shcId, jobId, containerId, x, z, wtpPads[{id, blockId, occupiedBy, claimedBy}], blockLoad{fill, queued}` | `{ wtpPadId \| null }` (null: SHC releases the job and parks) | **`first-free`** (default); `nearest-box`; `balanced`; `last-free` | `engine/decisions/strategies.ts#balancedPad` | `engine/subsystems/shc.ts#requestPadSelection` |
-| `yardAllocation` | a box stands on a WTP pad or a truck at a transfer stall and needs a slot in that block; also the pre-fill (pre-run) | `YardStacks` (per-stack heights) `+ containerId, size, full, line, vesselId, wtpPadId, stallId?, box?, stackTops?, sameGroupOnly?, random` | `{ slotId \| null }` (null: block full, box stays) | `random`; `nearest-wtp`; **`grouped`** (default) | `yardStrategies.ts`, `yardGrouping.ts` | `engine/subsystems/ascStorage.ts#requestAllocation`, `subsystems/prefill.ts` |
+| `yardAllocation` | a box stands on a WTP pad or a truck at a transfer stall and needs a slot in that block; also the pre-fill (pre-run) | `YardStacks` (per-stack heights) `+ containerId, size, full, line, vesselId, wtpPadId, stallId?, box?, stackTops?, sameGroupOnly?, stackOwnGroup?, random` | `{ slotId \| null }` (null: block full, box stays) | `random`; `nearest-wtp`; **`grouped`** (default) | `yardStrategies.ts`, `yardGrouping.ts` | `engine/subsystems/ascStorage.ts#requestAllocation`, `subsystems/prefill.ts` |
 | `ascDispatch` | a two-ASC block has an open job and an idle ASC (one request per block at a time); a one-ASC block asks only for an early pick (`pre-retrieval`) | `blockId, job{kind: wtp\|transfer\|retrieve\|rehandle, early?, padZ, slotZ}, candidates[{ascId, side, gantryZ, jobs, busyS, canServe, needsYield}], ascs[], minSeparationM` | `{ ascId \| null }` (null: left open, asked again when the block changes) | **`waterside-first`** (default); `pre-retrieval`; `balanced` | `ascStrategies.ts` | `engine/subsystems/ascDispatch.ts#maybeDispatchAsc` |
-| `berthAllocation` | a vessel arrives, and again when the quay frees: the head of the anchorage queue only, or with `quay.berthOvertaking` each waiting vessel in queue order, once per quay state | `vesselId, sizeClass, loaM, quayLengthM, berthGapM, occupied[{fromX, toX}], arrivedAtS` | `{ berthX \| null }` (null: anchorage) | **`first-fit`** (default, lowest stern X); `best-fit` (least unused gap) | `quayStrategies.ts` | `subsystems/berth.ts` `tryAllocateBerth` |
-| `craneSplit` | a vessel is berthed and needs cranes; again when a crane becomes free | `vesselId, berthX, maxSts, stsMinSpacingM, bays[{bay, x, moves}], cranes[{stsId, railIndex, gantryX, vesselId, vesselBerthX, outOfReach?}]` (`outOfReach: true`, #303: class limits, may not be assigned) | `{ assignments[{stsId, bays[]}] }` contiguous, rail order = bay order, every work bay once; empty list: wait | **`balanced-moves`** (default); `as-today` (same plan); `equal-bays`; alias key `cranePlan` (#288, crane plan module: `docs/subsystems/quay.md`) | `quayStrategies.ts` | `subsystems/berth.ts` `trySplit` |
+| `berthAllocation` | a vessel arrives, and again when the quay frees: the head of the anchorage queue only, or with `quay.berthOvertaking` each waiting vessel in queue order, once per quay state | `vesselId, sizeClass, loaM, quayLengthM, berthGapM, occupied[{fromX, toX}], arrivedAtS`, and `minBerthX` / `maxBerthX` when the crane reach window is tighter than the quay (#365; both built-ins keep to it) | `{ berthX \| null }` (null: anchorage) | **`first-fit`** (default, lowest stern X); `best-fit` (least unused gap) | `quayStrategies.ts` | `subsystems/berth.ts` `tryAllocateBerth` |
+| `craneSplit` | a vessel is berthed and needs cranes; again when a crane becomes free | `vesselId, berthX, maxSts, stsMinSpacingM, bays[{bay, x, moves}], cranes[{stsId, railIndex, gantryX, vesselId, vesselBerthX, outOfReach?, unreachableBays?}]` (`outOfReach: true`, #303: class limits, may not be assigned; `unreachableBays`, #369: bays outside its rail reach, never given to it) | `{ assignments[{stsId, bays[]}] }` contiguous, rail order = bay order, every work bay once; empty list: wait | **`balanced-moves`** (default); `as-today` (same plan); `equal-bays`; alias key `cranePlan` (#288, crane plan module: `docs/subsystems/quay.md`) | `quayStrategies.ts` | `subsystems/berth.ts` `trySplit` |
 | `workPackageRelease` | a crane is assigned to a vessel, and on every `WorkPackageStarted` / `WorkPackageCompleted` | `stsId, vesselId, k, packages[{packageId, kind, section, bay, moves, status}]` | `{ packageIds[] }` (must release something when the crane has none released) | **`keep-k-ahead`** (default); `just-in-time` | `workPackageStrategies.ts` | `engine/subsystems/workPackages.ts#askRelease` |
 | `emptyAllocation` | a released load package needs `count` empties of size and line, once at least `count` candidates exist (retried on `EmptiesRequired`, `AscStacked`, `AscRetrieved`) | `packageId, size, line, count, isoType?, matchLine?, candidates[{containerId, slotId, distanceM, yardSince, boxesOnTop?, blockRank?, adjacentAllocated?}]` | `{ containerIds[] }` exactly `count`, in load order | `nearest-wtp`; `oldest-first`; **`iso-type-best-position`** (default) | `emptyStrategies.ts` | `subsystems/empties.ts` `tryAllocate` |
 | `rehandleTarget` | an export retrieval is blocked: where does the top blocker go in the same block | `blockId, jobId, containerId, size, from{slotId,...}, retrieval, blockersLeft, retrievalRank, candidates[{slotId, soonestRank, ...}], random` | `{ slotId \| null }` (null: retrieval stays blocked) | **`nearest-valid`** (default); `min-future-rehandles` | `rehandleStrategies.ts` | `subsystems/ascStorage.ts` `requestRehandleTarget` |
@@ -143,14 +143,15 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
   `engine/decisions/yardGrouping.ts#yardGroupKey` (imports by line, exports and transshipment by outbound vessel and POD, storage empties by
   line, size, ISO type). The `box` and `stackTops` fields are sent only when `grouped` is selected
   (`engine/decisions/yardGrouping.ts#yardGroupingOn`); without them (old pre-fill) it falls back to keeping a vessel's boxes together.
-  Randomness only from `request.random` (engine RNG).
+  Randomness only from `request.random` (the `decisions` RNG stream).
 - **ascDispatch**: `waterside-first` gives WTP work to the waterside ASC and transfer work to the landside ASC; the other
   helps only when no step-aside is needed. `pre-retrieval` (TT-R17) is the same function, but only when it is the configured
   name does the engine offer early truck picks (`job.early`, `subsystems/landside.ts` checks the name). `balanced`: fewest
   jobs, ties nearest the pad, may step the other aside.
 - **craneSplit**: both choose up to `maxSts` consecutive eligible free cranes whose mean gantry X is nearest the work centre
   (`engine/decisions/quayStrategies.ts#eligibleCranes`), then a linear partition (minimise heaviest group, then sum of squares) weighted by
-  moves (`balanced-moves`) or 1 per bay (`equal-bays`).
+  moves (`balanced-moves`) or 1 per bay (`equal-bays`), in which no crane gets a bay of its `unreachableBays` (#369; the next
+  nearest run, or fewer cranes, when the nearest run cannot).
 - **workPackageRelease**: `k` = `config.workPackages.releaseAhead` (default 2); `keep-k-ahead` keeps k + 1 open
   (released or active) packages. `just-in-time` gives the yard no look-ahead.
 - **emptyAllocation**: `iso-type-best-position` (#106) ranks fewest boxes on top, then block rank 0 (serving the vessel),
@@ -162,6 +163,44 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 - **transferStallSelection**: `spread-drops` (#188): pick trucks as `nearest-to-box`; drop-only trucks take the lowest
   road distance + `SPREAD_FILL_M` (6000 m) x block fill + `SPREAD_TRUCK_M` (60 m) x trucks of the block. The TTI presets
   use it (blocks near the gate reached 90 % while far ones stood at 77 %).
+
+### Strategy parameters
+
+`config.decisions.points.<dp>.params` (#312) is a flat record of named numbers for the point's **selected** strategy
+(`strategy`, else the default). Each built-in strategy declares its params in its registry entry
+(`engine/decisions/strategies.ts`, `StrategyDefinition.params`: `StrategyParamSpec { default, unit, description, min, max }`);
+a strategy with params is built with `tunable(...)`, whose `handler` is the strategy at the defaults and `withParams(p)` the
+strategy bound to `p`. `getStrategy(dp, name, params?)` resolves them with `resolveStrategyParams`, so
+`createSimulation` (and the pre-fill placer, `engine/prefill.ts#yardPlacerOf`) throws on an unknown name (message lists the
+strategy's params), a param of a strategy that is not selected (same message: it is unknown to the selected one), or a value
+that is not a finite number inside `[min, max]`. Params are checked even when a custom handler answers the point. The
+fallback gets them only when it is the selected strategy. Defaults equal the old constants and a run without params calls
+the same handler as before, so event logs and goldens are unchanged. CLI: `tt:run --param <dp>.<name>=<value>`
+(repeatable, [cli-and-tooling.md](cli-and-tooling.md)).
+
+| Decision point | Strategy | Param | Default | Unit | Range | Meaning |
+|---|---|---|---|---|---|---|
+| `shcDispatch` | `paired-dual-cycle` | `PAIRING_RADIUS_M` | 150 | m | 0 to 10,000 | route length within which the paired job beats the nearest job |
+| `shcDispatch` | `predispatch` | `PREDISPATCH_MARGIN_S` | 15 | s | 0 to 3,600 | engine side (`engine/subsystems/shc.ts#maybePredispatch`): slack on an idle SHC's travel time; when unset, `queueAreas.predispatchMarginS`, else 15 |
+| `wtpPadSelection` | `balanced` | `BALANCED_FILL_M` | 6000 | m | 0 to 1,000,000 | plan distance one unit of block fill is worth |
+| `wtpPadSelection` | `balanced` | `BALANCED_QUEUED_M` | 60 | m | 0 to 100,000 | plan distance one queued ASC job of the block is worth |
+| `yardAllocation` | `nearest-wtp`, `grouped` | `TIER_COST_M` | 6 | m | 0 to 100,000 | cost per tier above the ground (higher: lower stacks, more spread) |
+| `yardAllocation` | `nearest-wtp`, `grouped` | `MISALIGNED_40_COST_M` | 30 | m | 0 to 100,000 | a 40 ft box anchored off its bay pair |
+| `yardAllocation` | `nearest-wtp`, `grouped` | `BREAK_EMPTY_PAIR_COST_M` | 12 | m | 0 to 100,000 | a 20 ft box opening a stack in an empty bay pair |
+| `yardAllocation` | `nearest-wtp`, `grouped` | `POWERED_ROW_COST_M` | 60 | m | 0 to 100,000 | a plain box in a powered (reefer) row |
+| `yardAllocation` | `grouped` | `MIXED_STACK_COST_M` | 90 | m | 0 to 100,000 | standing on another group's box |
+| `yardAllocation` | `grouped` | `ORDER_BROKEN_COST_M` | 45 | m | 0 to 100,000 | standing on the same group in the wrong order |
+| `yardAllocation` | `grouped` | `FOREIGN_BAY_COST_M` | 25 | m | 0 to 100,000 | opening a stack in a bay of other groups only |
+| `yardAllocation` | `grouped` | `OWN_BAY_BONUS_M` | 10 | m | 0 to 100,000 | bonus (subtracted) for opening a stack in a bay of this group |
+| `transferStallSelection` | `spread-drops` | `SPREAD_FILL_M` | 6000 | m | 0 to 1,000,000 | road distance one unit of block fill is worth (drop-only trucks) |
+| `transferStallSelection` | `spread-drops` | `SPREAD_TRUCK_M` | 60 | m | 0 to 100,000 | road distance one truck of the block is worth |
+
+Every other strategy takes no params (its constants are orderings or ties, not weights). Not params: `BLOCK_FREE_RESERVE`
+(engine side, every pad strategy), `workPackages.releaseAhead` (already a scenario field), `rehandleTarget`'s
+lexicographic cost. Directions proved in `tests/strategy-params.test.ts`: a higher `TIER_COST_M` in `nearest-wtp` gives a
+lower mean stack height on `asc-1sts-10-boxes-1block`; `PREDISPATCH_MARGIN_S` 0 changes `shc-prepositioning`. To add a
+param: declare it in the entry's `tunable` params with today's constant as the default, read it from the bound `params`, and
+add a row here.
 
 ### What the TTI presets select
 
@@ -175,13 +214,14 @@ says otherwise (`scenario/fixtures/definitions.ts`).
 |---|---|---|
 | `config.decisions.points.<dp>.strategy` | built-in by name; engine-side switches (chained, paired, predispatch, pre-retrieval, grouped, iso-type) follow the name | `strategy:<name>` |
 | `createSimulation(config, handlers)` | custom handler per point, overrides the configured strategy | `custom` |
+| `config.decisions.points.<dp>.params` / `tt:run --param <dp>.<name>=<value>` | tunes the selected strategy's declared params ([Strategy parameters](#strategy-parameters)) | unchanged |
 | `tt:run --strategy <dp>=<name>` (repeatable) | merged over the scenario's `points` (`cli/runCli.ts` `decisionsFromArgs`); unknown names are usage errors (exit 2) | `strategy:<name>` |
 | `tt:run --handlers <set>` | a named handler set from `cli/handlerSets.ts#handlerSets` passed as custom handlers | `custom` |
 | `tt:run --latency <dp>=<spec>` | `none \| fixed:<ms> \| uniform:<min>-<max> \| exp:<mean>`, then optional `,timeout:<pct>`, `,error:<pct>`, `,timeoutMs:<ms>` | |
 | `tt:run --async-mode keep-running\|pause` | overrides `decisions.asyncMode` | |
 | `tt:diff --a-handlers` / `--b-handlers <set>` | compare two handler sets event by event (`tt:diff` has no `--strategy`; for a named strategy write two `tt:run --events` files and diff them, see [cli-and-tooling.md](cli-and-tooling.md)) | |
 
-`--from-snapshot` refuses `--async-mode`, `--strategy` and `--latency`: decision settings come from the snapshot.
+`--from-snapshot` refuses `--async-mode`, `--strategy`, `--param` and `--latency`: decision settings come from the snapshot.
 
 Named handler sets (`cli/handlerSets.ts`):
 
@@ -214,7 +254,7 @@ No files move. To replace a module, swap its strategies or pass custom handlers;
 
 ## Add a strategy
 
-1. Add a named entry `{ description, handler }` to `strategies.<dp>.strategies` in `engine/decisions/strategies.ts`
+1. Add a named entry `{ description, handler }` (or `tunable(description, params, make)` for tunable constants) to `strategies.<dp>.strategies` in `engine/decisions/strategies.ts`
    (put a non-trivial body in the point's `*Strategies.ts` file). Keep it to a handful per point (the registry comment says
    1 to 3; `shcDispatch` has 5, `wtpPadSelection` 4).
 2. It must be synchronous and pure: payload in, reply out. No `Math.random` (use `request.random` where the request has

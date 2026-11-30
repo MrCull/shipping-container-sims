@@ -21,6 +21,10 @@ Use this template for writing the PR body:
 - **Before:** <screenshot/output/failing test run>
   **After:** <screenshot/output/passing test run>
 
+## Smoke labels
+
+<`smoke:<group>` labels added, or "none: no `src/` change">
+
 ## Merge Danger
 
 **Door:** <one-way or two-way>
@@ -163,8 +167,16 @@ Screenshots are S-tier - when the environment is set up for it and the change is
 
 Execution-based evidence is A-tier. Test results, console output. Show the exact test that now fails and passes, using pseudocode.
 
+### Smoke labels
+
+A PR that changes `src/` carries the `smoke:<group>` label of each area it touches (table: `docs/agents/tooling.md`, **Smoke labels**); add them to the PR and list them here.
+
 ### Merge Danger
 
 Describe whether it's a one-way or two-way door. You can walk back through two-way doors, but not one-way doors. A PR that is cheap to roll back is lower risk. Changes that involve destructive actions or hard-to-reverse decisions are one-way doors.
 
 The blast radius is the potential impact or scope of the changes introduced by this PR. Consider all possibilities. Examples are layout shift, breakages for consumers, mobile responsiveness, etc.
+
+### Keeping it current
+
+When you push to a PR whose body you wrote, re-read the body and correct every line the push made untrue (numbers, file names, unchecked boxes, "still needed" notes). A squash merge's commit message is the last chance to fix it.

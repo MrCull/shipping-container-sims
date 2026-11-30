@@ -14,7 +14,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 - **Comment on an issue**: `gh issue comment <number> --body "..."`
 - **Apply / remove labels**: `gh issue edit <number> --add-label "..."` / `--remove-label "..."`
 - **Close**: post the explanation with `gh issue comment <number> --body "..."`, then `gh issue close <number>`. On an already-closed issue, `gh issue close --comment` drops the comment and still exits 0.
-- **After merging a PR**: GitHub closes the PR's `closingIssuesReferences` (`gh pr view <n> --json closingIssuesReferences`) on its own, but asynchronously, over a minute or so for a long list. Re-list open issues after that, and close by hand only finished issues missing from that list. Check again ten minutes later: after PR #241 six closed issues were open again within seven minutes, cause unknown. An issue reopened with no comment is finished work, not new work: comment and close it. Remove `merged-in-branch` from every issue the PR closed (`docs/agents/triage-labels.md`).
+- **After merging a PR**: GitHub closes the PR's `closingIssuesReferences` (`gh pr view <n> --json closingIssuesReferences`) on its own, but asynchronously, over a minute or so for a long list. Re-list open issues after that, and close by hand only finished issues missing from that list. Check again ten minutes later: after PR #241 six closed issues were open again within seven minutes, cause unknown. An issue reopened with no comment is finished work, not new work: comment and close it. Remove `merged-in-branch` from every issue the PR closed (`docs/agents/triage-labels.md`). For state and label checks across many issues, call `list_issues` with `fields` (number, state, labels); `get_sub_issues` returns every ticket body (240 KB for spec #320).
 
 Infer the repo from `git remote -v`; `gh` does this automatically when run inside a clone. This repo is `MrCull/shipping-container-sims`.
 
@@ -38,6 +38,15 @@ GitHub shares one number space across issues and PRs, so a bare `#42` may be eit
 
 Create a GitHub issue.
 
+## When `/to-tickets` splits a spec
+
+An implementer reads its ticket, not the spec, so a ticket body carries everything from the spec that binds it:
+
+- **Spec-wide limits become acceptance criteria.** Copy every test budget, smoke spec count and similar cap into each ticket it binds, as a checkbox. Spec #374 allowed exactly three Yardshift smoke specs; #390's ticket did not say so, its implementer added a fourth, and #391 had to fold it back.
+- **Shared interfaces get one owner.** When two tickets that can run in parallel meet at one action, type or event, name one ticket its owner. Either the other ticket is blocked by it, or both state the contract (name, shape, behaviour) so each builds to it. #386 (the undo engine action) and #387 (the U key) ran in parallel with neither; #387 stubbed "Undo is not available yet" and #386 needed an extra round to wire the stub up.
+- **Every user story and decision has an owner.** Before publishing, map each user story and each Implementation Decisions bullet of the spec to the ticket that delivers it, and give any unowned one a ticket or a criterion on an existing one. In #374 the renderer decisions (contact shadows, corrugation, harbour backdrop) and two stories (heavy marker, bonus glint) sat in no ticket, so nine implementers skipped them and code review found them at the end. Show the map to the user with the breakdown.
+- **The last ticket** is "Run the browser smoke suite and fix regressions", blocked by all the others (template: issue #133).
+
 ## When a skill says "fetch the relevant ticket"
 
 Read it as in **Read an issue** above.
@@ -55,8 +64,10 @@ Used by `/wayfinder`. The **map** is a single issue with **child** issues as tic
 
 ## Large tool results
 
-`list_issues` and `issue_read` with `get_sub_issues` can return more than fits in context. Pass `minimal_output: true` and a small page size first; if the result is saved to a file anyway, read it with a short Python filter (`number`, `title`, `labels`) rather than the tool again.
+To get a spec and its tickets into scratchpad files, prefer `node scripts/fetch-issues.mjs <scratchpad-dir> <spec> [<ticket>...]`: it searches with `gh api -X GET search/issues` (allowed in cloud sessions), writes `spec-<n>.md` and `ticket-<n>.md`, and prints only one summary line per ticket with its `## Blocked by` issues; with only the spec number it finds the tickets whose `## Parent` section names the spec (`node --test scripts/test-fetch-issues.mjs`).
 
-`issue_read` with `get` returns the whole body (a spec is about 30 KB). To check that tickets are attached to a spec, or any other fact that is not in the body, use `get_sub_issues` with `minimal_output: true`, or `list_issues` with `fields`.
+`list_issues` and `issue_read` with `get_sub_issues` can return more than fits in context. `issue_read` has no `minimal_output` option, so `get_sub_issues` always returns every body and is saved to a file: split it with `node scripts/tickets-from-sub-issues.mjs <saved-result.json> <scratchpad-dir>` (one `ticket-<n>.md` per ticket, one summary line each with its `## Blocked by` issues) rather than calling the tool again. For `list_issues`, pass `fields` and a small page size.
+
+`issue_read` with `get` returns the whole body (a spec is about 30 KB). To check that tickets are attached to a spec, or any other fact that is not in the body, use `get` (its `sub_issues_summary`) or `list_issues` with `fields`.
 
 Fact-finding over many issues (status against the code, which PR closed what) goes to a subagent on a small model (`model: "haiku"`): the default model spent about 120k tokens on eight issues.

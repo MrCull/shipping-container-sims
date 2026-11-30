@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.58.0.
+Checked against ENGINE_VERSION 0.62.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -57,6 +57,15 @@ ScenarioStarted -> VesselArrived (status at-anchorage, pushed on berth.queue)
   request and reply contracts are the same, so `first-fit` and `best-fit` work as they are. There is no fairness
   guard: a large vessel can be overtaken again and again while smaller ones keep arriving. Berth mode `off`
   (`placeFirstFit`) stays first come, first served. Fixture `berth-overtaking`, `tests/berth-overtaking.test.ts`.
+- **Crane reach window** (#365, `reachWindow` in `berth.ts`): from each crane's **rail reach** (`railReach` in
+  `rail.ts`, the one rule: cranes never pass, so the crane at rail index i stands at least `i x stsMinSpacingM` from the
+  quay start and `(n-1-i) x` that from the far end). The request carries `minBerthX` / `maxBerthX` (only when tighter
+  than the quay) so that the lowest and highest crane able to work the vessel (#303 `stsCanWork`) reach its first and
+  last bay; `first-fit`, `best-fit` and berth mode `off` (`placeFirstFit`, which uses `first-fit` on the same request)
+  keep to them. Without it the TTI peak day berthed a ULCV at 0 m: STS101 to STS103 (out of reach of a ULCV) filled
+  the quay start, STS104 could never reach bay 1 at 65 m, and every V003 crane waited for the rail behind it (idle at
+  2 of 5 vessels). A vessel whose window holds no stern position on the quay fails the run (`reachWindow` throws when
+  the vessel queues) instead of waiting at the anchorage for ever. Test: `tests/berth-reach.test.ts`.
 - `validateBerth` throws (the run fails) for a berth off the quay or within `berthGapM` of a vessel on the quay
   (mooring, berthed or unmooring). Anchorage wait = allocation minus arrival (`VesselState.anchorageWaitS`).
 - The quay stretch is held from `BerthAllocated` until `VesselDeparted`.
@@ -73,15 +82,21 @@ decision and runs `firstFitBerth` in `berth.ts` (leftmost stretch, anchorage if 
 ### Crane split (`craneSplit`, default `balanced-moves`)
 
 Request: the vessel's work bays (`workBays`: bays with a discharge box on board, or a load slot when the load flow is
-active, with gantry X and move count), every crane in rail order with its vessel. Reply: assignments of crane to an
+active, with gantry X and move count), every crane in rail order with its vessel and, only when not empty,
+`unreachableBays` (#369: work bays with a 20 ft slot outside the crane's `railReach`). Reply: assignments of crane to an
 ascending bay list.
 
 1. `eligibleCranes`: free cranes for which every busy crane of another vessel stays on its correct side (a crane of a
    vessel berthed further along the quay must be at a higher rail index, and vice versa).
-2. `chooseCranes`: `n = min(maxSts, bays)` consecutive eligible cranes whose mean gantry X is nearest the mean X of
-   the work bays.
+2. `craneRuns`: every run of `n = min(maxSts, bays)` consecutive eligible cranes, the run whose mean gantry X is
+   nearest the mean X of the work bays first.
 3. `partition`: linear partition by dynamic programming, minimising the heaviest group then the sum of squares.
-   Weight per bay: moves (`balanced-moves`) or 1 (`equal-bays`).
+   Weight per bay: moves (`balanced-moves`) or 1 (`equal-bays`). A group may not hold a bay in its crane's
+   `unreachableBays` (#369); the first run with such a partition wins, then runs of `n - 1` cranes. When no run can
+   (a vessel berthed outside the #365 reach window by a custom TOS), the nearest run as before, so
+   `sts.rail-reachable` fails the run instead of the vessel waiting for ever. Without it the TTI peak day berthed
+   V005 (Feedermax) at 0 m and gave bay 0 (20 ft slots at 23.93 m) to STS102, which never goes below 27 m while
+   STS101 stood idle. Test: `tests/split-reach.test.ts`.
 
 `validateSplit` (engine) rejects: more than `maxSts` cranes, unknown / duplicate / busy cranes, empty or non-ascending
 bay lists, bay ranges out of rail order, bays not exactly covering the work bays, a busy crane between the assigned
@@ -247,7 +262,7 @@ are single boxes (no twin-20 on load).
 - STS defaults `DEFAULT_STS_KINEMATICS` (`scenario/builder.ts`, Malaccamax [A]): gantry 0.75 m/s (a 0.25 m/s^2,
   100 m takes about 136 s, one bay pitch about 22 s), trolley 4 m/s (0.8), hoist loaded 1.5 m/s (0.6), hoist empty
   3 m/s (0.8), `lockS` 3, `unlockS` 3. `layout.stsSafeHoistM` 50 m: every carry rises to it, the dominant hoist cost.
-- Variation: `variation(ctx)` = 1 +/- `moveVariationPct` % (uniform, engine RNG) per `planSequence` call; profiles are
+- Variation: `variation(ctx, stsId)` = 1 +/- `moveVariationPct` % (uniform, from that STS's own RNG stream `sts:<id>`) per `planSequence` call; profiles are
   scaled with `scaled` (time x f). Fixtures 0, presets 10.
 - Nominal readout `stsNominalCycle` (setup dialog; no gantry, no waits; geometry `stsCycleGeometry`: middle row,
   mid tier of the first vessel's class): about 122 s (panamax) to 125 s (feeder), about 29 moves/h per crane.
@@ -362,7 +377,8 @@ Presets run with hatch covers on; most fixtures set `hatch.enabled: false`.
   `hatch.waitS`.
 - **Laydown**: `laydownSites`: one site per lane-graph station, X = -15 + pitch x k + 5 + (pitch - 5)/2 (25 k with the
   default 25 m station spacing: between an up spine and the next down spine), id `LD@<x>`. `claimLaydown` takes the
-  nearest site with room whose stack holds only panels of the same hatch (throws when none). Z: landside of the last
+  nearest site with room whose stack holds only panels of the same hatch (throws when none), sites inside the crane's
+  `railReach` first (#365: a ULCV at 33 m put bay 0's panels at 75 m, below the 81 m STS104 can reach). Z: landside of the last
   ground lane + `SHC_HALF_WIDTH_M` 2.45 + `LAYDOWN_CLEAR_M` 0.4, below the landside STS rail `STS_LAND_RAIL_Z` 33.48,
   else landside of the rail (only no-SHC scenarios with many lanes). `hatchLaydownProblems(config)` checks every site
   at the widest panel against ground lanes, rails and (with SHCs) lane-graph nodes, edges and zones;

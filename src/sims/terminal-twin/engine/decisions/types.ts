@@ -174,6 +174,11 @@ export interface YardAllocationRequest extends YardStacks {
   stackTops?: (YardBoxView | null)[]
   /** Pre-fill of a grouped yard (#149): never stack the box on another group (the handler may still return null for a block with no such stack). */
   sameGroupOnly?: true
+  /**
+   * Pre-fill of a grouped yard, booked boxes only (#270): prefer stacking on a stack of the box's own group with room over opening a new stack, so booked
+   * boxes stack tall and leave stacks free for the filler (which never stands on another group). Never sent outside the pre-fill.
+   */
+  stackOwnGroup?: true
   /** Uniform [0, 1) drawn from the engine's seeded RNG (the only source of randomness for strategies). */
   random: number
 }
@@ -250,6 +255,13 @@ export interface BerthAllocationRequest {
   /** Quay stretches taken by vessels mooring, berthed or unmooring (stern X → bow X), ascending. */
   occupied: { vesselId: string; fromX: number; toX: number }[]
   arrivedAtS: number
+  /**
+   * #365: the lowest and highest stern positions at which the cranes that can work this vessel reach every bay (cranes
+   * never pass, so a crane stands at least `railIndex x stsMinSpacingM` from the quay start). Present only when tighter
+   * than the quay itself.
+   */
+  minBerthX?: number
+  maxBerthX?: number
 }
 
 export interface BerthAllocationReply {
@@ -271,6 +283,8 @@ export interface CraneSplitRequest {
    * Every STS in rail order. `vesselId` is the vessel it is assigned to (null = free);
    * `vesselBerthX` is that vessel's stern X, so a strategy can tell which side it is on. `outOfReach` (#303, present
    * only when true): the crane's class cannot reach the vessel's top deck tier or outer row, so it may not be assigned.
+   * `unreachableBays` (#369, present only when not empty): work bays with a slot outside the crane's rail reach (cranes
+   * never pass, so a crane stays its rail index x `stsMinSpacingM` from the quay start); they may not be assigned to it.
    */
   cranes: {
     stsId: string
@@ -279,6 +293,7 @@ export interface CraneSplitRequest {
     vesselId: string | null
     vesselBerthX: number | null
     outOfReach?: true
+    unreachableBays?: number[]
   }[]
 }
 
@@ -590,6 +605,12 @@ export interface DecisionPointConfig {
   timeoutMs?: number
   /** Latency injector (default: none). */
   latency?: LatencySpec
+  /**
+   * Tuning parameters of the selected strategy (#312), by name: each built-in strategy declares its own
+   * (`strategies.<dp>.strategies.<name>.params`, with default, unit and range). An unknown name or an out-of-range
+   * value throws at createSimulation. Unset names keep their defaults, so no params means today's behaviour.
+   */
+  params?: Record<string, number>
 }
 
 export interface DecisionsConfig {

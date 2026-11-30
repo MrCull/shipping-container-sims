@@ -1,6 +1,6 @@
 # Yard: ASC blocks, allocation, rehandles and yard starts
 
-Checked against ENGINE_VERSION 0.53.0.
+Checked against ENGINE_VERSION 0.61.0.
 
 Read this when you change how boxes are stacked, retrieved or dug out of an ASC block, touch ASC dispatch or the
 twin-ASC rail, tune a yard strategy (`yardAllocation`, `rehandleTarget`, `ascDispatch`, `emptyAllocation`), work on
@@ -138,7 +138,7 @@ a truck drop `engine/subsystems/landside.ts#dropMetFull`. Shapes: [decision-poin
 
 | Strategy | Rule |
 |---|---|
-| `grouped` (default since 0.25.0) | nearest-wtp cost plus group cost (below). `sameGroupOnly` (pre-fill only) drops slots on another group |
+| `grouped` (default since 0.25.0) | nearest-wtp cost plus group cost (below). `sameGroupOnly` (pre-fill only) drops slots on another group; `stackOwnGroup` (pre-fill, booked boxes, #270) takes the cheapest slot on its own group in order before any other |
 | `nearest-wtp` (rollback) | `distanceM` + `TIER_COST_M` 6 per tier above 1 + pairing cost + powered-row cost |
 | `random` | `candidates[floor(random x n)]`; pinned by `rehandle-random-yard` and `asc-2asc-block-conflict` |
 
@@ -283,7 +283,9 @@ maybeDispatchAsc -> pumpRehandle -> (first time) RehandleRequired {jobId, contai
   discharges (stage `staging`, then `padded`); they take no ground position. A block keeps
   `free pads - waiting retrievals - reserve >= 2`, where `reserve` (#213, `headsWithoutPad`) is 0 for the crane's head
   box and otherwise counts other cranes whose head box is `released` and stacked in this block (or whose block is
-  unknown yet). Once discharge is done a padded box asks for a ground position and gets its SHC job at once.
+  unknown yet). `waiting retrievals` is every retrieval of the block not started yet (`ascId` null), also one whose `wtpPadId`
+  `nextPadRetrieval` already set while the `ascDispatch` reply was null: that pad is not claimed until the job starts
+  (#367: skipping those let staged boxes fill every pad of B14 on the peak day). Once discharge is done a padded box asks for a ground position and gets its SHC job at once.
 
 ## Transshipment
 
@@ -363,6 +365,11 @@ first filler with no slot ends the fill.
   the vessel has under `max(EXPORT_BLOCK_MIN_CELLS 10, ceil(cells x EXPORT_BLOCK_SHARE_X 1 / blocks))` cells there
   (#207); then fewest vessel cells, lowest fill, block order. A null reply moves to the next block, so one box can
   cost several requests. Under `grouped` the first pass sends `sameGroupOnly`; a booked box retries without it.
+- **Booked boxes stack tall (#270):** a booked export or empty's first pass also sends `stackOwnGroup` (pre-fill
+  only): `grouped` puts it on a stack of its own group in order with room before it opens a new stack (otherwise
+  `TIER_COST_M` would spread booked boxes flat, and a filler never stands on another group, so flat booked stacks
+  would leave it no room). The peak day pre-fill reaches 75 % of its 75 % target and the baseline 60 % of 60 %;
+  `tests/yard-mix.test.ts` requires each big preset to reach at least its target minus 0.02 (0.73 on the peak day).
 - **Mixed lines (#163):** a filler import's grouping view has line `'*'` (`prefillView`), so import stacks mix lines;
   `prefillBlockKey` lets empties share blocks by size and ISO type (each stack still one line). The run-time
   `grouped` strategy keeps imports by line, so a later import on a pre-filled stack counts as `mixedStack`.
@@ -378,11 +385,14 @@ No stacked boxes and no pool. Booked exports exist with custody `external`; truc
 until a booked box is stacked; the vessel completes once its exports arrived and loaded. Needs `config.landside` and
 the landside on (`createInitialState` throws otherwise).
 
-**Warm-up** (`warmUp.ts`): `WarmUpEnded` at `warmUpS` runs `resetCounters`: every number under `state.kpis` and the
+**Warm-up** (`warmUp.ts`): a `warmup` start is an empty start plus a measurement warm-up of `warmUpS` (#311; its event
+logs are unchanged, pinned in `tests/measurement-warmup.test.ts`). Any start can set `config.measurementWarmUpS`
+instead (a pre-filled start uses it to drop its start-up transient); `scenario/types.ts#measurementWarmUpOf` resolves
+the length (explicit value first, 0 = none, else the `warmup` start's `warmUpS`). `WarmUpEnded` at that time runs `resetCounters`: every number under `state.kpis` and the
 decision-handler KPIs is zeroed, except keys ending in `Since`; `firstMoveStartS`/`lastMoveEndS` become null. This
 includes `state.kpis.landside`. End conditions are ignored during the warm-up; `simDurationS` counts the measured
 period; the "all vessels" end counts vessels not completed at warm-up end. The collector is rebuilt on a clock moved
-by `warmUpS` (gauge starts from `warmUp.cellsAtEnd`). `kpiReport().warmUp {durationS, ended}`.
+by the warm-up (gauge starts from `warmUp.cellsAtEnd`). `kpiReport().warmUp {durationS, ended}`.
 
 ## Silent yard deadlock and `yard.no-progress`
 
