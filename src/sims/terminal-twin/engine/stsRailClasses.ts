@@ -47,7 +47,7 @@ export interface StsRailClassReport {
   cranes: { stsId: string; seconds: number; top: RailClassRow; topS: number }[]
   /** Waiting on a load package (pre-start included), blocker on a discharge package of the same vessel. */
   gate: { seconds: number; share: number }
-  /** Within the gate class: the waiting crane's package bay is the lowest bay of its craneSplit range. `share` is of the gate. */
+  /** Within the gate class: the waiting crane's package bay is the lowest bay of its cranePlan range. `share` is of the gate. */
   lowestBay: { seconds: number; share: number }
 }
 
@@ -144,9 +144,9 @@ export function stsRailClasses(events: readonly EngineEvent[], endS: number): St
     const p = e.payload as Record<string, unknown>
     if (e.type === 'WorkPackageReleased') {
       packages.set(p.packageId as string, { kind: p.kind as WorkPackageKind, vesselId: p.vesselId as string, bay: (p.bay as number | undefined) ?? null })
-    } else if (e.type === 'DecisionResolved' && p.decisionPoint === 'craneSplit') {
+    } else if (e.type === 'DecisionResolved' && p.decisionPoint === 'cranePlan') {
       const vesselId = (p.request as { vesselId: string }).vesselId
-      for (const a of (p.reply as { assignments: { stsId: string; bays: number[] }[] }).assignments)
+      for (const a of (p.reply as { cranes: { stsId: string; bays: number[] }[] }).cranes)
         if (a.bays.length > 0) lowest.set(`${vesselId}|${a.stsId}`, Math.min(...a.bays))
     }
     const stsId = p.stsId as string | undefined

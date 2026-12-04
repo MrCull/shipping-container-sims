@@ -50,11 +50,11 @@ export function runPlanCli(argv: string[], print: (line: string) => void = conso
       throw new UsageError(`Unknown vessel "${values.vessel}" (this scenario has: ${config.vessels.map((v) => v.id).join(', ')})`)
     if (values.strategy !== undefined) {
       try {
-        getStrategy('craneSplit', values.strategy)
+        getStrategy('cranePlan', values.strategy)
       } catch (err) {
         throw new UsageError((err as Error).message)
       }
-      config = { ...config, decisions: { ...config.decisions, points: { ...config.decisions?.points, craneSplit: { strategy: values.strategy } } } }
+      config = { ...config, decisions: { ...config.decisions, points: { ...config.decisions?.points, cranePlan: { strategy: values.strategy } } } }
     }
     const condition = values.until === undefined ? null : parseUntil(values.until)
     const sim = createSimulation(config)

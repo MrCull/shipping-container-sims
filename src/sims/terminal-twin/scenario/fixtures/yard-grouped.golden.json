@@ -3,7 +3,7 @@
   "seed": 31,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "11211f8579d2a2",
+  "eventLogHash": "08ba9357d0b6b9",
   "kpis": {
     "simTimeS": 17045.934,
     "eventsProcessed": 5221,
@@ -179,8 +179,8 @@
         },
         "equipmentIdleS": 0
       },
-      "craneSplit": {
-        "handler": "strategy:balanced-moves",
+      "cranePlan": {
+        "handler": "strategy:as-today",
         "calls": 2,
         "resolved": 2,
         "ok": 2,

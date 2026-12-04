@@ -92,7 +92,7 @@ describe('causality', () => {
       ]).flat(),
       'DecisionResolved', // workPackageRelease: the crane starts once its first package is released
       'DecisionRequested',
-      'DecisionResolved', // craneSplit
+      'DecisionResolved', // cranePlan
       'DecisionRequested',
       'VesselBerthed',
       'BerthAllocated',

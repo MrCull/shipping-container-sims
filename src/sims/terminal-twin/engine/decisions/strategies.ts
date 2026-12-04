@@ -14,7 +14,7 @@ import { groupedSlot, nearestWtpSlot, randomSlot, YARD_COST_DEFAULTS, type YardC
 import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } from './emptyStrategies'
 import { leastLoadedBlockStall, leastUsedLane, lowestFreeLane, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
 import { justInTimeRelease, keepKAheadRelease } from './workPackageStrategies'
-import { balancedMovesSplit, bestFitBerth, equalBaysSplit, firstFitBerth } from './quayStrategies'
+import { asTodayPlan, bestFitBerth, equalBaysPlan, firstFitBerth } from './quayStrategies'
 import type { DecisionHandler, DecisionPointId, HandlerSet, ShcDispatchJob, ShcDispatchPad, WtpPadSelectionRequest } from './types'
 
 /** `paired-dual-cycle` takes the paired job only when it is at most this far (route length, m) from the SHC; beyond that the nearest job wins. [assumed] */
@@ -375,20 +375,20 @@ export const strategies: StrategyRegistry = {
       },
     },
   },
-  craneSplit: {
-    default: 'balanced-moves',
+  cranePlan: {
+    default: 'as-today',
     strategies: {
-      'balanced-moves': {
-        description: 'Up to max STS free cranes nearest the vessel; contiguous bay ranges with near-equal moves.',
-        handler: (msg) => balancedMovesSplit(msg.payload),
-      },
       'as-today': {
-        description: 'The crane plan as it was before the plan module (#288): the balanced-moves split with the package order unchanged.',
-        handler: (msg) => balancedMovesSplit(msg.payload),
+        description: 'Up to max STS free cranes nearest the vessel, contiguous bay ranges with near-equal moves; each crane works its packages in creation order (the plan before #355).',
+        handler: (msg) => asTodayPlan(msg.payload),
+      },
+      'balanced-moves': {
+        description: 'Old name of as-today: up to max STS free cranes nearest the vessel; contiguous bay ranges with near-equal moves, packages in creation order.',
+        handler: (msg) => asTodayPlan(msg.payload),
       },
       'equal-bays': {
-        description: 'Up to max STS free cranes nearest the vessel; contiguous bay ranges with equal numbers of bays.',
-        handler: (msg) => equalBaysSplit(msg.payload),
+        description: 'Up to max STS free cranes nearest the vessel; contiguous bay ranges with equal numbers of bays, packages in creation order.',
+        handler: (msg) => equalBaysPlan(msg.payload),
       },
     },
   },
@@ -440,7 +440,7 @@ export const defaultHandlers: HandlerSet = {
   yardAllocation: getStrategy('yardAllocation', strategies.yardAllocation.default),
   ascDispatch: getStrategy('ascDispatch', strategies.ascDispatch.default),
   berthAllocation: getStrategy('berthAllocation', strategies.berthAllocation.default),
-  craneSplit: getStrategy('craneSplit', strategies.craneSplit.default),
+  cranePlan: getStrategy('cranePlan', strategies.cranePlan.default),
   workPackageRelease: getStrategy('workPackageRelease', strategies.workPackageRelease.default),
   emptyAllocation: getStrategy('emptyAllocation', strategies.emptyAllocation.default),
   rehandleTarget: getStrategy('rehandleTarget', strategies.rehandleTarget.default),

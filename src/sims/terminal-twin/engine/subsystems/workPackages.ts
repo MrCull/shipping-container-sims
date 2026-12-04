@@ -54,8 +54,13 @@ const section = (deck: boolean): 'deck' | 'hold' => (deck ? 'deck' : 'hold')
 /** The crane's packages in work order. */
 export const packagesOf = (state: SimState, sts: StsState): WorkPackage[] => cranePackageIds(state, sts).map((id) => state.workPackages[id])
 
-/** Create the packages of a crane for its bays of a vessel (all `planned`). */
-export function createPackages(ctx: EngineContext, sts: StsState, vesselId: string, bays: number[]): void {
+/**
+ * Create the packages of a vessel's work bays (all `planned`, no crane yet), in creation order: every discharge package
+ * bay by bay (deck before hold), then every load package bay by bay (hold before deck); with hatch covers bay by bay
+ * (deck discharge, remove, hold discharge, hold load, replace, deck load). Made when the crane plan is first asked
+ * (#355): the plan only assigns and orders them (`assignPackages`). A crane's share of this order is today's plan.
+ */
+export function createVesselPackages(ctx: EngineContext, vesselId: string, bays: number[]): WorkPackage[] {
   const { state } = ctx
   const inBays = new Set(bays)
   const slots = Object.values(state.vesselSlots).filter((s) => s.vesselId === vesselId && inBays.has(s.bay))
@@ -96,12 +101,10 @@ export function createPackages(ctx: EngineContext, sts: StsState, vesselId: stri
     discharge = dischargeSeq.map((e) => e.slot)
     load = loadSeq.map((e) => e.slot)
   }
-  sts.packageIds = []
-  sts.activePackageId = null
   const make = (kind: WorkPackage['kind'], bay: number, sec: 'deck' | 'hold'): WorkPackage => {
     const pkg: WorkPackage = {
       id: `WP${++state.nextWorkPackage}`,
-      stsId: sts.id,
+      stsId: '',
       vesselId,
       kind,
       section: sec,
@@ -173,10 +176,39 @@ export function createPackages(ctx: EngineContext, sts: StsState, vesselId: stri
         ...of(loadPkgs, 'deck'),
       )
     }
-    prepareHatches(ctx, vesselId, bays, opening)
   }
   ordered.forEach((p, i) => (p.seq = i))
-  sts.packageIds = ordered.map((p) => p.id)
+  return ordered
+}
+
+/** The vessel's packages that no crane has yet, in creation order. */
+export function unassignedPackages(state: SimState, vesselId: string): WorkPackage[] {
+  return Object.values(state.workPackages)
+    .filter((p) => p.vesselId === vesselId && p.stsId === '')
+    .sort((a, b) => a.seq - b.seq)
+}
+
+/**
+ * Give a crane its bays' packages in the plan's order: the package's crane and its place in that crane's sequence;
+ * with hatch covers the crane's opening panels are marked and their deck boxes counted (as before #355, per crane).
+ */
+export function assignPackages(ctx: EngineContext, sts: StsState, vesselId: string, bays: number[], packageIds: string[]): void {
+  const { state } = ctx
+  sts.activePackageId = null
+  sts.packageIds = [...packageIds]
+  packageIds.forEach((id, i) => {
+    const p = state.workPackages[id]
+    p.stsId = sts.id
+    p.seq = i
+  })
+  if (hatchActive(ctx)) {
+    const panels = packageIds
+      .map((id) => state.workPackages[id])
+      .filter((p) => p.kind === 'hatch-remove' && p.hatchPanelId)
+      .map((p) => state.hatchPanels[p.hatchPanelId as string])
+      .sort((a, b) => a.bay - b.bay || a.index - b.index)
+    prepareHatches(ctx, vesselId, bays, panels)
+  }
 }
 
 /** Ask the release decision for the crane, unless a request is pending. */

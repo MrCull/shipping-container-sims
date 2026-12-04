@@ -154,7 +154,7 @@ function subsystemsFromArgs(base: SubsystemModes | undefined, args: string[]): S
 function splitPoint(text: string, flag: string): [DecisionPointId, string] {
   const eq = text.indexOf('=')
   const named = text.slice(0, eq)
-  const dp = (named === 'cranePlan' ? 'craneSplit' : named) as DecisionPointId // #288: cranePlan is the craneSplit point
+  const dp = (named === 'craneSplit' ? 'cranePlan' : named) as DecisionPointId // #355: craneSplit is the old name of cranePlan
   if (eq < 1 || !DECISION_POINT_IDS.includes(dp))
     throw new UsageError(`Bad ${flag} "${text}" (decision points: ${DECISION_POINT_IDS.join(', ')})`)
   return [dp, text.slice(eq + 1)]

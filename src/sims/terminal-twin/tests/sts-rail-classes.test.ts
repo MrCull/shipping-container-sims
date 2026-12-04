@@ -15,7 +15,7 @@ const done = (t: number, packageId: string, stsId: string, kind: string, vesselI
 const rail = (t: number, stsId: string, blockedBy: string) => ev(t, 'StsWaitingForRail', { stsId, targetX: 0, blockedBy })
 const move = (t: number, stsId: string) => ev(t, 'StsMoveStarted', { stsId, vesselId: 'V1', containerIds: [], segments: [] })
 const split = (t: number, vesselId: string, assignments: { stsId: string; bays: number[] }[]) =>
-  ev(t, 'DecisionResolved', { correlationId: 'c', decisionPoint: 'craneSplit', version: 1, outcome: 'ok', handler: 'x', request: { vesselId }, reply: { assignments } })
+  ev(t, 'DecisionResolved', { correlationId: 'c', decisionPoint: 'cranePlan', version: 2, outcome: 'ok', handler: 'x', request: { vesselId }, reply: { cranes: assignments } })
 
 const cls = (r: ReturnType<typeof stsRailClasses>, waiting: string, blocker: string, vessel: string, preStart = false) =>
   r.classes.find((c) => c.waiting === waiting && c.blocker === blocker && c.vessel === vessel && c.preStart === preStart)

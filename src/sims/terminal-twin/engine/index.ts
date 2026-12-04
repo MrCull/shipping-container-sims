@@ -101,6 +101,8 @@ export type {
   AscDispatchCandidate,
   AscDispatchReply,
   AscDispatchRequest,
+  CranePlanReply,
+  CranePlanRequest,
   GateLaneAssignmentReply,
   GateLaneAssignmentRequest,
   GateLaneOption,
@@ -126,6 +128,7 @@ export type {
 export { yardGroupKey, yardGroupBreak, yardGroupingOn, yardViewOfProps } from './decisions/yardGrouping'
 export type { YardGroupBreak } from './decisions/yardGrouping'
 export { strategies, getStrategy, resolveStrategyParams } from './decisions/strategies'
+export { asTodayOrder } from './decisions/quayStrategies'
 export type { StrategyDefinition, StrategyRegistry, DecisionPointStrategies, StrategyParamSpec, StrategyParams } from './decisions/strategies'
 export type { DecisionRequestedPayload, DecisionResolvedPayload } from './events'
 export type { HandlerKpiReport } from './kpis'
