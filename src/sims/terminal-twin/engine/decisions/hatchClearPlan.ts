@@ -8,7 +8,9 @@
  * The split is `as-today`'s. Each crane then works its bays ascending or descending (each bay's own packages keep
  * `as-today`'s order, so hatch and stack order hold), choosing the direction set with the least predicted cost: the
  * hatch waits of a simulated laydown (`hatchCost`) plus the seconds two neighbours are planned closer than
- * `stsMinSpacingM`. Times come from the plan estimator. A tie keeps `as-today` (every crane ascending).
+ * `stsMinSpacingM`. Times come from the plan estimator, scored under three pace cases (`PACE_CASES`) because real
+ * cranes run at uneven pace; a direction set other than `as-today`'s (every crane ascending) must beat it clearly
+ * (`MIN_GAIN_S`, `MIN_GAIN_SHARE`), else the plan is `as-today`'s.
  */
 import { estimateTimes } from '../cranePlan/estimate'
 import type { PlanPackage } from '../cranePlan/types'
@@ -21,6 +23,14 @@ export const LAYDOWN_PITCH_M = 25
 export const LAYDOWN_STACK = 3
 /** At most this many cranes are searched over every direction set (2^n plans); more keep the as-today order. */
 const MAX_SEARCH_CRANES = 10
+/**
+ * Pace cases a direction set is scored under (a factor on each crane's predicted times, by its place in the plan):
+ * the estimator as it is, and the even or the odd cranes half as slow again, since real cranes run at uneven pace.
+ */
+const PACE_CASES: ((k: number) => number)[] = [() => 1, (k) => (k % 2 === 0 ? 1.5 : 1), (k) => (k % 2 === 1 ? 1.5 : 1)]
+/** A direction set other than today's must beat it by at least this many seconds and this share of today's cost. */
+const MIN_GAIN_S = 1800
+const MIN_GAIN_SHARE = 0.1
 
 type Crane = CranePlanReply['cranes'][number]
 /** A package with its predicted interval. */
@@ -130,19 +140,30 @@ export function hatchClearPlan(req: CranePlanRequest): CranePlanReply {
       return { ids, timed: list.map((v, i): Timed => ({ bay: v.p.bay, x: v.x, kind: v.p.kind, ...times[i] })) }
     }),
   )
-  const spacing = cranes
-    .slice(0, -1)
-    .map((_, k) => [0, 1].map((da) => [0, 1].map((db) => spacingCost(paths[k][da].timed, paths[k + 1][db].timed, req.stsMinSpacingM))))
-  let best = { cost: Infinity, dirs: 0 }
-  for (let mask = 0; mask < 1 << n; mask++) {
+  // the estimator's pace is uncertain: score each direction set under every pace case and take the mean
+  const cases = PACE_CASES.map((pace) =>
+    paths.map((both, k) => both.map((p) => p.timed.map((t) => ({ ...t, startS: t.startS * pace(k), endS: t.endS * pace(k) })))),
+  )
+  const costOf = (mask: number) => {
     const d = (k: number) => (mask >> k) & 1
-    let cost = hatchCost(
-      cranes.map((_, k) => paths[k][d(k)].timed),
-      req.stsMinSpacingM,
-    )
-    for (let k = 0; k + 1 < n; k++) cost += spacing[k][d(k)][d(k + 1)]
+    let sum = 0
+    for (const timed of cases) {
+      sum += hatchCost(
+        timed.map((both, k) => both[d(k)]),
+        req.stsMinSpacingM,
+      )
+      for (let k = 0; k + 1 < n; k++) sum += spacingCost(timed[k][d(k)], timed[k + 1][d(k + 1)], req.stsMinSpacingM)
+    }
+    return sum / cases.length
+  }
+  const today = costOf(0)
+  let best = { cost: today, dirs: 0 }
+  for (let mask = 1; mask < 1 << n; mask++) {
+    const cost = costOf(mask)
     if (cost < best.cost - 1e-6) best = { cost, dirs: mask }
   }
+  // a change of direction must win clearly; else keep today's order
+  if (today - best.cost < Math.max(MIN_GAIN_S, MIN_GAIN_SHARE * today)) best = { cost: today, dirs: 0 }
   return {
     cranes: base.cranes.map((c) => {
       const k = cranes.findIndex((x) => x.stsId === c.stsId)

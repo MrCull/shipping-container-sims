@@ -129,7 +129,8 @@ report. Each package carries `predictedStartS` / `predictedEndS` (set once, neve
   `predictConflicts` (windows where neighbouring cranes' planned gantry paths are closer than `stsMinSpacingM`).
 - The decision point is `cranePlan` (#355; `craneSplit` no longer appears in the event log); `craneSplit` is still read
   as an alias in `decisions.points` and `--strategy craneSplit=...`. Strategies (`engine/decisions/quayStrategies.ts`):
-  `as-today` (default), `balanced-moves` (old name, the same plan), `equal-bays`. A strategy may reorder a crane's
+  `as-today` (default), `balanced-moves` (old name, the same plan), `equal-bays`, `hatch-clear` (#419,
+  `hatchClearPlan.ts`: the as-today split, each crane ascending or descending by bay against a simulated hatch laydown). A strategy may reorder a crane's
   packages in any way `validatePlan` accepts; the re-plan hook stays at `keepPolicy`.
 - Reads: `Simulation.cranePlan(vesselId)`, `planAccuracy()`; worker query kinds `cranePlan`, `planAccuracy`; the bay viewer's
   Crane plan view (`modules/cranePlanView.ts`, `components/CranePlanView.vue`); CLI `pnpm run tt:plan`.
@@ -493,7 +494,7 @@ TTI presets and the `boom-berthing` fixture.
 | Point | Asked when | Default | Built-ins |
 |---|---|---|---|
 | `berthAllocation` | head of the arrival queue, after arrival or a departure | `first-fit` | `best-fit` |
-| `cranePlan` | head of the crane queue, after berthing or a crane release | `as-today` | `balanced-moves` (same plan), `equal-bays` |
+| `cranePlan` | head of the crane queue, after berthing or a crane release | `as-today` | `balanced-moves` (same plan), `equal-bays`, `hatch-clear` (#419) |
 | `workPackageRelease` | assignment, package start and completion | `keep-k-ahead` | `just-in-time` |
 | `stsGroundPosition` | per carried box (discharge), per load box (`direction: 'load'`, yard side) | `lowest-free-lane` | `highest-free-lane` |
 

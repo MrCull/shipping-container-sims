@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, strategies, validatePlan, type CranePlanReply, type CranePlanRequest } from '../engine'
-import { hatchCost } from '../engine/decisions/hatchClearPlan'
+import { hatchCost } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { fixtures } from '../scenario/fixtures'
 import { runPlanCli } from '../cli/planCli'
