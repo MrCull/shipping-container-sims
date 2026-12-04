@@ -15,6 +15,7 @@ import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } fro
 import { leastLoadedBlockStall, leastUsedLane, lowestFreeLane, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
 import { justInTimeRelease, keepKAheadRelease } from './workPackageStrategies'
 import { asTodayPlan, bestFitBerth, equalBaysPlan, firstFitBerth } from './quayStrategies'
+import { hatchClearPlan } from './hatchClearPlan'
 import type { DecisionHandler, DecisionPointId, HandlerSet, ShcDispatchJob, ShcDispatchPad, WtpPadSelectionRequest } from './types'
 
 /** `paired-dual-cycle` takes the paired job only when it is at most this far (route length, m) from the SHC; beyond that the nearest job wins. [assumed] */
@@ -389,6 +390,10 @@ export const strategies: StrategyRegistry = {
       'equal-bays': {
         description: 'Up to max STS free cranes nearest the vessel; contiguous bay ranges with equal numbers of bays, packages in creation order.',
         handler: (msg) => equalBaysPlan(msg.payload),
+      },
+      'hatch-clear': {
+        description: 'The as-today split; each crane works its bays ascending or descending (each bay in today\'s order), choosing the directions with the least predicted time a neighbour works near a bay whose hatch covers are off (#419).',
+        handler: (msg) => hatchClearPlan(msg.payload),
       },
     },
   },

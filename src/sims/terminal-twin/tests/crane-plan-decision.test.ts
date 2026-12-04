@@ -72,7 +72,7 @@ describe('cranePlan decision point', () => {
 
   it('every built-in strategy passes the validator: hatch covers on and off, twin-20 bays, 2 to 4 cranes', () => {
     const names = Object.keys(strategies.cranePlan.strategies)
-    expect(names).toEqual(expect.arrayContaining(['as-today', 'balanced-moves', 'equal-bays']))
+    expect(names).toEqual(expect.arrayContaining(['as-today', 'balanced-moves', 'equal-bays', 'hatch-clear']))
     let plans = 0
     let full = 0
     for (const fixture of ['stow-mixed-20-40', 'crane-split-4sts', 'mixed-discharge-then-load'])
@@ -85,8 +85,8 @@ describe('cranePlan decision point', () => {
             plans++
             if (reply.cranes.length === cranes) full++
           }
-    expect(plans).toBe(54)
-    expect(full).toBe(54) // every plan uses every crane it may
+    expect(plans).toBe(72)
+    expect(full).toBe(72) // every plan uses every crane it may
   })
 
   it('old strategy names select the same plans (balanced-moves = as-today; craneSplit config still read)', () => {
