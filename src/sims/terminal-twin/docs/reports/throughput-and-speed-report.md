@@ -339,3 +339,14 @@ Reasons for the rest: 43 boxes are a size mismatch; none went to a ROB-only bay 
 ### Outcome for #355
 
 The gate is not met (12.5 % against 40 %), so `descending-load` is not built. The table points at hatch waits: 63.3 % of the rail wait is a crane waiting to replace hatch covers, 43.1 % of it behind a neighbour still loading on the same vessel. The strategy it supports is one aimed at hatch waits (replace covers in an order or at a time that does not need the bay a loading neighbour holds), targeting the 63.3 % hatch-replace share, with the 43.1 % hatch-replace / load class as its first target. Cell reuse (55.3 % against 99.0 % possible) is well below possible: a separate issue, kept out of #355.
+
+## Step: `cranePlan` becomes the decision point (#418, spec #355 stage 2)
+
+ENGINE_VERSION 0.62.0 to 0.63.0. The decision record changed (`cranePlan` request with packages, reply with package ids), the plan did not: `as-today` gives each crane its share of the package creation order. Before: integration tip `85f21dc`; after: this ticket. Same machine class as #417, each run alone under `scripts/bg.sh run --heavy`, preset "TTI Algeciras, peak day", seed 99, `--until vessels:5`, no event file.
+
+| Run | Wall | Event-log hash | Events | Moves | Sim end | Violations | Per-STS rail wait (STS101 to STS108, s) |
+|---|---|---|---|---|---|---|---|
+| Before (0.62.0) | 4 min 49 s | 104acba3ec2b2a | 476,590 | 9,163 | day 4 13:41:24.977 | 0 (394,193 checks) | 4,122.397 / 27,723.342 / 7,826.549 / 338.089 / 33,464.529 / 122,671.926 / 17,635.931 / 2,395.151 |
+| After (0.63.0) | 4 min 51 s | 155ec6e04ba50d | 476,590 | 9,163 | day 4 13:41:24.977 | 0 (394,193 checks) | identical |
+
+The two run summaries differ only in the hash and the handler line (`craneSplit strategy:balanced-moves` before, `cranePlan strategy:as-today` after). In all 34 golden fixtures every summary field (moves, sim end, events, per-STS rail wait and the other KPIs) is unchanged; only `eventLogHash` and the handler entry moved.
