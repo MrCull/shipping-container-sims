@@ -11,10 +11,10 @@ ground positions onwards is [horizontal.md](horizontal.md). Terms: [GLOSSARY.md]
 
 | File | Role |
 |---|---|
-| `engine/subsystems/berth.ts` | Vessel call lifecycle, `berthAllocation` and `craneSplit` requests, `validateSplit`, vessel departure |
+| `engine/subsystems/berth.ts` | Vessel call lifecycle, `berthAllocation` and `cranePlan` requests, `validateSplit`, vessel departure |
 | `engine/subsystems/quay.ts` | STS discharge and load cycles, ground-position requests, twin-20, `predictedGroundings`, quay mode `instant` |
 | `engine/subsystems/rail.ts` | Rail reservations, `wakeRail`, step-aside and bounded yield (`askToYield`) |
-| `engine/subsystems/workPackages.ts` | `createPackages`, `workPackageRelease` requests, `prepareNextPackage`, load orders |
+| `engine/subsystems/workPackages.ts` | `createVesselPackages`, `assignPackages`, `workPackageRelease` requests, `prepareNextPackage`, load orders |
 | `engine/subsystems/hatch.ts` | Hatch reactors: lashing, removal, laydown, replacement, securing, waits |
 | `engine/hatch.ts` | Pure hatch part: settings, laydown sites and geometry, `hatchLaydownProblems`, `createHatchPanels` |
 | `engine/vesselOrdering.ts` | Pure work order inside a bay section: `orderDischarge`, `orderLoad`, `stowByPodWeight`, ordering KPIs |
@@ -40,7 +40,7 @@ ScenarioStarted -> VesselArrived (status at-anchorage, pushed on berth.queue)
      reply berthX  -> validateBerth -> BerthAllocated (status mooring, panels positioned)
   -> +quay.mooringS -> VesselBerthed
      nothing to do (or quay off) -> VesselWorkComplete at once
-     else pushed on berth.craneQueue -> craneSplit (head only, one pending: berth.splitting)
+     else pushed on berth.craneQueue -> cranePlan (head only, one pending: berth.splitting)
   -> STS work (packages) -> StsWorkComplete per crane
   -> last crane released and remainingDischarge 0 and (remainingLoad 0 or load inactive) -> VesselWorkComplete
   -> +quay.unmooringS -> VesselDeparted (kpis.vesselsCompleted++, tryAllocateBerth)
@@ -69,7 +69,7 @@ ScenarioStarted -> VesselArrived (status at-anchorage, pushed on berth.queue)
 - `validateBerth` throws (the run fails) for a berth off the quay or within `berthGapM` of a vessel on the quay
   (mooring, berthed or unmooring). Anchorage wait = allocation minus arrival (`VesselState.anchorageWaitS`).
 - The quay stretch is held from `BerthAllocated` until `VesselDeparted`.
-- An empty `craneSplit` reply (no eligible free crane) keeps the vessel at the head of `craneQueue`; it is asked again
+- An empty `cranePlan` reply (no eligible free crane) keeps the vessel at the head of `craneQueue`; it is asked again
   on the next `StsWorkComplete` or `VesselBerthed`. Re-asking at once would loop at one instant.
 - With no end condition configured the run ends when every vessel has departed.
 
@@ -79,12 +79,17 @@ ScenarioStarted -> VesselArrived (status at-anchorage, pushed on berth.queue)
 `first-fit`: the lowest candidate. `best-fit`: the candidate whose free gap is shortest. Berth mode `off` skips the
 decision and runs `firstFitBerth` in `berth.ts` (leftmost stretch, anchorage if none).
 
-### Crane split (`craneSplit`, default `balanced-moves`)
+### Crane plan decision (`cranePlan`, #355, was `craneSplit`; default `as-today`)
 
-Request: the vessel's work bays (`workBays`: bays with a discharge box on board, or a load slot when the load flow is
-active, with gantry X and move count), every crane in rail order with its vessel and, only when not empty,
-`unreachableBays` (#369: work bays with a 20 ft slot outside the crane's `railReach`). Reply: assignments of crane to an
-ascending bay list.
+On the first ask for a vessel the work-package subsystem makes all of its packages (`createVesselPackages`, the creation
+rules unchanged, no crane yet); a vessel that waits for cranes keeps them (`unassignedPackages`). Request: the vessel's
+work bays (`workBays`: bays with a discharge box on board, or a load slot when the load flow is active, with gantry X,
+move count and the bay's packages in plan-package shape), `order` (every package id in creation order), every crane in
+rail order with its vessel and, only when not empty, `unreachableBays` (#369: work bays with a 20 ft slot outside the
+crane's `railReach`), and the estimator inputs (`estimator`: STS cycle, hatch cycle, gantry kinematics). Reply: per
+crane its ascending bay list and its ordered package ids. The built-ins split the bays (below), then give each crane its
+share of `order` (`asTodayOrder`), which is exactly the per-crane order of the old per-crane package creation, so every
+fixture's KPIs were unchanged by the switch (only the decision record and the event-log hash moved, 0.63.0).
 
 1. `eligibleCranes`: free cranes for which every busy crane of another vessel stays on its correct side (a crane of a
    vessel berthed further along the quay must be at a higher rail index, and vice versa).
@@ -100,18 +105,20 @@ ascending bay list.
 
 `validateSplit` (engine) rejects: more than `maxSts` cranes, unknown / duplicate / busy cranes, empty or non-ascending
 bay lists, bay ranges out of rail order, bays not exactly covering the work bays, a busy crane between the assigned
-ones, or a busy crane that would have to pass them. On acceptance each crane gets `createPackages`, `askRelease` and
+ones, or a busy crane that would have to pass them; then the package lists go through `validatePlan` (below) and a
+failure is an error `cranePlan for <vessel>: <reason>`. On acceptance each crane gets `assignPackages` (its packages'
+crane and `seq` = place in its list; with hatch covers its opening panels are marked, as before per crane), `askRelease` and
 `continueWork` (a crane that was stepping aside drops that; a repositioning crane starts at `StsRepositionCompleted`).
 
 ### Crane plan (`engine/cranePlan/`, #288)
 
 The crane split and the package order of one vessel are one **plan**, `SimState.cranePlans[vesselId]`: strategy, revision,
 per crane its bays and ordered package ids, the predicted conflict seconds and the rail wait counters used by the accuracy
-report. Each package carries `predictedStartS` / `predictedEndS` (set once, never changed). The plan adds no events and
-no event payload changed, so every event log and golden is byte-identical (no `ENGINE_VERSION` bump).
+report. Each package carries `predictedStartS` / `predictedEndS` (set once, never changed). The plan adds no events; since
+#355 the `cranePlan` decision record carries it (request with packages, reply with package ids).
 
-- `plan.ts`: `registerCrane` (called per assigned crane right after `createPackages`) and `finishPlan` (after the last
-  crane: validates, predicts times, predicts conflicts) in the `craneSplit` reactor of `berth.ts`; `cranePackageIds` (the
+- `plan.ts`: `registerCrane` (called per assigned crane right after `assignPackages`) and `finishPlan` (after the last
+  crane: validates, predicts times, predicts conflicts) in the `cranePlan` reactor of `berth.ts`; `cranePackageIds` (the
   engine reads a crane's next package from the plan, `packagesOf`); `readCranePlan` (the plan read: times of the
   remaining packages recalculated lazily from each crane's position and active package, planned times kept beside them);
   `planAccuracy`; the re-plan hook `maybeReplan` called at `WorkPackageCompleted` (v1 policy `keepPolicy`: keep).
@@ -120,10 +127,10 @@ no event payload changed, so every event log and golden is byte-identical (no `E
   each crane's packages are exactly its bays', hatch off before hold work and on after hold load, a shared cell's
   discharge before its load, stacks load bottom up, a package no longer `planned` keeps its place). `conflicts.ts`:
   `predictConflicts` (windows where neighbouring cranes' planned gantry paths are closer than `stsMinSpacingM`).
-- The decision point stays `craneSplit` in the event log (reply = assignments); `cranePlan` is accepted as an alias in
-  `decisions.points` and `--strategy cranePlan=...`. Strategies: `balanced-moves` (default), `as-today` (the same),
-  `equal-bays`. A strategy that supplies its own package order needs the reply and request to carry packages, which changes
-  the event log: a successor ticket with an `ENGINE_VERSION` bump.
+- The decision point is `cranePlan` (#355; `craneSplit` no longer appears in the event log); `craneSplit` is still read
+  as an alias in `decisions.points` and `--strategy craneSplit=...`. Strategies (`engine/decisions/quayStrategies.ts`):
+  `as-today` (default), `balanced-moves` (old name, the same plan), `equal-bays`. A strategy may reorder a crane's
+  packages in any way `validatePlan` accepts; the re-plan hook stays at `keepPolicy`.
 - Reads: `Simulation.cranePlan(vesselId)`, `planAccuracy()`; worker query kinds `cranePlan`, `planAccuracy`; the bay viewer's
   Crane plan view (`modules/cranePlanView.ts`, `components/CranePlanView.vue`); CLI `pnpm run tt:plan`.
 
@@ -283,7 +290,7 @@ they are set down one after the other (two `StsGrounded`, `payload.x` = set-down
 A package = one crane's moves for one bay section (deck or hold) of one vessel: kind `discharge`, `load`,
 `hatch-remove`, `hatch-replace`. Status `planned -> released -> active -> complete`. Ids `WP<n>`.
 
-`createPackages(ctx, sts, vesselId, bays)` at crane split:
+`createVesselPackages(ctx, vesselId, bays)` when the crane plan is first asked (all work bays of the vessel; each crane then gets its share in `assignPackages`):
 1. Discharge slots (box on board) sorted bay asc, deck first, tier desc, row asc, aft before fore; load slots
    (`isLoadSlot`, only while `loadActive`: quay, SHC and ASC all not `off`) by `loadSequenceKey` (bay, hold first,
    empties after boxes, tier asc, row, aft first).
@@ -309,7 +316,7 @@ released -> `waiting` (ask release); empties not allocated -> `waiting`; deck lo
 
 `config.vesselPlanning.ordering` (builder `.vesselPlanning({ ordering })`, CLI `--ordering as-today|pod-weight`) is a
 planning option, not a decision point. Default `DEFAULT_VESSEL_ORDERING` = `pod-weight` (read via `vesselOrderingOf`).
-`as-today` restores the plain sorts of `createPackages` and drops `kpis.ordering`. Stacking is the only hard rule;
+`as-today` restores the plain sorts of `createVesselPackages` and drops `kpis.ordering`. Stacking is the only hard rule;
 POD and weight are soft preferences: nothing refuses or waits for them, broken preferences are counted.
 
 - **Discharge, stow sequence `tier`** (`config.vesselPlanning.stowSequence`, only `tier`, `DEFAULT_STOW_SEQUENCE`,
@@ -486,7 +493,7 @@ TTI presets and the `boom-berthing` fixture.
 | Point | Asked when | Default | Built-ins |
 |---|---|---|---|
 | `berthAllocation` | head of the arrival queue, after arrival or a departure | `first-fit` | `best-fit` |
-| `craneSplit` | head of the crane queue, after berthing or a crane release | `balanced-moves` | `equal-bays` |
+| `cranePlan` | head of the crane queue, after berthing or a crane release | `as-today` | `balanced-moves` (same plan), `equal-bays` |
 | `workPackageRelease` | assignment, package start and completion | `keep-k-ahead` | `just-in-time` |
 | `stsGroundPosition` | per carried box (discharge), per load box (`direction: 'load'`, yard side) | `lowest-free-lane` | `highest-free-lane` |
 
@@ -518,7 +525,7 @@ Request and reply shapes, latency model: [../decision-points.md](../decision-poi
   the hatch events and waits.
 - **Measure**: `pnpm run tt:run --preset "TTI Algeciras, peak day" --until time:7200 --events /tmp/peak.jsonl`, then
   `pnpm run tt:sts /tmp/peak.jsonl --until 7200`; `pnpm run tt:profile <fixture> --until T`. Compare strategies with
-  `--strategy craneSplit=equal-bays`, `--ordering as-today`.
+  `--strategy cranePlan=equal-bays`, `--ordering as-today`.
 
 ## Crane classes (#303)
 
@@ -534,7 +541,7 @@ Request and reply shapes, latency model: [../decision-points.md](../decision-poi
   more than the outreach seaward of the waterside rail (`STS_WATER_RAIL_Z` = 3 m).
 - **Crane split:** `stsCanWork(config, id, sizeClass)` (`subsystems/berth.ts`) is false when the top of a high-cube box
   in the vessel's top deck tier is above the lift height or the outer row is beyond the outreach. Such a crane gets
-  `outOfReach: true` in the `craneSplit` request (the field is absent otherwise, so event logs of fleets that reach
+  `outOfReach: true` in the `cranePlan` request (the field is absent otherwise, so event logs of fleets that reach
   every vessel are unchanged); the built-in strategies skip it and never choose cranes on both sides of it, and
   `validateSplit` rejects a reply that assigns it. With the default vessel classes only the ULCV (top box 48.0 m) is
   out of reach of a 43 m crane; the Neo-Panamax top box is at 40.3 m.

@@ -280,7 +280,7 @@ under the heavy lock). Interpretation of the buckets: [kpis-and-reports.md](kpis
 waiting crane's active package kind (a wait between packages goes to its next package, flagged `pre-start`), the blocker's
 package kind at that moment (`idle` without one, `quay-end`) and `same`/`other` vessel; then the top five cranes, the
 gate share (waiting load, blocker discharge, same vessel) and the lowest-bay share (within the gate, the waiting crane at
-the lowest bay of its craneSplit range). Exit 1 when the classified seconds differ from the rail bucket; without the
+the lowest bay of its cranePlan range). Exit 1 when the classified seconds differ from the rail bucket; without the
 option the output is unchanged.
 
 ## tt:profile

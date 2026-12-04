@@ -126,7 +126,7 @@ Full table of points, contracts and strategies: [../decision-points.md](../decis
 
 | Point | Default (TTI preset) | Alternatives | Measured effect |
 |---|---|---|---|
-| `craneSplit` | `balanced-moves` | `equal-bays` | proposed (#229): give one crane every bay closer than `stsMinSpacingM` to another crane's range; would cut the 36 % rail share of the 0.5 slice. Not built |
+| `cranePlan` (was `craneSplit`, #355: the reply is the whole plan, so a strategy can reorder packages) | `as-today` | `equal-bays` | proposed (#229): give one crane every bay closer than `stsMinSpacingM` to another crane's range; would cut the 36 % rail share of the 0.5 slice. Not built |
 | `berthAllocation` | `first-fit` | `best-fit` | proposed: berth look-ahead or overtaking for a vessel that fits; blocked until rail and load supply improve |
 | `workPackageRelease` | `keep-k-ahead` (`workPackages.releaseAhead` default 2) | `just-in-time` | `releaseAhead` 6 measured and rejected in #176; package look-ahead for a yielding crane (#229, #240) left the 0.5 run identical |
 | `shcDispatch` | `oldest-job` (TTI: `chained-nearest`) | `nearest-job`, `paired-dual-cycle`, `predispatch` | `chained-nearest` drops parking returns to 0 on `shc-queue-chained` (about 19 with `oldest-job`); `paired-dual-cycle` cuts empty travel (7,364 m vs 7,665 m on its fixture, pairing radius `PAIRING_RADIUS_M` 150 m); `predispatch` cuts STS ground waits on `shc-prepositioning` (margin `queueAreas.predispatchMarginS` 15 s). Under `grouped` yard allocation the ASC became the bottleneck and `predispatch` lost its edge |

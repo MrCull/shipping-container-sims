@@ -9,7 +9,7 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
 ## Determinism, events and the log
 
 - **Every decision adds two events** (`DecisionRequested`, `DecisionResolved`); every run has `berthAllocation` and
-  `craneSplit` pairs before the first STS move. Tests must filter on `payload.decisionPoint` (see `gpEvent` / `gpOfType`
+  `cranePlan` pairs before the first STS move. Tests must filter on `payload.decisionPoint` (see `gpEvent` / `gpOfType`
   in `tests/decisions.test.ts`). [decision-points.md](decision-points.md)
 - **Pre-run decisions** of a `prefilled` start are in the log with `payload.preRun: true`, at sim time 0, before
   `ScenarioStarted`; the KPI collector skips them. Filter on `preRun` when counting decisions. [scenarios-and-persistence.md](scenarios-and-persistence.md)
