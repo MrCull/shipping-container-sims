@@ -3,7 +3,7 @@
   "seed": 42,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "1aadb88d86d393",
+  "eventLogHash": "15de88a60216c8",
   "kpis": {
     "simTimeS": 1624.185,
     "eventsProcessed": 104,

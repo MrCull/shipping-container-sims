@@ -130,7 +130,7 @@ report. Each package carries `predictedStartS` / `predictedEndS` (set once, neve
 - The decision point is `cranePlan` (#355; `craneSplit` no longer appears in the event log); `craneSplit` is still read
   as an alias in `decisions.points` and `--strategy craneSplit=...`. Strategies (`engine/decisions/quayStrategies.ts`):
   `as-today` (default), `balanced-moves` (old name, the same plan), `equal-bays`, `hatch-clear` (#419,
-  `hatchClearPlan.ts`: the as-today split, each crane ascending or descending by bay against a simulated hatch laydown). A strategy may reorder a crane's
+  `hatchClearPlan.ts`: the as-today split, each crane ascending or descending by bay against a simulated hatch laydown, the request's `laydown`; params `MIN_GAIN_S`, `MIN_GAIN_SHARE`, `PACE_SLOW_FACTOR`). A strategy may reorder a crane's
   packages in any way `validatePlan` accepts; the re-plan hook stays at `keepPolicy`.
 - Reads: `Simulation.cranePlan(vesselId)`, `planAccuracy()`; worker query kinds `cranePlan`, `planAccuracy`; the bay viewer's
   Crane plan view (`modules/cranePlanView.ts`, `components/CranePlanView.vue`); CLI `pnpm run tt:plan`.

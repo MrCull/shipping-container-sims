@@ -3,9 +3,11 @@
  * one vessel, discharge or load. An STS only works packages the
  * `workPackageRelease` decision point has released, in sequence.
  *
- *   crane split → createPackages (all discharge packages, bay by bay with deck
- *   before hold, then all load packages, bay by bay with hold before deck)
- *   → workPackageRelease (asked at assignment and whenever a package starts or
+ *   first cranePlan ask for a vessel → createVesselPackages (no crane yet; all
+ *   discharge packages, bay by bay with deck before hold, then all load
+ *   packages, bay by bay with hold before deck; with hatch covers bay by bay)
+ *   → cranePlan reply (each crane's bays and package order, #355)
+ *   → assignPackages → workPackageRelease (asked at assignment and whenever a package starts or
  *   completes) → WorkPackageReleased → [load: pumpLoadPrep starts the yard work]
  *   → WorkPackageStarted (the crane starts it: `lead time` = release → start)
  *   → … moves … → WorkPackageCompleted → next package, or StsWorkComplete.

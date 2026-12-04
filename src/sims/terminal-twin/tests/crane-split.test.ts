@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { createSimulation, positionAt, type EngineEvent, type Simulation } from '../engine'
+import { asTodayOrder, createSimulation, positionAt, type EngineEvent, type Simulation } from '../engine'
 import { ScenarioBuilder } from '../scenario/builder'
 import { fixtures } from '../scenario/fixtures'
-import { asTodayOrder } from '../engine'
 
 const craneSplit = fixtures['crane-split-4sts']
 

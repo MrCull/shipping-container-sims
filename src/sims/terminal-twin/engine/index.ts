@@ -129,7 +129,7 @@ export { yardGroupKey, yardGroupBreak, yardGroupingOn, yardViewOfProps } from '.
 export type { YardGroupBreak } from './decisions/yardGrouping'
 export { strategies, getStrategy, resolveStrategyParams } from './decisions/strategies'
 export { asTodayOrder } from './decisions/quayStrategies'
-export { hatchClearPlan, hatchCost } from './decisions/hatchClearPlan'
+export { hatchClearPlan, hatchCost, orderBays } from './decisions/hatchClearPlan'
 export type { StrategyDefinition, StrategyRegistry, DecisionPointStrategies, StrategyParamSpec, StrategyParams } from './decisions/strategies'
 export type { DecisionRequestedPayload, DecisionResolvedPayload } from './events'
 export type { HandlerKpiReport } from './kpis'

@@ -3,8 +3,7 @@
  * packages in today's order, chosen against a simulated hatch laydown.
  */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, strategies, validatePlan, type CranePlanReply, type CranePlanRequest } from '../engine'
-import { hatchCost } from '../engine'
+import { createSimulation, hatchCost, orderBays, strategies, validatePlan, type CranePlanReply, type CranePlanRequest } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { fixtures } from '../scenario/fixtures'
 import { runPlanCli } from '../cli/planCli'
@@ -57,13 +56,27 @@ describe('hatch-clear crane plan', () => {
       }
   })
 
+  it('orders bays ascending and descending alike: bay by bay, each bay in today\'s order; the request carries the laydown', () => {
+    // today's order without covers: every discharge, then every load
+    const crane = { stsId: 'S1', bays: [1, 3], packageIds: ['d1', 'd3', 'l1', 'l3'] }
+    const bayOf = new Map([['d1', 1], ['d3', 3], ['l1', 1], ['l3', 3]])
+    expect(orderBays(crane, bayOf, 1)).toEqual(['d1', 'l1', 'd3', 'l3'])
+    expect(orderBays(crane, bayOf, -1)).toEqual(['d3', 'l3', 'd1', 'l1'])
+    expect(firstPlan(shape('crane-split-4sts', 2, true, 'hatch-clear')).request.laydown).toEqual({ firstXM: 0, pitchM: 25, stackLimit: 3 })
+  })
+
   it('predicts a hatch wait when a cover lies within the spacing of a neighbour working there, none when it is clear', () => {
     const hatch = (kind: 'hatch-remove' | 'hatch-replace', s: number) => ({ bay: 1, x: 100, kind, startS: s, endS: s + 10 })
     const crane = [hatch('hatch-remove', 0), hatch('hatch-replace', 100)]
     const near = [{ bay: 3, x: 110, kind: 'load' as const, startS: 0, endS: 1000 }]
     const far = [{ bay: 9, x: 200, kind: 'load' as const, startS: 0, endS: 1000 }]
-    expect(hatchCost([crane, near], 27)).toBe(1000 + 900)
-    expect(hatchCost([crane, far], 27)).toBe(0)
+    const laydown = { firstXM: 0, pitchM: 25, stackLimit: 3 }
+    expect(hatchCost([crane, near], 27, laydown)).toBe(1000 + 900)
+    expect(hatchCost([crane, far], 27, laydown)).toBe(0)
+    // the request's laydown, not a constant: at a 30 m pitch the cover lies at 90 m, clear of a neighbour at 120 m
+    const at120 = [{ ...near[0], x: 120 }]
+    expect(hatchCost([crane, at120], 27, laydown)).toBe(1000 + 900)
+    expect(hatchCost([crane, at120], 27, { firstXM: 0, pitchM: 30, stackLimit: 3 })).toBe(0)
   })
 
   it('crane-split-4sts with hatch-clear ends with 0 violations; tt:plan shows its plan', () => {

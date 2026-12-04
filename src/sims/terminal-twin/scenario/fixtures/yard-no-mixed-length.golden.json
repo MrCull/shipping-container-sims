@@ -3,7 +3,7 @@
   "seed": 6,
   "status": "ended",
   "endReason": "simDurationS >= 3600",
-  "eventLogHash": "112f698c4725aa",
+  "eventLogHash": "143bb6399fa734",
   "kpis": {
     "simTimeS": 3600,
     "eventsProcessed": 977,

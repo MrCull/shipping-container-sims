@@ -15,7 +15,7 @@ import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } fro
 import { leastLoadedBlockStall, leastUsedLane, lowestFreeLane, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
 import { justInTimeRelease, keepKAheadRelease } from './workPackageStrategies'
 import { asTodayPlan, bestFitBerth, equalBaysPlan, firstFitBerth } from './quayStrategies'
-import { hatchClearPlan } from './hatchClearPlan'
+import { HATCH_CLEAR_DEFAULTS, hatchClearPlan } from './hatchClearPlan'
 import type { DecisionHandler, DecisionPointId, HandlerSet, ShcDispatchJob, ShcDispatchPad, WtpPadSelectionRequest } from './types'
 
 /** `paired-dual-cycle` takes the paired job only when it is at most this far (route length, m) from the SHC; beyond that the nearest job wins. [assumed] */
@@ -391,10 +391,16 @@ export const strategies: StrategyRegistry = {
         description: 'Up to max STS free cranes nearest the vessel; contiguous bay ranges with equal numbers of bays, packages in creation order.',
         handler: (msg) => equalBaysPlan(msg.payload),
       },
-      'hatch-clear': {
-        description: 'The as-today split; each crane works its bays ascending or descending (each bay in today\'s order), choosing the directions with the least predicted time a neighbour works near a bay whose hatch covers are off (#419).',
-        handler: (msg) => hatchClearPlan(msg.payload),
-      },
+      'hatch-clear': tunable(
+        'Aimed at the hatch-replace waits (63.3 % of the peak-day rail wait, #417). The as-today split; each crane works its bays one by one, ascending or descending (each bay in today\'s order), choosing the directions with the least predicted hatch cover waits (a simulated quay laydown) plus time two neighbours work closer than the minimum spacing, under even and uneven crane pace; keeps the as-today order unless a direction set beats it by MIN_GAIN_S and MIN_GAIN_SHARE (#419).',
+        {
+          MIN_GAIN_S: { default: HATCH_CLEAR_DEFAULTS.MIN_GAIN_S, unit: 's', description: 'Predicted seconds a direction set must save over the as-today order.', min: 0, max: 86_400 },
+          MIN_GAIN_SHARE: { default: HATCH_CLEAR_DEFAULTS.MIN_GAIN_SHARE, unit: 'share', description: 'Share of the as-today predicted cost a direction set must save.', min: 0, max: 1 },
+          PACE_SLOW_FACTOR: { default: HATCH_CLEAR_DEFAULTS.PACE_SLOW_FACTOR, unit: 'factor', description: 'Factor on the predicted times of the even, then the odd, cranes in the two uneven pace cases.', min: 1, max: 10 },
+        },
+        (params) => (msg) =>
+          hatchClearPlan(msg.payload, { MIN_GAIN_S: params.MIN_GAIN_S, MIN_GAIN_SHARE: params.MIN_GAIN_SHARE, PACE_SLOW_FACTOR: params.PACE_SLOW_FACTOR }),
+      ),
     },
   },
 }

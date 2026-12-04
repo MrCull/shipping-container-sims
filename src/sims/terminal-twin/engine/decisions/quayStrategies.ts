@@ -7,10 +7,11 @@ import type {
   BerthAllocationRequest,
   CranePlanReply,
   CranePlanRequest,
+  WorkBay,
 } from './types'
 
 /** The split part of a crane plan request (cranes and work bays); the split functions read nothing else. */
-type SplitRequest = Pick<CranePlanRequest, 'vesselId' | 'berthX' | 'maxSts' | 'cranes'> & { bays: { bay: number; x: number; moves: number }[] }
+type SplitRequest = Pick<CranePlanRequest, 'vesselId' | 'berthX' | 'maxSts' | 'cranes'> & { bays: WorkBay[] }
 /** Free cranes with contiguous bay ranges, before packages are ordered. */
 type Split = { stsId: string; bays: number[] }[]
 
@@ -142,10 +143,16 @@ function split(req: SplitRequest, weight: (b: SplitRequest['bays'][number]) => n
   return nearest.map((c, k) => ({ stsId: c.stsId, bays: groups[k] }))
 }
 
-/** Each crane's share of the package creation order (`req.order`): today's package order (#355). */
-export function asTodayOrder(req: CranePlanRequest, split: Split): CranePlanReply {
+/** Each package id of the request with its bay. */
+export function packageBays(req: Pick<CranePlanRequest, 'bays'>): Map<string, number> {
   const bayOf = new Map<string, number>()
   for (const b of req.bays) for (const p of b.packages) bayOf.set(p.id, b.bay)
+  return bayOf
+}
+
+/** Each crane's share of the package creation order (`req.order`): today's package order (#355). */
+export function asTodayOrder(req: CranePlanRequest, split: Split): CranePlanReply {
+  const bayOf = packageBays(req)
   return {
     cranes: split.map((a) => {
       const own = new Set(a.bays)

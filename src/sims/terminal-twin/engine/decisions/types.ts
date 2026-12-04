@@ -273,6 +273,24 @@ export interface BerthAllocationReply {
 
 // ── cranePlan ──────────────────────────────────────────────────────────────
 
+/** A bay of a vessel with work: its number, gantry X (m) and number of moves. */
+export interface WorkBay {
+  bay: number
+  x: number
+  moves: number
+}
+
+/**
+ * The quay hatch laydown a crane plan strategy may model (#419): laydown bays centred at `firstXM + pitchM * k`
+ * (`k >= 0`, the lane graph's station spacing, `engine/hatch.ts#laydownSites`), each holding one stack of at most
+ * `stackLimit` panels of one hatch (the vessel class's `laydownStackLimit`, scenario override included).
+ */
+export interface CranePlanLaydown {
+  firstXM: number
+  pitchM: number
+  stackLimit: number
+}
+
 /**
  * The crane plan decision (#355, was `craneSplit`): which free cranes work a berthed vessel, each crane's bays and its
  * ordered package list. The packages already exist (the work-package subsystem makes them when the plan is first
@@ -288,7 +306,7 @@ export interface CranePlanRequest {
    * Bays that have discharge or load work, ascending, with their gantry X, number of moves and packages (in the
    * order package creation gives within the bay).
    */
-  bays: { bay: number; x: number; moves: number; packages: PlanPackage[] }[]
+  bays: (WorkBay & { packages: PlanPackage[] })[]
   /**
    * Every package id of the vessel in package creation order (discharge before load, or bay by bay with hatch
    * covers). Each crane's share of it, in this order, is today's plan (`as-today`).
@@ -312,6 +330,8 @@ export interface CranePlanRequest {
   }[]
   /** Inputs of the plan time estimator: STS cycle, hatch cover cycle (s) and gantry kinematics. */
   estimator: EstimatorParams
+  /** Where removed hatch covers lie on the quay and how high they stack. */
+  laydown: CranePlanLaydown
 }
 
 export interface CranePlanReply {

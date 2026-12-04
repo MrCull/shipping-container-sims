@@ -13,7 +13,7 @@
  * crane becomes free.
  */
 import type { EngineContext, ReactorMap } from '../context'
-import type { BerthAllocationRequest, CranePlanReply, CranePlanRequest } from '../decisions/types'
+import type { BerthAllocationRequest, CranePlanLaydown, CranePlanReply, CranePlanRequest, WorkBay } from '../decisions/types'
 import type { VesselState } from '../state'
 import { CONTAINER_HEIGHT_M, slotX, slotZ, tierBaseY, vesselClass } from '../../scenario/vesselClasses'
 import type { ScenarioConfig, VesselSizeClass } from '../../scenario/types'
@@ -23,7 +23,7 @@ import { inRailReach, railOrder, railReach } from './rail'
 import { firstFitBerth } from '../decisions/quayStrategies'
 import { closeCrane, estimatorParams, finishPlan, planPackages, registerCrane } from '../cranePlan/plan'
 import { validatePlan } from '../cranePlan/validate'
-import { positionHatchPanels } from '../hatch'
+import { hatchSettings, laydownPitchM, laydownSites, positionHatchPanels } from '../hatch'
 import { boomReal, releaseBoomHolds, startBoom, whenBoomsUp } from './boom'
 import { STS_WATER_RAIL_Z, stsBoom, stsLimits } from '../state'
 
@@ -157,7 +157,7 @@ function validateBerth(ctx: EngineContext, vessel: VesselState, berthX: number):
 }
 
 /** Bays of a vessel with discharge boxes on board or export boxes to load, with their gantry X and moves. */
-function workBays(ctx: EngineContext, vessel: VesselState): { bay: number; x: number; moves: number }[] {
+function workBays(ctx: EngineContext, vessel: VesselState): WorkBay[] {
   const spec = vesselClass(vessel.sizeClass)
   const moves = new Map<number, number>()
   for (const s of Object.values(ctx.state.vesselSlots))
@@ -196,6 +196,11 @@ function unreachableBays(ctx: EngineContext, vessel: VesselState, railIndex: num
   return bays
     .filter((b) => !inRailReach(reach, slotX(spec, berthX, b.bay, 'aft')) || !inRailReach(reach, slotX(spec, berthX, b.bay, 'fore')))
     .map((b) => b.bay)
+}
+
+/** The quay hatch laydown of a vessel's crane plan request: the laydown bays and its class's stack limit (#419). */
+function planLaydown(config: ScenarioConfig, sizeClass: VesselSizeClass): CranePlanLaydown {
+  return { firstXM: laydownSites(config)[0]?.x ?? 0, pitchM: laydownPitchM(config), stackLimit: hatchSettings(config, sizeClass).laydownStackLimit }
 }
 
 /**
@@ -241,6 +246,7 @@ function trySplit(ctx: EngineContext): void {
         }
       }),
       estimator: estimatorParams(ctx, vessel.id),
+      laydown: planLaydown(ctx.config, vessel.sizeClass),
     },
     { vessels: [vessel.id] },
   )
