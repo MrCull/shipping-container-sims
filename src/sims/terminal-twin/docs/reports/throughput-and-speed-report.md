@@ -350,3 +350,44 @@ ENGINE_VERSION 0.62.0 to 0.63.0. The decision record changed (`cranePlan` reques
 | After (0.63.0) | 4 min 51 s | 155ec6e04ba50d | 476,590 | 9,163 | day 4 13:41:24.977 | 0 (394,193 checks) | identical |
 
 The two run summaries differ only in the hash and the handler line (`craneSplit strategy:balanced-moves` before, `cranePlan strategy:as-today` after). In all 34 golden fixtures every summary field (moves, sim end, events, per-STS rail wait and the other KPIs) is unchanged; only `eventLogHash` and the handler entry moved.
+
+## Step: `hatch-clear`, the first reordering `cranePlan` strategy (#419, spec #355 stage 3)
+
+Opt-in: no engine change, no golden moved, ENGINE_VERSION stays 0.63.0, the TTI default stays `as-today`. Target (owner): at least 25 % less rail wait than `as-today` on the full-size peak day to the fifth vessel, 0 violations. #417 put 63.3 % of that rail wait on cranes waiting to put hatch covers back (`hatch-replace`), 43.1 % behind a neighbour still loading on the same vessel.
+
+**Root cause found.** Removed panels go to the nearest laydown bay with room (25 m apart, one hatch each, three panels high), so a ULCV hatch of four panels takes two laydown bays, and with two or three bays per crane two neighbours' open hatches compete for the same laydown bays. The later hatch spills its panels 40 to 50 m away, in front of the neighbour (V002 H09 of STS105 at 372 m went to the laydown bay at 325 m, where STS104 then loaded bay 5 at 316 m for hours). Putting the panels back waits until the neighbour's whole hold-load package ends.
+
+**Strategy.** `hatch-clear` (`engine/decisions/hatchClearPlan.ts`) keeps the `as-today` split and each bay's internal order, and picks per crane ascending or descending bays. It scores every direction set (2^n, n up to 10) on the estimator's times with a simulated laydown (the engine's claim rule): a hatch move whose laydown bay is within `stsMinSpacingM` of a neighbour standing on that side costs the rest of that neighbour's package, plus the seconds two neighbours are planned closer than the spacing. Each set is scored under three pace cases (estimator; even cranes 1.5 times slower; odd cranes 1.5 times slower), and a set other than today's must win by at least 1,800 s and 10 %.
+
+Cycles (each one peak-day run under `scripts/bg.sh run --heavy`, seed 99, `--until vessels:5`, event file written):
+
+| Run | Wall | Event-log hash | Events | Moves | Sim end | Violations | Rail wait (`tt:sts`) | hatch-replace (all blockers) | hatch-replace / load |
+|---|---|---|---|---|---|---|---|---|---|
+| `as-today` (0.63.0, #417 classes) | 5 min 6 s (no event file) | 155ec6e04ba50d | 476,590 | 9,163 | day 4 13:41:24.977 (394,885 s) | 0 (394,193 checks) | 216,130 s | 136,751 s | 93,080 s |
+| Cycle 1: best direction set on the estimator alone | 5 min 47 s | 01899b326073df | 478,756 | 9,163 | day 4 10:36:05.363 (383,765 s) | 0 (396,041 checks) | 229,827 s (+6.3 %) | 47,127 s | 29,650 s |
+| Cycle 2 (shipped): three pace cases, clear win needed | 5 min 34 s | 0f562b3755455c | 479,533 | 9,163 | day 4 03:17:14.141 (357,434 s) | 0 (396,569 checks) | **195,007 s (-9.8 %)** | 70,313 s (-48.6 %) | 56,790 s (-39.0 %) |
+
+Cycle 1 flipped STS105 and STS106 on V002 and V003; V002 improved (rail wait 91,151 to 69,788 s, finish 48:29 to 38:40) but V003 got worse (85,355 to 119,155 s), with new `hatch-remove` and `load / hatch-remove` waits where a descending crane met its neighbour at the start. Cycle 2 keeps V003 (and V001, V004, V005) on today's order and flips only V002 (STS105 bays 9, 7; STS106 bays 12, 11).
+
+Cycle 2 against `as-today`:
+
+- `tt:sts` buckets, all cranes: cycle 40 % (36 %), rail 7 % (7 %), reposition 32 % (35 %), done 15 % (18 %); 11.6 gross moves per hour (10.5).
+- Per-STS rail wait (STS101 to STS108, s): 4,146 / 26,960 / 9,550 / 22,008 / 49,920 / 62,476 / 17,675 / 2,320 (as-today 4,122 / 27,723 / 7,827 / 338 / 33,465 / 122,672 / 17,636 / 2,395).
+- Plan accuracy, rail wait per vessel (s): V001 17,789 (16,449), V002 69,788 (91,151), V003 84,611 (85,355), V004 0 (0), V005 22,868 (23,223). Predicted conflict stays 0 s on V001 and V002, far from the measured rail wait: the estimator follow-up below.
+
+Rail-wait classes, cycle 2 (195,007 s):
+
+| Waiting | Blocker | Vessel | Seconds | Share | Count |
+|---|---|---|---|---|---|
+| hatch-replace | load | same | 56,790 | 29.1 % | 7 |
+| load | load | same | 53,420 | 27.4 % | 58 |
+| load | discharge | same | 49,161 | 25.2 % | 8 |
+| hatch-replace | discharge | same | 7,962 | 4.1 % | 3 |
+| hatch-remove | discharge | same | 7,414 | 3.8 % | 1 |
+| discharge | discharge | same | 6,563 | 3.4 % | 11 |
+| hatch-replace | hatch-replace | same | 3,073 | 1.6 % | 4 |
+| twelve smaller classes | | | 10,624 | 5.4 % | 39 |
+
+**0.5 slice** (`TTI_MOVES_SCALE` 0.5 by a local edit, reverted; `--until time:40000`): `hatch-clear` keeps today's order on V001 and V002 there, so the run equals `as-today` in every number (940 moves, 106,083 s rail wait, 90.5 % discharge / discharge, 0 violations; only the event-log hash differs, since the decision log names the strategy).
+
+**Outcome.** Target missed: -9.8 % against -25 %. Hatch-replace waits fall by almost half, but load / load and load / discharge waits (the cranes' own order, not covers) take over as the next 52.6 %. What is left of hatch-replace / load sits on boundary bays whose cranes meet at the end of their ranges (STS106 on V003 H13, STS105 on V002 H07, STS102 on V001 H06 and V005 H04). Direction alone cannot move it, and the estimator (mean start error 1.4 to 14 thousand s) cannot time it. Next levers, not built: a laydown claim that avoids a neighbour's range (engine change), a split that leaves a bay gap at each boundary, and an estimator calibrated from measured crane pace.
