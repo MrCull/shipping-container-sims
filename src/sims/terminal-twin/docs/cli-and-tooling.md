@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.62.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -48,12 +48,13 @@ Scenario source (exactly one):
 - `--preset <name>`: a key of `scenario/presets.ts#presets` (quote names with spaces: `--preset "TTI Algeciras, peak day"`).
 - `--from-snapshot <file>`: resume a snapshot written by `--snapshot` (read with `readJsonFile`, restored with
   `adopt: true`). It takes scenario, seed, decisions, end conditions, subsystems, ordering and match-line from the
-  snapshot: combining it with `--fixture/--preset/--seed/--patch/--async-mode/--strategy/--param/--latency/--end/--warm-up/--match-line/
+  snapshot: combining it with `--fixture/--preset/--seed/--moves-scale/--patch/--async-mode/--strategy/--param/--latency/--end/--warm-up/--match-line/
   --subsystem/--ordering` is a usage error. `--events` and `--log` then hold only the window's events.
 
 | Flag | Values | Effect |
 |---|---|---|
 | `--seed <n>` | integer | override the scenario seed |
+| `--moves-scale <n>` | number above 0 | with `--preset` only: rebuild the preset's vessel calls at this moves scale (TTI presets default 1, `Small automated` 0.1), e.g. `0.5` for a half-size peak day; the hash differs from a default run. Use it instead of editing `TTI_MOVES_SCALE`; not with `--from-snapshot` |
 | `--patch <json\|file>` | a JSON object inline (starts with `{`) or a JSON file | JSON Merge Patch (RFC 7396, `cli/scenarioPatch.ts#mergePatch`, the same one experiment configs use) on the loaded scenario, applied before every other flag; not with `--from-snapshot`. Example: `--patch '{"quay":{"mooringS":90}}'` |
 | `--until <cond>` | `end` (default), `time:<s>`, `moves:<n>`, `vessels:<n>`, `event:<Type>` | stop condition (`parseUntil`); `time:T` leaves `now = T` exactly |
 | `--end <cond>` | `moves:<n>`, `vessels:<n>`, `time:<s>`; repeatable | replaces `config.endConditions`; the first met ends the run |
