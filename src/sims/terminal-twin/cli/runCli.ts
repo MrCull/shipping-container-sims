@@ -254,6 +254,8 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
     lines.push(
       `  ${id.padEnd(15)} ${v.sizeClass}, berth ${v.berthX === null ? '–' : `${v.berthX} m`}, anchorage ${s3(v.anchorageWaitS)}, turnaround ${s3(v.turnaroundS)}, STS ${v.sts.join(' ') || '–'}`,
     )
+  const bt = s.kpis.quay.berthTimeS
+  lines.push(`Berth time:       ${bt.total} s over ${bt.vessels} vessel(s) (sum of berthed to departed)`)
   lines.push(
     `Quay:             ${s.kpis.quay.vesselsWaited} vessel(s) waited at anchorage, max ${s.kpis.quay.anchorageWaitS.max} s, mean ${s.kpis.quay.anchorageWaitS.mean} s`,
   )
