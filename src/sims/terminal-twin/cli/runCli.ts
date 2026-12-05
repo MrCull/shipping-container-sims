@@ -42,6 +42,7 @@ import { presets } from '../scenario/presets'
 import { formatPlanAccuracy } from './planFormat'
 import type { EndConditions, ScenarioConfig, SubsystemMode, SubsystemModes } from '../scenario/types'
 import { validateSubsystemModes } from '../scenario/validate'
+import { isLoadStowage, LOAD_STOWAGES } from '../scenario/loadBooking'
 import { t } from '../i18n/messages'
 import { handlerSets } from './handlerSets'
 
@@ -416,7 +417,7 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
     const loadStowage = values['load-stowage']
     if (loadStowage !== undefined) {
       if (start) throw new UsageError('--from-snapshot takes the load stowage from the snapshot: drop --load-stowage')
-      if (loadStowage !== 'grouped' && loadStowage !== 'round-robin') throw new UsageError(`Bad --load-stowage "${loadStowage}" (grouped | round-robin)`)
+      if (!isLoadStowage(loadStowage)) throw new UsageError(`Bad --load-stowage "${loadStowage}" (${LOAD_STOWAGES.join(' | ')})`)
       config = { ...config, vesselPlanning: { ...config.vesselPlanning, loadStowage } }
     }
     const seed = values.seed === undefined ? undefined : Number(values.seed)

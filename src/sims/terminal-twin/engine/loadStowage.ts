@@ -3,7 +3,7 @@
  * (`createVesselPackages`, before any crane works it, so the discharge boxes are all still on board). Counted into
  * `state.kpis.loadStowage`; `kpiReport` turns the counters into the `loadStowage` block. Reads only, never changes the run.
  */
-import { profileKey } from '../scenario/loadProfile'
+import { profileOfContainer } from '../scenario/loadProfile'
 import { cellCapacity, vesselClass } from '../scenario/vesselClasses'
 import type { LoadStowageKpiCounters, SimState, VesselSlotState, WorkPackage } from './state'
 
@@ -18,7 +18,7 @@ export function packageProfiles(state: SimState, pkg: WorkPackage): number {
   const keys = new Set<string>()
   for (const id of pkg.containerIds) {
     const c = state.containers[id]
-    if (c) keys.add(profileKey({ pod: c.props.pod, laden: c.full, size: c.size }))
+    if (c) keys.add(profileOfContainer(c))
   }
   return keys.size
 }

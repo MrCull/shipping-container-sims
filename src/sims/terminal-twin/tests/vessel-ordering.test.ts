@@ -8,6 +8,7 @@ import { runCli } from '../cli/runCli'
 import { ScenarioBuilder } from '../scenario/builder'
 import type { ContainerProps } from '../scenario/containerProps'
 import { fixtures } from '../scenario/fixtures'
+import { profileOfContainer } from '../scenario/loadProfile'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
 import { validateScenario } from '../scenario/validate'
 import type { ScenarioConfig, VesselOrdering } from '../scenario/types'
@@ -123,14 +124,20 @@ describe('vessel-ordering-pod-weight fixture', () => {
   })
 
   it('keeps one discharge package per bay section, the load bay sections and the hatch steps of as-today', () => {
-    // grouped load stowage (#431) cuts a load package per profile band, and the order within a tier decides how many
-    // runs a band makes: compare the load side by bay section, the rest package by package
+    // grouped load stowage (#431) makes one load package per profile band of a bay section, whatever the order within
+    // a tier: compare the load side by bay section and band count, the rest package by package
     const shape = (s: Simulation) =>
       s.query.workPackages().filter((p) => p.kind !== 'load').map((p) => [p.kind, p.section, p.bay, p.kind.startsWith('hatch') ? p.hatchPanelId : null])
     const loadSections = (s: Simulation) => [...new Set(s.query.workPackages().filter((p) => p.kind === 'load').map((p) => `${p.bay}:${p.section}`))].sort()
+    const bands = (s: Simulation) => {
+      const laden = s.query.workPackages().filter((p) => p.kind === 'load' && !p.emptyReq)
+      const keys = laden.flatMap((p) => p.containerIds.map((id) => `${p.bay}:${p.section}:${profileOfContainer(s.query.container(id))}`))
+      return { packages: laden.length, bands: new Set(keys).size }
+    }
     expect(shape(sim).length).toBeGreaterThan(0)
     expect(shape(sim)).toEqual(shape(asToday))
     expect(loadSections(sim)).toEqual(loadSections(asToday))
+    for (const s of [sim, asToday]) expect(bands(s).packages).toBe(bands(s).bands)
     // one discharge package per bay section
     const sections = sim.query.workPackages().filter((p) => p.kind === 'discharge').map((p) => `${p.bay}:${p.section}`)
     expect(new Set(sections).size).toBe(sections.length)

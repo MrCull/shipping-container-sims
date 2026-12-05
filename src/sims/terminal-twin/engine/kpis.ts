@@ -5,7 +5,7 @@
 import type { TransitDirection } from '../scenario/types'
 import { zeroStateS, type ShcOperationalState } from './shcStates'
 import { dwellS, isTerminalCustody } from './transit'
-import type { AppointmentBook, LandsideKpiCounters, LandsideState, SimState } from './state'
+import type { AppointmentBook, LandsideKpiCounters, LandsideState, SimState, VesselLoadStowage } from './state'
 
 /** Per-decision-point (TOS handler) KPIs. Latencies are per resolved decision. */
 export interface HandlerKpiReport {
@@ -197,7 +197,7 @@ export interface LoadStowageKpiReport {
   freedCellBoxes: number
   freedCellPct: number
   /** Per vessel: arrival fill, cells holding a ROB or discharge box as a share of the class's cells (%). */
-  vessels: Record<string, { arrivalFillPct: number; filledCells: number; cells: number; loadBoxes: number; freedCellBoxes: number }>
+  vessels: Record<string, VesselLoadStowage & { arrivalFillPct: number }>
 }
 
 export interface WorkPackageKpiReport {

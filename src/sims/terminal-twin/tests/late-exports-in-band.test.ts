@@ -121,15 +121,15 @@ describe('late exports in band: booking seam', () => {
   }
 
   it('takes the top of its band when the band has room', () => {
-    const cell = extraLoadCell('feeder', slots(2), '40', [], props, { rule: 'grouped', profile: band })!
+    const cell = extraLoadCell('feeder', slots(2), '40', [], { props, rule: 'grouped', profile: band })!
     expect(cell).toMatchObject({ bay: 0, row: 3, deck: false, tier: stackBaseTier(spec, 3, false) + 2 })
   })
 
   it('with its band full to the top, falls back to the bottom-up cell', () => {
     const full = spec.holdTiers - stackBaseTier(spec, 3, false)
     const s = slots(full)
-    const fallback = extraLoadCell('feeder', s, '40', [], props, { rule: 'round-robin' })
-    const cell = extraLoadCell('feeder', s, '40', [], props, { rule: 'grouped', profile: band })
+    const fallback = extraLoadCell('feeder', s, '40', [], { props, rule: 'round-robin' })
+    const cell = extraLoadCell('feeder', s, '40', [], { props, rule: 'grouped', profile: band })
     expect(cell).not.toBeNull()
     expect(cell).toEqual(fallback)
   })

@@ -25,7 +25,7 @@ import { cranePackageIds, maybeReplan } from '../cranePlan/plan'
 import { pumpLoadPrep } from './loadPrep'
 import { recordLoadStowage } from '../loadStowage'
 import { loadStowageOf } from '../../scenario/loadBooking'
-import { profileKey } from '../../scenario/loadProfile'
+import { profileOfContainer } from '../../scenario/loadProfile'
 import { raiseEmptiesRequired } from './empties'
 import { hatchActive, hatchBlocker, hatchOpenPanel, openingPanels, prepareHatches, startHatchJob, waitForHatch } from './hatch'
 
@@ -55,6 +55,50 @@ export const cellIsEmpty = (state: SimState, slotId: string): boolean => {
 export const packageMoves = (p: WorkPackage): number => (p.emptyReq ? p.emptyReq.count : p.containerIds.length) // 0 for a hatch package
 
 const section = (deck: boolean): 'deck' | 'hold' => (deck ? 'deck' : 'hold')
+
+/**
+ * Grouped load stowage (#431, 0.69.0): reorder a load sequence so each band (the slots of one bay section with one
+ * `bandOf` key: an empties requirement or a profile) is one contiguous run, and so becomes one package. Sections keep
+ * their order; in a section the bands go lowest first: the next band is the earliest (in the given sequence) whose
+ * every slot sits on a slot already loaded, on one of its own band, or on no load slot. Should no band be ready (two
+ * bands each under the other), the band of the lowest slot left goes in part, its slots that are ready, and the rest
+ * of it later. Inside a band the given order stays (tier first), so no box is ever loaded onto an empty cell.
+ */
+export function bandSequence(load: VesselSlotState[], bandOf: (s: VesselSlotState) => string): VesselSlotState[] {
+  const out: VesselSlotState[] = []
+  const sections = new Map<string, VesselSlotState[]>()
+  for (const s of load) {
+    const k = `${s.bay}:${s.deck}`
+    sections.set(k, [...(sections.get(k) ?? []), s])
+  }
+  for (const slots of sections.values()) {
+    const at = new Map<string, VesselSlotState[]>()
+    for (const s of slots) {
+      const k = `${s.row}:${s.tier}`
+      at.set(k, [...(at.get(k) ?? []), s])
+    }
+    const below = (s: VesselSlotState) => at.get(`${s.row}:${s.tier - 1}`) ?? []
+    const bands = new Map<string, VesselSlotState[]>()
+    for (const s of slots) bands.set(bandOf(s), [...(bands.get(bandOf(s)) ?? []), s])
+    const done = new Set<string>()
+    const ready = (s: VesselSlotState, band: string) => below(s).every((b) => done.has(b.id) || bandOf(b) === band)
+    while (bands.size > 0) {
+      let next = [...bands].find(([band, list]) => list.every((s) => ready(s, band)))
+      if (!next) {
+        const low = [...bands.values()].flat().reduce((a, b) => (b.tier < a.tier ? b : a))
+        const band = bandOf(low)
+        next = [band, (bands.get(band) as VesselSlotState[]).filter((s) => below(s).every((b) => done.has(b.id)))]
+      }
+      const [band, list] = next
+      for (const s of list) done.add(s.id)
+      out.push(...list)
+      const left = (bands.get(band) as VesselSlotState[]).filter((s) => !done.has(s.id))
+      if (left.length > 0) bands.set(band, left)
+      else bands.delete(band)
+    }
+  }
+  return out
+}
 
 /** The crane's packages in work order. */
 export const packagesOf = (state: SimState, sts: StsState): WorkPackage[] => cranePackageIds(state, sts).map((id) => state.workPackages[id])
@@ -124,12 +168,14 @@ export function createVesselPackages(ctx: EngineContext, vesselId: string, bays:
     state.workPackages[pkg.id] = pkg
     return pkg
   }
-  // grouped load stowage (#431): a load package is one profile band, so the profile is a cut too
+  // grouped load stowage (#431): a load package is one profile band, so the profile is a cut too, and each band's
+  // slots are made contiguous in the load sequence (lower band first, 0.69.0)
   const byProfile = loadStowageOf(ctx.config) === 'grouped'
   const profileOf = (s: VesselSlotState): string | null => {
     const c = byProfile && !s.emptyReq && s.plannedContainerId ? state.containers[s.plannedContainerId] : undefined
-    return c ? profileKey({ pod: c.props.pod, laden: c.full, size: c.size }) : null
+    return c ? profileOfContainer(c) : null
   }
+  if (byProfile) load = bandSequence(load, (s) => (s.emptyReq ? `E${s.emptyReq.index}` : (profileOf(s) ?? '')))
   /** Group consecutive slots of the same bay section (and empties requirement; for grouped loads, profile) into packages. */
   const add = (kind: 'discharge' | 'load', group: typeof slots): WorkPackage[] => {
     const made: WorkPackage[] = []

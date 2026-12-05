@@ -581,7 +581,7 @@ export function buildBayView(raw: BayViewData, bay: number, opts: BayViewOptions
       )
       const hatch = p.kind === 'hatch-remove' || p.kind === 'hatch-replace'
       const planned = mine.filter((c) => c.cell.status !== 'empty')
-      const numbers = planned.map((c) => tierNumberOf.get(c.cell.slotId) as number)
+      const numbers = planned.flatMap((c) => tierNumberOf.get(c.cell.slotId) ?? [])
       return {
         id: p.id,
         kind: p.kind,

@@ -33,6 +33,7 @@ export const CHECK_KEY_TABS: Record<string, SetupTab> = {
   'setup.check.yardReserve': 'yard',
   'setup.check.loadReleaseAhead': 'yard',
   'setup.check.containerProps': 'yard',
+  'setup.check.loadStowage': 'yard',
   'setup.check.reeferNoPower': 'yard',
   'setup.check.blockOffQuay': 'yard',
   'setup.check.shcCount': 'yard',

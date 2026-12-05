@@ -888,6 +888,17 @@ export interface OrderingKpiCounters {
   load: { boxes: number; podOnEarlier: number; heavyOnLight: number }
 }
 
+/** One vessel's load stowage figures, read once when its work packages are made. */
+export interface VesselLoadStowage {
+  /** Cells of the vessel's class. */
+  cells: number
+  /** Cells holding a ROB or discharge box at arrival. */
+  filledCells: number
+  /** Load bookings (booked boxes and empties requirements), and those in a cell a discharge box leaves. */
+  loadBoxes: number
+  freedCellBoxes: number
+}
+
 export interface LoadStowageKpiCounters {
   /** Load packages made, and the sum over them of their distinct profiles (`scenario/loadProfile.ts`). */
   loadPackages: number
@@ -896,7 +907,7 @@ export interface LoadStowageKpiCounters {
   loadBoxes: number
   freedCellBoxes: number
   /** Per vessel, read once when its packages are made: class cells, cells holding a ROB or discharge box, its bookings. */
-  vessels: Record<string, { cells: number; filledCells: number; loadBoxes: number; freedCellBoxes: number }>
+  vessels: Record<string, VesselLoadStowage>
 }
 
 export interface WorkPackageKpiCounters {

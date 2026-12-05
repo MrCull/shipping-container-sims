@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.68.0.
+Checked against ENGINE_VERSION 0.69.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -172,8 +172,12 @@ returns the cell and each box's half and records the booking. The rule is `free.
 - `round-robin` (the rollback, the 0.64.0 bookings): bays in turn from a cursor, lowest legal cell, a lone 20
   completes a lone aft half of the same booking class, no non-empty box on an empties stack.
 - `grouped` (#430, default since 0.65.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
-  ports)`. Laden 20s of one kind first pair up by POD and weight (`pairTwentiesByPod`, so a twin cell holds one POD).
-  The laden units are sorted twin 20s, lone 20s, then 40s, each later POD first and heavy first, and laid along the
+  ports)`. Laden 20s of one kind first pair up by POD and weight (`pairTwentiesByPod`); only two boxes of one POD
+  (and laden or empty) make a pair, the odd box of a POD stays a lone 20 (0.69.0). A lone 20 completes a lone aft half
+  of its own POD in a bay under its share; another POD's half only as a last resort, when no stack takes a new lone 20
+  (so a twin cell holds one POD except then; before 0.69.0 a lone 20 completed any POD's half).
+  The laden units are sorted 20s then 40s, each later POD first, twin pairs before lone 20s, heavy first (one run per
+  profile), and laid along the
   bay sections (bay order, hold before deck), each bay taking an even share of the laden boxes, counted as moves the
   way the crane plan counts them (a twin pair is two; hold first; #433, 0.68.0): a section takes
   a run of the sorted list from its lowest stack up, a band too large spills into the next section. So a section
@@ -321,9 +325,13 @@ A package = one crane's moves for one bay section (deck or hold) of one vessel, 
    empties after boxes, tier asc, row, aft first).
 2. With `pod-weight` (default) both lists are re-sorted by `orderDischarge` / `orderLoad` and `kpis.ordering` counted.
 3. Consecutive slots of one bay section (and one empties requirement) form a package (`emptyReq` for empties).
-   Under load stowage `grouped` (#431, 0.66.0) a load package is also cut where the profile (`profileKey`) changes, so
-   each band is one package and a bay section can hold several, worked lower band first (the load order is bottom
-   tier first). `round-robin` cuts as before.
+   Under load stowage `grouped` (#431, 0.67.0) a load package is also cut where the profile (`profileKey`) changes,
+   and first `bandSequence` (0.69.0) makes each band (one bay section, one profile or empties requirement) one run of
+   the load sequence: in a section the next band is the earliest whose every slot sits on a loaded slot, a slot of its
+   own band or no load slot, so each band is exactly one package and a bay section can hold several, worked lowest
+   band first. (Before 0.69.0 a band that shared a tier with another, say 40s beside the last 20s, was cut into
+   several packages: 39 load packages for 33 bands on the Small preset.) Should two bands each lie under the other, the
+   band of the lowest slot left goes in part. `round-robin` cuts as before.
 4. Hatch off: all discharge packages, then all load packages. Hatch on, per bay ascending: deck discharge,
    `hatch-remove` per opening panel (index ascending), hold discharge, hold load, `hatch-replace` (reverse index, so the
    top of the laydown stack goes back first), deck load. A bay without hold work gets no hatch packages.

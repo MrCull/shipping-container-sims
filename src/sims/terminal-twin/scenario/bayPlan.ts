@@ -25,12 +25,12 @@ import { makeIso6346Id } from './iso6346'
 import { LINE_OWNER_PREFIX } from './lines'
 import { isReefer } from './reefer'
 import { sampleDwell, transshipmentConfig } from './dwell'
-import type { ContainerSize, ScenarioConfig, VesselConfig, Weights } from './types'
+import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig, Weights } from './types'
 import { cellsPerBay, holdCellsPerBay, isCellUsable, rowRange, stackBaseTier, vesselClass, vesselSlotId, type CellHalf } from './vesselClasses'
 import { makePlannedContainer } from './containerFactory'
 import { drawContainerProps, grossKgOf, isoTypeOf, resolveContainerProps, type ContainerProps } from './containerProps'
 import { arrivalRobBayCount, fillRobBays, pickRobBays, robBayFractionOf, workableCells, type RobBox } from './robBays'
-import { stowByPodWeight, vesselOrderingOf, type StowItem } from '../engine/vesselOrdering'
+import { podRank, stowByPodWeight, vesselOrderingOf, type StowItem } from '../engine/vesselOrdering'
 import {
   bookLoadCell,
   bookLoadCells,
@@ -41,9 +41,7 @@ import {
   type BookedSlotView,
   type CellKind,
   type LoadBookingBox,
-  type LoadBookingRule,
 } from './loadBooking'
-import { podRank } from '../engine/vesselOrdering'
 
 export type SlotPurpose = 'discharge' | 'load' | 'transshipment'
 
@@ -551,11 +549,13 @@ function planVessel(
 
 /**
  * Grouped load stowage (#430): the laden 20 ft boxes of each kind (export, transshipment) pair up again in POD order
- * (later ports first), heavy first, so a twin-20 cell holds one POD. Ids and stored properties travel with their box;
- * nothing is drawn. Empties and 40s stay as they are.
+ * (later ports first), laden before empty, heavy first. Only two boxes of one POD (and laden or empty) make a pair, so
+ * a twin-20 cell holds one profile; the odd box of a POD stays a lone 20 (the booking pairs it with another POD's lone
+ * 20 only as a last resort, 0.69.0). Ids and stored properties travel with their box; nothing is drawn. Empties and
+ * 40s stay as they are.
  */
 function pairTwentiesByPod<
-  T extends { unit: { boxes: { size: ContainerSize; kind: string }[] }; ids: string[]; booking: { boxes: LoadBookingBox[] } },
+  T extends { unit: { boxes: { size: ContainerSize; kind: string; full: boolean }[] }; ids: string[]; booking: { boxes: LoadBookingBox[] } },
 >(toBook: T[], ports: readonly string[]): T[] {
   const out: T[] = []
   const byKind = new Map<string, { box: T['unit']['boxes'][number]; id: string; booking: LoadBookingBox }[]>()
@@ -572,9 +572,18 @@ function pairTwentiesByPod<
   }
   const kg = (b: LoadBookingBox) => (b.props ? grossKgOf(b.props) : 0)
   for (const list of byKind.values()) {
-    list.sort((a, b) => podRank(ports, b.booking.props?.pod) - podRank(ports, a.booking.props?.pod) || kg(b.booking) - kg(a.booking) || (a.id < b.id ? -1 : 1))
-    for (let i = 0; i < list.length; i += 2) {
-      const pair = list.slice(i, i + 2)
+    list.sort(
+      (a, b) =>
+        podRank(ports, b.booking.props?.pod) - podRank(ports, a.booking.props?.pod) ||
+        Number(b.box.full) - Number(a.box.full) ||
+        kg(b.booking) - kg(a.booking) ||
+        (a.id < b.id ? -1 : 1),
+    )
+    const sameProfile = (a: (typeof list)[number], b: (typeof list)[number] | undefined) =>
+      b !== undefined && a.booking.props?.pod === b.booking.props?.pod && a.box.full === b.box.full
+    for (let i = 0; i < list.length; ) {
+      const pair = list.slice(i, sameProfile(list[i], list[i + 1]) ? i + 2 : i + 1)
+      i += pair.length
       out.push({ unit: { boxes: pair.map((p) => p.box) }, ids: pair.map((p) => p.id), booking: { boxes: pair.map((p) => p.booking) } } as T)
     }
   }
@@ -596,18 +605,18 @@ export interface ExtraLoadCell {
  * ({@link loadFreeCellsOf}: every non-ROB cell above the stack's load bookings, whether or not the cell holds a
  * discharge box at arrival, #203). Null when the vessel has no such cell left. The caller reuses the cell's discharge
  * slot when one of the same shape stands there. Under `grouped` (`booking.rule`, #432) the box goes into a band of its
- * `booking.profile` when one has room (the slots carry their `profile`), else bottom-up.
+ * `booking.profile` when one has room (the slots carry their `profile`), else bottom-up; a lone 20 there completes a
+ * lone aft half of its own POD (`booking.props.pod`) before another POD's.
  */
 export function extraLoadCell(
   sizeClass: VesselConfig['sizeClass'],
   allSlots: readonly BookedSlotView[],
   size: ContainerSize,
   robBays: readonly number[] = [],
-  props?: ContainerProps,
-  booking: { rule?: LoadBookingRule; profile?: string } = {},
+  booking: { rule?: LoadStowage; profile?: string; props?: ContainerProps } = {},
 ): ExtraLoadCell | null {
   const cell = bookLoadCell(loadFreeCellsOf(sizeClass, allSlots, robBays, booking.rule), {
-    boxes: [{ size, purpose: 'load', props }],
+    boxes: [{ size, purpose: 'load', props: booking.props }],
     profile: booking.profile,
   })
   return cell && { bay: cell.bay, row: cell.row, tier: cell.tier, deck: cell.deck, half: cell.halves[0] }

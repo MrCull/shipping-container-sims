@@ -48,7 +48,12 @@ import { assertValidScenario } from '../scenario/validate'
 // counts them), not booking units, so twin pairs no longer pile extra load moves into the first bays and their crane.
 // Bookings, event-log hashes and goldens change; `round-robin` is unchanged.
 /** Bump when engine behaviour changes in a way that invalidates snapshots. */
-export const ENGINE_VERSION = '0.68.0'
+// 0.69.0 (#425 review): under `grouped` a band of one profile is one load package: each band's slots are one run of
+// the load sequence, lower band first (packages were cut on every profile change, so a band interleaved with another
+// in a tier made several). Twin 20s pair only within one POD and a lone 20 completes a half of its own POD first
+// (another POD's only as a last resort); a lone 20 completing a half now counts in its bay's share. Bookings, package
+// ids, event-log hashes and goldens change; `round-robin` is unchanged.
+export const ENGINE_VERSION = '0.69.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */

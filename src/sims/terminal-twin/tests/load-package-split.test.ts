@@ -49,6 +49,10 @@ const profilesOf = (sim: Simulation, containerIds: readonly string[]) =>
     }),
   )
 
+/** Bands of a run's laden load packages: vessel, bay, section, profile. */
+const bandsOf = (sim: Simulation) =>
+  new Set(loadPackages(sim).flatMap((p) => [...profilesOf(sim, p.containerIds)].map((k) => `${p.vesselId}:${p.bay}:${p.section}:${k}`)))
+
 describe('load package split by profile', () => {
   let grouped: Run
   let roundRobin: Run
@@ -71,6 +75,19 @@ describe('load package split by profile', () => {
     expect(Math.max(...perSection.values())).toBeGreaterThan(1)
     expect(grouped.summary.kpis.loadStowage!.meanProfilesPerPackage).toBe(1)
   })
+
+  it('grouped: a band (one bay section, one profile) is exactly one load package', () => {
+    const pkgs = loadPackages(grouped.sim)
+    expect(pkgs.length).toBe(bandsOf(grouped.sim).size)
+  })
+
+  it('grouped: on the Small preset every band is exactly one load package', () => {
+    const sim = createSimulation(presets[SMALL_PRESET_NAME]())
+    sim.runUntil()
+    const pkgs = loadPackages(sim)
+    expect(pkgs.length).toBeGreaterThan(0)
+    expect(pkgs.length).toBe(bandsOf(sim).size)
+  }, 60_000)
 
   it('grouped: in every stack the lower box is in the same or an earlier package of the crane', () => {
     const pkgs = loadPackages(grouped.sim)

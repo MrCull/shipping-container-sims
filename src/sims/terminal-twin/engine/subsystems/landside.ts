@@ -62,7 +62,7 @@ import { LINE_OWNER_PREFIX } from '../../scenario/lines'
 import { isReefer } from '../../scenario/reefer'
 import { extraLoadCell, pickWeighted, POOL_VESSEL_ID } from '../../scenario/bayPlan'
 import { loadStowageOf } from '../../scenario/loadBooking'
-import { profileKey } from '../../scenario/loadProfile'
+import { profileKey, profileOfContainer } from '../../scenario/loadProfile'
 import { makeContainerState } from '../../scenario/containerFactory'
 import { drawContainerProps } from '../../scenario/containerProps'
 import { sampleDwell } from '../../scenario/dwell'
@@ -240,13 +240,13 @@ function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSi
   const rule = loadStowageOf(ctx.config)
   const profileOf = (id: string | null | undefined) => {
     const c = id ? state.containers[id] : undefined
-    return c ? profileKey({ pod: c.props.pod, laden: c.full, size: c.size }) : undefined
+    return c ? profileOfContainer(c) : undefined
   }
   const slots = Object.values(state.vesselSlots)
     .filter((s) => s.vesselId === vesselId)
     .map((s) => (rule === 'grouped' && (s.loadPurpose || s.purpose !== 'discharge') ? { ...s, profile: profileOf(s.plannedContainerId ?? s.containerId) } : s))
   const profile = rule === 'grouped' && props ? profileKey({ pod: props.pod, laden: full, size }) : undefined
-  return extraLoadCell(state.vessels[vesselId].sizeClass, slots, size, state.vessels[vesselId].robBays, props, { rule, profile })
+  return extraLoadCell(state.vessels[vesselId].sizeClass, slots, size, state.vessels[vesselId].robBays, { rule, profile, props })
 }
 
 /**
