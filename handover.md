@@ -6,7 +6,7 @@ Integration branch: `claude/sharp-gates-qqvnb5`. Spec and ticket bodies: scratch
 |---|---|---|---|---|
 | #428 | loadStowage KPIs, profile key, baseline | none | merged in branch (e7167ef) | |
 | #429 | Prefactor: one booking function, draw order | none | merged in branch (f772147) | |
-| #430 | Grouped booking and `grouped`/`round-robin` setting | #428, #429 | in progress | implementer |
+| #430 | Grouped booking and `grouped`/`round-robin` setting | #428, #429 | in progress | merging |
 | #431 | Package split on profile change, Bay Viewer | #430 | open | |
 | #432 | Late exports book into their band | #430 | open | |
 | #433 | Peak-day measurement and crane check | #431, #432 | open | |
