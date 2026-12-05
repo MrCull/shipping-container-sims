@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.63.0.
+Checked against ENGINE_VERSION 0.69.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -47,9 +47,9 @@ Scenario source (exactly one):
 - `--fixture <id>`: a key of `scenario/fixtures/index.ts#fixtures`, or a path ending in `.json` (a `ScenarioConfig`).
 - `--preset <name>`: a key of `scenario/presets.ts#presets` (quote names with spaces: `--preset "TTI Algeciras, peak day"`).
 - `--from-snapshot <file>`: resume a snapshot written by `--snapshot` (read with `readJsonFile`, restored with
-  `adopt: true`). It takes scenario, seed, decisions, end conditions, subsystems, ordering and match-line from the
+  `adopt: true`). It takes scenario, seed, decisions, end conditions, subsystems, ordering, load stowage and match-line from the
   snapshot: combining it with `--fixture/--preset/--seed/--moves-scale/--patch/--async-mode/--strategy/--param/--latency/--end/--warm-up/--match-line/
-  --subsystem/--ordering` is a usage error. `--events` and `--log` then hold only the window's events.
+  --subsystem/--ordering/--load-stowage` is a usage error. `--events` and `--log` then hold only the window's events.
 
 | Flag | Values | Effect |
 |---|---|---|
@@ -67,6 +67,7 @@ Scenario source (exactly one):
 | `--match-line` | flag | `emptyAllocation.matchLine = true` |
 | `--subsystem <name>=<mode>` | repeatable; quay, berth, yard, shc, asc, landside = real, instant, off | merged over `config.subsystems`; impossible combinations exit 2 |
 | `--ordering <name>` | `pod-weight` (engine default), `as-today` | `vesselPlanning.ordering` |
+| `--load-stowage <name>` | `grouped` (engine default), `round-robin` | `vesselPlanning.loadStowage` (#430) |
 | `--no-fail-fast` | flag | keep running after an invariant violation |
 | `--out <file>` | path | `RunSummary` JSON (the golden format) |
 | `--events <file>` | path | event log as JSON lines (only events of this run when resuming) |
@@ -85,7 +86,7 @@ proves the invariant checker and the failure exit code).
 Output (stdout): `Terminal Twin, <name> (seed N)`, `Started`, `Stopped: <reason> (<endReason>)`, `Async mode`,
 `Sim time` (`hh:mm:ss.sss`, `day N` prefix past 24 h) with events, `Event-log hash`, `Moves completed`,
 `Vessels done`, one line per STS (moves, cycles, twin-20, gross moves/h, rail wait) and per vessel, `Quay:`, then
-when present `Hatch covers:`, `Horizontal:` (per-SHC jobs, distances, reservation wait, handovers, parking returns,
+when present `Hatch covers:`, `Load stowage:` (load packages, mean profiles per package, share of load boxes in freed cells; per vessel arrival fill), `Horizontal:` (per-SHC jobs, distances, reservation wait, handovers, parking returns,
 queue arrivals, state time; ground-position waits per STS), `Headline KPIs:`, `Landside:` (holding, appointments),
 `TOS handlers:` (per decision point: strategy, calls, ok, fallbacks, timeouts, errors, late, sim and wall latency,
 backlog, idle caused), `Invariants: N checks, M violations` and `First error:`. Tracer reference: 10 moves, 104

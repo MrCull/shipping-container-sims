@@ -42,6 +42,7 @@ import { presets } from '../scenario/presets'
 import { formatPlanAccuracy } from './planFormat'
 import type { EndConditions, ScenarioConfig, SubsystemMode, SubsystemModes } from '../scenario/types'
 import { validateSubsystemModes } from '../scenario/validate'
+import { isLoadStowage, LOAD_STOWAGES } from '../scenario/loadBooking'
 import { t } from '../i18n/messages'
 import { handlerSets } from './handlerSets'
 
@@ -70,6 +71,7 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
                          instant keeps the events with zero durations; off removes the subsystem. Impossible
                          combinations (e.g. yard=off with asc=real) exit with code 2
   --ordering <name>      Vessel Planning work order inside a package: pod-weight (default) | as-today
+  --load-stowage <name>  Load booking: grouped (default; by profile) | round-robin (the 0.64.0 bookings)
   --no-fail-fast         Keep running after an invariant violation
   --end <cond>           End condition (repeatable; the first one met ends the run): moves:<n> | vessels:<n> | time:<s>
   --warm-up <s>          Measurement warm-up: KPIs and end conditions count only after it (any yard start;
@@ -262,6 +264,14 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
     )
     for (const [id, k] of Object.entries(hatch.sts)) lines.push(`  ${id.padEnd(15)} ${k.moves} hatch moves, ${k.timeS} s, waited ${k.waitS} s`)
   }
+  const st = s.kpis.loadStowage
+  if (st) {
+    lines.push(
+      `Load stowage:     ${st.loadPackages} load packages, ${st.meanProfilesPerPackage} profiles per package (mean), ${st.freedCellPct} % of ${st.loadBoxes} load boxes in freed cells`,
+    )
+    for (const [id, v] of Object.entries(st.vessels))
+      lines.push(`  ${id.padEnd(15)} arrival fill ${v.arrivalFillPct} % (${v.filledCells} of ${v.cells} cells), ${v.freedCellBoxes} of ${v.loadBoxes} load boxes in freed cells`)
+  }
   const hz = s.kpis.horizontal
   if (hz) {
     lines.push(`Horizontal:       ${hz.boxesToWtp} boxes to WTP pads, ${Object.values(hz.shcs).reduce((a, k) => a + k.parkingReturns, 0)} parking returns`)
@@ -333,6 +343,7 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         'no-fail-fast': { type: 'boolean', default: false },
         subsystem: { type: 'string', multiple: true, default: [] },
         ordering: { type: 'string' },
+        'load-stowage': { type: 'string' },
         out: { type: 'string' },
         events: { type: 'string' },
         'async-mode': { type: 'string' },
@@ -402,6 +413,12 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
       if (values.ordering !== 'as-today' && values.ordering !== 'pod-weight')
         throw new UsageError(`Bad --ordering "${values.ordering}" (as-today | pod-weight)`)
       config = { ...config, vesselPlanning: { ...config.vesselPlanning, ordering: values.ordering } }
+    }
+    const loadStowage = values['load-stowage']
+    if (loadStowage !== undefined) {
+      if (start) throw new UsageError('--from-snapshot takes the load stowage from the snapshot: drop --load-stowage')
+      if (!isLoadStowage(loadStowage)) throw new UsageError(`Bad --load-stowage "${loadStowage}" (${LOAD_STOWAGES.join(' | ')})`)
+      config = { ...config, vesselPlanning: { ...config.vesselPlanning, loadStowage } }
     }
     const seed = values.seed === undefined ? undefined : Number(values.seed)
     if (seed !== undefined && !Number.isInteger(seed)) throw new UsageError(`Bad --seed "${values.seed}"`)

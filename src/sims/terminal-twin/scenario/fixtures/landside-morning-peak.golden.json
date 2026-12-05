@@ -3,7 +3,7 @@
   "seed": 21,
   "status": "ended",
   "endReason": "simDurationS >= 5400",
-  "eventLogHash": "1ed99d5a8ab1dd",
+  "eventLogHash": "0b1c3659c95b24",
   "kpis": {
     "simTimeS": 5400,
     "eventsProcessed": 2719,
@@ -511,6 +511,22 @@
         "boxes": 0,
         "podOnEarlier": 0,
         "heavyOnLight": 0
+      }
+    },
+    "loadStowage": {
+      "loadPackages": 0,
+      "meanProfilesPerPackage": 0,
+      "loadBoxes": 0,
+      "freedCellBoxes": 0,
+      "freedCellPct": 0,
+      "vessels": {
+        "V001": {
+          "arrivalFillPct": 5.357,
+          "filledCells": 18,
+          "cells": 336,
+          "loadBoxes": 0,
+          "freedCellBoxes": 0
+        }
       }
     }
   },

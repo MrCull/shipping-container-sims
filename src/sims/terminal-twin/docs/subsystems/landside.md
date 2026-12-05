@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.53.0.
+Checked against ENGINE_VERSION 0.69.0.
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -93,7 +93,7 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
 - **Legs** (`makeLegs`): a pick claims a random eligible box (`truckClaim`). A drop export picks a vessel weighted by
   its remaining exports, then either takes a booked undelivered box (empty or warm-up start, last in load sequence
   first) or creates a new box (ISO id from serial 500000, custody `truck`, props drawn) and books it to a new `load`
-  slot of the vessel (`bookExtraExport`, cell from `scenario/bayPlan.ts#extraLoadCell`; leg `slotId`; the vessel must
+  slot of the vessel (`bookExtraExport`, cell from `scenario/bayPlan.ts#extraLoadCell`, the one load-booking function `bookLoadCell`, #429: under `grouped` on top of a band of the box's own profile, else its bottom-up cell, #432; leg `slotId`; the vessel must
   be `scheduled` with room). A drop empty creates a box with `vesselId 'POOL'`. Reefers are drawn by id hash.
 - **Export windows:** legacy and pre-filled starts accept vessels `scheduled` inside `[minBeforeEtaS, maxBeforeEtaS]`
   before ETA with `load > 0` and a free cell. Empty and warm-up starts accept any not-departed vessel with undelivered

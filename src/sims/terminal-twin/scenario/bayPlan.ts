@@ -17,19 +17,31 @@
  *   20 ft halves. A stack (one bay x row x hold/deck section) therefore reads, bottom up, twin-20 cells, then either
  *   40 ft cells or lone 20 ft halves ({@link stackAccepts}).
  * - Load and transshipment slots are reserved (empty, purpose set) in free
- *   cells, spread round-robin over the bays, hold first.
+ *   cells, spread round-robin over the bays, hold first. With load flow, the load boxes are booked by the one
+ *   load-booking function (`loadBooking.ts`): by profile under `grouped` (#430, default), round-robin otherwise.
  */
 import { nextRandom } from '../engine/rng'
 import { makeIso6346Id } from './iso6346'
 import { LINE_OWNER_PREFIX } from './lines'
 import { isReefer } from './reefer'
 import { sampleDwell, transshipmentConfig } from './dwell'
-import type { ContainerSize, ScenarioConfig, VesselConfig, Weights } from './types'
+import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig, Weights } from './types'
 import { cellsPerBay, holdCellsPerBay, isCellUsable, rowRange, stackBaseTier, vesselClass, vesselSlotId, type CellHalf } from './vesselClasses'
 import { makePlannedContainer } from './containerFactory'
 import { drawContainerProps, grossKgOf, isoTypeOf, resolveContainerProps, type ContainerProps } from './containerProps'
 import { arrivalRobBayCount, fillRobBays, pickRobBays, robBayFractionOf, workableCells, type RobBox } from './robBays'
-import { stowByPodWeight, vesselOrderingOf, type StowItem } from '../engine/vesselOrdering'
+import { podRank, stowByPodWeight, vesselOrderingOf, type StowItem } from '../engine/vesselOrdering'
+import {
+  bookLoadCell,
+  bookLoadCells,
+  cellKindOf,
+  loadFreeCellsOf,
+  loadStowageOf,
+  planningFreeCells,
+  type BookedSlotView,
+  type CellKind,
+  type LoadBookingBox,
+} from './loadBooking'
 
 export type SlotPurpose = 'discharge' | 'load' | 'transshipment'
 
@@ -131,20 +143,7 @@ interface Unit {
   boxes: { size: ContainerSize; full: boolean; line: string }[]
 }
 
-/** What a cell of a stack holds: two 20 ft halves, a 40 ft box (or HC), or a single 20 ft half. */
-export type CellKind = 'pair' | 'full' | 'lone'
-/** Stowage state of a stack, bottom up: twin-20 cells only (`open`), then 40 ft cells (`full`) or lone halves (`lone`). */
-export type StackState = 'open' | 'full' | 'lone'
-
-/** The state after `kind` goes on top of a stack in `state`, or null when that would put a 20 on a 40 or a 40 on a lone half. */
-export function stackAccepts(state: StackState, kind: CellKind): StackState | null {
-  if (state === 'open') return kind === 'pair' ? 'open' : kind
-  return state === kind ? state : null
-}
-
-function cellKindOf(boxes: readonly { size: ContainerSize }[]): CellKind {
-  return boxes[0].size !== '20' ? 'full' : boxes.length === 2 ? 'pair' : 'lone'
-}
+export { stackAccepts, type CellKind, type StackState } from './loadBooking'
 
 /** Split `total` over buckets in proportion to `weights`, capped per bucket (largest remainder). */
 function apportion(total: number, weights: number[], caps: number[]): number[] {
@@ -214,6 +213,7 @@ function planVessel(
   serials: Map<string, number>,
   plan: CargoPlan,
   loadRng: Rng,
+  seed: number,
   dwellRng: Rng,
   tsSources: PlannedContainer[],
   robBays: ReadonlySet<number>,
@@ -436,57 +436,70 @@ function planVessel(
       const boxes: LoadBox[] = Array.from({ length: e.count }, () => ({ size: e.size, full: false, line: e.line, kind: 'empty' as const, req: index, isoType: e.isoType ?? isoTypeOf(e.size, false) }))
       addGroup(boxes, loadUnits)
     })
-    interface Stack {
-      next: number
-      state: StackState
-    }
-    const stacks = new Map<string, Stack>()
-    const clean: { row: number; tier: number; deck: boolean }[][] = []
-    for (let bay = 0; bay < spec.bays; bay++) {
-      const list: { row: number; tier: number; deck: boolean }[] = []
-      for (const deck of robBays.has(bay) ? [] : [false, true]) {
-        const from = deck ? spec.holdTiers : 0
-        for (let tier = from; tier < (deck ? tiers : spec.holdTiers); tier++)
-          for (let row = rowRange(spec, tier).from; row < rowRange(spec, tier).to; row++) {
-            list.push({ row, tier, deck })
-            if (!stacks.has(`${bay}:${row}:${deck}`)) stacks.set(`${bay}:${row}:${deck}`, { next: stackBaseTier(spec, row, deck), state: 'open' })
-          }
-      }
-      clean.push(list)
-    }
-    const room = clean.reduce((n, l) => n + l.length, 0)
+    let room = 0
+    for (let bay = 0; bay < spec.bays; bay++)
+      if (!robBays.has(bay)) for (let tier = 0; tier < tiers; tier++) room += rowRange(spec, tier).to - rowRange(spec, tier).from
     if (loadUnits.length > room)
       throw new Error(`Vessel ${v.id} (${spec.label}): ${loadUnits.length} load cells do not fit (capacity ${room} cells)` + robNote)
+    // Draw order (#429): each load box's id and stored properties (POD, weight, laden or empty) are drawn before it is
+    // booked, so the booking can read them. Ids are drawn in unit order, as the booking loop used to.
+    const toBook = loadUnits.map((unit) => ({
+      unit,
+      ids: [] as string[],
+      booking: {
+        boxes: unit.boxes.map((box): LoadBookingBox => {
+          const purpose = box.kind === 'ts' ? 'transshipment' : 'load'
+          return box.kind === 'empty' ? { size: box.size, purpose, emptyReq: box.req as number } : { size: box.size, purpose }
+        }),
+      },
+    }))
+    const reefers = new Set<string>()
+    for (const t of toBook)
+      t.unit.boxes.forEach((box, k) => {
+        if (box.kind === 'empty') return
+        const prefix = LINE_OWNER_PREFIX[box.line]
+        if (!prefix) throw new Error(`Unknown shipping line ${box.line} (no owner prefix)`)
+        const serial = (serials.get(prefix) ?? 100000 + Math.floor(loadRng() * 400000)) + 1 + Math.floor(loadRng() * 5)
+        if (serial > 999999) throw new Error(`Owner prefix ${prefix} ran out of serial numbers`)
+        serials.set(prefix, serial)
+        const id = makeIso6346Id(prefix, serial)
+        const reefer = isReefer(config.cargo, id, box.full) === true
+        if (reefer) reefers.add(id)
+        t.ids[k] = id
+        const ts = box.kind === 'ts'
+        t.booking.boxes[k].props = drawContainerProps(config, seed, {
+          id,
+          size: box.size,
+          full: box.full,
+          line: box.line,
+          reefer,
+          direction: ts ? 'TRANSSHIPMENT' : 'EXPORT',
+          inbound: ts ? { kind: 'vessel' } : { kind: 'truck' },
+          outboundVesselId: v.id,
+          arrivalS: 0,
+        })
+      })
     const slotsHere = new Map(plan.slots.filter((x) => x.vesselId === v.id).map((x) => [x.id, x]))
-    /** First cell of a bay (lowest tier first) whose stack takes this kind of cell on top (TT-R07: no 20 on a 40). */
-    const findCell = (bay: number, kind: CellKind): number => {
-      for (let i = 0; i < clean[bay].length; i++) {
-        const c = clean[bay][i]
-        const st = stacks.get(`${bay}:${c.row}:${c.deck}`) as Stack
-        if (st.next === c.tier && stackAccepts(st.state, kind)) return i
-      }
-      return -1
-    }
-    let b = 0
-    for (const unit of loadUnits) {
-      const kind = cellKindOf(unit.boxes)
-      let tries = 0
-      while (tries < spec.bays && findCell(b, kind) < 0) {
-        b = (b + 1) % spec.bays
-        tries++
-      }
-      const at = findCell(b, kind)
-      if (at < 0) throw new Error(`Vessel ${v.id} (${spec.label}): no legal cell left for a ${kind === 'full' ? '40 ft' : '20 ft'} export box (a 20 never sits on a 40)`)
-      const cell = clean[b].splice(at, 1)[0]
-      const st = stacks.get(`${b}:${cell.row}:${cell.deck}`) as Stack
-      st.next++
-      st.state = stackAccepts(st.state, kind) as StackState
-      occupied.add(`${b}:${cell.row}:${cell.tier}`)
+    const rule = loadStowageOf(config)
+    const ports = resolveContainerProps(config).portRotation.ports
+    // grouped (#430): the 20s of one kind pair up by POD and weight after their draws, so a twin cell holds one profile
+    const booked = rule === 'grouped' ? pairTwentiesByPod(toBook, ports) : toBook
+    const free = planningFreeCells(spec, [...robBays], rule)
+    const cells = bookLoadCells(
+      free,
+      booked.map((t) => t.booking),
+      ports,
+    )
+    for (const [n, { unit, ids, booking }] of booked.entries()) {
+      const cell = cells[n]
+      if (!cell)
+        throw new Error(`Vessel ${v.id} (${spec.label}): no legal cell left for a ${cellKindOf(unit.boxes) === 'full' ? '40 ft' : '20 ft'} export box (a 20 never sits on a 40)`)
+      occupied.add(`${cell.bay}:${cell.row}:${cell.tier}`)
       unit.boxes.forEach((box, k) => {
-        const half: CellHalf = box.size === '20' ? (k === 0 ? 'aft' : 'fore') : null
-        const purpose = box.kind === 'ts' ? 'transshipment' : 'load'
+        const half = cell.halves[k]
+        const purpose = booking.boxes[k].purpose
         // a booking of the same shape as the cell's discharge slot reuses that slot; the other shape is a slot of its own
-        const shared = slotsHere.get(vesselSlotId(v.id, b, cell.row, cell.tier, half))
+        const shared = slotsHere.get(vesselSlotId(v.id, cell.bay, cell.row, cell.tier, half))
         let slotId: string
         let slot: PlannedSlot
         if (shared && shared.purpose === 'discharge') {
@@ -494,23 +507,18 @@ function planVessel(
           slotId = shared.id
           slot = shared
         } else {
-          slotId = addSlot(b, cell.row, cell.tier, half, purpose)
+          slotId = addSlot(cell.bay, cell.row, cell.tier, half, purpose)
           slot = plan.slots[plan.slots.length - 1]
         }
         if (box.kind === 'empty') {
           slot.emptyReq = { index: box.req as number, size: box.size, line: box.line, isoType: box.isoType as string }
           return
         }
-        const prefix = LINE_OWNER_PREFIX[box.line]
-        if (!prefix) throw new Error(`Unknown shipping line ${box.line} (no owner prefix)`)
-        const serial = (serials.get(prefix) ?? 100000 + Math.floor(loadRng() * 400000)) + 1 + Math.floor(loadRng() * 5)
-        if (serial > 999999) throw new Error(`Owner prefix ${prefix} ran out of serial numbers`)
-        serials.set(prefix, serial)
-        const id = makeIso6346Id(prefix, serial)
-        const loadBox = makePlannedContainer({ id, size: box.size, full: box.full, line: box.line, vesselId: v.id, slotId, flow: 'load', reefer: isReefer(config.cargo, id, box.full) })
+        const id = ids[k]
+        const loadBox = makePlannedContainer({ id, size: box.size, full: box.full, line: box.line, vesselId: v.id, slotId, flow: 'load', reefer: reefers.has(id) || undefined })
+        loadBox.props = booking.boxes[k].props
         plan.containers.push(loadBox)
       })
-      if (unit.boxes[0].kind !== 'empty') b = (b + 1) % spec.bays // empties of a requirement share a bay: one package
     }
   }
   // dwell of each transshipment box discharged here (own stream: no effect on the other draws)
@@ -539,6 +547,49 @@ function planVessel(
   }
 }
 
+/**
+ * Grouped load stowage (#430): the laden 20 ft boxes of each kind (export, transshipment) pair up again in POD order
+ * (later ports first), laden before empty, heavy first. Only two boxes of one POD (and laden or empty) make a pair, so
+ * a twin-20 cell holds one profile; the odd box of a POD stays a lone 20 (the booking pairs it with another POD's lone
+ * 20 only as a last resort, 0.69.0). Ids and stored properties travel with their box; nothing is drawn. Empties and
+ * 40s stay as they are.
+ */
+function pairTwentiesByPod<
+  T extends { unit: { boxes: { size: ContainerSize; kind: string; full: boolean }[] }; ids: string[]; booking: { boxes: LoadBookingBox[] } },
+>(toBook: T[], ports: readonly string[]): T[] {
+  const out: T[] = []
+  const byKind = new Map<string, { box: T['unit']['boxes'][number]; id: string; booking: LoadBookingBox }[]>()
+  for (const t of toBook) {
+    if (t.unit.boxes[0].size !== '20' || t.unit.boxes[0].kind === 'empty') {
+      out.push(t)
+      continue
+    }
+    t.unit.boxes.forEach((box, k) => {
+      const list = byKind.get(box.kind) ?? []
+      list.push({ box, id: t.ids[k], booking: t.booking.boxes[k] })
+      byKind.set(box.kind, list)
+    })
+  }
+  const kg = (b: LoadBookingBox) => (b.props ? grossKgOf(b.props) : 0)
+  for (const list of byKind.values()) {
+    list.sort(
+      (a, b) =>
+        podRank(ports, b.booking.props?.pod) - podRank(ports, a.booking.props?.pod) ||
+        Number(b.box.full) - Number(a.box.full) ||
+        kg(b.booking) - kg(a.booking) ||
+        (a.id < b.id ? -1 : 1),
+    )
+    const sameProfile = (a: (typeof list)[number], b: (typeof list)[number] | undefined) =>
+      b !== undefined && a.booking.props?.pod === b.booking.props?.pod && a.box.full === b.box.full
+    for (let i = 0; i < list.length; ) {
+      const pair = list.slice(i, sameProfile(list[i], list[i + 1]) ? i + 2 : i + 1)
+      i += pair.length
+      out.push({ unit: { boxes: pair.map((p) => p.box) }, ids: pair.map((p) => p.id), booking: { boxes: pair.map((p) => p.booking) } } as T)
+    }
+  }
+  return out
+}
+
 /** A cell of a vessel's bay plan for a box booked after the plan was made (V11-14). */
 export interface ExtraLoadCell {
   bay: number
@@ -549,55 +600,26 @@ export interface ExtraLoadCell {
 }
 
 /**
- * The cell for one more export box booked to a vessel after planning (a box a truck delivers with any yard start).
- * Same rule as the planner (#203): the load bookings of a stack are filled bottom-up over every non-ROB cell, whether or
- * not the cell holds a discharge box at arrival, so the load order (bay, hold before deck, tier) never leaves a box
- * floating. A stack with an empties booking is skipped. A 20 ft box first completes a lone aft half. Spreads over the
- * bays (fewest load bookings first). Null when the vessel has no such cell left. The caller reuses the cell's discharge
- * slot when one of the same shape stands there.
+ * The cell for one more export box booked to a vessel after planning (a box a truck delivers with any yard start),
+ * through the one load-booking function ({@link bookLoadCell}, #429) over the vessel's free cells
+ * ({@link loadFreeCellsOf}: every non-ROB cell above the stack's load bookings, whether or not the cell holds a
+ * discharge box at arrival, #203). Null when the vessel has no such cell left. The caller reuses the cell's discharge
+ * slot when one of the same shape stands there. Under `grouped` (`booking.rule`, #432) the box goes into a band of its
+ * `booking.profile` when one has room (the slots carry their `profile`), else bottom-up; a lone 20 there completes a
+ * lone aft half of its own POD (`booking.props.pod`) before another POD's.
  */
 export function extraLoadCell(
   sizeClass: VesselConfig['sizeClass'],
-  allSlots: readonly Pick<PlannedSlot, 'bay' | 'row' | 'tier' | 'deck' | 'half' | 'purpose' | 'loadPurpose' | 'emptyReq'>[],
+  allSlots: readonly BookedSlotView[],
   size: ContainerSize,
   robBays: readonly number[] = [],
+  booking: { rule?: LoadStowage; profile?: string; props?: ContainerProps } = {},
 ): ExtraLoadCell | null {
-  const spec = vesselClass(sizeClass)
-  const tiers = spec.holdTiers + spec.deckTiers
-  const slots = allSlots.filter((s) => loadPurposeOf(s) !== null)
-  if (size === '20') {
-    const lone = slots
-      .filter((s) => s.half === 'aft' && loadPurposeOf(s) === 'load' && !s.emptyReq)
-      .sort((a, b) => a.bay - b.bay || Number(a.deck) - Number(b.deck) || a.tier - b.tier || a.row - b.row)
-      .find((s) => !slots.some((o) => o !== s && o.bay === s.bay && o.row === s.row && o.deck === s.deck && o.tier >= s.tier))
-    if (lone) return { bay: lone.bay, row: lone.row, tier: lone.tier, deck: lone.deck, half: 'fore' }
-  }
-  const perBay = new Array<number>(spec.bays).fill(0)
-  for (const s of slots) perBay[s.bay]++
-  const bays = [...perBay.keys()].filter((b) => !robBays.includes(b)).sort((a, b) => perBay[a] - perBay[b] || a - b)
-  const kind: CellKind = size === '20' ? 'lone' : 'full'
-  for (const bay of bays)
-    for (const deck of [false, true]) {
-      const to = deck ? tiers : spec.holdTiers
-      let best: ExtraLoadCell | null = null
-      for (let row = 0; row < spec.rows; row++) {
-        const stack = slots.filter((s) => s.bay === bay && s.row === row && s.deck === deck)
-        if (stack.some((s) => s.emptyReq)) continue
-        const base = stackBaseTier(spec, row, deck)
-        const tier = stack.reduce((m, s) => Math.max(m, s.tier + 1), base)
-        if (tier >= to || !isCellUsable(spec, row, tier)) continue
-        // TT-R07: a 40 never goes on a lone half, a 20 never on a 40
-        let state: StackState | null = 'open'
-        for (let t = base; t < tier && state; t++) {
-          const halves = stack.filter((s) => s.tier === t)
-          state = stackAccepts(state, cellKindOf(halves[0]?.half === null ? [{ size: '40' }] : halves.length === 2 ? [{ size: '20' }, { size: '20' }] : [{ size: '20' }]))
-        }
-        if (!state || !stackAccepts(state, kind)) continue
-        if (!best || tier < best.tier) best = { bay, row, tier, deck, half: size === '20' ? 'aft' : null }
-      }
-      if (best) return best
-    }
-  return null
+  const cell = bookLoadCell(loadFreeCellsOf(sizeClass, allSlots, robBays, booking.rule), {
+    boxes: [{ size, purpose: 'load', props: booking.props }],
+    profile: booking.profile,
+  })
+  return cell && { bay: cell.bay, row: cell.row, tier: cell.tier, deck: cell.deck, half: cell.halves[0] }
 }
 
 /**
@@ -621,7 +643,7 @@ export function planCargo(config: ScenarioConfig, seed: number): CargoPlan {
     const reserved = v.load + v.transshipment + (v.empties ?? []).reduce((n, e) => n + e.count, 0)
     const robBays = pickRobBays(config, seed, v, arrivalRobBayCount(config, v, reserved))
     if (robBays.length > 0) plan.robBays[v.id] = robBays
-    planVessel(config, v, rng, serials, plan, loadRng, dwellRng, tsSources, new Set(robBays))
+    planVessel(config, v, rng, serials, plan, loadRng, seed, dwellRng, tsSources, new Set(robBays))
     plan.rob.push(...fillRobBays(config, seed, v, robBays))
   }
   if (loadFlowEnabled(config)) {
@@ -738,6 +760,7 @@ function assignProps(config: ScenarioConfig, seed: number, plan: CargoPlan, tsId
         arrivalS: arrival.get(c.vesselId) ?? 0,
       })
     } else if (c.flow === 'load') {
+      if (c.props) continue // drawn before the booking (#429)
       const ts = slots.get(c.slotId)?.purpose === 'transshipment'
       c.props = drawContainerProps(config, seed, {
         ...base,

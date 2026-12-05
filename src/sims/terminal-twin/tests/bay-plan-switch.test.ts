@@ -45,7 +45,8 @@ function midRun(): { data: BayViewData; discharging: string; discharged: string;
   // a cell with slots of both shapes (#203: a 40 discharge slot and two 20 load slots) draws one of them: pick cells without
   const alone = (s: BayViewData['slots'][number]): boolean =>
     !before.slots.some((o) => o.id !== s.id && o.bay === s.bay && o.row === s.row && o.tier === s.tier && (o.half === null) !== (s.half === null))
-  const [disSlot, dischargedSlot] = before.slots.filter((s) => s.purpose === 'discharge' && s.containerId !== null && alone(s))
+  // and no shared cell (#203, a discharge slot carrying a load booking): grouped stowage (#430) books loads into them
+  const [disSlot, dischargedSlot] = before.slots.filter((s) => s.purpose === 'discharge' && !before.shared?.[s.id] && s.containerId !== null && alone(s))
   const [loadSlot, loadedSlot] = before.slots.filter((s) => s.purpose !== 'discharge' && s.plannedContainerId && alone(s))
   const slots = before.slots.map((s) => {
     if (s.id === disSlot.id || s.id === dischargedSlot.id) return { ...s, containerId: null }
@@ -65,10 +66,11 @@ describe('Discharge plan | Load plan (view-model)', () => {
     const { data } = midRun()
     expect(statuses(cellsOf(data, 'load'))).toEqual(new Set(['planned-load', 'in-progress', 'done', 'rob']))
     expect(statuses(cellsOf(data, 'discharge'))).toEqual(new Set(['planned-discharge', 'in-progress', 'done', 'rob']))
-    // every cell shown in a plan is a slot of that plan's move (or ROB)
-    const purposeOf = new Map(data.slots.map((s) => [s.id, s.purpose]))
+    // every cell shown in a plan is a slot of that plan's move (or ROB); a shared cell (#203) is drawn as its discharge
+    // slot until the load is aboard, so the Load plan shows it through its load booking
+    const purposeOf = new Map(data.slots.map((s) => [s.id, data.shared?.[s.id] ? 'shared' : s.purpose]))
     for (const c of cellsOf(data, 'load').filter((x) => x.status !== 'empty' && !x.rob)) expect(purposeOf.get(c.slotId)).not.toBe('discharge')
-    for (const c of cellsOf(data, 'discharge').filter((x) => x.status !== 'empty' && !x.rob)) expect(purposeOf.get(c.slotId)).toBe('discharge')
+    for (const c of cellsOf(data, 'discharge').filter((x) => x.status !== 'empty' && !x.rob)) expect(['discharge', 'shared']).toContain(purposeOf.get(c.slotId))
   })
 
   it('a box on the spreader shows in the plan of its move only', () => {

@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.63.0.
+Checked against ENGINE_VERSION 0.69.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -157,11 +157,39 @@ nearest the centreline that hold its cells, each next box goes on the lowest of 
 used stacks differ by at most one tier. 20 ft boxes pair aft/fore; never a 20 on a 40 or a 40 on a single 20 half; a
 lone 20 ft half goes on top of the lowest stack (after trading places with twin-20 cells) or on the floor of the
 stack that leaves the section most level. Load bookings (exports, transshipment, then empties, one bay per empties
-requirement) fill every non-ROB cell bottom up (hold before deck, lowest tier first, level, bays round-robin), so
+requirement) fill every non-ROB cell bottom up (hold before deck, lowest tier first; `grouped` by profile or
+`round-robin` over the bays, see below), so
 discharge and load **share cells** (#203): a load booking of the same shape as a discharge slot reuses it
 (`PlannedSlot.loadPurpose`; `loadPurposeOf`), the other shape is a separate slot of the same cell. The fit check
 counts discharge and load separately (`N discharge cells ... do not fit`, `N load cells do not fit`). The scene model
 regenerates the plan from config and seed, so it never crosses the worker protocol. Query: `sim.query.vesselSlots(id?)`.
+**One load-booking function (#429).** Every load cell, planned or late, comes from `bookLoadCell(free, unit)` in
+`scenario/loadBooking.ts`: `free` is a vessel's free cells (`planningFreeCells(spec, robBays)` for the planner,
+`loadFreeCellsOf(sizeClass, slots, robBays)` for a vessel that already has bookings), `unit` one 40, one 20 or a twin
+pair, each box with its purpose, empties requirement and stored properties (drawn before the booking since 0.64.0). It
+returns the cell and each box's half and records the booking. The rule is `free.rule`, set by
+`vesselPlanning.loadStowage` (`loadStowageOf`, `tt:run --load-stowage`):
+- `round-robin` (the rollback, the 0.64.0 bookings): bays in turn from a cursor, lowest legal cell, a lone 20
+  completes a lone aft half of the same booking class, no non-empty box on an empties stack.
+- `grouped` (#430, default since 0.65.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
+  ports)`. Laden 20s of one kind first pair up by POD and weight (`pairTwentiesByPod`); only two boxes of one POD
+  (and laden or empty) make a pair, the odd box of a POD stays a lone 20 (0.69.0). A lone 20 completes a lone aft half
+  of its own POD in a bay under its share; another POD's half only as a last resort, when no stack takes a new lone 20
+  (so a twin cell holds one POD except then; before 0.69.0 a lone 20 completed any POD's half).
+  The laden units are sorted 20s then 40s, each later POD first, twin pairs before lone 20s, heavy first (one run per
+  profile), and laid along the
+  bay sections (bay order, hold before deck), each bay taking an even share of the laden boxes, counted as moves the
+  way the crane plan counts them (a twin pair is two; hold first; #433, 0.68.0): a section takes
+  a run of the sorted list from its lowest stack up, a band too large spills into the next section. So a section
+  holds one size except the one where the 20s end (its 20s below its 40s, TT-R07), POD bands lie with later ports
+  lower, and the hold of a bay holds later ports than its deck. A unit no share takes goes to the bay with the fewest
+  laden boxes that has room, then bottom-up. (Before 0.68.0 the share counted units, so the twin pairs, sorted first,
+  put extra boxes in the first bays: on the peak day at moves scale 0.25 V002's bay 11 got 194 load boxes against
+  128 in its other two bays, and its crane finished 1.5 h later than under `round-robin`.) Empties go last, each requirement from the bay with the most free cells, on top of the laden bands.
+  A single booking (a late export, #432) goes on top of a band of its own profile (`LoadBookingUnit.profile`; the
+  lowest stack whose top load booking has that profile, hold before deck; a lone 20 first completes such a stack's
+  lone aft half); with no such stack left, or under `round-robin`, it takes the bottom-up cell, so it is never
+  refused only because its band is full. `extraLoadCellOf` (landside) hands each booked slot's `profile` over.
 Detail of the planner's inputs (props, presets): [../scenarios-and-persistence.md](../scenarios-and-persistence.md).
 
 ### ROB bays (engine side)
@@ -288,7 +316,7 @@ they are set down one after the other (two `StsGrounded`, `payload.x` = set-down
 
 ## Work packages (`engine/subsystems/workPackages.ts`)
 
-A package = one crane's moves for one bay section (deck or hold) of one vessel: kind `discharge`, `load`,
+A package = one crane's moves for one bay section (deck or hold) of one vessel, or for one profile band of it (load, `grouped`): kind `discharge`, `load`,
 `hatch-remove`, `hatch-replace`. Status `planned -> released -> active -> complete`. Ids `WP<n>`.
 
 `createVesselPackages(ctx, vesselId, bays)` when the crane plan is first asked (all work bays of the vessel; each crane then gets its share in `assignPackages`):
@@ -297,6 +325,13 @@ A package = one crane's moves for one bay section (deck or hold) of one vessel: 
    empties after boxes, tier asc, row, aft first).
 2. With `pod-weight` (default) both lists are re-sorted by `orderDischarge` / `orderLoad` and `kpis.ordering` counted.
 3. Consecutive slots of one bay section (and one empties requirement) form a package (`emptyReq` for empties).
+   Under load stowage `grouped` (#431, 0.67.0) a load package is also cut where the profile (`profileKey`) changes,
+   and first `bandSequence` (0.69.0) makes each band (one bay section, one profile or empties requirement) one run of
+   the load sequence: in a section the next band is the earliest whose every slot sits on a loaded slot, a slot of its
+   own band or no load slot, so each band is exactly one package and a bay section can hold several, worked lowest
+   band first. (Before 0.69.0 a band that shared a tier with another, say 40s beside the last 20s, was cut into
+   several packages: 39 load packages for 33 bands on the Small preset.) Should two bands each lie under the other, the
+   band of the lowest slot left goes in part. `round-robin` cuts as before.
 4. Hatch off: all discharge packages, then all load packages. Hatch on, per bay ascending: deck discharge,
    `hatch-remove` per opening panel (index ascending), hold discharge, hold load, `hatch-replace` (reverse index, so the
    top of the laydown stack goes back first), deck load. A bay without hold work gets no hatch packages.
@@ -348,7 +383,8 @@ POD and weight are soft preferences: nothing refuses or waits for them, broken p
 Shared cells in the engine (#203): `isLoadSlot` is true for a slot with a `loadPurpose`; `StsPicked` flips such a slot
 to its load purpose once its discharge box is lifted; a discharge package never reads a shared slot's `emptyReq`;
 `pumpLoadPrep` asks for a load box's ground position only when `cellIsEmpty` (no discharge box left in the cell).
-Late truck exports use `extraLoadCell` and `bookExtraExport` (`engine/subsystems/landside.ts`), same bottom-up rule.
+Late truck exports use `extraLoadCell` (a thin wrapper over `bookLoadCell`: a band of the box's profile under `grouped`, else bottom-up
+with the cursor at the bay with the fewest load bookings) and `bookExtraExport` (`engine/subsystems/landside.ts`), so they cannot drift from the planner.
 The arrival bay plan floats nothing for any fixture or preset over the nine seeds tested; `fill` in
 `scenario/bayPlan.ts` would crash (not plan short) if a section ran out of cells.
 

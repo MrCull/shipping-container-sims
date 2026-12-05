@@ -3,7 +3,7 @@
   "seed": 12,
   "status": "ended",
   "endReason": "simDurationS >= 7200",
-  "eventLogHash": "1206737151659b",
+  "eventLogHash": "09fc3187eb0ba1",
   "kpis": {
     "simTimeS": 7200,
     "eventsProcessed": 1839,
@@ -368,11 +368,11 @@
         "B01-ASC2": {
           "jobs": 41,
           "gantryM": 3336.6,
-          "trolleyM": 486.95,
+          "trolleyM": 481.15,
           "hoistM": 1377.918,
           "padWaitS": 0,
           "railWaitS": 43.87,
-          "busyS": 4069.022,
+          "busyS": 4066.473,
           "yields": 0
         }
       }
@@ -473,6 +473,22 @@
         "boxes": 0,
         "podOnEarlier": 0,
         "heavyOnLight": 0
+      }
+    },
+    "loadStowage": {
+      "loadPackages": 0,
+      "meanProfilesPerPackage": 0,
+      "loadBoxes": 0,
+      "freedCellBoxes": 0,
+      "freedCellPct": 0,
+      "vessels": {
+        "V001": {
+          "arrivalFillPct": 3.274,
+          "filledCells": 11,
+          "cells": 336,
+          "loadBoxes": 0,
+          "freedCellBoxes": 0
+        }
       }
     }
   },
