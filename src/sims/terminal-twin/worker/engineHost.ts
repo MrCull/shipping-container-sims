@@ -220,7 +220,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     // every vessel entry carries the counts, so the one a compacted delta keeps has them too
     const countsKey = `vesselMoves:${id}`
     let moves = recount ? vesselMoves(s, id) : null
-    const recounted = moves !== null && statusRefs.get(countsKey) !== `${moves.done}/${moves.total}`
+    // a vessel never reported counts as 0/0, so the first scan does not report it for its counts alone (#253)
+    const recounted = moves !== null && (statusRefs.get(countsKey) ?? '0/0') !== `${moves.done}/${moves.total}`
     if (statusRefs.get(key) !== vessel.status || moved || recounted) {
       moves ??= vesselMoves(s, id)
       statusRefs.set(key, vessel.status)
