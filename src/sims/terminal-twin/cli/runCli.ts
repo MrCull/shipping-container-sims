@@ -262,6 +262,14 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
     )
     for (const [id, k] of Object.entries(hatch.sts)) lines.push(`  ${id.padEnd(15)} ${k.moves} hatch moves, ${k.timeS} s, waited ${k.waitS} s`)
   }
+  const st = s.kpis.loadStowage
+  if (st) {
+    lines.push(
+      `Load stowage:     ${st.loadPackages} load packages, ${st.meanProfilesPerPackage} profiles per package (mean), ${st.freedCellPct} % of ${st.loadBoxes} load boxes in freed cells`,
+    )
+    for (const [id, v] of Object.entries(st.vessels))
+      lines.push(`  ${id.padEnd(15)} arrival fill ${v.arrivalFillPct} % (${v.filledCells} of ${v.cells} cells), ${v.freedCellBoxes} of ${v.loadBoxes} load boxes in freed cells`)
+  }
   const hz = s.kpis.horizontal
   if (hz) {
     lines.push(`Horizontal:       ${hz.boxesToWtp} boxes to WTP pads, ${Object.values(hz.shcs).reduce((a, k) => a + k.parkingReturns, 0)} parking returns`)

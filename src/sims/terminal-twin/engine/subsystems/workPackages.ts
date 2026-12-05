@@ -23,6 +23,7 @@ import { countDischargeSplits, countLoadBreaks, orderDischarge, orderLoad, stowS
 import { continueWork } from './quay'
 import { cranePackageIds, maybeReplan } from '../cranePlan/plan'
 import { pumpLoadPrep } from './loadPrep'
+import { recordLoadStowage } from '../loadStowage'
 import { raiseEmptiesRequired } from './empties'
 import { hatchActive, hatchBlocker, hatchOpenPanel, openingPanels, prepareHatches, startHatchJob, waitForHatch } from './hatch'
 
@@ -148,6 +149,7 @@ export function createVesselPackages(ctx: EngineContext, vesselId: string, bays:
   }
   const dischargePkgs = add('discharge', discharge)
   const loadPkgs = add('load', load)
+  recordLoadStowage(state, vesselId, loadPkgs, isLoadSlot)
   let ordered = [...dischargePkgs, ...loadPkgs]
   if (hatchActive(ctx)) {
     // hatch covers: bay by bay, deck discharge → remove → hold discharge → hold load → replace → deck load

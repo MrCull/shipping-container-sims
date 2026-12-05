@@ -71,6 +71,8 @@ export interface KpiReport {
   workPackages?: WorkPackageKpiReport
   /** Broken ordering preferences (only when the ordering is `pod-weight`, the default). */
   ordering?: OrderingKpiReport
+  /** Load stowage grouping (spec #425; only once a vessel's work packages were made). */
+  loadStowage?: LoadStowageKpiReport
   /** Hatch cover moves of the STS cranes (only when a hatch move has started). */
   hatch?: HatchKpiReport
   /** Trucks and the gate (only when the landside is on). */
@@ -181,6 +183,21 @@ export interface OrderingKpiReport {
     /** Boxes in a heavier weight class than the box under them. */
     heavyOnLight: number
   }
+}
+
+/** How well the load plans are grouped by profile (POD, laden or empty, size: `scenario/loadProfile.ts`). */
+export interface LoadStowageKpiReport {
+  /** Load packages made. */
+  loadPackages: number
+  /** Mean distinct profiles per load package (1 = every package holds one profile; an empties package counts 1). */
+  meanProfilesPerPackage: number
+  /** Load bookings (booked boxes and empties requirements) of the vessels whose packages were made. */
+  loadBoxes: number
+  /** Of those, the ones booked into a cell a discharge box leaves (counted per cell, any shape), and their share in %. */
+  freedCellBoxes: number
+  freedCellPct: number
+  /** Per vessel: arrival fill, cells holding a ROB or discharge box as a share of the class's cells (%). */
+  vessels: Record<string, { arrivalFillPct: number; filledCells: number; cells: number; loadBoxes: number; freedCellBoxes: number }>
 }
 
 export interface WorkPackageKpiReport {
@@ -520,5 +537,23 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
         }
       : {}),
     ...(state.kpis.ordering ? { ordering: structuredClone(state.kpis.ordering) } : {}),
+    ...(state.kpis.loadStowage ? { loadStowage: loadStowageReport(state.kpis.loadStowage) } : {}),
+  }
+}
+
+function loadStowageReport(k: NonNullable<SimState['kpis']['loadStowage']>): LoadStowageKpiReport {
+  const pct = (part: number, whole: number) => (whole > 0 ? r3((100 * part) / whole) : 0)
+  return {
+    loadPackages: k.loadPackages,
+    meanProfilesPerPackage: k.loadPackages > 0 ? r3(k.profileSum / k.loadPackages) : 0,
+    loadBoxes: k.loadBoxes,
+    freedCellBoxes: k.freedCellBoxes,
+    freedCellPct: pct(k.freedCellBoxes, k.loadBoxes),
+    vessels: Object.fromEntries(
+      Object.entries(k.vessels).map(([id, v]) => [
+        id,
+        { arrivalFillPct: pct(v.filledCells, v.cells), filledCells: v.filledCells, cells: v.cells, loadBoxes: v.loadBoxes, freedCellBoxes: v.freedCellBoxes },
+      ]),
+    ),
   }
 }

@@ -189,6 +189,36 @@
         "podOnEarlier": 0,
         "heavyOnLight": 0
       }
+    },
+    "loadStowage": {
+      "loadPackages": 0,
+      "meanProfilesPerPackage": 0,
+      "loadBoxes": 0,
+      "freedCellBoxes": 0,
+      "freedCellPct": 0,
+      "vessels": {
+        "V001": {
+          "arrivalFillPct": 0.108,
+          "filledCells": 10,
+          "cells": 9288,
+          "loadBoxes": 0,
+          "freedCellBoxes": 0
+        },
+        "V003": {
+          "arrivalFillPct": 0.921,
+          "filledCells": 7,
+          "cells": 760,
+          "loadBoxes": 0,
+          "freedCellBoxes": 0
+        },
+        "V002": {
+          "arrivalFillPct": 0.118,
+          "filledCells": 11,
+          "cells": 9288,
+          "loadBoxes": 0,
+          "freedCellBoxes": 0
+        }
+      }
     }
   },
   "invariants": {
