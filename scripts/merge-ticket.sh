@@ -6,7 +6,12 @@
 # Smoke specs do not run here: CI runs them after each pushed merge (docs/agents/implementing.md, step 3).
 # --smoke runs only the smoke groups this merge needs (scripts/smoke-select.mjs, map in scripts/smoke-map.txt);
 # --smoke-all runs every dev spec except @load (hours on one local worker).
-# An ENGINE_VERSION-only conflict in the engine simulation module is resolved by the script (higher version, minor +1).
+# Routine conflicts are resolved by the script: in the engine simulation module, ENGINE_VERSION (the higher version,
+# minor +1) and both sides' changelog comments (the ticket's renumbered); *.golden.json (the ticket's taken, then
+# UPDATE_GOLDEN=1 for that sim on the merged tree). When the merged ENGINE_VERSION differs from the ticket's, the
+# "Checked against ENGINE_VERSION" line of each Terminal Twin doc the ticket changed is raised to it.
+# A merge that changes tests/drawn-boxes.reference.json runs the render-budget smoke and fails when it is over (#364).
+# A merge that changes a .vue file and adds nothing under docs/prototypes/<N>/ warns.
 # Stops (without committing) on any other conflict, conflict markers or a failed check. A verified merge then sets the
 # ticket's row in handover.md to "merged in branch (<merge sha>)" and commits that alone (tested by
 # scripts/test-merge-ticket.sh), with a `Claude-Session: $CLAUDE_SESSION_URL` trailer when that variable is set
@@ -52,32 +57,112 @@ mark_handover() { # mark_handover <ticket-branch> <merge-sha>
   echo "handover: #$n row reads merged in branch ($2)."
 }
 
-# When the only conflict is the ENGINE_VERSION line in the engine simulation module, write the higher of the two
-# versions with its minor +1 (patch 0), stage it and commit the merge. Returns 1 (touching nothing) for any other conflict.
+engine=src/sims/terminal-twin/engine/simulation.ts
+version_of() { sed -n "s/^export const ENGINE_VERSION = '\([0-9.]*\)'.*/\1/p" | head -1; }
+
+# resolve_engine_version: the engine simulation module's conflict hunks hold only `//` changelog comment lines and
+# ENGINE_VERSION lines. Writes ours' comments, then theirs' with the ticket's own version number renumbered, and one
+# ENGINE_VERSION: the higher of the two sides with its minor +1 (patch 0). Returns 1, touching nothing, on any other
+# line in a hunk (a diff3 base section included). Sets resolved_version.
+resolved_version=""
 resolve_engine_version() {
-  local file=src/sims/terminal-twin/engine/simulation.ts
-  [ "$(git diff --name-only --diff-filter=U)" = "$file" ] || return 1
-  # exactly one hunk: <<<<<<< ours (one ENGINE_VERSION line) ======= theirs (one ENGINE_VERSION line) >>>>>>> theirs
-  [ "$(grep -c '^<<<<<<< ' "$file")" = 1 ] && [ "$(grep -c '^>>>>>>> ' "$file")" = 1 ] || return 1
-  local hunk; hunk="$(awk '/^<<<<<<< /{f=1;next} /^>>>>>>> /{f=0} f' "$file")"
-  [ "$(printf '%s\n' "$hunk" | wc -l)" = 3 ] || return 1
-  [ "$(printf '%s\n' "$hunk" | sed -n 2p)" = "=======" ] || return 1
-  local re="^export const ENGINE_VERSION = '([0-9]+\.[0-9]+\.[0-9]+)'"
-  local l1 l3 a b top
-  l1="$(printf '%s\n' "$hunk" | sed -n 1p)"
-  l3="$(printf '%s\n' "$hunk" | sed -n 3p)"
-  [[ "$l1" =~ $re ]] || return 1
-  a="${BASH_REMATCH[1]}"
-  [[ "$l3" =~ $re ]] || return 1
-  b="${BASH_REMATCH[1]}"
+  local file=$engine a b top
+  a="$(git show ":2:$file" | version_of)"
+  b="$(git show ":3:$file" | version_of)"
+  [ -n "$a" ] && [ -n "$b" ] || return 1
+  awk '/^<<<<<<< /{f=1; next} /^>>>>>>> /{f=0; next} f && !/^=======$/ && !/^[ \t]*\/\// &&
+       !/^export const ENGINE_VERSION = / {bad=1} END {exit bad}' "$file" || return 1
   top="$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -1)"
   local major="${top%%.*}" rest="${top#*.}"
-  local next="$major.$(( ${rest%%.*} + 1 )).0"
-  awk -v v="export const ENGINE_VERSION = '$next'" '
-    /^<<<<<<< /{skip=1; print v; next} /^>>>>>>> /{skip=0; next} !skip{print}' "$file" > "$file.tmp" && mv "$file.tmp" "$file"
+  resolved_version="$major.$(( ${rest%%.*} + 1 )).0"
+  awk -v b="$b" -v next_v="$resolved_version" '
+    function vline() { print "export const ENGINE_VERSION = '\''" next_v "'\''" }
+    /^<<<<<<< /{side = 1; hasv = 0; next}
+    side && /^=======$/ {side = 2; next}
+    side && /^>>>>>>> /{side = 0; if (hasv) vline(); next}
+    side && /^export const ENGINE_VERSION = / {hasv = 1; next}
+    side == 2 && index($0, "// " b) == 1 {$0 = "// " next_v substr($0, length("// " b) + 1)}
+    side {print; next}
+    /^export const ENGINE_VERSION = / {vline(); next}
+    {print}' "$file" > "$file.tmp" && mv "$file.tmp" "$file"
   git add "$file"
+  echo "ENGINE_VERSION conflict resolved: $a and $b -> $resolved_version (both changelog comments kept, the ticket's renumbered)."
+}
+
+# resolve_conflicts: resolves a merge whose only conflicts are the engine simulation module (resolve_engine_version)
+# and *.golden.json files (theirs taken here; regenerate_goldens re-blesses them on the merged tree), then commits it.
+# Returns 1, touching nothing, when any other file conflicts. Sets golden_sims to the sims whose goldens conflicted.
+golden_sims=""
+resolve_conflicts() {
+  local unmerged f goldens=() has_engine=""
+  unmerged="$(git diff --name-only --diff-filter=U)"
+  [ -n "$unmerged" ] || return 1
+  while IFS= read -r f; do
+    if [ "$f" = "$engine" ]; then has_engine=1
+    elif [[ "$f" == *.golden.json ]]; then goldens+=("$f")
+    else return 1; fi
+  done <<< "$unmerged"
+  if [ -n "$has_engine" ]; then resolve_engine_version || return 1; fi
+  for f in "${goldens[@]}"; do
+    git checkout -q --theirs -- "$f"
+    git add -- "$f"
+    [[ "$f" =~ ^src/sims/([^/]+)/ ]] && golden_sims="$(printf '%s\n%s\n' "$golden_sims" "${BASH_REMATCH[1]}" | sed '/^$/d' | sort -u)"
+  done
+  [ ${#goldens[@]} -eq 0 ] || echo "Golden conflicts taken from the ticket, regenerated on the merged tree next: ${goldens[*]}"
   git commit -q --no-edit
-  echo "ENGINE_VERSION-only conflict resolved: $a and $b -> $next."
+}
+
+# fold_into_merge <message>: commits the staged change into the merge commit this run made, or as a commit of its
+# own when HEAD is not one.
+fold_into_merge() {
+  if [ "$(git rev-parse HEAD)" != "$before" ] && git rev-parse -q --verify HEAD^2 >/dev/null; then
+    git commit -q --amend --no-edit
+  else
+    git commit -q -m "$1"
+  fi
+}
+
+# regenerate_goldens: UPDATE_GOLDEN=1 runs each sim in golden_sims on the merged tree and folds the re-blessed
+# goldens into the merge commit. Reading the KPI change in the diff stays the orchestrator's job.
+regenerate_goldens() {
+  local sim
+  [ -n "$golden_sims" ] || return 0
+  for sim in $golden_sims; do UPDATE_GOLDEN=1 pnpm run test:sim "$sim"; done
+  git add -u -- ':(glob)**/*.golden.json'
+  git diff --cached --quiet || fold_into_merge "Regenerate goldens on the merged tree"
+  echo "Goldens regenerated on the merged tree ($golden_sims); read the KPI change: git diff $before HEAD -- '*.golden.json'"
+}
+
+# bump_doc_versions <ticket-branch>: when the merged ENGINE_VERSION differs from the ticket's, every Terminal Twin doc
+# the ticket changed (not docs/reports/) gets the merged version on its "Checked against ENGINE_VERSION" line, so
+# scripts/check-doc-engine-version.mjs passes. Folded into the merge commit.
+bump_doc_versions() {
+  local now theirs base f changed=()
+  now="$(version_of < "$engine")"
+  theirs="$(git show "$1:$engine" 2>/dev/null | version_of)"
+  [ -n "$now" ] && [ "$now" != "$theirs" ] || return 0
+  base="$(git merge-base "$before" "$1")"
+  while IFS= read -r f; do
+    [ -f "$f" ] && [[ "$f" == *.md ]] && [[ "$f" != src/sims/terminal-twin/docs/reports/* ]] || continue
+    sed -i -E "s/(Checked against ENGINE_VERSION )[0-9]+\.[0-9]+\.[0-9]+/\1$now/g" "$f"
+    git diff --quiet -- "$f" && continue
+    git add -- "$f"
+    changed+=("$f")
+  done < <(git diff --name-only --diff-filter=AMR "$base" "$1" -- src/sims/terminal-twin/docs/)
+  [ ${#changed[@]} -gt 0 ] || return 0
+  fold_into_merge "docs: Checked against ENGINE_VERSION $now"
+  echo "Checked against ENGINE_VERSION $now in: ${changed[*]}"
+}
+
+# warn_screenshot <ticket-branch>: a merge that changes a .vue file and adds nothing under docs/prototypes/<N>/
+# (docs/agents/implementer-brief.md, Screenshot) gets a warning; the merge stays green.
+warn_screenshot() {
+  local vue dir=docs/prototypes/
+  vue="$(git diff --name-only "$before" HEAD -- ':(glob)**/*.vue')"
+  [ -n "$vue" ] || return 0
+  [[ "$1" =~ ^[^/]+/([0-9]+)- ]] && dir="docs/prototypes/${BASH_REMATCH[1]}/"
+  [ -z "$(git diff --name-only --diff-filter=A "$before" HEAD -- "$dir")" ] || return 0
+  echo "WARNING: $1 changes .vue files but adds no screenshot under $dir (docs/agents/implementer-brief.md, Screenshot):" $vue >&2
 }
 
 current="$(git rev-parse --abbrev-ref HEAD)"
@@ -86,7 +171,7 @@ git merge --ff-only "origin/$current" >/dev/null 2>&1 || true
 # The pre-merge tip is verify's base: when the ticket branch already holds it, the merge fast-forwards onto the
 # implementer's own merge commit, whose first parent (verify's default base) would hide the ticket's changes.
 before="$(git rev-parse HEAD)"
-if ! git merge --no-edit "$branch" && ! resolve_engine_version; then
+if ! git merge --no-edit "$branch" && ! resolve_conflicts; then
   echo "CONFLICT merging $branch into $current. Unmerged files:" >&2
   git diff --name-only --diff-filter=U >&2
   echo "Resolve them (keep both sides of additive changes, the higher ENGINE_VERSION), 'git add', 'git commit', then run 'scripts/check-engine-version.sh' and 'pnpm run verify'." >&2
@@ -95,9 +180,16 @@ if ! git merge --no-edit "$branch" && ! resolve_engine_version; then
   fi
   exit 1
 fi
+bump_doc_versions "$branch"
+regenerate_goldens
 merged="$(git rev-parse --short HEAD)"
 scripts/check-engine-version.sh
 pnpm run verify "$before"
+# A new drawn-boxes reference changes the TTI baseline scene and so the render budget (#364): over budget fails here.
+if ! git diff --quiet "$before" HEAD -- src/sims/terminal-twin/tests/drawn-boxes.reference.json; then
+  echo "drawn-boxes.reference.json changed: running the render-budget smoke."
+  pnpm run test:smoke --project=dev --grep "rendering budget"
+fi
 if [ "$smoke" = "all" ]; then
   pnpm run test:smoke --project dev --grep-invert @load
 elif [ -n "$smoke" ]; then
@@ -105,6 +197,7 @@ elif [ -n "$smoke" ]; then
   grep="$(node scripts/smoke-select.mjs --base HEAD^1 --head HEAD --grep)"
   if [ -n "$grep" ]; then pnpm run test:smoke --project dev --grep "$grep" --grep-invert @load; fi
 fi
+warn_screenshot "$branch"
 echo "OK: $branch merged into $current and verified."
 mark_handover "$branch" "$merged"
 if [ -n "$push" ]; then
