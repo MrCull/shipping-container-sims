@@ -229,9 +229,13 @@ export function exportVessels(ctx: EngineContext): { vesselId: string; weight: n
   return out
 }
 
-/** The next free cell of a vessel's bay plan for a delivered export box (legacy or pre-filled start), or null when full. */
-function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSize) {
-  return extraLoadCell(ctx.state.vessels[vesselId].sizeClass, Object.values(ctx.state.vesselSlots).filter((s) => s.vesselId === vesselId), size, ctx.state.vessels[vesselId].robBays)
+/**
+ * The next free cell of a vessel's bay plan for a delivered export box (legacy or pre-filled start), or null when full.
+ * Booked by the scenario's one load-booking function (`scenario/loadBooking.ts#bookLoadCell`, #429), with the box's stored properties.
+ */
+function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSize, props?: ContainerState['props']) {
+  const slots = Object.values(ctx.state.vesselSlots).filter((s) => s.vesselId === vesselId)
+  return extraLoadCell(ctx.state.vessels[vesselId].sizeClass, slots, size, ctx.state.vessels[vesselId].robBays, props)
 }
 
 /**
@@ -240,7 +244,7 @@ function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSi
  */
 function bookExtraExport(ctx: EngineContext, box: ContainerState, vesselId: string): string {
   const { state } = ctx
-  const cell = extraLoadCellOf(ctx, vesselId, box.size) as NonNullable<ReturnType<typeof extraLoadCellOf>>
+  const cell = extraLoadCellOf(ctx, vesselId, box.size, box.props) as NonNullable<ReturnType<typeof extraLoadCellOf>>
   const id = vesselSlotId(vesselId, cell.bay, cell.row, cell.tier, cell.half)
   const shared = state.vesselSlots[id]
   if (shared && shared.purpose === 'discharge') {

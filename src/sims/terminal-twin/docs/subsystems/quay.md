@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.63.0.
+Checked against ENGINE_VERSION 0.64.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -162,6 +162,13 @@ discharge and load **share cells** (#203): a load booking of the same shape as a
 (`PlannedSlot.loadPurpose`; `loadPurposeOf`), the other shape is a separate slot of the same cell. The fit check
 counts discharge and load separately (`N discharge cells ... do not fit`, `N load cells do not fit`). The scene model
 regenerates the plan from config and seed, so it never crosses the worker protocol. Query: `sim.query.vesselSlots(id?)`.
+**One load-booking function (#429).** Every load cell, planned or late, comes from `bookLoadCell(free, unit)` in
+`scenario/loadBooking.ts`: `free` is a vessel's free cells (`planningFreeCells(spec, robBays)` for the planner,
+`loadFreeCellsOf(sizeClass, slots, robBays)` for a vessel that already has bookings), `unit` one 40, one 20 or a twin
+pair, each box with its purpose, empties requirement and stored properties (drawn before the booking since 0.64.0). It
+returns the cell and each box's half and records the booking. The rule is `free.rule` (only `round-robin` today:
+bays in turn from a cursor, lowest legal cell, a lone 20 completes a lone aft half of the same booking class, no
+non-empty box on an empties stack); a new rule changes this file, not its callers.
 Detail of the planner's inputs (props, presets): [../scenarios-and-persistence.md](../scenarios-and-persistence.md).
 
 ### ROB bays (engine side)
@@ -348,7 +355,8 @@ POD and weight are soft preferences: nothing refuses or waits for them, broken p
 Shared cells in the engine (#203): `isLoadSlot` is true for a slot with a `loadPurpose`; `StsPicked` flips such a slot
 to its load purpose once its discharge box is lifted; a discharge package never reads a shared slot's `emptyReq`;
 `pumpLoadPrep` asks for a load box's ground position only when `cellIsEmpty` (no discharge box left in the cell).
-Late truck exports use `extraLoadCell` and `bookExtraExport` (`engine/subsystems/landside.ts`), same bottom-up rule.
+Late truck exports use `extraLoadCell` (a thin wrapper over `bookLoadCell`, cursor at the bay with the fewest load
+bookings) and `bookExtraExport` (`engine/subsystems/landside.ts`), so they cannot drift from the planner.
 The arrival bay plan floats nothing for any fixture or preset over the nine seeds tested; `fill` in
 `scenario/bayPlan.ts` would crash (not plan short) if a section ran out of cells.
 
