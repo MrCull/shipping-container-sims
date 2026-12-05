@@ -21,9 +21,9 @@ function twoClasses(sizeClass: VesselSizeClass) {
 }
 
 function splitCranes(sim: Simulation): string[] {
-  const ev = sim.eventLog().find((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'craneSplit')
-  if (ev?.type !== 'DecisionResolved' || ev.payload.decisionPoint !== 'craneSplit') throw new Error('no crane split')
-  return ev.payload.reply.assignments.map((a) => a.stsId).sort()
+  const ev = sim.eventLog().find((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'cranePlan')
+  if (ev?.type !== 'DecisionResolved' || ev.payload.decisionPoint !== 'cranePlan') throw new Error('no crane split')
+  return ev.payload.reply.cranes.map((a) => a.stsId).sort()
 }
 
 describe('STS crane classes (#303)', () => {

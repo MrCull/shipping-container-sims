@@ -4,7 +4,7 @@
  *   VesselArrived → berthAllocation decision (one vessel at a time, arrival
  *   order) → BerthAllocated (or VesselAtAnchorage; the vessel is asked about
  *   again whenever a vessel departs; with `quay.berthOvertaking` the vessels
- *   behind it are asked about too) → mooring → VesselBerthed → craneSplit
+ *   behind it are asked about too) → mooring → VesselBerthed → cranePlan
  *   decision (one vessel at a time) → STS work (quay.ts) → StsWorkComplete per
  *   crane → VesselWorkComplete → unmooring → VesselDeparted.
  *
@@ -13,16 +13,17 @@
  * crane becomes free.
  */
 import type { EngineContext, ReactorMap } from '../context'
-import type { BerthAllocationRequest, CraneSplitReply, CraneSplitRequest } from '../decisions/types'
+import type { BerthAllocationRequest, CranePlanLaydown, CranePlanReply, CranePlanRequest, WorkBay } from '../decisions/types'
 import type { VesselState } from '../state'
 import { CONTAINER_HEIGHT_M, slotX, slotZ, tierBaseY, vesselClass } from '../../scenario/vesselClasses'
 import type { ScenarioConfig, VesselSizeClass } from '../../scenario/types'
 import { continueWork, wakeQuayRail } from './quay'
-import { askRelease, createPackages, isLoadSlot, loadActive } from './workPackages'
+import { askRelease, assignPackages, createVesselPackages, unassignedPackages, isLoadSlot, loadActive } from './workPackages'
 import { inRailReach, railOrder, railReach } from './rail'
 import { firstFitBerth } from '../decisions/quayStrategies'
-import { closeCrane, finishPlan, registerCrane } from '../cranePlan/plan'
-import { positionHatchPanels } from '../hatch'
+import { closeCrane, estimatorParams, finishPlan, planPackages, registerCrane } from '../cranePlan/plan'
+import { validatePlan } from '../cranePlan/validate'
+import { hatchSettings, laydownPitchM, laydownSites, positionHatchPanels } from '../hatch'
 import { boomReal, releaseBoomHolds, startBoom, whenBoomsUp } from './boom'
 import { STS_WATER_RAIL_Z, stsBoom, stsLimits } from '../state'
 
@@ -156,7 +157,7 @@ function validateBerth(ctx: EngineContext, vessel: VesselState, berthX: number):
 }
 
 /** Bays of a vessel with discharge boxes on board or export boxes to load, with their gantry X and moves. */
-function workBays(ctx: EngineContext, vessel: VesselState): CraneSplitRequest['bays'] {
+function workBays(ctx: EngineContext, vessel: VesselState): WorkBay[] {
   const spec = vesselClass(vessel.sizeClass)
   const moves = new Map<number, number>()
   for (const s of Object.values(ctx.state.vesselSlots))
@@ -188,7 +189,7 @@ export function stsCanWork(config: ScenarioConfig, stsId: string, sizeClass: Ves
  * berth reach window (#365) only keeps the lowest and highest able crane in reach of the vessel's ends; a crane further
  * in (STS102 on the peak day, 27 m up) can still be unable to reach a bay at the quay start.
  */
-function unreachableBays(ctx: EngineContext, vessel: VesselState, railIndex: number, bays: CraneSplitRequest['bays']): number[] {
+function unreachableBays(ctx: EngineContext, vessel: VesselState, railIndex: number, bays: { bay: number }[]): number[] {
   const spec = vesselClass(vessel.sizeClass)
   const reach = railReach(ctx.config, railIndex)
   const berthX = vessel.berthX ?? 0
@@ -197,7 +198,15 @@ function unreachableBays(ctx: EngineContext, vessel: VesselState, railIndex: num
     .map((b) => b.bay)
 }
 
-/** Ask for a crane split for the first berthed vessel without cranes, unless one is pending. */
+/** The quay hatch laydown of a vessel's crane plan request: the laydown bays and its class's stack limit (#419). */
+function planLaydown(config: ScenarioConfig, sizeClass: VesselSizeClass): CranePlanLaydown {
+  return { firstXM: laydownSites(config)[0]?.x ?? 0, pitchM: laydownPitchM(config), stackLimit: hatchSettings(config, sizeClass).laydownStackLimit }
+}
+
+/**
+ * Ask for a crane plan for the first berthed vessel without cranes, unless one is pending. The vessel's packages are
+ * made on the first ask (#355) and kept while it waits for cranes.
+ */
 function trySplit(ctx: EngineContext): void {
   const { berth, vessels, sts } = ctx.state
   if (berth.splitting !== null || berth.craneQueue.length === 0) return
@@ -205,14 +214,23 @@ function trySplit(ctx: EngineContext): void {
   const vessel = vessels[berth.craneQueue[0]]
   berth.splitting = vessel.id
   const bays = workBays(ctx, vessel)
+  let made = unassignedPackages(ctx.state, vessel.id)
+  if (made.length === 0)
+    made = createVesselPackages(
+      ctx,
+      vessel.id,
+      bays.map((b) => b.bay),
+    )
+  const plan = planPackages(ctx.state, vessel.id)
   ctx.requestDecision(
-    'craneSplit',
+    'cranePlan',
     {
       vesselId: vessel.id,
       berthX: vessel.berthX as number,
       maxSts: vesselConfig(ctx, vessel.id).maxSts,
       stsMinSpacingM: ctx.config.quay.stsMinSpacingM,
-      bays,
+      bays: bays.map((b) => ({ ...b, packages: made.filter((p) => p.bay === b.bay).map((p) => plan[p.id]) })),
+      order: made.map((p) => p.id),
       cranes: railOrder(ctx.state).map((c) => {
         const unreachable = unreachableBays(ctx, vessel, c.railIndex, bays)
         return {
@@ -227,18 +245,23 @@ function trySplit(ctx: EngineContext): void {
           ...(unreachable.length > 0 ? { unreachableBays: unreachable } : {}),
         }
       }),
+      estimator: estimatorParams(ctx, vessel.id),
+      laydown: planLaydown(ctx.config, vessel.sizeClass),
     },
     { vessels: [vessel.id] },
   )
 }
 
-/** Reject a crane split that would make cranes pass each other or leave work uncovered. */
-function validateSplit(ctx: EngineContext, req: CraneSplitRequest, reply: CraneSplitReply): void {
+/**
+ * Reject a crane plan that would make cranes pass each other, leave work uncovered, or break the plan rules
+ * (`validatePlan`: each stack bottom up, hatch order, every work bay once, contiguous rail order).
+ */
+function validateSplit(ctx: EngineContext, req: CranePlanRequest, reply: CranePlanReply): void {
   const fail = (why: string) => {
-    throw new Error(`craneSplit for ${req.vesselId}: ${why}`)
+    throw new Error(`cranePlan for ${req.vesselId}: ${why}`)
   }
   const { sts, vessels } = ctx.state
-  const a = reply.assignments
+  const a = reply.cranes
   if (a.length > req.maxSts) fail(`${a.length} cranes exceed max STS ${req.maxSts}`)
   if (a.length === 0) return
   const seen = new Set<string>()
@@ -272,6 +295,13 @@ function validateSplit(ctx: EngineContext, req: CraneSplitRequest, reply: CraneS
     if (c.railIndex < lo && otherX > req.berthX) fail(`${c.id} would have to pass the assigned cranes to reach ${c.vesselId}`)
     if (c.railIndex > hi && otherX < req.berthX) fail(`${c.id} would have to pass the assigned cranes to reach ${c.vesselId}`)
   }
+  const packages = Object.fromEntries(req.bays.flatMap((b) => b.packages.map((p) => [p.id, p])))
+  const why = validatePlan({
+    workBays: want,
+    cranes: byRail.map((x) => ({ stsId: x.stsId, railIndex: sts[x.stsId].railIndex, bays: x.bays, packageIds: x.packageIds })),
+    packages,
+  })
+  if (why) fail(why)
 }
 
 export const berthReactors: ReactorMap = {
@@ -308,20 +338,20 @@ export const berthReactors: ReactorMap = {
       tryAllocateBerth(ctx)
       return
     }
-    if (e.payload.decisionPoint === 'craneSplit') {
+    if (e.payload.decisionPoint === 'cranePlan') {
       const { request, reply } = e.payload
       const vessel = state.vessels[request.vesselId]
       state.berth.splitting = null
       validateSplit(ctx, request, reply)
-      if (reply.assignments.length > 0) {
+      if (reply.cranes.length > 0) {
         state.berth.craneQueue = state.berth.craneQueue.filter((id) => id !== vessel.id)
-        const order = [...reply.assignments].sort((p, q) => state.sts[p.stsId].railIndex - state.sts[q.stsId].railIndex)
+        const order = [...reply.cranes].sort((p, q) => state.sts[p.stsId].railIndex - state.sts[q.stsId].railIndex)
         for (const x of order) {
           const sts = state.sts[x.stsId]
           sts.vesselId = vessel.id
           sts.bays = [...x.bays]
           sts.workQueue = []
-          createPackages(ctx, sts, vessel.id, x.bays)
+          assignPackages(ctx, sts, vessel.id, x.bays, x.packageIds)
           registerCrane(ctx, vessel.id, planStrategyName(ctx), sts, x.bays)
           vessel.stsIds.push(sts.id)
           vessel.stsHistory.push(sts.id)
@@ -399,8 +429,8 @@ export const berthReactors: ReactorMap = {
   },
 }
 
-/** The configured plan strategy (`craneSplit`, or its alias `cranePlan`); `as-today` when none. */
+/** The configured plan strategy (`cranePlan`, or its old name `craneSplit`); `as-today` when none. */
 function planStrategyName(ctx: EngineContext): string {
   const pts = ctx.config.decisions?.points
-  return pts?.craneSplit?.strategy ?? pts?.cranePlan?.strategy ?? 'as-today'
+  return pts?.cranePlan?.strategy ?? pts?.craneSplit?.strategy ?? 'as-today'
 }

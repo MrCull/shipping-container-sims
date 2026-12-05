@@ -3,7 +3,7 @@
   "seed": 19,
   "status": "ended",
   "endReason": "simDurationS >= 3600",
-  "eventLogHash": "1ffa39f129744e",
+  "eventLogHash": "0b078fe01d7106",
   "kpis": {
     "simTimeS": 3600,
     "eventsProcessed": 1017,
@@ -146,8 +146,8 @@
         },
         "equipmentIdleS": 0
       },
-      "craneSplit": {
-        "handler": "strategy:balanced-moves",
+      "cranePlan": {
+        "handler": "strategy:as-today",
         "calls": 1,
         "resolved": 1,
         "ok": 1,

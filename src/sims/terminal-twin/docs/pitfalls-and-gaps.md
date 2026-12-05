@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.53.0.
+Checked against ENGINE_VERSION 0.63.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -9,7 +9,7 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
 ## Determinism, events and the log
 
 - **Every decision adds two events** (`DecisionRequested`, `DecisionResolved`); every run has `berthAllocation` and
-  `craneSplit` pairs before the first STS move. Tests must filter on `payload.decisionPoint` (see `gpEvent` / `gpOfType`
+  `cranePlan` pairs before the first STS move. Tests must filter on `payload.decisionPoint` (see `gpEvent` / `gpOfType`
   in `tests/decisions.test.ts`). [decision-points.md](decision-points.md)
 - **Pre-run decisions** of a `prefilled` start are in the log with `payload.preRun: true`, at sim time 0, before
   `ScenarioStarted`; the KPI collector skips them. Filter on `preRun` when counting decisions. [scenarios-and-persistence.md](scenarios-and-persistence.md)

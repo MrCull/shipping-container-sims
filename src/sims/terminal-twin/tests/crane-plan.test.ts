@@ -187,7 +187,7 @@ describe('crane plan: engine run', () => {
     const alias = createSimulation({ ...fixtures['crane-split-4sts'], decisions: { points: { cranePlan: { strategy: 'equal-bays' } } } })
     planned(alias)
     expect(alias.cranePlan('V001')!.strategy).toBe('equal-bays')
-    expect(() => createSimulation({ ...fixtures['crane-split-4sts'], decisions: { points: { cranePlan: { strategy: 'nope' } } } })).toThrow(/Unknown craneSplit strategy/)
+    expect(() => createSimulation({ ...fixtures['crane-split-4sts'], decisions: { points: { cranePlan: { strategy: 'nope' } } } })).toThrow(/Unknown cranePlan strategy/)
   })
 })
 

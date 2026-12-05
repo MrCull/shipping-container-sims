@@ -10,7 +10,7 @@
  * Exit codes: 0 ok, 1 the vessel never got a plan (or the run failed), 2 usage error.
  */
 import { parseArgs } from 'node:util'
-import { createSimulation, getStrategy } from '../engine'
+import { createSimulation, getStrategy, strategies } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import { presets } from '../scenario/presets'
 import { formatCranePlan, formatPlanAccuracy } from './planFormat'
@@ -21,7 +21,7 @@ export const PLAN_USAGE = `Usage: pnpm run tt:plan (--preset <name> | --fixture 
   --preset <name>     Scenario preset (${Object.keys(presets).join(', ')})
   --fixture <name>    Fixture (${Object.keys(fixtures).join(', ')}) or a scenario .json file
   --vessel <id>       The vessel whose plan to print (required)
-  --strategy <name>   Crane plan strategy (as-today, balanced-moves, equal-bays)
+  --strategy <name>   Crane plan strategy (${Object.keys(strategies.cranePlan.strategies).join(', ')})
   --until <cond>      Run on to this condition (end | time:<s> | moves:<n> | vessels:<n> | event:<Type>) and print the actual times too`
 
 class UsageError extends Error {}
@@ -50,11 +50,11 @@ export function runPlanCli(argv: string[], print: (line: string) => void = conso
       throw new UsageError(`Unknown vessel "${values.vessel}" (this scenario has: ${config.vessels.map((v) => v.id).join(', ')})`)
     if (values.strategy !== undefined) {
       try {
-        getStrategy('craneSplit', values.strategy)
+        getStrategy('cranePlan', values.strategy)
       } catch (err) {
         throw new UsageError((err as Error).message)
       }
-      config = { ...config, decisions: { ...config.decisions, points: { ...config.decisions?.points, craneSplit: { strategy: values.strategy } } } }
+      config = { ...config, decisions: { ...config.decisions, points: { ...config.decisions?.points, cranePlan: { strategy: values.strategy } } } }
     }
     const condition = values.until === undefined ? null : parseUntil(values.until)
     const sim = createSimulation(config)

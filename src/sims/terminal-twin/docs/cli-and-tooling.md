@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.62.0.
+Checked against ENGINE_VERSION 0.63.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -21,7 +21,7 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:experiment` | `cli/experimentRun.ts` -> `cli/experimentCli.ts#runExperimentCli` (core: `cli/experiment.ts#runExperiment`) | Run configs x seeds in parallel under the heavy lock and compare each config with the baseline, paired by seed (spec #309) |
 | `tt:golden` | `cli/golden-cli.ts` -> `cli/golden.ts#runGoldenCli` | Check or rewrite fixture golden summaries |
 | `tt:fixtures` | `cli/build-fixtures.ts` | Regenerate every fixture JSON from `definitions.ts` |
-| `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log |
+| `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log; `--rail-classes` classifies the rail wait (#417) |
 | `tt:plan` | `cli/plan.ts` -> `cli/planCli.ts#runPlanCli` | A vessel's crane plan as a text table with predicted conflict windows; `--until` adds actual times and plan accuracy (#288) |
 | `tt:profile` | `cli/profile.ts` -> `cli/profileCli.ts#runProfileCli` | Where a run's time goes (hourly moves, idle shares, box waits) |
 | `tt:baseline` | `cli/baselineCli.ts` -> `cli/baseline.ts#baselineMain` (+ `cli/headlessPose.ts`, `tests/browser/terminal-twin-baseline.smoke.ts`) | Frame-rate baseline (#246): posing ms per frame at the Overview camera in Node, plus achieved sim s per wall s per speed step x60 to x3600 for the engine in its worker in headless Chromium, no rendering. Local only, heavy (run it under `scripts/bg.sh run --heavy`). `--skip-rate` / `--skip-posing` / `--out <file>`. Numbers go in `docs/optimising/frame-rate.md` |
@@ -270,12 +270,19 @@ definition change: `tt:fixtures`, then `tt:golden --update`, then review both di
 
 ## tt:sts
 
-`pnpm run tt:sts <events.jsonl> [--until <seconds>]`. Reads a JSON-lines event log and prints
+`pnpm run tt:sts <events.jsonl> [--until <seconds>] [--rail-classes]`. Reads a JSON-lines event log and prints
 `engine/stsProductivity.ts#formatStsProductivity`: per crane and overall, moves, gross moves per hour and the share of
 crane time in `cycle`, `hatch`, `lashing`, `ground`, `box`, `rail`, `reposition`, `done`, from each crane's first
 work package to `--until` (default the last event time). No file: usage, exit 2; bad `--until`: exit 2; else 0.
 Typical input: `tt:run --preset "TTI Algeciras, peak day" --until time:7200 --events /tmp/peak.jsonl` (minutes; run it
 under the heavy lock). Interpretation of the buckets: [kpis-and-reports.md](kpis-and-reports.md).
+
+`--rail-classes` (#417) adds `engine/stsRailClasses.ts#formatStsRailClasses`: every `rail` second classified by the
+waiting crane's active package kind (a wait between packages goes to its next package, flagged `pre-start`), the blocker's
+package kind at that moment (`idle` without one, `quay-end`) and `same`/`other` vessel; then the top five cranes, the
+gate share (waiting load, blocker discharge, same vessel) and the lowest-bay share (within the gate, the waiting crane at
+the lowest bay of its cranePlan range). Exit 1 when the classified seconds differ from the rail bucket; without the
+option the output is unchanged.
 
 ## tt:profile
 

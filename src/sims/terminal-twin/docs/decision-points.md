@@ -1,6 +1,6 @@
 # Decision points (TOS seams)
 
-Checked against ENGINE_VERSION 0.62.0.
+Checked against ENGINE_VERSION 0.63.0.
 
 Read this when you want to change how the terminal decides (which job, which pad, which slot, which crane, which lane),
 compare strategies, plug in an external TOS, inject TOS latency, or add a strategy or a decision point. It is the main
@@ -22,7 +22,7 @@ asking reactor: ctx.requestDecision(dp, request, { equipment: [waitingId], ... }
 
 - **Message** (`engine/decisions/types.ts#DecisionRequestMessage`): `{ correlationId, decisionPoint, version, t, payload }`.
   Plain JSON. `correlationId` is `<dp>-<n>` (n counts per run, `SimState.decisions.nextCorrelation`). `version` comes from
-  `DECISION_CONTRACT_VERSIONS` (all 1 except `shcDispatch` and `workPackageRelease`, which are 2).
+  `DECISION_CONTRACT_VERSIONS` (all 1 except `shcDispatch`, `workPackageRelease` and `cranePlan`, which are 2).
 - **Handler** (`engine/decisions/types.ts#DecisionHandler`): `(message, query) => reply | Promise<reply>`. `query` is a live read-only
   `SimQuery` (a remote TOS would not have it; built-in strategies use only the payload). The shape is message-like on
   purpose: an ActiveMQ request/reply or REST adapter is just an async handler, no engine change.
@@ -111,7 +111,7 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 | `yardAllocation` | a box stands on a WTP pad or a truck at a transfer stall and needs a slot in that block; also the pre-fill (pre-run) | `YardStacks` (per-stack heights) `+ containerId, size, full, line, vesselId, wtpPadId, stallId?, box?, stackTops?, sameGroupOnly?, stackOwnGroup?, random` | `{ slotId \| null }` (null: block full, box stays) | `random`; `nearest-wtp`; **`grouped`** (default) | `yardStrategies.ts`, `yardGrouping.ts` | `engine/subsystems/ascStorage.ts#requestAllocation`, `subsystems/prefill.ts` |
 | `ascDispatch` | a two-ASC block has an open job and an idle ASC (one request per block at a time); a one-ASC block asks only for an early pick (`pre-retrieval`) | `blockId, job{kind: wtp\|transfer\|retrieve\|rehandle, early?, padZ, slotZ}, candidates[{ascId, side, gantryZ, jobs, busyS, canServe, needsYield}], ascs[], minSeparationM` | `{ ascId \| null }` (null: left open, asked again when the block changes) | **`waterside-first`** (default); `pre-retrieval`; `balanced` | `ascStrategies.ts` | `engine/subsystems/ascDispatch.ts#maybeDispatchAsc` |
 | `berthAllocation` | a vessel arrives, and again when the quay frees: the head of the anchorage queue only, or with `quay.berthOvertaking` each waiting vessel in queue order, once per quay state | `vesselId, sizeClass, loaM, quayLengthM, berthGapM, occupied[{fromX, toX}], arrivedAtS`, and `minBerthX` / `maxBerthX` when the crane reach window is tighter than the quay (#365; both built-ins keep to it) | `{ berthX \| null }` (null: anchorage) | **`first-fit`** (default, lowest stern X); `best-fit` (least unused gap) | `quayStrategies.ts` | `subsystems/berth.ts` `tryAllocateBerth` |
-| `craneSplit` | a vessel is berthed and needs cranes; again when a crane becomes free | `vesselId, berthX, maxSts, stsMinSpacingM, bays[{bay, x, moves}], cranes[{stsId, railIndex, gantryX, vesselId, vesselBerthX, outOfReach?, unreachableBays?}]` (`outOfReach: true`, #303: class limits, may not be assigned; `unreachableBays`, #369: bays outside its rail reach, never given to it) | `{ assignments[{stsId, bays[]}] }` contiguous, rail order = bay order, every work bay once; empty list: wait | **`balanced-moves`** (default); `as-today` (same plan); `equal-bays`; alias key `cranePlan` (#288, crane plan module: `docs/subsystems/quay.md`) | `quayStrategies.ts` | `subsystems/berth.ts` `trySplit` |
+| `cranePlan` (#355, was `craneSplit`) | a vessel is berthed and needs cranes; again when a crane becomes free | `vesselId, berthX, maxSts, stsMinSpacingM, bays[{bay, x, moves, packages[{id, kind, section, bay, bayX, moves, status, cells[{row, tier}]}]}], order[]` (every package id in creation order), `cranes[{stsId, railIndex, gantryX, vesselId, vesselBerthX, outOfReach?, unreachableBays?}]` (`outOfReach: true`, #303: class limits, may not be assigned; `unreachableBays`, #369: bays outside its rail reach, never given to it), `estimator{cycleS, hatchCycleS, gantry}`, `laydown{firstXM, pitchM, stackLimit}` (#419: laydown bays, `CranePlanLaydown`) | `{ cranes[{stsId, bays[], packageIds[]}] }` contiguous, rail order = bay order, every work bay once, each crane lists exactly its bays' packages in work order and passes `validatePlan` (stacks bottom up, hatch order, a shared cell's discharge before its load); empty list: wait. A broken reply is an error with the validator's reason | **`as-today`** (default: balanced-moves split, each crane's share of `order`); `balanced-moves` (old name, same plan); `equal-bays`; `hatch-clear` (#419, opt-in, see **cranePlan** below); the config key `craneSplit` and `--strategy craneSplit=...` still select it (crane plan module: `docs/subsystems/quay.md`) | `quayStrategies.ts` | `subsystems/berth.ts` `trySplit` |
 | `workPackageRelease` | a crane is assigned to a vessel, and on every `WorkPackageStarted` / `WorkPackageCompleted` | `stsId, vesselId, k, packages[{packageId, kind, section, bay, moves, status}]` | `{ packageIds[] }` (must release something when the crane has none released) | **`keep-k-ahead`** (default); `just-in-time` | `workPackageStrategies.ts` | `engine/subsystems/workPackages.ts#askRelease` |
 | `emptyAllocation` | a released load package needs `count` empties of size and line, once at least `count` candidates exist (retried on `EmptiesRequired`, `AscStacked`, `AscRetrieved`) | `packageId, size, line, count, isoType?, matchLine?, candidates[{containerId, slotId, distanceM, yardSince, boxesOnTop?, blockRank?, adjacentAllocated?}]` | `{ containerIds[] }` exactly `count`, in load order | `nearest-wtp`; `oldest-first`; **`iso-type-best-position`** (default) | `emptyStrategies.ts` | `subsystems/empties.ts` `tryAllocate` |
 | `rehandleTarget` | an export retrieval is blocked: where does the top blocker go in the same block | `blockId, jobId, containerId, size, from{slotId,...}, retrieval, blockersLeft, retrievalRank, candidates[{slotId, soonestRank, ...}], random` | `{ slotId \| null }` (null: retrieval stays blocked) | **`nearest-valid`** (default); `min-future-rehandles` | `rehandleStrategies.ts` | `subsystems/ascStorage.ts` `requestRehandleTarget` |
@@ -148,10 +148,15 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
   helps only when no step-aside is needed. `pre-retrieval` (TT-R17) is the same function, but only when it is the configured
   name does the engine offer early truck picks (`job.early`, `subsystems/landside.ts` checks the name). `balanced`: fewest
   jobs, ties nearest the pad, may step the other aside.
-- **craneSplit**: both choose up to `maxSts` consecutive eligible free cranes whose mean gantry X is nearest the work centre
+- **cranePlan**: the built-ins choose up to `maxSts` consecutive eligible free cranes whose mean gantry X is nearest the work centre
   (`engine/decisions/quayStrategies.ts#eligibleCranes`), then a linear partition (minimise heaviest group, then sum of squares) weighted by
   moves (`balanced-moves`) or 1 per bay (`equal-bays`), in which no crane gets a bay of its `unreachableBays` (#369; the next
-  nearest run, or fewer cranes, when the nearest run cannot).
+  nearest run, or fewer cranes, when the nearest run cannot); each crane then works its share of the request's `order` (`asTodayOrder`, exported from the engine for external planners). A strategy may reorder a crane's packages freely within the validator's rules.
+- **cranePlan** `hatch-clear` (#419, opt-in): aimed at the hatch-replace waits (63.3 % of the peak-day rail wait, #417).
+  The as-today split; each crane works its bays one by one, ascending or descending, each bay in today's order, choosing
+  the directions with the least predicted hatch-cover and spacing waits against a simulated laydown (the request's
+  `laydown`); keeps the as-today order unless a direction set beats it by `MIN_GAIN_S` and `MIN_GAIN_SHARE`
+  (`hatchClearPlan.ts`).
 - **workPackageRelease**: `k` = `config.workPackages.releaseAhead` (default 2); `keep-k-ahead` keeps k + 1 open
   (released or active) packages. `just-in-time` gives the yard no look-ahead.
 - **emptyAllocation**: `iso-type-best-position` (#106) ranks fewest boxes on top, then block rank 0 (serving the vessel),
@@ -194,6 +199,9 @@ the same handler as before, so event logs and goldens are unchanged. CLI: `tt:ru
 | `yardAllocation` | `grouped` | `OWN_BAY_BONUS_M` | 10 | m | 0 to 100,000 | bonus (subtracted) for opening a stack in a bay of this group |
 | `transferStallSelection` | `spread-drops` | `SPREAD_FILL_M` | 6000 | m | 0 to 1,000,000 | road distance one unit of block fill is worth (drop-only trucks) |
 | `transferStallSelection` | `spread-drops` | `SPREAD_TRUCK_M` | 60 | m | 0 to 100,000 | road distance one truck of the block is worth |
+| `cranePlan` | `hatch-clear` | `MIN_GAIN_S` | 1800 | s | 0 to 86,400 | predicted seconds a direction set must save over the as-today order |
+| `cranePlan` | `hatch-clear` | `MIN_GAIN_SHARE` | 0.1 | share | 0 to 1 | share of the as-today predicted cost a direction set must save |
+| `cranePlan` | `hatch-clear` | `PACE_SLOW_FACTOR` | 1.5 | factor | 1 to 10 | factor on the even, then the odd, cranes' predicted times in the two uneven pace cases |
 
 Every other strategy takes no params (its constants are orderings or ties, not weights). Not params: `BLOCK_FREE_RESERVE`
 (engine side, every pad strategy), `workPackages.releaseAhead` (already a scenario field), `rehandleTarget`'s
@@ -248,7 +256,7 @@ No files move. To replace a module, swap its strategies or pass custom handlers;
 |---|---|---|
 | Yard | `yardAllocation` (where a box stacks), `rehandleTarget` (where a blocker goes) | `engine/decisions/strategies.ts`, `engine/yardLayout.ts#candidateSlots`, `engine/subsystems/rehandle.ts`, `engine/subsystems/ascStorage.ts` |
 | Container Allocation | `emptyAllocation` (which empties a load package takes) | `engine/subsystems/empties.ts` |
-| Vessel Planning | `craneSplit`, package creation and sequence (`engine/subsystems/workPackages.ts#createPackages`, `#createLoadOrders`), hatch steps, the `vesselPlanning.ordering` option (`engine/vesselOrdering.ts`, CLI `--ordering pod-weight\|as-today`, default `pod-weight`) | `engine/subsystems/workPackages.ts`, `engine/vesselOrdering.ts`, `engine/subsystems/berth.ts` |
+| Vessel Planning | `cranePlan`, package creation and sequence (`engine/subsystems/workPackages.ts#createVesselPackages`, `#createLoadOrders`), hatch steps, the `vesselPlanning.ordering` option (`engine/vesselOrdering.ts`, CLI `--ordering pod-weight\|as-today`, default `pod-weight`) | `engine/subsystems/workPackages.ts`, `engine/vesselOrdering.ts`, `engine/subsystems/berth.ts` |
 | Move Scheduler | `workPackageRelease`, SHC pre-dispatch (`engine/subsystems/shc.ts#maybePredispatch`) and ASC pre-retrieval | `engine/subsystems/workPackages.ts`, `engine/subsystems/shc.ts`, `engine/subsystems/ascDispatch.ts` |
 | Equipment | `berthAllocation`, `stsGroundPosition`, `shcDispatch`, `wtpPadSelection`, `ascDispatch`, `gateLaneAssignment`, `transferStallSelection` | `engine/decisions/`, the equipment subsystems |
 
