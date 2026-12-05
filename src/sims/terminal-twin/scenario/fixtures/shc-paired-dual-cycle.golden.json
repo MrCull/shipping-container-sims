@@ -3,7 +3,7 @@
   "seed": 48,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "12bb45ee3ac4e0",
+  "eventLogHash": "11f13caafb913f",
   "kpis": {
     "simTimeS": 3645.373,
     "eventsProcessed": 1176,
@@ -343,7 +343,7 @@
     },
     "loadStowage": {
       "loadPackages": 7,
-      "meanProfilesPerPackage": 2.143,
+      "meanProfilesPerPackage": 1.143,
       "loadBoxes": 16,
       "freedCellBoxes": 0,
       "freedCellPct": 0,

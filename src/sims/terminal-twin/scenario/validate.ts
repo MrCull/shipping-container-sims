@@ -77,6 +77,9 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
     err('setup.check.containerProps', { detail: `vesselPlanning.ordering must be as-today or pod-weight, got ${String(ordering)}` })
   const stow = config.vesselPlanning?.stowSequence
   if (stow !== undefined && stow !== 'tier') err('setup.check.containerProps', { detail: `vesselPlanning.stowSequence must be tier, got ${String(stow)}` })
+  const loadStowage = config.vesselPlanning?.loadStowage
+  if (loadStowage !== undefined && loadStowage !== 'grouped' && loadStowage !== 'round-robin')
+    err('setup.check.containerProps', { detail: `vesselPlanning.loadStowage must be grouped or round-robin, got ${String(loadStowage)}` })
   const shc = config.shcs?.length ?? 0
   if (shc > lim.shc.max) err('setup.check.shcCount', { min: lim.shc.min, max: lim.shc.max })
   const peak = peakTrucksPerHour(config)
