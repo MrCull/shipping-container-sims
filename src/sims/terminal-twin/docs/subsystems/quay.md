@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.65.0.
+Checked against ENGINE_VERSION 0.66.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -179,7 +179,10 @@ returns the cell and each box's half and records the booking. The rule is `free.
   holds one size except the one where the 20s end (its 20s below its 40s, TT-R07), POD bands lie with later ports
   lower, and the hold of a bay holds later ports than its deck. A unit no share takes goes to any section with room,
   then bottom-up. Empties go last, each requirement from the bay with the most free cells, on top of the laden bands.
-  A single booking (a late export) still takes the bottom-up `round-robin` cell until #432.
+  A single booking (a late export, #432) goes on top of a band of its own profile (`LoadBookingUnit.profile`; the
+  lowest stack whose top load booking has that profile, hold before deck; a lone 20 first completes such a stack's
+  lone aft half); with no such stack left, or under `round-robin`, it takes the bottom-up cell, so it is never
+  refused only because its band is full. `extraLoadCellOf` (landside) hands each booked slot's `profile` over.
 Detail of the planner's inputs (props, presets): [../scenarios-and-persistence.md](../scenarios-and-persistence.md).
 
 ### ROB bays (engine side)
@@ -366,8 +369,8 @@ POD and weight are soft preferences: nothing refuses or waits for them, broken p
 Shared cells in the engine (#203): `isLoadSlot` is true for a slot with a `loadPurpose`; `StsPicked` flips such a slot
 to its load purpose once its discharge box is lifted; a discharge package never reads a shared slot's `emptyReq`;
 `pumpLoadPrep` asks for a load box's ground position only when `cellIsEmpty` (no discharge box left in the cell).
-Late truck exports use `extraLoadCell` (a thin wrapper over `bookLoadCell`, cursor at the bay with the fewest load
-bookings) and `bookExtraExport` (`engine/subsystems/landside.ts`), so they cannot drift from the planner.
+Late truck exports use `extraLoadCell` (a thin wrapper over `bookLoadCell`: a band of the box's profile under `grouped`, else bottom-up
+with the cursor at the bay with the fewest load bookings) and `bookExtraExport` (`engine/subsystems/landside.ts`), so they cannot drift from the planner.
 The arrival bay plan floats nothing for any fixture or preset over the nine seeds tested; `fill` in
 `scenario/bayPlan.ts` would crash (not plan short) if a section ran out of cells.
 

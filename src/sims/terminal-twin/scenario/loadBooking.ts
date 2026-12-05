@@ -18,8 +18,13 @@
  * the units per bay. So a section holds one size except the one where the 20s end (its 20s below its 40s, TT-R07),
  * and the later ports lie lower: a section takes a run of the sorted list, filled tier by tier from the bottom, and a
  * band too large for its section spills into the next. The empties then go on top, one requirement in the bay with
- * the most free cells. Freed and never-used cells are equal: every non-ROB cell is free. A single booking (a late
- * export) under `grouped` still takes the bottom-up `round-robin` cell until #432 gives it a band of its profile.
+ * the most free cells. Freed and never-used cells are equal: every non-ROB cell is free.
+ *
+ * A single booking ({@link bookLoadCell}: a late export) under `grouped` (#432) goes into a band of its own profile
+ * (`LoadBookingUnit.profile`): on top of a stack whose top load booking has that profile (a lone 20 first completes
+ * such a stack's lone aft half), the lowest such stack first (hold before deck, lowest tier, bay, row). With no such
+ * stack left, or no profile given, it takes the bottom-up `round-robin` cell, so it is never refused only because its
+ * band is full. Under `round-robin` the profile is ignored.
  */
 import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig } from './types'
 import { grossKgOf, type ContainerProps } from './containerProps'
@@ -62,6 +67,8 @@ export interface LoadBookingBox {
 /** A unit takes one cell: one 40 ft box, one 20 ft box, or two 20 ft boxes (aft, fore). */
 export interface LoadBookingUnit {
   boxes: readonly LoadBookingBox[]
+  /** The unit's profile key (`scenario/loadProfile.ts`), read by a single `grouped` booking (#432); absent = no band. */
+  profile?: string
 }
 
 /** The booked cell, with the half each box of the unit takes (null for a 40 ft box). */
@@ -84,6 +91,8 @@ interface FreeStack {
   empties: boolean
   /** The top cell holds a lone aft 20 of this booking class (see {@link classOf}), or null. */
   loneAft: string | null
+  /** Profile key of the stack's top load booking (#432), or null when unknown or mixed. */
+  topProfile: string | null
 }
 
 /** A vessel's free cells for load bookings, and the rule that books into them. Built by {@link planningFreeCells} or {@link loadFreeCellsOf}. */
@@ -106,7 +115,7 @@ function emptyStacks(spec: VesselClassSpec, robBays: readonly number[]): Map<str
       for (let row = 0; row < spec.rows; row++) {
         const base = stackBaseTier(spec, row, deck)
         if (base >= (deck ? spec.holdTiers + spec.deckTiers : spec.holdTiers) || !isCellUsable(spec, row, base)) continue
-        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state: 'open', empties: false, loneAft: null })
+        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state: 'open', empties: false, loneAft: null, topProfile: null })
       }
   }
   return stacks
@@ -127,6 +136,8 @@ export type BookedSlotView = {
   purpose: 'discharge' | 'load' | 'transshipment'
   loadPurpose?: 'load' | 'transshipment'
   emptyReq?: { index: number }
+  /** Profile key of the booked load box (#432), when the caller knows it. */
+  profile?: string
 }
 
 /**
@@ -164,6 +175,8 @@ export function loadFreeCellsOf(
     st.state = state ?? 'full'
     if (!state) st.next = Infinity // a stack that already breaks TT-R07 takes nothing more
     const top = list.filter((s) => s.tier === st.next - 1)
+    const profiles = new Set(top.map((s) => s.profile))
+    st.topProfile = profiles.size === 1 ? (top[0].profile ?? null) : null
     if (top.length === 1 && top[0].half === 'aft') {
       const p = top[0]
       st.loneAft = classOf({ size: '20', purpose: p.loadPurpose ?? (p.purpose as 'load' | 'transshipment'), emptyReq: p.emptyReq?.index })
@@ -178,7 +191,30 @@ export function loadFreeCellsOf(
  * when no legal cell is left. The rule is `free.rule`; see the file comment.
  */
 export function bookLoadCell(free: LoadFreeCells, unit: LoadBookingUnit): LoadBookedCell | null {
-  return bookBottomUp(free, unit)
+  return (free.rule === 'grouped' && unit.profile !== undefined && bookInBand(free, unit, unit.profile)) || bookBottomUp(free, unit)
+}
+
+/** A `grouped` single booking (#432): the lowest stack whose top load booking has the unit's profile, or null. */
+function bookInBand(free: LoadFreeCells, unit: LoadBookingUnit, profile: string): LoadBookedCell | null {
+  const { spec } = free
+  const kind = cellKindOf(unit.boxes)
+  const cls = classOf(unit.boxes[0])
+  const band = [...free.stacks.values()].filter((st) => st.topProfile === profile && !st.empties)
+  const lower = (a: FreeStack, b: FreeStack) => Number(a.deck) - Number(b.deck) || a.next - b.next || a.bay - b.bay || a.row - b.row
+  if (kind === 'lone') {
+    const done = band.filter((st) => st.loneAft === cls).sort(lower)[0]
+    if (done) {
+      done.loneAft = null
+      return { bay: done.bay, row: done.row, tier: done.next - 1, deck: done.deck, halves: ['fore'] }
+    }
+  }
+  const st = band.filter((s) => hasRoom(spec, s) && stackAccepts(s.state, kind)).sort(lower)[0]
+  if (!st) return null
+  const tier = st.next
+  st.next++
+  st.state = stackAccepts(st.state, kind) as StackState
+  st.loneAft = kind === 'lone' ? cls : null
+  return { bay: st.bay, row: st.row, tier, deck: st.deck, halves: halvesOf(kind) }
 }
 
 const halvesOf = (kind: CellKind): CellHalf[] => (kind === 'full' ? [null] : kind === 'pair' ? ['aft', 'fore'] : ['aft'])
@@ -327,6 +363,7 @@ function bookBottomUp(free: LoadFreeCells, unit: LoadBookingUnit): LoadBookedCel
     best.state = stackAccepts(best.state, kind) as StackState
     best.empties ||= isEmpty
     best.loneAft = kind === 'lone' ? cls : null
+    best.topProfile = unit.profile ?? null
     free.cursor = isEmpty ? bay : (bay + 1) % spec.bays
     const halves: CellHalf[] = kind === 'full' ? [null] : kind === 'pair' ? ['aft', 'fore'] : ['aft']
     return { bay, row: best.row, tier, deck: best.deck, halves }

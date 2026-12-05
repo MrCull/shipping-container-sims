@@ -41,6 +41,7 @@ import {
   type BookedSlotView,
   type CellKind,
   type LoadBookingBox,
+  type LoadBookingRule,
 } from './loadBooking'
 import { podRank } from '../engine/vesselOrdering'
 
@@ -594,7 +595,8 @@ export interface ExtraLoadCell {
  * through the one load-booking function ({@link bookLoadCell}, #429) over the vessel's free cells
  * ({@link loadFreeCellsOf}: every non-ROB cell above the stack's load bookings, whether or not the cell holds a
  * discharge box at arrival, #203). Null when the vessel has no such cell left. The caller reuses the cell's discharge
- * slot when one of the same shape stands there.
+ * slot when one of the same shape stands there. Under `grouped` (`booking.rule`, #432) the box goes into a band of its
+ * `booking.profile` when one has room (the slots carry their `profile`), else bottom-up.
  */
 export function extraLoadCell(
   sizeClass: VesselConfig['sizeClass'],
@@ -602,8 +604,12 @@ export function extraLoadCell(
   size: ContainerSize,
   robBays: readonly number[] = [],
   props?: ContainerProps,
+  booking: { rule?: LoadBookingRule; profile?: string } = {},
 ): ExtraLoadCell | null {
-  const cell = bookLoadCell(loadFreeCellsOf(sizeClass, allSlots, robBays), { boxes: [{ size, purpose: 'load', props }] })
+  const cell = bookLoadCell(loadFreeCellsOf(sizeClass, allSlots, robBays, booking.rule), {
+    boxes: [{ size, purpose: 'load', props }],
+    profile: booking.profile,
+  })
   return cell && { bay: cell.bay, row: cell.row, tier: cell.tier, deck: cell.deck, half: cell.halves[0] }
 }
 

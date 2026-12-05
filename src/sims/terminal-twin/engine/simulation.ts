@@ -40,8 +40,10 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.65.0 (#430): load stowage `grouped` (vesselPlanning.loadStowage, the default) books load boxes by profile: one
 // size per bay section where the mix allows, POD bands with later ports lower, 20s paired by POD, empties on top.
 // Bookings, event-log hashes and goldens change; `round-robin` keeps the 0.64.0 bookings.
+// 0.66.0 (#432): under `grouped` a late export (a truck-delivered box booked after the run starts) goes on top of a
+// band of its own profile when one has room, else bottom-up as before; `round-robin` is unchanged.
 /** Bump when engine behaviour changes in a way that invalidates snapshots. */
-export const ENGINE_VERSION = '0.65.0'
+export const ENGINE_VERSION = '0.66.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
