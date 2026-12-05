@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.69.0.
+Checked against ENGINE_VERSION 0.70.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -178,12 +178,17 @@ returns the cell and each box's half and records the booking. The rule is `free.
   (so a twin cell holds one POD except then; before 0.69.0 a lone 20 completed any POD's half).
   The laden units are sorted 20s then 40s, each later POD first, twin pairs before lone 20s, heavy first (one run per
   profile), and laid along the
-  bay sections (bay order, hold before deck), each bay taking an even share of the laden boxes, counted as moves the
-  way the crane plan counts them (a twin pair is two; hold first; #433, 0.68.0): a section takes
+  bay sections (bay order, hold before deck), each bay taking its share of the laden boxes, counted as moves the
+  way the crane plan counts them (a twin pair is two; hold first; #433, 0.68.0). The shares are set against each
+  bay's discharge moves (`bookLoadCells(..., discharge)`, #437, 0.70.0): each box goes to the bay with the fewest
+  moves so far (discharge plus share), so a bay with more discharge gets fewer loads and every bay's discharge plus
+  laden load comes out as level as the cargo allows (before 0.70.0 each bay got an even share, so the crane on the
+  busiest discharge bays also got a full load share). A twin pair over its bay's share takes the box from the later
+  bay with the most moves; a unit no share takes goes to the bay with the fewest moves that has room, then bottom-up. A section takes
   a run of the sorted list from its lowest stack up, a band too large spills into the next section. So a section
   holds one size except the one where the 20s end (its 20s below its 40s, TT-R07), POD bands lie with later ports
-  lower, and the hold of a bay holds later ports than its deck. A unit no share takes goes to the bay with the fewest
-  laden boxes that has room, then bottom-up. (Before 0.68.0 the share counted units, so the twin pairs, sorted first,
+  lower, and the hold of a bay holds later ports than its deck.
+  (Before 0.68.0 the share counted units, so the twin pairs, sorted first,
   put extra boxes in the first bays: on the peak day at moves scale 0.25 V002's bay 11 got 194 load boxes against
   128 in its other two bays, and its crane finished 1.5 h later than under `round-robin`.) Empties go last, each requirement from the bay with the most free cells, on top of the laden bands.
   A single booking (a late export, #432) goes on top of a band of its own profile (`LoadBookingUnit.profile`; the

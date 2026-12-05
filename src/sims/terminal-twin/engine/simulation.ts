@@ -53,7 +53,7 @@ import { assertValidScenario } from '../scenario/validate'
 // in a tier made several). Twin 20s pair only within one POD and a lone 20 completes a half of its own POD first
 // (another POD's only as a last resort); a lone 20 completing a half now counts in its bay's share. Bookings, package
 // ids, event-log hashes and goldens change; `round-robin` is unchanged.
-export const ENGINE_VERSION = '0.69.0'
+export const ENGINE_VERSION = '0.70.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */

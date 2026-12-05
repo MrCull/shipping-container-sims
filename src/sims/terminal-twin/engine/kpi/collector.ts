@@ -497,14 +497,17 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
     delete holdSince[id]
   }
 
+  /** Record crane `id`'s rail wait from its start (`end` when none is open) to `end`, and clear it. */
+  function closeRail(id: string, end: number): void {
+    acc.interval(clock, 'sts.waitRailS', id, railSince[id] ?? end, end)
+    railSince[id] = null
+    railEnd[id] = null
+  }
+
   function flushRail(upTo: number): void {
     for (const id of Object.keys(railEnd)) {
       const end = railEnd[id]
-      if (end !== null && upTo > end) {
-        acc.interval(clock, 'sts.waitRailS', id, railSince[id] ?? end, end)
-        railSince[id] = null
-        railEnd[id] = null
-      }
+      if (end !== null && upTo > end) closeRail(id, end)
     }
   }
 
@@ -576,6 +579,13 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         if (railSince[id] != null) railEnd[id] = e.t
         break
       }
+      // a hatch start ends a rail wait as a move start does (the engine's railWaitS closes there too, #436); a blocked
+      // start re-emits StsWaitingForRail at the same time, which reopens it
+      case 'StsHatchStarted': {
+        const id = e.payload.stsId
+        if (railSince[id] != null) railEnd[id] = e.t
+        break
+      }
       case 'StsWaitingForRail': {
         const id = e.payload.stsId
         railSince[id] ??= e.t
@@ -591,9 +601,14 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         waitShcSince[id] = null
         break
       }
-      case 'StsWorkComplete':
-        waitWorkSince[e.payload.stsId] = e.t
+      case 'StsWorkComplete': {
+        // a crane with no work left waits for no rail: close a rail wait still open, so it never overlaps the
+        // work wait that starts here (sts.waitWorkS is already out of the net denominator, #436)
+        const id = e.payload.stsId
+        if (railSince[id] != null) closeRail(id, railEnd[id] ?? e.t)
+        waitWorkSince[id] = e.t
         break
+      }
       case 'StsPicked': {
         for (const from of [e.payload.from, e.payload.twin?.from]) {
           if (!from) continue

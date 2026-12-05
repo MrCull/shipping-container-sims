@@ -336,6 +336,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
       cameraPosition: camera.position,
       frustum,
       screen: { camera, width: host.value?.clientWidth || 1, height: host.value?.clientHeight || 1 },
+      formatNumber: (n) => store.fmt.number(n, 0),
     })
     store.positional.update(camera.position, view.soundSources())
     const poseDone = performance.now()

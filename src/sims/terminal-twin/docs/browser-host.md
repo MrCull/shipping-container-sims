@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.69.0.
+Checked against ENGINE_VERSION 0.70.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -402,15 +402,28 @@ View only: no event, state or golden change. `modules/vesselStatus.ts#buildVesse
 `quay.mooringS`, moves total/done, per STS) into a phase (`approaching waiting mooring berthed working unmooring
 departed`; `berthed` = alongside, no move yet, "starting soon", no countdown), operations start (actual berth time, or
 allocation + mooring flagged `opsStartEstimated`, null while waiting), `countdownS` (>= 0, null once working), moves
-and a `label` (null from the first move). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
+and a `label` (phase and countdown before work; from the first move to departure, phase and `moves` done/total, #427;
+null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
 
 - Adapters: `collectVesselStatusInput(q, config, id)` (worker query `vesselStatus`; moves from non-hatch work
   packages) feeds the inspector popup via the vessel kind's `loadExtras`; `vesselStatusInputFromModel(model, id, t)`
-  (scene model, no moves) feeds the labels each frame. The popup builds the view with `store.displayTime`, so the
+  (scene model) feeds the labels each frame: its moves are the counts the worker sends on every vessel status entry
+  (`EntityStateChange.moves`, the same package figures as the popup, re-counted on `Sts*`, `WorkPackage*` and
+  `Vessel*` events; `SceneModel.vesselMoves(id, t)`), else the planned call size before the crane split. The popup builds the view with `store.displayTime`, so the
   countdown ticks between 500 ms refreshes. Test ids `tt-vessel-status` (`data-phase`), `tt-vessel-phase`,
   `tt-vessel-eta`, `tt-vessel-ops-start`, `tt-vessel-countdown`, `tt-vessel-moves`, `tt-vessel-sts-moves`.
 - Floating label: `modules/vesselCountdownLabels.ts` (one sprite per vessel, skin colours, redrawn on text change)
-  shows "V001 · Mooring · 24:52" while waiting or mooring, independent of the Labels overlay; `scene().vesselLabels`.
+  shows "V001 · Mooring · 24:52" while waiting or mooring, then "V001 · Working · 412 / 1,800" over a thin
+  `--tt-data-active` bar until departure (#427), independent of the Labels overlay; `scene().vesselLabels` (with
+  `moves`). The numbers use the UI locale (`Formatter.number`, passed in as `SceneFrameInput.formatNumber`; en-US
+  headless). The popup's moves bar uses the same token. The worker re-counts a vessel's moves only on the events in
+  `engineHost.ts#RECOUNT_EVENTS` (a lift starts, the vessel berths, a package changes status) and the crane plan's
+  `DecisionResolved`; before the crane split the count is the planned call size (`vesselStatus.ts#plannedMoves`).
+- Bay Viewer vessel bar (#427): `bayView.ts#vesselProgress(data, plan)` sums the bay strip for the plan shown
+  (`done`, `total`) and both plans (`overall`, the tooltip); test id `tt-bay-vessel-bar` (`data-done`, `data-total`).
+  It counts cells done (box off the spreader) and says so: "Vessel: 6 of 12 boxes done", the tooltip "counted as each
+  box lands (the vessel label counts from the lift)", the bay strip's "boxes done" wording; it can trail the popup and
+  label, which count from the lift.
 
 ## Locale, units and the message catalogue
 

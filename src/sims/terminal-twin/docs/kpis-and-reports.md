@@ -1,6 +1,6 @@
 # KPIs, end conditions and reports
 
-Checked against ENGINE_VERSION 0.69.0.
+Checked against ENGINE_VERSION 0.70.0.
 
 Read this when you need to measure a run (moves per hour, waits, utilisation), stop a run at a condition, read or change
 a golden summary, export KPIs or events, or find out where crane and box time goes (`tt:profile`, `tt:sts`). The dashboard
@@ -52,7 +52,7 @@ Units: count, moves/h, s, pct, ratio, m. "Per" is the entity kind.
 | `sts.net-moves-per-hour` | sts | moves / (hours on a vessel minus SHC wait minus rail wait) |
 | `sts.wait-shc-s` | sts | seconds waiting for a free ground position (discharge) or for the export box (load) |
 | `sts.wait-work-s` | sts | seconds with no work: from the start (or `StsWorkComplete`) to the next move start |
-| `sts.wait-rail-s` | sts | seconds waiting for the rail (a neighbour closer than `stsMinSpacingM`) |
+| `sts.wait-rail-s` | sts | seconds waiting for the rail (a neighbour closer than `stsMinSpacingM`): from the first `StsWaitingForRail` to the move, load or hatch start that goes ahead, or `StsWorkComplete`, so it matches the engine's `railWaitS` and never overlaps the work wait (#436) |
 | `wp.released`, `wp.completed` | sts | work packages released / completed |
 | `wp.lead-time-s` | sts | mean release to start of work (the yard's look-ahead) |
 | `berth.moves-per-hour` | terminal | all crane moves / hours with a vessel berthed and working |
@@ -102,7 +102,7 @@ busiest SHC (most `shc.jobs`), longest wait (anchorage, ground-position wait or 
 | `simTimeS`, `eventsProcessed`, `movesCompleted`, `vesselsCompleted` | measured period (after a warm-up: from its end); `warmUp { durationS, ended }` only with a measurement warm-up (a `warmup` yard start or `measurementWarmUpS`, TT-14, #311) |
 | `sts[id]` | `moves, cycles, twinLifts, grossMovesPerHour, railWaitS` |
 | `vessels[id]` | `sizeClass, arrivedAtS, anchorageWaitS, berthX, berthedAtS, departedAtS, turnaroundS` (berthed to departed), `sts[]` |
-| `quay` | `vesselsWaited`, `anchorageWaitS { total, mean, max }` |
+| `quay` | `vesselsWaited`, `anchorageWaitS { total, mean, max }`, `berthTimeS { total, vessels }` (departed minus berthed, summed over the vessels that departed) |
 | `handlers[dp]` | see [decision-points.md](decision-points.md); decision points never called are omitted |
 | `horizontal` | `boxesToWtp`; per SHC `jobs, emptyDistanceM, loadedDistanceM, reservationWaitS, stateS, handovers, parkingReturns, queueArrivals`; `stsGroundPositionWaitS` per STS |
 | `yard` | `boxesStacked, boxesInTransit, allocationFailures`, `grouping { placements, mixedStack, orderBroken, mixedBay }` (only with `grouped`), `rehandles { total, productiveMoves, perProductiveMove, failures }`, per block and per ASC (gantry/trolley/hoist m, pad wait, rail wait, busy, yields) |
@@ -198,7 +198,7 @@ use it. `tt:run --events <file>` (JSON lines, one event per line) is the format 
 ## CLI summary (`tt:run`)
 
 `cli/runCli.ts` prints, in order: scenario and seed, `Started`, `Stopped` (with end reason), `Async mode`, `Sim time`,
-`Event-log hash`, `Moves completed`, `Vessels done`, one line per STS and per vessel, `Quay:`, `Hatch covers:` (if any),
+`Event-log hash`, `Moves completed`, `Vessels done`, one line per STS and per vessel, `Berth time:` (summed berth time and vessel count), `Quay:`, `Hatch covers:` (if any),
 `Load stowage:` (if any: load packages, mean profiles per package, freed-cell share; per vessel arrival fill),
 `Horizontal:` (per SHC jobs, distances, reservation wait, handovers, parking returns, queue arrivals, state time;
 ground-position waits), `Headline KPIs:`, `Landside:` (if on), `TOS handlers:`, `Invariants:`, `First error:`. Dwell,

@@ -683,6 +683,7 @@ const en = {
   'vesselStatus.perSts': '{id}: {done} done, {remaining} remaining',
   'vesselStatus.label': '{id} · {phase} · {countdown}',
   'vesselStatus.labelNoCountdown': '{id} · {phase}',
+  'vesselStatus.labelMoves': '{id} · {phase} · {done} / {total}',
 
   // Bay viewer (spec #106, #115)
   'bayViewer.title': 'Bay viewer',
@@ -695,6 +696,8 @@ const en = {
   'bayViewer.strip': 'Bays, bow to stern',
   'bayViewer.stripBay': 'Bay {bay}: {state}',
   'bayViewer.stripProgress': '{done} of {total} boxes done',
+  'bayViewer.vesselProgress': 'Vessel: {done} of {total} boxes done',
+  'bayViewer.vesselProgressOverall': 'Whole call (discharge and load): {done} of {total} boxes done, counted as each box lands (the vessel label counts from the lift)',
   'bayViewer.stripState.rob': 'remain on board',
   'bayViewer.stripState.empty': 'nothing planned',
   'bayViewer.stripState.idle': 'not started',

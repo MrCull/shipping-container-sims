@@ -41,6 +41,8 @@ export interface SceneFrameInput {
   cameraPosition: THREE.Vector3
   frustum: THREE.Frustum
   screen?: LabelScreen
+  /** The UI locale's number format (`Formatter.number`, GLOSSARY "Display settings") for numbers drawn in the scene; en-US when absent (headless). */
+  formatNumber?: (n: number) => string
 }
 
 /**
@@ -83,6 +85,7 @@ export class SceneDriver {
       view.setOverlays(input.overlays)
     }
     view.setColourBy(input.colourBy, input.robDisplay)
+    if (input.formatNumber) view.formatNumber = input.formatNumber
     const key = `${Math.floor(input.hour * 60)}:${input.lockDaylight}`
     if (key !== this.lightingKey) {
       this.lightingKey = key

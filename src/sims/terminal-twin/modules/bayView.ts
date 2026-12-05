@@ -23,6 +23,7 @@ import type { ContainerSize, VesselSizeClass } from '../scenario/types'
 import { isCellUsable, vesselSlotId, VESSEL_CLASSES, type CellHalf } from '../scenario/vesselClasses'
 import { colourOf, DEFAULT_ROB_DISPLAY, legendOf, robColourOf, type ColourBy, type ColourContext, type ColourSubject, type RobDisplay } from './colourBy'
 import { vesselBayNumber, vesselRowNumber, vesselTierNumber } from './locationNotation'
+import type { MovesCount } from './vesselStatus'
 
 export type CellStatus = 'planned-discharge' | 'planned-load' | 'in-progress' | 'done' | 'rob' | 'empty'
 export const CELL_STATUSES: readonly CellStatus[] = ['planned-discharge', 'planned-load', 'in-progress', 'done', 'rob', 'empty']
@@ -373,6 +374,21 @@ export function stripOf(raw: BayViewData, plan?: BayPlan): StripEntry[] {
 export function remainingByPlan(raw: BayViewData): Record<BayPlan, number> {
   const left = (plan: BayPlan): number => stripOf(raw, plan).reduce((n, e) => n + e.total - e.done, 0)
   return { discharge: left('discharge'), load: left('load') }
+}
+
+/** The whole vessel's progress (#427): `done` of `total` for the plan shown (the bay strip summed), and both plans together. */
+export interface VesselProgress {
+  done: number
+  total: number
+  overall: MovesCount
+}
+
+export function vesselProgress(raw: BayViewData, plan: BayPlan): VesselProgress {
+  const sum = (p: BayPlan): MovesCount =>
+    stripOf(raw, p).reduce((n, e) => ({ done: n.done + e.done, total: n.total + e.total }), { done: 0, total: 0 })
+  const shown = sum(plan)
+  const other = sum(plan === 'load' ? 'discharge' : 'load')
+  return { ...shown, overall: { done: shown.done + other.done, total: shown.total + other.total } }
 }
 
 /** The colour context of a vessel's data: the scenario's ports, else the ports on this vessel. */
