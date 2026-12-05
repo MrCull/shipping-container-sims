@@ -3,10 +3,10 @@
   "seed": 2,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "0a835c28c85249",
+  "eventLogHash": "098ee416106861",
   "kpis": {
-    "simTimeS": 9652.229,
-    "eventsProcessed": 2201,
+    "simTimeS": 9662.952,
+    "eventsProcessed": 2250,
     "movesCompleted": 60,
     "vesselsCompleted": 2,
     "sts": {
@@ -14,7 +14,7 @@
         "moves": 60,
         "cycles": 49,
         "twinLifts": 11,
-        "grossMovesPerHour": 22.704,
+        "grossMovesPerHour": 22.678,
         "railWaitS": 0
       }
     },
@@ -37,8 +37,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 5460,
-        "departedAtS": 9652.229,
-        "turnaroundS": 4192.229,
+        "departedAtS": 9662.952,
+        "turnaroundS": 4202.952,
         "sts": [
           "STS01"
         ]
@@ -181,9 +181,9 @@
       },
       "workPackageRelease": {
         "handler": "strategy:keep-k-ahead",
-        "calls": 23,
-        "resolved": 23,
-        "ok": 23,
+        "calls": 31,
+        "resolved": 31,
+        "ok": 31,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -227,17 +227,17 @@
       "shcs": {
         "SHC01": {
           "jobs": 49,
-          "emptyDistanceM": 13267.567,
-          "loadedDistanceM": 5774.433,
-          "reservationWaitS": 0,
+          "emptyDistanceM": 13262.067,
+          "loadedDistanceM": 5779.933,
+          "reservationWaitS": 70.965,
           "stateS": {
-            "parked": 4651.032,
-            "moving-to-collect": 1276.469,
+            "parked": 4587.151,
+            "moving-to-collect": 1347.433,
             "queuing-to-collect": 0,
-            "collecting": 1486.081,
+            "collecting": 1485.393,
             "moving-to-deliver": 171.5,
             "queuing-to-deliver": 0,
-            "delivering": 2067.147
+            "delivering": 2071.475
           },
           "handovers": 98,
           "parkingReturns": 49,
@@ -249,7 +249,7 @@
           "loadedDistanceM": 1302,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 8547.705,
+            "parked": 8558.428,
             "moving-to-collect": 240.131,
             "queuing-to-collect": 0,
             "collecting": 371.78,
@@ -267,7 +267,7 @@
           "loadedDistanceM": 0,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 9652.229,
+            "parked": 9662.952,
             "moving-to-collect": 0,
             "queuing-to-collect": 0,
             "collecting": 0,
@@ -281,7 +281,7 @@
         }
       },
       "stsGroundPositionWaitS": {
-        "STS01": 483.842
+        "STS01": 523.111
       }
     },
     "yard": {
@@ -309,7 +309,7 @@
         "B01-ASC1": {
           "jobs": 71,
           "gantryM": 5453.1,
-          "trolleyM": 931,
+          "trolleyM": 938.5,
           "hoistM": 2456.422,
           "padWaitS": 0
         }
@@ -319,28 +319,28 @@
       "IMPORT": {
         "count": 34,
         "departed": 0,
-        "meanS": 7927.195,
-        "maxS": 9519.398
+        "meanS": 7937.918,
+        "maxS": 9530.122
       },
       "EXPORT": {
         "count": 24,
         "departed": 24,
-        "meanS": 7853.342,
-        "maxS": 9573.902
+        "meanS": 7824.969,
+        "maxS": 9584.626
       },
       "STORAGE": {
         "count": 2,
         "departed": 0,
-        "meanS": 8387.084,
-        "maxS": 8956.072
+        "meanS": 8397.808,
+        "maxS": 8966.795
       }
     },
     "workPackages": {
-      "released": 21,
-      "started": 21,
-      "completed": 21,
-      "leadTimeMeanS": 670.535,
-      "leadTimeMaxS": 2389.682,
+      "released": 29,
+      "started": 29,
+      "completed": 29,
+      "leadTimeMeanS": 490.06,
+      "leadTimeMaxS": 1178.458,
       "boxesLoaded": 24
     },
     "ordering": {
@@ -355,8 +355,8 @@
       }
     },
     "loadStowage": {
-      "loadPackages": 7,
-      "meanProfilesPerPackage": 2.143,
+      "loadPackages": 15,
+      "meanProfilesPerPackage": 1,
       "loadBoxes": 24,
       "freedCellBoxes": 0,
       "freedCellPct": 0,
@@ -380,7 +380,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 1970,
+    "checks": 2011,
     "violations": 0,
     "first": null
   },

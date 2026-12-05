@@ -51,9 +51,14 @@ const cellPx = computed(() => {
   return Math.max(8,Math.min(MAX_CELL_PX, Math.floor((SECTION_WIDTH_PX - 2 * (rows - 1)) / rows)))
 })
 
+/** The package row under the pointer (#431): its cells are outlined, so a bay section's several load bands show apart. */
+const focusPackage = ref<string | null>(null)
+const focusCells = computed(() => new Set(view.value?.packages.find((p) => p.id === focusPackage.value)?.slotIds ?? []))
+
 function cellClass(c: BayCell): string[] {
   const out = [`st-${c.status}`]
   if (c.colour !== null) out.push('coloured')
+  if (focusCells.value.has(c.slotId)) out.push('in-package')
   return out
 }
 
@@ -399,6 +404,8 @@ onBeforeUnmount(() => {
               class="pkg"
               :data-package="p.id"
               :data-status="p.status"
+              @pointerenter="focusPackage = p.id"
+              @pointerleave="focusPackage = null"
             >
               <div class="pkg-head">
                 <span class="pkg-kind">{{ t('bayViewer.pkgLine', { kind: t(`bayViewer.pkg.${p.kind}` as MessageKey), section: p.section === 'deck' ? t('bayViewer.deck') : t('bayViewer.hold') }) }}</span>
@@ -409,6 +416,7 @@ onBeforeUnmount(() => {
               </div>
               <div class="pkg-meta">
                 <span>{{ t('bayViewer.pkgSts', { sts: p.stsId }) }}</span>
+                <span v-if="p.tiers">{{ t('bayViewer.pkgTiers', { from: String(p.tiers[0]).padStart(2, '0'), to: String(p.tiers[1]).padStart(2, '0') }) }}</span>
                 <span v-if="p.total !== null">{{ t('bayViewer.progress', { done: p.done ?? 0, total: p.total }) }}</span>
               </div>
               <div
@@ -823,6 +831,13 @@ h2 {
 }
 .cell.st-done {
   opacity: 0.4;
+}
+/* The cells of the package row under the pointer (#431). */
+.cell.in-package {
+  opacity: 1;
+  outline: 2px solid var(--tt-text);
+  outline-offset: 0;
+  z-index: 2;
 }
 .cell.st-rob {
   background-image: repeating-linear-gradient(45deg, var(--tt-hatch) 0 2px, transparent 2px 5px);

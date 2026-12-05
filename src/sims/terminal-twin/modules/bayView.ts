@@ -264,9 +264,13 @@ export interface PackageRow {
   status: WorkPackage['status']
   stsId: string
   seq: number
-  /** Boxes done and planned in this bay section (discharge and load packages; null for a hatch step). */
+  /** Boxes done and planned in this package (discharge and load packages; null for a hatch step). */
   done: number | null
   total: number | null
+  /** The package's cells in this bay (a load package: its own band, #431; a discharge package: its section's discharge cells; a hatch step: none). */
+  slotIds: string[]
+  /** Maritime tier numbers of the package's cells, lowest and highest; null for a hatch step. A bay section can hold several load packages one above the other (#431). */
+  tiers: [number, number] | null
 }
 
 export interface LegendEntry {
@@ -559,15 +563,25 @@ export function buildBayView(raw: BayViewData, bay: number, opts: BayViewOptions
     sections: sections.map((s) => panelSection(s, half)),
   }))
 
+  const slotOfPlanned = new Map(data.slots.filter((x) => x.plannedContainerId).map((x) => [x.plannedContainerId as string, x.id]))
+  const loadPackageSlots = (p: WorkPackage): Set<string> =>
+    new Set([...(p.emptyReq?.slotIds ?? []), ...p.containerIds.map((id) => slotOfPlanned.get(id)).filter((id): id is string => !!id)])
+  const tierNumberOf = new Map<string, number>()
+  for (const sec of sections) for (const t of sec.tiers) for (const pos of t.positions) for (const c of pos.cells) tierNumberOf.set(c.slotId, t.number)
   const packages = data.packages
     .filter((p) => p.vesselId === data.vesselId && p.bay === bay)
     .filter((p) => opts.plan === undefined || (opts.plan === 'load' ? p.kind !== 'discharge' : p.kind !== 'load'))
     .sort((a, b) => (a.stsId < b.stsId ? -1 : a.stsId > b.stsId ? 1 : a.seq - b.seq))
     .map((p) => {
       const deck = p.section === 'deck'
-      const mine = allCells.filter((c) => c.deck === deck && (p.kind === 'discharge' ? c.purpose === 'discharge' : p.kind === 'load' ? c.purpose !== null && c.purpose !== 'discharge' : false))
+      // a load package is its own cells: grouped stowage cuts one package per profile band (#431), so a bay section can hold several
+      const own = p.kind === 'load' ? loadPackageSlots(p) : null
+      const mine = allCells.filter((c) =>
+        own ? own.has(c.cell.slotId) : c.deck === deck && (p.kind === 'discharge' ? c.purpose === 'discharge' : p.kind === 'load' ? c.purpose !== null && c.purpose !== 'discharge' : false),
+      )
       const hatch = p.kind === 'hatch-remove' || p.kind === 'hatch-replace'
       const planned = mine.filter((c) => c.cell.status !== 'empty')
+      const numbers = planned.map((c) => tierNumberOf.get(c.cell.slotId) as number)
       return {
         id: p.id,
         kind: p.kind,
@@ -577,6 +591,8 @@ export function buildBayView(raw: BayViewData, bay: number, opts: BayViewOptions
         seq: p.seq,
         done: hatch ? null : planned.filter((c) => c.cell.status === 'done').length,
         total: hatch ? null : planned.length,
+        slotIds: hatch ? [] : planned.map((c) => c.cell.slotId),
+        tiers: hatch || numbers.length === 0 ? null : [Math.min(...numbers), Math.max(...numbers)],
       } satisfies PackageRow
     })
 

@@ -122,12 +122,17 @@ describe('vessel-ordering-pod-weight fixture', () => {
     expect(sim.kpiReport().movesCompleted).toBe(asToday.kpiReport().movesCompleted)
   })
 
-  it('keeps one package per bay section and the hatch steps of as-today', () => {
-    const shape = (s: Simulation) => s.query.workPackages().map((p) => [p.kind, p.section, p.bay, p.kind.startsWith('hatch') ? p.hatchPanelId : null])
+  it('keeps one discharge package per bay section, the load bay sections and the hatch steps of as-today', () => {
+    // grouped load stowage (#431) cuts a load package per profile band, and the order within a tier decides how many
+    // runs a band makes: compare the load side by bay section, the rest package by package
+    const shape = (s: Simulation) =>
+      s.query.workPackages().filter((p) => p.kind !== 'load').map((p) => [p.kind, p.section, p.bay, p.kind.startsWith('hatch') ? p.hatchPanelId : null])
+    const loadSections = (s: Simulation) => [...new Set(s.query.workPackages().filter((p) => p.kind === 'load').map((p) => `${p.bay}:${p.section}`))].sort()
     expect(shape(sim).length).toBeGreaterThan(0)
     expect(shape(sim)).toEqual(shape(asToday))
-    // one package per bay section and kind (an empties requirement has its own package)
-    const sections = sim.query.workPackages().filter((p) => (p.kind === 'discharge' || p.kind === 'load') && !p.emptyReq).map((p) => `${p.kind}:${p.bay}:${p.section}`)
+    expect(loadSections(sim)).toEqual(loadSections(asToday))
+    // one discharge package per bay section
+    const sections = sim.query.workPackages().filter((p) => p.kind === 'discharge').map((p) => `${p.bay}:${p.section}`)
     expect(new Set(sections).size).toBe(sections.length)
     // a hatch job may restart after a lashing wait, so compare each (panel, op) once, in order of first start
     const hatchSteps = (s: Simulation) => [...new Set(ofType(s, 'StsHatchStarted').map((e) => `${e.payload.panelId} ${e.payload.op}`))]
