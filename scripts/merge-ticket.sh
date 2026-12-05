@@ -12,12 +12,14 @@
 # "Checked against ENGINE_VERSION" line of each Terminal Twin doc the ticket changed is raised to it.
 # A merge that changes tests/drawn-boxes.reference.json runs the render-budget smoke and fails when it is over (#364).
 # A merge that changes a .vue file and adds nothing under docs/prototypes/<N>/ warns.
-# Stops (without committing) on any other conflict, conflict markers or a failed check. A verified merge then sets the
+# Stops without committing on any other conflict (the index left as git's merge left it). A check that fails once the
+# merge commit exists (golden regeneration, verify, the render budget) stops with that commit on the integration branch
+# and prints the `git reset --hard <pre-merge tip>` line that undoes it. A verified merge then sets the
 # ticket's row in handover.md to "merged in branch (<merge sha>)" and commits that alone (tested by
 # scripts/test-merge-ticket.sh), with a `Claude-Session: $CLAUDE_SESSION_URL` trailer when that variable is set
 # (export it to the session link before running). The GitHub merged-in-branch label stays a manual step (docs/agents/implementing.md).
 set -euo pipefail
-if [ -z "${MERGE_TICKET_LOGGING:-}" ]; then
+if [ -z "${MERGE_TICKET_LOGGING:-}" ] && [ "${BASH_SOURCE[0]}" = "$0" ]; then
   export MERGE_TICKET_LOGGING=1
   set +e
   "$0" "$@" 2>&1 | tee .merge-ticket.log
@@ -81,7 +83,8 @@ resolve_engine_version() {
     side && /^=======$/ {side = 2; next}
     side && /^>>>>>>> /{side = 0; if (hasv) vline(); next}
     side && /^export const ENGINE_VERSION = / {hasv = 1; next}
-    side == 2 && index($0, "// " b) == 1 {$0 = "// " next_v substr($0, length("// " b) + 1)}
+    side == 2 { match($0, /^[ \t]*/); lead = substr($0, 1, RLENGTH); rest = substr($0, RLENGTH + 1)
+                if (index(rest, "// " b) == 1) $0 = lead "// " next_v substr(rest, length("// " b) + 1) }
     side {print; next}
     /^export const ENGINE_VERSION = / {vline(); next}
     {print}' "$file" > "$file.tmp" && mv "$file.tmp" "$file"
@@ -90,32 +93,46 @@ resolve_engine_version() {
 }
 
 # resolve_conflicts: resolves a merge whose only conflicts are the engine simulation module (resolve_engine_version)
-# and *.golden.json files (theirs taken here; regenerate_goldens re-blesses them on the merged tree), then commits it.
-# Returns 1, touching nothing, when any other file conflicts. Sets golden_sims to the sims whose goldens conflicted.
+# and *.golden.json files present on both sides (theirs taken here; regenerate_goldens re-blesses them on the merged
+# tree), then commits it. Returns 1 when any other file conflicts (a golden one side deleted included) or a step fails,
+# with every file it touched put back in its conflicted state. Sets golden_sims to the sims whose goldens conflicted.
+# It runs as the right-hand side of `!git merge && !resolve_conflicts`, where set -e is off: every step is checked.
 golden_sims=""
 resolve_conflicts() {
-  local unmerged f goldens=() has_engine=""
+  local unmerged f goldens=() has_engine="" touched=() sims=""
   unmerged="$(git diff --name-only --diff-filter=U)"
   [ -n "$unmerged" ] || return 1
   while IFS= read -r f; do
     if [ "$f" = "$engine" ]; then has_engine=1
-    elif [[ "$f" == *.golden.json ]]; then goldens+=("$f")
+    elif [[ "$f" == *.golden.json ]] && git rev-parse -q --verify ":2:$f" >/dev/null &&
+         git rev-parse -q --verify ":3:$f" >/dev/null; then goldens+=("$f")
     else return 1; fi
   done <<< "$unmerged"
-  if [ -n "$has_engine" ]; then resolve_engine_version || return 1; fi
+  if [ -n "$has_engine" ]; then
+    touched+=("$engine")
+    resolve_engine_version || { restore_conflicts "${touched[@]}"; return 1; }
+  fi
   for f in "${goldens[@]}"; do
-    git checkout -q --theirs -- "$f"
-    git add -- "$f"
-    [[ "$f" =~ ^src/sims/([^/]+)/ ]] && golden_sims="$(printf '%s\n%s\n' "$golden_sims" "${BASH_REMATCH[1]}" | sed '/^$/d' | sort -u)"
+    touched+=("$f")
+    { git checkout -q --theirs -- "$f" && git add -- "$f"; } || { restore_conflicts "${touched[@]}"; return 1; }
+    [[ "$f" =~ ^src/sims/([^/]+)/ ]] && sims="$(printf '%s\n%s\n' "$sims" "${BASH_REMATCH[1]}" | sed '/^$/d' | sort -u)"
   done
+  git commit -q --no-edit || { restore_conflicts "${touched[@]}"; return 1; }
+  golden_sims="$sims"
   [ ${#goldens[@]} -eq 0 ] || echo "Golden conflicts taken from the ticket, regenerated on the merged tree next: ${goldens[*]}"
-  git commit -q --no-edit
 }
 
-# fold_into_merge <message>: commits the staged change into the merge commit this run made, or as a commit of its
-# own when HEAD is not one.
+# restore_conflicts <file>...: puts each file back to its conflicted merge state (markers in the tree, unmerged index).
+restore_conflicts() {
+  local f
+  for f in "$@"; do rm -f "$f.tmp"; git checkout -q -m -- "$f" 2>/dev/null || true; done
+}
+
+# fold_into_merge <message>: commits the staged change into the merge commit this run made (first parent the pre-merge
+# tip), or as a commit of its own otherwise. On a fast-forward HEAD is the implementer's own merge commit, already on
+# the ticket branch: its first parent is not the pre-merge tip, so it is never rewritten.
 fold_into_merge() {
-  if [ "$(git rev-parse HEAD)" != "$before" ] && git rev-parse -q --verify HEAD^2 >/dev/null; then
+  if [ "$(git rev-parse -q --verify HEAD^1)" = "$before" ] && git rev-parse -q --verify HEAD^2 >/dev/null; then
     git commit -q --amend --no-edit
   else
     git commit -q -m "$1"
@@ -165,6 +182,9 @@ warn_screenshot() {
   echo "WARNING: $1 changes .vue files but adds no screenshot under $dir (docs/agents/implementer-brief.md, Screenshot):" $vue >&2
 }
 
+# Sourced (scripts/test-merge-ticket.sh): define the functions only.
+[ "${BASH_SOURCE[0]}" = "$0" ] || return 0
+
 current="$(git rev-parse --abbrev-ref HEAD)"
 git fetch -q origin "$current"
 git merge --ff-only "origin/$current" >/dev/null 2>&1 || true
@@ -180,6 +200,8 @@ if ! git merge --no-edit "$branch" && ! resolve_conflicts; then
   fi
   exit 1
 fi
+# From here the merge is committed on the integration branch: a failed step says how to undo it.
+trap 'code=$?; [ "$code" -eq 0 ] || echo "FAILED after the merge commit: it is still on $current. Undo it with: git reset --hard $before" >&2' EXIT
 bump_doc_versions "$branch"
 regenerate_goldens
 merged="$(git rev-parse --short HEAD)"
@@ -188,7 +210,7 @@ pnpm run verify "$before"
 # A new drawn-boxes reference changes the TTI baseline scene and so the render budget (#364): over budget fails here.
 if ! git diff --quiet "$before" HEAD -- src/sims/terminal-twin/tests/drawn-boxes.reference.json; then
   echo "drawn-boxes.reference.json changed: running the render-budget smoke."
-  pnpm run test:smoke --project=dev --grep "rendering budget"
+  pnpm run test:smoke --project dev --grep "rendering budget"
 fi
 if [ "$smoke" = "all" ]; then
   pnpm run test:smoke --project dev --grep-invert @load

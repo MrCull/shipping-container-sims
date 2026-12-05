@@ -2,7 +2,9 @@
 # Tests scripts/merge-ticket.sh on scratch repositories: after a green merge the ticket's row in handover.md reads
 # "merged in branch (<merge sha>)" in a commit of its own, with no other line changed; a failed check or a missing row
 # leaves handover.md alone. Cases 9 to 14 (#425 retro): changelog-comment and golden conflicts resolved, doc
-# "Checked against" lines raised, the render-budget smoke on a drawn-boxes change, the screenshot warning. `pnpm` is a fake that succeeds unless FAKE_PNPM_FAIL names the command that must fail.
+# "Checked against" lines raised, the render-budget smoke on a drawn-boxes change, the screenshot warning. Case 15 (#438 review): no amend of
+# the ticket's own merge commit on a fast-forward, a golden modify/delete conflict restores the engine file, the reset
+# line after a failed post-merge step, indented changelog comments renumbered. `pnpm` is a fake that succeeds unless FAKE_PNPM_FAIL names the command that must fail.
 # Usage: scripts/test-merge-ticket.sh
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -93,6 +95,7 @@ FAKE_PNPM_FAIL=verify run_merge "$repo"; code=$?
 check "failed verify exits non-zero" "$([ "$code" -ne 0 ]; echo $?)"
 check "failed verify leaves handover.md unchanged" "$(git -C "$repo" show HEAD:handover.md | cmp -s - "$scratch/red-before.md"; echo $?)"
 check "failed verify logs EXIT non-zero" "$([ "$(tail -1 "$repo/.merge-ticket.log")" != "EXIT 0" ]; echo $?)"
+check "failed verify prints the reset line to the pre-merge tip" "$(grep -qF "git reset --hard $(git -C "$repo" rev-parse HEAD^1)" "$repo/.merge-ticket.log"; echo $?)"
 
 # Case 3: no row for the ticket: the merge is still green, handover.md is left alone and the log says so.
 repo="$(make_repo norow norow)"
@@ -229,7 +232,7 @@ check "case 1 ran no render-budget smoke" "$(! grep -q 'rendering budget' "$scra
 repo="$(make_repo budget)"
 on_side "$repo" "$ticket" "ticket: scene" "$db={}"
 run_merge "$repo"; code=$?
-check "drawn-boxes change runs the render-budget smoke" "$([ "$code" -eq 0 ] && grep -qxF 'fake pnpm run test:smoke --project=dev --grep rendering budget' "$repo/.merge-ticket.log"; echo $?)"
+check "drawn-boxes change runs the render-budget smoke" "$([ "$code" -eq 0 ] && grep -qxF 'fake pnpm run test:smoke --project dev --grep rendering budget' "$repo/.merge-ticket.log"; echo $?)"
 repo="$(make_repo budget2)"
 on_side "$repo" "$ticket" "ticket: scene" "$db={}"
 FAKE_PNPM_FAIL=test:smoke run_merge "$repo"; code=$?
@@ -244,6 +247,46 @@ repo="$(make_repo vue2)"
 on_side "$repo" "$ticket" "ticket: ui" "src/sims/x/A.vue=<template/>" "docs/prototypes/182/after.png=png"
 run_merge "$repo"
 check ".vue with a screenshot does not warn" "$(! grep -q 'adds no screenshot' "$repo/.merge-ticket.log"; echo $?)"
+
+# Case 15a (#438 review): on a fast-forward HEAD is the implementer's own merge commit; fold_into_merge must not amend
+# it (it is already on the ticket branch) but commit on top. The script is sourced for its functions only.
+repo="$(make_repo ff)"
+git -C "$repo" checkout -q "$ticket" && git -C "$repo" merge -q --no-edit integ && git -C "$repo" checkout -q integ
+ticket_merge="$(git -C "$repo" rev-parse "$ticket")"
+(cd "$repo" && before="$(git rev-parse HEAD)" && git merge -q --ff-only "$ticket" && echo staged > staged.txt && git add staged.txt &&
+  MERGE_TICKET_LOGGING=1 . scripts/merge-ticket.sh "$ticket" && fold_into_merge "fold on ff") >/dev/null 2>&1
+check "a fast-forward keeps the ticket's merge commit and folds on top of it" "$([ "$(git -C "$repo" rev-parse HEAD^)" = "$ticket_merge" ] && [ "$(git -C "$repo" log -1 --format=%s)" = "fold on ff" ]; echo $?)"
+repo="$(make_repo fold)"
+(cd "$repo" && before="$(git rev-parse HEAD)" && git merge -q --no-edit "$ticket" && echo staged > staged.txt && git add staged.txt &&
+  MERGE_TICKET_LOGGING=1 . scripts/merge-ticket.sh "$ticket" && fold_into_merge "fold") >/dev/null 2>&1
+check "a merge commit this run made is amended" "$(git -C "$repo" rev-parse -q --verify HEAD^2 >/dev/null && git -C "$repo" cat-file -e HEAD:staged.txt; echo $?)"
+
+# Case 15b: an engine conflict next to a golden the ticket deleted (modify/delete) stops the merge with the engine
+# file conflicted again, nothing staged by the script.
+repo="$(make_repo moddel)"
+on_side "$repo" integ "integ: golden" "$gf=base"
+git -C "$repo" checkout -q "$ticket" && git -C "$repo" merge -q --no-edit integ
+git -C "$repo" rm -q "$gf" && echo "export const ENGINE_VERSION = '1.3.0'" > "$repo/$vf" && git -C "$repo" commit -qam "ticket: delete golden"
+git -C "$repo" checkout -q integ
+on_side "$repo" integ "integ: golden and bump" "$gf=integ" "$vf=export const ENGINE_VERSION = '1.5.0'"
+run_merge "$repo"; code=$?
+check "a golden modify/delete conflict stops the merge" "$([ "$code" -ne 0 ] && [ -f "$repo/.git/MERGE_HEAD" ]; echo $?)"
+check "the engine file is left conflicted, not resolved and staged" "$(git -C "$repo" diff --name-only --diff-filter=U | grep -qxF "$vf" && grep -q '^<<<<<<<' "$repo/$vf"; echo $?)"
+
+# Case 15c: regenerating goldens fails after the merge commit exists: the log names the reset that undoes it.
+repo="$(make_repo regenfail)"
+on_side "$repo" "$ticket" "ticket: golden" "$gf=ticket"
+on_side "$repo" integ "integ: golden" "$gf=integ"
+FAKE_PNPM_FAIL=test:sim run_merge "$repo"; code=$?
+check "a failed golden regeneration exits non-zero" "$([ "$code" -ne 0 ]; echo $?)"
+check "and prints the reset line to the pre-merge tip" "$(grep -qF "git reset --hard $(git -C "$repo" rev-parse HEAD^1)" "$repo/.merge-ticket.log"; echo $?)"
+
+# Case 15d: an indented changelog comment of the ticket is renumbered too.
+repo="$(make_repo indent)"
+on_side "$repo" "$ticket" "ticket: bump" "$vf=  // 1.1.0 (#182): ticket\nexport const ENGINE_VERSION = '1.1.0'"
+on_side "$repo" integ "integ: bump" "$vf=// 1.1.0 (#181): integ\nexport const ENGINE_VERSION = '1.1.0'"
+run_merge "$repo"; code=$?
+check "an indented changelog comment is renumbered" "$([ "$code" -eq 0 ] && git -C "$repo" show HEAD:$vf | grep -qxF '  // 1.2.0 (#182): ticket'; echo $?)"
 
 echo "$fails failing"
 [ "$fails" -eq 0 ]

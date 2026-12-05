@@ -47,8 +47,9 @@ for v in "$@"; do
   (
     start=$(date +%s)
     args=()
-    # xargs splits the variant like a shell (quotes group words) without running it; a bad quote fails the variant
-    if mapfile -d '' args < <(printf '%s' "$v" | xargs printf '%s\0' 2>"$out/$id.log") && [ ! -s "$out/$id.log" ]; then
+    # xargs splits the variant like a shell (quotes group words) without running it; a bad quote fails the variant;
+    # -r: an empty variant gives no arguments, not one empty one
+    if mapfile -d '' args < <(printf '%s' "$v" | xargs -r printf '%s\0' 2>"$out/$id.log") && [ ! -s "$out/$id.log" ]; then
       # shellcheck disable=SC2086
       $cmd "${args[@]}" > "$out/$id.log" 2>&1 9>&-
       rc=$?

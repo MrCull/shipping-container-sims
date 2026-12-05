@@ -10,6 +10,7 @@ cat > "$d/stub.sh" <<'STUB'
 touch "$STUB_DIR/live.$$"; live=$(ls "$STUB_DIR" | grep -c '^live\.')
 echo "$live" >> "$STUB_DIR/counts"
 sleep "${STUB_SLEEP:-1}"
+echo "argc:$#"
 printf 'arg:%s\n' "$@"
 echo "Moves completed:  ${#1}"
 echo "Invariants:       5 checks, $([ "${2:-}" = fail ] && echo 2 || echo 0) violations"
@@ -35,6 +36,9 @@ grep -qx 'arg:A B' "$d/q/02.log"; check "double-quoted argument kept whole" "$?"
 check "unquoted variant split on spaces" "$(grep -c '^arg:' "$d/q/03.log")" 2
 "$here/proof-runner.sh" --out "$d/q2" "--preset 'open" >/dev/null 2>&1; check "unbalanced quote fails" "$?" 1
 grep -q 'cannot split variant' "$d/q2/01.log"; check "unbalanced quote says why" "$?" 0
+# an empty variant runs the command with no arguments, not with one empty argument
+"$here/proof-runner.sh" --out "$d/e" "" >/dev/null 2>&1; check "empty variant exits 0" "$?" 0
+grep -qx 'argc:0' "$d/e/01.log"; check "empty variant passes no arguments" "$?" 0
 # second runner waits on the heavy lock
 rm -f "$d/s/counts"
 STUB_SLEEP=3 "$here/proof-runner.sh" --out "$d/r1" aa >"$d/r1.txt" 2>&1 &
