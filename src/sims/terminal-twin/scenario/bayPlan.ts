@@ -17,7 +17,8 @@
  *   20 ft halves. A stack (one bay x row x hold/deck section) therefore reads, bottom up, twin-20 cells, then either
  *   40 ft cells or lone 20 ft halves ({@link stackAccepts}).
  * - Load and transshipment slots are reserved (empty, purpose set) in free
- *   cells, spread round-robin over the bays, hold first.
+ *   cells, spread round-robin over the bays, hold first. With load flow, the load boxes are booked by the one
+ *   load-booking function (`loadBooking.ts`): by profile under `grouped` (#430, default), round-robin otherwise.
  */
 import { nextRandom } from '../engine/rng'
 import { makeIso6346Id } from './iso6346'
@@ -30,7 +31,18 @@ import { makePlannedContainer } from './containerFactory'
 import { drawContainerProps, grossKgOf, isoTypeOf, resolveContainerProps, type ContainerProps } from './containerProps'
 import { arrivalRobBayCount, fillRobBays, pickRobBays, robBayFractionOf, workableCells, type RobBox } from './robBays'
 import { stowByPodWeight, vesselOrderingOf, type StowItem } from '../engine/vesselOrdering'
-import { bookLoadCell, cellKindOf, loadFreeCellsOf, planningFreeCells, type BookedSlotView, type CellKind, type LoadBookingBox } from './loadBooking'
+import {
+  bookLoadCell,
+  bookLoadCells,
+  cellKindOf,
+  loadFreeCellsOf,
+  loadStowageOf,
+  planningFreeCells,
+  type BookedSlotView,
+  type CellKind,
+  type LoadBookingBox,
+} from './loadBooking'
+import { podRank } from '../engine/vesselOrdering'
 
 export type SlotPurpose = 'discharge' | 'load' | 'transshipment'
 
@@ -469,9 +481,18 @@ function planVessel(
         })
       })
     const slotsHere = new Map(plan.slots.filter((x) => x.vesselId === v.id).map((x) => [x.id, x]))
-    const free = planningFreeCells(spec, [...robBays])
-    for (const { unit, ids, booking } of toBook) {
-      const cell = bookLoadCell(free, booking)
+    const rule = loadStowageOf(config)
+    const ports = resolveContainerProps(config).portRotation.ports
+    // grouped (#430): the 20s of one kind pair up by POD and weight after their draws, so a twin cell holds one profile
+    const booked = rule === 'grouped' ? pairTwentiesByPod(toBook, ports) : toBook
+    const free = planningFreeCells(spec, [...robBays], rule)
+    const cells = bookLoadCells(
+      free,
+      booked.map((t) => t.booking),
+      ports,
+    )
+    for (const [n, { unit, ids, booking }] of booked.entries()) {
+      const cell = cells[n]
       if (!cell)
         throw new Error(`Vessel ${v.id} (${spec.label}): no legal cell left for a ${cellKindOf(unit.boxes) === 'full' ? '40 ft' : '20 ft'} export box (a 20 never sits on a 40)`)
       occupied.add(`${cell.bay}:${cell.row}:${cell.tier}`)
@@ -525,6 +546,38 @@ function planVessel(
     addSlot(bay, cell.row, cell.tier, null, purpose)
     bay = (bay + 1) % spec.bays
   }
+}
+
+/**
+ * Grouped load stowage (#430): the laden 20 ft boxes of each kind (export, transshipment) pair up again in POD order
+ * (later ports first), heavy first, so a twin-20 cell holds one POD. Ids and stored properties travel with their box;
+ * nothing is drawn. Empties and 40s stay as they are.
+ */
+function pairTwentiesByPod<
+  T extends { unit: { boxes: { size: ContainerSize; kind: string }[] }; ids: string[]; booking: { boxes: LoadBookingBox[] } },
+>(toBook: T[], ports: readonly string[]): T[] {
+  const out: T[] = []
+  const byKind = new Map<string, { box: T['unit']['boxes'][number]; id: string; booking: LoadBookingBox }[]>()
+  for (const t of toBook) {
+    if (t.unit.boxes[0].size !== '20' || t.unit.boxes[0].kind === 'empty') {
+      out.push(t)
+      continue
+    }
+    t.unit.boxes.forEach((box, k) => {
+      const list = byKind.get(box.kind) ?? []
+      list.push({ box, id: t.ids[k], booking: t.booking.boxes[k] })
+      byKind.set(box.kind, list)
+    })
+  }
+  const kg = (b: LoadBookingBox) => (b.props ? grossKgOf(b.props) : 0)
+  for (const list of byKind.values()) {
+    list.sort((a, b) => podRank(ports, b.booking.props?.pod) - podRank(ports, a.booking.props?.pod) || kg(b.booking) - kg(a.booking) || (a.id < b.id ? -1 : 1))
+    for (let i = 0; i < list.length; i += 2) {
+      const pair = list.slice(i, i + 2)
+      out.push({ unit: { boxes: pair.map((p) => p.box) }, ids: pair.map((p) => p.id), booking: { boxes: pair.map((p) => p.booking) } } as T)
+    }
+  }
+  return out
 }
 
 /** A cell of a vessel's bay plan for a box booked after the plan was made (V11-14). */

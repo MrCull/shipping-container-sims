@@ -389,6 +389,13 @@ export type VesselOrdering = 'as-today' | 'pod-weight'
 /** Stow sequence policy (#174, ENGINE_VERSION 0.34.0): `tier`, the only value (see `engine/vesselOrdering.ts`). */
 export type StowSequence = 'tier'
 
+/**
+ * Load stowage (spec #425, #430, ENGINE_VERSION 0.65.0): how the bay-plan generator books load boxes to cells.
+ * `grouped` (default) books by profile: one size per bay section where the mix allows, POD bands with later ports
+ * lower, empties on top. `round-robin` is the rollback: one unit per bay in turn (the bookings of 0.64.0).
+ */
+export type LoadStowage = 'grouped' | 'round-robin'
+
 export interface VesselPlanningConfig {
   /** Default `pod-weight` (since ENGINE_VERSION 0.25.0); `as-today` is the rollback. */
   ordering?: VesselOrdering
@@ -397,6 +404,8 @@ export interface VesselPlanningConfig {
    * default: discharge highest tier first across all stacks, load lowest tier first.
    */
   stowSequence?: StowSequence
+  /** Load stowage (#430): `grouped` (default) or `round-robin` (the rollback). See {@link LoadStowage}. */
+  loadStowage?: LoadStowage
 }
 
 /**

@@ -28,7 +28,10 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // to 797 calls (lod0 boxes 221), yard close-up 449 to 472; overview unchanged at 310.
   // Re-measured 23 Nov 2026 on the merge of #270 and spec #309 (engine 0.60.0): both changes together give start 727
   // calls, overview 324 and yard close-up 436 (smoke build, software WebGL), so start and the close-up come down.
-  start: { calls: 727, triangles: 1_127_657 },
+  // Re-measured 5 Dec 2026 for #430 (grouped load stowage, engine 0.65.0): no renderer change, but the new bookings
+  // and draws put other boxes and equipment in view at the fixed run point. Start 727 to 805 calls and 1,153,545
+  // triangles, yard close-up 436 to 483 calls and 761,423 triangles; overview stays within its budget.
+  start: { calls: 805, triangles: 1_153_545 },
   overview: { calls: 324, triangles: 394_343 },
-  'yard-closeup': { calls: 436, triangles: 729_441 },
+  'yard-closeup': { calls: 483, triangles: 761_423 },
 }

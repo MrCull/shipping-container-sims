@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.64.0.
+Checked against ENGINE_VERSION 0.65.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -157,7 +157,8 @@ nearest the centreline that hold its cells, each next box goes on the lowest of 
 used stacks differ by at most one tier. 20 ft boxes pair aft/fore; never a 20 on a 40 or a 40 on a single 20 half; a
 lone 20 ft half goes on top of the lowest stack (after trading places with twin-20 cells) or on the floor of the
 stack that leaves the section most level. Load bookings (exports, transshipment, then empties, one bay per empties
-requirement) fill every non-ROB cell bottom up (hold before deck, lowest tier first, level, bays round-robin), so
+requirement) fill every non-ROB cell bottom up (hold before deck, lowest tier first; `grouped` by profile or
+`round-robin` over the bays, see below), so
 discharge and load **share cells** (#203): a load booking of the same shape as a discharge slot reuses it
 (`PlannedSlot.loadPurpose`; `loadPurposeOf`), the other shape is a separate slot of the same cell. The fit check
 counts discharge and load separately (`N discharge cells ... do not fit`, `N load cells do not fit`). The scene model
@@ -166,9 +167,19 @@ regenerates the plan from config and seed, so it never crosses the worker protoc
 `scenario/loadBooking.ts`: `free` is a vessel's free cells (`planningFreeCells(spec, robBays)` for the planner,
 `loadFreeCellsOf(sizeClass, slots, robBays)` for a vessel that already has bookings), `unit` one 40, one 20 or a twin
 pair, each box with its purpose, empties requirement and stored properties (drawn before the booking since 0.64.0). It
-returns the cell and each box's half and records the booking. The rule is `free.rule` (only `round-robin` today:
-bays in turn from a cursor, lowest legal cell, a lone 20 completes a lone aft half of the same booking class, no
-non-empty box on an empties stack); a new rule changes this file, not its callers.
+returns the cell and each box's half and records the booking. The rule is `free.rule`, set by
+`vesselPlanning.loadStowage` (`loadStowageOf`, `tt:run --load-stowage`):
+- `round-robin` (the rollback, the 0.64.0 bookings): bays in turn from a cursor, lowest legal cell, a lone 20
+  completes a lone aft half of the same booking class, no non-empty box on an empties stack.
+- `grouped` (#430, default since 0.65.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
+  ports)`. Laden 20s of one kind first pair up by POD and weight (`pairTwentiesByPod`, so a twin cell holds one POD).
+  The laden units are sorted twin 20s, lone 20s, then 40s, each later POD first and heavy first, and laid along the
+  bay sections (bay order, hold before deck), each bay taking an even share of the units (hold first): a section takes
+  a run of the sorted list from its lowest stack up, a band too large spills into the next section. So a section
+  holds one size except the one where the 20s end (its 20s below its 40s, TT-R07), POD bands lie with later ports
+  lower, and the hold of a bay holds later ports than its deck. A unit no share takes goes to any section with room,
+  then bottom-up. Empties go last, each requirement from the bay with the most free cells, on top of the laden bands.
+  A single booking (a late export) still takes the bottom-up `round-robin` cell until #432.
 Detail of the planner's inputs (props, presets): [../scenarios-and-persistence.md](../scenarios-and-persistence.md).
 
 ### ROB bays (engine side)

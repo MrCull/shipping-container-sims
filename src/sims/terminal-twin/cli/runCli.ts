@@ -70,6 +70,7 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
                          instant keeps the events with zero durations; off removes the subsystem. Impossible
                          combinations (e.g. yard=off with asc=real) exit with code 2
   --ordering <name>      Vessel Planning work order inside a package: pod-weight (default) | as-today
+  --load-stowage <name>  Load booking: grouped (default; by profile) | round-robin (the 0.64.0 bookings)
   --no-fail-fast         Keep running after an invariant violation
   --end <cond>           End condition (repeatable; the first one met ends the run): moves:<n> | vessels:<n> | time:<s>
   --warm-up <s>          Measurement warm-up: KPIs and end conditions count only after it (any yard start;
@@ -341,6 +342,7 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         'no-fail-fast': { type: 'boolean', default: false },
         subsystem: { type: 'string', multiple: true, default: [] },
         ordering: { type: 'string' },
+        'load-stowage': { type: 'string' },
         out: { type: 'string' },
         events: { type: 'string' },
         'async-mode': { type: 'string' },
@@ -410,6 +412,12 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
       if (values.ordering !== 'as-today' && values.ordering !== 'pod-weight')
         throw new UsageError(`Bad --ordering "${values.ordering}" (as-today | pod-weight)`)
       config = { ...config, vesselPlanning: { ...config.vesselPlanning, ordering: values.ordering } }
+    }
+    const loadStowage = values['load-stowage']
+    if (loadStowage !== undefined) {
+      if (start) throw new UsageError('--from-snapshot takes the load stowage from the snapshot: drop --load-stowage')
+      if (loadStowage !== 'grouped' && loadStowage !== 'round-robin') throw new UsageError(`Bad --load-stowage "${loadStowage}" (grouped | round-robin)`)
+      config = { ...config, vesselPlanning: { ...config.vesselPlanning, loadStowage } }
     }
     const seed = values.seed === undefined ? undefined : Number(values.seed)
     if (seed !== undefined && !Number.isInteger(seed)) throw new UsageError(`Bad --seed "${values.seed}"`)
