@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.60.0.
+Checked against ENGINE_VERSION 0.67.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -338,7 +338,9 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
   model, so bay view and 3D vessel always show the same boxes; box properties for time-based colours stay at engine
   time. `tests/bay-view-3d-match.test.ts` proves it on the TTI baseline at five display times.
 - View model (`modules/bayView.ts#buildBayView(data, bay, { colourMode, locate, plan, robDisplay })`, pure): deck and
-  hold of one bay, strip, counts, packages, legend, prev/next. Exports `slotStatus`, `bayOrder`, `stepBay`, `stripOf`,
+  hold of one bay, strip, counts, packages, legend, prev/next. A package row carries its own cells (`slotIds`; a load
+  package its band, so a bay section's several load packages under `grouped` stow show apart, #431) and its maritime
+  tier range (`tiers`, listed as "tiers 02 to 04"); hovering a row outlines its cells (`.in-package`). Exports `slotStatus`, `bayOrder`, `stepBay`, `stripOf`,
   `defaultBay`, `planStatuses`. Cell status: `planned-discharge`, `planned-load`, `in-progress` (box on an STS
   spreader), `done` (a discharged slot finds its box as the first owner in custody history), `rob`, `empty`. Cells
   outside the hull profile are `absent` (`tt-bay-absent`), so the hold reads as a V.

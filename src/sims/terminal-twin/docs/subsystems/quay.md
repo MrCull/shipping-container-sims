@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.66.0.
+Checked against ENGINE_VERSION 0.67.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -309,7 +309,7 @@ they are set down one after the other (two `StsGrounded`, `payload.x` = set-down
 
 ## Work packages (`engine/subsystems/workPackages.ts`)
 
-A package = one crane's moves for one bay section (deck or hold) of one vessel: kind `discharge`, `load`,
+A package = one crane's moves for one bay section (deck or hold) of one vessel, or for one profile band of it (load, `grouped`): kind `discharge`, `load`,
 `hatch-remove`, `hatch-replace`. Status `planned -> released -> active -> complete`. Ids `WP<n>`.
 
 `createVesselPackages(ctx, vesselId, bays)` when the crane plan is first asked (all work bays of the vessel; each crane then gets its share in `assignPackages`):
@@ -318,6 +318,9 @@ A package = one crane's moves for one bay section (deck or hold) of one vessel: 
    empties after boxes, tier asc, row, aft first).
 2. With `pod-weight` (default) both lists are re-sorted by `orderDischarge` / `orderLoad` and `kpis.ordering` counted.
 3. Consecutive slots of one bay section (and one empties requirement) form a package (`emptyReq` for empties).
+   Under load stowage `grouped` (#431, 0.66.0) a load package is also cut where the profile (`profileKey`) changes, so
+   each band is one package and a bay section can hold several, worked lower band first (the load order is bottom
+   tier first). `round-robin` cuts as before.
 4. Hatch off: all discharge packages, then all load packages. Hatch on, per bay ascending: deck discharge,
    `hatch-remove` per opening panel (index ascending), hold discharge, hold load, `hatch-replace` (reverse index, so the
    top of the laydown stack goes back first), deck load. A bay without hold work gets no hatch packages.

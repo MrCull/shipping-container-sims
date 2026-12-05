@@ -3,10 +3,10 @@
   "seed": 7,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "0c9cdfb1b6eb33",
+  "eventLogHash": "03efef809512c3",
   "kpis": {
     "simTimeS": 24057.138,
-    "eventsProcessed": 8031,
+    "eventsProcessed": 8077,
     "movesCompleted": 186,
     "vesselsCompleted": 1,
     "sts": {
@@ -127,9 +127,9 @@
       },
       "ascDispatch": {
         "handler": "strategy:waterside-first",
-        "calls": 682,
-        "resolved": 682,
-        "ok": 682,
+        "calls": 680,
+        "resolved": 680,
+        "ok": 680,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -190,9 +190,9 @@
       },
       "workPackageRelease": {
         "handler": "strategy:keep-k-ahead",
-        "calls": 23,
-        "resolved": 23,
-        "ok": 23,
+        "calls": 33,
+        "resolved": 33,
+        "ok": 33,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -364,10 +364,10 @@
       }
     },
     "workPackages": {
-      "released": 22,
-      "started": 22,
-      "completed": 22,
-      "leadTimeMeanS": 2083.994,
+      "released": 32,
+      "started": 32,
+      "completed": 32,
+      "leadTimeMeanS": 1448.647,
       "leadTimeMaxS": 6171.533,
       "boxesLoaded": 46
     },
@@ -383,8 +383,8 @@
       }
     },
     "loadStowage": {
-      "loadPackages": 8,
-      "meanProfilesPerPackage": 2.25,
+      "loadPackages": 18,
+      "meanProfilesPerPackage": 1,
       "loadBoxes": 46,
       "freedCellBoxes": 26,
       "freedCellPct": 56.522,
@@ -401,7 +401,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 6585,
+    "checks": 6623,
     "violations": 0,
     "first": null
   },

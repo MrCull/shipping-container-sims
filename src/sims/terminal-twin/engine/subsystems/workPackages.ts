@@ -24,6 +24,8 @@ import { continueWork } from './quay'
 import { cranePackageIds, maybeReplan } from '../cranePlan/plan'
 import { pumpLoadPrep } from './loadPrep'
 import { recordLoadStowage } from '../loadStowage'
+import { loadStowageOf } from '../../scenario/loadBooking'
+import { profileKey } from '../../scenario/loadProfile'
 import { raiseEmptiesRequired } from './empties'
 import { hatchActive, hatchBlocker, hatchOpenPanel, openingPanels, prepareHatches, startHatchJob, waitForHatch } from './hatch'
 
@@ -122,19 +124,29 @@ export function createVesselPackages(ctx: EngineContext, vesselId: string, bays:
     state.workPackages[pkg.id] = pkg
     return pkg
   }
-  /** Group consecutive slots of the same bay section (and empties requirement) into packages. */
+  // grouped load stowage (#431): a load package is one profile band, so the profile is a cut too
+  const byProfile = loadStowageOf(ctx.config) === 'grouped'
+  const profileOf = (s: VesselSlotState): string | null => {
+    const c = byProfile && !s.emptyReq && s.plannedContainerId ? state.containers[s.plannedContainerId] : undefined
+    return c ? profileKey({ pod: c.props.pod, laden: c.full, size: c.size }) : null
+  }
+  /** Group consecutive slots of the same bay section (and empties requirement; for grouped loads, profile) into packages. */
   const add = (kind: 'discharge' | 'load', group: typeof slots): WorkPackage[] => {
     const made: WorkPackage[] = []
     let current: WorkPackage | null = null
+    let currentProfile: string | null = null
     for (const s of group) {
       // a shared cell's `emptyReq` is its load booking: a discharge package never reads it (#203)
       const req = kind === 'load' ? s.emptyReq : undefined
+      const profile = kind === 'load' ? profileOf(s) : null
       if (
         !current ||
         current.bay !== s.bay ||
         current.section !== section(s.deck) ||
-        (current.emptyReq?.index ?? -1) !== (req?.index ?? -1)
+        (current.emptyReq?.index ?? -1) !== (req?.index ?? -1) ||
+        profile !== currentProfile
       ) {
+        currentProfile = profile
         current = make(kind, s.bay, section(s.deck))
         if (req)
           current.emptyReq = { index: req.index, size: req.size, line: req.line, isoType: req.isoType, count: 0, slotIds: [], stage: 'pending' }

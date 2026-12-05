@@ -83,8 +83,8 @@ describe('loadStowage summary block', () => {
     expect(k.loadBoxes).toBe(loads.length)
     expect(k.freedCellBoxes).toBe(expected)
     expect(k.vessels.V001.filledCells).toBe(discharge.size)
-    // mixed sizes and the default rotation: round-robin bookings mix profiles in a package
-    expect(k.meanProfilesPerPackage).toBeGreaterThan(1)
+    // grouped stowage (the default) cuts one load package per profile band (#431)
+    expect(k.meanProfilesPerPackage).toBe(1)
   })
 
   it('tt:run prints the block', () => {

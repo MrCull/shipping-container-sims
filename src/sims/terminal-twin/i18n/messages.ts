@@ -774,6 +774,7 @@ const en = {
   'bayViewer.pkgState.complete': 'Complete',
   'bayViewer.pkgLine': '{kind} · {section}',
   'bayViewer.pkgSts': 'Crane {sts}',
+  'bayViewer.pkgTiers': 'tiers {from} to {to}',
   'bayViewer.progress': '{done} of {total}',
   'bayViewer.tip.location': 'Position',
   'bayViewer.tip.status': 'State',
