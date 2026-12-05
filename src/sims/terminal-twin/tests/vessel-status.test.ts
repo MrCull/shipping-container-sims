@@ -163,12 +163,12 @@ describe('the working label counts moves from the scene model (#427)', async () 
     if (engine.phase === 'departed') break
   }
 
-  it('while working, done and total follow the engine (within one box per crane in hand), and the text reads phase, done / total', () => {
+  it('while working, done and total follow the engine (the worker reports the package counts), and the text reads phase, done / total', () => {
     const working = seen.filter((s) => s.label?.phase === 'working')
     expect(working.length).toBeGreaterThan(1)
     for (const s of working) {
       expect(s.label!.moves!.total).toBe(s.total)
-      expect(Math.abs(s.label!.moves!.done - s.engineDone), `at ${s.t}`).toBeLessThanOrEqual(4)
+      expect(s.label!.moves!.done, `at ${s.t}`).toBe(s.engineDone)
     }
     expect(working.at(-1)!.label!.moves!.done).toBeGreaterThan(working[0].label!.moves!.done)
     expect(vesselLabelText('V001', { phase: 'working', countdownS: null, moves: { done: 412, total: 1800 } })).toBe('V001 · Working · 412 / 1,800')

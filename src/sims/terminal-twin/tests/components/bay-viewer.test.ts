@@ -160,8 +160,16 @@ describe('bay viewer', () => {
     expect(legend(w)).toContain('Discharged')
     expect(legend(w)).toContain('Remain on board')
     expect(legend(w)).not.toContain('Planned load')
+    // the vessel bar (#427): the strip summed for the plan shown, the whole call in its tooltip
+    const bar = () => w.get('[data-testid=tt-bay-vessel-bar]')
+    const stripTotal = () => strip(w).reduce((n, b) => n + Number(/of (\d+) boxes/.exec(b.attributes('title') ?? '')?.[1] ?? 0), 0)
+    expect(Number(bar().attributes('data-total'))).toBe(16)
+    expect(Number(bar().attributes('data-total'))).toBe(stripTotal())
+    expect(bar().attributes('title')).toBe('Whole call (discharge and load): 0 of 22 moves done')
 
     await w.get('[data-testid=tt-bay-plan-load]').trigger('click')
+    expect(Number(bar().attributes('data-total'))).toBe(6)
+    expect(Number(bar().attributes('data-total'))).toBe(stripTotal())
     expect(w.get('[data-testid=tt-bay-plan]').attributes('data-plan')).toBe('load')
     await firstIdleBay(w)
     expect(cells(w, 'planned-load').length).toBeGreaterThan(0)

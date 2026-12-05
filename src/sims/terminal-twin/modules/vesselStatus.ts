@@ -163,10 +163,15 @@ export function formatCountdown(seconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
 }
 
+/** The engine's package counts as last reported by `t`; the planned call size, none done, before the crane split. */
+function movesFromModel(model: SceneModel, id: string, t: number): { total: number; done: number } {
+  const m = model.vesselMoves(id, t)
+  return m && m.total > 0 ? m : { total: vesselCallSize(model.vesselConfig(id)), done: 0 }
+}
+
 /**
- * The same from the scene model at `t`, for the labels: the status timeline's times, and the moves (#427): the engine's
- * package total as last reported by `t` (the planned call size before the crane split) and the STS moves seen by `t`
- * (no per-STS split).
+ * The same from the scene model at `t`, for the labels: the status timeline's times and the moves the worker reported
+ * with them (#427; no per-STS split).
  */
 export function vesselStatusInputFromModel(model: SceneModel, id: string, t: number): VesselStatusInput {
   const times = model.vesselStatusTimes(id, t)
@@ -178,7 +183,7 @@ export function vesselStatusInputFromModel(model: SceneModel, id: string, t: num
     departedS: times.departedS,
     firstMoveS: times.firstMoveS,
     mooringS: model.config.quay.mooringS,
-    moves: { total: model.vesselMovesTotal(id, t) ?? vesselCallSize(model.vesselConfig(id)), done: model.vesselMovesDone(id, t) },
+    moves: movesFromModel(model, id, t),
     perSts: [],
   }
 }
