@@ -77,6 +77,7 @@ A smoke spec boots the sim only through `openTwin(page, { scenario })` (`tests/b
 | Several variants at once | `scripts/proof-runner.sh "--fixture <name>" "--fixture <name> --seed 7"` | one table: exit code, wall seconds, moves, violations per variant (exit 0, `0` violations); one log per variant in the printed dir; runs under the heavy lock |
 | Partial run | `pnpm run tt:run --fixture <name> --until time:600` (or `moves:5`, `vessels:1`, `event:StsPicked`) | stops at the condition |
 | Another seed | `pnpm run tt:run --fixture <name> --seed 7` | runs to the end; hash differs from the golden |
+| A smaller or larger preset | `pnpm run tt:run --preset "TTI Algeciras, peak day" --moves-scale 0.5 --until vessels:5` | the preset at that moves scale, `TTI_MOVES_SCALE` unchanged; hash differs from a default run |
 | Inspect events | `pnpm run tt:run --fixture <name> --events /tmp/ev.jsonl --out /tmp/summary.json` | one JSON event per line; summary = golden format |
 | Failure path | `pnpm run tt:run --fixture <name> --handlers broken-first-lane` | exit 1, first error names `custody.single-owner` at the offending event |
 | Decision points / TOS latency | `pnpm run tt:run --fixture <name> --strategy stsGroundPosition=highest-free-lane --latency stsGroundPosition=exp:2000,timeout:10,error:10 [--async-mode pause]` | `TOS handlers:` block shows calls, fallbacks, latency, backlog, idle caused; invariants still 0 |

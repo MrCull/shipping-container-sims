@@ -140,8 +140,13 @@ function hubVessels(count: number, intervalS: number, jitterS: number, movesScal
 export { PEAK_DAY_PRESET_NAME, TTI_PRESET_NAME }
 export const SMALL_PRESET_NAME = 'Small automated'
 
-export const presets: Record<string, () => ScenarioConfig> = {
-  'TTI Algeciras baseline': () =>
+/** Options a preset builder takes (#355 retro): `movesScale` replaces the preset's own moves scale (`tt:run --moves-scale`). */
+export interface PresetOptions {
+  movesScale?: number
+}
+
+export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> = {
+  'TTI Algeciras baseline': (opts) =>
     terminal({
       name: 'TTI Algeciras baseline',
       description:
@@ -155,7 +160,7 @@ export const presets: Record<string, () => ScenarioConfig> = {
       tiers: TTI_TIERS,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
-      vessels: hubVessels(4, 3 * 3600, 900, TTI_MOVES_SCALE, 11),
+      vessels: hubVessels(4, 3 * 3600, 900, opts?.movesScale ?? TTI_MOVES_SCALE, 11),
       // #149: a hub yard holds mostly transshipment boxes waiting for their onward vessel, a minority of imports, and an empty depot
       yardStart: { mode: 'prefilled', targetPct: 60, mix: { import: 25, export: 10, transshipment: 65 } },
       truckScale: 1,
@@ -167,7 +172,7 @@ export const presets: Record<string, () => ScenarioConfig> = {
       booms: true,
       stsClasses: TTI_STS_CLASSES,
     }),
-  [SMALL_PRESET_NAME]: () =>
+  [SMALL_PRESET_NAME]: (opts) =>
     terminal({
       name: SMALL_PRESET_NAME,
       description: '400 m quay, 3 STS, 6 blocks, 8 SHC: a small automated terminal',
@@ -186,14 +191,14 @@ export const presets: Record<string, () => ScenarioConfig> = {
         intervalS: 4 * 3600,
         jitterS: 600,
         seed: 5,
-        movesScale: 0.1,
+        movesScale: opts?.movesScale ?? 0.1,
         sizeMix: { feedermax: 2, panamax: 2, feeder: 1 },
         flowMix: { import: 30, export: 30, transshipment: 40 },
       }),
       yardStart: { mode: 'prefilled', targetPct: 60 },
       truckScale: 0.4,
     }),
-  'TTI Algeciras, peak day': () =>
+  'TTI Algeciras, peak day': (opts) =>
     terminal({
       name: 'TTI Algeciras, peak day',
       description:
@@ -207,7 +212,7 @@ export const presets: Record<string, () => ScenarioConfig> = {
       tiers: TTI_TIERS,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
-      vessels: hubVessels(5, 600, 300, TTI_MOVES_SCALE, 21, PEAK_DAY_FLOW_MIX),
+      vessels: hubVessels(5, 600, 300, opts?.movesScale ?? TTI_MOVES_SCALE, 21, PEAK_DAY_FLOW_MIX),
       yardStart: { mode: 'prefilled', targetPct: 75, mix: { import: 15, export: 8, transshipment: 77 } },
       truckScale: 3,
       // Peak day: appointments bunched into the first two hours (x1.5, 4 windows). [A] unverified: TTI's real window

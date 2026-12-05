@@ -4,7 +4,7 @@
  *   pnpm run tt:run --fixture tracer-1sts-10-boxes [--seed 7] [--until moves:5]
  *                     [--out summary.json] [--events events.jsonl] [--handlers default]
  *                     [--async-mode keep-running|pause] [--strategy dp=name] [--param dp.name=value] [--latency dp=spec]
- *                     [--end time:<s>] [--warm-up <s>] [--patch <json|file>]
+ *                     [--end time:<s>] [--warm-up <s>] [--patch <json|file>] [--moves-scale 0.5]
  *                     [--log run.log.jsonl --log-level sts=debug,*=warn] [--snapshot s.json]
  *   pnpm run tt:run --from-snapshot s.json --until time:900   (run only a window)
  *
@@ -52,6 +52,8 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
   --from-snapshot <file> Resume from a snapshot (written by --snapshot) and run only from its time on;
                          --events/--log then hold only the window's events
   --seed <n>             Override the scenario seed (not with --from-snapshot)
+  --moves-scale <n>      Moves scale of a --preset's vessel calls (TTI presets default 1, Small automated 0.1);
+                         e.g. 0.5 for a half-size peak day, without editing TTI_MOVES_SCALE
   --patch <json|file>    JSON Merge Patch (RFC 7396) on the scenario, inline ('{"quay":{"mooringS":90}}') or a file;
                          applied first, before --end, --warm-up and the decision flags (not with --from-snapshot)
   --until <cond>         Stop condition: end (default) | time:<s> | moves:<n> | vessels:<n> | event:<Type>
@@ -89,12 +91,16 @@ export class UsageError extends Error {}
 /** Events per write of `--events`. */
 const EVENTS_CHUNK = 5000
 
-export function loadScenario(fixture: string | undefined, preset: string | undefined): ScenarioConfig {
+export function loadScenario(fixture: string | undefined, preset: string | undefined, movesScale?: string): ScenarioConfig {
   if (fixture && preset) throw new UsageError('Use either --fixture or --preset, not both')
+  if (movesScale !== undefined && !preset) throw new UsageError('--moves-scale needs --preset')
   if (preset) {
     const build = presets[preset]
     if (!build) throw new UsageError(`Unknown preset "${preset}" (available: ${Object.keys(presets).join(', ') || 'none yet'})`)
-    return build()
+    if (movesScale === undefined) return build()
+    const scale = Number(movesScale)
+    if (!Number.isFinite(scale) || scale <= 0) throw new UsageError(`Bad --moves-scale "${movesScale}" (a number above 0)`)
+    return build({ movesScale: scale })
   }
   if (!fixture) throw new UsageError('Missing --fixture or --preset')
   if (fixtures[fixture]) return fixtures[fixture]
@@ -320,6 +326,7 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         preset: { type: 'string' },
         'from-snapshot': { type: 'string' },
         seed: { type: 'string' },
+        'moves-scale': { type: 'string' },
         patch: { type: 'string' },
         until: { type: 'string' },
         handlers: { type: 'string', default: 'default' },
@@ -351,10 +358,10 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
       return 0
     }
     const fromFile = values['from-snapshot']
-    if (fromFile && (values.fixture || values.preset || values.seed !== undefined))
-      throw new UsageError('--from-snapshot takes scenario and seed from the snapshot: drop --fixture/--preset/--seed')
+    if (fromFile && (values.fixture || values.preset || values.seed !== undefined || values['moves-scale'] !== undefined))
+      throw new UsageError('--from-snapshot takes scenario and seed from the snapshot: drop --fixture/--preset/--seed/--moves-scale')
     const start = fromFile ? loadSnapshot(fromFile) : null
-    let config = start ? start.config : loadScenario(values.fixture, values.preset)
+    let config = start ? start.config : loadScenario(values.fixture, values.preset, values['moves-scale'])
     if (values.patch !== undefined) {
       if (start) throw new UsageError('--from-snapshot takes the scenario from the snapshot: drop --patch')
       let patch: Record<string, unknown>

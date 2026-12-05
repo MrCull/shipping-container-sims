@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { runCli } from '../cli/runCli'
+import { loadScenario, runCli } from '../cli/runCli'
 import { fixtures } from '../scenario/fixtures'
+import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
 
 const golden = JSON.parse(
   readFileSync(fileURLToPath(new URL('../scenario/fixtures/tracer-1sts-10-boxes.golden.json', import.meta.url)), 'utf8'),
@@ -113,6 +114,15 @@ describe('CLI runner', () => {
     expect(cli('--fixture', 'no-such-fixture').text).toMatch(/Unknown fixture/)
     expect(cli('--preset', 'nope').exitCode).toBe(2)
     expect(cli('--fixture', 'tracer-1sts-10-boxes', '--until', 'banana').exitCode).toBe(2)
+    expect(cli('--fixture', 'tracer-1sts-10-boxes', '--moves-scale', '0.5').text).toMatch(/--moves-scale needs --preset/)
+    expect(cli('--preset', SMALL_PRESET_NAME, '--moves-scale', '0').exitCode).toBe(2)
+  })
+
+  it('--moves-scale rebuilds a preset at another moves scale without touching the default', () => {
+    const vessels = (scale?: string) => JSON.stringify(loadScenario(undefined, SMALL_PRESET_NAME, scale).vessels)
+    expect(vessels('0.1')).toBe(vessels())
+    expect(vessels('0.2')).not.toBe(vessels())
+    expect(JSON.stringify(presets[SMALL_PRESET_NAME]().vessels)).toBe(vessels())
   })
 
   it('the npm entry point runs under tsx and sets the process exit code', () => {
