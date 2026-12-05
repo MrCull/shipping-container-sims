@@ -10,7 +10,7 @@ Integration branch: `claude/sharp-gates-qqvnb5`. Spec and ticket bodies: scratch
 | #431 | Package split on profile change, Bay Viewer | #430 | merged in branch (9cc3008) | |
 | #432 | Late exports book into their band | #430 | merged in branch (d407755) | |
 | #433 | Peak-day measurement and crane check | #431, #432 | merged in branch (043e3c4) | |
-| #434 | Browser smoke suite and regressions | #428 to #433 | open | |
+| #434 | Browser smoke suite and regressions | #428 to #433 | in progress | CI full smoke (label smoke) |
 
 ## Open points
 
