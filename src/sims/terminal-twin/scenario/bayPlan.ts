@@ -485,10 +485,14 @@ function planVessel(
     // grouped (#430): the 20s of one kind pair up by POD and weight after their draws, so a twin cell holds one profile
     const booked = rule === 'grouped' ? pairTwentiesByPod(toBook, ports) : toBook
     const free = planningFreeCells(spec, [...robBays], rule)
+    // discharge moves per bay (#437): `grouped` sets each bay's laden load share against them
+    const discharge = new Array<number>(spec.bays).fill(0)
+    for (const x of slotsHere.values()) if (x.purpose === 'discharge') discharge[x.bay]++
     const cells = bookLoadCells(
       free,
       booked.map((t) => t.booking),
       ports,
+      discharge,
     )
     for (const [n, { unit, ids, booking }] of booked.entries()) {
       const cell = cells[n]

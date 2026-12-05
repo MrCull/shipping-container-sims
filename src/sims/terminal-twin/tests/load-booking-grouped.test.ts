@@ -144,14 +144,30 @@ describe('grouped load stowage (bay-plan generator)', () => {
 
   // #433: the crane plan splits a vessel by bay and counts moves (boxes), so a bay share counted in booking units (a
   // twin pair is one unit, two boxes) put the 20s' extra boxes in the first bays and slowed the crane working them.
-  it('spreads the laden load boxes evenly over the bays, as round-robin does', () => {
-    const spread = (list: LoadCell[]) => {
-      const perBay = new Map<number, number>()
-      for (const c of list.filter((x) => !x.empty)) perBay.set(c.bay, (perBay.get(c.bay) ?? 0) + 1)
-      return Math.max(...perBay.values()) - Math.min(...perBay.values())
+  // #437: an even load share ignored each bay's discharge, so the crane on the busiest discharge bays also got a full
+  // load share; the share is now set against the bay's discharge moves, so total moves per bay come out even.
+  it("sets each bay's laden load share against its discharge, so total moves per bay even out", () => {
+    // discharge is uneven over the bays by design (bay weights); enough load to level it
+    const uneven = (loadStowage: LoadStowage): ScenarioConfig => {
+      const c = config(loadStowage)
+      return { ...c, vessels: c.vessels.map((v) => ({ ...v, discharge: 120, load: 200, transshipment: 40 })) }
     }
-    const rr = spread(loadCells(planCargo(config('round-robin'), 11)))
-    expect(spread(cells)).toBeLessThanOrEqual(Math.max(2, rr))
+    const movesPerBay = (p: CargoPlan) => {
+      const discharge = new Array<number>(spec.bays).fill(0)
+      const load = new Array<number>(spec.bays).fill(0)
+      for (const s of p.slots) if (s.purpose === 'discharge') discharge[s.bay]++
+      for (const x of loadCells(p)) if (!x.empty) load[x.bay]++
+      return { discharge, load, total: discharge.map((d, b) => d + load[b]) }
+    }
+    const spread = (xs: number[]) => Math.max(...xs) - Math.min(...xs)
+    const grouped = movesPerBay(planCargo(uneven('grouped'), 11))
+    const rr = movesPerBay(planCargo(uneven('round-robin'), 11))
+    expect(spread(grouped.discharge)).toBeGreaterThan(10) // the premise: uneven discharge
+    expect(grouped.load.reduce((a, b) => a + b)).toBe(rr.load.reduce((a, b) => a + b))
+    // the bay with the most discharge gets the fewest loads, and every bay's discharge plus load is level
+    expect(grouped.load[grouped.discharge.indexOf(Math.max(...grouped.discharge))]).toBe(Math.min(...grouped.load))
+    expect(spread(grouped.total)).toBeLessThanOrEqual(2)
+    expect(spread(grouped.total)).toBeLessThan(spread(rr.total))
   })
 })
 
