@@ -875,6 +875,8 @@ export interface KpiCounters {
   workPackages: WorkPackageKpiCounters
   /** Broken `pod-weight` ordering preferences (spec #106; present only when that ordering is selected and a package was built). */
   ordering?: OrderingKpiCounters
+  /** Load stowage grouping (spec #425, #428; present once a vessel's work packages were made). */
+  loadStowage?: LoadStowageKpiCounters
   /** Hatch moves (TT-R09; present once one has started). */
   hatch?: HatchKpiCounters
   /** Trucks and the gate (present when the landside is on). */
@@ -884,6 +886,17 @@ export interface KpiCounters {
 export interface OrderingKpiCounters {
   discharge: { boxes: number; groupSplits: number }
   load: { boxes: number; podOnEarlier: number; heavyOnLight: number }
+}
+
+export interface LoadStowageKpiCounters {
+  /** Load packages made, and the sum over them of their distinct profiles (`scenario/loadProfile.ts`). */
+  loadPackages: number
+  profileSum: number
+  /** Load bookings (booked boxes and empties requirements) of the vessels seen, and those in a cell a discharge box leaves. */
+  loadBoxes: number
+  freedCellBoxes: number
+  /** Per vessel, read once when its packages are made: class cells, cells holding a ROB or discharge box, its bookings. */
+  vessels: Record<string, { cells: number; filledCells: number; loadBoxes: number; freedCellBoxes: number }>
 }
 
 export interface WorkPackageKpiCounters {
