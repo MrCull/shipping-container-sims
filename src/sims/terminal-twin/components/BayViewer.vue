@@ -10,7 +10,7 @@ import TtIcon from './ui/TtIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import CranePlanView from './CranePlanView.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
-import { BAY_PLANS, BAY_VIEW_MODES, buildBayView, remainingByPlan, type BayCell, type BayView, type CellStatus } from '../modules/bayView'
+import { BAY_PLANS, BAY_VIEW_MODES, buildBayView, remainingByPlan, vesselProgress, type BayCell, type BayView, type CellStatus } from '../modules/bayView'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 import { colourKeyLabel } from '../modules/colourLabels'
@@ -33,6 +33,13 @@ const vesselName = computed(() => store.config?.vessels.find((v) => v.id === sto
 
 /** Boxes still to move per plan, over the whole vessel (shown after each plan's name on the switch). */
 const remaining = computed(() => (store.bayViewData ? remainingByPlan(store.bayViewData) : null))
+
+/** The whole vessel's bar (#427): moves done of total for the plan shown, the overall figure in the tooltip. */
+const progress = computed(() => (store.bayViewData ? vesselProgress(store.bayViewData, store.bayPlan) : null))
+const pct = (done: number, total: number): string => (total > 0 ? `${Math.round((100 * done) / total)}%` : '0%')
+const progressTitle = computed(() =>
+  progress.value ? t('bayViewer.vesselProgressOverall', { done: progress.value.overall.done, total: progress.value.overall.total }) : '',
+)
 
 const view = computed<BayView | null>(() => {
   const data = store.bayViewData
@@ -255,6 +262,26 @@ onBeforeUnmount(() => {
         >
           {{ t('bayViewer.colourBy') }}: {{ stateMode ? t('bayViewer.mode.status') : t(`colourBy.mode.${store.colourBy}` as MessageKey) }}
         </p>
+      </div>
+
+      <div
+        v-if="progress"
+        class="vessel-bar"
+        data-testid="tt-bay-vessel-bar"
+        :data-done="progress.done"
+        :data-total="progress.total"
+        :title="progressTitle"
+      >
+        <span class="vessel-bar-label">{{ t('bayViewer.vesselProgress', { done: progress.done, total: progress.total }) }}</span>
+        <span
+          class="vessel-bar-track"
+          role="progressbar"
+          aria-valuemin="0"
+          :aria-valuemax="progress.total"
+          :aria-valuenow="progress.done"
+          :aria-label="progressTitle"
+          :style="{ '--done': pct(progress.done, progress.total) }"
+        />
       </div>
 
       <ol
@@ -611,6 +638,27 @@ h2 {
   margin-left: auto;
   font-size: 0.78rem;
   color: var(--tt-text-muted);
+}
+
+.vessel-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.4rem;
+  font-size: 0.75rem;
+  color: var(--tt-text-muted);
+}
+
+.vessel-bar-label {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.vessel-bar-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--tt-border) linear-gradient(to right, var(--bv-in-progress) var(--done), transparent var(--done));
 }
 
 .strip {

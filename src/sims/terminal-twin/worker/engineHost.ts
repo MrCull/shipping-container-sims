@@ -183,7 +183,12 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       lastReservationId = r.id
       delta.reservations.push({ ...r })
     }
-    for (const id of named.vessels) scanVessel(sim, id, ev.t)
+    // a vessel's planned moves change with its packages (#427): re-count them on package and vessel events only
+    const recount = ev.type.startsWith('WorkPackage') || ev.type.startsWith('Vessel')
+    for (const id of named.vessels) scanVessel(sim, id, ev.t, recount)
+    if (recount && 'vesselId' in ev.payload && typeof ev.payload.vesselId === 'string' && vesselIndex.has(ev.payload.vesselId) && !named.vessels.includes(ev.payload.vesselId)) {
+      scanVessel(sim, ev.payload.vesselId, ev.t, true)
+    }
   }
 
   type EquipmentKind = 'sts' | 'shc' | 'asc'
@@ -205,17 +210,32 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   const EQUIPMENT_KINDS: readonly EquipmentKind[] = ['sts', 'shc', 'asc']
   const idsOfKind = (kind: EquipmentKind): string[] => (kind === 'sts' ? stsIds : kind === 'shc' ? shcIds : ascIds)
 
-  function scanVessel(s: Simulation, id: string, t: number): void {
+  /** `recount`: also re-count the vessel's planned moves (its work packages); the end-of-request sweep does not. */
+  function scanVessel(s: Simulation, id: string, t: number, recount = false): void {
     const vessel = s.query.vessel(id)
     const key = `vessel:${id}`
     const firstMoveS = s.query.vesselFirstMoveS(id)
     const moveKey = `vesselMove:${id}`
     const moved = firstMoveS !== null && statusRefs.get(moveKey) !== 'seen'
-    if (statusRefs.get(key) !== vessel.status || moved) {
+    const totalKey = `vesselMovesTotal:${id}`
+    const movesTotal = recount ? vesselMovesTotal(s, id) : undefined
+    const recounted = movesTotal !== undefined && movesTotal > 0 && statusRefs.get(totalKey) !== String(movesTotal)
+    if (statusRefs.get(key) !== vessel.status || moved || recounted) {
       statusRefs.set(key, vessel.status)
       if (firstMoveS !== null) statusRefs.set(moveKey, 'seen')
-      delta.entities.push({ kind: 'vessel', id, t, status: vessel.status, berthX: vessel.berthX, firstMoveS })
+      if (recounted) statusRefs.set(totalKey, String(movesTotal))
+      delta.entities.push({ kind: 'vessel', id, t, status: vessel.status, berthX: vessel.berthX, firstMoveS, ...(recounted ? { movesTotal } : {}) })
     }
+  }
+
+  /** Boxes a vessel's work packages move (the inspector's total, `collectVesselStatusInput`); 0 before the crane split. */
+  function vesselMovesTotal(s: Simulation, id: string): number {
+    let n = 0
+    for (const p of s.query.workPackages()) {
+      if (p.vesselId !== id || p.kind === 'hatch-remove' || p.kind === 'hatch-replace') continue
+      n += p.containerIds.length || p.emptyReq?.count || 0
+    }
+    return n
   }
 
   /** Equipment and vessels an event names in its subjects, each kind in configuration order. */

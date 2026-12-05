@@ -4,6 +4,9 @@ import { fixtures } from '../scenario/fixtures'
 import { buildVesselStatus, collectVesselStatusInput, formatCountdown, vesselStatusInputFromModel, type VesselStatusInput } from '../modules/vesselStatus'
 import { SceneModel } from '../modules/sceneModel'
 import { emptyDelta } from './delta'
+import { createEngineHost } from '../worker/engineHost'
+import type { WorkerRequest } from '../worker/protocol'
+import { vesselLabelText } from '../modules/vesselCountdownLabels'
 
 const base: VesselStatusInput = {
   status: 'scheduled',
@@ -63,20 +66,20 @@ describe('buildVesselStatus', () => {
     expect(buildVesselStatus({ ...input, firstMoveS: 2100 }, 2000).label?.phase).toBe('berthed')
   })
 
-  it('working: the actual berth time is the operations start, no label, no countdown', () => {
+  it('working: the actual berth time is the operations start, the label shows moves done of total (#427), no countdown', () => {
     const s = buildVesselStatus({ ...base, status: 'berthed', berthAllocatedS: 100, berthedS: 1900, firstMoveS: 1950, moves: { total: 40, done: 10 } }, 2000)
     expect(s.phase).toBe('working')
     expect(s.opsStartS).toBe(1900)
     expect(s.opsStartEstimated).toBe(false)
     expect(s.countdownS).toBeNull()
-    expect(s.label).toBeNull()
+    expect(s.label).toEqual({ phase: 'working', countdownS: null, moves: { done: 10, total: 40 } })
     expect(s.moves).toEqual({ total: 40, done: 10, remaining: 30 })
   })
 
-  it('unmooring and departed keep the facts and have no label', () => {
+  it('unmooring keeps the moves label, departed keeps the facts and has no label', () => {
     const un = buildVesselStatus({ ...base, status: 'unmooring', berthAllocatedS: 0, berthedS: 1800, moves: { total: 4, done: 4 } }, 5000)
     expect(un.phase).toBe('unmooring')
-    expect(un.label).toBeNull()
+    expect(un.label).toEqual({ phase: 'unmooring', countdownS: null, moves: { done: 4, total: 4 } })
     expect(un.moves.remaining).toBe(0)
     const gone = buildVesselStatus({ ...base, status: 'departed', berthAllocatedS: 0, berthedS: 1800, departedS: 7000 }, 8000)
     expect(gone.phase).toBe('departed')
@@ -136,6 +139,46 @@ describe('vessel status from the engine and from the scene model', () => {
     expect(s.moves.done + s.moves.remaining).toBe(s.moves.total)
     expect(s.perSts.reduce((n, p) => n + p.total, 0)).toBe(s.moves.total)
     expect(sim.eventLog().length).toBe(before)
+  })
+})
+
+describe('the working label counts moves from the scene model (#427)', async () => {
+  const config = fixtures['two-vessels-compete-for-berth']
+  const host = createEngineHost()
+  const model = new SceneModel(config, config.seed)
+  let rid = 0
+  const call = async (req: WorkerRequest): Promise<unknown> => {
+    const reply = await host.handle({ ...req, rid: ++rid })
+    if (!reply.ok) throw new Error(reply.error)
+    model.apply(reply.delta)
+    return reply.result
+  }
+  await call({ op: 'load', config, seed: config.seed })
+  // engine and display at the same time (paused): the label's count against the engine's packages
+  const seen: { t: number; label: ReturnType<typeof buildVesselStatus>['label']; engineDone: number; total: number }[] = []
+  for (let to = 600; to <= 24 * 3600; to += 600) {
+    await call({ op: 'advance', to })
+    const engine = buildVesselStatus((await call({ op: 'query', kind: 'vesselStatus', id: 'V001' })) as VesselStatusInput, to)
+    seen.push({ t: to, label: buildVesselStatus(vesselStatusInputFromModel(model, 'V001', to), to).label, engineDone: engine.moves.done, total: engine.moves.total })
+    if (engine.phase === 'departed') break
+  }
+
+  it('while working, done and total follow the engine (within one box per crane in hand), and the text reads phase, done / total', () => {
+    const working = seen.filter((s) => s.label?.phase === 'working')
+    expect(working.length).toBeGreaterThan(1)
+    for (const s of working) {
+      expect(s.label!.moves!.total).toBe(s.total)
+      expect(Math.abs(s.label!.moves!.done - s.engineDone), `at ${s.t}`).toBeLessThanOrEqual(4)
+    }
+    expect(working.at(-1)!.label!.moves!.done).toBeGreaterThan(working[0].label!.moves!.done)
+    expect(vesselLabelText('V001', { phase: 'working', countdownS: null, moves: { done: 412, total: 1800 } })).toBe('V001 · Working · 412 / 1,800')
+  })
+
+  it('hides on departure, with every planned move counted', () => {
+    const last = seen.at(-1)!
+    expect(last.label).toBeNull()
+    const before = seen.filter((s) => s.label?.moves).at(-1)!
+    expect(before.label!.moves!.done).toBe(before.total)
   })
 })
 

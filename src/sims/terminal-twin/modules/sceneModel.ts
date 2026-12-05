@@ -131,6 +131,7 @@ interface StatusEntry {
   status: string
   berthX?: number | null
   firstMoveS?: number | null
+  movesTotal?: number
 }
 
 /** Where a vessel is drawn: its stern X and the Z offset of its quay-side (0 = alongside). */
@@ -506,13 +507,15 @@ export class SceneModel {
     for (const c of delta.custody) {
       const list = this.custody[c.containerId]
       if (!list) continue
-      this.handoffs.push({ t: c.t, containerId: c.containerId, from: list.length > 0 ? list[list.length - 1].owner : null, to: c.owner })
+      const from = list.length > 0 ? list[list.length - 1].owner : null
+      this.handoffs.push({ t: c.t, containerId: c.containerId, from, to: c.owner })
+      this.countVesselMove(from, c.owner, c.t)
       list.push({ t: c.t, owner: c.owner, x: c.x, dx: c.dx, baseY: c.baseY })
       this.logT.push(c.t)
       this.logBox.push(this.containerIndexOf(c.containerId))
     }
     for (const e of delta.entities) {
-      this.status[`${e.kind}:${e.id}`]?.push({ t: e.t, status: e.status, berthX: e.berthX, firstMoveS: e.firstMoveS })
+      this.status[`${e.kind}:${e.id}`]?.push({ t: e.t, status: e.status, berthX: e.berthX, firstMoveS: e.firstMoveS, movesTotal: e.movesTotal })
       if (e.kind === 'truck') this.truckArrival[e.id] ??= e.t
       if (e.kind === 'truck' && e.loadSize) this.truckLoad[e.id] = e.loadSize
     }
@@ -856,6 +859,38 @@ export class SceneModel {
       if (m !== null && m !== undefined) return m
     }
     return null
+  }
+
+  /** Times of each vessel's STS moves (a box lifted from or set into one of its slots), sorted (#427: the working label). */
+  private readonly vesselMoveT = new Map<string, number[]>()
+
+  private countVesselMove(from: CustodyRef | null, to: CustodyRef, t: number): void {
+    let slotId: string | null = null
+    if (from?.kind === 'vesselSlot' && to.kind === 'sts') slotId = from.id
+    else if (from?.kind === 'sts' && to.kind === 'vesselSlot') slotId = to.id
+    if (slotId === null) return
+    const vesselId = slotId.slice(0, slotId.lastIndexOf(':'))
+    let list = this.vesselMoveT.get(vesselId)
+    if (!list) this.vesselMoveT.set(vesselId, (list = []))
+    let i = list.length
+    while (i > 0 && list[i - 1] > t) i--
+    list.splice(i, 0, t)
+  }
+
+  /** Boxes the vessel's work packages move as known at `time` (the engine's count, #427), null before the crane split. */
+  vesselMovesTotal(id: string, time: number): number | null {
+    const list = this.status[`vessel:${id}`] ?? []
+    for (let i = lastAtOrBefore(list, time, (e) => e.t); i >= 0; i--) {
+      const n = list[i].movesTotal
+      if (n !== undefined) return n
+    }
+    return null
+  }
+
+  /** STS moves of a vessel's call done by `time` (a discharge counts when its box leaves the slot, a load when it lands). */
+  vesselMovesDone(id: string, time: number): number {
+    const list = this.vesselMoveT.get(id)
+    return list ? lastAtOrBefore(list, time, (t) => t) + 1 : 0
   }
 
   /** Where a vessel is at `time`: alongside at its berth, at anchorage offshore, or null (not arrived / departed). */

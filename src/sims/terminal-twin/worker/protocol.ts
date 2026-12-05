@@ -165,6 +165,8 @@ export interface EntityStateChange {
   berthX?: number | null
   /** Vessels only: the first move of any STS working it, once known (#141; a view field, not an event). */
   firstMoveS?: number | null
+  /** Vessels only: boxes its work packages move, when that changed (#427: the working label's total; a view field). */
+  movesTotal?: number
   /** Trucks only: size of the box on its first leg (the model's load position: a 20 ft box sits on the front pins). */
   loadSize?: ContainerSize
 }
