@@ -67,6 +67,7 @@ import {
   type VesselClassSpec,
 } from '../scenario/vesselClasses'
 import type { Delta, HatchPanelChange, NewContainer } from '../worker/protocol'
+import type { MovesCount } from './vesselStatus'
 
 /** [A] ISO container outer dimensions (m): length, height, width. */
 export const CONTAINER_DIMS: Record<ContainerSize, { length: number; height: number; width: number }> = {
@@ -131,7 +132,7 @@ interface StatusEntry {
   status: string
   berthX?: number | null
   firstMoveS?: number | null
-  moves?: { done: number; total: number }
+  moves?: MovesCount
 }
 
 /** Where a vessel is drawn: its stern X and the Z offset of its quay-side (0 = alongside). */
@@ -860,7 +861,7 @@ export class SceneModel {
   }
 
   /** A vessel's moves done and total as the engine last reported them by `time` (#427: the working label), null before any report. */
-  vesselMoves(id: string, time: number): { done: number; total: number } | null {
+  vesselMoves(id: string, time: number): MovesCount | null {
     const list = this.status[`vessel:${id}`] ?? []
     for (let i = lastAtOrBefore(list, time, (e) => e.t); i >= 0; i--) {
       const m = list[i].moves

@@ -279,7 +279,7 @@ export function bookLoadCells(
 ): (LoadBookedCell | null)[] {
   if (free.rule === 'round-robin') return units.map((u) => bookLoadCell(free, u))
   const out: (LoadBookedCell | null)[] = units.map(() => null)
-  bookLaden(free, units, ports, discharge, out)
+  bookLaden(free, units, { ports, discharge }, out)
   bookEmpties(free, units, out)
   return out
 }
@@ -292,12 +292,15 @@ export function bookLoadCells(
  * leftovers to the first bays. Capped by the bay's room (a cell takes up to two boxes, a twin pair: a soft cap; the
  * stacks themselves bound what a bay takes).
  */
+/** A bay's moves: its discharge moves plus `load[bay]` load boxes (#437; a bay with no discharge entry has none). */
+const bayMoves = (discharge: readonly number[], load: readonly number[], bay: number): number => (discharge[bay] ?? 0) + load[bay]
+
 function bayShares(free: LoadFreeCells, bays: readonly number[], boxes: number, discharge: readonly number[]): number[] {
   const stacks = [...free.stacks.values()]
   const share = new Array<number>(free.spec.bays).fill(0)
   const room = new Array<number>(free.spec.bays).fill(0)
   for (const bay of bays) room[bay] = 2 * bayRoomOf(free.spec, stacks, bay)
-  const moves = (b: number) => (discharge[b] ?? 0) + share[b]
+  const moves = (b: number) => bayMoves(discharge, share, b)
   for (let left = boxes; left > 0; left--) {
     let pick = -1
     for (const b of bays) if (share[b] < room[b] && (pick < 0 || moves(b) < moves(pick))) pick = b
@@ -307,14 +310,14 @@ function bayShares(free: LoadFreeCells, bays: readonly number[], boxes: number, 
   return share
 }
 
+/** What `grouped` plans a vessel's laden load against: the port rotation (POD rank) and the discharge moves per bay. */
+interface VesselLoadContext {
+  ports: readonly string[]
+  discharge: readonly number[]
+}
+
 /** The `grouped` laden pass: sort the laden units by profile and lay them along the bay sections, each bay up to its share. */
-function bookLaden(
-  free: LoadFreeCells,
-  units: readonly LoadBookingUnit[],
-  ports: readonly string[],
-  discharge: readonly number[],
-  out: (LoadBookedCell | null)[],
-): void {
+function bookLaden(free: LoadFreeCells, units: readonly LoadBookingUnit[], { ports, discharge }: VesselLoadContext, out: (LoadBookedCell | null)[]): void {
   const { spec } = free
   const rank = (u: LoadBookingUnit) => podRank(ports, u.boxes[0].props?.pod)
   const kg = (u: LoadBookingUnit) => u.boxes.reduce((n, b) => n + (b.props ? grossKgOf(b.props) : 0), 0)
@@ -374,15 +377,14 @@ function bookLaden(
     if (over > 0) {
       share[st.bay] = used[st.bay]
       const later = bays.filter((b) => b > st.bay && share[b] - used[b] >= over)
-      const planned = (b: number) => (discharge[b] ?? 0) + share[b]
-      const from = later.reduce<number | null>((m, b) => (m === null || planned(b) > planned(m) ? b : m), null)
+      const from = later.reduce<number | null>((m, b) => (m === null || bayMoves(discharge, share, b) > bayMoves(discharge, share, m) ? b : m), null)
       if (from !== null) share[from] -= over
     }
   }
   // a unit no bay's share took (a 20 where only 40 stacks are left): the section with room in the bay with the fewest
   // moves so far (discharge plus laden load; ties: bay order, hold first), then bottom-up (a lone 20 there completes
   // another POD's half last)
-  const movesOf = (bay: number) => (discharge[bay] ?? 0) + used[bay]
+  const movesOf = (bay: number) => bayMoves(discharge, used, bay)
   for (const i of rest) {
     const kind = kindOf(i)
     let best: FreeStack | null = null

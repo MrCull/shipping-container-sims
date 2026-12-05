@@ -165,7 +165,7 @@ describe('bay viewer', () => {
     const stripTotal = () => strip(w).reduce((n, b) => n + Number(/of (\d+) boxes/.exec(b.attributes('title') ?? '')?.[1] ?? 0), 0)
     expect(Number(bar().attributes('data-total'))).toBe(16)
     expect(Number(bar().attributes('data-total'))).toBe(stripTotal())
-    expect(bar().attributes('title')).toBe('Whole call (discharge and load): 0 of 22 moves done')
+    expect(bar().attributes('title')).toBe('Whole call (discharge and load): 0 of 22 boxes done, counted as each box lands (the vessel label counts from the lift)')
 
     await w.get('[data-testid=tt-bay-plan-load]').trigger('click')
     expect(Number(bar().attributes('data-total'))).toBe(6)

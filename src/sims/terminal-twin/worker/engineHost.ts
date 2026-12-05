@@ -5,7 +5,7 @@
  */
 import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
-import { collectVesselStatusInput } from '../modules/vesselStatus'
+import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
 import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, summarizeRun, type EngineEvent, type Simulation } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
@@ -80,6 +80,22 @@ const WAKES: Partial<Record<EngineEvent['type'], 'all' | ('sts' | 'shc' | 'asc')
 }
 
 /** Reply info before any scenario is loaded (only settings requests are served then). */
+/**
+ * Events after which a vessel's moves done or total can change (#427), so the host re-counts that vessel's packages on
+ * these only: a lift starts (done counts from the lift: the crane's work queue shrinks), the vessel berths (its packages
+ * are made), its crane plan resolves (packages made or re-split), a package changes status.
+ */
+const RECOUNT_EVENTS: ReadonlySet<EngineEvent['type']> = new Set<EngineEvent['type']>([
+  'StsMoveStarted',
+  'StsLoadStarted',
+  'VesselBerthed',
+  'WorkPackageReleased',
+  'WorkPackageStarted',
+  'WorkPackageCompleted',
+])
+const recountsMoves = (ev: EngineEvent): boolean =>
+  RECOUNT_EVENTS.has(ev.type) || (ev.type === 'DecisionResolved' && ev.payload.decisionPoint === 'cranePlan')
+
 const NO_INFO: EngineInfo = { now: 0, status: 'ready', endT: null, endReason: null, eventsTotal: 0, movesCompleted: 0, vesselsCompleted: 0, eventLogHash: '', firstError: null }
 
 export function createEngineHost(options: { fullScan?: boolean } = {}) {
@@ -183,8 +199,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       lastReservationId = r.id
       delta.reservations.push({ ...r })
     }
-    // a vessel's moves change with its packages and STS moves (#427): re-count them on those events only
-    const recount = ev.type.startsWith('WorkPackage') || ev.type.startsWith('Vessel') || ev.type.startsWith('Sts')
+    // a vessel's moves change with its packages and STS lifts (#427): re-count them on those events only
+    const recount = recountsMoves(ev)
     for (const id of named.vessels) scanVessel(sim, id, ev.t, recount)
     if (recount && 'vesselId' in ev.payload && typeof ev.payload.vesselId === 'string' && vesselIndex.has(ev.payload.vesselId) && !named.vessels.includes(ev.payload.vesselId)) {
       scanVessel(sim, ev.payload.vesselId, ev.t, true)
@@ -231,10 +247,9 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     }
   }
 
-  /** A vessel's moves done and total over its work packages (the inspector's figures, `collectVesselStatusInput`). */
-  function vesselMoves(s: Simulation, id: string): { done: number; total: number } {
-    const input = collectVesselStatusInput(s.query, s.config, id)
-    return { done: input.moves.done, total: input.perSts.length > 0 ? input.moves.total : 0 }
+  /** A vessel's moves done and total over its work packages, the planned call size before the split (the inspector's figures, `collectVesselStatusInput`). */
+  function vesselMoves(s: Simulation, id: string): MovesCount {
+    return collectVesselStatusInput(s.query, s.config, id).moves
   }
 
   /** Equipment and vessels an event names in its subjects, each kind in configuration order. */

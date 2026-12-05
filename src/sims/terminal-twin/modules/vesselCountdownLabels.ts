@@ -8,7 +8,8 @@ import * as THREE from 'three'
 import { t } from '../i18n/messages'
 import { entityBounds } from './picking'
 import type { SceneModel } from './sceneModel'
-import { buildVesselStatus, formatCountdown, vesselStatusInputFromModel, type VesselLabel } from './vesselStatus'
+import { buildVesselStatus, formatCountdown, vesselStatusInputFromModel, type MovesCount, type VesselLabel } from './vesselStatus'
+import { defaultNumberFormat } from '../i18n/format'
 
 const W_PX = 360
 const H_PX = 72
@@ -21,13 +22,12 @@ export interface VesselLabelState {
   phase: string
   countdownS: number | null
   /** Moves done and total from the first move on (#427), null before. */
-  moves: { done: number; total: number } | null
+  moves: MovesCount | null
   text: string
 }
 
-const fmt = (n: number): string => n.toLocaleString('en-US')
-
-export function vesselLabelText(id: string, label: VesselLabel): string {
+/** The label's text; `fmt` is the UI locale's number format (`Formatter.number`, GLOSSARY "Display settings"). */
+export function vesselLabelText(id: string, label: VesselLabel, fmt: (n: number) => string = defaultNumberFormat): string {
   const phase = t(`vesselStatus.phase.${label.phase}`)
   if (label.moves) return t('vesselStatus.labelMoves', { id, phase, done: fmt(label.moves.done), total: fmt(label.moves.total) })
   return label.countdownS === null ? t('vesselStatus.labelNoCountdown', { id, phase }) : t('vesselStatus.label', { id, phase, countdown: formatCountdown(label.countdownS) })
@@ -118,7 +118,7 @@ export class VesselCountdownLabels {
     e.text = text
   }
 
-  update(time: number): void {
+  update(time: number, fmt: (n: number) => string = defaultNumberFormat): void {
     const shown: VesselLabelState[] = []
     for (const id of this.model.vesselIds) {
       const existing = this.entries.get(id)
@@ -129,7 +129,7 @@ export class VesselCountdownLabels {
         continue
       }
       const entry = existing ?? this.entry(id)
-      const text = vesselLabelText(id, view.label)
+      const text = vesselLabelText(id, view.label, fmt)
       if (entry.text !== text) this.draw(entry, text, view.label.moves)
       entry.sprite.position.set(b.x, b.y + b.sy / 2 + H_M, b.z)
       entry.sprite.visible = true

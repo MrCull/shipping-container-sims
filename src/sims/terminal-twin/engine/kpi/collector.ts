@@ -497,14 +497,17 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
     delete holdSince[id]
   }
 
+  /** Record crane `id`'s rail wait from its start (`end` when none is open) to `end`, and clear it. */
+  function closeRail(id: string, end: number): void {
+    acc.interval(clock, 'sts.waitRailS', id, railSince[id] ?? end, end)
+    railSince[id] = null
+    railEnd[id] = null
+  }
+
   function flushRail(upTo: number): void {
     for (const id of Object.keys(railEnd)) {
       const end = railEnd[id]
-      if (end !== null && upTo > end) {
-        acc.interval(clock, 'sts.waitRailS', id, railSince[id] ?? end, end)
-        railSince[id] = null
-        railEnd[id] = null
-      }
+      if (end !== null && upTo > end) closeRail(id, end)
     }
   }
 
@@ -602,12 +605,7 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         // a crane with no work left waits for no rail: close a rail wait still open, so it never overlaps the
         // work wait that starts here (sts.waitWorkS is already out of the net denominator, #436)
         const id = e.payload.stsId
-        if (railSince[id] != null) {
-          const end = railEnd[id] ?? e.t
-          acc.interval(clock, 'sts.waitRailS', id, railSince[id] as number, end)
-          railSince[id] = null
-          railEnd[id] = null
-        }
+        if (railSince[id] != null) closeRail(id, railEnd[id] ?? e.t)
         waitWorkSince[id] = e.t
         break
       }

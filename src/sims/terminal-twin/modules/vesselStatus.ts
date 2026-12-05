@@ -26,13 +26,18 @@ export interface VesselStatusInput {
   /** The mooring time (s): berth allocation plus this is the estimated operations start. */
   mooringS: number
   /** Boxes to move for this vessel and how many are done. */
-  moves: { total: number; done: number }
-  perSts: { id: string; total: number; done: number }[]
+  moves: MovesCount
+  perSts: (MovesCount & { id: string })[]
 }
 
+/** Moves done of total: a vessel's or a crane's (the label, the worker's vessel entry, the Bay Viewer's overall bar). */
 export interface MovesCount {
   total: number
   done: number
+}
+
+/** Moves done of total and how many are left (the inspector). */
+export interface MovesLeft extends MovesCount {
   remaining: number
 }
 
@@ -43,7 +48,7 @@ export interface MovesCount {
 export interface VesselLabel {
   phase: VesselPhase
   countdownS: number | null
-  moves?: { done: number; total: number }
+  moves?: MovesCount
 }
 
 export interface VesselStatusView {
@@ -56,8 +61,8 @@ export interface VesselStatusView {
   opsStartEstimated: boolean
   /** Seconds to the estimated operations start (never below 0), null when unknown or already working. */
   countdownS: number | null
-  moves: MovesCount
-  perSts: (MovesCount & { id: string })[]
+  moves: MovesLeft
+  perSts: (MovesLeft & { id: string })[]
   /** Before work: phase and countdown. Working and unmooring: phase and moves (#427). Departed: null (no label). */
   label: VesselLabel | null
 }
@@ -71,7 +76,7 @@ const PHASE: Record<VesselStatus, VesselPhase> = {
   departed: 'departed',
 }
 
-const counts = (c: { total: number; done: number }): MovesCount => {
+const counts = (c: MovesCount): MovesLeft => {
   const done = Math.max(0, Math.min(c.done, c.total))
   return { total: c.total, done, remaining: c.total - done }
 }
@@ -113,6 +118,9 @@ export function vesselCallSize(cfg: Pick<ScenarioConfig['vessels'][number], 'dis
   return cfg ? cfg.discharge + cfg.load + cfg.transshipment : 0
 }
 
+/** A vessel's moves before the crane split, when it has no work packages yet: the call's planned size, none done. */
+export const plannedMoves = (cfg: Parameters<typeof vesselCallSize>[0]): MovesCount => ({ total: vesselCallSize(cfg), done: 0 })
+
 /** The engine's view of one vessel: its times, and the boxes of its work packages (done = complete packages + progress of the one being worked). */
 export function collectVesselStatusInput(
   q: Pick<SimQuery, 'vessel' | 'workPackages' | 'sts' | 'vesselFirstMoveS'>,
@@ -121,7 +129,7 @@ export function collectVesselStatusInput(
 ): VesselStatusInput {
   const v = q.vessel(vesselId)
   const cfg = config.vessels.find((c) => c.id === vesselId)
-  const perSts = new Map<string, { total: number; done: number }>()
+  const perSts = new Map<string, MovesCount>()
   for (const p of q.workPackages()) {
     if (p.vesselId !== vesselId || p.kind === 'hatch-remove' || p.kind === 'hatch-replace') continue
     const total = p.containerIds.length || p.emptyReq?.count || 0
@@ -138,9 +146,7 @@ export function collectVesselStatusInput(
   }
   const list = [...perSts].map(([id, c]) => ({ id, ...c })).sort((a, b) => a.id.localeCompare(b.id))
   // before the crane split there are no packages yet: the plan's size from the scenario, nothing done
-  const planned = vesselCallSize(cfg)
-  const total = list.length > 0 ? list.reduce((n, s) => n + s.total, 0) : planned
-  const done = list.reduce((n, s) => n + s.done, 0)
+  const moves = list.length > 0 ? { total: list.reduce((n, s) => n + s.total, 0), done: list.reduce((n, s) => n + s.done, 0) } : plannedMoves(cfg)
   return {
     status: v.status,
     etaS: cfg?.arrivalS ?? null,
@@ -149,7 +155,7 @@ export function collectVesselStatusInput(
     departedS: v.departedAt,
     firstMoveS: q.vesselFirstMoveS(vesselId),
     mooringS: config.quay.mooringS,
-    moves: { total, done },
+    moves,
     perSts: list,
   }
 }
@@ -163,10 +169,9 @@ export function formatCountdown(seconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
 }
 
-/** The engine's package counts as last reported by `t`; the planned call size, none done, before the crane split. */
-function movesFromModel(model: SceneModel, id: string, t: number): { total: number; done: number } {
-  const m = model.vesselMoves(id, t)
-  return m && m.total > 0 ? m : { total: vesselCallSize(model.vesselConfig(id)), done: 0 }
+/** The engine's counts as last reported by `t` (planned before the crane split, `collectVesselStatusInput`); the same planned size before any report. */
+function movesFromModel(model: SceneModel, id: string, t: number): MovesCount {
+  return model.vesselMoves(id, t) ?? plannedMoves(model.vesselConfig(id))
 }
 
 /**

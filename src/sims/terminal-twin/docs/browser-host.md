@@ -415,10 +415,15 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
 - Floating label: `modules/vesselCountdownLabels.ts` (one sprite per vessel, skin colours, redrawn on text change)
   shows "V001 · Mooring · 24:52" while waiting or mooring, then "V001 · Working · 412 / 1,800" over a thin
   `--tt-data-active` bar until departure (#427), independent of the Labels overlay; `scene().vesselLabels` (with
-  `moves`). The popup's moves bar uses the same token.
+  `moves`). The numbers use the UI locale (`Formatter.number`, passed in as `SceneFrameInput.formatNumber`; en-US
+  headless). The popup's moves bar uses the same token. The worker re-counts a vessel's moves only on the events in
+  `engineHost.ts#RECOUNT_EVENTS` (a lift starts, the vessel berths, a package changes status) and the crane plan's
+  `DecisionResolved`; before the crane split the count is the planned call size (`vesselStatus.ts#plannedMoves`).
 - Bay Viewer vessel bar (#427): `bayView.ts#vesselProgress(data, plan)` sums the bay strip for the plan shown
   (`done`, `total`) and both plans (`overall`, the tooltip); test id `tt-bay-vessel-bar` (`data-done`, `data-total`).
-  It counts cells done (box off the spreader), so it can trail the popup and label, which count from the lift.
+  It counts cells done (box off the spreader) and says so: "Vessel: 6 of 12 boxes done", the tooltip "counted as each
+  box lands (the vessel label counts from the lift)", the bay strip's "boxes done" wording; it can trail the popup and
+  label, which count from the lift.
 
 ## Locale, units and the message catalogue
 

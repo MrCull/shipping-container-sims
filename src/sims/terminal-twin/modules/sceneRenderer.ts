@@ -46,6 +46,7 @@ import { backdropModelAssets, buildBackdrop, sceneryFor, type Backdrop, type Bac
 import type { TerminalScenery } from '../terminals'
 import { InfrastructureScene, type InfrastructureStats } from './infrastructureRenderer'
 import { loadInfrastructureAssets } from './infrastructureAssets'
+import { defaultNumberFormat } from '../i18n/format'
 
 export interface SceneStats extends HeroPieceAliases {
   /** Container instances drawn. */
@@ -152,6 +153,8 @@ export class SceneRenderer {
   private readonly boxVessel: (string | undefined)[] = []
   private readonly vesselSig = new Map<string, string>()
   private robDisplay: RobDisplay = DEFAULT_ROB_DISPLAY
+  /** Numbers drawn in the scene (the vessel labels' moves) in the UI locale; set by the scene driver each frame. */
+  formatNumber: (n: number) => string = defaultNumberFormat
   private colourCtx: ColourContext
   private colourEpoch = 1
   private tint: number[] = []
@@ -655,7 +658,7 @@ export class SceneRenderer {
     this.atmosphere.update(t)
     this.infrastructure.update(cameraPosition) // far tier (#249)
     this.sounds.length = 0
-    const frame: KindFrame = { t, cameraPosition, lodScale: this.quality.lodScale, carried, loads, live: this.live, flashOn: beaconFlashOn(performance.now()), colour: { mode: this.colourBy, robDisplay: this.robDisplay, ctx: this.colourCtx }, offerHeroEquipment: (offer) => this.heroEquipment.offer(offer, cameraPosition), sounds: this.sounds }
+    const frame: KindFrame = { t, cameraPosition, lodScale: this.quality.lodScale, carried, loads, live: this.live, flashOn: beaconFlashOn(performance.now()), colour: { mode: this.colourBy, robDisplay: this.robDisplay, ctx: this.colourCtx }, formatNumber: this.formatNumber, offerHeroEquipment: (offer) => this.heroEquipment.offer(offer, cameraPosition), sounds: this.sounds }
     this.heroEquipment.begin()
     for (const { renderer } of this.renderers) renderer.update(frame)
     this.heroEquipment.update(cameraPosition, performance.now())
