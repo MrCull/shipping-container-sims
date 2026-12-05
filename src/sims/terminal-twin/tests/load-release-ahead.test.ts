@@ -123,9 +123,10 @@ describe('load release-ahead (#186)', () => {
     // boxes waiting for their cranes' discharge, and another crane's next box with no pad to go to)
     const PADS = 3
     const HOLD_S = 1800
-    // seeds whose runs fill every pad but the one kept free (seed 4 stopped reaching it when the grouped load shares
-    // were set against discharge, #437, 0.70.0)
-    for (const seed of [1, 2, 3]) {
+    // seeds 1 and 3 fill every pad but the one kept free and, with the pre-#367 count (only retrievals with no pad picked,
+    // `j.wtpPadId === ''` in loadPrep.ts) put back, fill that one too (3 of 3): each fails without the fix (checked under
+    // 0.70.0). Seed 2 passes either way and seeds 4 to 6 no longer reach the last pad since #437, so none of them guards it.
+    for (const seed of [1, 3]) {
       const config = new ScenarioBuilder('pad-tail', 'a waiting retrieval with a picked pad')
         .hatch({ enabled: false })
         .seed(seed)
