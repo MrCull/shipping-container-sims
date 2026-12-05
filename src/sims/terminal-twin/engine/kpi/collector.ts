@@ -576,6 +576,13 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         if (railSince[id] != null) railEnd[id] = e.t
         break
       }
+      // a hatch start ends a rail wait as a move start does (the engine's railWaitS closes there too, #436); a blocked
+      // start re-emits StsWaitingForRail at the same time, which reopens it
+      case 'StsHatchStarted': {
+        const id = e.payload.stsId
+        if (railSince[id] != null) railEnd[id] = e.t
+        break
+      }
       case 'StsWaitingForRail': {
         const id = e.payload.stsId
         railSince[id] ??= e.t
@@ -591,9 +598,19 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         waitShcSince[id] = null
         break
       }
-      case 'StsWorkComplete':
-        waitWorkSince[e.payload.stsId] = e.t
+      case 'StsWorkComplete': {
+        // a crane with no work left waits for no rail: close a rail wait still open, so it never overlaps the
+        // work wait that starts here (sts.waitWorkS is already out of the net denominator, #436)
+        const id = e.payload.stsId
+        if (railSince[id] != null) {
+          const end = railEnd[id] ?? e.t
+          acc.interval(clock, 'sts.waitRailS', id, railSince[id] as number, end)
+          railSince[id] = null
+          railEnd[id] = null
+        }
+        waitWorkSince[id] = e.t
         break
+      }
       case 'StsPicked': {
         for (const from of [e.payload.from, e.payload.twin?.from]) {
           if (!from) continue

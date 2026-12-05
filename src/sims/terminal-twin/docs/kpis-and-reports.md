@@ -52,7 +52,7 @@ Units: count, moves/h, s, pct, ratio, m. "Per" is the entity kind.
 | `sts.net-moves-per-hour` | sts | moves / (hours on a vessel minus SHC wait minus rail wait) |
 | `sts.wait-shc-s` | sts | seconds waiting for a free ground position (discharge) or for the export box (load) |
 | `sts.wait-work-s` | sts | seconds with no work: from the start (or `StsWorkComplete`) to the next move start |
-| `sts.wait-rail-s` | sts | seconds waiting for the rail (a neighbour closer than `stsMinSpacingM`) |
+| `sts.wait-rail-s` | sts | seconds waiting for the rail (a neighbour closer than `stsMinSpacingM`): from the first `StsWaitingForRail` to the move, load or hatch start that goes ahead, or `StsWorkComplete`, so it matches the engine's `railWaitS` and never overlaps the work wait (#436) |
 | `wp.released`, `wp.completed` | sts | work packages released / completed |
 | `wp.lead-time-s` | sts | mean release to start of work (the yard's look-ahead) |
 | `berth.moves-per-hour` | terminal | all crane moves / hours with a vessel berthed and working |
