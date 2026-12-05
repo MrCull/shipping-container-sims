@@ -3,7 +3,9 @@
 #   scripts/proof-runner.sh [--jobs N] [--out DIR] <variant>...
 #   A variant is one quoted string of tt:run arguments, e.g.
 #     scripts/proof-runner.sh "--fixture tracer-1sts-10-boxes" "--fixture tracer-1sts-10-boxes --seed 7"
-#   (split on spaces, no quoting inside a variant, so use names without spaces such as a --fixture).
+#   Inside a variant, quote an argument that holds spaces the way a shell would (split by xargs, nothing runs):
+#     scripts/proof-runner.sh "--preset 'TTI Algeciras, peak day' --until time:3600" '--preset "TTI Algeciras"'
+#   An unquoted variant is split on spaces as before.
 # Takes the heavy lock once (the same flock file as scripts/bg.sh run --heavy, so it waits behind any heavy job
 # and a second runner waits behind this one), runs up to --jobs (default nproc) variants at a time, writes one log
 # per variant under DIR (default a new temp dir), then prints one table: variant, exit code, wall seconds, moves
@@ -15,7 +17,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --jobs) jobs_max=${2:?--jobs N}; shift 2 ;;
     --out) out=${2:?--out DIR}; shift 2 ;;
-    -h|--help) sed -n 2,11p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n 2,13p "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     --) shift; break ;;
     *) break ;;
   esac
@@ -44,9 +46,15 @@ for v in "$@"; do
   while [ "$(jobs -rp | wc -l)" -ge "$jobs_max" ]; do wait -n; done
   (
     start=$(date +%s)
-    # shellcheck disable=SC2086
-    $cmd $v > "$out/$id.log" 2>&1 9>&-
-    rc=$?
+    args=()
+    # xargs splits the variant like a shell (quotes group words) without running it; a bad quote fails the variant
+    if mapfile -d '' args < <(printf '%s' "$v" | xargs printf '%s\0' 2>"$out/$id.log") && [ ! -s "$out/$id.log" ]; then
+      # shellcheck disable=SC2086
+      $cmd "${args[@]}" > "$out/$id.log" 2>&1 9>&-
+      rc=$?
+    else
+      echo "proof-runner: cannot split variant (unbalanced quote?): $v" >> "$out/$id.log"; rc=2
+    fi
     echo "$rc $(( $(date +%s) - start ))" > "$out/$id.rc"
   ) &
 done

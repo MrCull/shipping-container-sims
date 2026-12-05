@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
-import { bayOrder, buildBayView, defaultBay, remainingByPlan, stripOf, type BayCell, type BayPlan, type BayView, type BayViewData, type CellStatus } from '../modules/bayView'
+import { bayOrder, buildBayView, defaultBay, remainingByPlan, stripOf, vesselProgress, type BayCell, type BayPlan, type BayView, type BayViewData, type CellStatus } from '../modules/bayView'
 import type { RobDisplay } from '../modules/colourBy'
 import { collectBayViewData } from '../modules/bayViewData'
 import type { EngineResponse } from '../modules/engineClient'
@@ -110,6 +110,20 @@ describe('Discharge plan | Load plan (view-model)', () => {
     const r0 = remainingByPlan(before)
     expect(r0.discharge - r.discharge).toBe(1)
     expect(r0.load - r.load).toBe(1)
+  })
+
+  it('the vessel bar (#427) is the bay strip summed for the plan shown, and its overall figure both plans', () => {
+    const { data } = midRun()
+    const strip = (plan: BayPlan) => stripOf(data, plan).reduce((n, e) => ({ done: n.done + e.done, total: n.total + e.total }), { done: 0, total: 0 })
+    const dis = vesselProgress(data, 'discharge')
+    const load = vesselProgress(data, 'load')
+    expect({ done: dis.done, total: dis.total }).toEqual(strip('discharge'))
+    expect({ done: load.done, total: load.total }).toEqual(strip('load'))
+    expect(dis.done).toBeGreaterThan(0)
+    expect(load.done).toBeGreaterThan(0)
+    expect(dis.total).not.toBe(load.total)
+    expect(dis.overall).toEqual({ done: dis.done + load.done, total: dis.total + load.total })
+    expect(load.overall).toEqual(dis.overall)
   })
 
   it('the ROB display hide removes ROB in both plans', () => {

@@ -375,6 +375,21 @@ export function remainingByPlan(raw: BayViewData): Record<BayPlan, number> {
   return { discharge: left('discharge'), load: left('load') }
 }
 
+/** The whole vessel's progress (#427): `done` of `total` for the plan shown (the bay strip summed), and both plans together. */
+export interface VesselProgress {
+  done: number
+  total: number
+  overall: { done: number; total: number }
+}
+
+export function vesselProgress(raw: BayViewData, plan: BayPlan): VesselProgress {
+  const sum = (p: BayPlan): { done: number; total: number } =>
+    stripOf(raw, p).reduce((n, e) => ({ done: n.done + e.done, total: n.total + e.total }), { done: 0, total: 0 })
+  const shown = sum(plan)
+  const other = sum(plan === 'load' ? 'discharge' : 'load')
+  return { ...shown, overall: { done: shown.done + other.done, total: shown.total + other.total } }
+}
+
 /** The colour context of a vessel's data: the scenario's ports, else the ports on this vessel. */
 function contextOf(data: BayViewData): ColourContext {
   if (data.ports && data.ports.length > 0) return { ports: data.ports }

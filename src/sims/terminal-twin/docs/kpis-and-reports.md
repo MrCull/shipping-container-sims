@@ -102,7 +102,7 @@ busiest SHC (most `shc.jobs`), longest wait (anchorage, ground-position wait or 
 | `simTimeS`, `eventsProcessed`, `movesCompleted`, `vesselsCompleted` | measured period (after a warm-up: from its end); `warmUp { durationS, ended }` only with a measurement warm-up (a `warmup` yard start or `measurementWarmUpS`, TT-14, #311) |
 | `sts[id]` | `moves, cycles, twinLifts, grossMovesPerHour, railWaitS` |
 | `vessels[id]` | `sizeClass, arrivedAtS, anchorageWaitS, berthX, berthedAtS, departedAtS, turnaroundS` (berthed to departed), `sts[]` |
-| `quay` | `vesselsWaited`, `anchorageWaitS { total, mean, max }` |
+| `quay` | `vesselsWaited`, `anchorageWaitS { total, mean, max }`, `berthTimeS { total, vessels }` (departed minus berthed, summed over the vessels that departed) |
 | `handlers[dp]` | see [decision-points.md](decision-points.md); decision points never called are omitted |
 | `horizontal` | `boxesToWtp`; per SHC `jobs, emptyDistanceM, loadedDistanceM, reservationWaitS, stateS, handovers, parkingReturns, queueArrivals`; `stsGroundPositionWaitS` per STS |
 | `yard` | `boxesStacked, boxesInTransit, allocationFailures`, `grouping { placements, mixedStack, orderBroken, mixedBay }` (only with `grouped`), `rehandles { total, productiveMoves, perProductiveMove, failures }`, per block and per ASC (gantry/trolley/hoist m, pad wait, rail wait, busy, yields) |
@@ -198,7 +198,7 @@ use it. `tt:run --events <file>` (JSON lines, one event per line) is the format 
 ## CLI summary (`tt:run`)
 
 `cli/runCli.ts` prints, in order: scenario and seed, `Started`, `Stopped` (with end reason), `Async mode`, `Sim time`,
-`Event-log hash`, `Moves completed`, `Vessels done`, one line per STS and per vessel, `Quay:`, `Hatch covers:` (if any),
+`Event-log hash`, `Moves completed`, `Vessels done`, one line per STS and per vessel, `Berth time:` (summed berth time and vessel count), `Quay:`, `Hatch covers:` (if any),
 `Load stowage:` (if any: load packages, mean profiles per package, freed-cell share; per vessel arrival fill),
 `Horizontal:` (per SHC jobs, distances, reservation wait, handovers, parking returns, queue arrivals, state time;
 ground-position waits), `Headline KPIs:`, `Landside:` (if on), `TOS handlers:`, `Invariants:`, `First error:`. Dwell,

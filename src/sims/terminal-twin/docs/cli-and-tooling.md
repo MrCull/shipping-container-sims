@@ -85,7 +85,7 @@ proves the invariant checker and the failure exit code).
 
 Output (stdout): `Terminal Twin, <name> (seed N)`, `Started`, `Stopped: <reason> (<endReason>)`, `Async mode`,
 `Sim time` (`hh:mm:ss.sss`, `day N` prefix past 24 h) with events, `Event-log hash`, `Moves completed`,
-`Vessels done`, one line per STS (moves, cycles, twin-20, gross moves/h, rail wait) and per vessel, `Quay:`, then
+`Vessels done`, one line per STS (moves, cycles, twin-20, gross moves/h, rail wait) and per vessel, `Berth time:` (`quay.berthTimeS`: departed minus berthed summed over departed vessels, and their count), `Quay:`, then
 when present `Hatch covers:`, `Load stowage:` (load packages, mean profiles per package, share of load boxes in freed cells; per vessel arrival fill), `Horizontal:` (per-SHC jobs, distances, reservation wait, handovers, parking returns,
 queue arrivals, state time; ground-position waits per STS), `Headline KPIs:`, `Landside:` (holding, appointments),
 `TOS handlers:` (per decision point: strategy, calls, ok, fallbacks, timeouts, errors, late, sim and wall latency,

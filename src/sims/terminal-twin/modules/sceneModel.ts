@@ -131,6 +131,7 @@ interface StatusEntry {
   status: string
   berthX?: number | null
   firstMoveS?: number | null
+  moves?: { done: number; total: number }
 }
 
 /** Where a vessel is drawn: its stern X and the Z offset of its quay-side (0 = alongside). */
@@ -512,7 +513,7 @@ export class SceneModel {
       this.logBox.push(this.containerIndexOf(c.containerId))
     }
     for (const e of delta.entities) {
-      this.status[`${e.kind}:${e.id}`]?.push({ t: e.t, status: e.status, berthX: e.berthX, firstMoveS: e.firstMoveS })
+      this.status[`${e.kind}:${e.id}`]?.push({ t: e.t, status: e.status, berthX: e.berthX, firstMoveS: e.firstMoveS, moves: e.moves })
       if (e.kind === 'truck') this.truckArrival[e.id] ??= e.t
       if (e.kind === 'truck' && e.loadSize) this.truckLoad[e.id] = e.loadSize
     }
@@ -854,6 +855,16 @@ export class SceneModel {
     for (let i = 0; i <= upTo; i++) {
       const m = list[i].firstMoveS
       if (m !== null && m !== undefined) return m
+    }
+    return null
+  }
+
+  /** A vessel's moves done and total as the engine last reported them by `time` (#427: the working label), null before any report. */
+  vesselMoves(id: string, time: number): { done: number; total: number } | null {
+    const list = this.status[`vessel:${id}`] ?? []
+    for (let i = lastAtOrBefore(list, time, (e) => e.t); i >= 0; i--) {
+      const m = list[i].moves
+      if (m) return m
     }
     return null
   }

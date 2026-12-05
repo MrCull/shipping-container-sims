@@ -10,6 +10,7 @@ cat > "$d/stub.sh" <<'STUB'
 touch "$STUB_DIR/live.$$"; live=$(ls "$STUB_DIR" | grep -c '^live\.')
 echo "$live" >> "$STUB_DIR/counts"
 sleep "${STUB_SLEEP:-1}"
+printf 'arg:%s\n' "$@"
 echo "Moves completed:  ${#1}"
 echo "Invariants:       5 checks, $([ "${2:-}" = fail ] && echo 2 || echo 0) violations"
 rm -f "$STUB_DIR/live.$$"
@@ -26,6 +27,14 @@ echo "$out" | grep -Eq '^03 +cccc fail +1 +[0-9]+ +4 +2$'; check "table row for 
 echo "$out" | grep -Eq '^01 +aa +0 +[0-9]+ +2 +0$'; check "table row for ok variant" "$?" 0
 "$here/proof-runner.sh" --out "$d/o2" aa bb >/dev/null 2>&1; check "exit 0 when all pass" "$?" 0
 "$here/proof-runner.sh" >/dev/null 2>&1; check "usage rc" "$?" 2
+# a quoted argument inside a variant stays one argument; the old unquoted form still splits on spaces
+"$here/proof-runner.sh" --out "$d/q" "--preset 'TTI Algeciras, peak day' --seed 7" '--preset "A B"' 'x  y' >/dev/null 2>&1
+check "quoted variants exit 0" "$?" 0
+check "single-quoted argument kept whole" "$(grep -c '^arg:' "$d/q/01.log") $(grep -xc 'arg:TTI Algeciras, peak day' "$d/q/01.log")" "4 1"
+grep -qx 'arg:A B' "$d/q/02.log"; check "double-quoted argument kept whole" "$?" 0
+check "unquoted variant split on spaces" "$(grep -c '^arg:' "$d/q/03.log")" 2
+"$here/proof-runner.sh" --out "$d/q2" "--preset 'open" >/dev/null 2>&1; check "unbalanced quote fails" "$?" 1
+grep -q 'cannot split variant' "$d/q2/01.log"; check "unbalanced quote says why" "$?" 0
 # second runner waits on the heavy lock
 rm -f "$d/s/counts"
 STUB_SLEEP=3 "$here/proof-runner.sh" --out "$d/r1" aa >"$d/r1.txt" 2>&1 &
