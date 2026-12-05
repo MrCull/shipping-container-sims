@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { createSimulation, positionAt, type EngineEvent, type Simulation } from '../engine'
+import { asTodayOrder, createSimulation, positionAt, type EngineEvent, type Simulation } from '../engine'
 import { ScenarioBuilder } from '../scenario/builder'
 import { fixtures } from '../scenario/fixtures'
 
 const craneSplit = fixtures['crane-split-4sts']
 
 function withSplit(strategy: string) {
-  return { ...craneSplit, decisions: { points: { craneSplit: { strategy } } } }
+  return { ...craneSplit, decisions: { points: { cranePlan: { strategy } } } }
 }
 
 /** Gantry X of every crane at the current sim time, in rail order (from the cranes' planned motion). */
@@ -18,9 +18,9 @@ function gantryPositions(sim: Simulation): { id: string; x: number }[] {
 }
 
 function splitReply(sim: Simulation): Record<string, number[]> {
-  const ev = sim.eventLog().find((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'craneSplit')
-  if (ev?.type !== 'DecisionResolved' || ev.payload.decisionPoint !== 'craneSplit') throw new Error('no crane split')
-  return Object.fromEntries(ev.payload.reply.assignments.map((a) => [a.stsId, a.bays]))
+  const ev = sim.eventLog().find((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'cranePlan')
+  if (ev?.type !== 'DecisionResolved' || ev.payload.decisionPoint !== 'cranePlan') throw new Error('no crane split')
+  return Object.fromEntries(ev.payload.reply.cranes.map((a) => [a.stsId, a.bays]))
 }
 
 describe('STS cranes on one rail', () => {
@@ -185,19 +185,17 @@ describe('crane split decision point', () => {
 
   it('rejects a split whose bay order contradicts the cranes’ rail order', () => {
     const sim = createSimulation(craneSplit, {
-      craneSplit: (msg) => {
+      cranePlan: (msg) => {
         const bays = msg.payload.bays.map((b) => b.bay)
         const half = Math.ceil(bays.length / 2)
-        return {
-          assignments: [
-            { stsId: 'STS01', bays: bays.slice(half) },
-            { stsId: 'STS02', bays: bays.slice(0, half) },
-          ],
-        }
+        return asTodayOrder(msg.payload, [
+          { stsId: 'STS01', bays: bays.slice(half) },
+          { stsId: 'STS02', bays: bays.slice(0, half) },
+        ])
       },
     })
     expect(sim.runUntil().reason).toBe('failed')
-    expect(sim.firstError?.message).toMatch(/craneSplit for V001: bay ranges must follow crane rail order/)
+    expect(sim.firstError?.message).toMatch(/cranePlan for V001: bay ranges must follow crane rail order/)
   })
 
   it('a vessel without cranes waits berthed and is split again when a crane becomes free', () => {
@@ -211,9 +209,9 @@ describe('crane split decision point', () => {
     expect(sim.runUntil().reason).toBe('ended')
     const splits = sim
       .eventLog()
-      .filter((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'craneSplit')
-      .map((e) => (e.type === 'DecisionResolved' && e.payload.decisionPoint === 'craneSplit' ? e.payload : null)!)
-    expect(splits.map((s) => [s.request.vesselId, s.reply.assignments.map((a) => a.stsId)])).toEqual([
+      .filter((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'cranePlan')
+      .map((e) => (e.type === 'DecisionResolved' && e.payload.decisionPoint === 'cranePlan' ? e.payload : null)!)
+    expect(splits.map((s) => [s.request.vesselId, s.reply.cranes.map((a) => a.stsId)])).toEqual([
       ['V001', ['STS01']],
       ['V002', ['STS01']],
     ])

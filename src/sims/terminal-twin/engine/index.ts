@@ -101,6 +101,8 @@ export type {
   AscDispatchCandidate,
   AscDispatchReply,
   AscDispatchRequest,
+  CranePlanReply,
+  CranePlanRequest,
   GateLaneAssignmentReply,
   GateLaneAssignmentRequest,
   GateLaneOption,
@@ -126,6 +128,8 @@ export type {
 export { yardGroupKey, yardGroupBreak, yardGroupingOn, yardViewOfProps } from './decisions/yardGrouping'
 export type { YardGroupBreak } from './decisions/yardGrouping'
 export { strategies, getStrategy, resolveStrategyParams } from './decisions/strategies'
+export { asTodayOrder } from './decisions/quayStrategies'
+export { hatchClearPlan, hatchCost, orderBays } from './decisions/hatchClearPlan'
 export type { StrategyDefinition, StrategyRegistry, DecisionPointStrategies, StrategyParamSpec, StrategyParams } from './decisions/strategies'
 export type { DecisionRequestedPayload, DecisionResolvedPayload } from './events'
 export type { HandlerKpiReport } from './kpis'
@@ -168,6 +172,8 @@ export { diffEventLogs, jsonDifferences } from './runDiff'
 export type { RunDiff, RunDiffOptions } from './runDiff'
 export { stsProductivity, formatStsProductivity, STS_TIME_BUCKETS } from './stsProductivity'
 export type { StsProductivityReport, StsTimeRow, StsTimeBucket } from './stsProductivity'
+export { stsRailClasses, assertRailTotals, formatStsRailClasses } from './stsRailClasses'
+export type { StsRailClassReport, RailClassRow, RailWaitingKind, RailBlockerKind, RailVessel } from './stsRailClasses'
 export { boxWaits, BOX_WAIT_PATHS, BOX_WAIT_STAGES } from './boxWaits'
 export type { BoxWait, BoxWaitOptions, BoxWaitPath, BoxWaitPathRow, BoxWaitReport, BoxWaitStage } from './boxWaits'
 export { summarizeRun } from './summary'

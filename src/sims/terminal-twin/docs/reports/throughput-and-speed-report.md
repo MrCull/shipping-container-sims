@@ -261,3 +261,133 @@ Unchanged from 0.53.0. Why the peak day stops short is measured on #270: the boo
 ### Tooling found broken at this size
 
 `tt:run --events <file>` died after the run with `RangeError: Invalid string length`: 491,753 events as one string is past V8's string limit, and `tt:sts` read the file the same way. Both now work in chunks (`cli/runCli.ts`, `cli/eventLines.ts`); the file content is unchanged.
+
+## Step: where STS rail wait goes (#417, spec #355 stage 1)
+
+Measured, not fixed: no engine change. ENGINE_VERSION 0.62.0, integration branch at `63d683a`, preset "TTI Algeciras, peak day", seed 99. Same machine class as #268 (4 cores, 15 GB, Node 22); each run alone under `scripts/bg.sh run --heavy`. Tool: `pnpm run tt:sts <events.jsonl> --rail-classes` (`engine/stsRailClasses.ts`); in both runs the classified seconds equal the `rail` bucket.
+
+| Run | Command | Wall | Event-log hash | Events | Moves | Sim end | Violations | Rail wait (classified = bucket) |
+|---|---|---|---|---|---|---|---|---|
+| Full-size peak day, `TTI_MOVES_SCALE` 1 | `tt:run --preset "TTI Algeciras, peak day" --until vessels:5 --events f.jsonl` | 4 min 59 s | 104acba3ec2b2a | 476,590 | 9,163 | day 4 13:41:25 (394,885 s) | 0 (394,193 checks) | 216,130 s |
+| 0.5 slice (local scale edit, reverted) | same, `--until time:40000` | 1 min 18 s | 10dbbee415782a | 108,394 | 940 | 40,000 s | 0 (73,769 checks) | 106,084 s |
+
+The wall times include writing the event log (1.37 GB at scale 1).
+
+### `tt:sts` bucket shares (all cranes, share of crane windows)
+
+| Run | cycle | hatch | lashing | ground | box | rail | reposition | boom | done |
+|---|---|---|---|---|---|---|---|---|---|
+| Scale 1, to the fifth vessel | 36 % | 2 % | 0 % | 0 % | 2 % | 7 % | 35 % | 0 % | 18 % |
+| 0.5 slice, to 40,000 s | 36 % | 2 % | 0 % | 0 % | 9 % | 35 % | 8 % | 0 % | 9 % |
+
+At scale 1, `reposition` (35 %) is now five times `rail` (7 %); STS103 spends 76 % of its window repositioning and STS101, STS102, STS104, STS105 and STS107 between 33 % and 47 %.
+
+### Rail-wait classes, scale 1 (216,130 s)
+
+Waiting crane's package kind, blocker's package kind, vessel. `count` is the number of rail waits with seconds in the class. No wait fell between two packages (`pre-start`), and none was blocked by the quay end.
+
+| Waiting | Blocker | Vessel | Seconds | Share | Count |
+|---|---|---|---|---|---|
+| hatch-replace | load | same | 93,080 | 43.1 % | 9 |
+| hatch-replace | hatch-replace | same | 33,506 | 15.5 % | 5 |
+| load | load | same | 30,881 | 14.3 % | 43 |
+| load | discharge | same | 26,990 | 12.5 % | 6 |
+| hatch-remove | discharge | same | 7,567 | 3.5 % | 1 |
+| hatch-replace | discharge | same | 7,292 | 3.4 % | 4 |
+| discharge | discharge | same | 6,754 | 3.1 % | 11 |
+| hatch-replace | idle | n/a | 1,488 | 0.7 % | 5 |
+| discharge | load | same | 1,427 | 0.7 % | 3 |
+| hatch-replace | hatch-remove | same | 1,385 | 0.6 % | 2 |
+| load | hatch-replace | same | 1,232 | 0.6 % | 6 |
+| eight smaller classes | | | 4,528 | 2.1 % | 19 |
+
+By waiting kind: hatch-replace 136,751 s (63.3 %), load 60,402 s (27.9 %), discharge 9,585 s (4.4 %), hatch-remove 9,392 s (4.3 %). Every wait is on the waiting crane's own vessel or behind an idle crane.
+
+Top five cranes: STS106 122,660 s (top class hatch-replace / load / same, 55,384 s), STS105 33,465 s (hatch-replace / load / same, 27,999 s), STS102 27,693 s (hatch-replace / load / same, 9,590 s), STS107 17,630 s (load / load / same, 14,848 s), STS103 7,827 s (hatch-replace / discharge / same, 5,282 s).
+
+- **Gate share** (waiting on load, pre-start included, blocker on discharge, same vessel): **12.5 %** (26,990 s), below the 40 % gate.
+- **Lowest-bay share** (within the gate class, the waiting crane at the lowest bay of its craneSplit range): **100 %** (26,990 s). Load-only stretches with hatch covers on do exist, but they are a small part of the rail wait.
+
+### Rail-wait classes, 0.5 slice to 40,000 s (106,084 s; baseline for stage 3's 25 % target)
+
+| Waiting | Blocker | Vessel | Seconds | Share | Count |
+|---|---|---|---|---|---|
+| discharge | discharge | same | 95,982 | 90.5 % | 6 |
+| discharge | load | same | 7,484 | 7.1 % | 1 |
+| discharge | hatch-remove | same | 1,743 | 1.6 % | 2 |
+| discharge | hatch-replace | same | 510 | 0.5 % | 1 |
+| discharge | idle | n/a | 357 | 0.3 % | 1 |
+| load | idle | n/a | 7 | 0.0 % | 1 |
+
+Gate share 0 %, lowest-bay share 0 %. The slice covers the discharge-heavy first hours of V001 and V002; STS106 waits 37,147 s of its 37,283 s window (0 moves), STS105, STS107 and STS108 between 16,336 s and 21,061 s, all behind a discharging neighbour on the same ULCV.
+
+### Load boxes into cells a discharge box left (#203 cell reuse, scale 1)
+
+Per vessel: load boxes, how many went into a cell (bay, row, tier) a discharge box of the same vessel left, and how many could have, counted by shape (a 40 ft load needs a 40 ft discharge cell, a 20 ft load one half of a 20 ft discharge cell; no tier order, ROB or timing limit, so an upper bound). Throwaway script, not in the repo.
+
+| Vessel | Loads (40 / 20) | Discharge cells (40 / 20) | Reused | Could have | Size mismatch | Not reused, in a bay with discharge | Not reused, load-only bay |
+|---|---|---|---|---|---|---|---|
+| V001 | 283 (206 / 77) | 169 / 45 | 133 (47.0 %) | 246 (86.9 %) | 37 | 150 | 0 |
+| V002 | 1,800 (1,259 / 541) | 1,481 / 310 | 981 (54.5 %) | 1,800 (100 %) | 0 | 819 | 0 |
+| V003 | 1,438 (980 / 458) | 1,074 / 257 | 801 (55.7 %) | 1,438 (100 %) | 0 | 637 | 0 |
+| V004 | 443 (317 / 126) | 478 / 107 | 278 (62.8 %) | 443 (100 %) | 0 | 165 | 0 |
+| V005 | 284 (200 / 84) | 198 / 40 | 157 (55.3 %) | 278 (97.9 %) | 6 | 127 | 0 |
+| All | 4,248 | | 2,350 (55.3 %) | 4,205 (99.0 %) | 43 | 1,898 | 0 |
+
+Reasons for the rest: 43 boxes are a size mismatch; none went to a ROB-only bay (every load that missed a freed cell sits in a bay that had discharge); the other 1,898 went to a cell no discharge box used, in the same bays, so the planner took a never-used cell where a freed one of the same shape existed. The script does not split that group further by stack or tier order. No load went into its cell before the discharge box left it.
+
+### Outcome for #355
+
+The gate is not met (12.5 % against 40 %), so `descending-load` is not built. The table points at hatch waits: 63.3 % of the rail wait is a crane waiting to replace hatch covers, 43.1 % of it behind a neighbour still loading on the same vessel. The strategy it supports is one aimed at hatch waits (replace covers in an order or at a time that does not need the bay a loading neighbour holds), targeting the 63.3 % hatch-replace share, with the 43.1 % hatch-replace / load class as its first target. Cell reuse (55.3 % against 99.0 % possible) is well below possible: a separate issue, kept out of #355.
+
+## Step: `cranePlan` becomes the decision point (#418, spec #355 stage 2)
+
+ENGINE_VERSION 0.62.0 to 0.63.0. The decision record changed (`cranePlan` request with packages, reply with package ids), the plan did not: `as-today` gives each crane its share of the package creation order. Before: integration tip `85f21dc`; after: this ticket. Same machine class as #417, each run alone under `scripts/bg.sh run --heavy`, preset "TTI Algeciras, peak day", seed 99, `--until vessels:5`, no event file.
+
+| Run | Wall | Event-log hash | Events | Moves | Sim end | Violations | Per-STS rail wait (STS101 to STS108, s) |
+|---|---|---|---|---|---|---|---|
+| Before (0.62.0) | 4 min 49 s | 104acba3ec2b2a | 476,590 | 9,163 | day 4 13:41:24.977 | 0 (394,193 checks) | 4,122.397 / 27,723.342 / 7,826.549 / 338.089 / 33,464.529 / 122,671.926 / 17,635.931 / 2,395.151 |
+| After (0.63.0) | 4 min 51 s | 155ec6e04ba50d | 476,590 | 9,163 | day 4 13:41:24.977 | 0 (394,193 checks) | identical |
+
+The two run summaries differ only in the hash and the handler line (`craneSplit strategy:balanced-moves` before, `cranePlan strategy:as-today` after). In all 34 golden fixtures every summary field (moves, sim end, events, per-STS rail wait and the other KPIs) is unchanged; only `eventLogHash` and the handler entry moved.
+
+## Step: `hatch-clear`, the first reordering `cranePlan` strategy (#419, spec #355 stage 3)
+
+Opt-in: no engine change, no golden moved, ENGINE_VERSION stays 0.63.0, the TTI default stays `as-today`. Target (owner): at least 25 % less rail wait than `as-today` on the full-size peak day to the fifth vessel, 0 violations. #417 put 63.3 % of that rail wait on cranes waiting to put hatch covers back (`hatch-replace`), 43.1 % behind a neighbour still loading on the same vessel.
+
+**Root cause found.** Removed panels go to the nearest laydown bay with room (25 m apart, one hatch each, three panels high), so a ULCV hatch of four panels takes two laydown bays, and with two or three bays per crane two neighbours' open hatches compete for the same laydown bays. The later hatch spills its panels 40 to 50 m away, in front of the neighbour (V002 H09 of STS105 at 372 m went to the laydown bay at 325 m, where STS104 then loaded bay 5 at 316 m for hours). Putting the panels back waits until the neighbour's whole hold-load package ends.
+
+**Strategy.** `hatch-clear` (`engine/decisions/hatchClearPlan.ts`) keeps the `as-today` split and each bay's internal order, and picks per crane ascending or descending bays (bay by bay both ways; with hatch covers on, as on the TTI presets, ascending is today's order). It scores every direction set (2^n, n up to 10) on the estimator's times with a simulated laydown (the engine's claim rule): a hatch move whose laydown bay is within `stsMinSpacingM` of a neighbour standing on that side costs the rest of that neighbour's package, plus the seconds two neighbours are planned closer than the spacing. Each set is scored under three pace cases (estimator; even cranes 1.5 times slower; odd cranes 1.5 times slower; `PACE_SLOW_FACTOR`), and a set must beat today's order by at least 1,800 s and 10 % (`MIN_GAIN_S`, `MIN_GAIN_SHARE`, strategy params since the #355 review). The laydown pitch and stack limit come from the request's `laydown` (the scenario's station spacing and the class's `laydownStackLimit`), not constants.
+
+Cycles (each one peak-day run under `scripts/bg.sh run --heavy`, seed 99, `--until vessels:5`, event file written):
+
+| Run | Wall | Event-log hash | Events | Moves | Sim end | Violations | Rail wait (`tt:sts`) | hatch-replace (all blockers) | hatch-replace / load |
+|---|---|---|---|---|---|---|---|---|---|
+| `as-today` (0.63.0, #417 classes) | 5 min 6 s (no event file) | 155ec6e04ba50d | 476,590 | 9,163 | day 4 13:41:24.977 (394,885 s) | 0 (394,193 checks) | 216,130 s | 136,751 s | 93,080 s |
+| Cycle 1: best direction set on the estimator alone | 5 min 47 s | 01899b326073df | 478,756 | 9,163 | day 4 10:36:05.363 (383,765 s) | 0 (396,041 checks) | 229,827 s (+6.3 %) | 47,127 s | 29,650 s |
+| Cycle 2 (shipped): three pace cases, clear win needed | 5 min 34 s | 0f562b3755455c | 479,533 | 9,163 | day 4 03:17:14.141 (357,434 s) | 0 (396,569 checks) | **195,007 s (-9.8 %)** | 70,313 s (-48.6 %) | 56,790 s (-39.0 %) |
+
+Cycle 1 flipped STS105 and STS106 on V002 and V003; V002 improved (rail wait 91,151 to 69,788 s, finish 48:29 to 38:40) but V003 got worse (85,355 to 119,155 s), with new `hatch-remove` and `load / hatch-remove` waits where a descending crane met its neighbour at the start. Cycle 2 keeps V003 (and V001, V004, V005) on today's order and flips only V002 (STS105 bays 9, 7; STS106 bays 12, 11).
+
+Cycle 2 against `as-today`:
+
+- `tt:sts` buckets, all cranes: cycle 40 % (36 %), rail 7 % (7 %), reposition 32 % (35 %), done 15 % (18 %); 11.6 gross moves per hour (10.5).
+- Per-STS rail wait (STS101 to STS108, s): 4,146 / 26,960 / 9,550 / 22,008 / 49,920 / 62,476 / 17,675 / 2,320 (as-today 4,122 / 27,723 / 7,827 / 338 / 33,465 / 122,672 / 17,636 / 2,395).
+- Plan accuracy, rail wait per vessel (s): V001 17,789 (16,449), V002 69,788 (91,151), V003 84,611 (85,355), V004 0 (0), V005 22,868 (23,223). Predicted conflict stays 0 s on V001 and V002, far from the measured rail wait: the estimator follow-up below.
+
+Rail-wait classes, cycle 2 (195,007 s):
+
+| Waiting | Blocker | Vessel | Seconds | Share | Count |
+|---|---|---|---|---|---|
+| hatch-replace | load | same | 56,790 | 29.1 % | 7 |
+| load | load | same | 53,420 | 27.4 % | 58 |
+| load | discharge | same | 49,161 | 25.2 % | 8 |
+| hatch-replace | discharge | same | 7,962 | 4.1 % | 3 |
+| hatch-remove | discharge | same | 7,414 | 3.8 % | 1 |
+| discharge | discharge | same | 6,563 | 3.4 % | 11 |
+| hatch-replace | hatch-replace | same | 3,073 | 1.6 % | 4 |
+| twelve smaller classes | | | 10,624 | 5.4 % | 39 |
+
+**0.5 slice** (`TTI_MOVES_SCALE` 0.5 by a local edit, reverted; `--until time:40000`): `hatch-clear` keeps today's order on V001 and V002 there, so the run equals `as-today` in every number (940 moves, 106,083 s rail wait, 90.5 % discharge / discharge, 0 violations; only the event-log hash differs, since the decision log names the strategy).
+
+**Outcome.** Target missed: -9.8 % against -25 %. Hatch-replace waits fall by almost half, but load / load and load / discharge waits (the cranes' own order, not covers) take over as the next 52.6 %. What is left of hatch-replace / load sits on boundary bays whose cranes meet at the end of their ranges (STS106 on V003 H13, STS105 on V002 H07, STS102 on V001 H06 and V005 H04). Direction alone cannot move it, and the estimator (mean start error 1.4 to 14 thousand s) cannot time it. Next levers, not built: a laydown claim that avoids a neighbour's range (engine change), a split that leaves a bay gap at each boundary, and an estimator calibrated from measured crane pace.

@@ -1,13 +1,19 @@
 /**
  * Built-in strategies for the quay decision points: berth allocation and
- * crane split. Synchronous and pure (request → reply).
+ * crane plan. Synchronous and pure (request → reply).
  */
 import type {
   BerthAllocationReply,
   BerthAllocationRequest,
-  CraneSplitReply,
-  CraneSplitRequest,
+  CranePlanReply,
+  CranePlanRequest,
+  WorkBay,
 } from './types'
+
+/** The split part of a crane plan request (cranes and work bays); the split functions read nothing else. */
+type SplitRequest = Pick<CranePlanRequest, 'vesselId' | 'berthX' | 'maxSts' | 'cranes'> & { bays: WorkBay[] }
+/** Free cranes with contiguous bay ranges, before packages are ordered. */
+type Split = { stsId: string; bays: number[] }[]
 
 // ── berth allocation ───────────────────────────────────────────────────────
 
@@ -41,14 +47,14 @@ export function bestFitBerth(req: BerthAllocationRequest): BerthAllocationReply 
   return { berthX: best?.x ?? null }
 }
 
-// ── crane split ────────────────────────────────────────────────────────────
+// ── crane plan ────────────────────────────────────────────────────────────
 
 /**
  * The free cranes a vessel may use: a contiguous run in rail order that has
  * every crane of a vessel further along the quay on the correct side, and
  * not out of reach of the vessel (#303).
  */
-export function eligibleCranes(req: CraneSplitRequest): CraneSplitRequest['cranes'] {
+export function eligibleCranes(req: SplitRequest): SplitRequest['cranes'] {
   return req.cranes.filter((c) => {
     if (c.vesselId !== null || c.outOfReach) return false
     return req.cranes.every((o) => {
@@ -62,13 +68,13 @@ export function eligibleCranes(req: CraneSplitRequest): CraneSplitRequest['crane
  * Every run of `n` consecutive eligible cranes, nearest the vessel's work first (the mean gantry X of the run against
  * the work centre; a tie keeps the lower run).
  */
-function craneRuns(req: CraneSplitRequest, n: number): CraneSplitRequest['cranes'][] {
+function craneRuns(req: SplitRequest, n: number): SplitRequest['cranes'][] {
   const free = eligibleCranes(req)
   const workCentre = req.bays.reduce((s, b) => s + b.x, 0) / req.bays.length
   // #303: a free crane that is out of reach stays idle; never choose cranes on both sides of it.
   const idle = req.cranes.filter((c) => c.vesselId === null && c.outOfReach).map((c) => c.railIndex)
   const spansIdle = (i: number) => idle.some((r) => r > free[i].railIndex && r < free[i + n - 1].railIndex)
-  const runs: { cranes: CraneSplitRequest['cranes']; cost: number }[] = []
+  const runs: { cranes: SplitRequest['cranes']; cost: number }[] = []
   for (let i = 0; i + n <= free.length; i++) {
     if (spansIdle(i)) continue
     const cranes = free.slice(i, i + n)
@@ -80,9 +86,9 @@ function craneRuns(req: CraneSplitRequest, n: number): CraneSplitRequest['cranes
 
 /** Split the work bays into `n` contiguous groups whose weights are as equal as possible. */
 function partition(
-  bays: CraneSplitRequest['bays'],
+  bays: SplitRequest['bays'],
   n: number,
-  weight: (b: CraneSplitRequest['bays'][number]) => number,
+  weight: (b: SplitRequest['bays'][number]) => number,
   canWork: (group: number, bay: number) => boolean = () => true,
 ): number[][] | null {
   // Linear partition: minimise the heaviest group, then the sum of squares (dynamic programming).
@@ -123,26 +129,54 @@ function partition(
  * (a vessel berthed outside the reach window, #365), the nearest run as before, so `sts.rail-reachable` fails the run
  * loudly instead of the vessel waiting for cranes for ever.
  */
-function split(req: CraneSplitRequest, weight: (b: CraneSplitRequest['bays'][number]) => number): CraneSplitReply {
-  let nearest: CraneSplitRequest['cranes'] | undefined
+function split(req: SplitRequest, weight: (b: SplitRequest['bays'][number]) => number): Split {
+  let nearest: SplitRequest['cranes'] | undefined
   for (let n = Math.min(req.maxSts, req.bays.length); n > 0; n--) {
     for (const cranes of craneRuns(req, n)) {
       nearest ??= cranes
       const groups = partition(req.bays, n, weight, (k, bay) => !cranes[k].unreachableBays?.includes(bay))
-      if (groups) return { assignments: cranes.map((c, k) => ({ stsId: c.stsId, bays: groups[k] })) }
+      if (groups) return cranes.map((c, k) => ({ stsId: c.stsId, bays: groups[k] }))
     }
   }
-  if (!nearest) return { assignments: [] }
+  if (!nearest) return []
   const groups = partition(req.bays, nearest.length, weight) as number[][]
-  return { assignments: nearest.map((c, k) => ({ stsId: c.stsId, bays: groups[k] })) }
+  return nearest.map((c, k) => ({ stsId: c.stsId, bays: groups[k] }))
 }
 
-/** As many cranes as allowed; contiguous bay ranges with near-equal numbers of moves. */
-export function balancedMovesSplit(req: CraneSplitRequest): CraneSplitReply {
+/** Each package id of the request with its bay. */
+export function packageBays(req: Pick<CranePlanRequest, 'bays'>): Map<string, number> {
+  const bayOf = new Map<string, number>()
+  for (const b of req.bays) for (const p of b.packages) bayOf.set(p.id, b.bay)
+  return bayOf
+}
+
+/** Each crane's share of the package creation order (`req.order`): today's package order (#355). */
+export function asTodayOrder(req: CranePlanRequest, split: Split): CranePlanReply {
+  const bayOf = packageBays(req)
+  return {
+    cranes: split.map((a) => {
+      const own = new Set(a.bays)
+      return { stsId: a.stsId, bays: a.bays, packageIds: req.order.filter((id) => own.has(bayOf.get(id) as number)) }
+    }),
+  }
+}
+
+/** The bay split of balanced-moves: as many cranes as allowed, contiguous bay ranges with near-equal numbers of moves. */
+export function balancedMovesSplit(req: SplitRequest): Split {
   return split(req, (b) => b.moves)
 }
 
-/** As many cranes as allowed; contiguous bay ranges with near-equal numbers of bays. */
-export function equalBaysSplit(req: CraneSplitRequest): CraneSplitReply {
+/** The bay split of equal-bays: as many cranes as allowed, contiguous bay ranges with near-equal numbers of bays. */
+export function equalBaysSplit(req: SplitRequest): Split {
   return split(req, () => 1)
+}
+
+/** `as-today` (and its alias `balanced-moves`): the balanced-moves split, each crane's packages in creation order. */
+export function asTodayPlan(req: CranePlanRequest): CranePlanReply {
+  return asTodayOrder(req, balancedMovesSplit(req))
+}
+
+/** `equal-bays`: the equal-bays split, each crane's packages in creation order. */
+export function equalBaysPlan(req: CranePlanRequest): CranePlanReply {
+  return asTodayOrder(req, equalBaysSplit(req))
 }

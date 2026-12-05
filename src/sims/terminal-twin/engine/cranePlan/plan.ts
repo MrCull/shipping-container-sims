@@ -2,7 +2,7 @@
  * Crane plan (#288), engine side: builds the plan record when a vessel's cranes are assigned, validates it, predicts
  * package times and conflicts, answers the plan read (lazy recalculation) and holds the re-plan hook.
  *
- * The crane split decision point stays `craneSplit` in the event log (so the log is byte-identical to before); the
+ * The `cranePlan` decision point (#355) replies with the whole plan; the
  * plan module is applied to its resolved reply. State only, no events.
  */
 import type { ScenarioConfig } from '../../scenario/types'
