@@ -141,6 +141,18 @@ describe('grouped load stowage (bay-plan generator)', () => {
     const rr = profilesPerSection(loadCells(planCargo(config('round-robin'), 11)))
     expect(profilesPerSection(cells)).toBeLessThan(rr / 2)
   })
+
+  // #433: the crane plan splits a vessel by bay and counts moves (boxes), so a bay share counted in booking units (a
+  // twin pair is one unit, two boxes) put the 20s' extra boxes in the first bays and slowed the crane working them.
+  it('spreads the laden load boxes evenly over the bays, as round-robin does', () => {
+    const spread = (list: LoadCell[]) => {
+      const perBay = new Map<number, number>()
+      for (const c of list.filter((x) => !x.empty)) perBay.set(c.bay, (perBay.get(c.bay) ?? 0) + 1)
+      return Math.max(...perBay.values()) - Math.min(...perBay.values())
+    }
+    const rr = spread(loadCells(planCargo(config('round-robin'), 11)))
+    expect(spread(cells)).toBeLessThanOrEqual(Math.max(2, rr))
+  })
 })
 
 describe('round-robin load stowage', () => {

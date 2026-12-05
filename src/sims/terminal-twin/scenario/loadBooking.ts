@@ -14,9 +14,9 @@
  *
  * `grouped` (#430, the default since ENGINE_VERSION 0.65.0) plans a whole vessel at once ({@link bookLoadCells}): the
  * laden units (export and transshipment) are sorted 20s first, then 40s, each by POD (later ports first) and weight
- * (heavy first), and laid along the bay sections (bay order, hold before deck), each section up to an even share of
- * the units per bay. So a section holds one size except the one where the 20s end (its 20s below its 40s, TT-R07),
- * and the later ports lie lower: a section takes a run of the sorted list, filled tier by tier from the bottom, and a
+ * (heavy first), and laid along the bay sections (bay order, hold before deck), each bay up to an even share of the
+ * laden boxes (moves, as the crane plan counts them; a twin pair is two, #433), hold first. So a section holds one
+ * size except the one where the 20s end (its 20s below its 40s, TT-R07), and the later ports lie lower: a section takes a run of the sorted list, filled tier by tier from the bottom, and a
  * band too large for its section spills into the next. The empties then go on top, one requirement in the bay with
  * the most free cells. Freed and never-used cells are equal: every non-ROB cell is free.
  *
@@ -245,13 +245,16 @@ export function bookLoadCells(free: LoadFreeCells, units: readonly LoadBookingUn
   const kindRank = (k: CellKind) => (k === 'pair' ? 0 : k === 'lone' ? 1 : 2)
   laden.sort((a, b) => kindRank(kindOf(a)) - kindRank(kindOf(b)) || order(a, b))
 
-  // sections in bay order, hold before deck; each bay's even share of the laden units, hold first
+  // sections in bay order, hold before deck; each bay an even share of the laden boxes (moves, as the crane plan
+  // counts them, #433: a share in units put the twin pairs' extra boxes in the first bays), hold first
   const stacks = [...free.stacks.values()]
   const bays = [...new Set(stacks.map((s) => s.bay))].sort((a, b) => a - b)
-  const sections: { stacks: FreeStack[]; quota: number }[] = []
-  const bayRoom = bays.map((bay) => stacks.reduce((n, s) => n + (s.bay === bay ? roomOf(spec, s) : 0), 0))
+  const sections: { stacks: FreeStack[]; bay: number }[] = []
+  const boxesOf = (i: number) => units[i].boxes.length
+  // a cell takes up to two boxes (a twin pair): a soft cap; the stacks themselves bound what a bay takes
+  const bayRoom = bays.map((bay) => 2 * stacks.reduce((n, s) => n + (s.bay === bay ? roomOf(spec, s) : 0), 0))
   const share = new Array<number>(bays.length).fill(0)
-  let left = laden.length
+  let left = laden.reduce((n, i) => n + boxesOf(i), 0)
   for (let open = bays.map((_, i) => i).filter((i) => bayRoom[i] > 0); left > 0 && open.length > 0; ) {
     const each = Math.max(1, Math.floor(left / open.length))
     for (const i of open) {
@@ -261,15 +264,8 @@ export function bookLoadCells(free: LoadFreeCells, units: readonly LoadBookingUn
     }
     open = open.filter((i) => share[i] < bayRoom[i])
   }
-  bays.forEach((bay, i) => {
-    let q = share[i]
-    for (const deck of [false, true]) {
-      const here = stacks.filter((s) => s.bay === bay && s.deck === deck).sort((a, b) => a.row - b.row)
-      const room = here.reduce((n, s) => n + roomOf(spec, s), 0)
-      const take = Math.min(q, room)
-      q -= take
-      sections.push({ stacks: here, quota: take })
-    }
+  bays.forEach((_, i) => {
+    for (const deck of [false, true]) sections.push({ stacks: stacks.filter((s) => s.bay === bays[i] && s.deck === deck).sort((a, b) => a.row - b.row), bay: i })
   })
 
   const place = (i: number, st: FreeStack, kind: CellKind) => {
@@ -287,7 +283,7 @@ export function bookLoadCells(free: LoadFreeCells, units: readonly LoadBookingUn
   }
   const rest: number[] = []
   let at = 0
-  const used = sections.map(() => 0)
+  const used = bays.map(() => 0)
   for (const i of laden) {
     const kind = kindOf(i)
     if (kind === 'lone') {
@@ -301,7 +297,7 @@ export function bookLoadCells(free: LoadFreeCells, units: readonly LoadBookingUn
     }
     let st: FreeStack | null = null
     for (; at < sections.length; at++) {
-      if (used[at] >= sections[at].quota) continue
+      if (used[sections[at].bay] >= share[sections[at].bay]) continue
       st = lowest(sections[at].stacks, kind)
       if (st) break
     }
@@ -309,15 +305,23 @@ export function bookLoadCells(free: LoadFreeCells, units: readonly LoadBookingUn
       rest.push(i)
       continue
     }
-    used[at]++
+    used[sections[at].bay] += boxesOf(i)
     place(i, st, kind)
   }
-  // a unit no section's share took (a 20 where only 40 stacks are left): any section with room, then bottom-up
+  // a unit no bay's share took (a 20 where only 40 stacks are left): the section with room in the bay with the fewest
+  // laden boxes so far (ties: bay order, hold first), then bottom-up
   for (const i of rest) {
     const kind = kindOf(i)
-    const st = sections.map((s) => lowest(s.stacks, kind)).find((s) => s !== null)
-    if (st) place(i, st, kind)
-    else out[i] = bookBottomUp(free, units[i])
+    let best: { st: FreeStack; bay: number } | null = null
+    for (const s of sections) {
+      if (best && used[s.bay] >= used[best.bay]) continue
+      const st = lowest(s.stacks, kind)
+      if (st) best = { st, bay: s.bay }
+    }
+    if (best) {
+      used[best.bay] += boxesOf(i)
+      place(i, best.st, kind)
+    } else out[i] = bookBottomUp(free, units[i])
   }
   // empties: the top band, one requirement in the bay with the most free cells
   let req: number | undefined

@@ -44,8 +44,11 @@ import { assertValidScenario } from '../scenario/validate'
 // band of its own profile when one has room, else bottom-up as before; `round-robin` is unchanged.
 // 0.67.0 (#431): under `grouped` a load package is also cut where the profile changes (one band, one package; a bay
 // section can hold several, lower band first). Package ids, event-log hashes and goldens change; `round-robin` cuts as before.
+// 0.68.0 (#433): under `grouped` each bay's share of the laden load boxes counts boxes (moves, as the crane plan
+// counts them), not booking units, so twin pairs no longer pile extra load moves into the first bays and their crane.
+// Bookings, event-log hashes and goldens change; `round-robin` is unchanged.
 /** Bump when engine behaviour changes in a way that invalidates snapshots. */
-export const ENGINE_VERSION = '0.67.0'
+export const ENGINE_VERSION = '0.68.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
