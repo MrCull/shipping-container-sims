@@ -47,6 +47,7 @@ An implementer reads its ticket, not the spec, so a ticket body carries everythi
 - **Every user story and decision has an owner.** Before publishing, map each user story and each Implementation Decisions bullet of the spec to the ticket that delivers it, and give any unowned one a ticket or a criterion on an existing one. In #374 the renderer decisions (contact shadows, corrugation, harbour backdrop) and two stories (heavy marker, bonus glint) sat in no ticket, so nine implementers skipped them and code review found them at the end. Show the map to the user with the breakdown.
 - **Implementers never touch GitHub.** Anything a ticket wants posted (a KPI comparison, a measured figure, a screenshot link) reads "in the implementer's report". Labels and issue comments are orchestrator steps (`docs/agents/implementing.md`, step 3).
 - **Figures come from the run summary.** A ticket asks only for figures `tt:run` or the KPIs report, or adds the figure there first (`.claude/skills/to-spec/SKILL.md`, Testing Decisions).
+- **A default flip gets its own ticket.** A change that moves every golden (a new default) is a ticket of its own, blocked by the tickets whose behaviour it turns on. Spec #443's #446 held both its option and the flip to it, so it ran as two slices with a partial merge between them.
 - **The last ticket** is "Run the browser smoke suite and fix regressions", blocked by all the others (template: issue #133).
 
 ## When a skill says "fetch the relevant ticket"
