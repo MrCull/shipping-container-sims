@@ -3,39 +3,39 @@
   "seed": 1,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "0f495beb33f195",
+  "eventLogHash": "0353462e5c2746",
   "kpis": {
-    "simTimeS": 3471.884,
-    "eventsProcessed": 455,
+    "simTimeS": 3412.523,
+    "eventsProcessed": 505,
     "movesCompleted": 60,
     "vesselsCompleted": 1,
     "sts": {
       "STS01": {
-        "moves": 14,
-        "cycles": 10,
+        "moves": 15,
+        "cycles": 11,
         "twinLifts": 4,
-        "grossMovesPerHour": 33.092,
+        "grossMovesPerHour": 30.861,
         "railWaitS": 0
       },
       "STS02": {
-        "moves": 14,
-        "cycles": 12,
+        "moves": 15,
+        "cycles": 13,
         "twinLifts": 2,
-        "grossMovesPerHour": 27.904,
+        "grossMovesPerHour": 27.361,
         "railWaitS": 0
       },
       "STS03": {
-        "moves": 16,
-        "cycles": 14,
+        "moves": 15,
+        "cycles": 13,
         "twinLifts": 2,
-        "grossMovesPerHour": 25.734,
+        "grossMovesPerHour": 26.655,
         "railWaitS": 0
       },
       "STS04": {
-        "moves": 16,
-        "cycles": 15,
+        "moves": 15,
+        "cycles": 14,
         "twinLifts": 1,
-        "grossMovesPerHour": 25.574,
+        "grossMovesPerHour": 24.623,
         "railWaitS": 0
       }
     },
@@ -46,8 +46,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 600,
-        "departedAtS": 3471.884,
-        "turnaroundS": 2871.884,
+        "departedAtS": 3412.523,
+        "turnaroundS": 2812.523,
         "sts": [
           "STS01",
           "STS02",
@@ -64,7 +64,7 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 2871.884,
+        "total": 2812.523,
         "vessels": 1
       }
     },
@@ -134,9 +134,9 @@
       },
       "workPackageRelease": {
         "handler": "strategy:keep-k-ahead",
-        "calls": 34,
-        "resolved": 34,
-        "ok": 34,
+        "calls": 44,
+        "resolved": 44,
+        "ok": 44,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -158,28 +158,28 @@
       "IMPORT": {
         "count": 58,
         "departed": 0,
-        "meanS": 1913.696,
-        "maxS": 2826.192
+        "meanS": 1873.057,
+        "maxS": 2765.865
       },
       "STORAGE": {
         "count": 2,
         "departed": 0,
-        "meanS": 2589.565,
-        "maxS": 2795.791
+        "meanS": 2656.301,
+        "maxS": 2736.43
       }
     },
     "workPackages": {
-      "released": 30,
-      "started": 30,
-      "completed": 30,
-      "leadTimeMeanS": 399.102,
-      "leadTimeMaxS": 834.775,
+      "released": 40,
+      "started": 40,
+      "completed": 40,
+      "leadTimeMeanS": 335.843,
+      "leadTimeMaxS": 503.339,
       "boxesLoaded": 0
     },
     "ordering": {
       "discharge": {
         "boxes": 60,
-        "groupSplits": 1
+        "groupSplits": 0
       },
       "load": {
         "boxes": 0,
@@ -206,7 +206,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 358,
+    "checks": 398,
     "violations": 0,
     "first": null
   },

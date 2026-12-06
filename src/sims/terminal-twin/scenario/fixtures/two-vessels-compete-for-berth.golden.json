@@ -3,7 +3,7 @@
   "seed": 7,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "00f1fcb280abcf",
+  "eventLogHash": "0b41b97b697510",
   "kpis": {
     "simTimeS": 4387.106,
     "eventsProcessed": 235,
@@ -21,7 +21,7 @@
         "moves": 12,
         "cycles": 9,
         "twinLifts": 3,
-        "grossMovesPerHour": 14.39,
+        "grossMovesPerHour": 14.189,
         "railWaitS": 0
       }
     },
@@ -155,7 +155,7 @@
       "IMPORT": {
         "count": 21,
         "departed": 0,
-        "meanS": 2134.626,
+        "meanS": 2127.345,
         "maxS": 3606.845
       },
       "STORAGE": {
@@ -169,7 +169,7 @@
       "released": 18,
       "started": 18,
       "completed": 18,
-      "leadTimeMeanS": 275.738,
+      "leadTimeMeanS": 280.287,
       "leadTimeMaxS": 513.792,
       "boxesLoaded": 0
     },

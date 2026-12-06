@@ -256,8 +256,8 @@ function planVessel(
   // 2. Discharge cells: spread over bays with jitter, hold/deck in proportion, bottom-up.
   const occupied = new Set<string>()
   const cells: { bay: number; row: number; tier: number }[] = []
-  // uneven: some bays carry much more discharge than others
-  const bayWeights = Array.from({ length: spec.bays }, () => 0.1 + 1.9 * rng() ** 2)
+  // somewhat uneven (#439): a bay carries 0.6 to 1.4 times the mean share (one draw per bay, as before)
+  const bayWeights = Array.from({ length: spec.bays }, () => 0.6 + 0.8 * rng())
   const bayCaps = Array.from({ length: spec.bays }, (_, bay) => (robBays.has(bay) ? 0 : cellsPerBay(spec)))
   // The odd 20 ft box (a lone half) may not share a stack with a 40, so it gets a stack of its own when one is free
   // (set last in `units`, placed after the rest); only a vessel with no free stack left falls back to `stowDischarge`.
@@ -268,19 +268,13 @@ function planVessel(
   /** Rows from the centreline out (ties: the lower row first). */
   const rowsOut = Array.from({ length: spec.rows }, (_, row) => row).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b)
   /**
-   * Fill `n` cells of one section (hold or deck) of a bay, level (#164): the section uses the fewest stacks nearest the
-   * centreline that hold `n` cells, so the outer stacks stay clear for the load boxes, and each next box goes on the
-   * lowest of those stacks (ties nearest the centreline). A stack stands on the hull floor or the hatch cover, so
-   * nothing floats, and the tops of the used stacks differ by at most one tier.
+   * Fill `n` cells of one section (hold or deck) of a bay, level over its full width (#164, #439): each next box goes
+   * on the lowest stack of every usable row (ties nearest the centreline), so discharge lies in even layers across the
+   * hatch. A stack stands on the hull floor or the hatch cover, so nothing floats, and the tops of the stacks differ by
+   * at most one tier (except where the hull profile makes a row shorter).
    */
   const fill = (bay: number, fromTier: number, toTier: number, n: number) => {
-    const used: { row: number; next: number }[] = []
-    for (let room = 0; room < n && used.length < rowsOut.length; ) {
-      const row = rowsOut[used.length]
-      const base = stackBaseTier(spec, row, fromTier >= spec.holdTiers)
-      used.push({ row, next: base })
-      room += Math.max(0, toTier - base)
-    }
+    const used = rowsOut.map((row) => ({ row, next: stackBaseTier(spec, row, fromTier >= spec.holdTiers) }))
     for (; n > 0; n--) {
       let pick: { row: number; next: number } | null = null
       for (const s of used) if (s.next < toTier && isCellUsable(spec, s.row, s.next) && (!pick || s.next < pick.next)) pick = s

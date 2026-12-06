@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from 'vitest'
 import { extraLoadCell, planCargo, loadPurposeOf } from '../scenario/bayPlan'
-import { bookLoadCell, loadFreeCellsOf, planningFreeCells, type LoadBookingUnit } from '../scenario/loadBooking'
+import { bookLoadCell, loadFreeCellsOf, planningFreeCells, type BookedSlotView, type LoadBookingUnit } from '../scenario/loadBooking'
 import { ScenarioBuilder } from '../scenario/builder'
-import { stackBaseTier, vesselClass } from '../scenario/vesselClasses'
+import { isStackBase, stackBaseTier, vesselClass } from '../scenario/vesselClasses'
 
 const spec = vesselClass('feeder')
 const forty: LoadBookingUnit = { boxes: [{ size: '40', purpose: 'load' }] }
@@ -51,6 +51,29 @@ describe('bookLoadCell, round-robin', () => {
     expect(ts.bay).not.toBe(first.bay)
     const second = bookLoadCell(free, { boxes: [{ size: '20', purpose: 'load' }] })!
     expect(second).toEqual({ ...first, halves: ['fore'] })
+  })
+})
+
+describe('lone 20 ft halves never float (#439)', () => {
+  it.each(['round-robin', 'grouped'] as const)('late lone 20s on stacks topped by an open transshipment aft half (%s)', (rule) => {
+    // every stack starts with a lone transshipment aft half, so a late export lone 20 can only go on top of one; a
+    // later lone 20 must not complete that upper aft half, because its fore half would stand on the empty fore below
+    const slots: BookedSlotView[] = []
+    for (let bay = 0; bay < spec.bays; bay++)
+      for (let row = 0; row < spec.rows; row++)
+        for (const deck of [false, true]) {
+          const tier = stackBaseTier(spec, row, deck)
+          if (tier < spec.holdTiers + (deck ? spec.deckTiers : 0)) slots.push({ bay, row, tier, deck, half: 'aft', purpose: 'transshipment' })
+        }
+    for (let i = 0; i < 40; i++) {
+      const cell = extraLoadCell('feeder', slots, '20', [], { rule })
+      if (!cell) break
+      slots.push({ ...cell, purpose: 'load' })
+    }
+    const at = new Set(slots.map((s) => `${s.bay}:${s.row}:${s.tier}:${s.half}`))
+    for (const s of slots)
+      if (s.half !== null && !isStackBase(spec, s.row, s.tier))
+        expect(at.has(`${s.bay}:${s.row}:${s.tier - 1}:${s.half}`), `${s.bay}:${s.row}:${s.tier}:${s.half}`).toBe(true)
   })
 })
 
