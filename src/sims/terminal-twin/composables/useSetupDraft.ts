@@ -15,6 +15,9 @@ import { peakTrucksPerHour } from '../scenario/validate'
 import { DEFAULT_TRANSSHIPMENT } from '../scenario/dwell'
 import { DEFAULT_WARM_UP_S, DEFAULT_YARD_TARGET_PCT, type AscKinematics, type ScenarioConfig, type ShcKinematics, type StsKinematics, type SubsystemMode, type VesselConfig, type YardStartMode } from '../scenario/types'
 import { endFieldsOf, type EndFields } from '../modules/endConditions'
+import { arrivalStowOf } from '../scenario/robBays'
+import { loadStowageOf } from '../scenario/loadBooking'
+import type { ArrivalStow, LoadStowage } from '../scenario/types'
 
 /** Plain deep copy (structuredClone cannot copy Vue reactive proxies). */
 export const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
@@ -54,6 +57,9 @@ function createSetupDraft() {
   const gateOut = ref(0)
   const decisions = ref<DecisionsConfig>({})
   const modes = ref<Record<(typeof MODE_ROWS)[number], SubsystemMode>>({ quay: 'real', berth: 'real', yard: 'real' })
+  // Vessel planning (#447): arrival stow and load stowage; an override only when they differ from the scenario's own.
+  const arrivalStow = ref<ArrivalStow>('rob-bays')
+  const loadStowage = ref<LoadStowage>('grouped')
 
   function loadDraft(scenario: string, overrides: ScenarioOverrides = {}): void {
     try {
@@ -74,6 +80,8 @@ function createSetupDraft() {
       gateOut.value = config.landside?.gate.outLanes ?? 0
       decisions.value = copy(config.decisions ?? {})
       modes.value = { quay: config.subsystems?.quay ?? 'real', berth: config.subsystems?.berth ?? 'real', yard: config.subsystems?.yard ?? 'real' }
+      arrivalStow.value = arrivalStowOf(config)
+      loadStowage.value = loadStowageOf(config)
     } catch {
       vessels.value = []
     }
@@ -188,7 +196,21 @@ function createSetupDraft() {
     decisions: decisions.value,
     subsystems: { ...modes.value },
     derive: isPreset.value,
+    ...vesselPlanningOverrides(),
   }))
+  /** The dialog's arrival stow and load stowage, only where they differ from the scenario's own (so a later default still applies). */
+  function vesselPlanningOverrides(): Pick<ScenarioOverrides, 'arrivalStow' | 'loadStowage'> {
+    let own: ScenarioConfig
+    try {
+      own = resolveScenario(name.value)
+    } catch {
+      return {}
+    }
+    return {
+      ...(arrivalStow.value !== arrivalStowOf(own) ? { arrivalStow: arrivalStow.value } : {}),
+      ...(loadStowage.value !== loadStowageOf(own) ? { loadStowage: loadStowage.value } : {}),
+    }
+  }
   function yardStartConfig(): NonNullable<YardSetup['start']> {
     return startMode.value === 'prefilled'
       ? { mode: 'prefilled', targetPct: startTargetPct.value }
@@ -233,7 +255,7 @@ function createSetupDraft() {
   return reactive({
     catalogue, name, seed, start, selected, startDate, isPreset, reroll,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
-    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, decisions, modes,
+    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, decisions, modes, arrivalStow, loadStowage,
     endFields, endEdited,
     scenarioShcs, shcCount, shcK,
     scenarioBlocks, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
