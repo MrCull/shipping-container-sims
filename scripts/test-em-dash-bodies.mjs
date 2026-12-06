@@ -8,7 +8,7 @@ import { execFileSync } from 'node:child_process'
 import { EM_DASH, findEmDashLines } from './check-no-em-dash.mjs'
 import { COMMENT_MARKER, LABEL, commentBody, findInTitleAndBody, itemOfEvent, planActions, runGuardrail } from './em-dash-bodies.mjs'
 
-const D = '—'
+const D = '\u2014'
 
 test('the shared detection finds em dash lines in a string, 1-based, across CRLF', () => {
   assert.equal(EM_DASH, D)
