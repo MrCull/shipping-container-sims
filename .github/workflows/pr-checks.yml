@@ -60,7 +60,7 @@ jobs:
       - name: Check no local-only files are tracked
         run: node scripts/check-tracked-files.mjs
       - name: Check no em dash in tracked text
-        run: node scripts/check-no-em-dash.mjs
+        run: node scripts/check-no-em-dash.mjs && node --test scripts/test-em-dash-bodies.mjs
       - name: Check no Markdown line is over 1500 characters
         run: node scripts/check-md-line-length.mjs && node --test scripts/test-check-md-line-length.mjs
       - name: Check no quarantined or focused tests added
