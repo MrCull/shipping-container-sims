@@ -116,8 +116,8 @@ export function useNarratorAudio() {
       return
     }
 
-    // Treat narrator as SFX, when muted, don't auto-advance; require manual next
-    if (audioStore.sfxMuted) {
+    // Treat narrator as SFX, when silent (muted or effects at 0), don't auto-advance; require manual next
+    if (audioStore.sfxGain === 0) {
       return
     }
 
