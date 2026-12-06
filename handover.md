@@ -24,3 +24,4 @@ Integration branch: `claude/amazing-gates-4ngmww`.
 - #446: scale 1 berth-time figures not run yet (heavy lock busy); fold into #448's figure run.
 - `tt:experiment` has no `--arrival-stow` flag; experiments set it via `patch.vesselPlanning.arrivalStow`.
 - #447: peak-day screenshot not taken (peak day runs `rob-bays` because of `robBayFraction` 0.3); the committed one is TTI baseline layered V001 bay 02.
+- CI: the only smoke failure on the #447 merge (full manual run 47646041574) is `terminal-twin-keyboard-camera.smoke.ts` (follow is released), already red on `main` at 5be339e (issue #442, from #441); reproduced on main locally. Not from this branch; #449 may fix it if cheap.
