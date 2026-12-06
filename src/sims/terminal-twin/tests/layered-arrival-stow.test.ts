@@ -5,7 +5,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { createSimulation, restoreSimulation, type Simulation } from '../engine'
-import type { RobBox } from '../scenario/robBays'
+import { layeredRobCellsPerBay, type RobBox } from '../scenario/robBays'
 import { planCargo, type CargoPlan } from '../scenario/bayPlan'
 import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
 
@@ -26,6 +26,18 @@ const withStow = (config: ScenarioConfig, arrivalStow: ArrivalStow, extra: Parti
 const preset = presets['TTI Algeciras baseline']()
 /** Vessels whose ROB the per-bay room cap holds below the arrival fill (the baseline's V004). */
 const CAPPED = ['V004']
+
+/** Vessels each preset's load-room cap holds below 60 % arrival fill under layered. */
+const CAPPED_BY_PRESET: Record<string, string[]> = { 'TTI Algeciras baseline': CAPPED }
+
+/** Arrival fill of one vessel of a plan: discharge cells plus ROB cells over every cell of the hull. */
+function arrivalFillOfPlan(plan: CargoPlan, vesselId: string, sizeClass: ScenarioConfig['vessels'][number]['sizeClass']): number {
+  const cells = new Set([
+    ...plan.slots.filter((s) => s.vesselId === vesselId && s.purpose === 'discharge').map((s) => `${s.bay}:${s.row}:${s.tier}`),
+    ...plan.rob.filter((b) => b.vesselId === vesselId).map((b) => `${b.bay}:${b.row}:${b.tier}`),
+  ])
+  return cells.size / cellCapacity(vesselClass(sizeClass))
+}
 
 /** Worked bays of a vessel: bays with a discharge or load slot in the hold. */
 const workedHoldBays = (plan: CargoPlan, vesselId: string) => new Set(plan.slots.filter((s) => s.vesselId === vesselId && !s.deck).map((s) => s.bay))
@@ -117,6 +129,27 @@ describe('layered arrival stow (#446)', () => {
       // capped: the bays keep room for the call's own cells (+10 %), so the vessel arrives emptier, never overfilled
       if (!CAPPED.includes(v.id)) expect(fill, v.id).toBeGreaterThanOrEqual(0.6)
       expect(fill, v.id).toBeLessThanOrEqual(0.8)
+    }
+  })
+
+  // every preset under layered, each planned once; the vessels the per-bay load-room cap holds below 60 %
+  // are named (spec #443: "except a vessel whose load-room cap applies, which must be capped")
+  it.each(Object.keys(presets))('%s arrives 60 to 80 percent full under layered, except its capped vessels', (name) => {
+    const config = withStow(presets[name](), 'layered') // the peak day ships rob-bays (owner decision); layered here
+    const plan = planCargo(config, config.seed)
+    const low: string[] = []
+    for (const v of config.vessels) {
+      const fill = arrivalFillOfPlan(plan, v.id, v.sizeClass)
+      expect(fill, `${name} ${v.id}`).toBeLessThanOrEqual(0.8)
+      if (fill < 0.6) low.push(v.id)
+    }
+    expect(low).toEqual(CAPPED_BY_PRESET[name] ?? [])
+    // a capped vessel is held by the cap: its ROB per bay is below the uncapped share of its target
+    for (const id of low) {
+      const v = config.vessels.find((x) => x.id === id)!
+      const reserved = v.load + v.transshipment + (v.empties ?? []).reduce((n, e) => n + e.count, 0)
+      const uncapped = layeredRobCellsPerBay(config, v, 0)
+      expect(layeredRobCellsPerBay(config, v, reserved), id).toBeLessThan(uncapped)
     }
   })
 

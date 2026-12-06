@@ -6,6 +6,10 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, INVARIANTS, restoreSimulation, type Simulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
+import { presets } from '../scenario/presets'
+
+/** Moves scale of the preset sweep: small, so every preset runs to the end in seconds. */
+const PRESET_SCALE = 0.02
 
 type SimState = ReturnType<Simulation['snapshot']>['state']
 type Slot = SimState['vesselSlots'][string]
@@ -70,6 +74,27 @@ describe('bay.discharged-before-load invariant', () => {
     expect(filled, 'a booked load slot in a bay with no discharge').toBe(true)
     expect(msgs).toEqual([])
   })
+
+  // Spec #443: 0 on every preset and fixture, hatches on and off. Fixtures with hatches on are the golden tests (each
+  // golden pins 0 violations); here the fixtures that both discharge and load a vessel with hatches off, and every
+  // preset at a small moves scale both ways, up to its first vessel departure (a whole call, inside the test budget).
+  const HATCH_OFF = { hatch: { enabled: false } }
+  const bothWays = Object.entries(fixtures)
+    .filter(([, c]) => c.vessels.some((v) => v.discharge > 0 && v.load + v.transshipment > 0))
+    .map(([name]) => name)
+  it.each(bothWays)('reports none on fixture %s with hatches off', (name) => {
+    const sim = createSimulation({ ...fixtures[name], ...HATCH_OFF }, {}, { invariants: { failFast: false } })
+    sim.runUntil({})
+    expect(sim.invariantReport().violations.filter((v) => v.invariant === ID)).toEqual([])
+  })
+  it.each(Object.keys(presets).flatMap((name) => [[name, 'hatches on', {}] as const, [name, 'hatches off', HATCH_OFF] as const]))(
+    'reports none on preset %s (%s) up to its first vessel departure, at a small moves scale',
+    (name, _label, patch) => {
+      const sim = createSimulation({ ...presets[name]({ movesScale: PRESET_SCALE }), ...patch }, {}, { invariants: { failFast: false } })
+      sim.runUntil({ eventType: 'VesselDeparted' })
+      expect(sim.invariantReport().violations.filter((v) => v.invariant === ID)).toEqual([])
+    },
+  )
 
   it.each([
     ['hatches on', {}],
