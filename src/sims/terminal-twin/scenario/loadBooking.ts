@@ -236,6 +236,18 @@ const tierFirstOrder = (spec: VesselClassSpec) => (a: FreeStack, b: FreeStack) =
   Number(a.deck) - Number(b.deck) || a.next - b.next || offCentre(spec, a.row) - offCentre(spec, b.row) || a.row - b.row
 
 /**
+ * The first stack of `bay` in {@link tierFirstOrder} that takes a cell of `kind` on top (an empties stack only for an
+ * empties unit), or null.
+ */
+function tierFirstStackIn(spec: VesselClassSpec, stacks: Iterable<FreeStack>, bay: number, kind: CellKind, isEmpty: boolean): FreeStack | null {
+  const order = tierFirstOrder(spec)
+  let best: FreeStack | null = null
+  for (const st of stacks)
+    if (st.bay === bay && !(st.empties && !isEmpty) && hasRoom(spec, st) && stackAccepts(st.state, kind) && (!best || order(st, best) < 0)) best = st
+  return best
+}
+
+/**
  * A `tier-first` single booking with no band left (#448): the lowest free cell of the bay with the fewest load bookings
  * that takes the unit (hold before deck, lowest tier, row nearest the centreline); a lone 20 first completes a lone aft
  * half of its own POD, then any. Null only when no stack of any bay takes the unit.
@@ -249,12 +261,9 @@ function bookLowestFree(free: LoadFreeCells, unit: LoadBookingUnit): LoadBookedC
     const done = loneAftFor(free.stacks.values(), cls, podOf(unit.boxes[0]))
     if (done) return completeLoneAft(done)
   }
-  const order = tierFirstOrder(spec)
   const bays = [...new Set([...free.stacks.values()].map((s) => s.bay))].sort((a, b) => (free.bookings?.[a] ?? 0) - (free.bookings?.[b] ?? 0) || a - b)
   for (const bay of bays) {
-    let best: FreeStack | null = null
-    for (const st of free.stacks.values())
-      if (st.bay === bay && !(st.empties && !isEmpty) && hasRoom(spec, st) && stackAccepts(st.state, kind) && (!best || order(st, best) < 0)) best = st
+    const best = tierFirstStackIn(spec, free.stacks.values(), bay, kind, isEmpty)
     if (best) {
       if (free.bookings) free.bookings[bay]++
       return stackOn(best, unit, kind)
@@ -416,7 +425,6 @@ function bookLadenTierFirst(free: LoadFreeCells, units: readonly LoadBookingUnit
   const boxesOf = (i: number) => units[i].boxes.length
   const share = bayShares(free, bays, laden.reduce((n, i) => n + boxesOf(i), 0), discharge)
   const used = new Array<number>(spec.bays).fill(0)
-  const order = tierFirstOrder(spec)
   const inBay = (bay: number, i: number): LoadBookedCell | null => {
     const kind = cellKindOf(units[i].boxes)
     const box = units[i].boxes[0]
@@ -424,8 +432,7 @@ function bookLadenTierFirst(free: LoadFreeCells, units: readonly LoadBookingUnit
       const done = loneAftFor(stacks, classOf(box), podOf(box), (s) => s.bay === bay)
       if (done) return completeLoneAft(done)
     }
-    let best: FreeStack | null = null
-    for (const st of stacks) if (st.bay === bay && !st.empties && hasRoom(spec, st) && stackAccepts(st.state, kind) && (!best || order(st, best) < 0)) best = st
+    const best = tierFirstStackIn(spec, stacks, bay, kind, false)
     return best ? stackOn(best, units[i], kind) : null
   }
   for (const i of laden) {
