@@ -41,6 +41,14 @@ echo "$out" | grep -qF '✘  3 [chromium] › a.smoke.ts:10:5 › opens the view
 echo "$out" | grep -qF 'SMOKE: 9 passed, 1 failed'; check "red prints SMOKE" "$?" 0
 echo "$out" | grep -q noise; check "red drops other lines" "$?" 1
 
+# A label change cancels the first run: its checks are ignored once the re-run's checks exist, and a cancelled check
+# with nothing after it is still waiting.
+rm -f "$d/calls" "$d"/runs.*.json
+echo "{\"check_runs\":[$(r 1 completed '"cancelled"' Build)]}" > "$d/runs.1.json"
+echo "{\"check_runs\":[$(r 1 completed '"cancelled"' Build),$(r 2 completed '"cancelled"' 'Smoke (shard x)'),$(r 3 completed '"success"' Build)]}" > "$d/runs.2.json"
+out=$("$here/wait-ci.sh" abc123); rc=$?
+check "superseded rc" "$rc" 0; check "superseded text" "$out" "wait-ci: 1 checks passed on abc123"; check "waited for the re-run" "$(cat "$d/calls")" 2
+
 # Timeout: a fake clock that moves an hour per reading, so the second reading is past a one-minute deadline.
 rm -f "$d/calls" "$d"/runs.*.json
 echo "{\"check_runs\":[$(r 1 queued null Build),$(r 2 completed '"success"' Lint)]}" > "$d/runs.1.json"
