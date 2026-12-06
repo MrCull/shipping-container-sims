@@ -32,7 +32,8 @@
  */
 import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig } from './types'
 import { grossKgOf, type ContainerProps } from './containerProps'
-import { isCellUsable, stackBaseTier, vesselClass, type CellHalf, type VesselClassSpec } from './vesselClasses'
+import { isCellUsable, vesselClass, type CellHalf, type VesselClassSpec } from './vesselClasses'
+import { hullStackFloors, type StackFloors } from './stackFloors'
 import { podRank } from '../engine/vesselOrdering'
 
 /** What a cell of a stack holds: two 20 ft halves, a 40 ft box (or HC), or a single 20 ft half. */
@@ -124,23 +125,29 @@ const podOf = (b: LoadBookingBox): string | null => b.props?.pod ?? null
 /** POD of a profile key (`POD|L|40`), or null. */
 const podOfProfile = (profile: string | undefined): string | null => (profile ? profile.split('|')[0] : null)
 
-function emptyStacks(spec: VesselClassSpec, robBays: readonly number[]): Map<string, FreeStack> {
+/** Every non-ROB stack with room, each from its floor tier and starting state ({@link StackFloors}, #445). */
+function emptyStacks(spec: VesselClassSpec, robBays: readonly number[], floors: StackFloors): Map<string, FreeStack> {
   const stacks = new Map<string, FreeStack>()
   for (let bay = 0; bay < spec.bays; bay++) {
     if (robBays.includes(bay)) continue
     for (const deck of [false, true])
       for (let row = 0; row < spec.rows; row++) {
-        const base = stackBaseTier(spec, row, deck)
+        const { tier: base, state } = floors(bay, row, deck)
         if (base >= topOf(spec, { deck }) || !isCellUsable(spec, row, base)) continue
-        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state: 'open', empties: false, loneAft: null, loneAftPod: null, foreGap: false, topProfile: null })
+        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state, empties: false, loneAft: null, loneAftPod: null, foreGap: false, topProfile: null })
       }
   }
   return stacks
 }
 
-/** Free cells of a vessel with no load booking yet (the bay-plan generator): every non-ROB cell. */
-export function planningFreeCells(spec: VesselClassSpec, robBays: readonly number[], rule: LoadStowage = 'round-robin'): LoadFreeCells {
-  return { rule, spec, stacks: emptyStacks(spec, robBays), cursor: 0 }
+/** Free cells of a vessel with no load booking yet (the bay-plan generator): every non-ROB cell above its stack's floor. */
+export function planningFreeCells(
+  spec: VesselClassSpec,
+  robBays: readonly number[],
+  rule: LoadStowage = 'round-robin',
+  floors: StackFloors = hullStackFloors(spec),
+): LoadFreeCells {
+  return { rule, spec, stacks: emptyStacks(spec, robBays, floors), cursor: 0 }
 }
 
 /** The fields of a vessel slot the free cells are read from. */
@@ -159,16 +166,17 @@ export type BookedSlotView = {
 
 /**
  * Free cells of a vessel that already has load bookings (a late export): each stack continues above its highest load
- * booking (discharge-only cells count as free, #203); the cursor starts at the bay with the fewest load bookings.
+ * booking (discharge-only cells count as free, #203), or from its floor (`floors`, #445) with none; the cursor starts at the bay with the fewest load bookings.
  */
 export function loadFreeCellsOf(
   sizeClass: VesselConfig['sizeClass'],
   slots: readonly BookedSlotView[],
   robBays: readonly number[] = [],
   rule: LoadStowage = 'round-robin',
+  floors?: StackFloors,
 ): LoadFreeCells {
   const spec = vesselClass(sizeClass)
-  const stacks = emptyStacks(spec, robBays)
+  const stacks = emptyStacks(spec, robBays, floors ?? hullStackFloors(spec))
   const perBay = new Array<number>(spec.bays).fill(0)
   const booked = new Map<string, BookedSlotView[]>()
   for (const s of slots) {
@@ -184,7 +192,7 @@ export function loadFreeCellsOf(
     const base = st.next
     st.next = list.reduce((m, s) => Math.max(m, s.tier + 1), base)
     st.empties = list.some((s) => s.emptyReq)
-    let state: StackState | null = 'open'
+    let state: StackState | null = st.state
     for (let t = base; t < st.next && state; t++) {
       const halves = list.filter((s) => s.tier === t)
       state = stackAccepts(state, halves[0]?.half === null ? 'full' : halves.length === 2 ? 'pair' : 'lone')
