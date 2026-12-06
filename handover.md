@@ -11,7 +11,7 @@ Integration branch: `claude/amazing-gates-4ngmww`.
 | #446 | Layered arrival stow, `arrivalStow` option and CLI | #445 | merged in branch (d24e4ce) | |
 | #447 | Layered stow in the 3D hull, bay viewer and setup tab | #446 | merged in branch (5f1c01e) | |
 | #448 | `tier-first` load stowage as the default | #444, #446 | merged in branch (6193578) | |
-| #449 | Browser smoke suite and regressions | #444 to #448 | open | |
+| #449 | Browser smoke suite and regressions | #444 to #448 | merged in branch (44c6459) | |
 
 ## Next steps
 
