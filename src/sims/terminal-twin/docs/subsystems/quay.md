@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.71.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -168,10 +168,30 @@ regenerates the plan from config and seed, so it never crosses the worker protoc
 `loadFreeCellsOf(sizeClass, slots, robBays)` for a vessel that already has bookings), `unit` one 40, one 20 or a twin
 pair, each box with its purpose, empties requirement and stored properties (drawn before the booking since 0.64.0). It
 returns the cell and each box's half and records the booking. The rule is `free.rule`, set by
-`vesselPlanning.loadStowage` (`loadStowageOf`, `tt:run --load-stowage`):
+`vesselPlanning.loadStowage` (`loadStowageOf`, `tt:run --load-stowage`).
+**Stack floors (#445).** Where each stack (bay, row, hold or deck) starts comes from one place,
+`scenario/stackFloors.ts`: a `StackFloors` lookup `(bay, row, deck) => { tier, state }` gives its floor tier (the
+lowest tier a discharge or load box may use) and its starting TT-R07 state (`open`, `full`, `lone`). The arrival
+discharge fill (its section room and level fill) and every load booking (`planningFreeCells(spec, robBays, rule,
+floors)`, `loadFreeCellsOf(..., floors)`, `extraLoadCell(..., { floors })`) read it. The default `hullStackFloors` is
+the hull floor or hatch cover, open (the plan before #445); `planCargo(config, seed, { stackFloors })` takes another
+`StackFloorsFor` per vessel (a raised ROB floor, tested in `stack-floors.test.ts`). The discharge fill reads the floor
+tier only; its TT-R07 order inside a stack (`stowDischarge`) does not read the starting state yet.
 - `round-robin` (the rollback, the 0.64.0 bookings): bays in turn from a cursor, lowest legal cell, a lone 20
   completes a lone aft half of the same booking class, no non-empty box on an empties stack.
-- `grouped` (#430, default since 0.65.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
+- `tier-first` (#448, default since 0.73.0): `bookLoadCells` sorts the laden units as `grouped` does (twin 20s,
+  lone 20s, then 40s; later POD first; heavy first) and deals them over the bays, each to the bay furthest under its
+  `grouped` share (the #437 levelling; ties: bay order), so every bay's list keeps the sort order. In its bay a unit
+  takes the lowest stack that takes it (hold before deck, lowest tier, row nearest the centreline, then lowest row); a
+  lone 20 first completes a lone aft half of its own POD there. So each bay fills its hold tier by tier across every
+  row, then its deck, twin 20s below 40s, later PODs and heavier boxes lower. A unit no bay under its share takes goes
+  to the bay with the fewest moves that takes it, then bottom-up. Twin 20s pair by POD (`pairTwentiesByPod`) and the
+  empties go on top as under `grouped`. A late export (`bookLoadCell`) goes on the lowest stack topped by its profile
+  (#432), else `bookLowestFree`: the bay with the fewest load bookings (`LoadFreeCells.bookings`) first, hold before
+  deck, lowest tier, row nearest the centreline. Load packages are cut per bay section as under `round-robin` (no
+  profile cut). Note: `grouped` and `round-robin` also book a section's lowest free cell first, so the tier-order test
+  holds under all three; what differs is that `tier-first` gives each bay a slice of every profile.
+- `grouped` (#430, default from 0.65.0 to 0.72.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
   ports)`. Laden 20s of one kind first pair up by POD and weight (`pairTwentiesByPod`); only two boxes of one POD
   (and laden or empty) make a pair, the odd box of a POD stays a lone 20 (0.69.0). A lone 20 completes a lone aft half
   of its own POD in a bay under its share; another POD's half only as a last resort, when no stack takes a new lone 20
@@ -197,7 +217,23 @@ returns the cell and each box's half and records the booking. The rule is `free.
   refused only because its band is full. `extraLoadCellOf` (landside) hands each booked slot's `profile` over.
 Detail of the planner's inputs (props, presets): [../scenarios-and-persistence.md](../scenarios-and-persistence.md).
 
-### ROB bays (engine side)
+### Layered arrival stow (default, #446)
+
+`vesselPlanning.arrivalStow` (`layered` default, `rob-bays` the 0.71.0 stow; CLI `--arrival-stow`). Under `layered`
+`planCargo` calls `fillLayeredRob` instead of picking ROB bays: `layeredRobCellsPerBay` gives every bay the same ROB
+count (`arrivalFill` of the hull minus the call's discharge cells, over the bays), capped so each bay keeps room for
+its share of the discharge and load cells plus 10 %; short of the target the vessel arrives emptier. The cells lie level
+over the hold stacks (`stackHeights`), on deck only once the hold is full (no hold work in that bay, so its hatch stays
+closed). Composition as the ROB bays, plus the farthest port lowest and a share (the 20 ft share) of the stacks twin-20
+only, so 20s of the call find open stacks. `robStackFloors` (`scenario/stackFloors.ts`) turns the ROB into each stack's
+floor tier and TT-R07 starting state for the discharge fill, every planned booking and late exports
+(`extraLoadCellOf`). A stack over a 40 ft ROB cell takes 40 ft discharge only (`stowDischarge`); with too few 40s the
+top cells of such stacks move onto the lowest open stacks, so a section's tops may differ by two tiers. Every bay with
+ROB keeps its hatch panels. Invariants `rob.floor` and `rob.no-deck-over-opened-hatch`; `stowage.order` counts a ROB box
+below. `robBayFraction > 0` needs `rob-bays` (validator; builder `.robBays()` selects it). Restows are out of scope
+([ADR 0001](../../../../../docs/adr/0001-rob-as-display-only-floor.md)).
+
+### ROB bays (engine side, `arrivalStow: 'rob-bays'`)
 
 `ScenarioConfig.robBayFraction` (default 0; builder `.robBays(fraction, fill?)`) sets aside `round(fraction x bays)`
 of each vessel's bays (never all) as remain-on-board bays; `robFill` (default `DEFAULT_ROB_FILL` 0.7). All in
@@ -216,8 +252,8 @@ looks stowed (`arrivalRobBayCount`).
   bottom up and level, twin-20 cells first then 40 ft (`stackAccepts`), heaviest first within a kind. PODs come from
   the ports after the terminal in the rotation (`laterPorts`). Lines and empty share follow `config.cargo`.
 - A vessel whose working bays cannot hold its discharge and load throws at planning ("do not fit"): lower the fraction.
-  `validateRob` runs in `validateScenario`. Peak-day preset: `PEAK_DAY_ROB` (30 % of bays, 70 % full,
-  `terminals/tti-algeciras/constants.ts`).
+  `validateRob` runs in `validateScenario`. No preset sets ROB bays since spec #443 (the peak day's 30 % went with
+  the layered default); fixture `rob-bays` and `.robBays()` in the builder still do.
 
 ## STS ground positions
 
@@ -383,6 +419,9 @@ POD and weight are soft preferences: nothing refuses or waits for them, broken p
 | `stowage.order` | A filled load slot above its section base has a box directly below; no 20 on a 40; a 40 rests on a 40 or two filled halves | vessel moves, scoped |
 | `stowage.no-floating` | Every box on board (discharge, load, transshipment, ROB) above its `isStackBase` has a box below (a half needs a half or a whole cell) | on arrival and every vessel move, `reads: vessel, container` |
 | `stowage.cell-free` | No cell (either half for a 40, same half for a 20) holds two boxes, ROB boxes included (#202) | state-only, vessel-scoped; no hash change |
+| `bay.discharged-before-load` | No load or transshipment box lands in a bay (deck or hold) while that bay still has a discharge box aboard, any STS (spec #443); held everywhere with hatches on and off, so no gate option | touched boxes in load slots; sweep checks every loaded box; no hash change |
+| `rob.floor` | No slot booked and no box stowed at or below a ROB box of its stack (#446) | touched boxes in vessel slots; sweep checks every slot |
+| `rob.no-deck-over-opened-hatch` | No deck ROB box on a hatch panel the call opens (#446; restows out of scope) | touched vessels |
 | `hull.profile` | No box outside its tier's rows | |
 
 Shared cells in the engine (#203): `isLoadSlot` is true for a slot with a `loadPurpose`; `StsPicked` flips such a slot

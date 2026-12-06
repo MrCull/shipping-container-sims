@@ -32,7 +32,8 @@
  */
 import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig } from './types'
 import { grossKgOf, type ContainerProps } from './containerProps'
-import { isCellUsable, stackBaseTier, vesselClass, type CellHalf, type VesselClassSpec } from './vesselClasses'
+import { isCellUsable, vesselClass, type CellHalf, type VesselClassSpec } from './vesselClasses'
+import { hullStackFloors, stackKey, type StackFloors } from './stackFloors'
 import { podRank } from '../engine/vesselOrdering'
 
 /** What a cell of a stack holds: two 20 ft halves, a 40 ft box (or HC), or a single 20 ft half. */
@@ -51,12 +52,15 @@ export function cellKindOf(boxes: readonly { size: ContainerSize }[]): CellKind 
 }
 
 /** Every load stowage (`vesselPlanning.loadStowage`, `--load-stowage`), checked by the scenario validator and the CLI. */
-export const LOAD_STOWAGES: readonly LoadStowage[] = ['grouped', 'round-robin']
+export const LOAD_STOWAGES: readonly LoadStowage[] = ['tier-first', 'grouped', 'round-robin']
 
 export const isLoadStowage = (v: unknown): v is LoadStowage => (LOAD_STOWAGES as readonly unknown[]).includes(v)
 
-/** The default load stowage (#430): `round-robin` stays selectable through `vesselPlanning.loadStowage` / `--load-stowage`. */
-export const DEFAULT_LOAD_STOWAGE: LoadStowage = 'grouped'
+/** The default load stowage (#448): `grouped` and `round-robin` stay selectable through `vesselPlanning.loadStowage` / `--load-stowage`. */
+export const DEFAULT_LOAD_STOWAGE: LoadStowage = 'tier-first'
+
+/** The load stowages that read a unit's profile (#432): a single booking goes into its band first, twin 20s pair by POD. */
+export const byProfileStowage = (rule: LoadStowage): boolean => rule !== 'round-robin'
 
 /** The load stowage a scenario plans with. */
 export const loadStowageOf = (config: ScenarioConfig): LoadStowage => config.vesselPlanning?.loadStowage ?? DEFAULT_LOAD_STOWAGE
@@ -117,6 +121,8 @@ export interface LoadFreeCells {
   readonly stacks: Map<string, FreeStack>
   /** The bay tried first by the next booking. */
   cursor: number
+  /** Load bookings per bay (by bay number), when known: a `tier-first` single booking tries the bay with the fewest first. */
+  bookings?: number[]
 }
 
 const classOf = (b: LoadBookingBox): string => (b.emptyReq !== undefined ? `empty:${b.emptyReq}` : b.purpose)
@@ -124,23 +130,29 @@ const podOf = (b: LoadBookingBox): string | null => b.props?.pod ?? null
 /** POD of a profile key (`POD|L|40`), or null. */
 const podOfProfile = (profile: string | undefined): string | null => (profile ? profile.split('|')[0] : null)
 
-function emptyStacks(spec: VesselClassSpec, robBays: readonly number[]): Map<string, FreeStack> {
+/** Every non-ROB stack with room, each from its floor tier and starting state ({@link StackFloors}, #445). */
+function emptyStacks(spec: VesselClassSpec, robBays: readonly number[], floors: StackFloors): Map<string, FreeStack> {
   const stacks = new Map<string, FreeStack>()
   for (let bay = 0; bay < spec.bays; bay++) {
     if (robBays.includes(bay)) continue
     for (const deck of [false, true])
       for (let row = 0; row < spec.rows; row++) {
-        const base = stackBaseTier(spec, row, deck)
+        const { tier: base, state } = floors(bay, row, deck)
         if (base >= topOf(spec, { deck }) || !isCellUsable(spec, row, base)) continue
-        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state: 'open', empties: false, loneAft: null, loneAftPod: null, foreGap: false, topProfile: null })
+        stacks.set(stackKey(bay, row, deck), { bay, row, deck, next: base, state, empties: false, loneAft: null, loneAftPod: null, foreGap: false, topProfile: null })
       }
   }
   return stacks
 }
 
-/** Free cells of a vessel with no load booking yet (the bay-plan generator): every non-ROB cell. */
-export function planningFreeCells(spec: VesselClassSpec, robBays: readonly number[], rule: LoadStowage = 'round-robin'): LoadFreeCells {
-  return { rule, spec, stacks: emptyStacks(spec, robBays), cursor: 0 }
+/** Free cells of a vessel with no load booking yet (the bay-plan generator): every non-ROB cell above its stack's floor. */
+export function planningFreeCells(
+  spec: VesselClassSpec,
+  robBays: readonly number[],
+  rule: LoadStowage = 'round-robin',
+  floors: StackFloors = hullStackFloors(spec),
+): LoadFreeCells {
+  return { rule, spec, stacks: emptyStacks(spec, robBays, floors), cursor: 0 }
 }
 
 /** The fields of a vessel slot the free cells are read from. */
@@ -159,23 +171,24 @@ export type BookedSlotView = {
 
 /**
  * Free cells of a vessel that already has load bookings (a late export): each stack continues above its highest load
- * booking (discharge-only cells count as free, #203); the cursor starts at the bay with the fewest load bookings.
+ * booking (discharge-only cells count as free, #203), or from its floor (`floors`, #445) with none; the cursor starts at the bay with the fewest load bookings.
  */
 export function loadFreeCellsOf(
   sizeClass: VesselConfig['sizeClass'],
   slots: readonly BookedSlotView[],
   robBays: readonly number[] = [],
   rule: LoadStowage = 'round-robin',
+  floors?: StackFloors,
 ): LoadFreeCells {
   const spec = vesselClass(sizeClass)
-  const stacks = emptyStacks(spec, robBays)
+  const stacks = emptyStacks(spec, robBays, floors ?? hullStackFloors(spec))
   const perBay = new Array<number>(spec.bays).fill(0)
   const booked = new Map<string, BookedSlotView[]>()
   for (const s of slots) {
     const purpose = s.loadPurpose ?? (s.purpose === 'discharge' ? null : s.purpose)
     if (purpose === null) continue
     perBay[s.bay]++
-    const k = `${s.bay}:${s.row}:${s.deck}`
+    const k = stackKey(s.bay, s.row, s.deck)
     booked.set(k, [...(booked.get(k) ?? []), s])
   }
   for (const [k, list] of booked) {
@@ -184,7 +197,7 @@ export function loadFreeCellsOf(
     const base = st.next
     st.next = list.reduce((m, s) => Math.max(m, s.tier + 1), base)
     st.empties = list.some((s) => s.emptyReq)
-    let state: StackState | null = 'open'
+    let state: StackState | null = st.state
     for (let t = base; t < st.next && state; t++) {
       const halves = list.filter((s) => s.tier === t)
       state = stackAccepts(state, halves[0]?.half === null ? 'full' : halves.length === 2 ? 'pair' : 'lone')
@@ -202,7 +215,7 @@ export function loadFreeCellsOf(
     }
   }
   const order = [...perBay.keys()].filter((b) => !robBays.includes(b)).sort((a, b) => perBay[a] - perBay[b] || a - b)
-  return { rule, spec, stacks, cursor: order[0] ?? 0 }
+  return { rule, spec, stacks, cursor: order[0] ?? 0, bookings: perBay }
 }
 
 /**
@@ -210,7 +223,54 @@ export function loadFreeCellsOf(
  * when no legal cell is left. The rule is `free.rule`; see the file comment.
  */
 export function bookLoadCell(free: LoadFreeCells, unit: LoadBookingUnit): LoadBookedCell | null {
-  return (free.rule === 'grouped' && unit.profile !== undefined && bookInBand(free, unit, unit.profile)) || bookBottomUp(free, unit)
+  const band = byProfileStowage(free.rule) && unit.profile !== undefined && bookInBand(free, unit, unit.profile)
+  if (band) return band
+  return free.rule === 'tier-first' ? bookLowestFree(free, unit) : bookBottomUp(free, unit)
+}
+
+/** Distance of a row from the vessel's centreline (rows nearest it are filled first under `tier-first`). */
+const offCentre = (spec: VesselClassSpec, row: number): number => Math.abs(2 * row - (spec.rows - 1))
+
+/** `tier-first` order of two stacks in one bay: hold before deck, lowest next tier, row nearest the centreline, lowest row. */
+const tierFirstOrder = (spec: VesselClassSpec) => (a: FreeStack, b: FreeStack) =>
+  Number(a.deck) - Number(b.deck) || a.next - b.next || offCentre(spec, a.row) - offCentre(spec, b.row) || a.row - b.row
+
+/**
+ * The first stack of `bay` in {@link tierFirstOrder} that takes a cell of `kind` on top (an empties stack only for an
+ * empties unit), or null.
+ */
+function tierFirstStackIn(spec: VesselClassSpec, stacks: Iterable<FreeStack>, bay: number, kind: CellKind, isEmpty: boolean): FreeStack | null {
+  const order = tierFirstOrder(spec)
+  let best: FreeStack | null = null
+  for (const st of stacks)
+    if (st.bay === bay && !(st.empties && !isEmpty) && hasRoom(spec, st) && stackAccepts(st.state, kind) && (!best || order(st, best) < 0)) best = st
+  return best
+}
+
+/**
+ * A `tier-first` single booking with no band left (#448): the lowest free cell of the bay with the fewest load bookings
+ * that takes the unit (hold before deck, lowest tier, row nearest the centreline); a lone 20 first completes a lone aft
+ * half of its own POD, then any. Null only when no stack of any bay takes the unit.
+ */
+function bookLowestFree(free: LoadFreeCells, unit: LoadBookingUnit): LoadBookedCell | null {
+  const { spec } = free
+  const kind = cellKindOf(unit.boxes)
+  const cls = classOf(unit.boxes[0])
+  const isEmpty = unit.boxes[0].emptyReq !== undefined
+  if (kind === 'lone') {
+    const done = loneAftFor(free.stacks.values(), cls, podOf(unit.boxes[0]))
+    if (done) return completeLoneAft(done)
+  }
+  const bays = [...new Set([...free.stacks.values()].map((s) => s.bay))].sort((a, b) => (free.bookings?.[a] ?? 0) - (free.bookings?.[b] ?? 0) || a - b)
+  for (const bay of bays) {
+    const best = tierFirstStackIn(spec, free.stacks.values(), bay, kind, isEmpty)
+    if (best) {
+      if (free.bookings) free.bookings[bay]++
+      return stackOn(best, unit, kind)
+    }
+  }
+  const last = kind === 'lone' ? loneAftFor(free.stacks.values(), cls) : null
+  return last ? completeLoneAft(last) : null
 }
 
 const halvesOf = (kind: CellKind): CellHalf[] => (kind === 'full' ? [null] : kind === 'pair' ? ['aft', 'fore'] : ['aft'])
@@ -288,7 +348,8 @@ export function bookLoadCells(
 ): (LoadBookedCell | null)[] {
   if (free.rule === 'round-robin') return units.map((u) => bookLoadCell(free, u))
   const out: (LoadBookedCell | null)[] = units.map(() => null)
-  bookLaden(free, units, { ports, discharge }, out)
+  if (free.rule === 'tier-first') bookLadenTierFirst(free, units, { ports, discharge }, out)
+  else bookLaden(free, units, { ports, discharge }, out)
   bookEmpties(free, units, out)
   return out
 }
@@ -325,24 +386,75 @@ interface VesselLoadContext {
   discharge: readonly number[]
 }
 
-/** The `grouped` laden pass: sort the laden units by profile and lay them along the bay sections, each bay up to its share. */
-function bookLaden(free: LoadFreeCells, units: readonly LoadBookingUnit[], { ports, discharge }: VesselLoadContext, out: (LoadBookedCell | null)[]): void {
-  const { spec } = free
+/**
+ * The laden units (export and transshipment) of a vessel, by index, in stow order: size (20s first), then POD (later
+ * first), twin pairs before lone 20s, then weight (heavy first). Under `grouped` each profile is one run of the list;
+ * under `tier-first` the list fills each bay lowest tier first.
+ */
+function sortedLaden(units: readonly LoadBookingUnit[], ports: readonly string[]): number[] {
   const rank = (u: LoadBookingUnit) => podRank(ports, u.boxes[0].props?.pod)
   const kg = (u: LoadBookingUnit) => u.boxes.reduce((n, b) => n + (b.props ? grossKgOf(b.props) : 0), 0)
   const kindOf = (i: number) => cellKindOf(units[i].boxes)
-  const boxesOf = (i: number) => units[i].boxes.length
   const sizeRank = (k: CellKind) => (k === 'full' ? 1 : 0)
-  const laden = units.map((_, i) => i).filter((i) => units[i].boxes[0].emptyReq === undefined)
-  // one run per profile: size, then POD (later first), twin pairs before lone 20s, then weight (heavy first)
-  laden.sort(
-    (a, b) =>
-      sizeRank(kindOf(a)) - sizeRank(kindOf(b)) ||
-      rank(units[b]) - rank(units[a]) ||
-      Number(kindOf(a) === 'lone') - Number(kindOf(b) === 'lone') ||
-      kg(units[b]) - kg(units[a]) ||
-      a - b,
-  )
+  return units
+    .map((_, i) => i)
+    .filter((i) => units[i].boxes[0].emptyReq === undefined)
+    .sort(
+      (a, b) =>
+        sizeRank(kindOf(a)) - sizeRank(kindOf(b)) ||
+        rank(units[b]) - rank(units[a]) ||
+        Number(kindOf(a) === 'lone') - Number(kindOf(b) === 'lone') ||
+        kg(units[b]) - kg(units[a]) ||
+        a - b,
+    )
+}
+
+/**
+ * The `tier-first` laden pass (#448): the sorted laden list ({@link sortedLaden}) is dealt over the bays, each unit to
+ * the bay furthest under its share (the `grouped` shares, #437; ties: bay order), so each bay's list keeps the sort
+ * order. In its bay a unit takes the lowest stack that takes it (hold before deck, lowest tier, row nearest the
+ * centreline); a lone 20 first completes a lone aft half of its own POD there. So each bay fills the hold tier by tier
+ * across every row, then the deck, twin 20s below 40s, later PODs and heavier boxes lower. A unit no bay under its share
+ * takes goes to the bay with the fewest moves that takes it, then bottom-up.
+ */
+function bookLadenTierFirst(free: LoadFreeCells, units: readonly LoadBookingUnit[], { ports, discharge }: VesselLoadContext, out: (LoadBookedCell | null)[]): void {
+  const { spec } = free
+  const stacks = [...free.stacks.values()]
+  const bays = [...new Set(stacks.map((s) => s.bay))].sort((a, b) => a - b)
+  const laden = sortedLaden(units, ports)
+  const boxesOf = (i: number) => units[i].boxes.length
+  const share = bayShares(free, bays, laden.reduce((n, i) => n + boxesOf(i), 0), discharge)
+  const used = new Array<number>(spec.bays).fill(0)
+  const inBay = (bay: number, i: number): LoadBookedCell | null => {
+    const kind = cellKindOf(units[i].boxes)
+    const box = units[i].boxes[0]
+    if (kind === 'lone') {
+      const done = loneAftFor(stacks, classOf(box), podOf(box), (s) => s.bay === bay)
+      if (done) return completeLoneAft(done)
+    }
+    const best = tierFirstStackIn(spec, stacks, bay, kind, false)
+    return best ? stackOn(best, units[i], kind) : null
+  }
+  for (const i of laden) {
+    const open = bays.filter((b) => used[b] < share[b]).sort((a, b) => used[a] / share[a] - used[b] / share[b] || a - b)
+    const rest = bays.filter((b) => used[b] >= share[b]).sort((a, b) => bayMoves(discharge, used, a) - bayMoves(discharge, used, b) || a - b)
+    for (const bay of [...open, ...rest]) {
+      out[i] = inBay(bay, i)
+      if (out[i]) {
+        used[bay] += boxesOf(i)
+        break
+      }
+    }
+    out[i] ??= bookBottomUp(free, units[i])
+  }
+}
+
+/** The `grouped` laden pass: sort the laden units by profile and lay them along the bay sections, each bay up to its share. */
+function bookLaden(free: LoadFreeCells, units: readonly LoadBookingUnit[], { ports, discharge }: VesselLoadContext, out: (LoadBookedCell | null)[]): void {
+  const { spec } = free
+  const kindOf = (i: number) => cellKindOf(units[i].boxes)
+  const boxesOf = (i: number) => units[i].boxes.length
+  const laden = sortedLaden(units, ports)
 
   const stacks = [...free.stacks.values()]
   const bays = [...new Set(stacks.map((s) => s.bay))].sort((a, b) => a - b)
@@ -431,7 +543,7 @@ function bookBottomUp(free: LoadFreeCells, unit: LoadBookingUnit): LoadBookedCel
   const cls = classOf(unit.boxes[0])
   const isEmpty = unit.boxes[0].emptyReq !== undefined
   // `grouped` completes a half of the unit's own POD first and another POD's only when no stack takes a new lone 20
-  const grouped = free.rule === 'grouped'
+  const grouped = byProfileStowage(free.rule)
   if (kind === 'lone') {
     const done = loneAftFor(free.stacks.values(), cls, grouped ? podOf(unit.boxes[0]) : undefined)
     if (done) return completeLoneAft(done)

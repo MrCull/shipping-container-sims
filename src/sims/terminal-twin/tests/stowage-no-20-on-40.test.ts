@@ -7,11 +7,14 @@ import { fixtures } from '../scenario/fixtures'
 import { presets } from '../scenario/presets'
 import { isStackBase, vesselClass } from '../scenario/vesselClasses'
 import type { ScenarioConfig } from '../scenario/types'
+import type { RobBox } from '../scenario/robBays'
 
 /** Independent check of a plan: every pair of stacked cells (same section) obeys the rule. */
-function violations(config: ScenarioConfig, all: readonly PlannedSlot[]): string[] {
-  // the discharge and the load share cells (#203): each is a stowage of its own (the discharge is gone before the load)
-  const sets = [all.filter((s) => s.purpose === 'discharge'), all.filter((s) => loadPurposeOf(s) !== null)]
+function violations(config: ScenarioConfig, all: readonly PlannedSlot[], rob: readonly RobBox[] = []): string[] {
+  // the discharge and the load share cells (#203): each is a stowage of its own (the discharge is gone before the load),
+  // both on top of the layered ROB (#446)
+  const below = rob.map((b) => ({ ...b, id: b.slotId, purpose: 'discharge' }) as unknown as PlannedSlot)
+  const sets = [[...below, ...all.filter((s) => s.purpose === 'discharge')], [...below, ...all.filter((s) => loadPurposeOf(s) !== null)]]
   return [...new Set(sets.flatMap((slots) => stackViolations(config, slots)))]
 }
 
@@ -40,12 +43,14 @@ function stackViolations(config: ScenarioConfig, slots: readonly PlannedSlot[]):
 describe('bay plans follow the 20-on-40 rule', () => {
   for (const [name, config] of Object.entries(fixtures))
     it(`fixture ${name}`, () => {
-      expect(violations(config, planCargo(config, config.seed).slots)).toEqual([])
+      const plan = planCargo(config, config.seed)
+      expect(violations(config, plan.slots, plan.rob)).toEqual([])
     })
   for (const [name, build] of Object.entries(presets))
     it(`preset ${name}`, () => {
       const config = build()
-      expect(violations(config, planCargo(config, config.seed).slots)).toEqual([])
+      const plan = planCargo(config, config.seed)
+      expect(violations(config, plan.slots, plan.rob)).toEqual([])
     })
 
   it('holds for many seeds and mixes, with odd 20 ft counts, empties and tight stacks', () => {

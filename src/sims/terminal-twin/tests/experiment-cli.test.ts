@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { EXPERIMENT_KPIS, executeReplicateHeadless } from '../cli/experiment'
+import { EXPERIMENT_KPIS, executeReplicateHeadless, planExperiment, type ExperimentFile } from '../cli/experiment'
 import { runExperimentCli } from '../cli/experimentCli'
 import { handlerSets } from '../cli/handlerSets'
 import { runCli } from '../cli/runCli'
@@ -43,6 +43,21 @@ describe('tt:experiment CLI (in process)', () => {
     const missing = await cli('/no/such/experiment.json')
     expect(missing.exitCode).toBe(2)
     expect(missing.text).toMatch(/Cannot read/)
+  })
+
+  it('--arrival-stow sets every config\'s arrival stow, and each replicate\'s tt:run command carries it (#443)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tt-exp-'))
+    const path = writeExperiment(dir)
+    const bad = await cli(path, '--arrival-stow', 'heap')
+    expect(bad.exitCode).toBe(2)
+    expect(bad.text).toMatch(/Bad --arrival-stow "heap"/)
+    expect((await cli(path, '--arrival-stow', 'rob-bays', '--dry-run')).exitCode).toBe(0)
+    const plan = planExperiment(JSON.parse(readFileSync(path, 'utf8')) as ExperimentFile, { arrivalStow: 'rob-bays' })
+    for (const r of plan.replicates) {
+      expect(r.scenario.vesselPlanning?.arrivalStow, r.config).toBe('rob-bays')
+      expect(r.command).toMatch(/ --arrival-stow rob-bays( |$)/)
+    }
+    for (const r of planExperiment(JSON.parse(readFileSync(path, 'utf8')) as ExperimentFile).replicates) expect(r.command).not.toMatch(/--arrival-stow/)
   })
 
   it('exits 2 with a readable message for an unknown strategy or KPI', async () => {

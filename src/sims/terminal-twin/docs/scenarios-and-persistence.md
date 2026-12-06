@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.71.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -61,7 +61,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `transshipment?`, `emptyPool?`, `emptyAllocation?` | dwell distribution (`DEFAULT_TRANSSHIPMENT`: lognormal median 2 days, sigma 0.6), starting empties, `matchLine` |
 | `containerProps?` | port rotation, direction mix, weights, weight classes, expected dwell |
 | `robBayFraction?`, `robFill?` (0.7), `arrivalFill?` | ROB bays and arrival stow (`scenario/robBays.ts`; see [subsystems/quay.md](subsystems/quay.md)) |
-| `workPackages?`, `vesselPlanning?` | `releaseAhead`; `ordering` (`pod-weight` default, or `as-today`), `stowSequence` (`tier`), `loadStowage` (`grouped` default, or `round-robin`; #430, [subsystems/quay.md](subsystems/quay.md)) |
+| `workPackages?`, `vesselPlanning?` | `releaseAhead`; `ordering` (`pod-weight` default, or `as-today`), `stowSequence` (`tier`), `loadStowage` (`tier-first` default since #448, or `grouped`, or `round-robin`; #430, [subsystems/quay.md](subsystems/quay.md)) |
 | `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch` |
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, teardropLoop ([subsystems/landside.md](subsystems/landside.md)) |
@@ -87,7 +87,7 @@ block X from `deriveBlockXs`.
 |---|---|
 | `TTI Algeciras baseline` (`TTI_PRESET_NAME`), seed 2026 | 850 m, STS101 to STS108, 16 blocks (`TTI_BLOCKS`) x 2 ASC x 8 rows x 45 bays (`TTI_BAYS`) x 5 tiers, 23 SHC, gate 3 in / 3 out + OOG; 4 vessels every 3 h +/- 900 s (size mix ulcv 2, neo-panamax 3, panamax 3, feedermax 2; `TTI_FLOW_MIX` 8/7/85); yard prefilled 60 % with mix import 25 / export 10 / transshipment 65; empty pool 1,200 (max age 7 days); truck scale 1; TTI access road; reefers `TTI_REEFERS` (8 %, rows 1 and 2 powered); load release-ahead 4; yard reserve 0.1 |
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
-| `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); `PEAK_DAY_ROB` 30 % of bays, 70 % full; empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
+| `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
 
 Preset constants (`scenario/presets.ts` and `terminals/tti-algeciras/constants.ts`, the latter re-exported from presets):
 

@@ -47,6 +47,8 @@ import { ASC_MIN_SEPARATION_M, blockSpecs, REEFER_MAX_TIERS, travelHoistM } from
 import type { ScenarioConfig } from '../scenario/types'
 import { hatchPanelId, hatchPanelOfRow, isCellUsable, isStackBase, vesselClass, vesselSlotId } from '../scenario/vesselClasses'
 import { hatchSettings } from './hatch'
+import type { RobBox } from '../scenario/robBays'
+import { robTopsOf, stackKey } from '../scenario/stackFloors'
 
 export interface InvariantViolation {
   invariant: string
@@ -64,6 +66,14 @@ export interface InvariantViolation {
  * events). `reservation` and `time` (positions at `state.now`, which move with the clock) are touched by every event.
  */
 export type InvariantKind = 'container' | 'yardSlot' | 'vessel' | 'equipment' | 'reservation' | 'time'
+
+const deckRobCache = new WeakMap<readonly RobBox[], RobBox[]>()
+function deckRobOf(rob: readonly RobBox[] | undefined): RobBox[] {
+  if (!rob || rob.length === 0) return []
+  let deck = deckRobCache.get(rob)
+  if (!deck) deckRobCache.set(rob, (deck = rob.filter((b) => b.deck)))
+  return deck
+}
 
 /** What the last event touched, for invariants that can check less than the whole state. */
 export interface InvariantScope {
@@ -211,7 +221,7 @@ const cellsFloatFree = (state: SimState, vesselId: string): boolean => {
   return true
 }
 
-/** #269: `stowage.order` holds for the vessel (the same three rules as its scan, over the slot occupants of each cell; ROB boxes do not count). */
+/** #269: `stowage.order` holds for the vessel (the same three rules as its scan, for the slot occupants of each cell; a ROB box below counts, #446). */
 const cellsInOrder = (state: SimState, vesselId: string): boolean => {
   const occ = vesselOccupancyOf(state, vesselId)
   const spec = vesselClass(state.vessels[vesselId].sizeClass)
@@ -225,7 +235,6 @@ const cellsInOrder = (state: SimState, vesselId: string): boolean => {
       let supported = false
       if (below)
         for (const b of below) {
-          if (!isSlotOccupant(b)) continue
           count++
           if (b.half === null) whole = true
           if (b.half === null || s.half === null || b.half === s.half) supported = true
@@ -934,7 +943,8 @@ export const INVARIANTS: Invariant[] = [
     description:
       'Stowage order: a box on board never lies above an empty cell. Every filled load slot above the bottom tier of its ' +
       'section (hold floor or hatch cover) has a box directly below it, so lower tiers are loaded before upper tiers. ' +
-      'A 20 ft box never sits on a 40 ft box, and a 40 ft box rests only on a 40 ft box or on two filled 20 ft halves.',
+      'A 20 ft box never sits on a 40 ft box, and a 40 ft box rests only on a 40 ft box or on two filled 20 ft halves. ' +
+      'A ROB box below counts as a box (#446).',
     scoped: true,
     check(state, _config, scope) {
       const messages: string[] = []
@@ -949,6 +959,14 @@ export const INVARIANTS: Invariant[] = [
         filled.set(key, [...(filled.get(key) ?? []), s.half])
         boxes.push(s)
         if (s.purpose === 'load' || s.purpose === 'transshipment') loads.push(s)
+      }
+      // #446: a box stowed over a layered ROB layer rests on it
+      for (const vessel of Object.values(state.vessels)) {
+        if (scope && !scope.vessels.has(vessel.id)) continue
+        for (const b of vessel.robBoxes ?? []) {
+          const key = `${vessel.id}:${b.bay}:${b.row}:${b.tier}`
+          filled.set(key, [...(filled.get(key) ?? []), b.half])
+        }
       }
       // TT-R07: no 20 ft box on a 40 ft box; a 40 ft box only on a 40 ft box or on two 20 ft halves (cell-level, per section)
       for (const s of boxes) {
@@ -1033,6 +1051,104 @@ export const INVARIANTS: Invariant[] = [
       for (const vessel of Object.values(state.vessels)) {
         if (scope && !scope.vessels.has(vessel.id)) continue
         for (const b of vessel.robBoxes ?? []) put(vessel.id, b.bay, b.row, b.tier, `ROB box in slot ${b.slotId}`, b.half)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rob.floor',
+    reads: ['vessel', 'container'],
+    description:
+      'ROB floor (#446): no slot is booked and no box stowed at or below a ROB box of its stack (bay, row, hold or deck): ' +
+      'discharge and load start above the layered ROB.',
+    scoped: true,
+    check(state, _config, scope) {
+      const messages: string[] = []
+      const slots: VesselSlotState[] = []
+      if (scope) {
+        for (const id of scope.containers) {
+          const box = state.containers[id]
+          if (box?.custody.kind !== 'vesselSlot') continue
+          const slot = state.vesselSlots[box.custody.id]
+          if (slot) slots.push(slot)
+        }
+      } else slots.push(...Object.values(state.vesselSlots))
+      for (const slot of slots) {
+        const top = robTopsOf(state.vessels[slot.vesselId]?.robBoxes).get(stackKey(slot.bay, slot.row, slot.deck))?.tier
+        if (top !== undefined && slot.tier <= top)
+          messages.push(`${slot.vesselId}: slot ${slot.id} (${slot.purpose}) lies at or below a ROB box of its stack (ROB top tier ${top})`)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rob.no-deck-over-opened-hatch',
+    reads: ['vessel'],
+    description:
+      'No deck ROB over an opened hatch (#446): no ROB box stands on a hatch panel the call removes (restows are out of scope).',
+    scoped: true,
+    check(state, _config, scope) {
+      const messages: string[] = []
+      const vessels = scope ? [...scope.vessels] : Object.keys(state.vessels)
+      for (const id of vessels) {
+        const vessel = state.vessels[id]
+        const deckRob = deckRobOf(vessel?.robBoxes)
+        if (!vessel || deckRob.length === 0) continue
+        for (const panelId of vessel.hatchPanelIds ?? []) {
+          const panel = state.hatchPanels[panelId]
+          if (!panel?.opens) continue
+          const on = deckRob.filter((b) => b.bay === panel.bay && b.row >= panel.rowFrom && b.row < panel.rowTo)
+          if (on.length > 0) messages.push(`${id}: hatch panel ${panel.id} opens this call under ${on.length} deck ROB box(es), e.g. ${on[0].slotId}`)
+        }
+      }
+      return messages
+    },
+  },
+  {
+    id: 'bay.discharged-before-load',
+    reads: ['vessel', 'container'],
+    description:
+      'Bay discharged before loaded (spec #443): no load or transshipment box lands in a bay (deck or hold) while that bay of ' +
+      'the vessel still has a discharge box aboard, whichever STS works it.',
+    scoped: true,
+    check(state, _config, scope) {
+      const messages: string[] = []
+      const loaded: VesselSlotState[] = []
+      if (scope) {
+        // only a box that just landed can break the rule: a bay's discharge only ever shrinks
+        for (const id of scope.containers) {
+          const box = state.containers[id]
+          if (box?.custody.kind !== 'vesselSlot') continue
+          const slot = state.vesselSlots[box.custody.id]
+          if (slot && slot.containerId === id && slot.purpose !== 'discharge') loaded.push(slot)
+        }
+      } else {
+        for (const s of Object.values(state.vesselSlots)) if (s.containerId && s.purpose !== 'discharge') loaded.push(s)
+      }
+      if (loaded.length === 0) return messages
+      const aboardByVessel = new Map<string, Map<number, string[]>>()
+      const dischargeAboard = (vesselId: string): Map<number, string[]> => {
+        let byBay = aboardByVessel.get(vesselId)
+        if (!byBay) {
+          byBay = new Map()
+          for (const s of vesselSlotsOf(state, vesselId)) {
+            if (s.purpose !== 'discharge' || !s.containerId) continue
+            const held = byBay.get(s.bay)
+            if (held) held.push(s.containerId)
+            else byBay.set(s.bay, [s.containerId])
+          }
+          aboardByVessel.set(vesselId, byBay)
+        }
+        return byBay
+      }
+      for (const slot of loaded) {
+        const held = dischargeAboard(slot.vesselId).get(slot.bay)
+        if (!held) continue
+        const named = held.slice(0, 3).join(', ') + (held.length > 3 ? ` and ${held.length - 3} more` : '')
+        messages.push(
+          `${slot.vesselId}: box ${slot.containerId} was loaded in ${slot.id} (bay ${slot.bay}, ${slot.deck ? 'deck' : 'hold'}) ` +
+          `while bay ${slot.bay} still has ${held.length} discharge box(es) aboard: ${named}`,
+        )
       }
       return messages
     },

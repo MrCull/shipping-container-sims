@@ -14,6 +14,12 @@ import type { LoadStowage, ScenarioConfig } from '../scenario/types'
 
 const PORTS = ['ESALG', 'NLRTM', 'DEHAM', 'GBFXT']
 
+/** The Small preset under `grouped` (the default was `grouped` until #448 made it `tier-first`). */
+function smallGrouped(): ScenarioConfig {
+  const c = presets[SMALL_PRESET_NAME]()
+  return { ...c, vesselPlanning: { ...c.vesselPlanning, loadStowage: 'grouped' } }
+}
+
 function call(loadStowage: LoadStowage): ScenarioConfig {
   const config = new ScenarioBuilder('package-split', 'load package split')
     .seed(5)
@@ -82,7 +88,7 @@ describe('load package split by profile', () => {
   })
 
   it('grouped: on the Small preset every band is exactly one load package', () => {
-    const sim = createSimulation(presets[SMALL_PRESET_NAME]())
+    const sim = createSimulation(smallGrouped())
     sim.runUntil()
     const pkgs = loadPackages(sim)
     expect(pkgs.length).toBeGreaterThan(0)
@@ -144,7 +150,7 @@ describe('load package split by profile', () => {
 describe('Small preset grouping guard', () => {
   let summary: RunSummary
   beforeAll(() => {
-    summary = run(presets[SMALL_PRESET_NAME]()).summary
+    summary = run(smallGrouped()).summary
   }, 60_000)
 
   it('mean distinct profiles per load package stays at or under the measured bound', () => {
