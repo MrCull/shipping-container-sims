@@ -383,6 +383,7 @@ POD and weight are soft preferences: nothing refuses or waits for them, broken p
 | `stowage.order` | A filled load slot above its section base has a box directly below; no 20 on a 40; a 40 rests on a 40 or two filled halves | vessel moves, scoped |
 | `stowage.no-floating` | Every box on board (discharge, load, transshipment, ROB) above its `isStackBase` has a box below (a half needs a half or a whole cell) | on arrival and every vessel move, `reads: vessel, container` |
 | `stowage.cell-free` | No cell (either half for a 40, same half for a 20) holds two boxes, ROB boxes included (#202) | state-only, vessel-scoped; no hash change |
+| `bay.discharged-before-load` | No load or transshipment box lands in a bay (deck or hold) while that bay still has a discharge box aboard, any STS (spec #443); held everywhere with hatches on and off, so no gate option | touched boxes in load slots; sweep checks every loaded box; no hash change |
 | `hull.profile` | No box outside its tier's rows | |
 
 Shared cells in the engine (#203): `isLoadSlot` is true for a slot with a `loadPurpose`; `StsPicked` flips such a slot
