@@ -106,6 +106,23 @@ describe('layered arrival stow in the bay view and the 3D hull (#447)', async ()
     expect(layered).toBeGreaterThan(0)
   })
 
+  it('a worked layered bay is not called a remain-on-board bay (no ROB-bay note or strip state)', () => {
+    let worked = 0
+    for (const id of ids) {
+      const d = data[id]
+      const workedBays = new Set(d.slots.map((s) => s.bay))
+      for (const bay of bayOrder(d.sizeClass)) {
+        const v = buildBayView(d, bay, { colourMode: 'status', robDisplay: 'grey' })
+        const hasWork = v.sections.some((sec) => sec.tiers.some((t) => t.positions.some((p) => p.cells.some((c) => workedBays.has(bay) && c.status !== 'rob' && c.status !== 'empty'))))
+        if (!hasWork) continue
+        worked++
+        expect(v.rob, `${id} bay ${bay}`).toBe(false)
+        expect(v.strip.find((e) => e.bay === bay)?.state, `${id} bay ${bay}`).not.toBe('rob')
+      }
+    }
+    expect(worked).toBeGreaterThan(0)
+  })
+
   it('ROB is drawn in its own token colour, apart from discharge and load, in both views', () => {
     const skin = readFileSync(resolve(__dirname, '../skin.css'), 'utf8')
     const token = (name: string) => new RegExp(`${name}:\\s*(#[0-9a-f]{6})`, 'i').exec(skin)?.[1]?.toLowerCase()

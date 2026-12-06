@@ -349,7 +349,9 @@ function slotBox(data: BayViewData, slot: VesselSlotState): BayBox | undefined {
 export function stripOf(raw: BayViewData, plan?: BayPlan): StripEntry[] {
   const data = dataForPlan(raw, plan)
   const spec = VESSEL_CLASSES[data.sizeClass]
-  const robBays = new Set(data.robBoxes.map((b) => b.bay))
+  // A ROB bay (rob-bays arrival stow) holds ROB and none of this call's slots; a layered bay (#447) holds ROB under its own work.
+  const workedBays = new Set(raw.slots.map((s) => s.bay))
+  const robBays = new Set(data.robBoxes.map((b) => b.bay).filter((b) => !workedBays.has(b)))
   const total = new Map<number, number>()
   const done = new Map<number, number>()
   for (const s of data.slots) {
