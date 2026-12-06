@@ -105,7 +105,7 @@ equals that slice of the uninterrupted run. Handlers are not in snapshots: pass 
 Guide, example files and how to read the report: [experiments.md](experiments.md). This section is the flag and field reference.
 
 ```
-pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--yes] [--dry-run]
+pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
 ```
 
 Runs every config of an experiment file on every seed, then compares each config with the baseline config seed by
@@ -117,6 +117,8 @@ seed. Flags (#317):
 - `--out DIR` (default `.tt-experiments/<timestamp>/`, gitignored, printed at the start): `report.json`, `report.md` and
   `replicates/<config>/<seed>.summary.json` (each replicate's `RunSummary`; a config name's characters outside
   `A-Za-z0-9._=,+-` become `_` in its folder name).
+- `--arrival-stow layered|rob-bays` (#443): the arrival stow of every config's base, as on `tt:run`; each replicate's
+  `tt:run` command carries it. A config can still set `patch.vesselPlanning.arrivalStow` (or a grid factor) for a matrix.
 - `--yes`: skip the cost question.
 - `--dry-run`: validate, print the expanded configs (baseline marked), the replicate count and the estimate, then exit 0
   without taking the lock or running anything.
