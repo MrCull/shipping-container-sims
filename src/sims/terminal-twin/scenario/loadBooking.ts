@@ -15,8 +15,9 @@
  * `grouped` (#430, the default since ENGINE_VERSION 0.65.0) plans a whole vessel at once ({@link bookLoadCells}): the
  * laden units (export and transshipment) are sorted 20s first, then 40s, each by POD (later ports first), twin pairs
  * before lone 20s of the same POD, and weight (heavy first), so each profile is one run of the list. The runs are laid
- * along the bay sections (bay order, hold before deck), each bay up to an even share of the laden boxes (moves, as the
- * crane plan counts them; a twin pair is two, #433), hold first. So a section holds one size except the one where the
+ * along the bay sections (bay order, hold before deck), each bay up to its share of the laden boxes (moves, as the
+ * crane plan counts them; a twin pair is two, #433), hold first. The shares level each bay's discharge plus load moves
+ * (#437, 0.70.0): a bay with more discharge gets fewer loads. So a section holds one size except the one where the
  * 20s end (its 20s below its 40s, TT-R07), and the later ports lie lower: a section takes a run of the sorted list,
  * filled tier by tier from the bottom, and a band too large for its section spills into the next. A lone 20 completes
  * a lone aft half of its own POD (and class); a lone aft half of another POD only as a last resort, when no stack takes
@@ -267,41 +268,56 @@ function bookInBand(free: LoadFreeCells, unit: LoadBookingUnit, profile: string)
  * Book every unit of a vessel at once: the cell of each unit (same order), null where no legal cell is left. Under
  * `round-robin` this is {@link bookLoadCell} unit by unit; under `grouped` the whole vessel is planned by profile (see
  * the file comment): the laden units first ({@link bookLaden}), then the empties ({@link bookEmpties}). `ports` is the
- * port rotation (POD rank: a later port is a higher index).
+ * port rotation (POD rank: a later port is a higher index); `discharge` the vessel's discharge moves per bay (by bay
+ * number; absent = none), which `grouped` sets each bay's laden share against (#437).
  */
-export function bookLoadCells(free: LoadFreeCells, units: readonly LoadBookingUnit[], ports: readonly string[]): (LoadBookedCell | null)[] {
+export function bookLoadCells(
+  free: LoadFreeCells,
+  units: readonly LoadBookingUnit[],
+  ports: readonly string[],
+  discharge: readonly number[] = [],
+): (LoadBookedCell | null)[] {
   if (free.rule === 'round-robin') return units.map((u) => bookLoadCell(free, u))
   const out: (LoadBookedCell | null)[] = units.map(() => null)
-  bookLaden(free, units, ports, out)
+  bookLaden(free, units, { ports, discharge }, out)
   bookEmpties(free, units, out)
   return out
 }
 
 /**
  * Each bay's share of `boxes` laden boxes (moves, as the crane plan counts them, #433: a share in units put the twin
- * pairs' extra boxes in the first bays), by bay number: an even split, capped by the bay's room (a cell takes up to two
- * boxes, a twin pair: a soft cap; the stacks themselves bound what a bay takes).
+ * pairs' extra boxes in the first bays), by bay number, set against the bay's discharge moves (#437): each box goes to
+ * the open bay with the fewest moves so far (discharge plus share; ties: bay order), so a bay with more discharge gets
+ * fewer loads and the bays' total moves come out as even as the cargo allows. With no discharge this is an even split,
+ * leftovers to the first bays. Capped by the bay's room (a cell takes up to two boxes, a twin pair: a soft cap; the
+ * stacks themselves bound what a bay takes).
  */
-function bayShares(free: LoadFreeCells, bays: readonly number[], boxes: number): number[] {
+/** A bay's moves: its discharge moves plus `load[bay]` load boxes (#437; a bay with no discharge entry has none). */
+const bayMoves = (discharge: readonly number[], load: readonly number[], bay: number): number => (discharge[bay] ?? 0) + load[bay]
+
+function bayShares(free: LoadFreeCells, bays: readonly number[], boxes: number, discharge: readonly number[]): number[] {
   const stacks = [...free.stacks.values()]
   const share = new Array<number>(free.spec.bays).fill(0)
   const room = new Array<number>(free.spec.bays).fill(0)
   for (const bay of bays) room[bay] = 2 * bayRoomOf(free.spec, stacks, bay)
-  let left = boxes
-  for (let open = bays.filter((b) => room[b] > 0); left > 0 && open.length > 0; ) {
-    const each = Math.max(1, Math.floor(left / open.length))
-    for (const b of open) {
-      const q = Math.min(each, room[b] - share[b], left)
-      share[b] += q
-      left -= q
-    }
-    open = open.filter((b) => share[b] < room[b])
+  const moves = (b: number) => bayMoves(discharge, share, b)
+  for (let left = boxes; left > 0; left--) {
+    let pick = -1
+    for (const b of bays) if (share[b] < room[b] && (pick < 0 || moves(b) < moves(pick))) pick = b
+    if (pick < 0) break
+    share[pick]++
   }
   return share
 }
 
+/** What `grouped` plans a vessel's laden load against: the port rotation (POD rank) and the discharge moves per bay. */
+interface VesselLoadContext {
+  ports: readonly string[]
+  discharge: readonly number[]
+}
+
 /** The `grouped` laden pass: sort the laden units by profile and lay them along the bay sections, each bay up to its share. */
-function bookLaden(free: LoadFreeCells, units: readonly LoadBookingUnit[], ports: readonly string[], out: (LoadBookedCell | null)[]): void {
+function bookLaden(free: LoadFreeCells, units: readonly LoadBookingUnit[], { ports, discharge }: VesselLoadContext, out: (LoadBookedCell | null)[]): void {
   const { spec } = free
   const rank = (u: LoadBookingUnit) => podRank(ports, u.boxes[0].props?.pod)
   const kg = (u: LoadBookingUnit) => u.boxes.reduce((n, b) => n + (b.props ? grossKgOf(b.props) : 0), 0)
@@ -321,7 +337,7 @@ function bookLaden(free: LoadFreeCells, units: readonly LoadBookingUnit[], ports
 
   const stacks = [...free.stacks.values()]
   const bays = [...new Set(stacks.map((s) => s.bay))].sort((a, b) => a - b)
-  const share = bayShares(free, bays, laden.reduce((n, i) => n + boxesOf(i), 0))
+  const share = bayShares(free, bays, laden.reduce((n, i) => n + boxesOf(i), 0), discharge)
   // sections in bay order, hold before deck
   const sections = bays.flatMap((bay) => [false, true].map((deck) => ({ bay, stacks: stacks.filter((s) => s.bay === bay && s.deck === deck).sort((a, b) => a.row - b.row) })))
   /** The lowest stack of a section that takes `kind` on top (ties: lowest row). */
@@ -355,22 +371,25 @@ function bookLaden(free: LoadFreeCells, units: readonly LoadBookingUnit[], ports
     }
     used[st.bay] += boxesOf(i)
     out[i] = stackOn(st, units[i], kind)
-    // a twin pair over the bay's share: the later bay with the largest share gives the box up, so the total holds
+    // a twin pair over the bay's share: the later bay with the most moves (discharge plus share, #437) gives the box
+    // up, so the total holds
     const over = used[st.bay] - share[st.bay]
     if (over > 0) {
       share[st.bay] = used[st.bay]
       const later = bays.filter((b) => b > st.bay && share[b] - used[b] >= over)
-      const from = later.reduce<number | null>((m, b) => (m === null || share[b] > share[m] ? b : m), null)
+      const from = later.reduce<number | null>((m, b) => (m === null || bayMoves(discharge, share, b) > bayMoves(discharge, share, m) ? b : m), null)
       if (from !== null) share[from] -= over
     }
   }
   // a unit no bay's share took (a 20 where only 40 stacks are left): the section with room in the bay with the fewest
-  // laden boxes so far (ties: bay order, hold first), then bottom-up (a lone 20 there completes another POD's half last)
+  // moves so far (discharge plus laden load; ties: bay order, hold first), then bottom-up (a lone 20 there completes
+  // another POD's half last)
+  const movesOf = (bay: number) => bayMoves(discharge, used, bay)
   for (const i of rest) {
     const kind = kindOf(i)
     let best: FreeStack | null = null
     for (const s of sections) {
-      if (best && used[s.bay] >= used[best.bay]) continue
+      if (best && movesOf(s.bay) >= movesOf(best.bay)) continue
       best = lowest(s.stacks, kind) ?? best
     }
     if (best) {

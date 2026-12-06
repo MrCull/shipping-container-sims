@@ -60,7 +60,12 @@ export interface KpiReport {
     }
   >
   /** Berth congestion: anchorage waits over vessels that have been allocated a berth. */
-  quay: { vesselsWaited: number; anchorageWaitS: { total: number; mean: number; max: number } }
+  quay: {
+    vesselsWaited: number
+    anchorageWaitS: { total: number; mean: number; max: number }
+    /** Berth occupancy: departed minus berthed, summed over the vessels that departed (`vessels` of them). */
+    berthTimeS: { total: number; vessels: number }
+  }
   /** TOS handler KPIs per decision point (decision points never called are omitted). */
   handlers: Record<string, HandlerKpiReport>
   /** Horizontal transport (only when SHCs are configured). */
@@ -374,6 +379,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
     }
   }
   const totalWait = waits.reduce((a, b) => a + b, 0)
+  const berthed = Object.values(state.vessels).filter((v) => v.berthedAt !== null && v.departedAt !== null)
   const quay: KpiReport['quay'] = {
     vesselsWaited: waits.filter((w) => w > 0).length,
     anchorageWaitS: {
@@ -381,6 +387,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
       mean: waits.length ? r3(totalWait / waits.length) : 0,
       max: waits.length ? r3(Math.max(...waits)) : 0,
     },
+    berthTimeS: { total: r3(berthed.reduce((a, v) => a + v.departedAt! - v.berthedAt!, 0)), vessels: berthed.length },
   }
   const handlers: KpiReport['handlers'] = {}
   const pending = Object.values(state.decisions.pending)

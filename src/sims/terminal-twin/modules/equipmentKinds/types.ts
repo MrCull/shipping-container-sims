@@ -41,6 +41,8 @@ export interface KindFrame {
   flashOn: boolean
   /** Colour by (#130): the mode, the ROB display (#168) and the scenario facts the legends need. */
   colour: { mode: ColourBy; robDisplay: RobDisplay; ctx: ColourContext }
+  /** The UI locale's number format (GLOSSARY "Display settings"), for numbers drawn in the scene. */
+  formatNumber: (n: number) => string
   /** Hero equipment (#273): a kind offers each rig that is at LOD0, after posing it; the nearest get the hero spreader. */
   offerHeroEquipment(offer: HeroEquipmentOffer): void
   /** Output: a kind that makes positional sound pushes its sources (position and motion state) here. */

@@ -26,20 +26,29 @@ export interface VesselStatusInput {
   /** The mooring time (s): berth allocation plus this is the estimated operations start. */
   mooringS: number
   /** Boxes to move for this vessel and how many are done. */
-  moves: { total: number; done: number }
-  perSts: { id: string; total: number; done: number }[]
+  moves: MovesCount
+  perSts: (MovesCount & { id: string })[]
 }
 
+/** Moves done of total: a vessel's or a crane's (the label, the worker's vessel entry, the Bay Viewer's overall bar). */
 export interface MovesCount {
   total: number
   done: number
+}
+
+/** Moves done of total and how many are left (the inspector). */
+export interface MovesLeft extends MovesCount {
   remaining: number
 }
 
-/** The label over a vessel that is not yet working: its phase and the countdown (null = no estimate). */
+/**
+ * The label over a vessel: its phase and the countdown (null = no estimate) before work starts; from the first move
+ * until it departs (#427), its moves done of total instead (`moves`, absent before work).
+ */
 export interface VesselLabel {
   phase: VesselPhase
   countdownS: number | null
+  moves?: MovesCount
 }
 
 export interface VesselStatusView {
@@ -52,9 +61,9 @@ export interface VesselStatusView {
   opsStartEstimated: boolean
   /** Seconds to the estimated operations start (never below 0), null when unknown or already working. */
   countdownS: number | null
-  moves: MovesCount
-  perSts: (MovesCount & { id: string })[]
-  /** Null from the first move on (or once the vessel has worked): no label. A berthed vessel without a move yet keeps one. */
+  moves: MovesLeft
+  perSts: (MovesLeft & { id: string })[]
+  /** Before work: phase and countdown. Working and unmooring: phase and moves (#427). Departed: null (no label). */
   label: VesselLabel | null
 }
 
@@ -67,7 +76,7 @@ const PHASE: Record<VesselStatus, VesselPhase> = {
   departed: 'departed',
 }
 
-const counts = (c: { total: number; done: number }): MovesCount => {
+const counts = (c: MovesCount): MovesLeft => {
   const done = Math.max(0, Math.min(c.done, c.total))
   return { total: c.total, done, remaining: c.total - done }
 }
@@ -87,6 +96,10 @@ export function buildVesselStatus(input: VesselStatusInput, now: number): Vessel
   }
   const countdownS = beforeWork && phase !== 'berthed' && opsStartS !== null ? Math.max(0, opsStartS - now) : null
   const etaCountdownS = phase === 'approaching' && input.etaS !== null ? Math.max(0, input.etaS - now) : null
+  const moves = counts(input.moves)
+  let label: VesselLabel | null = null
+  if (beforeWork) label = { phase, countdownS: phase === 'approaching' ? etaCountdownS : countdownS }
+  else if (phase !== 'departed') label = { phase, countdownS: null, moves: { done: moves.done, total: moves.total } }
   return {
     phase,
     etaS: input.etaS,
@@ -94,11 +107,19 @@ export function buildVesselStatus(input: VesselStatusInput, now: number): Vessel
     opsStartS,
     opsStartEstimated,
     countdownS,
-    moves: counts(input.moves),
+    moves,
     perSts: input.perSts.map((s) => ({ id: s.id, ...counts(s) })),
-    label: beforeWork ? { phase, countdownS: phase === 'approaching' ? etaCountdownS : countdownS } : null,
+    label,
   }
 }
+
+/** Boxes a vessel's call plans to move (discharge, load and transshipment), 0 for an unknown vessel. */
+export function vesselCallSize(cfg: Pick<ScenarioConfig['vessels'][number], 'discharge' | 'load' | 'transshipment'> | undefined): number {
+  return cfg ? cfg.discharge + cfg.load + cfg.transshipment : 0
+}
+
+/** A vessel's moves before the crane split, when it has no work packages yet: the call's planned size, none done. */
+export const plannedMoves = (cfg: Parameters<typeof vesselCallSize>[0]): MovesCount => ({ total: vesselCallSize(cfg), done: 0 })
 
 /** The engine's view of one vessel: its times, and the boxes of its work packages (done = complete packages + progress of the one being worked). */
 export function collectVesselStatusInput(
@@ -108,7 +129,7 @@ export function collectVesselStatusInput(
 ): VesselStatusInput {
   const v = q.vessel(vesselId)
   const cfg = config.vessels.find((c) => c.id === vesselId)
-  const perSts = new Map<string, { total: number; done: number }>()
+  const perSts = new Map<string, MovesCount>()
   for (const p of q.workPackages()) {
     if (p.vesselId !== vesselId || p.kind === 'hatch-remove' || p.kind === 'hatch-replace') continue
     const total = p.containerIds.length || p.emptyReq?.count || 0
@@ -125,9 +146,7 @@ export function collectVesselStatusInput(
   }
   const list = [...perSts].map(([id, c]) => ({ id, ...c })).sort((a, b) => a.id.localeCompare(b.id))
   // before the crane split there are no packages yet: the plan's size from the scenario, nothing done
-  const planned = cfg ? cfg.discharge + cfg.load + cfg.transshipment : 0
-  const total = list.length > 0 ? list.reduce((n, s) => n + s.total, 0) : planned
-  const done = list.reduce((n, s) => n + s.done, 0)
+  const moves = list.length > 0 ? { total: list.reduce((n, s) => n + s.total, 0), done: list.reduce((n, s) => n + s.done, 0) } : plannedMoves(cfg)
   return {
     status: v.status,
     etaS: cfg?.arrivalS ?? null,
@@ -136,7 +155,7 @@ export function collectVesselStatusInput(
     departedS: v.departedAt,
     firstMoveS: q.vesselFirstMoveS(vesselId),
     mooringS: config.quay.mooringS,
-    moves: { total, done },
+    moves,
     perSts: list,
   }
 }
@@ -150,7 +169,15 @@ export function formatCountdown(seconds: number): string {
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`
 }
 
-/** The same times from the scene model's status timeline at `t` (labels only need the status and times, not the moves). */
+/** The engine's counts as last reported by `t` (planned before the crane split, `collectVesselStatusInput`); the same planned size before any report. */
+function movesFromModel(model: SceneModel, id: string, t: number): MovesCount {
+  return model.vesselMoves(id, t) ?? plannedMoves(model.vesselConfig(id))
+}
+
+/**
+ * The same from the scene model at `t`, for the labels: the status timeline's times and the moves the worker reported
+ * with them (#427; no per-STS split).
+ */
 export function vesselStatusInputFromModel(model: SceneModel, id: string, t: number): VesselStatusInput {
   const times = model.vesselStatusTimes(id, t)
   return {
@@ -161,7 +188,7 @@ export function vesselStatusInputFromModel(model: SceneModel, id: string, t: num
     departedS: times.departedS,
     firstMoveS: times.firstMoveS,
     mooringS: model.config.quay.mooringS,
-    moves: { total: 0, done: 0 },
+    moves: movesFromModel(model, id, t),
     perSts: [],
   }
 }

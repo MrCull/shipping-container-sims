@@ -29,6 +29,22 @@ describe('CLI runner', () => {
     expect(text).toMatch(/First error:\s+none/)
   })
 
+  it('prints the summed berth time (departed minus berthed over departed vessels) from the KPIs', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tt-cli-'))
+    const out = join(dir, 'summary.json')
+    const { exitCode, text } = cli('--fixture', 'berth-overtaking', '--out', out)
+    expect(exitCode).toBe(0)
+    const kpis = JSON.parse(readFileSync(out, 'utf8')).kpis
+    const departed = Object.values(kpis.vessels as Record<string, { berthedAtS: number | null; departedAtS: number | null }>).filter(
+      (v) => v.berthedAtS !== null && v.departedAtS !== null,
+    )
+    const total = departed.reduce((a, v) => a + v.departedAtS! - v.berthedAtS!, 0)
+    expect(departed.length).toBe(3)
+    expect(kpis.quay.berthTimeS.vessels).toBe(3)
+    expect(kpis.quay.berthTimeS.total).toBeCloseTo(total, 2)
+    expect(text).toContain(`Berth time:       ${kpis.quay.berthTimeS.total} s over 3 vessel(s)`)
+  })
+
   it('writes the summary JSON and the event log (JSON lines) to the output paths', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tt-cli-'))
     const out = join(dir, 'summary.json')

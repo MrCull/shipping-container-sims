@@ -38,6 +38,10 @@
         "total": 0,
         "mean": 0,
         "max": 0
+      },
+      "berthTimeS": {
+        "total": 1837.228,
+        "vessels": 1
       }
     },
     "handlers": {
