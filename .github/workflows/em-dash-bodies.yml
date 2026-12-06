@@ -1,0 +1,39 @@
+name: Em dash in issue and PR text
+
+# AGENTS.md bans the em dash (U+2014) in issues and PR bodies; scripts/check-no-em-dash.mjs only scans repo files.
+# On open and edit, scripts/em-dash-bodies.mjs checks the title and body: it adds the `style:em-dash` label (created
+# if missing) and one comment naming the lines (updated in place, found by its hidden marker), and removes the label
+# once the text is clean. It never blocks a merge: no branch protection names this job.
+on:
+  issues:
+    types: [opened, edited]
+  # pull_request_target runs the base branch's workflow and scripts with a write token, so fork PRs get labelled too.
+  # It never checks out or runs the PR head: the script reads only the event payload.
+  pull_request_target:
+    types: [opened, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: em-dash-bodies-${{ github.event.issue.number || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    name: Em dash in title and body
+    timeout-minutes: 5
+    steps:
+      # The base branch (pull_request_target) or default branch (issues), never the PR head.
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+
+      - name: Label and comment on an em dash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/em-dash-bodies.mjs --event-file "$GITHUB_EVENT_PATH" --repo "$GITHUB_REPOSITORY"
