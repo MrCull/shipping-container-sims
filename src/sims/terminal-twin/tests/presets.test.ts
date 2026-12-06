@@ -47,7 +47,7 @@ describe('presets', () => {
     expect(Math.max(...stress.landside!.hourlyProfile)).toBeGreaterThan(2 * Math.max(...tti.landside!.hourlyProfile))
   })
 
-  it('peak day has a realistic port rotation, a transshipment-heavy mix and ROB bays (spec #106); the other presets keep none', () => {
+  it('peak day has a realistic port rotation and a transshipment-heavy mix (spec #106); no preset sets ROB bays (spec #443)', () => {
     const peak = presets['TTI Algeciras, peak day']()
     expect(peak.containerProps?.portRotation?.terminal).toBe('ESALG')
     expect(peak.containerProps?.portRotation?.ports).toContain('ESALG')
@@ -55,10 +55,9 @@ describe('presets', () => {
     const moves = peak.vessels.reduce((n, v) => n + v.discharge + v.load + v.transshipment, 0)
     const ts = peak.vessels.reduce((n, v) => n + (v.dischargeTransshipment ?? 0) + v.transshipment, 0)
     expect(ts / moves).toBeGreaterThan(0.85)
-    expect(peak.robBayFraction).toBeGreaterThan(0)
     expect(peak.description).toMatch(/unverified/)
+    for (const name of Object.keys(presets)) expect(presets[name]().robBayFraction, name).toBeUndefined()
     for (const name of ['TTI Algeciras baseline', 'Small automated']) {
-      expect(presets[name]().robBayFraction).toBeUndefined()
       expect(presets[name]().containerProps).toBeUndefined()
     }
   })

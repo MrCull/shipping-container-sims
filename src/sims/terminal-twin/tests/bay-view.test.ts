@@ -176,7 +176,9 @@ describe('colour modes', () => {
   })
 
   it('the time-based modes read the data time: the same box is in another dwell class a day later', () => {
-    const dwellKeys = (now: number): Set<string | null> => new Set(allCells(view({ ...data, now }, bay, 'dwell')).filter((c) => c.status !== 'rob').map((c) => c.colourKey))
+    // read over every bay: which bay holds a box whose class moves depends on the load stowage (#448)
+    const dwellKeys = (now: number): string[] =>
+      bayOrder(data.sizeClass).flatMap((b) => allCells(view({ ...data, now }, b, 'dwell')).filter((c) => c.status !== 'rob').map((c) => `${b}:${c.colourKey}`))
     expect(dwellKeys(0)).not.toEqual(dwellKeys(5 * 86400))
   })
 

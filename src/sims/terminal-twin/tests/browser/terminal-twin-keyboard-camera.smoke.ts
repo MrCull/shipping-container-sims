@@ -72,17 +72,21 @@ test('held keys pan, orbit and zoom; release stops; typing is ignored; follow is
   for (const k of ['x', 'y', 'z'] as const) expect(p4.target[k], `target ${k}`).toBeCloseTo(p3.target[k], 6)
   await page.keyboard.press('Escape')
 
-  // A camera key releases follow mode.
-  const truck = await page.evaluate(async () => {
-    await window.__tt!.runUntil({ eventType: 'TruckArrived' })
-    return Object.keys(window.__tt!.sceneState()!.trucks)[0]
-  })
+  // A camera key releases follow mode. Pick a truck in the terminal (visible): one that left before the display time stays
+  // in sceneState() until the next frame prunes it, and the inspector shows nothing (no Follow button) for a gone truck.
+  // sceneState() is written by the render loop, so the visible flag is polled, not read once.
+  await page.evaluate(() => window.__tt!.runUntil({ eventType: 'TruckArrived' }))
+  const visibleTruck = () =>
+    page.evaluate(() => Object.entries(window.__tt!.sceneState()?.trucks ?? {}).find(([, s]) => s.visible)?.[0] ?? null)
+  let truck: string | null = null
+  await expect.poll(async () => (truck = await visibleTruck()), { message: 'a truck visible in the terminal after TruckArrived' }).not.toBeNull()
   await page.evaluate((id) => window.__tt!.select(id), truck)
   await page.getByTestId('tt-follow').click()
-  expect((await page.evaluate(() => window.__tt!.ui())).following).toBe(true)
+  const following = () => page.evaluate(() => window.__tt!.ui().following)
+  await expect.poll(following, { message: 'Follow turns follow mode on' }).toBe(true)
   await page.mouse.move(10, 10)
   await page.keyboard.press('a')
-  expect((await page.evaluate(() => window.__tt!.ui())).following).toBe(false)
+  await expect.poll(following, { message: 'a camera key releases follow mode' }).toBe(false)
 
   // The dashboard is on B, not D.
   await page.keyboard.press('d')

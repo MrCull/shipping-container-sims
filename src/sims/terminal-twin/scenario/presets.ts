@@ -11,7 +11,6 @@ import type { AccessRoadConfig, AppointmentConfig, EmptyPoolConfig, FlowMix, Hol
 import {
   PEAK_DAY_FLOW_MIX,
   PEAK_DAY_PRESET_NAME,
-  PEAK_DAY_ROB,
   PEAK_DAY_ROTATION,
   TTI_ACCESS_ROAD_RUNUP_M,
   TTI_ACCESS_ROAD_Z,
@@ -24,7 +23,7 @@ import {
 } from '../terminals/tti-algeciras/constants'
 
 // The TTI Algeciras constants live in the terminal folder; re-exported for the code that already imports them from here.
-export { PEAK_DAY_FLOW_MIX, PEAK_DAY_ROB, PEAK_DAY_ROTATION, TTI_BAYS, TTI_BLOCKS, TTI_ROWS, TTI_TIERS, TTI_YARD_TEU } from '../terminals/tti-algeciras/constants'
+export { PEAK_DAY_FLOW_MIX, PEAK_DAY_ROTATION, TTI_BAYS, TTI_BLOCKS, TTI_ROWS, TTI_TIERS, TTI_YARD_TEU } from '../terminals/tti-algeciras/constants'
 
 interface TerminalSpec {
   name: string
@@ -52,8 +51,6 @@ interface TerminalSpec {
   reefers?: { share: number; poweredRows: number[] }
   /** Port rotation of the service (spec #106): sets POL and POD; absent = the generic default rotation. */
   portRotation?: PortRotation
-  /** ROB bays (spec #106): share of each vessel's bays held back as remain-on-board and their fill level; absent = none. */
-  rob?: { bayFraction: number; fill: number }
   /** Empty pool (#149): the starting stock of empties. */
   emptyPool?: EmptyPoolConfig
   /** Load release-ahead (#186): see `YardConfig.loadReleaseAhead`; absent = off. */
@@ -95,7 +92,6 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     .endWhen({ vesselsCompleted: spec.vessels.length })
   if (spec.portRotation) b.containerProps({ portRotation: spec.portRotation })
   b.arrivalFill(NORMAL_ARRIVAL_FILL)
-  if (spec.rob) b.robBays(spec.rob.bayFraction, spec.rob.fill)
   if (spec.emptyPool) b.emptyPool(spec.emptyPool)
   if (spec.loadReleaseAhead) b.loadReleaseAhead(spec.loadReleaseAhead)
   if (spec.yardReserve) b.yardReserve(spec.yardReserve)
@@ -202,7 +198,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
     terminal({
       name: 'TTI Algeciras, peak day',
       description:
-        'TTI layout; 5 vessels arrive within 40 minutes; heavy truck peak (about 3x the default profile); Asia-Mediterranean port rotation, ~89% transshipment and 30% of each vessel kept as remain-on-board bays (all unverified assumptions)',
+        'TTI layout; 5 vessels arrive within 40 minutes; heavy truck peak (about 3x the default profile); Asia-Mediterranean port rotation and ~89% transshipment (all unverified assumptions)',
       seed: 99,
       quayM: 850,
       stsFirst: 101,
@@ -223,7 +219,6 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       accessRoad: ttiAccessRoad(850),
       reefers: TTI_REEFERS,
       portRotation: PEAK_DAY_ROTATION,
-      rob: PEAK_DAY_ROB,
       emptyPool: { count: 1500, maxAgeS: 7 * 86400 },
       loadReleaseAhead: TTI_LOAD_RELEASE_AHEAD,
       yardReserve: TTI_YARD_RESERVE,

@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.71.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -67,7 +67,7 @@ Scenario source (exactly one):
 | `--match-line` | flag | `emptyAllocation.matchLine = true` |
 | `--subsystem <name>=<mode>` | repeatable; quay, berth, yard, shc, asc, landside = real, instant, off | merged over `config.subsystems`; impossible combinations exit 2 |
 | `--ordering <name>` | `pod-weight` (engine default), `as-today` | `vesselPlanning.ordering` |
-| `--load-stowage <name>` | `grouped` (engine default), `round-robin` | `vesselPlanning.loadStowage` (#430) |
+| `--load-stowage <name>` | `tier-first` (engine default, #448), `grouped`, `round-robin` | `vesselPlanning.loadStowage` (#430) |
 | `--no-fail-fast` | flag | keep running after an invariant violation |
 | `--out <file>` | path | `RunSummary` JSON (the golden format) |
 | `--events <file>` | path | event log as JSON lines (only events of this run when resuming) |
@@ -105,7 +105,7 @@ equals that slice of the uninterrupted run. Handlers are not in snapshots: pass 
 Guide, example files and how to read the report: [experiments.md](experiments.md). This section is the flag and field reference.
 
 ```
-pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--yes] [--dry-run]
+pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
 ```
 
 Runs every config of an experiment file on every seed, then compares each config with the baseline config seed by
@@ -117,6 +117,8 @@ seed. Flags (#317):
 - `--out DIR` (default `.tt-experiments/<timestamp>/`, gitignored, printed at the start): `report.json`, `report.md` and
   `replicates/<config>/<seed>.summary.json` (each replicate's `RunSummary`; a config name's characters outside
   `A-Za-z0-9._=,+-` become `_` in its folder name).
+- `--arrival-stow layered|rob-bays` (#443): the arrival stow of every config's base, as on `tt:run`; each replicate's
+  `tt:run` command carries it. A config can still set `patch.vesselPlanning.arrivalStow` (or a grid factor) for a matrix.
 - `--yes`: skip the cost question.
 - `--dry-run`: validate, print the expanded configs (baseline marked), the replicate count and the estimate, then exit 0
   without taking the lock or running anything.

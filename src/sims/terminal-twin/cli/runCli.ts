@@ -43,6 +43,7 @@ import { formatPlanAccuracy } from './planFormat'
 import type { EndConditions, ScenarioConfig, SubsystemMode, SubsystemModes } from '../scenario/types'
 import { validateSubsystemModes } from '../scenario/validate'
 import { isLoadStowage, LOAD_STOWAGES } from '../scenario/loadBooking'
+import { ARRIVAL_STOWS, isArrivalStow } from '../scenario/robBays'
 import { t } from '../i18n/messages'
 import { handlerSets } from './handlerSets'
 
@@ -71,7 +72,8 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
                          instant keeps the events with zero durations; off removes the subsystem. Impossible
                          combinations (e.g. yard=off with asc=real) exit with code 2
   --ordering <name>      Vessel Planning work order inside a package: pod-weight (default) | as-today
-  --load-stowage <name>  Load booking: grouped (default; by profile) | round-robin (the 0.64.0 bookings)
+  --load-stowage <name>  Load booking: tier-first (default; lowest tier first) | grouped (by profile) | round-robin (the 0.64.0 bookings)
+  --arrival-stow <name>  Arrival ROB: layered (ROB in every hold, below the discharge) | rob-bays (whole ROB bays, 0.71.0)
   --no-fail-fast         Keep running after an invariant violation
   --end <cond>           End condition (repeatable; the first one met ends the run): moves:<n> | vessels:<n> | time:<s>
   --warm-up <s>          Measurement warm-up: KPIs and end conditions count only after it (any yard start;
@@ -346,6 +348,7 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         subsystem: { type: 'string', multiple: true, default: [] },
         ordering: { type: 'string' },
         'load-stowage': { type: 'string' },
+        'arrival-stow': { type: 'string' },
         out: { type: 'string' },
         events: { type: 'string' },
         'async-mode': { type: 'string' },
@@ -421,6 +424,12 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
       if (start) throw new UsageError('--from-snapshot takes the load stowage from the snapshot: drop --load-stowage')
       if (!isLoadStowage(loadStowage)) throw new UsageError(`Bad --load-stowage "${loadStowage}" (${LOAD_STOWAGES.join(' | ')})`)
       config = { ...config, vesselPlanning: { ...config.vesselPlanning, loadStowage } }
+    }
+    const arrivalStow = values['arrival-stow']
+    if (arrivalStow !== undefined) {
+      if (start) throw new UsageError('--from-snapshot takes the arrival stow from the snapshot: drop --arrival-stow')
+      if (!isArrivalStow(arrivalStow)) throw new UsageError(`Bad --arrival-stow "${arrivalStow}" (${ARRIVAL_STOWS.join(' | ')})`)
+      config = { ...config, vesselPlanning: { ...config.vesselPlanning, arrivalStow } }
     }
     const seed = values.seed === undefined ? undefined : Number(values.seed)
     if (seed !== undefined && !Number.isInteger(seed)) throw new UsageError(`Bad --seed "${values.seed}"`)

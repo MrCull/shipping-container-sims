@@ -42,8 +42,6 @@ export const TTI_REEFERS = { share: 0.08, poweredRows: [1, 2] }
 export const PEAK_DAY_ROTATION: PortRotation = { terminal: 'ESALG', ports: ['CNSHA', 'SGSIN', 'ESALG', 'MAPTM', 'ESVLC', 'FRFOS', 'ITGOA'] }
 /** [A] unverified: a peak day at a hub is even more transshipment-heavy than the baseline (89% of moves). */
 export const PEAK_DAY_FLOW_MIX: FlowMix = { import: 6, export: 5, transshipment: 89 }
-/** [A] unverified: 30% of every vessel's bays carries boxes for later ports, 70% full. */
-export const PEAK_DAY_ROB = { bayFraction: 0.3, fill: 0.7 }
 
 /** Length of TTI's North Quay (m): [V] from the reference pack; shown idle. */
 export const NORTH_QUAY_LENGTH_M = 550

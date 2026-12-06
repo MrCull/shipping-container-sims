@@ -137,7 +137,8 @@ describe('vessel-ordering-pod-weight fixture', () => {
     expect(shape(sim).length).toBeGreaterThan(0)
     expect(shape(sim)).toEqual(shape(asToday))
     expect(loadSections(sim)).toEqual(loadSections(asToday))
-    for (const s of [sim, asToday]) expect(bands(s).packages).toBe(bands(s).bands)
+    // tier-first (the default since #448) cuts by bay section only: at most one package per band
+    for (const s of [sim, asToday]) expect(bands(s).packages).toBeLessThanOrEqual(bands(s).bands)
     // one discharge package per bay section
     const sections = sim.query.workPackages().filter((p) => p.kind === 'discharge').map((p) => `${p.bay}:${p.section}`)
     expect(new Set(sections).size).toBe(sections.length)

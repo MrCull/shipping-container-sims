@@ -31,7 +31,13 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // Re-measured 5 Dec 2026 for #430 (grouped load stowage, engine 0.65.0): no renderer change, but the new bookings
   // and draws put other boxes and equipment in view at the fixed run point. Start 727 to 805 calls and 1,153,545
   // triangles, yard close-up 436 to 483 calls and 761,423 triangles; overview stays within its budget.
-  start: { calls: 805, triangles: 1_153_545 },
-  overview: { calls: 324, triangles: 394_343 },
-  'yard-closeup': { calls: 483, triangles: 761_423 },
+  // Re-measured 6 Dec 2026 for #446 (layered arrival stow is the default, engine 0.72.0): every vessel now carries ROB
+  // boxes under its discharge, so more box sides face the overview camera. Overview 324 to 332 calls and 394,343 to
+  // 400,279 triangles. Worth it: the ROB layer is the point of spec #443. Start (730) and the close-up (476) stay within.
+  // Re-measured 6 Dec 2026 for #448 (tier-first load stowage is the default, engine 0.73.0): no renderer change, but the
+  // new bookings put other boxes and equipment in view at the fixed run point. Start 805 to 820 calls and 1,177,681
+  // triangles, yard close-up 483 to 498 calls and 780,413 triangles; overview came down to 326 calls and 399,487.
+  start: { calls: 820, triangles: 1_177_681 },
+  overview: { calls: 326, triangles: 399_487 },
+  'yard-closeup': { calls: 498, triangles: 780_413 },
 }

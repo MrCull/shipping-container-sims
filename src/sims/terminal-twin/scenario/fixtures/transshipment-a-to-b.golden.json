@@ -3,10 +3,10 @@
   "seed": 5,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "0edd761724f702",
+  "eventLogHash": "131ca79659e9a8",
   "kpis": {
-    "simTimeS": 3068.361,
-    "eventsProcessed": 629,
+    "simTimeS": 3084.316,
+    "eventsProcessed": 624,
     "movesCompleted": 16,
     "vesselsCompleted": 2,
     "sts": {
@@ -14,7 +14,7 @@
         "moves": 16,
         "cycles": 16,
         "twinLifts": 0,
-        "grossMovesPerHour": 19.668,
+        "grossMovesPerHour": 19.562,
         "railWaitS": 0
       }
     },
@@ -37,8 +37,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 1560,
-        "departedAtS": 3068.361,
-        "turnaroundS": 1508.361,
+        "departedAtS": 3084.316,
+        "turnaroundS": 1524.316,
         "sts": [
           "STS01"
         ]
@@ -52,7 +52,7 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 2820.207,
+        "total": 2836.162,
         "vessels": 2
       }
     },
@@ -185,9 +185,9 @@
       },
       "workPackageRelease": {
         "handler": "strategy:keep-k-ahead",
-        "calls": 18,
-        "resolved": 18,
-        "ok": 18,
+        "calls": 17,
+        "resolved": 17,
+        "ok": 17,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -210,17 +210,17 @@
       "shcs": {
         "SHC01": {
           "jobs": 15,
-          "emptyDistanceM": 4020.5,
-          "loadedDistanceM": 1859.5,
+          "emptyDistanceM": 3993,
+          "loadedDistanceM": 1852,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 1563.863,
-            "moving-to-collect": 396.143,
+            "parked": 1581.969,
+            "moving-to-collect": 393.687,
             "queuing-to-collect": 0,
-            "collecting": 435.308,
+            "collecting": 435.974,
             "moving-to-deliver": 52.5,
             "queuing-to-deliver": 0,
-            "delivering": 620.547
+            "delivering": 620.186
           },
           "handovers": 30,
           "parkingReturns": 15,
@@ -228,17 +228,17 @@
         },
         "SHC02": {
           "jobs": 1,
-          "emptyDistanceM": 234.5,
-          "loadedDistanceM": 76.5,
+          "emptyDistanceM": 262,
+          "loadedDistanceM": 84,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 2971.874,
-            "moving-to-collect": 26.389,
+            "parked": 2985.193,
+            "moving-to-collect": 28.827,
             "queuing-to-collect": 0,
-            "collecting": 25.926,
+            "collecting": 25.197,
             "moving-to-deliver": 3.5,
             "queuing-to-deliver": 0,
-            "delivering": 40.673
+            "delivering": 41.598
           },
           "handovers": 2,
           "parkingReturns": 1,
@@ -246,7 +246,7 @@
         }
       },
       "stsGroundPositionWaitS": {
-        "STS01": 118.432
+        "STS01": 113.529
       }
     },
     "yard": {
@@ -280,7 +280,7 @@
         "B01-ASC1": {
           "jobs": 16,
           "gantryM": 655.4,
-          "trolleyM": 124.6,
+          "trolleyM": 119.1,
           "hoistM": 223.744,
           "padWaitS": 0
         }
@@ -290,16 +290,16 @@
       "TRANSSHIPMENT": {
         "count": 8,
         "departed": 8,
-        "meanS": 1800.529,
-        "maxS": 2106.807
+        "meanS": 1810.448,
+        "maxS": 2252.146
       }
     },
     "workPackages": {
-      "released": 16,
-      "started": 16,
-      "completed": 16,
-      "leadTimeMeanS": 278.869,
-      "leadTimeMaxS": 517.16,
+      "released": 15,
+      "started": 15,
+      "completed": 15,
+      "leadTimeMeanS": 299.335,
+      "leadTimeMaxS": 684.616,
       "boxesLoaded": 8
     },
     "ordering": {
@@ -314,7 +314,7 @@
       }
     },
     "loadStowage": {
-      "loadPackages": 8,
+      "loadPackages": 7,
       "meanProfilesPerPackage": 1,
       "loadBoxes": 8,
       "freedCellBoxes": 0,
@@ -339,7 +339,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 558,
+    "checks": 554,
     "violations": 0,
     "first": null
   },
