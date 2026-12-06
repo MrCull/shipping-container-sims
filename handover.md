@@ -9,13 +9,13 @@ Integration branch: `claude/amazing-gates-4ngmww`.
 | #444 | `bay.discharged-before-load` invariant (`bayLoadGate` only if it fires) | none | merged in branch (dc972fe) | |
 | #445 | Prefactor: per-stack floor tier and starting stack state | none | merged in branch (f4a378f) | |
 | #446 | Layered arrival stow, `arrivalStow` option and CLI | #445 | merged in branch (d24e4ce) | |
-| #447 | Layered stow in the 3D hull, bay viewer and setup tab | #446 | open | |
+| #447 | Layered stow in the 3D hull, bay viewer and setup tab | #446 | merged in branch (5f1c01e) | |
 | #448 | `tier-first` load stowage as the default | #444, #446 | open | |
 | #449 | Browser smoke suite and regressions | #444 to #448 | open | |
 
 ## Next steps
 
-- #447 merging; #448 next.
+- #448 in progress, then #449 (smoke suite).
 
 ## Open points
 
@@ -23,3 +23,4 @@ Integration branch: `claude/amazing-gates-4ngmww`.
 - #446: the peak day preset keeps `robBayFraction` 0.3, so it runs `rob-bays` (the validator forbids it with `layered`). The owner may want the peak day on `layered`; #447's peak-day screenshot needs it.
 - #446: scale 1 berth-time figures not run yet (heavy lock busy); fold into #448's figure run.
 - `tt:experiment` has no `--arrival-stow` flag; experiments set it via `patch.vesselPlanning.arrivalStow`.
+- #447: peak-day screenshot not taken (peak day runs `rob-bays` because of `robBayFraction` 0.3); the committed one is TTI baseline layered V001 bay 02.
