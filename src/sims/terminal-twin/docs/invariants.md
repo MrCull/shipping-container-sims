@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.60.0.
+Checked against ENGINE_VERSION 0.71.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in
@@ -65,7 +65,7 @@ below).
 | `hatch.no-departure-open` | a vessel does not leave (work complete, unmooring, departed) with a panel off or unsecured | vessel | yes |
 | `berth.no-overlap` | vessels on the quay (mooring, berthed, unmooring) lie within the quay and keep `berthGapM` apart | vessel | no |
 
-34 invariants. The seven `hatch.*` ones are proven on tampered snapshots in `tests/hatch.test.ts`.
+36 invariants. The seven `hatch.*` ones are proven on tampered snapshots in `tests/hatch.test.ts`.
 
 ## When checks run
 
