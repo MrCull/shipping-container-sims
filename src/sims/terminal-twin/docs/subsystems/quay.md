@@ -168,7 +168,15 @@ regenerates the plan from config and seed, so it never crosses the worker protoc
 `loadFreeCellsOf(sizeClass, slots, robBays)` for a vessel that already has bookings), `unit` one 40, one 20 or a twin
 pair, each box with its purpose, empties requirement and stored properties (drawn before the booking since 0.64.0). It
 returns the cell and each box's half and records the booking. The rule is `free.rule`, set by
-`vesselPlanning.loadStowage` (`loadStowageOf`, `tt:run --load-stowage`):
+`vesselPlanning.loadStowage` (`loadStowageOf`, `tt:run --load-stowage`).
+**Stack floors (#445).** Where each stack (bay, row, hold or deck) starts comes from one place,
+`scenario/stackFloors.ts`: a `StackFloors` lookup `(bay, row, deck) => { tier, state }` gives its floor tier (the
+lowest tier a discharge or load box may use) and its starting TT-R07 state (`open`, `full`, `lone`). The arrival
+discharge fill (its section room and level fill) and every load booking (`planningFreeCells(spec, robBays, rule,
+floors)`, `loadFreeCellsOf(..., floors)`, `extraLoadCell(..., { floors })`) read it. The default `hullStackFloors` is
+the hull floor or hatch cover, open (the plan before #445); `planCargo(config, seed, { stackFloors })` takes another
+`StackFloorsFor` per vessel (a raised ROB floor, tested in `stack-floors.test.ts`). The discharge fill reads the floor
+tier only; its TT-R07 order inside a stack (`stowDischarge`) does not read the starting state yet.
 - `round-robin` (the rollback, the 0.64.0 bookings): bays in turn from a cursor, lowest legal cell, a lone 20
   completes a lone aft half of the same booking class, no non-empty box on an empties stack.
 - `grouped` (#430, default since 0.65.0): the planner books a whole vessel at once with `bookLoadCells(free, units,

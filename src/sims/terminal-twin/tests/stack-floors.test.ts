@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { extraLoadCell, planCargo } from '../scenario/bayPlan'
 import { ScenarioBuilder } from '../scenario/builder'
+import type { BookedSlotView } from '../scenario/loadBooking'
 import { hullStackFloors, type StackFloors, type StackFloorsFor } from '../scenario/stackFloors'
 import { stackBaseTier, vesselClass } from '../scenario/vesselClasses'
 import type { LoadStowage } from '../scenario/types'
@@ -59,7 +60,7 @@ describe('stack floors (#445)', () => {
 
   it('a late export reads the same floors', () => {
     const floors: StackFloors = raised({} as never, spec)
-    const slots: Parameters<typeof extraLoadCell>[1] = []
+    const slots: BookedSlotView[] = []
     for (let i = 0; i < 60; i++) {
       const cell = extraLoadCell('feeder', slots, '20', [], { floors })
       if (!cell) break
