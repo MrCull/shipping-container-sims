@@ -10,7 +10,8 @@
 # minor +1) and both sides' changelog comments (the ticket's renumbered); *.golden.json (the ticket's taken, then
 # UPDATE_GOLDEN=1 for that sim on the merged tree). When the merged ENGINE_VERSION differs from the ticket's, the
 # "Checked against ENGINE_VERSION" line of each Terminal Twin doc the ticket changed is raised to it.
-# A merge that changes tests/drawn-boxes.reference.json runs the render-budget smoke and fails when it is over (#364).
+# A merge that changes tests/drawn-boxes.reference.json or ENGINE_VERSION runs the render-budget smoke and fails when it
+# is over (#364; an engine change moves the boxes in view at the guard's run point, #446 and #448).
 # A merge that changes a .vue file and adds nothing under docs/prototypes/<N>/ warns.
 # Stops without committing on any other conflict (the index left as git's merge left it). A check that fails once the
 # merge commit exists (golden regeneration, verify, the render budget) stops with that commit on the integration branch
@@ -207,9 +208,12 @@ regenerate_goldens
 merged="$(git rev-parse --short HEAD)"
 scripts/check-engine-version.sh
 pnpm run verify "$before"
-# A new drawn-boxes reference changes the TTI baseline scene and so the render budget (#364): over budget fails here.
-if ! git diff --quiet "$before" HEAD -- src/sims/terminal-twin/tests/drawn-boxes.reference.json; then
-  echo "drawn-boxes.reference.json changed: running the render-budget smoke."
+# A new drawn-boxes reference or engine version changes the TTI baseline scene and so the render budget (#364): over
+# budget fails here. RENDER_BUDGET_UPDATE=1 on that smoke writes the measured counts for the ticket to commit.
+engine_line() { git show "$1:src/sims/terminal-twin/engine/simulation.ts" 2>/dev/null | grep -m1 '^export const ENGINE_VERSION'; }
+if ! git diff --quiet "$before" HEAD -- src/sims/terminal-twin/tests/drawn-boxes.reference.json ||
+  [ "$(engine_line "$before")" != "$(engine_line HEAD)" ]; then
+  echo "drawn-boxes.reference.json or ENGINE_VERSION changed: running the render-budget smoke."
   pnpm run test:smoke --project dev --grep "rendering budget"
 fi
 if [ "$smoke" = "all" ]; then

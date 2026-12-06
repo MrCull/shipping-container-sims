@@ -226,7 +226,8 @@ on_side "$repo" integ "integ: golden" "$gf=integ" "base.txt=integ-side"
 run_merge "$repo"; code=$?
 check "a golden conflict next to another conflict stops the merge" "$([ "$code" -ne 0 ] && [ -f "$repo/.git/MERGE_HEAD" ]; echo $?)"
 
-# Case 13: a merge that changes drawn-boxes.reference.json runs the render-budget smoke; over budget fails the merge.
+# Case 13: a merge that changes drawn-boxes.reference.json or ENGINE_VERSION runs the render-budget smoke; over budget
+# fails the merge.
 db=src/sims/terminal-twin/tests/drawn-boxes.reference.json
 check "case 1 ran no render-budget smoke" "$(! grep -q 'rendering budget' "$scratch/green/.merge-ticket.log"; echo $?)"
 repo="$(make_repo budget)"
@@ -237,6 +238,10 @@ repo="$(make_repo budget2)"
 on_side "$repo" "$ticket" "ticket: scene" "$db={}"
 FAKE_PNPM_FAIL=test:smoke run_merge "$repo"; code=$?
 check "render budget over fails the merge" "$([ "$code" -ne 0 ]; echo $?)"
+repo="$(make_repo budget3)"
+on_side "$repo" "$ticket" "ticket: engine" "src/sims/terminal-twin/engine/simulation.ts=export const ENGINE_VERSION = '1.1.0'"
+run_merge "$repo"; code=$?
+check "ENGINE_VERSION bump runs the render-budget smoke" "$([ "$code" -eq 0 ] && grep -qxF 'fake pnpm run test:smoke --project dev --grep rendering budget' "$repo/.merge-ticket.log"; echo $?)"
 
 # Case 14: a .vue change without a screenshot under docs/prototypes/182/ warns; with one it does not.
 repo="$(make_repo vue)"
