@@ -26,7 +26,8 @@ import { LINE_OWNER_PREFIX } from './lines'
 import { isReefer } from './reefer'
 import { sampleDwell, transshipmentConfig } from './dwell'
 import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig, Weights } from './types'
-import { cellsPerBay, holdCellsPerBay, isCellUsable, rowRange, stackBaseTier, vesselClass, vesselSlotId, type CellHalf } from './vesselClasses'
+import { isCellUsable, rowRange, vesselClass, vesselSlotId, type CellHalf } from './vesselClasses'
+import { hullFloorsFor, type StackFloors, type StackFloorsFor } from './stackFloors'
 import { makePlannedContainer } from './containerFactory'
 import { drawContainerProps, grossKgOf, isoTypeOf, resolveContainerProps, type ContainerProps } from './containerProps'
 import { arrivalRobBayCount, fillRobBays, pickRobBays, robBayFractionOf, workableCells, type RobBox } from './robBays'
@@ -217,9 +218,17 @@ function planVessel(
   dwellRng: Rng,
   tsSources: PlannedContainer[],
   robBays: ReadonlySet<number>,
+  floors: StackFloors,
 ): void {
   const spec = vesselClass(v.sizeClass)
   const tiers = spec.holdTiers + spec.deckTiers
+  /** Free cells of a bay section from each stack's floor up (#445). */
+  const sectionRoom = (bay: number, deck: boolean): number => {
+    let n = 0
+    for (let row = 0; row < spec.rows; row++)
+      for (let t = floors(bay, row, deck).tier; t < (deck ? tiers : spec.holdTiers) && isCellUsable(spec, row, t); t++) n++
+    return n
+  }
   const { cargo } = config
 
   // 1. Boxes and their cells (units).
@@ -258,7 +267,7 @@ function planVessel(
   const cells: { bay: number; row: number; tier: number }[] = []
   // somewhat uneven (#439): a bay carries 0.6 to 1.4 times the mean share (one draw per bay, as before)
   const bayWeights = Array.from({ length: spec.bays }, () => 0.6 + 0.8 * rng())
-  const bayCaps = Array.from({ length: spec.bays }, (_, bay) => (robBays.has(bay) ? 0 : cellsPerBay(spec)))
+  const bayCaps = Array.from({ length: spec.bays }, (_, bay) => (robBays.has(bay) ? 0 : sectionRoom(bay, false) + sectionRoom(bay, true)))
   // The odd 20 ft box (a lone half) may not share a stack with a 40, so it gets a stack of its own when one is free
   // (set last in `units`, placed after the rest); only a vessel with no free stack left falls back to `stowDischarge`.
   const loneAt = units.findIndex((u) => cellKindOf(u.boxes) === 'lone')
@@ -270,11 +279,11 @@ function planVessel(
   /**
    * Fill `n` cells of one section (hold or deck) of a bay, level over its full width (#164, #439): each next box goes
    * on the lowest stack of every usable row (ties nearest the centreline), so discharge lies in even layers across the
-   * hatch. A stack stands on the hull floor or the hatch cover, so nothing floats, and the tops of the stacks differ by
+   * hatch. A stack starts at its floor (#445: the hull floor or the hatch cover by default), so nothing floats, and the tops of the stacks differ by
    * at most one tier (except where the hull profile makes a row shorter).
    */
   const fill = (bay: number, fromTier: number, toTier: number, n: number) => {
-    const used = rowsOut.map((row) => ({ row, next: stackBaseTier(spec, row, fromTier >= spec.holdTiers) }))
+    const used = rowsOut.map((row) => ({ row, next: floors(bay, row, fromTier >= spec.holdTiers).tier }))
     for (; n > 0; n--) {
       let pick: { row: number; next: number } | null = null
       for (const s of used) if (s.next < toTier && isCellUsable(spec, s.row, s.next) && (!pick || s.next < pick.next)) pick = s
@@ -287,8 +296,8 @@ function planVessel(
   const layOut = (count: number): number[] => {
     const perBay = apportion(count, bayWeights, bayCaps)
     perBay.forEach((q, bay) => {
-      const holdCap = holdCellsPerBay(spec)
-      const deckCap = spec.rows * spec.deckTiers
+      const holdCap = sectionRoom(bay, false)
+      const deckCap = sectionRoom(bay, true)
       let deck = Math.min(deckCap, v.deckOnly ? q : Math.round((q * spec.deckTiers) / tiers))
       let hold = q - deck
       if (hold > holdCap) {
@@ -340,7 +349,7 @@ function planVessel(
       for (const bay of bays)
         for (const deck of [false, true])
           for (const row of rowsOut) {
-            const tier = stackBaseTier(spec, row, deck)
+            const tier = floors(bay, row, deck).tier
             const step = Math.max(0, sectionTop(bay, deck) - tier - 1)
             if (step < leastStep && tier < tiers && isCellUsable(spec, row, tier) && (tier >= spec.holdTiers) === deck && !occupied.has(`${bay}:${row}:${tier}`)) {
               leastStep = step
@@ -478,7 +487,7 @@ function planVessel(
     const ports = resolveContainerProps(config).portRotation.ports
     // grouped (#430): the 20s of one kind pair up by POD and weight after their draws, so a twin cell holds one profile
     const booked = rule === 'grouped' ? pairTwentiesByPod(toBook, ports) : toBook
-    const free = planningFreeCells(spec, [...robBays], rule)
+    const free = planningFreeCells(spec, [...robBays], rule, floors)
     // discharge moves per bay (#437): `grouped` sets each bay's laden load share against them
     const discharge = new Array<number>(spec.bays).fill(0)
     for (const x of slotsHere.values()) if (x.purpose === 'discharge') discharge[x.bay]++
@@ -529,7 +538,12 @@ function planVessel(
     const free: { row: number; tier: number }[] = []
     for (let tier = 0; tier < (robBays.has(bay) ? 0 : tiers); tier++)
       for (let row = rowRange(spec, tier).from; row < rowRange(spec, tier).to; row++)
-        if (!occupied.has(`${bay}:${row}:${tier}`) && !loneStacks.has(`${bay}:${row}:${tier >= spec.holdTiers}`)) free.push({ row, tier })
+        if (
+          tier >= floors(bay, row, tier >= spec.holdTiers).tier &&
+          !occupied.has(`${bay}:${row}:${tier}`) &&
+          !loneStacks.has(`${bay}:${row}:${tier >= spec.holdTiers}`)
+        )
+          free.push({ row, tier })
     freeByBay.push(free)
   }
   const purposes: SlotPurpose[] = [
@@ -611,9 +625,9 @@ export function extraLoadCell(
   allSlots: readonly BookedSlotView[],
   size: ContainerSize,
   robBays: readonly number[] = [],
-  booking: { rule?: LoadStowage; profile?: string; props?: ContainerProps } = {},
+  booking: { rule?: LoadStowage; profile?: string; props?: ContainerProps; floors?: StackFloors } = {},
 ): ExtraLoadCell | null {
-  const cell = bookLoadCell(loadFreeCellsOf(sizeClass, allSlots, robBays, booking.rule), {
+  const cell = bookLoadCell(loadFreeCellsOf(sizeClass, allSlots, robBays, booking.rule, booking.floors), {
     boxes: [{ size, purpose: 'load', props: booking.props }],
     profile: booking.profile,
   })
@@ -630,7 +644,8 @@ export function extraLoadCell(
  * hold a box that is already in the yard at t = 0 (it came on an earlier vessel); discharged boxes with no
  * onward slot stay in the yard like imports.
  */
-export function planCargo(config: ScenarioConfig, seed: number): CargoPlan {
+export function planCargo(config: ScenarioConfig, seed: number, options: { stackFloors?: StackFloorsFor } = {}): CargoPlan {
+  const floorsFor = options.stackFloors ?? hullFloorsFor
   const rng = makeRng(seed)
   const loadRng = makeRng(seed ^ 0x51ed270b)
   const dwellRng = makeRng(seed ^ 0x7a3b9c11)
@@ -641,7 +656,7 @@ export function planCargo(config: ScenarioConfig, seed: number): CargoPlan {
     const reserved = v.load + v.transshipment + (v.empties ?? []).reduce((n, e) => n + e.count, 0)
     const robBays = pickRobBays(config, seed, v, arrivalRobBayCount(config, v, reserved))
     if (robBays.length > 0) plan.robBays[v.id] = robBays
-    planVessel(config, v, rng, serials, plan, loadRng, seed, dwellRng, tsSources, new Set(robBays))
+    planVessel(config, v, rng, serials, plan, loadRng, seed, dwellRng, tsSources, new Set(robBays), floorsFor(v, vesselClass(v.sizeClass)))
     plan.rob.push(...fillRobBays(config, seed, v, robBays))
   }
   if (loadFlowEnabled(config)) {
