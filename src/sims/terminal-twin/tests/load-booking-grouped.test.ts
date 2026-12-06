@@ -178,8 +178,9 @@ describe('round-robin load stowage', () => {
     const plan = planCargo(c, 7)
     expect(plan.containers.some((x) => x.flow === 'load')).toBe(true)
     const text = JSON.stringify([plan.slots, plan.containers.map((x) => [x.id, x.slotId, x.flow])])
-    // hash of the Small preset plan at seed 7, taken on the integration branch before #430
-    expect(createHash('sha256').update(text).digest('hex').slice(0, 16)).toBe('061b1e8a42e3ec72')
+    // hash of the Small preset plan at seed 7, taken on the integration branch before #430; re-pinned for the
+    // full-width discharge stow (#439, 0.71.0), which moves the discharge cells the load shares, not the round-robin rule
+    expect(createHash('sha256').update(text).digest('hex').slice(0, 16)).toBe('3c28665b9c5987d2')
   })
 })
 

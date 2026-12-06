@@ -19,7 +19,9 @@ async function deltas(config: ScenarioConfig, fullScan: boolean, steps: WorkerRe
     // Entity reports for different entities at one sim time may come from different events of the request, so their
     // order in a delta is not part of the observation (#310 changed the event order and showed it): compare sorted.
     const entities = [...reply.delta.entities].sort((a, b) => `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`))
-    out.push({ delta: { ...reply.delta, entities }, hash: reply.info.eventLogHash })
+    // the same holds for motion (#439 moved SHC04 within one delta and showed it): compare sorted by entity, stable
+    const motion = [...reply.delta.motion].sort((a, b) => a.entityId.localeCompare(b.entityId))
+    out.push({ delta: { ...reply.delta, entities, motion }, hash: reply.info.eventLogHash })
   }
   return { out, missed: h.missedByEvents() }
 }

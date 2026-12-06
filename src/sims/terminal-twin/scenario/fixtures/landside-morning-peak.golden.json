@@ -3,10 +3,10 @@
   "seed": 21,
   "status": "ended",
   "endReason": "simDurationS >= 5400",
-  "eventLogHash": "0b1c3659c95b24",
+  "eventLogHash": "11a57cc4be945a",
   "kpis": {
     "simTimeS": 5400,
-    "eventsProcessed": 2719,
+    "eventsProcessed": 2605,
     "movesCompleted": 24,
     "vesselsCompleted": 1,
     "sts": {
@@ -14,7 +14,7 @@
         "moves": 24,
         "cycles": 18,
         "twinLifts": 6,
-        "grossMovesPerHour": 34.785,
+        "grossMovesPerHour": 34.434,
         "railWaitS": 0
       }
     },
@@ -25,8 +25,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 60,
-        "departedAtS": 2623.715,
-        "turnaroundS": 2563.715,
+        "departedAtS": 2649.079,
+        "turnaroundS": 2589.079,
         "sts": [
           "STS01"
         ]
@@ -50,7 +50,7 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 2563.715,
+        "total": 2589.079,
         "vessels": 1
       }
     },
@@ -120,9 +120,9 @@
       },
       "yardAllocation": {
         "handler": "strategy:grouped",
-        "calls": 63,
-        "resolved": 63,
-        "ok": 63,
+        "calls": 60,
+        "resolved": 60,
+        "ok": 60,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -141,9 +141,9 @@
       },
       "ascDispatch": {
         "handler": "strategy:waterside-first",
-        "calls": 184,
-        "resolved": 184,
-        "ok": 184,
+        "calls": 176,
+        "resolved": 176,
+        "ok": 176,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -204,9 +204,9 @@
       },
       "workPackageRelease": {
         "handler": "strategy:keep-k-ahead",
-        "calls": 11,
-        "resolved": 11,
-        "ok": 11,
+        "calls": 15,
+        "resolved": 15,
+        "ok": 15,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -246,9 +246,9 @@
       },
       "gateLaneAssignment": {
         "handler": "strategy:lowest-free-lane",
-        "calls": 61,
-        "resolved": 61,
-        "ok": 61,
+        "calls": 51,
+        "resolved": 51,
+        "ok": 51,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -267,9 +267,9 @@
       },
       "transferStallSelection": {
         "handler": "strategy:nearest-to-box",
-        "calls": 57,
-        "resolved": 57,
-        "ok": 57,
+        "calls": 50,
+        "resolved": 50,
+        "ok": 50,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -292,17 +292,17 @@
       "shcs": {
         "SHC01": {
           "jobs": 18,
-          "emptyDistanceM": 4883,
-          "loadedDistanceM": 2477,
+          "emptyDistanceM": 4827,
+          "loadedDistanceM": 2533,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 3533.814,
-            "moving-to-collect": 383.65,
+            "parked": 3532.394,
+            "moving-to-collect": 383.596,
             "queuing-to-collect": 0,
-            "collecting": 639.515,
+            "collecting": 632.414,
             "moving-to-deliver": 63,
             "queuing-to-deliver": 0,
-            "delivering": 780.02
+            "delivering": 788.597
           },
           "handovers": 36,
           "parkingReturns": 18,
@@ -314,13 +314,13 @@
           "loadedDistanceM": 790.5,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 4772.884,
-            "moving-to-collect": 129.659,
+            "parked": 4772.108,
+            "moving-to-collect": 129.658,
             "queuing-to-collect": 0,
-            "collecting": 215.538,
+            "collecting": 215.597,
             "moving-to-deliver": 21,
             "queuing-to-deliver": 0,
-            "delivering": 260.919
+            "delivering": 261.637
           },
           "handovers": 12,
           "parkingReturns": 6,
@@ -350,14 +350,14 @@
       }
     },
     "yard": {
-      "boxesStacked": 57,
+      "boxesStacked": 59,
       "boxesInTransit": 0,
       "allocationFailures": 0,
       "grouping": {
-        "placements": 63,
+        "placements": 60,
         "mixedStack": 0,
-        "orderBroken": 1,
-        "mixedBay": 24
+        "orderBroken": 0,
+        "mixedBay": 17
       },
       "rehandles": {
         "total": 1,
@@ -367,8 +367,8 @@
       },
       "blocks": {
         "B01": {
-          "boxes": 27,
-          "cells": 43,
+          "boxes": 32,
+          "cells": 51,
           "capacityCells": 288,
           "maxHeight": 3,
           "rehandles": 1,
@@ -388,22 +388,22 @@
       "ascs": {
         "B01-ASC1": {
           "jobs": 25,
-          "gantryM": 1106.75,
-          "trolleyM": 322.85,
-          "hoistM": 918.436,
+          "gantryM": 1233.5,
+          "trolleyM": 290.35,
+          "hoistM": 913.254,
           "padWaitS": 0,
-          "railWaitS": 108.284,
-          "busyS": 2456.292,
+          "railWaitS": 61.909,
+          "busyS": 2471.162,
           "yields": 4
         },
         "B01-ASC2": {
           "jobs": 43,
-          "gantryM": 4056.4,
-          "trolleyM": 600.3,
-          "hoistM": 1468.36,
+          "gantryM": 3711.5,
+          "trolleyM": 618.9,
+          "hoistM": 1453.424,
           "padWaitS": 0,
-          "railWaitS": 48.576,
-          "busyS": 4520.666,
+          "railWaitS": 34.242,
+          "busyS": 4399.141,
           "yields": 0
         },
         "B02-ASC1": {
@@ -418,98 +418,98 @@
         },
         "B02-ASC2": {
           "jobs": 13,
-          "gantryM": 594.35,
-          "trolleyM": 173.35,
-          "hoistM": 443.994,
+          "gantryM": 580.95,
+          "trolleyM": 142.05,
+          "hoistM": 449.176,
           "padWaitS": 0,
           "railWaitS": 0,
-          "busyS": 1205.595,
+          "busyS": 1205.627,
           "yields": 0
         }
       }
     },
     "landside": {
-      "trucksIn": 59,
-      "trucksOut": 45,
-      "trucksInside": 16,
+      "trucksIn": 50,
+      "trucksOut": 42,
+      "trucksInside": 9,
       "gateQueue": 0,
-      "gateQueueMax": 10,
+      "gateQueueMax": 4,
       "turnTimeS": {
-        "mean": 678.844,
-        "max": 1845.622
+        "mean": 540.803,
+        "max": 1391.557
       },
       "gateWaitS": {
-        "mean": 196.151,
-        "max": 851.091
+        "mean": 45.68,
+        "max": 293.22
       },
       "stallAllocWaitS": {
-        "mean": 177.554,
-        "max": 901.045
+        "mean": 134.903,
+        "max": 687.778
       },
       "stallWaitS": {
-        "mean": 219.505,
-        "max": 1578.265
+        "mean": 179.55,
+        "max": 840.637
       },
       "gateProcessingS": {
         "mean": 40,
         "max": 40
       },
       "internalDriveS": {
-        "mean": 33.201,
-        "max": 37.329
+        "mean": 33.119,
+        "max": 36.841
       },
       "totalTurnaroundS": {
-        "mean": 918.741,
-        "max": 2061.629
+        "mean": 663.366,
+        "max": 1477.687
       },
       "road": {
-        "meanTrucks": 1.016,
+        "meanTrucks": 0.924,
         "maxTrucks": 4
       },
-      "serviceS": 409.88,
+      "serviceS": 357.109,
       "transactions": {
-        "dropExport": 25,
-        "pickImport": 12,
-        "dropEmpty": 9,
-        "pickEmpty": 7,
-        "dual": 8
+        "dropExport": 21,
+        "pickImport": 10,
+        "dropEmpty": 6,
+        "pickEmpty": 4,
+        "dual": 10
       },
-      "boxesDropped": 33,
-      "boxesPicked": 21,
+      "boxesDropped": 35,
+      "boxesPicked": 19,
       "fallbacks": 0
     },
     "dwell": {
       "IMPORT": {
-        "count": 22,
-        "departed": 17,
-        "meanS": 2801.718,
-        "maxS": 3675.919
+        "count": 21,
+        "departed": 16,
+        "meanS": 2912.885,
+        "maxS": 4864.958
       },
       "EXPORT": {
-        "count": 31,
+        "count": 33,
         "departed": 0,
-        "meanS": 2894.649,
+        "meanS": 2768.298,
         "maxS": 5400
       },
       "STORAGE": {
-        "count": 8,
-        "departed": 4,
-        "meanS": 3044.279,
-        "maxS": 4460.761
+        "count": 9,
+        "departed": 3,
+        "meanS": 2338.764,
+        "maxS": 4435.42
       }
     },
     "workPackages": {
-      "released": 10,
-      "started": 10,
-      "completed": 10,
-      "leadTimeMeanS": 456.965,
-      "leadTimeMaxS": 928.073,
+      "released": 14,
+      "started": 14,
+      "completed": 14,
+      "leadTimeMeanS": 330.027,
+      "leadTimeMaxS": 532.21,
       "boxesLoaded": 0
     },
     "ordering": {
       "discharge": {
         "boxes": 24,
-        "groupSplits": 1
+        "groupSplits": 0
       },
       "load": {
         "boxes": 0,
@@ -536,7 +536,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 2267,
+    "checks": 2177,
     "violations": 0,
     "first": null
   },

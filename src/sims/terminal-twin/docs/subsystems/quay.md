@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.70.0.
+Checked against ENGINE_VERSION 0.71.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -151,10 +151,10 @@ stack" is `isStackBase`, not tier 0. Used by the bay planner (discharge fill, lo
 `extraLoadCell`), ROB fill and `workableCells`, and the capacity check (`setup.check.capacity`,
 `scenario/overrides.ts`). Invariant `hull.profile`: a box on board never sits outside its tier's rows.
 
-**Bay plan (`planCargo(config, seed)`, own RNG stream).** Discharge boxes are spread unevenly over bays, hold and
-deck in proportion (deck only with `deckOnly`), stacked bottom up and level: a bay section uses the fewest stacks
-nearest the centreline that hold its cells, each next box goes on the lowest of them (ties nearest the centreline),
-used stacks differ by at most one tier. 20 ft boxes pair aft/fore; never a 20 on a 40 or a 40 on a single 20 half; a
+**Bay plan (`planCargo(config, seed)`, own RNG stream).** Discharge boxes are spread somewhat unevenly over bays (a bay
+weight of 0.6 to 1.4, #439), hold and deck in proportion (deck only with `deckOnly`), stacked bottom up and level over
+the full width: each next box goes on the lowest stack of every usable row of the section (ties nearest the
+centreline), so stacks differ by at most one tier. 20 ft boxes pair aft/fore; never a 20 on a 40 or a 40 on a single 20 half; a
 lone 20 ft half goes on top of the lowest stack (after trading places with twin-20 cells) or on the floor of the
 stack that leaves the section most level. Load bookings (exports, transshipment, then empties, one bay per empties
 requirement) fill every non-ROB cell bottom up (hold before deck, lowest tier first; `grouped` by profile or

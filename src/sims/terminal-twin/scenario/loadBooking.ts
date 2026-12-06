@@ -100,6 +100,11 @@ interface FreeStack {
   loneAft: string | null
   /** POD of that lone aft 20 (null when unknown or an empty), so a lone 20 completes a half of its own POD first. */
   loneAftPod: string | null
+  /**
+   * A lone aft 20 below the top was left without its fore half (#439): a fore half above it would float, so no lone aft
+   * higher in the stack is completed any more.
+   */
+  foreGap: boolean
   /** Profile key of the stack's top load booking (#432), or null when unknown or mixed. */
   topProfile: string | null
 }
@@ -127,7 +132,7 @@ function emptyStacks(spec: VesselClassSpec, robBays: readonly number[]): Map<str
       for (let row = 0; row < spec.rows; row++) {
         const base = stackBaseTier(spec, row, deck)
         if (base >= topOf(spec, { deck }) || !isCellUsable(spec, row, base)) continue
-        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state: 'open', empties: false, loneAft: null, loneAftPod: null, topProfile: null })
+        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state: 'open', empties: false, loneAft: null, loneAftPod: null, foreGap: false, topProfile: null })
       }
   }
   return stacks
@@ -183,13 +188,14 @@ export function loadFreeCellsOf(
     for (let t = base; t < st.next && state; t++) {
       const halves = list.filter((s) => s.tier === t)
       state = stackAccepts(state, halves[0]?.half === null ? 'full' : halves.length === 2 ? 'pair' : 'lone')
+      if (t < st.next - 1 && halves.length === 1 && halves[0].half !== null) st.foreGap = true
     }
     st.state = state ?? 'full'
     if (!state) st.next = Infinity // a stack that already breaks TT-R07 takes nothing more
     const top = list.filter((s) => s.tier === st.next - 1)
     const profiles = new Set(top.map((s) => s.profile))
     st.topProfile = profiles.size === 1 ? (top[0].profile ?? null) : null
-    if (top.length === 1 && top[0].half === 'aft') {
+    if (top.length === 1 && top[0].half === 'aft' && !st.foreGap) {
       const p = top[0]
       st.loneAft = classOf({ size: '20', purpose: p.loadPurpose ?? (p.purpose as 'load' | 'transshipment'), emptyReq: p.emptyReq?.index })
       st.loneAftPod = podOfProfile(p.profile)
@@ -235,8 +241,11 @@ function stackOn(st: FreeStack, unit: LoadBookingUnit, kind: CellKind): LoadBook
   st.next++
   st.state = stackAccepts(st.state, kind) as StackState
   st.empties ||= unit.boxes[0].emptyReq !== undefined
-  st.loneAft = kind === 'lone' ? classOf(unit.boxes[0]) : null
-  st.loneAftPod = kind === 'lone' ? podOf(unit.boxes[0]) : null
+  // a lone 20 on a lone aft half that is still open leaves that half's fore empty for good (#439)
+  st.foreGap ||= kind === 'lone' && st.loneAft !== null
+  const completable = kind === 'lone' && !st.foreGap
+  st.loneAft = completable ? classOf(unit.boxes[0]) : null
+  st.loneAftPod = completable ? podOf(unit.boxes[0]) : null
   st.topProfile = unit.profile ?? null
   return { bay: st.bay, row: st.row, tier, deck: st.deck, halves: halvesOf(kind) }
 }

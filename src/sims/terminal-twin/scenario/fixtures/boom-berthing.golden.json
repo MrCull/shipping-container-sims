@@ -3,10 +3,10 @@
   "seed": 3,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "047380fec00ab0",
+  "eventLogHash": "1534d19c8c302d",
   "kpis": {
-    "simTimeS": 5365.413,
-    "eventsProcessed": 262,
+    "simTimeS": 5392.411,
+    "eventsProcessed": 260,
     "movesCompleted": 24,
     "vesselsCompleted": 2,
     "sts": {
@@ -14,15 +14,15 @@
         "moves": 11,
         "cycles": 9,
         "twinLifts": 2,
-        "grossMovesPerHour": 11.061,
-        "railWaitS": 206.615
+        "grossMovesPerHour": 11.651,
+        "railWaitS": 0
       },
       "STS02": {
         "moves": 13,
         "cycles": 11,
         "twinLifts": 2,
-        "grossMovesPerHour": 12.198,
-        "railWaitS": 144.96
+        "grossMovesPerHour": 12.113,
+        "railWaitS": 148.185
       },
       "STS03": {
         "moves": 0,
@@ -52,8 +52,8 @@
         "anchorageWaitS": 2161.69,
         "berthX": 0,
         "berthedAtS": 3061.69,
-        "departedAtS": 5365.413,
-        "turnaroundS": 2303.723,
+        "departedAtS": 5392.411,
+        "turnaroundS": 2330.72,
         "sts": [
           "STS01",
           "STS02"
@@ -68,7 +68,7 @@
         "max": 2161.69
       },
       "berthTimeS": {
-        "total": 4165.413,
+        "total": 4192.411,
         "vessels": 2
       }
     },
@@ -160,24 +160,24 @@
     },
     "dwell": {
       "IMPORT": {
-        "count": 22,
+        "count": 21,
         "departed": 0,
-        "meanS": 2835.38,
-        "maxS": 4528.384
+        "meanS": 2990.611,
+        "maxS": 4555.382
       },
       "STORAGE": {
-        "count": 2,
+        "count": 3,
         "departed": 0,
-        "meanS": 2601.331,
-        "maxS": 4136.31
+        "meanS": 2175.905,
+        "maxS": 4163.308
       }
     },
     "workPackages": {
       "released": 19,
       "started": 19,
       "completed": 19,
-      "leadTimeMeanS": 394.889,
-      "leadTimeMaxS": 714.832,
+      "leadTimeMeanS": 405.062,
+      "leadTimeMaxS": 778.553,
       "boxesLoaded": 0
     },
     "ordering": {
@@ -217,7 +217,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 209,
+    "checks": 207,
     "violations": 0,
     "first": null
   },

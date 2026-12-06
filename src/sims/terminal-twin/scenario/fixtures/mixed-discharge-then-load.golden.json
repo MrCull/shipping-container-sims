@@ -3,9 +3,9 @@
   "seed": 7,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "1b9b1a78dd0578",
+  "eventLogHash": "07dbae8dccbea6",
   "kpis": {
-    "simTimeS": 2683.303,
+    "simTimeS": 2643.205,
     "eventsProcessed": 594,
     "movesCompleted": 16,
     "vesselsCompleted": 1,
@@ -14,7 +14,7 @@
         "moves": 16,
         "cycles": 15,
         "twinLifts": 1,
-        "grossMovesPerHour": 22.646,
+        "grossMovesPerHour": 23.009,
         "railWaitS": 0
       }
     },
@@ -25,8 +25,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 60,
-        "departedAtS": 2683.303,
-        "turnaroundS": 2623.303,
+        "departedAtS": 2643.205,
+        "turnaroundS": 2583.205,
         "sts": [
           "STS01"
         ]
@@ -40,7 +40,7 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 2623.303,
+        "total": 2583.205,
         "vessels": 1
       }
     },
@@ -198,17 +198,17 @@
       "shcs": {
         "SHC01": {
           "jobs": 15,
-          "emptyDistanceM": 4135.567,
-          "loadedDistanceM": 1887.433,
+          "emptyDistanceM": 4092.067,
+          "loadedDistanceM": 1807.933,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 1135.413,
-            "moving-to-collect": 405.826,
+            "parked": 1109.81,
+            "moving-to-collect": 417.286,
             "queuing-to-collect": 0,
-            "collecting": 451.881,
+            "collecting": 434.89,
             "moving-to-deliver": 52.5,
             "queuing-to-deliver": 0,
-            "delivering": 637.682
+            "delivering": 628.718
           },
           "handovers": 30,
           "parkingReturns": 15,
@@ -216,17 +216,17 @@
         },
         "SHC02": {
           "jobs": 1,
-          "emptyDistanceM": 280.5,
-          "loadedDistanceM": 133.5,
+          "emptyDistanceM": 224.5,
+          "loadedDistanceM": 89.5,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 2580.7,
+            "parked": 2552.877,
             "moving-to-collect": 23.291,
             "queuing-to-collect": 0,
-            "collecting": 34.804,
+            "collecting": 28.427,
             "moving-to-deliver": 3.5,
             "queuing-to-deliver": 0,
-            "delivering": 41.007
+            "delivering": 35.109
           },
           "handovers": 2,
           "parkingReturns": 1,
@@ -234,7 +234,7 @@
         }
       },
       "stsGroundPositionWaitS": {
-        "STS01": 226.395
+        "STS01": 164.12
       }
     },
     "yard": {
@@ -267,8 +267,8 @@
       "ascs": {
         "B01-ASC1": {
           "jobs": 16,
-          "gantryM": 1409.9,
-          "trolleyM": 123.8,
+          "gantryM": 1383.1,
+          "trolleyM": 134.8,
           "hoistM": 594.432,
           "padWaitS": 0
         }
@@ -276,24 +276,30 @@
     },
     "dwell": {
       "IMPORT": {
-        "count": 8,
+        "count": 7,
         "departed": 0,
-        "meanS": 2090.68,
-        "maxS": 2566.156
+        "meanS": 2093.361,
+        "maxS": 2504.723
       },
       "EXPORT": {
         "count": 8,
         "departed": 8,
-        "meanS": 2071.4,
-        "maxS": 2603.448
+        "meanS": 2045.093,
+        "maxS": 2563.35
+      },
+      "STORAGE": {
+        "count": 1,
+        "departed": 0,
+        "meanS": 2045.712,
+        "maxS": 2045.712
       }
     },
     "workPackages": {
       "released": 13,
       "started": 13,
       "completed": 13,
-      "leadTimeMeanS": 334.641,
-      "leadTimeMaxS": 598.306,
+      "leadTimeMeanS": 332.527,
+      "leadTimeMaxS": 540.756,
       "boxesLoaded": 8
     },
     "ordering": {
@@ -311,15 +317,15 @@
       "loadPackages": 7,
       "meanProfilesPerPackage": 1,
       "loadBoxes": 8,
-      "freedCellBoxes": 0,
-      "freedCellPct": 0,
+      "freedCellBoxes": 1,
+      "freedCellPct": 12.5,
       "vessels": {
         "V001": {
           "arrivalFillPct": 2.083,
           "filledCells": 7,
           "cells": 336,
           "loadBoxes": 8,
-          "freedCellBoxes": 0
+          "freedCellBoxes": 1
         }
       }
     }
