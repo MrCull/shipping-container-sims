@@ -8,7 +8,7 @@ Integration branch: `claude/amazing-gates-4ngmww`.
 |---|---|---|---|---|
 | #444 | `bay.discharged-before-load` invariant (`bayLoadGate` only if it fires) | none | merged in branch (dc972fe) | |
 | #445 | Prefactor: per-stack floor tier and starting stack state | none | merged in branch (f4a378f) | |
-| #446 | Layered arrival stow, `arrivalStow` option and CLI | #445 | open | |
+| #446 | Layered arrival stow, `arrivalStow` option and CLI | #445 | merged in branch (74c3473) | |
 | #447 | Layered stow in the 3D hull, bay viewer and setup tab | #446 | open | |
 | #448 | `tier-first` load stowage as the default | #444, #446 | open | |
 | #449 | Browser smoke suite and regressions | #444 to #448 | open | |
