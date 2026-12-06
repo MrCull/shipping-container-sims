@@ -69,7 +69,8 @@ import { sampleDwell } from '../../scenario/dwell'
 import { compareKeys, loadSequenceKey } from '../../scenario/exportYard'
 import type { ContainerSize, LandsideConfig, TruckTransactionKind } from '../../scenario/types'
 import { DEFAULT_LANDSIDE } from '../../scenario/builder'
-import { vesselSlotId } from '../../scenario/vesselClasses'
+import { vesselClass, vesselSlotId } from '../../scenario/vesselClasses'
+import { robStackFloors } from '../../scenario/stackFloors'
 import { appointmentWindowS, planAppointments } from '../appointments'
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { admittedPicksKeepRoom, rehandleRoomFor } from './rehandle'
@@ -246,7 +247,10 @@ function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSi
     .filter((s) => s.vesselId === vesselId)
     .map((s) => (rule === 'grouped' && (s.loadPurpose || s.purpose !== 'discharge') ? { ...s, profile: profileOf(s.plannedContainerId ?? s.containerId) } : s))
   const profile = rule === 'grouped' && props ? profileKey({ pod: props.pod, laden: full, size }) : undefined
-  return extraLoadCell(state.vessels[vesselId].sizeClass, slots, size, state.vessels[vesselId].robBays, { rule, profile, props })
+  const vessel = state.vessels[vesselId]
+  // #446: a late export starts above the vessel's layered ROB, as the planned bookings do
+  const floors = robStackFloors(vesselClass(vessel.sizeClass), vessel.robBoxes ?? [])
+  return extraLoadCell(vessel.sizeClass, slots, size, vessel.robBays, { rule, profile, props, floors })
 }
 
 /**

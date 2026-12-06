@@ -11,6 +11,7 @@
  */
 import type { StackState } from './loadBooking'
 import type { VesselConfig } from './types'
+import type { RobBox } from './robBays'
 import { stackBaseTier, type VesselClassSpec } from './vesselClasses'
 
 /** Where a stack starts: its lowest free tier and its TT-R07 state at that tier. */
@@ -32,3 +33,33 @@ export function hullStackFloors(spec: VesselClassSpec): StackFloors {
 
 /** The default floors of a plan: the hull's. */
 export const hullFloorsFor: StackFloorsFor = (_vessel, spec) => hullStackFloors(spec)
+
+/**
+ * The floors over a vessel's ROB boxes (#446): a stack with ROB starts on the cell above its top ROB box, in the TT-R07
+ * state its ROB leaves (`full` over a 40 ft cell, `lone` over a lone 20 ft half, else `open`); every other stack on the
+ * hull. ROB bays (`rob-bays`) are never worked, so their floors are never read.
+ */
+export function robStackFloors(spec: VesselClassSpec, rob: readonly RobBox[]): StackFloors {
+  const hull = hullStackFloors(spec)
+  if (rob.length === 0) return hull
+  const tops = new Map<string, { tier: number; full: boolean; halves: number }>()
+  for (const b of rob) {
+    const k = `${b.bay}:${b.row}:${b.deck}`
+    const top = tops.get(k) ?? { tier: -1, full: false, halves: 0 }
+    if (b.half === null) top.full = true
+    if (b.tier > top.tier) Object.assign(top, { tier: b.tier, halves: 0 })
+    if (b.tier === top.tier && b.half !== null) top.halves++
+    tops.set(k, top)
+  }
+  return (bay, row, deck) => {
+    const top = tops.get(`${bay}:${row}:${deck}`)
+    if (!top) return hull(bay, row, deck)
+    return { tier: top.tier + 1, state: top.full ? 'full' : top.halves === 1 ? 'lone' : 'open' }
+  }
+}
+
+/** The floors of a plan's layered ROB (`planCargo` under `layered`), from the ROB boxes of each vessel. */
+export const robFloorsFor =
+  (rob: (vessel: VesselConfig) => readonly RobBox[]): StackFloorsFor =>
+  (vessel, spec) =>
+    robStackFloors(spec, rob(vessel))

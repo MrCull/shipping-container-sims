@@ -27,10 +27,10 @@ import { isReefer } from './reefer'
 import { sampleDwell, transshipmentConfig } from './dwell'
 import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig, Weights } from './types'
 import { isCellUsable, rowRange, vesselClass, vesselSlotId, type CellHalf } from './vesselClasses'
-import { hullFloorsFor, type StackFloors, type StackFloorsFor } from './stackFloors'
+import { hullFloorsFor, robStackFloors, type StackFloors, type StackFloorsFor } from './stackFloors'
 import { makePlannedContainer } from './containerFactory'
 import { drawContainerProps, grossKgOf, isoTypeOf, resolveContainerProps, type ContainerProps } from './containerProps'
-import { arrivalRobBayCount, fillRobBays, pickRobBays, robBayFractionOf, workableCells, type RobBox } from './robBays'
+import { arrivalRobBayCount, arrivalStowOf, fillLayeredRob, fillRobBays, pickRobBays, robBayFractionOf, workableCells, type RobBox } from './robBays'
 import { podRank, stowByPodWeight, vesselOrderingOf, type StowItem } from '../engine/vesselOrdering'
 import {
   bookLoadCell,
@@ -181,15 +181,30 @@ function apportion(total: number, weights: number[], caps: number[]): number[] {
  * bottom, then the 40 ft cells or the lone 20 ft half, never both. `units[i]` sits in `cells[i]`; units only
  * move within a stack, except the odd lone half, which swaps into a stack that has no 40 ft box when its own has one.
  */
-function stowDischarge(units: Unit[], cells: { bay: number; row: number; tier: number }[], holdTiers: number): void {
+function stowDischarge(
+  units: Unit[],
+  cells: { bay: number; row: number; tier: number }[],
+  holdTiers: number,
+  fullStart: (stack: string) => boolean = () => false,
+): void {
   const stackOf = (i: number) => `${cells[i].bay}:${cells[i].row}:${cells[i].tier >= holdTiers}`
   const members = new Map<string, number[]>()
   cells.forEach((_, i) => members.set(stackOf(i), [...(members.get(stackOf(i)) ?? []), i]))
   const kinds = (idx: number[]) => idx.map((i) => cellKindOf(units[i].boxes))
+  const swap = (a: number, b: number) => ([units[a], units[b]] = [units[b], units[a]])
+  // #446: a stack that starts `full` (a 40 ft ROB cell below its floor) takes 40 ft boxes only; its 20s trade places
+  // with 40s of stacks still open
+  const startsFull = (i: number) => fullStart(stackOf(i))
+  const spare = cells.map((_, i) => i).filter((i) => !startsFull(i) && cellKindOf(units[i].boxes) === 'full')
+  for (let i = 0; i < cells.length; i++)
+    if (startsFull(i) && cellKindOf(units[i].boxes) !== 'full') {
+      const j = spare.shift()
+      if (j === undefined) throw new Error('No 40 ft box left for a stack that starts on a 40 ft ROB cell (a 20 never sits on a 40)')
+      swap(i, j)
+    }
   const lone = units.findIndex((u) => cellKindOf(u.boxes) === 'lone')
   if (lone >= 0 && kinds(members.get(stackOf(lone)) as number[]).includes('full')) {
-    const swap = (a: number, b: number) => ([units[a], units[b]] = [units[b], units[a]])
-    const groups = [...members.values()]
+    const groups = [...members.entries()].filter(([k]) => !fullStart(k)).map(([, g]) => g)
     const clean = groups.find((g) => !kinds(g).includes('full') && !kinds(g).includes('lone'))
     if (clean) swap(lone, clean[0])
     else {
@@ -367,7 +382,47 @@ function planVessel(
     }
   }
 
-  stowDischarge(units, cells, spec.holdTiers)
+  // #446: stacks that start `full` (over a 40 ft ROB cell) take 40 ft boxes only. When the call has fewer 40s than such
+  // cells, the top cells of those stacks move onto the lowest stacks still open (the deck, or a hold stack over twin-20
+  // ROB), so a section's tops may differ by two tiers there.
+  const startsFull = (c: { bay: number; row: number; tier: number }) => floors(c.bay, c.row, c.tier >= spec.holdTiers).state === 'full'
+  let excess = cells.filter(startsFull).length - units.filter((u) => cellKindOf(u.boxes) === 'full').length
+  if (excess > 0) {
+    const topOf = new Map<string, number>()
+    for (const c of cells) {
+      const k = `${c.bay}:${c.row}:${c.tier >= spec.holdTiers}`
+      topOf.set(k, Math.max(topOf.get(k) ?? -1, c.tier))
+    }
+    const openTops: { bay: number; row: number; deck: boolean; next: number }[] = []
+    for (let bay = 0; bay < spec.bays; bay++)
+      for (const deck of [false, true])
+        for (const row of rowsOut) {
+          const floor = floors(bay, row, deck)
+          if (robBays.has(bay) || floor.state !== 'open') continue
+          openTops.push({ bay, row, deck, next: Math.max(floor.tier, (topOf.get(`${bay}:${row}:${deck}`) ?? -1) + 1) })
+        }
+    // the highest full-start cells go first, so their stacks never float
+    const movable = cells.map((_, i) => i).filter((i) => startsFull(cells[i])).sort((a, b) => cells[b].tier - cells[a].tier)
+    for (const i of movable) {
+      if (excess <= 0) break
+      const c = cells[i]
+      if (c.tier !== topOf.get(`${c.bay}:${c.row}:${c.tier >= spec.holdTiers}`)) continue
+      let pick: (typeof openTops)[number] | null = null
+      for (const o of openTops) if (o.next < (o.deck ? tiers : spec.holdTiers) && isCellUsable(spec, o.row, o.next) && (!pick || o.next < pick.next)) pick = o
+      if (!pick) break
+      occupied.delete(`${c.bay}:${c.row}:${c.tier}`)
+      topOf.set(`${c.bay}:${c.row}:${c.tier >= spec.holdTiers}`, c.tier - 1)
+      cells[i] = { bay: pick.bay, row: pick.row, tier: pick.next }
+      occupied.add(`${pick.bay}:${pick.row}:${pick.next}`)
+      pick.next++
+      excess--
+    }
+  }
+
+  stowDischarge(units, cells, spec.holdTiers, (stack) => {
+    const [bay, row, deck] = stack.split(':')
+    return floors(Number(bay), Number(row), deck === 'true').state === 'full'
+  })
   /** Stacks that end in a lone 20 ft half: nothing but another half may go on top. */
   const loneStacks = new Set(
     units.flatMap((u, i) => (cellKindOf(u.boxes) === 'lone' ? [`${cells[i].bay}:${cells[i].row}:${cells[i].tier >= spec.holdTiers}`] : [])),
@@ -646,6 +701,7 @@ export function extraLoadCell(
  */
 export function planCargo(config: ScenarioConfig, seed: number, options: { stackFloors?: StackFloorsFor } = {}): CargoPlan {
   const floorsFor = options.stackFloors ?? hullFloorsFor
+  const layered = arrivalStowOf(config) === 'layered'
   const rng = makeRng(seed)
   const loadRng = makeRng(seed ^ 0x51ed270b)
   const dwellRng = makeRng(seed ^ 0x7a3b9c11)
@@ -654,9 +710,17 @@ export function planCargo(config: ScenarioConfig, seed: number, options: { stack
   const tsSources: PlannedContainer[] = []
   for (const v of config.vessels) {
     const reserved = v.load + v.transshipment + (v.empties ?? []).reduce((n, e) => n + e.count, 0)
+    const spec = vesselClass(v.sizeClass)
+    if (layered) {
+      // #446: ROB in every hold below this port's discharge; it raises each stack's floor
+      const rob = fillLayeredRob(config, seed, v, reserved)
+      planVessel(config, v, rng, serials, plan, loadRng, seed, dwellRng, tsSources, new Set(), options.stackFloors?.(v, spec) ?? robStackFloors(spec, rob))
+      plan.rob.push(...rob)
+      continue
+    }
     const robBays = pickRobBays(config, seed, v, arrivalRobBayCount(config, v, reserved))
     if (robBays.length > 0) plan.robBays[v.id] = robBays
-    planVessel(config, v, rng, serials, plan, loadRng, seed, dwellRng, tsSources, new Set(robBays), floorsFor(v, vesselClass(v.sizeClass)))
+    planVessel(config, v, rng, serials, plan, loadRng, seed, dwellRng, tsSources, new Set(robBays), floorsFor(v, spec))
     plan.rob.push(...fillRobBays(config, seed, v, robBays))
   }
   if (loadFlowEnabled(config)) {

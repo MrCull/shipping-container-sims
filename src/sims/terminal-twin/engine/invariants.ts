@@ -211,7 +211,7 @@ const cellsFloatFree = (state: SimState, vesselId: string): boolean => {
   return true
 }
 
-/** #269: `stowage.order` holds for the vessel (the same three rules as its scan, over the slot occupants of each cell; ROB boxes do not count). */
+/** #269: `stowage.order` holds for the vessel (the same three rules as its scan, for the slot occupants of each cell; a ROB box below counts, #446). */
 const cellsInOrder = (state: SimState, vesselId: string): boolean => {
   const occ = vesselOccupancyOf(state, vesselId)
   const spec = vesselClass(state.vessels[vesselId].sizeClass)
@@ -225,7 +225,6 @@ const cellsInOrder = (state: SimState, vesselId: string): boolean => {
       let supported = false
       if (below)
         for (const b of below) {
-          if (!isSlotOccupant(b)) continue
           count++
           if (b.half === null) whole = true
           if (b.half === null || s.half === null || b.half === s.half) supported = true
@@ -934,7 +933,8 @@ export const INVARIANTS: Invariant[] = [
     description:
       'Stowage order: a box on board never lies above an empty cell. Every filled load slot above the bottom tier of its ' +
       'section (hold floor or hatch cover) has a box directly below it, so lower tiers are loaded before upper tiers. ' +
-      'A 20 ft box never sits on a 40 ft box, and a 40 ft box rests only on a 40 ft box or on two filled 20 ft halves.',
+      'A 20 ft box never sits on a 40 ft box, and a 40 ft box rests only on a 40 ft box or on two filled 20 ft halves. ' +
+      'A ROB box below counts as a box (#446).',
     scoped: true,
     check(state, _config, scope) {
       const messages: string[] = []
@@ -949,6 +949,14 @@ export const INVARIANTS: Invariant[] = [
         filled.set(key, [...(filled.get(key) ?? []), s.half])
         boxes.push(s)
         if (s.purpose === 'load' || s.purpose === 'transshipment') loads.push(s)
+      }
+      // #446: a box stowed over a layered ROB layer rests on it
+      for (const vessel of Object.values(state.vessels)) {
+        if (scope && !scope.vessels.has(vessel.id)) continue
+        for (const b of vessel.robBoxes ?? []) {
+          const key = `${vessel.id}:${b.bay}:${b.row}:${b.tier}`
+          filled.set(key, [...(filled.get(key) ?? []), b.half])
+        }
       }
       // TT-R07: no 20 ft box on a 40 ft box; a 40 ft box only on a 40 ft box or on two 20 ft halves (cell-level, per section)
       for (const s of boxes) {

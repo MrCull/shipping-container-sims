@@ -1299,10 +1299,9 @@ export function createInitialState(
       remainingLoad: 0,
     }
   }
-  for (const [id, bays] of Object.entries(plan.robBays)) {
-    state.vessels[id].robBays = [...bays]
-    state.vessels[id].robBoxes = plan.rob.filter((b) => b.vesselId === id)
-  }
+  for (const [id, bays] of Object.entries(plan.robBays)) state.vessels[id].robBays = [...bays]
+  // ROB boxes of ROB bays and of a layered arrival stow (#446: in every hold, no ROB bays)
+  for (const b of plan.rob) (state.vessels[b.vesselId].robBoxes ??= []).push(b)
   for (const s of plan.slots) state.vesselSlots[s.id] = { ...s, containerId: null }
   const hatchCovers = hatchEnabled(config) && subsystems.quay !== 'off'
   if (hatchCovers) createHatchPanels(state, config)

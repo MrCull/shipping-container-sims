@@ -1,0 +1,126 @@
+/**
+ * #446: layered arrival stow. Every bay's hold carries later-port (ROB) boxes at the bottom, this port's discharge on
+ * top, and the load goes on top of the ROB. Seams: `planCargo`, `validateScenario`, `robStackFloors`.
+ */
+import { describe, expect, it } from 'vitest'
+import { planCargo, type CargoPlan } from '../scenario/bayPlan'
+import { presets } from '../scenario/presets'
+import { fixtures } from '../scenario/fixtures'
+import { robStackFloors } from '../scenario/stackFloors'
+import { validateScenario } from '../scenario/validate'
+import type { ArrivalStow, ScenarioConfig } from '../scenario/types'
+import { cellCapacity, vesselClass } from '../scenario/vesselClasses'
+
+const withStow = (config: ScenarioConfig, arrivalStow: ArrivalStow, extra: Partial<ScenarioConfig> = {}): ScenarioConfig => ({
+  ...config,
+  ...extra,
+  vesselPlanning: { ...config.vesselPlanning, arrivalStow },
+})
+
+const preset = presets['TTI Algeciras baseline']()
+/** Vessels whose ROB the per-bay room cap holds below the arrival fill (the baseline's V004). */
+const CAPPED = ['V004']
+
+/** Worked bays of a vessel: bays with a discharge or load slot in the hold. */
+const workedHoldBays = (plan: CargoPlan, vesselId: string) => new Set(plan.slots.filter((s) => s.vesselId === vesselId && !s.deck).map((s) => s.bay))
+
+describe('layered arrival stow (#446)', () => {
+  it('validator: robBayFraction above 0 with layered names rob-bays', () => {
+    const { errors } = validateScenario(withStow(preset, 'layered', { robBayFraction: 0.2 }))
+    expect(errors.map((e) => String(e.params?.detail)).join('\n')).toMatch(/arrivalStow: 'rob-bays'/)
+    expect(validateScenario(withStow(preset, 'rob-bays', { robBayFraction: 0.2 })).errors).toEqual([])
+  })
+
+  it.each(['grouped', 'round-robin'] as const)('every worked bay has hold ROB, level, never on deck, nothing at or below it (%s)', (rule) => {
+    const config = withStow({ ...preset, vesselPlanning: { ...preset.vesselPlanning, loadStowage: rule } }, 'layered')
+    const plan = planCargo(config, config.seed)
+    expect(Object.keys(plan.robBays)).toEqual([])
+    for (const v of config.vessels) {
+      const spec = vesselClass(v.sizeClass)
+      const rob = plan.rob.filter((b) => b.vesselId === v.id)
+      const robTops = new Map<number, number>()
+      for (const b of rob) {
+        if (b.deck) expect(plan.slots.some((s) => s.vesselId === v.id && s.bay === b.bay && !s.deck), b.slotId).toBe(false)
+        robTops.set(b.bay, Math.max(robTops.get(b.bay) ?? 0, b.tier + 1))
+      }
+      for (const bay of workedHoldBays(plan, v.id)) expect(robTops.has(bay), `${v.id} bay ${bay}`).toBe(true)
+      const tops = [...robTops.values()]
+      expect(Math.max(...tops) - Math.min(...tops), v.id).toBeLessThanOrEqual(1)
+      // nothing booked or stowed at or below a ROB box of its stack
+      const floors = robStackFloors(spec, rob)
+      for (const s of plan.slots.filter((x) => x.vesselId === v.id))
+        expect(s.tier, s.id).toBeGreaterThanOrEqual(floors(s.bay, s.row, s.deck).tier)
+      // arrival fill: discharge cells plus ROB cells over every cell of the hull
+      const cells = new Set([
+        ...plan.slots.filter((s) => s.vesselId === v.id && s.purpose === 'discharge').map((s) => `${s.bay}:${s.row}:${s.tier}`),
+        ...rob.map((b) => `${b.bay}:${b.row}:${b.tier}`),
+      ])
+      const fill = cells.size / cellCapacity(spec)
+      // capped: the bays keep room for the call's own cells (+10 %), so the vessel arrives emptier, never overfilled
+      if (!CAPPED.includes(v.id)) expect(fill, v.id).toBeGreaterThanOrEqual(0.6)
+      expect(fill, v.id).toBeLessThanOrEqual(0.8)
+    }
+  })
+
+  it.each(['grouped', 'round-robin'] as const)('TT-R07 holds from the ROB up, for the discharge and for the load (%s)', (rule) => {
+    const config = withStow({ ...preset, vesselPlanning: { ...preset.vesselPlanning, loadStowage: rule } }, 'layered')
+    const plan = planCargo(config, config.seed)
+    for (const side of ['discharge', 'load'] as const) {
+      // per stack: cell kind by tier (ROB, then this side's slots)
+      const stacks = new Map<string, Map<number, string[]>>()
+      const put = (vesselId: string, bay: number, row: number, deck: boolean, tier: number, half: string | null) => {
+        const k = `${vesselId}:${bay}:${row}:${deck}`
+        const s = stacks.get(k) ?? new Map<number, string[]>()
+        s.set(tier, [...(s.get(tier) ?? []), String(half)])
+        stacks.set(k, s)
+      }
+      for (const b of plan.rob) put(b.vesselId, b.bay, b.row, b.deck, b.tier, b.half)
+      for (const s of plan.slots) {
+        const isLoad = s.purpose !== 'discharge' || s.loadPurpose !== undefined
+        if (side === 'discharge' ? s.purpose === 'discharge' : isLoad) put(s.vesselId, s.bay, s.row, s.deck, s.tier, s.half)
+      }
+      for (const [k, s] of stacks) {
+        let seenFull = false
+        let seenLone = false
+        for (const tier of [...s.keys()].sort((a, b) => a - b)) {
+          const halves = s.get(tier) as string[]
+          const kind = halves[0] === 'null' ? 'full' : halves.length === 2 ? 'pair' : 'lone'
+          if (kind !== 'full') expect(seenFull, `${side} 20 on a 40 in ${k} tier ${tier}`).toBe(false)
+          if (kind === 'full') expect(seenLone, `${side} 40 on a lone 20 in ${k} tier ${tier}`).toBe(false)
+          seenFull ||= kind === 'full'
+          seenLone ||= kind === 'lone'
+        }
+      }
+    }
+  })
+
+  it('a small call (peak day at moves scale 0.1) still arrives 60 to 80 % full, deck ROB only over unworked holds', () => {
+    const small = withStow(presets['TTI Algeciras, peak day']({ movesScale: 0.1 }), 'layered')
+    const plan = planCargo(small, small.seed)
+    for (const v of small.vessels) {
+      const spec = vesselClass(v.sizeClass)
+      const rob = plan.rob.filter((b) => b.vesselId === v.id)
+      const holdWorked = workedHoldBays(plan, v.id)
+      for (const b of rob) if (b.deck) expect(holdWorked.has(b.bay), b.slotId).toBe(false)
+      const cells = new Set([
+        ...plan.slots.filter((s) => s.vesselId === v.id && s.purpose === 'discharge').map((s) => `${s.bay}:${s.row}:${s.tier}`),
+        ...rob.map((b) => `${b.bay}:${b.row}:${b.tier}`),
+      ])
+      const fill = cells.size / cellCapacity(spec)
+      // capped: the bays keep room for the call's own cells (+10 %), so the vessel arrives emptier, never overfilled
+      if (!CAPPED.includes(v.id)) expect(fill, v.id).toBeGreaterThanOrEqual(0.6)
+      expect(fill, v.id).toBeLessThanOrEqual(0.8)
+    }
+  })
+
+  it('fixtures without arrivalFill plan identically under layered and rob-bays', () => {
+    for (const [name, config] of Object.entries(fixtures)) {
+      if (config.arrivalFill !== undefined || (config.robBayFraction ?? 0) > 0) continue
+      expect(planCargo(withStow(config, 'layered'), config.seed), name).toEqual(planCargo(withStow(config, 'rob-bays'), config.seed))
+    }
+  })
+
+  it('rob-bays plans exactly as before (no arrivalStow)', () => {
+    expect(planCargo(withStow(preset, 'rob-bays'), preset.seed)).toEqual(planCargo(preset, preset.seed))
+  })
+})

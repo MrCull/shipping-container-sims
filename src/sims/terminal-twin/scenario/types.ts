@@ -396,6 +396,13 @@ export type StowSequence = 'tier'
  */
 export type LoadStowage = 'grouped' | 'round-robin'
 
+/**
+ * Arrival stow (#446): how an arriving vessel's later-port (ROB) boxes lie. `layered`: in every bay's hold, below this
+ * port's discharge, at one level height; they raise each stack's floor (`scenario/stackFloors.ts`). `rob-bays`: whole
+ * bays set aside for ROB (the 0.71.0 arrival stow).
+ */
+export type ArrivalStow = 'layered' | 'rob-bays'
+
 export interface VesselPlanningConfig {
   /** Default `pod-weight` (since ENGINE_VERSION 0.25.0); `as-today` is the rollback. */
   ordering?: VesselOrdering
@@ -406,6 +413,8 @@ export interface VesselPlanningConfig {
   stowSequence?: StowSequence
   /** Load stowage (#430): `grouped` (default) or `round-robin` (the rollback). See {@link LoadStowage}. */
   loadStowage?: LoadStowage
+  /** Arrival stow (#446): where the ROB boxes lie. See {@link ArrivalStow}. */
+  arrivalStow?: ArrivalStow
 }
 
 /**
