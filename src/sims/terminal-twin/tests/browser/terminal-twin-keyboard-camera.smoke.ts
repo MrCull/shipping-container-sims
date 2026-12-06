@@ -72,10 +72,11 @@ test('held keys pan, orbit and zoom; release stops; typing is ignored; follow is
   for (const k of ['x', 'y', 'z'] as const) expect(p4.target[k], `target ${k}`).toBeCloseTo(p3.target[k], 6)
   await page.keyboard.press('Escape')
 
-  // A camera key releases follow mode.
+  // A camera key releases follow mode. Pick a truck in the terminal (visible): one that left before the display time stays
+  // in sceneState() until the next frame prunes it, and the inspector shows nothing (no Follow button) for a gone truck.
   const truck = await page.evaluate(async () => {
     await window.__tt!.runUntil({ eventType: 'TruckArrived' })
-    return Object.keys(window.__tt!.sceneState()!.trucks)[0]
+    return Object.entries(window.__tt!.sceneState()!.trucks).find(([, s]) => s.visible)![0]
   })
   await page.evaluate((id) => window.__tt!.select(id), truck)
   await page.getByTestId('tt-follow').click()
