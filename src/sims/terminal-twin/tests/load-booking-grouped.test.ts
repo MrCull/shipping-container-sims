@@ -22,7 +22,8 @@ const ports = DEFAULT_PORT_ROTATION.ports
 /** POD rank in the rotation: a later port is a higher index. */
 const podRank = (ports: readonly string[], pod: string | undefined): number => Math.max(0, pod ? ports.indexOf(pod) : 0)
 
-function config(loadStowage?: LoadStowage): ScenarioConfig {
+/** The test config, `grouped` unless told otherwise (`null`: no `loadStowage`, the default since #448 `tier-first`). */
+function config(loadStowage: LoadStowage | null = 'grouped'): ScenarioConfig {
   const b = new ScenarioBuilder('grp', 'grouped load stowage')
     .seed(11)
     .quay(400, { mooringS: 60, unmooringS: 60 })
@@ -76,9 +77,10 @@ describe('grouped load stowage (bay-plan generator)', () => {
   const plan = planCargo(config(), 11)
   const cells = loadCells(plan)
 
-  it('is the default', () => {
-    expect(DEFAULT_LOAD_STOWAGE).toBe('grouped')
+  it('is selectable (the default until #448 made it tier-first)', () => {
+    expect(DEFAULT_LOAD_STOWAGE).toBe('tier-first')
     expect(loadStowageOf(config())).toBe('grouped')
+    expect(loadStowageOf(config(null))).toBe('tier-first')
     expect(cells.length).toBe(90 + 20 + 6)
   })
 
@@ -195,11 +197,12 @@ describe('engine runs', () => {
   }
   beforeAll(() => {
     // a config save made before #430 has no loadStowage: it loads and plans with the default
-    const file = makeConfigSave('before 430', config(), 11, new Date('2026-12-01T00:00:00Z'))
+    const file = makeConfigSave('before 430', config(null), 11, new Date('2026-12-01T00:00:00Z'))
     const loaded = planLoad(parseSaveFile(JSON.stringify(file)))
     if (loaded.action !== 'config') throw new Error(`unexpected ${loaded.action}`)
     expect(loaded.config.vesselPlanning?.loadStowage).toBeUndefined()
-    grouped = run(loaded.config)
+    expect(run(loaded.config).invariants.violations).toBe(0)
+    grouped = run(config())
     roundRobin = run(config('round-robin'))
   })
 

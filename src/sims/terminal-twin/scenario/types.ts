@@ -391,10 +391,11 @@ export type StowSequence = 'tier'
 
 /**
  * Load stowage (spec #425, #430, ENGINE_VERSION 0.65.0): how the bay-plan generator books load boxes to cells.
- * `grouped` (default) books by profile: one size per bay section where the mix allows, POD bands with later ports
+ * `tier-first` (default since #448, 0.73.0) fills each bay's hold lowest tier first across every row, then the deck,
+ * with twin 20s below 40s, later PODs and heavier boxes lower inside that order, empties on top. `grouped` books by profile: one size per bay section where the mix allows, POD bands with later ports
  * lower, empties on top. `round-robin` is the rollback: one unit per bay in turn (the bookings of 0.64.0).
  */
-export type LoadStowage = 'grouped' | 'round-robin'
+export type LoadStowage = 'tier-first' | 'grouped' | 'round-robin'
 
 /**
  * Arrival stow (#446): how an arriving vessel's later-port (ROB) boxes lie. `layered`: in every bay's hold, below this
@@ -411,7 +412,7 @@ export interface VesselPlanningConfig {
    * default: discharge highest tier first across all stacks, load lowest tier first.
    */
   stowSequence?: StowSequence
-  /** Load stowage (#430): `grouped` (default) or `round-robin` (the rollback). See {@link LoadStowage}. */
+  /** Load stowage (#430, #448): `tier-first` (default), `grouped` or `round-robin` (the rollbacks). See {@link LoadStowage}. */
   loadStowage?: LoadStowage
   /** Arrival stow (#446): where the ROB boxes lie. See {@link ArrivalStow}. */
   arrivalStow?: ArrivalStow

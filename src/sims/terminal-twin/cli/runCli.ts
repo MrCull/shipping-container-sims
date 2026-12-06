@@ -72,7 +72,7 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
                          instant keeps the events with zero durations; off removes the subsystem. Impossible
                          combinations (e.g. yard=off with asc=real) exit with code 2
   --ordering <name>      Vessel Planning work order inside a package: pod-weight (default) | as-today
-  --load-stowage <name>  Load booking: grouped (default; by profile) | round-robin (the 0.64.0 bookings)
+  --load-stowage <name>  Load booking: tier-first (default; lowest tier first) | grouped (by profile) | round-robin (the 0.64.0 bookings)
   --arrival-stow <name>  Arrival ROB: layered (ROB in every hold, below the discharge) | rob-bays (whole ROB bays, 0.71.0)
   --no-fail-fast         Keep running after an invariant violation
   --end <cond>           End condition (repeatable; the first one met ends the run): moves:<n> | vessels:<n> | time:<s>

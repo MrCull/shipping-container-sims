@@ -3,10 +3,10 @@
   "seed": 7,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "1c5400fa0c7b33",
+  "eventLogHash": "17e4fcbb89e8da",
   "kpis": {
-    "simTimeS": 24688.956,
-    "eventsProcessed": 4498,
+    "simTimeS": 24769.405,
+    "eventsProcessed": 4469,
     "movesCompleted": 104,
     "vesselsCompleted": 1,
     "sts": {
@@ -14,7 +14,7 @@
         "moves": 104,
         "cycles": 87,
         "twinLifts": 17,
-        "grossMovesPerHour": 15.34,
+        "grossMovesPerHour": 15.29,
         "railWaitS": 0
       }
     },
@@ -25,8 +25,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 60,
-        "departedAtS": 24688.956,
-        "turnaroundS": 24628.956,
+        "departedAtS": 24769.405,
+        "turnaroundS": 24709.405,
         "sts": [
           "STS01"
         ]
@@ -40,16 +40,16 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 24628.956,
+        "total": 24709.405,
         "vessels": 1
       }
     },
     "handlers": {
       "stsGroundPosition": {
         "handler": "strategy:lowest-free-lane",
-        "calls": 120,
-        "resolved": 120,
-        "ok": 120,
+        "calls": 122,
+        "resolved": 122,
+        "ok": 122,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -131,9 +131,9 @@
       },
       "ascDispatch": {
         "handler": "strategy:waterside-first",
-        "calls": 296,
-        "resolved": 296,
-        "ok": 296,
+        "calls": 295,
+        "resolved": 295,
+        "ok": 295,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -194,9 +194,9 @@
       },
       "workPackageRelease": {
         "handler": "strategy:keep-k-ahead",
-        "calls": 62,
-        "resolved": 62,
-        "ok": 62,
+        "calls": 51,
+        "resolved": 51,
+        "ok": 51,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -240,17 +240,17 @@
       "shcs": {
         "SHC01": {
           "jobs": 84,
-          "emptyDistanceM": 22928.768,
-          "loadedDistanceM": 10144.232,
-          "reservationWaitS": 345.48,
+          "emptyDistanceM": 22930.134,
+          "loadedDistanceM": 10225.866,
+          "reservationWaitS": 302.961,
           "stateS": {
-            "parked": 15718.517,
-            "moving-to-collect": 2581.634,
-            "queuing-to-collect": 3.002,
-            "collecting": 2539.947,
+            "parked": 15836.202,
+            "moving-to-collect": 2544.839,
+            "queuing-to-collect": 0,
+            "collecting": 2534.374,
             "moving-to-deliver": 294,
             "queuing-to-deliver": 0,
-            "delivering": 3551.857
+            "delivering": 3559.99
           },
           "handovers": 168,
           "parkingReturns": 84,
@@ -258,17 +258,17 @@
         },
         "SHC02": {
           "jobs": 20,
-          "emptyDistanceM": 5529.5,
-          "loadedDistanceM": 2708.5,
-          "reservationWaitS": 223.867,
+          "emptyDistanceM": 5553.134,
+          "loadedDistanceM": 2708.866,
+          "reservationWaitS": 79.772,
           "stateS": {
-            "parked": 22367.429,
-            "moving-to-collect": 708.936,
-            "queuing-to-collect": 4.161,
-            "collecting": 675.704,
+            "parked": 22584.896,
+            "moving-to-collect": 564.49,
+            "queuing-to-collect": 6.453,
+            "collecting": 676.323,
             "moving-to-deliver": 70,
             "queuing-to-deliver": 0,
-            "delivering": 862.727
+            "delivering": 867.244
           },
           "handovers": 40,
           "parkingReturns": 20,
@@ -280,7 +280,7 @@
           "loadedDistanceM": 0,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 24688.956,
+            "parked": 24769.405,
             "moving-to-collect": 0,
             "queuing-to-collect": 0,
             "collecting": 0,
@@ -294,7 +294,7 @@
         }
       },
       "stsGroundPositionWaitS": {
-        "STS01": 4086.35
+        "STS01": 4065.069
       }
     },
     "yard": {
@@ -327,23 +327,23 @@
       "ascs": {
         "B01-ASC1": {
           "jobs": 104,
-          "gantryM": 12872.4,
-          "trolleyM": 1242.7,
-          "hoistM": 4974.658,
+          "gantryM": 13180.6,
+          "trolleyM": 1277.7,
+          "hoistM": 4968.866,
           "padWaitS": 0,
-          "railWaitS": 10.392,
-          "busyS": 13841.197,
+          "railWaitS": 22.936,
+          "busyS": 13900.96,
           "yields": 0
         },
         "B01-ASC2": {
           "jobs": 0,
-          "gantryM": 12,
+          "gantryM": 15.35,
           "trolleyM": 0,
           "hoistM": 0,
           "padWaitS": 0,
           "railWaitS": 0,
-          "busyS": 10.392,
-          "yields": 1
+          "busyS": 22.936,
+          "yields": 4
         }
       }
     },
@@ -351,42 +351,42 @@
       "IMPORT": {
         "count": 55,
         "departed": 0,
-        "meanS": 13193.055,
-        "maxS": 24558.119
+        "meanS": 13272.895,
+        "maxS": 24638.567
       },
       "EXPORT": {
         "count": 44,
         "departed": 44,
-        "meanS": 20213.693,
-        "maxS": 252152.682
+        "meanS": 20347.907,
+        "maxS": 252219.394
       },
       "STORAGE": {
         "count": 9,
         "departed": 0,
-        "meanS": 245457.43,
-        "maxS": 616255.956
+        "meanS": 245509.73,
+        "maxS": 616336.405
       }
     },
     "hatch": {
       "moves": 28,
       "removes": 14,
       "replaces": 14,
-      "stsTimeS": 7232.024,
-      "waitS": 970.807,
+      "stsTimeS": 7225.771,
+      "waitS": 968.02,
       "sts": {
         "STS01": {
           "moves": 28,
-          "timeS": 7232.024,
-          "waitS": 970.807
+          "timeS": 7225.771,
+          "waitS": 968.02
         }
       }
     },
     "workPackages": {
-      "released": 61,
-      "started": 61,
-      "completed": 61,
-      "leadTimeMeanS": 787.607,
-      "leadTimeMaxS": 1773.892,
+      "released": 50,
+      "started": 50,
+      "completed": 50,
+      "leadTimeMeanS": 964.099,
+      "leadTimeMaxS": 2247.444,
       "boxesLoaded": 44
     },
     "ordering": {
@@ -396,30 +396,30 @@
       },
       "load": {
         "boxes": 40,
-        "podOnEarlier": 0,
-        "heavyOnLight": 1
+        "podOnEarlier": 1,
+        "heavyOnLight": 2
       }
     },
     "loadStowage": {
-      "loadPackages": 19,
-      "meanProfilesPerPackage": 1,
+      "loadPackages": 8,
+      "meanProfilesPerPackage": 4.25,
       "loadBoxes": 44,
-      "freedCellBoxes": 30,
-      "freedCellPct": 68.182,
+      "freedCellBoxes": 31,
+      "freedCellPct": 70.455,
       "vessels": {
         "V001": {
           "arrivalFillPct": 12.798,
           "filledCells": 43,
           "cells": 336,
           "loadBoxes": 44,
-          "freedCellBoxes": 30
+          "freedCellBoxes": 31
         }
       }
     }
   },
   "invariants": {
     "enabled": true,
-    "checks": 3792,
+    "checks": 3773,
     "violations": 0,
     "first": null
   },

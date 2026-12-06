@@ -61,7 +61,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `transshipment?`, `emptyPool?`, `emptyAllocation?` | dwell distribution (`DEFAULT_TRANSSHIPMENT`: lognormal median 2 days, sigma 0.6), starting empties, `matchLine` |
 | `containerProps?` | port rotation, direction mix, weights, weight classes, expected dwell |
 | `robBayFraction?`, `robFill?` (0.7), `arrivalFill?` | ROB bays and arrival stow (`scenario/robBays.ts`; see [subsystems/quay.md](subsystems/quay.md)) |
-| `workPackages?`, `vesselPlanning?` | `releaseAhead`; `ordering` (`pod-weight` default, or `as-today`), `stowSequence` (`tier`), `loadStowage` (`grouped` default, or `round-robin`; #430, [subsystems/quay.md](subsystems/quay.md)) |
+| `workPackages?`, `vesselPlanning?` | `releaseAhead`; `ordering` (`pod-weight` default, or `as-today`), `stowSequence` (`tier`), `loadStowage` (`tier-first` default since #448, or `grouped`, or `round-robin`; #430, [subsystems/quay.md](subsystems/quay.md)) |
 | `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch` |
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, teardropLoop ([subsystems/landside.md](subsystems/landside.md)) |

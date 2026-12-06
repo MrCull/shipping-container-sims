@@ -83,8 +83,8 @@ describe('loadStowage summary block', () => {
     expect(k.loadBoxes).toBe(loads.length)
     expect(k.freedCellBoxes).toBe(expected)
     expect(k.vessels.V001.filledCells).toBe(discharge.size)
-    // grouped stowage (the default) cuts one load package per profile band (#431)
-    expect(k.meanProfilesPerPackage).toBe(1)
+    // tier-first (the default since #448) cuts load packages per bay section, not per profile band (`grouped`, #431)
+    expect(k.meanProfilesPerPackage).toBeGreaterThan(1)
   })
 
   it('tt:run prints the block', () => {
