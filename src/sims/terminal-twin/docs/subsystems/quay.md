@@ -252,8 +252,8 @@ looks stowed (`arrivalRobBayCount`).
   bottom up and level, twin-20 cells first then 40 ft (`stackAccepts`), heaviest first within a kind. PODs come from
   the ports after the terminal in the rotation (`laterPorts`). Lines and empty share follow `config.cargo`.
 - A vessel whose working bays cannot hold its discharge and load throws at planning ("do not fit"): lower the fraction.
-  `validateRob` runs in `validateScenario`. Peak-day preset: `PEAK_DAY_ROB` (30 % of bays, 70 % full,
-  `terminals/tti-algeciras/constants.ts`).
+  `validateRob` runs in `validateScenario`. No preset sets ROB bays since spec #443 (the peak day's 30 % went with
+  the layered default); fixture `rob-bays` and `.robBays()` in the builder still do.
 
 ## STS ground positions
 

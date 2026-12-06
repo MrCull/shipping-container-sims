@@ -135,7 +135,7 @@ describe('layered arrival stow (#446)', () => {
   // every preset under layered, each planned once; the vessels the per-bay load-room cap holds below 60 %
   // are named (spec #443: "except a vessel whose load-room cap applies, which must be capped")
   it.each(Object.keys(presets))('%s arrives 60 to 80 percent full under layered, except its capped vessels', (name) => {
-    const config = withStow(presets[name](), 'layered') // the peak day ships rob-bays (owner decision); layered here
+    const config = withStow(presets[name](), 'layered') // every preset ships layered (the peak day since the owner's #443 decision)
     const plan = planCargo(config, config.seed)
     const low: string[] = []
     for (const v of config.vessels) {

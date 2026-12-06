@@ -16,8 +16,12 @@ The engine's cranes, yard, KPIs and invariants are built around containers that 
   (`robStackFloors`): discharge and every load booking start above them, in the TT-R07 state the ROB leaves.
 - No deck ROB over a hold the call works: deck ROB only where the hold is full of ROB, so its hatch stays closed.
   Invariants `rob.floor` and `rob.no-deck-over-opened-hatch` hold it.
+- A share of the stacks equal to the call's 20 ft share holds twin-20 ROB cells only, so 20 ft discharge and load
+  find open stacks; without it small calls ran out of 40 ft cells. This is the one composition rule beyond 0.71.0's
+  besides the farthest port lowest, kept by the owner at the #443 review.
 - Restows (moving ROB to reach cargo below it) are out of scope.
-- `rob-bays` stays selectable (`vesselPlanning.arrivalStow`, `--arrival-stow`) and plans exactly as 0.71.0.
+- `rob-bays` stays selectable (`vesselPlanning.arrivalStow`, `--arrival-stow`) and plans exactly as 0.71.0. No preset
+  uses it: the peak day's ROB bays were dropped so it runs layered.
 
 ## Consequences
 
