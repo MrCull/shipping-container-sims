@@ -1046,6 +1046,55 @@ export const INVARIANTS: Invariant[] = [
     },
   },
   {
+    id: 'bay.discharged-before-load',
+    reads: ['vessel', 'container'],
+    description:
+      'Bay discharged before loaded (spec #443): no load or transshipment box lands in a bay (deck or hold) while that bay of ' +
+      'the vessel still has a discharge box aboard, whichever STS works it.',
+    scoped: true,
+    check(state, _config, scope) {
+      const messages: string[] = []
+      const loaded: VesselSlotState[] = []
+      if (scope) {
+        // only a box that just landed can break the rule: a bay's discharge only ever shrinks
+        for (const id of scope.containers) {
+          const box = state.containers[id]
+          if (box?.custody.kind !== 'vesselSlot') continue
+          const slot = state.vesselSlots[box.custody.id]
+          if (slot && slot.containerId === id && slot.purpose !== 'discharge') loaded.push(slot)
+        }
+      } else {
+        for (const s of Object.values(state.vesselSlots)) if (s.containerId && s.purpose !== 'discharge') loaded.push(s)
+      }
+      if (loaded.length === 0) return messages
+      const aboardByVessel = new Map<string, Map<number, string[]>>()
+      const dischargeAboard = (vesselId: string): Map<number, string[]> => {
+        let byBay = aboardByVessel.get(vesselId)
+        if (!byBay) {
+          byBay = new Map()
+          for (const s of vesselSlotsOf(state, vesselId)) {
+            if (s.purpose !== 'discharge' || !s.containerId) continue
+            const held = byBay.get(s.bay)
+            if (held) held.push(s.containerId)
+            else byBay.set(s.bay, [s.containerId])
+          }
+          aboardByVessel.set(vesselId, byBay)
+        }
+        return byBay
+      }
+      for (const slot of loaded) {
+        const held = dischargeAboard(slot.vesselId).get(slot.bay)
+        if (!held) continue
+        const named = held.slice(0, 3).join(', ') + (held.length > 3 ? ` and ${held.length - 3} more` : '')
+        messages.push(
+          `${slot.vesselId}: box ${slot.containerId} was loaded in ${slot.id} (bay ${slot.bay}, ${slot.deck ? 'deck' : 'hold'}) ` +
+          `while bay ${slot.bay} still has ${held.length} discharge box(es) aboard: ${named}`,
+        )
+      }
+      return messages
+    },
+  },
+  {
     id: 'hull.profile',
     reads: ['vessel', 'container'],
     description:
