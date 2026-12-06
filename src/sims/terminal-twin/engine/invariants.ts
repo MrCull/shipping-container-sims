@@ -48,6 +48,7 @@ import type { ScenarioConfig } from '../scenario/types'
 import { hatchPanelId, hatchPanelOfRow, isCellUsable, isStackBase, vesselClass, vesselSlotId } from '../scenario/vesselClasses'
 import { hatchSettings } from './hatch'
 import type { RobBox } from '../scenario/robBays'
+import { robTopsOf, stackKey } from '../scenario/stackFloors'
 
 export interface InvariantViolation {
   invariant: string
@@ -66,23 +67,6 @@ export interface InvariantViolation {
  */
 export type InvariantKind = 'container' | 'yardSlot' | 'vessel' | 'equipment' | 'reservation' | 'time'
 
-/** What the last event touched, for invariants that can check less than the whole state. */
-/** #446: the top ROB tier of each stack (`bay:row:deck`) of a vessel, cached per ROB list (ROB never moves). */
-const robTopsCache = new WeakMap<readonly RobBox[], Map<string, number>>()
-function robTopsOf(rob: readonly RobBox[] | undefined): Map<string, number> {
-  if (!rob || rob.length === 0) return EMPTY_TOPS
-  let tops = robTopsCache.get(rob)
-  if (!tops) {
-    tops = new Map()
-    for (const b of rob) {
-      const k = `${b.bay}:${b.row}:${b.deck}`
-      tops.set(k, Math.max(tops.get(k) ?? -1, b.tier))
-    }
-    robTopsCache.set(rob, tops)
-  }
-  return tops
-}
-const EMPTY_TOPS = new Map<string, number>()
 const deckRobCache = new WeakMap<readonly RobBox[], RobBox[]>()
 function deckRobOf(rob: readonly RobBox[] | undefined): RobBox[] {
   if (!rob || rob.length === 0) return []
@@ -91,6 +75,7 @@ function deckRobOf(rob: readonly RobBox[] | undefined): RobBox[] {
   return deck
 }
 
+/** What the last event touched, for invariants that can check less than the whole state. */
 export interface InvariantScope {
   /** Containers named by the event's subjects. */
   containers: readonly string[]
@@ -1089,7 +1074,7 @@ export const INVARIANTS: Invariant[] = [
         }
       } else slots.push(...Object.values(state.vesselSlots))
       for (const slot of slots) {
-        const top = robTopsOf(state.vessels[slot.vesselId]?.robBoxes).get(`${slot.bay}:${slot.row}:${slot.deck}`)
+        const top = robTopsOf(state.vessels[slot.vesselId]?.robBoxes).get(stackKey(slot.bay, slot.row, slot.deck))?.tier
         if (top !== undefined && slot.tier <= top)
           messages.push(`${slot.vesselId}: slot ${slot.id} (${slot.purpose}) lies at or below a ROB box of its stack (ROB top tier ${top})`)
       }

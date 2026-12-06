@@ -121,7 +121,7 @@
     "vesselsCompleted": 2
   },
   "driverVariabilityPct": 10,
-  "vesselPlanning": { "arrivalStow": "rob-bays" },
+  "vesselPlanning": { "arrivalStow": "rob-bays", "loadStowage": "grouped" },
   "robBayFraction": 0.43,
   "robFill": 0.7,
   "shcs": [

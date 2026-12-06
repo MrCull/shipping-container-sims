@@ -21,6 +21,9 @@ import type { ArrivalStow, ContainerSize, PortRotation, ScenarioConfig, VesselCo
 import { drawContainerProps, grossKgOf, propsStream, resolveContainerProps, type WeightClass } from './containerProps'
 import { cellCapacity, cellsPerBay, stackBaseTier, vesselClass, vesselSlotId, type CellHalf } from './vesselClasses'
 
+/** [A] Spare room a call keeps above the ROB: its discharge and load cells plus 10 % (ADR 0001). */
+export const CALL_ROOM_SPARE = 1.1
+
 /** [A] Default fill level of the ROB bays. */
 export const DEFAULT_ROB_FILL = 0.7
 
@@ -106,7 +109,7 @@ export function arrivalRobBayCount(
   const spec = vesselClass(v.sizeClass)
   const mix = v.sizeMix ?? config.cargo.sizeMix
   const dischargeCells = cellsOfBoxes(v.discharge, mix)
-  const needed = (dischargeCells + cellsOfBoxes(reservedBoxes, mix)) * 1.1
+  const needed = (dischargeCells + cellsOfBoxes(reservedBoxes, mix)) * CALL_ROOM_SPARE
   const perBay = cellsPerBay(spec)
   const total = cellCapacity(spec)
   const maxBays = Math.min(spec.bays - 1, Math.max(0, Math.floor((total - needed) / perBay)))
@@ -187,7 +190,6 @@ export function fillRobBays(config: ScenarioConfig, seed: number, v: VesselConfi
   return out
 }
 
-
 /**
  * ROB cells per bay of a layered arrival stow (#446): the same count in every bay, so the ROB cells (`arrivalFill` of
  * the hull minus this call's discharge cells) come to their target while every bay keeps room above them for its share
@@ -206,7 +208,7 @@ export function layeredRobCellsPerBay(
   const dischargeCells = cellsOfBoxes(v.discharge, mix)
   const robTarget = target * cellCapacity(spec) - dischargeCells
   if (robTarget <= 0) return 0
-  const perBayNeed = ((dischargeCells + cellsOfBoxes(reservedBoxes, mix)) * 1.1) / spec.bays
+  const perBayNeed = ((dischargeCells + cellsOfBoxes(reservedBoxes, mix)) * CALL_ROOM_SPARE) / spec.bays
   return Math.max(0, Math.min(Math.round(robTarget / spec.bays), Math.floor(cellsPerBay(spec) - perBayNeed)))
 }
 

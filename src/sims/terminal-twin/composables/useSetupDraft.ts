@@ -13,11 +13,10 @@ import { composeScenario, type ScenarioEdits } from '../scenario/compose'
 import { applyOverrides, type ScenarioOverrides } from '../scenario/overrides'
 import { peakTrucksPerHour } from '../scenario/validate'
 import { DEFAULT_TRANSSHIPMENT } from '../scenario/dwell'
-import { DEFAULT_WARM_UP_S, DEFAULT_YARD_TARGET_PCT, type AscKinematics, type ScenarioConfig, type ShcKinematics, type StsKinematics, type SubsystemMode, type VesselConfig, type YardStartMode } from '../scenario/types'
+import { DEFAULT_WARM_UP_S, DEFAULT_YARD_TARGET_PCT, type ArrivalStow, type AscKinematics, type LoadStowage, type ScenarioConfig, type ShcKinematics, type StsKinematics, type SubsystemMode, type VesselConfig, type YardStartMode } from '../scenario/types'
 import { endFieldsOf, type EndFields } from '../modules/endConditions'
-import { arrivalStowOf } from '../scenario/robBays'
-import { loadStowageOf } from '../scenario/loadBooking'
-import type { ArrivalStow, LoadStowage } from '../scenario/types'
+import { arrivalStowOf, DEFAULT_ARRIVAL_STOW } from '../scenario/robBays'
+import { DEFAULT_LOAD_STOWAGE, loadStowageOf } from '../scenario/loadBooking'
 
 /** Plain deep copy (structuredClone cannot copy Vue reactive proxies). */
 export const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
@@ -58,8 +57,8 @@ function createSetupDraft() {
   const decisions = ref<DecisionsConfig>({})
   const modes = ref<Record<(typeof MODE_ROWS)[number], SubsystemMode>>({ quay: 'real', berth: 'real', yard: 'real' })
   // Vessel planning (#447): arrival stow and load stowage; an override only when they differ from the scenario's own.
-  const arrivalStow = ref<ArrivalStow>('rob-bays')
-  const loadStowage = ref<LoadStowage>('grouped')
+  const arrivalStow = ref<ArrivalStow>(DEFAULT_ARRIVAL_STOW)
+  const loadStowage = ref<LoadStowage>(DEFAULT_LOAD_STOWAGE)
 
   function loadDraft(scenario: string, overrides: ScenarioOverrides = {}): void {
     try {

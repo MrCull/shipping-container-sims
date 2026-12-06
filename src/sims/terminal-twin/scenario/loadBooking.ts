@@ -33,7 +33,7 @@
 import type { ContainerSize, LoadStowage, ScenarioConfig, VesselConfig } from './types'
 import { grossKgOf, type ContainerProps } from './containerProps'
 import { isCellUsable, vesselClass, type CellHalf, type VesselClassSpec } from './vesselClasses'
-import { hullStackFloors, type StackFloors } from './stackFloors'
+import { hullStackFloors, stackKey, type StackFloors } from './stackFloors'
 import { podRank } from '../engine/vesselOrdering'
 
 /** What a cell of a stack holds: two 20 ft halves, a 40 ft box (or HC), or a single 20 ft half. */
@@ -139,7 +139,7 @@ function emptyStacks(spec: VesselClassSpec, robBays: readonly number[], floors: 
       for (let row = 0; row < spec.rows; row++) {
         const { tier: base, state } = floors(bay, row, deck)
         if (base >= topOf(spec, { deck }) || !isCellUsable(spec, row, base)) continue
-        stacks.set(`${bay}:${row}:${deck}`, { bay, row, deck, next: base, state, empties: false, loneAft: null, loneAftPod: null, foreGap: false, topProfile: null })
+        stacks.set(stackKey(bay, row, deck), { bay, row, deck, next: base, state, empties: false, loneAft: null, loneAftPod: null, foreGap: false, topProfile: null })
       }
   }
   return stacks
@@ -188,7 +188,7 @@ export function loadFreeCellsOf(
     const purpose = s.loadPurpose ?? (s.purpose === 'discharge' ? null : s.purpose)
     if (purpose === null) continue
     perBay[s.bay]++
-    const k = `${s.bay}:${s.row}:${s.deck}`
+    const k = stackKey(s.bay, s.row, s.deck)
     booked.set(k, [...(booked.get(k) ?? []), s])
   }
   for (const [k, list] of booked) {

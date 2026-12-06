@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { extraLoadCell, planCargo } from '../scenario/bayPlan'
 import { ScenarioBuilder } from '../scenario/builder'
 import type { BookedSlotView } from '../scenario/loadBooking'
-import { hullStackFloors, type StackFloors, type StackFloorsFor } from '../scenario/stackFloors'
+import { hullStackFloors, robStackFloors, type StackFloors, type StackFloorsFor } from '../scenario/stackFloors'
 import { stackBaseTier, vesselClass } from '../scenario/vesselClasses'
 import type { LoadStowage } from '../scenario/types'
 
@@ -14,10 +14,8 @@ const spec = vesselClass('feeder')
 const RAISED_BAY = 1
 
 /** Every hold stack of bay 1 starts one tier above the hull floor, already `full` (a 40 ft cell below). */
-const raised: StackFloorsFor = (_v, s) => {
-  const hull = hullStackFloors(s)
-  return (bay, row, deck) => (bay === RAISED_BAY && !deck ? { tier: stackBaseTier(s, row, false) + 1, state: 'full' } : hull(bay, row, deck))
-}
+const raised: StackFloorsFor = (_v, s, own) => (bay, row, deck) =>
+  bay === RAISED_BAY && !deck ? { tier: stackBaseTier(s, row, false) + 1, state: 'full' } : own(bay, row, deck)
 
 const scenario = (rule: LoadStowage, sizeMix: Record<'20' | '40', number> = { '20': 1, '40': 1 }) =>
   new ScenarioBuilder('floors', 'stack floors')
@@ -58,8 +56,19 @@ describe('stack floors (#445)', () => {
     for (const s of loads) expect(s.tier, s.id).toBeGreaterThanOrEqual(stackBaseTier(spec, s.row, false) + 1)
   })
 
+  it('an override is handed the plan\'s own floors: the ROB floors under layered, so it composes with them', () => {
+    const config = { ...scenario('tier-first'), arrivalFill: 0.7 }
+    let own: StackFloors | null = null
+    const plan = planCargo(config, 7, { stackFloors: (_v, _s, floors) => (own = floors) })
+    expect(plan.rob.length).toBeGreaterThan(0)
+    const rob = robStackFloors(spec, plan.rob)
+    for (let bay = 0; bay < spec.bays; bay++)
+      for (let row = 0; row < spec.rows; row++) for (const deck of [false, true]) expect(own!(bay, row, deck)).toEqual(rob(bay, row, deck))
+    expect(plan).toEqual(planCargo(config, 7))
+  })
+
   it('a late export reads the same floors', () => {
-    const floors: StackFloors = raised({} as never, spec)
+    const floors: StackFloors = raised({} as never, spec, hullStackFloors(spec))
     const slots: BookedSlotView[] = []
     for (let i = 0; i < 60; i++) {
       const cell = extraLoadCell('feeder', slots, '20', [], { floors })

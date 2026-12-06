@@ -9,7 +9,7 @@ import type { RobBox } from '../scenario/robBays'
 import { planCargo, type CargoPlan } from '../scenario/bayPlan'
 import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
 
-/** sha256 (16 hex) of the Small preset's rob-bays plan at seed 7. */
+/** sha256 (16 hex) of the Small preset's rob-bays plan (load stowage `grouped`) at seed 7. Pinned at 0.72.0; it equals the 0.71.0 plan hash (the same plan computed at 5be339e, ENGINE_VERSION 0.71.0). */
 const ROB_BAYS_HASH = '3336a6761729a187'
 import { fixtures } from '../scenario/fixtures'
 import { robStackFloors } from '../scenario/stackFloors'
@@ -37,7 +37,7 @@ describe('layered arrival stow (#446)', () => {
     expect(validateScenario(withStow(preset, 'rob-bays', { robBayFraction: 0.2 })).errors).toEqual([])
   })
 
-  it.each(['grouped', 'round-robin'] as const)('every worked bay has hold ROB, level, never on deck, nothing at or below it (%s)', (rule) => {
+  it.each(['tier-first', 'grouped', 'round-robin'] as const)('every worked bay has hold ROB, level, never on deck, nothing at or below it (%s)', (rule) => {
     const config = withStow({ ...preset, vesselPlanning: { ...preset.vesselPlanning, loadStowage: rule } }, 'layered')
     const plan = planCargo(config, config.seed)
     expect(Object.keys(plan.robBays)).toEqual([])
@@ -47,11 +47,12 @@ describe('layered arrival stow (#446)', () => {
       const robTops = new Map<number, number>()
       for (const b of rob) {
         if (b.deck) expect(plan.slots.some((s) => s.vesselId === v.id && s.bay === b.bay && !s.deck), b.slotId).toBe(false)
-        robTops.set(b.bay, Math.max(robTops.get(b.bay) ?? 0, b.tier + 1))
+        else robTops.set(b.bay, Math.max(robTops.get(b.bay) ?? 0, b.tier + 1))
       }
       for (const bay of workedHoldBays(plan, v.id)) expect(robTops.has(bay), `${v.id} bay ${bay}`).toBe(true)
+      // the hold ROB top is the same tier in every bay; within one tier only where the load-room cap applies (spec #443)
       const tops = [...robTops.values()]
-      expect(Math.max(...tops) - Math.min(...tops), v.id).toBeLessThanOrEqual(1)
+      expect(Math.max(...tops) - Math.min(...tops), v.id).toBeLessThanOrEqual(CAPPED.includes(v.id) ? 1 : 0)
       // nothing booked or stowed at or below a ROB box of its stack
       const floors = robStackFloors(spec, rob)
       for (const s of plan.slots.filter((x) => x.vesselId === v.id))
@@ -68,7 +69,7 @@ describe('layered arrival stow (#446)', () => {
     }
   })
 
-  it.each(['grouped', 'round-robin'] as const)('TT-R07 holds from the ROB up, for the discharge and for the load (%s)', (rule) => {
+  it.each(['tier-first', 'grouped', 'round-robin'] as const)('TT-R07 holds from the ROB up, for the discharge and for the load (%s)', (rule) => {
     const config = withStow({ ...preset, vesselPlanning: { ...preset.vesselPlanning, loadStowage: rule } }, 'layered')
     const plan = planCargo(config, config.seed)
     for (const side of ['discharge', 'load'] as const) {
