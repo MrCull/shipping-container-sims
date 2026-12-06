@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.72.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -179,7 +179,19 @@ the hull floor or hatch cover, open (the plan before #445); `planCargo(config, s
 tier only; its TT-R07 order inside a stack (`stowDischarge`) does not read the starting state yet.
 - `round-robin` (the rollback, the 0.64.0 bookings): bays in turn from a cursor, lowest legal cell, a lone 20
   completes a lone aft half of the same booking class, no non-empty box on an empties stack.
-- `grouped` (#430, default since 0.65.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
+- `tier-first` (#448, default since 0.73.0): `bookLoadCells` sorts the laden units as `grouped` does (twin 20s,
+  lone 20s, then 40s; later POD first; heavy first) and deals them over the bays, each to the bay furthest under its
+  `grouped` share (the #437 levelling; ties: bay order), so every bay's list keeps the sort order. In its bay a unit
+  takes the lowest stack that takes it (hold before deck, lowest tier, row nearest the centreline, then lowest row); a
+  lone 20 first completes a lone aft half of its own POD there. So each bay fills its hold tier by tier across every
+  row, then its deck, twin 20s below 40s, later PODs and heavier boxes lower. A unit no bay under its share takes goes
+  to the bay with the fewest moves that takes it, then bottom-up. Twin 20s pair by POD (`pairTwentiesByPod`) and the
+  empties go on top as under `grouped`. A late export (`bookLoadCell`) goes on the lowest stack topped by its profile
+  (#432), else `bookLowestFree`: the bay with the fewest load bookings (`LoadFreeCells.bookings`) first, hold before
+  deck, lowest tier, row nearest the centreline. Load packages are cut per bay section as under `round-robin` (no
+  profile cut). Note: `grouped` and `round-robin` also book a section's lowest free cell first, so the tier-order test
+  holds under all three; what differs is that `tier-first` gives each bay a slice of every profile.
+- `grouped` (#430, default from 0.65.0 to 0.72.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
   ports)`. Laden 20s of one kind first pair up by POD and weight (`pairTwentiesByPod`); only two boxes of one POD
   (and laden or empty) make a pair, the odd box of a POD stays a lone 20 (0.69.0). A lone 20 completes a lone aft half
   of its own POD in a bay under its share; another POD's half only as a last resort, when no stack takes a new lone 20

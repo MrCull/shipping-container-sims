@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.72.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in

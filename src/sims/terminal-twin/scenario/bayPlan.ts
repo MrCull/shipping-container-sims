@@ -37,6 +37,7 @@ import {
   bookLoadCells,
   cellKindOf,
   loadFreeCellsOf,
+  byProfileStowage,
   loadStowageOf,
   planningFreeCells,
   type BookedSlotView,
@@ -541,7 +542,7 @@ function planVessel(
     const rule = loadStowageOf(config)
     const ports = resolveContainerProps(config).portRotation.ports
     // grouped (#430): the 20s of one kind pair up by POD and weight after their draws, so a twin cell holds one profile
-    const booked = rule === 'grouped' ? pairTwentiesByPod(toBook, ports) : toBook
+    const booked = byProfileStowage(rule) ? pairTwentiesByPod(toBook, ports) : toBook
     const free = planningFreeCells(spec, [...robBays], rule, floors)
     // discharge moves per bay (#437): `grouped` sets each bay's laden load share against them
     const discharge = new Array<number>(spec.bays).fill(0)

@@ -69,10 +69,10 @@ describe('measurement warm-up on a pre-filled start', () => {
 })
 
 describe('yard warm-up start is an empty start plus a measurement warm-up', () => {
-  // event-log hashes of these runs before #311, re-pinned for the RNG stream split (#310, ENGINE_VERSION 0.59.0) the cranePlan decision record (#355, 0.63.0, again for its laydown field), grouped load stowage (#430, 0.65.0), one band per load package (#425 review, 0.69.0) grouped load shares set against discharge (#437, 0.70.0) and the full-width discharge stow (#439, 0.71.0)
+  // event-log hashes of these runs before #311, re-pinned for the RNG stream split (#310, ENGINE_VERSION 0.59.0) the cranePlan decision record (#355, 0.63.0, again for its laydown field), grouped load stowage (#430, 0.65.0), one band per load package (#425 review, 0.69.0) grouped load shares set against discharge (#437, 0.70.0) the full-width discharge stow (#439, 0.71.0) and tier-first load stowage (#448, 0.73.0)
   const PINNED: [ScenarioConfig['endConditions'], string][] = [
-    [{ simDurationS: HOUR }, '0a14e6db42e56c'],
-    [{ moves: 3 }, '089cbee04a21e9'],
+    [{ simDurationS: HOUR }, '19a16d981bd288'],
+    [{ moves: 3 }, '1e6bea7b18aa8c'],
   ]
   for (const [endWhen, hash] of PINNED) {
     it(`keeps its event log byte-identical (${JSON.stringify(endWhen)})`, () => {

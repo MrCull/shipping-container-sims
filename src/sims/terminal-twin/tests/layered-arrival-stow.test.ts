@@ -128,6 +128,8 @@ describe('layered arrival stow (#446)', () => {
 
   it('rob-bays plans as 0.71.0 (pinned hash)', () => {
     const small = withStow(presets[SMALL_PRESET_NAME](), 'rob-bays')
+    // the 0.71.0 load stowage too (`grouped`; the default is `tier-first` since #448)
+    small.vesselPlanning = { ...small.vesselPlanning, loadStowage: 'grouped' }
     const plan = planCargo(small, 7)
     const text = JSON.stringify([plan.slots, plan.containers.map((x) => [x.id, x.slotId, x.flow]), plan.robBays, plan.rob.map((b) => b.slotId)])
     // pinned at the default flip (0.72.0); the rob-bays code path is unchanged since 0.71.0, whose slots and containers
