@@ -1,4 +1,4 @@
-import { onUnmounted, watch, type WatchStopHandle } from 'vue'
+import { computed, onUnmounted, watch, type WatchStopHandle } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useContainerStackStore } from '../store/gameStore'
 import { followMasterGain, useAudioStore } from '@/stores/audio'
@@ -24,11 +24,12 @@ export function useGameMusic(): void {
   const gameStore = useContainerStackStore()
   const audioStore = useAudioStore()
   const { phase } = storeToRefs(gameStore)
-  const { musicMuted } = storeToRefs(audioStore)
+  // Silent music (muted, or a master or music slider at 0) pauses; the level itself follows the sliders live.
+  const musicOff = computed(() => audioStore.musicGain === 0)
 
   function tryPlay(): void {
     const audio = getAudio()
-    if (musicMuted.value) {
+    if (musicOff.value) {
       audio.pause()
       return
     }
@@ -57,7 +58,7 @@ export function useGameMusic(): void {
     }
   })
 
-  watch(musicMuted, (isMuted) => {
+  watch(musicOff, (isMuted) => {
     const audio = getAudio()
     if (isMuted) {
       audio.pause()

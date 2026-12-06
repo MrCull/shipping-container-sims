@@ -73,6 +73,8 @@ jobs:
           DOC_VERSION_BASE: HEAD^1
       - name: Check every smoke spec has exactly one group tag
         run: node scripts/check-smoke-groups.mjs
+      - name: Check sim sounds go through the shared gain helpers
+        run: node scripts/check-sim-audio-gain.mjs && node --test scripts/test-check-sim-audio-gain.mjs
 
       - name: Smoke reporter, timing, shards, server, merge, group check, selection and CI script tests
         run: node --test scripts/test-smoke-budget.mjs scripts/test-smoke-summary-reporter.mjs scripts/test-smoke-jsonl-reporter.mjs scripts/test-smoke-shards.mjs scripts/test-smoke-timing.mjs scripts/test-smoke-server.mjs scripts/test-smoke-merge.mjs scripts/test-check-smoke-groups.mjs scripts/test-smoke-select.mjs scripts/test-smoke-ci.mjs scripts/test-unit-select.mjs
