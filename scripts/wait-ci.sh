@@ -6,6 +6,7 @@
 # For a failed GitHub Actions job it reads the job log and prints its failing tests (Playwright `✘`, vitest `FAIL` and
 # `×`) and its `SMOKE:` line. Before investigating a red smoke run, check the open "Smoke red on main" issues
 # (docs/agents/implementing.md). The repository comes from GH_REPO (owner/name), else the origin remote.
+# A check cancelled by a later run is ignored; the newest run of each check counts (a label change re-runs CI).
 # WAIT_CI_INTERVAL sets the seconds between polls (default 30). Test: scripts/test-wait-ci.sh.
 set -u
 sha=${1:-}; minutes=${2:-30}
@@ -22,8 +23,19 @@ runs() {
   set -o pipefail
   gh api "repos/$repo/commits/$sha/check-runs?per_page=100" | node -e '
     let s = ""; process.stdin.on("data", d => (s += d)).on("end", () => {
-      for (const r of JSON.parse(s).check_runs ?? [])
-        console.log([r.status, r.conclusion ?? "-", r.id, r.app?.slug ?? "-", r.name].join(" "))
+      const all = JSON.parse(s).check_runs ?? []
+      // A cancelled run with a newer live run after it was superseded (a push or label change re-ran CI): drop it.
+      // One with nothing live after it is still waiting for that re-run. Of the rest, the newest run per name counts.
+      const live = Math.max(0, ...all.filter((r) => r.conclusion !== "cancelled").map((r) => r.id))
+      const latest = new Map()
+      for (const r of all) {
+        if (r.conclusion === "cancelled" && r.id < live) continue
+        if (!latest.has(r.name) || latest.get(r.name).id < r.id) latest.set(r.name, r)
+      }
+      for (const r of latest.values()) {
+        const status = r.conclusion === "cancelled" ? "waiting" : r.status
+        console.log([status, r.conclusion ?? "-", r.id, r.app?.slug ?? "-", r.name].join(" "))
+      }
     })'
 }
 
