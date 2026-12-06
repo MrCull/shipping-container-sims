@@ -112,7 +112,7 @@ describe('layered arrival stow in the bay view and the 3D hull (#447)', async ()
     expect(token('--tt-data-rob')).toBe(ROB_HEX)
     expect([token('--tt-data-discharge'), token('--tt-data-load')]).not.toContain(ROB_HEX)
     // 3D: the ROB mesh paints the ROB grey under the default display
-    expect(robColourOf('grey', 'default', { full: true }, 0, { ports: [] }).hex).toBe(ROB_HEX)
+    expect(robColourOf('grey', 'default', { line: 'MSC', full: true }, 0, { ports: [] }).hex).toBe(ROB_HEX)
     // bay view: ROB cells carry the ROB status (drawn with --tt-data-rob), never a discharge or load status
     const id = ids[0]
     const rob = bayViewCells(bayViewDataAt(data[id], model, ENGINE_S)).filter((c) => c.rob)
