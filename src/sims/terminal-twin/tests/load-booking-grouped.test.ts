@@ -174,7 +174,8 @@ describe('grouped load stowage (bay-plan generator)', () => {
 describe('round-robin load stowage', () => {
   it('books exactly as 0.64.0 (#429) for a fixed seed', () => {
     const c = presets[SMALL_PRESET_NAME]()
-    c.vesselPlanning = { ...c.vesselPlanning, loadStowage: 'round-robin' }
+    // the rob-bays arrival stow (#446): the 0.71.0 arrival, so the round-robin rule is compared on the same cells
+    c.vesselPlanning = { ...c.vesselPlanning, loadStowage: 'round-robin', arrivalStow: 'rob-bays' }
     const plan = planCargo(c, 7)
     expect(plan.containers.some((x) => x.flow === 'load')).toBe(true)
     const text = JSON.stringify([plan.slots, plan.containers.map((x) => [x.id, x.slotId, x.flow])])

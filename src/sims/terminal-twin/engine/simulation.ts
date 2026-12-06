@@ -58,7 +58,7 @@ import { assertValidScenario } from '../scenario/validate'
 // stacks, filled to full height) and bay discharge weights narrow from 0.1 to 2.0 to 0.6 to 1.4. A lone 20 on an open
 // lone aft half no longer leaves that aft half completable (its fore half would have floated). Bay plans, event-log
 // hashes and goldens change, under both load stowages.
-export const ENGINE_VERSION = '0.71.0'
+export const ENGINE_VERSION = '0.72.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */

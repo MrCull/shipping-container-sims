@@ -55,7 +55,7 @@ export const robFillOf = (config: Pick<ScenarioConfig, 'robFill'>): number => co
 export const ARRIVAL_STOWS: readonly ArrivalStow[] = ['layered', 'rob-bays']
 export const isArrivalStow = (v: unknown): v is ArrivalStow => (ARRIVAL_STOWS as readonly unknown[]).includes(v)
 /** The default arrival stow. */
-export const DEFAULT_ARRIVAL_STOW: ArrivalStow = 'rob-bays'
+export const DEFAULT_ARRIVAL_STOW: ArrivalStow = 'layered'
 /** The arrival stow a scenario plans with. */
 export const arrivalStowOf = (config: Pick<ScenarioConfig, 'vesselPlanning'>): ArrivalStow => config.vesselPlanning?.arrivalStow ?? DEFAULT_ARRIVAL_STOW
 
@@ -73,7 +73,7 @@ export function validateRob(config: Pick<ScenarioConfig, 'robBayFraction' | 'rob
   if (f !== undefined && !(f >= 0 && f < 1)) out.push('robBayFraction must be from 0 up to (not including) 1')
   const stow = config.vesselPlanning?.arrivalStow
   if (stow !== undefined && !isArrivalStow(stow)) out.push(`vesselPlanning.arrivalStow must be ${ARRIVAL_STOWS.join(' or ')}, got ${String(stow)}`)
-  else if ((f ?? 0) > 0 && arrivalStowOf(config) === 'layered')
+  else if ((f ?? 0) > 0 && f! < 1 && arrivalStowOf(config) === 'layered')
     out.push(`robBayFraction ${f} sets aside whole ROB bays: it needs arrivalStow: 'rob-bays' (the layered arrival stow puts ROB in every hold)`)
   const fill = config.robFill
   if (fill !== undefined && !(fill > 0 && fill <= 1)) out.push('robFill must be above 0 and at most 1')

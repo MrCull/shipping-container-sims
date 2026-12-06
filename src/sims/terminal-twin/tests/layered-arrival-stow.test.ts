@@ -2,9 +2,15 @@
  * #446: layered arrival stow. Every bay's hold carries later-port (ROB) boxes at the bottom, this port's discharge on
  * top, and the load goes on top of the ROB. Seams: `planCargo`, `validateScenario`, `robStackFloors`.
  */
+import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
+import { createSimulation, restoreSimulation, type Simulation } from '../engine'
+import type { RobBox } from '../scenario/robBays'
 import { planCargo, type CargoPlan } from '../scenario/bayPlan'
-import { presets } from '../scenario/presets'
+import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
+
+/** sha256 (16 hex) of the Small preset's rob-bays plan at seed 7. */
+const ROB_BAYS_HASH = '3336a6761729a187'
 import { fixtures } from '../scenario/fixtures'
 import { robStackFloors } from '../scenario/stackFloors'
 import { validateScenario } from '../scenario/validate'
@@ -120,7 +126,56 @@ describe('layered arrival stow (#446)', () => {
     }
   })
 
-  it('rob-bays plans exactly as before (no arrivalStow)', () => {
-    expect(planCargo(withStow(preset, 'rob-bays'), preset.seed)).toEqual(planCargo(preset, preset.seed))
+  it('rob-bays plans as 0.71.0 (pinned hash)', () => {
+    const small = withStow(presets[SMALL_PRESET_NAME](), 'rob-bays')
+    const plan = planCargo(small, 7)
+    const text = JSON.stringify([plan.slots, plan.containers.map((x) => [x.id, x.slotId, x.flow]), plan.robBays, plan.rob.map((b) => b.slotId)])
+    // pinned at the default flip (0.72.0); the rob-bays code path is unchanged since 0.71.0, whose slots and containers
+    // the round-robin pin in load-booking-grouped.test.ts still matches under rob-bays
+    expect(createHash('sha256').update(text).digest('hex').slice(0, 16)).toBe(ROB_BAYS_HASH)
+  })
+})
+
+type SimState = ReturnType<Simulation['snapshot']>['state']
+
+/** Messages of one invariant after `tamper` edits a snapshot of the Small preset (layered) at its first berth. */
+function tampered(id: string, tamper: (state: SimState) => void): string[] {
+  const sim = createSimulation(presets[SMALL_PRESET_NAME]({ movesScale: 0.1 }))
+  sim.runUntil({ eventType: 'BerthAllocated' })
+  const snap = sim.snapshot()
+  tamper(snap.state)
+  const restored = restoreSimulation(snap, {}, { invariants: { failFast: false } })
+  restored.runUntil({ maxEvents: 5 })
+  return restored.invariantReport().violations.filter((v) => v.invariant === id).map((v) => v.message)
+}
+
+describe('layered ROB invariants (#446)', () => {
+  it('rob.no-deck-over-opened-hatch fires on deck ROB over a hatch the call opens, and is quiet on the plan', () => {
+    let forced = false
+    const msgs = tampered('rob.no-deck-over-opened-hatch', (state) => {
+      // a small call: every hold is full of ROB and the deck carries ROB; force one of those hatches open
+      const deckRob = Object.values(state.vessels).flatMap((v) => (v.robBoxes ?? []).filter((b) => b.deck))
+      const panel = Object.values(state.hatchPanels).find((p) => deckRob.some((b) => b.vesselId === p.vesselId && b.bay === p.bay && b.row >= p.rowFrom && b.row < p.rowTo))
+      if (!panel) return
+      panel.opens = true
+      forced = true
+    })
+    expect(forced, 'a hatch panel under deck ROB').toBe(true)
+    expect(msgs.length).toBeGreaterThan(0)
+    expect(tampered('rob.no-deck-over-opened-hatch', () => {})).toEqual([])
+  })
+
+  it('rob.floor fires on a slot at or below a ROB box of its stack, and is quiet on the plan', () => {
+    let slotId = ''
+    const msgs = tampered('rob.floor', (state) => {
+      const slot = Object.values(state.vesselSlots)[0]
+      if (!slot) return
+      const vessel = state.vessels[slot.vesselId]
+      ;(vessel.robBoxes ??= []).push({ ...(vessel.robBoxes[0] as RobBox), bay: slot.bay, row: slot.row, tier: slot.tier, deck: slot.deck, slotId: 'FORCED' })
+      slotId = slot.id
+    })
+    expect(slotId).not.toBe('')
+    expect(msgs.some((m) => m.includes(slotId))).toBe(true)
+    expect(tampered('rob.floor', () => {})).toEqual([])
   })
 })

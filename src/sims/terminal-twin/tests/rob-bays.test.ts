@@ -126,7 +126,9 @@ describe('ROB bay planning', () => {
 
   it('validates the settings', () => {
     expect(validateRob({})).toEqual([])
-    expect(validateRob({ robBayFraction: 0.5, robFill: 0.7 })).toEqual([])
+    expect(validateRob({ robBayFraction: 0.5, robFill: 0.7, vesselPlanning: { arrivalStow: 'rob-bays' } })).toEqual([])
+    // ROB bays need the rob-bays arrival stow: the default (layered, #446) refuses them
+    expect(validateRob({ robBayFraction: 0.5 })[0]).toMatch(/arrivalStow: 'rob-bays'/)
     expect(validateRob({ robBayFraction: 1 })).toHaveLength(1)
     expect(validateRob({ robBayFraction: -0.1 })).toHaveLength(1)
     expect(validateRob({ robFill: 0 })).toHaveLength(1)

@@ -47,6 +47,7 @@ import { ASC_MIN_SEPARATION_M, blockSpecs, REEFER_MAX_TIERS, travelHoistM } from
 import type { ScenarioConfig } from '../scenario/types'
 import { hatchPanelId, hatchPanelOfRow, isCellUsable, isStackBase, vesselClass, vesselSlotId } from '../scenario/vesselClasses'
 import { hatchSettings } from './hatch'
+import type { RobBox } from '../scenario/robBays'
 
 export interface InvariantViolation {
   invariant: string
@@ -66,6 +67,30 @@ export interface InvariantViolation {
 export type InvariantKind = 'container' | 'yardSlot' | 'vessel' | 'equipment' | 'reservation' | 'time'
 
 /** What the last event touched, for invariants that can check less than the whole state. */
+/** #446: the top ROB tier of each stack (`bay:row:deck`) of a vessel, cached per ROB list (ROB never moves). */
+const robTopsCache = new WeakMap<readonly RobBox[], Map<string, number>>()
+function robTopsOf(rob: readonly RobBox[] | undefined): Map<string, number> {
+  if (!rob || rob.length === 0) return EMPTY_TOPS
+  let tops = robTopsCache.get(rob)
+  if (!tops) {
+    tops = new Map()
+    for (const b of rob) {
+      const k = `${b.bay}:${b.row}:${b.deck}`
+      tops.set(k, Math.max(tops.get(k) ?? -1, b.tier))
+    }
+    robTopsCache.set(rob, tops)
+  }
+  return tops
+}
+const EMPTY_TOPS = new Map<string, number>()
+const deckRobCache = new WeakMap<readonly RobBox[], RobBox[]>()
+function deckRobOf(rob: readonly RobBox[] | undefined): RobBox[] {
+  if (!rob || rob.length === 0) return []
+  let deck = deckRobCache.get(rob)
+  if (!deck) deckRobCache.set(rob, (deck = rob.filter((b) => b.deck)))
+  return deck
+}
+
 export interface InvariantScope {
   /** Containers named by the event's subjects. */
   containers: readonly string[]
@@ -1041,6 +1066,55 @@ export const INVARIANTS: Invariant[] = [
       for (const vessel of Object.values(state.vessels)) {
         if (scope && !scope.vessels.has(vessel.id)) continue
         for (const b of vessel.robBoxes ?? []) put(vessel.id, b.bay, b.row, b.tier, `ROB box in slot ${b.slotId}`, b.half)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rob.floor',
+    reads: ['vessel', 'container'],
+    description:
+      'ROB floor (#446): no slot is booked and no box stowed at or below a ROB box of its stack (bay, row, hold or deck): ' +
+      'discharge and load start above the layered ROB.',
+    scoped: true,
+    check(state, _config, scope) {
+      const messages: string[] = []
+      const slots: VesselSlotState[] = []
+      if (scope) {
+        for (const id of scope.containers) {
+          const box = state.containers[id]
+          if (box?.custody.kind !== 'vesselSlot') continue
+          const slot = state.vesselSlots[box.custody.id]
+          if (slot) slots.push(slot)
+        }
+      } else slots.push(...Object.values(state.vesselSlots))
+      for (const slot of slots) {
+        const top = robTopsOf(state.vessels[slot.vesselId]?.robBoxes).get(`${slot.bay}:${slot.row}:${slot.deck}`)
+        if (top !== undefined && slot.tier <= top)
+          messages.push(`${slot.vesselId}: slot ${slot.id} (${slot.purpose}) lies at or below a ROB box of its stack (ROB top tier ${top})`)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rob.no-deck-over-opened-hatch',
+    reads: ['vessel'],
+    description:
+      'No deck ROB over an opened hatch (#446): no ROB box stands on a hatch panel the call removes (restows are out of scope).',
+    scoped: true,
+    check(state, _config, scope) {
+      const messages: string[] = []
+      const vessels = scope ? [...scope.vessels] : Object.keys(state.vessels)
+      for (const id of vessels) {
+        const vessel = state.vessels[id]
+        const deckRob = deckRobOf(vessel?.robBoxes)
+        if (!vessel || deckRob.length === 0) continue
+        for (const panelId of vessel.hatchPanelIds ?? []) {
+          const panel = state.hatchPanels[panelId]
+          if (!panel?.opens) continue
+          const on = deckRob.filter((b) => b.bay === panel.bay && b.row >= panel.rowFrom && b.row < panel.rowTo)
+          if (on.length > 0) messages.push(`${id}: hatch panel ${panel.id} opens this call under ${on.length} deck ROB box(es), e.g. ${on[0].slotId}`)
+        }
       }
       return messages
     },

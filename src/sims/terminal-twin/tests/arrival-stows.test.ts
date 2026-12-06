@@ -11,7 +11,8 @@ import { presets } from '../scenario/presets'
 import { arrivalRobBayCount, NORMAL_ARRIVAL_FILL, validateRob } from '../scenario/robBays'
 import { generateVessels } from '../scenario/vesselGenerator'
 import type { ScenarioConfig } from '../scenario/types'
-import { cellCapacity, isStackBase, stackBaseTier, vesselClass } from '../scenario/vesselClasses'
+import { robStackFloors } from '../scenario/stackFloors'
+import { cellCapacity, isStackBase, vesselClass } from '../scenario/vesselClasses'
 
 const fixtureList = Object.entries(fixtures) as [string, ScenarioConfig][]
 const presetList = Object.entries(presets).map(([name, make]) => [name, make()] as [string, ScenarioConfig])
@@ -203,12 +204,15 @@ describe('level arrival stows', () => {
       for (const v of config.vessels) {
         const spec = vesselClass(v.sizeClass)
         const cells = arrivalCells(plan, v.id)
+        // the floor is the hull's, or the top of the stack's layered ROB (#446)
+        const floors = robStackFloors(spec, plan.rob.filter((b) => b.vesselId === v.id))
         for (const [section, rows] of topsBySection(cells)) {
           const deck = section.endsWith('true')
+          const bay = Number(section.split(':')[0])
           const top = deck ? spec.holdTiers + spec.deckTiers : spec.holdTiers
           const lowestTop = Math.min(...rows.values())
           for (let row = 0; row < spec.rows; row++) {
-            const base = stackBaseTier(spec, row, deck)
+            const base = floors(bay, row, deck).tier
             if (base < top && !rows.has(row)) expect(base, `${name} ${v.id} ${section} empty row ${row}`).toBeGreaterThanOrEqual(lowestTop - 1)
           }
         }
