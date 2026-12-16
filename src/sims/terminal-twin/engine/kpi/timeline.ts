@@ -111,9 +111,9 @@ export function buildTimeline(events: readonly EngineEvent[], now: number): Time
         row(e.payload.vesselId).departedAt = e.t
         break
       case 'DecisionResolved':
-        if (e.payload.decisionPoint === 'craneSplit') {
+        if (e.payload.decisionPoint === 'cranePlan') {
           const { request, reply } = e.payload
-          for (const a of reply.assignments) {
+          for (const a of reply.cranes) {
             row(request.vesselId).packages.push({
               stsId: a.stsId,
               bays: [...a.bays],

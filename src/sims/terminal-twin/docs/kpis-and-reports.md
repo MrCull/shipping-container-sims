@@ -1,6 +1,6 @@
 # KPIs, end conditions and reports
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.71.0.
 
 Read this when you need to measure a run (moves per hour, waits, utilisation), stop a run at a condition, read or change
 a golden summary, export KPIs or events, or find out where crane and box time goes (`tt:profile`, `tt:sts`). The dashboard
@@ -10,7 +10,7 @@ and final-report UI are in [browser-host.md](browser-host.md). Terms: [GLOSSARY.
 
 | Source | Where | What | Stored? |
 |---|---|---|---|
-| **KpiReport** (`Simulation#kpiReport()`) | `engine/kpis.ts#buildKpiReport` over `SimState` (`state.kpis` counters kept by the subsystems) | run totals, rounded to 3 dp: moves, vessels, per STS, per vessel, quay, TOS handlers, horizontal, yard, work packages, ordering, hatch, landside, dwell | counters are in `SimState` (in snapshots, part of goldens) |
+| **KpiReport** (`Simulation#kpiReport()`) | `engine/kpis.ts#buildKpiReport` over `SimState` (`state.kpis` counters kept by the subsystems) | run totals, rounded to 3 dp: moves, vessels, per STS, per vessel, quay, TOS handlers, horizontal, yard, work packages, ordering, load stowage, hatch, landside, dwell | counters are in `SimState` (in snapshots, part of goldens) |
 | **KPI series** (`Simulation#kpiSeries()`) | `engine/kpi/collector.ts#createKpiCollector`, a pure fold over committed events | every KPI as hourly, per-shift and whole-run series | never stored: rebuilt by replaying the log after a restore; does not touch the hash or goldens |
 
 The headline KPIs (`engine/kpi/headline.ts#headlineKpis`) and highlights (`#highlightsOf`) are pure functions of both, so the
@@ -52,7 +52,7 @@ Units: count, moves/h, s, pct, ratio, m. "Per" is the entity kind.
 | `sts.net-moves-per-hour` | sts | moves / (hours on a vessel minus SHC wait minus rail wait) |
 | `sts.wait-shc-s` | sts | seconds waiting for a free ground position (discharge) or for the export box (load) |
 | `sts.wait-work-s` | sts | seconds with no work: from the start (or `StsWorkComplete`) to the next move start |
-| `sts.wait-rail-s` | sts | seconds waiting for the rail (a neighbour closer than `stsMinSpacingM`) |
+| `sts.wait-rail-s` | sts | seconds waiting for the rail (a neighbour closer than `stsMinSpacingM`): from the first `StsWaitingForRail` to the move, load or hatch start that goes ahead, or `StsWorkComplete`, so it matches the engine's `railWaitS` and never overlaps the work wait (#436) |
 | `wp.released`, `wp.completed` | sts | work packages released / completed |
 | `wp.lead-time-s` | sts | mean release to start of work (the yard's look-ahead) |
 | `berth.moves-per-hour` | terminal | all crane moves / hours with a vessel berthed and working |
@@ -102,12 +102,13 @@ busiest SHC (most `shc.jobs`), longest wait (anchorage, ground-position wait or 
 | `simTimeS`, `eventsProcessed`, `movesCompleted`, `vesselsCompleted` | measured period (after a warm-up: from its end); `warmUp { durationS, ended }` only with a measurement warm-up (a `warmup` yard start or `measurementWarmUpS`, TT-14, #311) |
 | `sts[id]` | `moves, cycles, twinLifts, grossMovesPerHour, railWaitS` |
 | `vessels[id]` | `sizeClass, arrivedAtS, anchorageWaitS, berthX, berthedAtS, departedAtS, turnaroundS` (berthed to departed), `sts[]` |
-| `quay` | `vesselsWaited`, `anchorageWaitS { total, mean, max }` |
+| `quay` | `vesselsWaited`, `anchorageWaitS { total, mean, max }`, `berthTimeS { total, vessels }` (departed minus berthed, summed over the vessels that departed) |
 | `handlers[dp]` | see [decision-points.md](decision-points.md); decision points never called are omitted |
 | `horizontal` | `boxesToWtp`; per SHC `jobs, emptyDistanceM, loadedDistanceM, reservationWaitS, stateS, handovers, parkingReturns, queueArrivals`; `stsGroundPositionWaitS` per STS |
 | `yard` | `boxesStacked, boxesInTransit, allocationFailures`, `grouping { placements, mixedStack, orderBroken, mixedBay }` (only with `grouped`), `rehandles { total, productiveMoves, perProductiveMove, failures }`, per block and per ASC (gantry/trolley/hoist m, pad wait, rail wait, busy, yields) |
 | `workPackages` | `released, started, completed, leadTimeMeanS, leadTimeMaxS, boxesLoaded` |
 | `ordering` | broken ordering preferences (only with `pod-weight`, the default): discharge `groupSplits`; load `podOnEarlier`, `heavyOnLight` |
+| `loadStowage` | load plan grouping (spec #425; once a vessel's packages were made, `engine/loadStowage.ts`): `loadPackages`, `meanProfilesPerPackage` (distinct **profiles** per load package, key in `scenario/loadProfile.ts`; an empties package counts 1), `loadBoxes` (booked boxes and empties requirements), `freedCellBoxes` and `freedCellPct` (bookings in a cell a discharge box leaves, counted per cell, any shape), per vessel `arrivalFillPct` (cells holding a ROB or discharge box over the class's cells), `filledCells, cells, loadBoxes, freedCellBoxes` |
 | `hatch` | only once a hatch move started (TT-R09): `moves = removes + replaces`, `stsTimeS`, `waitS` (lashing/securing), per STS |
 | `landside` | trucks in/out/inside, gate queue, turn, gate wait, processing, internal drive, total turnaround, road use, stall alloc wait, stall wait, service, transactions, boxes dropped/picked, `appointments`, `holding` |
 | `dwell[direction]` | `{ count, departed, meanS, maxS }` arrival to departure from terminal custody (or to now), `engine/transit.ts#dwellS`; directions with no arrived box omitted; boxes without `props` (old snapshots) skipped |
@@ -197,7 +198,8 @@ use it. `tt:run --events <file>` (JSON lines, one event per line) is the format 
 ## CLI summary (`tt:run`)
 
 `cli/runCli.ts` prints, in order: scenario and seed, `Started`, `Stopped` (with end reason), `Async mode`, `Sim time`,
-`Event-log hash`, `Moves completed`, `Vessels done`, one line per STS and per vessel, `Quay:`, `Hatch covers:` (if any),
+`Event-log hash`, `Moves completed`, `Vessels done`, one line per STS and per vessel, `Berth time:` (summed berth time and vessel count), `Quay:`, `Hatch covers:` (if any),
+`Load stowage:` (if any: load packages, mean profiles per package, freed-cell share; per vessel arrival fill),
 `Horizontal:` (per SHC jobs, distances, reservation wait, handovers, parking returns, queue arrivals, state time;
 ground-position waits), `Headline KPIs:`, `Landside:` (if on), `TOS handlers:`, `Invariants:`, `First error:`. Dwell,
 yard, work package and ordering totals are not printed: read them from `--out` or `--kpi-json`. Exit 0 ok, 1 violation or

@@ -23,10 +23,10 @@ describe('crane split within rail reach (#369)', () => {
   it('gives every bay to a crane whose rail reach covers it, so a vessel at the quay start is fully worked', () => {
     const sim = createSimulation(feedermaxAtQuayStart())
     const stop = sim.runUntil({ time: 200_000 })
-    const split = sim.eventLog().find((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'craneSplit')
-    if (split?.type !== 'DecisionResolved' || split.payload.decisionPoint !== 'craneSplit') throw new Error('no crane split')
+    const split = sim.eventLog().find((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'cranePlan')
+    if (split?.type !== 'DecisionResolved' || split.payload.decisionPoint !== 'cranePlan') throw new Error('no crane split')
     // STS02 reaches 27 m at the lowest; bay 0's aft 20 ft slots sit at 23.93 m, so only STS01 may work bay 0
-    expect(split.payload.reply.assignments.find((a) => a.bays.includes(0))?.stsId).toBe('STS01')
+    expect(split.payload.reply.cranes.find((a) => a.bays.includes(0))?.stsId).toBe('STS01')
     expect(sim.invariantReport().violations).toEqual([])
     expect(stop.reason).toBe('ended')
     expect(sim.kpiReport().movesCompleted).toBe(24)

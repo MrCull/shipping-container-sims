@@ -52,7 +52,9 @@ describe('CLI profiler', () => {
 
     const asc = section(text, 'ASC idle share')
     for (const [id, e] of Object.entries(series.series['asc.utilisation-pct'].entities))
-      expect(row(asc, id).at(-1)).toBe(e.total === null ? '–' : (100 - e.total).toFixed(1))
+      // within rounding: the profiler and the series round the same share separately (26.05 printed 26.1 and 26.0, #448)
+      if (e.total === null) expect(row(asc, id).at(-1)).toBe('–')
+      else expect(Math.abs(Number(row(asc, id).at(-1)) - (100 - e.total))).toBeLessThanOrEqual(0.051)
 
     const shc = section(text, 'SHC idle share')
     for (const [id, e] of Object.entries(series.series['shc.idle-pct'].entities))

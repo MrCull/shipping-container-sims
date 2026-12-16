@@ -8,10 +8,11 @@ import { planCargo, type PlannedContainer, type PlannedSlot } from '../scenario/
 import { grossKgOf } from '../scenario/containerProps'
 import { fixtures } from '../scenario/fixtures'
 import { presets } from '../scenario/presets'
-import { arrivalRobBayCount, NORMAL_ARRIVAL_FILL, validateRob } from '../scenario/robBays'
+import { arrivalRobBayCount, arrivalStowOf, NORMAL_ARRIVAL_FILL, validateRob } from '../scenario/robBays'
 import { generateVessels } from '../scenario/vesselGenerator'
 import type { ScenarioConfig } from '../scenario/types'
-import { cellCapacity, isStackBase, stackBaseTier, vesselClass } from '../scenario/vesselClasses'
+import { robStackFloors } from '../scenario/stackFloors'
+import { cellCapacity, isStackBase, vesselClass } from '../scenario/vesselClasses'
 
 const fixtureList = Object.entries(fixtures) as [string, ScenarioConfig][]
 const presetList = Object.entries(presets).map(([name, make]) => [name, make()] as [string, ScenarioConfig])
@@ -76,11 +77,14 @@ describe.each(all)('arrival stow of %s', (_name, config) => {
     for (const v of config.vessels) {
       const byPol = new Map<string, Set<number>>()
       for (const c of arrivalCells(plan, v.id)) for (const pol of c.pols) byPol.set(pol, (byPol.get(pol) ?? new Set()).add(c.bay))
-      // bays holding more than one port of loading: only the seams between the blocks (one per kind of cell)
+      // bays holding more than one port of loading: only the seams between the blocks, one per kind of cell (pair,
+      // full, lone), plus under the layered stow one for the cells moved off stacks over a 40 ft ROB cell (#446), which
+      // run their own block (the peak day, layered since spec #443, has 18 for 6 ports where 0.71.0's rule allowed 15)
       const bays = new Map<number, number>()
       for (const set of byPol.values()) for (const b of set) bays.set(b, (bays.get(b) ?? 0) + 1)
       const mixed = [...bays.values()].filter((n) => n > 1).length
-      expect(mixed, v.id).toBeLessThanOrEqual(Math.max(0, 3 * (byPol.size - 1)))
+      const kinds = arrivalStowOf(config) === 'layered' && plan.rob.some((r) => r.vesselId === v.id) ? 4 : 3
+      expect(mixed, v.id).toBeLessThanOrEqual(Math.max(0, kinds * (byPol.size - 1)))
     }
   })
 
@@ -195,22 +199,42 @@ describe('level arrival stows', () => {
     }
   })
 
-  it('keeps the outer stacks of a bay section clear for the load boxes', () => {
-    // a section uses the fewest stacks nearest the centreline that hold its discharge cells (the odd 20 ft box may add one)
+  it('spreads discharge over the full width of a bay section (#439)', () => {
+    // a stack left empty only stands where the hull profile lifts its floor to the level of the used stacks: the next
+    // box always goes on the lowest stack of every row, so an empty row lower than that would have been used first
     for (const [name, config] of presetList) {
       const plan = planCargo(config, config.seed)
       for (const v of config.vessels) {
         const spec = vesselClass(v.sizeClass)
-        const mid = (spec.rows - 1) / 2
         const cells = arrivalCells(plan, v.id)
+        // the floor is the hull's, or the top of the stack's layered ROB (#446)
+        const floors = robStackFloors(spec, plan.rob.filter((b) => b.vesselId === v.id))
         for (const [section, rows] of topsBySection(cells)) {
           const deck = section.endsWith('true')
-          const count = cells.filter((c) => `${c.bay}:${c.deck}` === section).length
+          const bay = Number(section.split(':')[0])
           const top = deck ? spec.holdTiers + spec.deckTiers : spec.holdTiers
-          const byCentre = Array.from({ length: spec.rows }, (_, row) => row).sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid) || a - b)
-          let need = 0
-          for (let room = 0; room < count && need < byCentre.length; need++) room += top - stackBaseTier(spec, byCentre[need], deck)
-          expect(rows.size, `${name} ${v.id} ${section}`).toBeLessThanOrEqual(need + 1)
+          const lowestTop = Math.min(...rows.values())
+          for (let row = 0; row < spec.rows; row++) {
+            const base = floors(bay, row, deck).tier
+            if (base < top && !rows.has(row)) expect(base, `${name} ${v.id} ${section} empty row ${row}`).toBeGreaterThanOrEqual(lowestTop - 1)
+          }
+        }
+      }
+    }
+  })
+
+  it('gives every discharge bay a share within 0.4 to 2.5 times the mean (#439)', () => {
+    for (const [name, config] of presetList) {
+      const plan = planCargo(config, config.seed)
+      for (const v of config.vessels) {
+        const perBay = new Map<number, number>()
+        for (const c of arrivalCells(plan, v.id)) perBay.set(c.bay, (perBay.get(c.bay) ?? 0) + 1)
+        const counts = [...perBay.values()]
+        const mean = counts.reduce((a, b) => a + b, 0) / Math.max(1, counts.length)
+        if (mean < 10) continue // rounding dominates small calls
+        for (const [bay, n] of perBay) {
+          expect(n, `${name} ${v.id} bay ${bay} (mean ${mean.toFixed(1)})`).toBeGreaterThanOrEqual(0.4 * mean)
+          expect(n, `${name} ${v.id} bay ${bay} (mean ${mean.toFixed(1)})`).toBeLessThanOrEqual(2.5 * mean)
         }
       }
     }

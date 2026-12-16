@@ -17,9 +17,12 @@
  *   a kind of cell.
  * - POD: a port the service calls after this terminal (the rotation after `terminal`; the others when it is last).
  */
-import type { ContainerSize, PortRotation, ScenarioConfig, VesselConfig } from './types'
+import type { ArrivalStow, ContainerSize, PortRotation, ScenarioConfig, VesselConfig } from './types'
 import { drawContainerProps, grossKgOf, propsStream, resolveContainerProps, type WeightClass } from './containerProps'
 import { cellCapacity, cellsPerBay, stackBaseTier, vesselClass, vesselSlotId, type CellHalf } from './vesselClasses'
+
+/** [A] Spare room a call keeps above the ROB: its discharge and load cells plus 10 % (ADR 0001). */
+export const CALL_ROOM_SPARE = 1.1
 
 /** [A] Default fill level of the ROB bays. */
 export const DEFAULT_ROB_FILL = 0.7
@@ -51,6 +54,14 @@ export const robBayFractionOf = (config: Pick<ScenarioConfig, 'robBayFraction'>)
 export const arrivalFillOf = (config: Pick<ScenarioConfig, 'arrivalFill'>): number => config.arrivalFill ?? 0
 export const robFillOf = (config: Pick<ScenarioConfig, 'robFill'>): number => config.robFill ?? DEFAULT_ROB_FILL
 
+/** Every arrival stow (`vesselPlanning.arrivalStow`, `--arrival-stow`, #446). */
+export const ARRIVAL_STOWS: readonly ArrivalStow[] = ['layered', 'rob-bays']
+export const isArrivalStow = (v: unknown): v is ArrivalStow => (ARRIVAL_STOWS as readonly unknown[]).includes(v)
+/** The default arrival stow. */
+export const DEFAULT_ARRIVAL_STOW: ArrivalStow = 'layered'
+/** The arrival stow a scenario plans with. */
+export const arrivalStowOf = (config: Pick<ScenarioConfig, 'vesselPlanning'>): ArrivalStow => config.vesselPlanning?.arrivalStow ?? DEFAULT_ARRIVAL_STOW
+
 /** The ports the service calls after this terminal, in call order; the other ports when the terminal is last. */
 export function laterPorts(rotation: PortRotation): string[] {
   const i = rotation.ports.indexOf(rotation.terminal)
@@ -59,10 +70,14 @@ export function laterPorts(rotation: PortRotation): string[] {
 }
 
 /** Validation messages (empty = valid). */
-export function validateRob(config: Pick<ScenarioConfig, 'robBayFraction' | 'robFill' | 'arrivalFill'>): string[] {
+export function validateRob(config: Pick<ScenarioConfig, 'robBayFraction' | 'robFill' | 'arrivalFill' | 'vesselPlanning'>): string[] {
   const out: string[] = []
   const f = config.robBayFraction
   if (f !== undefined && !(f >= 0 && f < 1)) out.push('robBayFraction must be from 0 up to (not including) 1')
+  const stow = config.vesselPlanning?.arrivalStow
+  if (stow !== undefined && !isArrivalStow(stow)) out.push(`vesselPlanning.arrivalStow must be ${ARRIVAL_STOWS.join(' or ')}, got ${String(stow)}`)
+  else if ((f ?? 0) > 0 && f! < 1 && arrivalStowOf(config) === 'layered')
+    out.push(`robBayFraction ${f} sets aside whole ROB bays: it needs arrivalStow: 'rob-bays' (the layered arrival stow puts ROB in every hold)`)
   const fill = config.robFill
   if (fill !== undefined && !(fill > 0 && fill <= 1)) out.push('robFill must be above 0 and at most 1')
   const af = config.arrivalFill
@@ -94,7 +109,7 @@ export function arrivalRobBayCount(
   const spec = vesselClass(v.sizeClass)
   const mix = v.sizeMix ?? config.cargo.sizeMix
   const dischargeCells = cellsOfBoxes(v.discharge, mix)
-  const needed = (dischargeCells + cellsOfBoxes(reservedBoxes, mix)) * 1.1
+  const needed = (dischargeCells + cellsOfBoxes(reservedBoxes, mix)) * CALL_ROOM_SPARE
   const perBay = cellsPerBay(spec)
   const total = cellCapacity(spec)
   const maxBays = Math.min(spec.bays - 1, Math.max(0, Math.floor((total - needed) / perBay)))
@@ -163,8 +178,68 @@ export function fillRobBays(config: ScenarioConfig, seed: number, v: VesselConfi
   if (robBays.length === 0) return []
   const spec = vesselClass(v.sizeClass)
   const fill = robFillOf(config)
+  const { out, stack } = robStacker(config, seed, v, `rob-fill:${v.id}`, false)
+  for (const bay of robBays) {
+    for (const deck of [false, true]) {
+      const top = deck ? spec.holdTiers + spec.deckTiers : spec.holdTiers
+      const bases = Array.from({ length: spec.rows }, (_, row) => stackBaseTier(spec, row, deck))
+      const heights = stackHeights(Math.round(fill * bases.reduce((n, base) => n + top - base, 0)), bases, top)
+      for (let row = 0; row < spec.rows; row++) stack(bay, row, deck, stackBaseTier(spec, row, deck), heights[row])
+    }
+  }
+  return out
+}
+
+/**
+ * ROB cells per bay of a layered arrival stow (#446): the same count in every bay, so the ROB cells (`arrivalFill` of
+ * the hull minus this call's discharge cells) come to their target while every bay keeps room above them for its share
+ * of the discharge and load cells plus 10 % spare (the margin of {@link arrivalRobBayCount}). Short of the target the
+ * vessel arrives emptier. 0 (no ROB) without `arrivalFill` or when the call alone fills the ship.
+ */
+export function layeredRobCellsPerBay(
+  config: Pick<ScenarioConfig, 'arrivalFill' | 'cargo'>,
+  v: Pick<VesselConfig, 'sizeClass' | 'discharge' | 'sizeMix'>,
+  reservedBoxes: number,
+): number {
+  const target = arrivalFillOf(config)
+  if (target <= 0) return 0
+  const spec = vesselClass(v.sizeClass)
+  const mix = v.sizeMix ?? config.cargo.sizeMix
+  const dischargeCells = cellsOfBoxes(v.discharge, mix)
+  const robTarget = target * cellCapacity(spec) - dischargeCells
+  if (robTarget <= 0) return 0
+  const perBayNeed = ((dischargeCells + cellsOfBoxes(reservedBoxes, mix)) * CALL_ROOM_SPARE) / spec.bays
+  return Math.max(0, Math.min(Math.round(robTarget / spec.bays), Math.floor(cellsPerBay(spec) - perBayNeed)))
+}
+
+/**
+ * Layered ROB (#446): {@link layeredRobCellsPerBay} cells in every bay, level over the stacks of the hold (the tops
+ * differ by at most one tier), from each stack's hull floor up. On deck only once the hold is full: no bay's hold is
+ * then worked, so no hatch is opened under deck ROB. Composition as the ROB bays (twin-20 cells below 40 ft cells,
+ * heavier lower), plus the farthest port lowest, and a share of the stacks (the call's 20 ft share) twin-20 cells only,
+ * so they stay open for 20s above them. Boxes come out bottom-up per stack.
+ */
+export function fillLayeredRob(config: ScenarioConfig, seed: number, v: VesselConfig, reservedBoxes: number): RobBox[] {
+  const perBay = layeredRobCellsPerBay(config, v, reservedBoxes)
+  if (perBay === 0) return []
+  const spec = vesselClass(v.sizeClass)
+  const { out, stack } = robStacker(config, seed, v, `rob-layer:${v.id}`, true)
+  const holdBases = Array.from({ length: spec.rows }, (_, row) => stackBaseTier(spec, row, false))
+  const holdHeights = stackHeights(perBay, holdBases, spec.holdTiers)
+  const inHold = holdHeights.reduce((n, h) => n + h, 0)
+  const deckHeights = stackHeights(perBay - inHold, new Array<number>(spec.rows).fill(spec.holdTiers), spec.holdTiers + spec.deckTiers)
+  for (let bay = 0; bay < spec.bays; bay++)
+    for (let row = 0; row < spec.rows; row++) {
+      stack(bay, row, false, holdBases[row], holdHeights[row])
+      stack(bay, row, true, spec.holdTiers, deckHeights[row])
+    }
+  return out
+}
+
+/** One vessel's ROB box maker: `stack` adds `h` cells to a stack, bottom-up, drawn from the stream `key`. */
+function robStacker(config: ScenarioConfig, seed: number, v: VesselConfig, key: string, farthestLowest: boolean) {
   const ports = laterPorts(resolveContainerProps(config).portRotation)
-  const rng = propsStream(seed, `rob-fill:${v.id}`)
+  const rng = propsStream(seed, key)
   const sizeMix = v.sizeMix ?? config.cargo.sizeMix
   const w20 = sizeMix['20'] ?? 0
   const wBig = (sizeMix['40'] ?? 0) + (sizeMix['40HC'] ?? 0)
@@ -182,35 +257,31 @@ export function fillRobBays(config: ScenarioConfig, seed: number, v: VesselConfi
     return { slotId, vesselId: v.id, bay, row, tier, deck, half, size, isoType: p.isoType, pod, line, weightClass: p.weightClass, grossKg: grossKgOf(p), full }
   }
 
-  for (const bay of robBays) {
-    for (const deck of [false, true]) {
-      const top = deck ? spec.holdTiers + spec.deckTiers : spec.holdTiers
-      const bases = Array.from({ length: spec.rows }, (_, row) => stackBaseTier(spec, row, deck))
-      const heights = stackHeights(Math.round(fill * bases.reduce((n, base) => n + top - base, 0)), bases, top)
-      for (let row = 0; row < spec.rows; row++) {
-        const from = stackBaseTier(spec, row, deck)
-        // cells bottom-up: some twin-20 cells, then 40 ft cells; each group drawn heaviest first
-        const h = heights[row]
-        let pairs = 0
-        for (let i = 0; i < h; i++) if (rng() < p20) pairs++
-        const cells: RobBox[][] = []
-        const draw = (n: number, make: () => RobBox[]) => {
-          const group = Array.from({ length: n }, make)
-          group.sort((a, b) => b.reduce((s, x) => s + x.grossKg, 0) - a.reduce((s, x) => s + x.grossKg, 0))
-          cells.push(...group)
-        }
-        // tiers are assigned after the sort, so draw with a placeholder tier and fix it below
-        draw(pairs, () => [makeBox(bay, row, from, deck, 'aft', '20'), makeBox(bay, row, from, deck, 'fore', '20')])
-        draw(h - pairs, () => [makeBox(bay, row, from, deck, null, (weighted(bigMix, rng()) ?? '40') as ContainerSize)])
-        cells.forEach((cell, i) => {
-          for (const b of cell) {
-            b.tier = from + i
-            b.slotId = vesselSlotId(v.id, bay, row, b.tier, b.half)
-            out.push(b)
-          }
-        })
-      }
+  const rank = (b: RobBox) => ports.indexOf(b.pod)
+  const cellRank = (cell: RobBox[]) => Math.max(...cell.map(rank))
+  const cellKg = (cell: RobBox[]) => cell.reduce((s, x) => s + x.grossKg, 0)
+  const stack = (bay: number, row: number, deck: boolean, from: number, h: number): void => {
+    // cells bottom-up: some twin-20 cells, then 40 ft cells; each group drawn heaviest first (farthest port first when layered)
+    let pairs = 0
+    for (let i = 0; i < h; i++) if (rng() < p20) pairs++
+    // layered (#446): a share p20 of the stacks hold twin-20 cells only, so the call's 20s find stacks still open above them
+    if (farthestLowest && h > 0 && rng() < p20) pairs = h
+    const cells: RobBox[][] = []
+    const draw = (n: number, make: () => RobBox[]) => {
+      const group = Array.from({ length: n }, make)
+      group.sort((a, b) => (farthestLowest ? cellRank(b) - cellRank(a) : 0) || cellKg(b) - cellKg(a))
+      cells.push(...group)
     }
+    // tiers are assigned after the sort, so draw with a placeholder tier and fix it below
+    draw(pairs, () => [makeBox(bay, row, from, deck, 'aft', '20'), makeBox(bay, row, from, deck, 'fore', '20')])
+    draw(h - pairs, () => [makeBox(bay, row, from, deck, null, (weighted(bigMix, rng()) ?? '40') as ContainerSize)])
+    cells.forEach((cell, i) => {
+      for (const b of cell) {
+        b.tier = from + i
+        b.slotId = vesselSlotId(v.id, bay, row, b.tier, b.half)
+        out.push(b)
+      }
+    })
   }
-  return out
+  return { out, stack }
 }

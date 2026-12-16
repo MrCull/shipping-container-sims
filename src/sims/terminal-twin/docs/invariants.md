@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.60.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in
@@ -45,9 +45,12 @@ below).
 | `sts.rail-reachable` | a crane waiting for the rail wants a gantry X its rail index leaves it: at least `i x stsMinSpacingM` from the quay start and `(n-1-i) x stsMinSpacingM` from its end (#365: otherwise it and every crane behind it wait forever and the run goes idle with open work; `tests/berth-reach.test.ts`) | time | no |
 | `sts.class-limits` | STS class limits (#303): no hoist segment ends above the crane's lift height and no trolley segment ends seaward of its outreach from the waterside rail. It checks planned segment ends only, so it reads `equipment`, not `time`. Test: `tests/sts-classes.test.ts` | equipment | no |
 | `sts.boom-working` | STS booms (#298): no hoist or trolley motion still under way unless the boom is at its working angle, and no gantry segment overlapping a boom transition. Early exit: returns at once in boom mode off, and skips a crane with no boom segment whose boom is at the working angle. Test: `tests/boom.test.ts` | time | no |
-| `stowage.order` | no box on board above an empty cell; a 20 ft never on a 40 ft; a 40 ft rests on a 40 ft or two filled 20 ft halves | vessel, container | yes: touched vessels |
+| `stowage.order` | no box on board above an empty cell; a 20 ft never on a 40 ft; a 40 ft rests on a 40 ft or two filled 20 ft halves; a ROB box below counts (#446) | vessel, container | yes: touched vessels |
+| `rob.floor` | no slot is booked and no box stowed at or below a ROB box of its stack (bay, row, hold or deck) (#446). Test: `tests/layered-arrival-stow.test.ts` | vessel, container | yes: touched boxes in vessel slots; a sweep checks every slot |
+| `rob.no-deck-over-opened-hatch` | no deck ROB box stands on a hatch panel the call opens (#446; restows out of scope). Test: `tests/layered-arrival-stow.test.ts` (a forced open hatch under deck ROB fires it) | vessel | yes: touched vessels |
 | `stowage.no-floating` | no floating box on board (#174): every box above its stack base (`isStackBase`: hull floor or hatch cover) has a box below in the same bay and row (a half needs a half or a whole cell) | vessel, container | yes |
 | `stowage.cell-free` | a box is never loaded into a cell that already holds a box, slot or ROB (#202) | vessel, container | yes |
+| `bay.discharged-before-load` | no load or transshipment box lands in a bay (deck or hold) while that bay of the vessel still has a discharge box aboard, whichever STS works it (spec #443). Held on every preset and fixture with hatches on and off when added, so no gate option exists. Test: `tests/bay-discharged-before-load.test.ts` | vessel, container | yes: touched boxes that sit in a load or transshipment slot (a bay's discharge only shrinks); a sweep checks every loaded box |
 | `hull.profile` | below deck no box outside the usable rows of its tier (`holdRows` of the vessel class; V-shaped holds, spec #116) | vessel, container | yes |
 | `landside.segregation` | external trucks only on landside road nodes and never within the waterside network (now and at every breakpoint of their planned motion); SHCs only on waterside lane-graph nodes | equipment | yes: touched equipment |
 | `landside.stall-exclusive` | no two trucks claim the same transfer stall or holding position; stall and truck record each other (TT-R16) | equipment | no |
@@ -64,7 +67,7 @@ below).
 | `hatch.no-departure-open` | a vessel does not leave (work complete, unmooring, departed) with a panel off or unsecured | vessel | yes |
 | `berth.no-overlap` | vessels on the quay (mooring, berthed, unmooring) lie within the quay and keep `berthGapM` apart | vessel | no |
 
-33 invariants. The seven `hatch.*` ones are proven on tampered snapshots in `tests/hatch.test.ts`.
+36 invariants. The seven `hatch.*` ones are proven on tampered snapshots in `tests/hatch.test.ts`.
 
 ## When checks run
 

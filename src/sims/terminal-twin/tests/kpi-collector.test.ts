@@ -188,6 +188,44 @@ describe('KPI collector on synthetic events (hand-computed)', () => {
     expect(r.series['sts.gross-moves-per-hour'].entities[sts].total).toBe(1.714)
   })
 
+  it('net moves/h: a rail wait ended by a hatch start, then work complete, is not counted again in the work wait (#436)', () => {
+    const c = collector()
+    const sts = config.sts[0].id
+    const grounded = (t: number) => c.ingest(ev('StsGrounded', t, { stsId: sts, containerId: 'c', groundPositionId: 'g', x: 0, segments: [] }))
+    // works from 0: moves at 1000 and 2000, blocked on the rail 2000..2600, a hatch move ends the wait at 2600,
+    // the third move at 3600, work complete at 3600 and idle for work to the report at 36,000 s
+    c.ingest(ev('StsMoveStarted', 0, { stsId: sts, vesselId: 'V1', containerIds: ['c1'], segments: [] }))
+    grounded(1000)
+    c.ingest(ev('StsMoveStarted', 1000, { stsId: sts, vesselId: 'V1', containerIds: ['c2'], segments: [] }))
+    grounded(2000)
+    c.ingest(ev('StsHatchStarted', 2000, { stsId: sts, vesselId: 'V1', packageId: 'h', panelId: 'p', op: 'replace', segments: [] }))
+    c.ingest(ev('StsWaitingForRail', 2000, { stsId: sts, targetX: 0, blockedBy: 'STS02' }))
+    c.ingest(ev('StsHatchStarted', 2600, { stsId: sts, vesselId: 'V1', packageId: 'h', panelId: 'p', op: 'replace', segments: [] }))
+    grounded(3600)
+    c.ingest(ev('StsWorkComplete', 3600, { stsId: sts, vesselId: 'V1' }))
+    const r = c.report(36_000)
+    expect(r.series['sts.wait-rail-s'].entities[sts].total).toBe(600)
+    expect(r.series['sts.wait-work-s'].entities[sts].total).toBe(32_400)
+    // working time: 3600 s on the vessel less 600 s on the rail = 3000 s; 3 moves over 3000 s = 3.6 moves/h
+    expect(r.series['sts.net-moves-per-hour'].entities[sts].total).toBe(3.6)
+    expect(r.series['sts.gross-moves-per-hour'].entities[sts].total).toBe(3)
+  })
+
+  it('net moves/h: a rail wait still open at work complete is closed there, never overlapping the work wait (#436)', () => {
+    const c = collector()
+    const sts = config.sts[0].id
+    // blocked on the rail 1800..2400, then the crane's work is complete (its last move went to another crane)
+    c.ingest(ev('StsMoveStarted', 0, { stsId: sts, vesselId: 'V1', containerIds: ['c1'], segments: [] }))
+    c.ingest(ev('StsGrounded', 1800, { stsId: sts, containerId: 'c1', groundPositionId: 'g', x: 0, segments: [] }))
+    c.ingest(ev('StsMoveStarted', 1800, { stsId: sts, vesselId: 'V1', containerIds: ['c2'], segments: [] }))
+    c.ingest(ev('StsWaitingForRail', 1800, { stsId: sts, targetX: 0, blockedBy: 'STS02' }))
+    c.ingest(ev('StsWorkComplete', 2400, { stsId: sts, vesselId: 'V1' }))
+    const r = c.report(36_000)
+    expect(r.series['sts.wait-rail-s'].entities[sts].total).toBe(600)
+    // 1 move over 2400 s on the vessel less 600 s on the rail = 1800 s: 2 moves/h
+    expect(r.series['sts.net-moves-per-hour'].entities[sts].total).toBe(2)
+  })
+
   it('counts a night shift that spans midnight as one shift', () => {
     const c = collector()
     const sts = config.sts[0].id

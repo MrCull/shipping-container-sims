@@ -88,3 +88,22 @@ describe('crane plan view', () => {
     expect(w.get('[data-testid=tt-bay-heading]').text()).toMatch(/bay \d\d/i)
   })
 })
+
+describe('crane plan view, hatch-clear (#419)', () => {
+  it('shows the hatch-clear plan with its name, a band per crane and the conflict summary', async () => {
+    const store = useTwinStore()
+    // the setup dialog's decision settings: the cranePlan strategy as an override
+    const overrides = { decisions: { points: { cranePlan: { strategy: 'hatch-clear' } } } }
+    await store.startScenario({ ...store.choice, name: 'crane-split-4sts', overrides }, { autoplay: false })
+    await store.controller()!.runTo(1500)
+    store.sync()
+    await store.openBayViewer('V001')
+    wrapper = mount(BayViewer, { global: { plugins: [pinia] }, attachTo: document.body })
+    await flushPromises()
+    await wrapper.get('[data-testid=tt-bay-mode-crane-plan]').trigger('click')
+    await store.refreshBayView()
+    await flushPromises()
+    expect(wrapper.get('[data-testid=tt-crane-plan-summary]').text()).toContain('hatch-clear')
+    for (const id of ['STS01', 'STS02', 'STS03', 'STS04']) expect(wrapper.find(`[data-testid=tt-crane-plan-band-${id}]`).exists()).toBe(true)
+  })
+})

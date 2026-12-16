@@ -61,13 +61,16 @@ import { makeIso6346Id } from '../../scenario/iso6346'
 import { LINE_OWNER_PREFIX } from '../../scenario/lines'
 import { isReefer } from '../../scenario/reefer'
 import { extraLoadCell, pickWeighted, POOL_VESSEL_ID } from '../../scenario/bayPlan'
+import { byProfileStowage, loadStowageOf } from '../../scenario/loadBooking'
+import { profileKey, profileOfContainer } from '../../scenario/loadProfile'
 import { makeContainerState } from '../../scenario/containerFactory'
 import { drawContainerProps } from '../../scenario/containerProps'
 import { sampleDwell } from '../../scenario/dwell'
 import { compareKeys, loadSequenceKey } from '../../scenario/exportYard'
 import type { ContainerSize, LandsideConfig, TruckTransactionKind } from '../../scenario/types'
 import { DEFAULT_LANDSIDE } from '../../scenario/builder'
-import { vesselSlotId } from '../../scenario/vesselClasses'
+import { vesselClass, vesselSlotId } from '../../scenario/vesselClasses'
+import { robStackFloors } from '../../scenario/stackFloors'
 import { appointmentWindowS, planAppointments } from '../appointments'
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { admittedPicksKeepRoom, rehandleRoomFor } from './rehandle'
@@ -229,9 +232,25 @@ export function exportVessels(ctx: EngineContext): { vesselId: string; weight: n
   return out
 }
 
-/** The next free cell of a vessel's bay plan for a delivered export box (legacy or pre-filled start), or null when full. */
-function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSize) {
-  return extraLoadCell(ctx.state.vessels[vesselId].sizeClass, Object.values(ctx.state.vesselSlots).filter((s) => s.vesselId === vesselId), size, ctx.state.vessels[vesselId].robBays)
+/**
+ * The next free cell of a vessel's bay plan for a delivered export box (legacy or pre-filled start), or null when full.
+ * Booked by the scenario's one load-booking function (`scenario/loadBooking.ts#bookLoadCell`, #429), with the box's stored properties.
+ */
+function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSize, props?: ContainerState['props'], full = true) {
+  const { state } = ctx
+  const rule = loadStowageOf(ctx.config)
+  const profileOf = (id: string | null | undefined) => {
+    const c = id ? state.containers[id] : undefined
+    return c ? profileOfContainer(c) : undefined
+  }
+  const slots = Object.values(state.vesselSlots)
+    .filter((s) => s.vesselId === vesselId)
+    .map((s) => (byProfileStowage(rule) && (s.loadPurpose || s.purpose !== 'discharge') ? { ...s, profile: profileOf(s.plannedContainerId ?? s.containerId) } : s))
+  const profile = byProfileStowage(rule) && props ? profileKey({ pod: props.pod, laden: full, size }) : undefined
+  const vessel = state.vessels[vesselId]
+  // #446: a late export starts above the vessel's layered ROB, as the planned bookings do
+  const floors = robStackFloors(vesselClass(vessel.sizeClass), vessel.robBoxes ?? [])
+  return extraLoadCell(vessel.sizeClass, slots, size, vessel.robBays, { rule, profile, props, floors })
 }
 
 /**
@@ -240,7 +259,7 @@ function extraLoadCellOf(ctx: EngineContext, vesselId: string, size: ContainerSi
  */
 function bookExtraExport(ctx: EngineContext, box: ContainerState, vesselId: string): string {
   const { state } = ctx
-  const cell = extraLoadCellOf(ctx, vesselId, box.size) as NonNullable<ReturnType<typeof extraLoadCellOf>>
+  const cell = extraLoadCellOf(ctx, vesselId, box.size, box.props, box.full) as NonNullable<ReturnType<typeof extraLoadCellOf>>
   const id = vesselSlotId(vesselId, cell.bay, cell.row, cell.tier, cell.half)
   const shared = state.vesselSlots[id]
   if (shared && shared.purpose === 'discharge') {

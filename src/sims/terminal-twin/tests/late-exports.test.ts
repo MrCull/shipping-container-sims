@@ -58,9 +58,12 @@ describe('late exports: planner', () => {
     const plan = planCargo(config, 3)
     const booked = plan.slots.filter((s) => s.loadPurpose || s.purpose === 'load')
     const sameStack = (a: PlannedSlot, b: PlannedSlot) => a.bay === b.bay && a.row === b.row && a.deck === b.deck
-    const lone = booked.find((s) => s.half === 'aft' && !booked.some((o) => o.half === 'fore' && sameStack(o, s) && o.tier === s.tier))
+    const lones = booked.filter((s) => s.half === 'aft' && !booked.some((o) => o.half === 'fore' && sameStack(o, s) && o.tier === s.tier))
     const cell = extraLoadCell('feeder', plan.slots, '20')!
-    if (lone) expect(cell).toMatchObject({ bay: lone.bay, row: lone.row, tier: lone.tier, half: 'fore' })
+    if (lones.length > 0) {
+      expect(cell.half).toBe('fore')
+      expect(lones.some((l) => sameStack(l, { ...l, ...cell }) && l.tier === cell.tier)).toBe(true)
+    }
     expect(booked.filter((s) => s.half === null && s.bay === cell.bay && s.row === cell.row && s.deck === cell.deck && s.tier < cell.tier)).toEqual([])
   })
 })

@@ -63,6 +63,8 @@ A list of testing decisions that were made. Include:
 - A description of what makes a good test (only test external behavior, not implementation details)
 - Which modules will be tested
 - Prior art for the tests (i.e. similar types of tests in the codebase)
+- For each gating figure (a target, ratio or cap that decides pass or fail): the bug it guards, named, and why the figure goes red under that bug. A figure that cannot fail is no target. Spec #425 gated on "profiles per load package <= 1.2", which was 1.0 by construction while one band split into several packages (39 packages for 33 bands); "packages per band" would have caught it.
+- Only figures the run summary already reports (`tt:run`, the KPIs), or a first step that adds the figure to it. A target nobody can read off a run gets measured by hand, differently each time.
 
 ## Out of Scope
 

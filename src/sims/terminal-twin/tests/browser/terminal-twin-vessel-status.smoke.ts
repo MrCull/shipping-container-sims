@@ -51,11 +51,14 @@ test('vessel status: a mooring vessel counts down to 08:10 and a vessel at ancho
   await page.evaluate(() => window.__tt!.renderOnce()) // render is off: draw the frame the screenshot keeps
   await page.screenshot({ path: '.screenshots/vessel-status.png' })
 
-  // berthed at 08:10 (600 s), first pick at 690 s: the popup says Working and the label is gone
+  // berthed at 08:10 (600 s), first pick at 690 s: the popup says Working and the label counts moves (#427)
   // (the 'Berthed, starting soon' phase is covered by vessel-status.test.ts)
   await page.evaluate(() => window.__tt!.runTo(700))
   await page.evaluate(() => window.__tt!.pause())
   await select(page, 'V001')
   await expect(page.getByTestId('tt-vessel-phase')).toHaveText('Working')
-  await expect.poll(async () => (await labels(page)).map((l) => l.id)).not.toContain('V001')
+  await expect.poll(async () => (await labels(page)).find((l) => l.id === 'V001')?.phase).toBe('working')
+  const working = (await labels(page)).find((l) => l.id === 'V001')!
+  expect(working.text).toMatch(/^V001 · Working · \d+ \/ \d+$/)
+  expect(working.moves!.total).toBeGreaterThan(0)
 })

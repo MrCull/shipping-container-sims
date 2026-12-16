@@ -14,6 +14,8 @@
  * subsystem that asks (see the agent guide).
  */
 import type { SimQuery } from '../query'
+import type { PlanPackage } from '../cranePlan/types'
+import type { EstimatorParams } from '../cranePlan/estimate'
 import type { YardCandidate, YardStacks } from '../yardLayout'
 import type { ContainerSize, TransitDirection, TruckTransactionKind } from '../../scenario/types'
 
@@ -269,16 +271,47 @@ export interface BerthAllocationReply {
   berthX: number | null
 }
 
-// ── craneSplit ─────────────────────────────────────────────────────────────
+// ── cranePlan ──────────────────────────────────────────────────────────────
 
-export interface CraneSplitRequest {
+/** A bay of a vessel with work: its number, gantry X (m) and number of moves. */
+export interface WorkBay {
+  bay: number
+  x: number
+  moves: number
+}
+
+/**
+ * The quay hatch laydown a crane plan strategy may model (#419): laydown bays centred at `firstXM + pitchM * k`
+ * (`k >= 0`, the lane graph's station spacing, `engine/hatch.ts#laydownSites`), each holding one stack of at most
+ * `stackLimit` panels of one hatch (the vessel class's `laydownStackLimit`, scenario override included).
+ */
+export interface CranePlanLaydown {
+  firstXM: number
+  pitchM: number
+  stackLimit: number
+}
+
+/**
+ * The crane plan decision (#355, was `craneSplit`): which free cranes work a berthed vessel, each crane's bays and its
+ * ordered package list. The packages already exist (the work-package subsystem makes them when the plan is first
+ * asked); the reply only assigns and orders them.
+ */
+export interface CranePlanRequest {
   vesselId: string
   berthX: number
   maxSts: number
   /** Minimum distance between neighbouring gantry centres (m). */
   stsMinSpacingM: number
-  /** Bays that have discharge work, ascending, with their gantry X and number of moves. */
-  bays: { bay: number; x: number; moves: number }[]
+  /**
+   * Bays that have discharge or load work, ascending, with their gantry X, number of moves and packages (in the
+   * order package creation gives within the bay).
+   */
+  bays: (WorkBay & { packages: PlanPackage[] })[]
+  /**
+   * Every package id of the vessel in package creation order (discharge before load, or bay by bay with hatch
+   * covers). Each crane's share of it, in this order, is today's plan (`as-today`).
+   */
+  order: string[]
   /**
    * Every STS in rail order. `vesselId` is the vessel it is assigned to (null = free);
    * `vesselBerthX` is that vessel's stern X, so a strategy can tell which side it is on. `outOfReach` (#303, present
@@ -295,17 +328,22 @@ export interface CraneSplitRequest {
     outOfReach?: true
     unreachableBays?: number[]
   }[]
+  /** Inputs of the plan time estimator: STS cycle, hatch cover cycle (s) and gantry kinematics. */
+  estimator: EstimatorParams
+  /** Where removed hatch covers lie on the quay and how high they stack. */
+  laydown: CranePlanLaydown
 }
 
-export interface CraneSplitReply {
+export interface CranePlanReply {
   /**
-   * Free cranes to assign, each with a contiguous ascending bay range. Crane
-   * order on the rail must match bay order, every work bay must be covered
-   * exactly once, and no crane of another vessel may sit between the chosen
-   * cranes or on the wrong side of them. An empty list = no cranes yet (the
-   * vessel waits; the split is asked again when a crane becomes free).
+   * Free cranes to assign, each with a contiguous ascending bay range and its packages in work order. Crane order on
+   * the rail must match bay order, every work bay must be covered exactly once, every package of those bays must be on
+   * the crane that has its bay, and no crane of another vessel may sit between the chosen cranes or on the wrong side
+   * of them. Each list must keep the plan rules (`validatePlan`: stacks load bottom up, hatch order, a shared cell's
+   * discharge before its load). An empty list = no cranes yet (the vessel waits; the plan is asked again when a crane
+   * becomes free).
    */
-  assignments: { stsId: string; bays: number[] }[]
+  cranes: { stsId: string; bays: number[]; packageIds: string[] }[]
 }
 
 // ── workPackageRelease ─────────────────────────────────────────────────────
@@ -507,7 +545,7 @@ export interface DecisionRequests {
   yardAllocation: YardAllocationRequest
   ascDispatch: AscDispatchRequest
   berthAllocation: BerthAllocationRequest
-  craneSplit: CraneSplitRequest
+  cranePlan: CranePlanRequest
   workPackageRelease: WorkPackageReleaseRequest
   emptyAllocation: EmptyAllocationRequest
   rehandleTarget: RehandleTargetRequest
@@ -522,7 +560,7 @@ export interface DecisionReplies {
   yardAllocation: YardAllocationReply
   ascDispatch: AscDispatchReply
   berthAllocation: BerthAllocationReply
-  craneSplit: CraneSplitReply
+  cranePlan: CranePlanReply
   workPackageRelease: WorkPackageReleaseReply
   emptyAllocation: EmptyAllocationReply
   rehandleTarget: RehandleTargetReply
@@ -540,7 +578,7 @@ export const DECISION_CONTRACT_VERSIONS: Record<DecisionPointId, number> = {
   yardAllocation: 1,
   ascDispatch: 1,
   berthAllocation: 1,
-  craneSplit: 1,
+  cranePlan: 2,
   workPackageRelease: 2,
   emptyAllocation: 1,
   rehandleTarget: 1,
@@ -621,8 +659,8 @@ export interface DecisionsConfig {
    */
   simSecondsPerWallSecond?: number
   points?: { [K in DecisionPointId]?: DecisionPointConfig } & {
-    /** Alias of `craneSplit` (#288): the crane plan strategy. `craneSplit` wins when both are set. */
-    cranePlan?: DecisionPointConfig
+    /** Old name of `cranePlan` (#355), still read: the crane plan strategy. `cranePlan` wins when both are set. */
+    craneSplit?: DecisionPointConfig
   }
 }
 

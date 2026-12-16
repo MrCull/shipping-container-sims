@@ -133,8 +133,9 @@ describe('bay view and 3D vessel show the same boxes (TTI preset)', async () => 
       if (synced.robBoxes.length === 0) continue
       const views = bayOrder(synced.sizeClass).map((bay) => buildBayView(synced, bay, { colourMode: 'status', robDisplay: 'hide' }))
       expect(views.reduce((n, v) => n + v.counts.rob, 0)).toBe(0)
-      // the strip still marks the ROB bays, so a hidden ROB bay does not read as an empty one
-      expect(views[0].strip.some((e) => e.rob)).toBe(true)
+      // under the layered default (#446) every bay with ROB is also worked, so the strip marks no ROB bay (#447);
+      // a hidden ROB bay still reads as one under `rob-bays` (layered-stow-views.test.ts covers the strip state)
+      expect(views[0].strip.some((e) => e.rob)).toBe(false)
     }
   })
 })

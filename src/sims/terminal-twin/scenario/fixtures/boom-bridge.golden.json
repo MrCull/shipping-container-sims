@@ -3,7 +3,7 @@
   "seed": 5,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "1410d5ab297a6d",
+  "eventLogHash": "0c813aad7fe8a6",
   "kpis": {
     "simTimeS": 3128.23,
     "eventsProcessed": 166,
@@ -46,6 +46,10 @@
         "total": 0,
         "mean": 0,
         "max": 0
+      },
+      "berthTimeS": {
+        "total": 2528.23,
+        "vessels": 1
       }
     },
     "handlers": {
@@ -91,8 +95,8 @@
         },
         "equipmentIdleS": 0
       },
-      "craneSplit": {
-        "handler": "strategy:balanced-moves",
+      "cranePlan": {
+        "handler": "strategy:as-today",
         "calls": 1,
         "resolved": 1,
         "ok": 1,
@@ -159,6 +163,22 @@
         "boxes": 0,
         "podOnEarlier": 0,
         "heavyOnLight": 0
+      }
+    },
+    "loadStowage": {
+      "loadPackages": 0,
+      "meanProfilesPerPackage": 0,
+      "loadBoxes": 0,
+      "freedCellBoxes": 0,
+      "freedCellPct": 0,
+      "vessels": {
+        "V001": {
+          "arrivalFillPct": 0.151,
+          "filledCells": 14,
+          "cells": 9288,
+          "loadBoxes": 0,
+          "freedCellBoxes": 0
+        }
       }
     }
   },

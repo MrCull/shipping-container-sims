@@ -23,7 +23,7 @@ import { fixtures } from '../scenario/fixtures'
 import { applyDecisionOverrides } from './decisionOverrides'
 import { mergePatch, shellQuote } from './scenarioPatch'
 import { presets } from '../scenario/presets'
-import { DEFAULT_WARM_UP_S, type ScenarioConfig } from '../scenario/types'
+import { DEFAULT_WARM_UP_S, type ArrivalStow, type ScenarioConfig } from '../scenario/types'
 
 export { mergePatch } from './scenarioPatch'
 
@@ -584,12 +584,22 @@ export interface ExperimentPlan {
   replicates: ReplicatePlan[]
 }
 
+/** Options of a whole experiment, beside its file (`tt:experiment` flags). */
+export interface ExperimentOptions {
+  /** Arrival stow of every config's base (`--arrival-stow`, #443); each replicate's `tt:run` command carries it. */
+  arrivalStow?: ArrivalStow
+}
+
 /** Validate, expand and plan an experiment without running anything. Throws `ExperimentError` for an invalid file. */
-export function planExperiment(file: ExperimentFile): ExperimentPlan {
+export function planExperiment(file: ExperimentFile, options: ExperimentOptions = {}): ExperimentPlan {
   const { warnings } = validateExperiment(file)
   const length = runLengthOf(file)
   const seeds = resolveSeeds(file.seeds)
   const base = resolveBase(file.base)
+  if (options.arrivalStow !== undefined) {
+    base.scenario = { ...base.scenario, vesselPlanning: { ...base.scenario.vesselPlanning, arrivalStow: options.arrivalStow } }
+    base.flag += ` --arrival-stow ${options.arrivalStow}`
+  }
   const configs = expandConfigs(file)
   const replicates: ReplicatePlan[] = []
   for (const config of configs) {

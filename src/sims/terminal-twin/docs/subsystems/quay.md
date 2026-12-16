@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.62.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -11,10 +11,10 @@ ground positions onwards is [horizontal.md](horizontal.md). Terms: [GLOSSARY.md]
 
 | File | Role |
 |---|---|
-| `engine/subsystems/berth.ts` | Vessel call lifecycle, `berthAllocation` and `craneSplit` requests, `validateSplit`, vessel departure |
+| `engine/subsystems/berth.ts` | Vessel call lifecycle, `berthAllocation` and `cranePlan` requests, `validateSplit`, vessel departure |
 | `engine/subsystems/quay.ts` | STS discharge and load cycles, ground-position requests, twin-20, `predictedGroundings`, quay mode `instant` |
 | `engine/subsystems/rail.ts` | Rail reservations, `wakeRail`, step-aside and bounded yield (`askToYield`) |
-| `engine/subsystems/workPackages.ts` | `createPackages`, `workPackageRelease` requests, `prepareNextPackage`, load orders |
+| `engine/subsystems/workPackages.ts` | `createVesselPackages`, `assignPackages`, `workPackageRelease` requests, `prepareNextPackage`, load orders |
 | `engine/subsystems/hatch.ts` | Hatch reactors: lashing, removal, laydown, replacement, securing, waits |
 | `engine/hatch.ts` | Pure hatch part: settings, laydown sites and geometry, `hatchLaydownProblems`, `createHatchPanels` |
 | `engine/vesselOrdering.ts` | Pure work order inside a bay section: `orderDischarge`, `orderLoad`, `stowByPodWeight`, ordering KPIs |
@@ -40,7 +40,7 @@ ScenarioStarted -> VesselArrived (status at-anchorage, pushed on berth.queue)
      reply berthX  -> validateBerth -> BerthAllocated (status mooring, panels positioned)
   -> +quay.mooringS -> VesselBerthed
      nothing to do (or quay off) -> VesselWorkComplete at once
-     else pushed on berth.craneQueue -> craneSplit (head only, one pending: berth.splitting)
+     else pushed on berth.craneQueue -> cranePlan (head only, one pending: berth.splitting)
   -> STS work (packages) -> StsWorkComplete per crane
   -> last crane released and remainingDischarge 0 and (remainingLoad 0 or load inactive) -> VesselWorkComplete
   -> +quay.unmooringS -> VesselDeparted (kpis.vesselsCompleted++, tryAllocateBerth)
@@ -69,7 +69,7 @@ ScenarioStarted -> VesselArrived (status at-anchorage, pushed on berth.queue)
 - `validateBerth` throws (the run fails) for a berth off the quay or within `berthGapM` of a vessel on the quay
   (mooring, berthed or unmooring). Anchorage wait = allocation minus arrival (`VesselState.anchorageWaitS`).
 - The quay stretch is held from `BerthAllocated` until `VesselDeparted`.
-- An empty `craneSplit` reply (no eligible free crane) keeps the vessel at the head of `craneQueue`; it is asked again
+- An empty `cranePlan` reply (no eligible free crane) keeps the vessel at the head of `craneQueue`; it is asked again
   on the next `StsWorkComplete` or `VesselBerthed`. Re-asking at once would loop at one instant.
 - With no end condition configured the run ends when every vessel has departed.
 
@@ -79,12 +79,17 @@ ScenarioStarted -> VesselArrived (status at-anchorage, pushed on berth.queue)
 `first-fit`: the lowest candidate. `best-fit`: the candidate whose free gap is shortest. Berth mode `off` skips the
 decision and runs `firstFitBerth` in `berth.ts` (leftmost stretch, anchorage if none).
 
-### Crane split (`craneSplit`, default `balanced-moves`)
+### Crane plan decision (`cranePlan`, #355, was `craneSplit`; default `as-today`)
 
-Request: the vessel's work bays (`workBays`: bays with a discharge box on board, or a load slot when the load flow is
-active, with gantry X and move count), every crane in rail order with its vessel and, only when not empty,
-`unreachableBays` (#369: work bays with a 20 ft slot outside the crane's `railReach`). Reply: assignments of crane to an
-ascending bay list.
+On the first ask for a vessel the work-package subsystem makes all of its packages (`createVesselPackages`, the creation
+rules unchanged, no crane yet); a vessel that waits for cranes keeps them (`unassignedPackages`). Request: the vessel's
+work bays (`workBays`: bays with a discharge box on board, or a load slot when the load flow is active, with gantry X,
+move count and the bay's packages in plan-package shape), `order` (every package id in creation order), every crane in
+rail order with its vessel and, only when not empty, `unreachableBays` (#369: work bays with a 20 ft slot outside the
+crane's `railReach`), and the estimator inputs (`estimator`: STS cycle, hatch cycle, gantry kinematics). Reply: per
+crane its ascending bay list and its ordered package ids. The built-ins split the bays (below), then give each crane its
+share of `order` (`asTodayOrder`), which is exactly the per-crane order of the old per-crane package creation, so every
+fixture's KPIs were unchanged by the switch (only the decision record and the event-log hash moved, 0.63.0).
 
 1. `eligibleCranes`: free cranes for which every busy crane of another vessel stays on its correct side (a crane of a
    vessel berthed further along the quay must be at a higher rail index, and vice versa).
@@ -100,18 +105,20 @@ ascending bay list.
 
 `validateSplit` (engine) rejects: more than `maxSts` cranes, unknown / duplicate / busy cranes, empty or non-ascending
 bay lists, bay ranges out of rail order, bays not exactly covering the work bays, a busy crane between the assigned
-ones, or a busy crane that would have to pass them. On acceptance each crane gets `createPackages`, `askRelease` and
+ones, or a busy crane that would have to pass them; then the package lists go through `validatePlan` (below) and a
+failure is an error `cranePlan for <vessel>: <reason>`. On acceptance each crane gets `assignPackages` (its packages'
+crane and `seq` = place in its list; with hatch covers its opening panels are marked, as before per crane), `askRelease` and
 `continueWork` (a crane that was stepping aside drops that; a repositioning crane starts at `StsRepositionCompleted`).
 
 ### Crane plan (`engine/cranePlan/`, #288)
 
 The crane split and the package order of one vessel are one **plan**, `SimState.cranePlans[vesselId]`: strategy, revision,
 per crane its bays and ordered package ids, the predicted conflict seconds and the rail wait counters used by the accuracy
-report. Each package carries `predictedStartS` / `predictedEndS` (set once, never changed). The plan adds no events and
-no event payload changed, so every event log and golden is byte-identical (no `ENGINE_VERSION` bump).
+report. Each package carries `predictedStartS` / `predictedEndS` (set once, never changed). The plan adds no events; since
+#355 the `cranePlan` decision record carries it (request with packages, reply with package ids).
 
-- `plan.ts`: `registerCrane` (called per assigned crane right after `createPackages`) and `finishPlan` (after the last
-  crane: validates, predicts times, predicts conflicts) in the `craneSplit` reactor of `berth.ts`; `cranePackageIds` (the
+- `plan.ts`: `registerCrane` (called per assigned crane right after `assignPackages`) and `finishPlan` (after the last
+  crane: validates, predicts times, predicts conflicts) in the `cranePlan` reactor of `berth.ts`; `cranePackageIds` (the
   engine reads a crane's next package from the plan, `packagesOf`); `readCranePlan` (the plan read: times of the
   remaining packages recalculated lazily from each crane's position and active package, planned times kept beside them);
   `planAccuracy`; the re-plan hook `maybeReplan` called at `WorkPackageCompleted` (v1 policy `keepPolicy`: keep).
@@ -120,10 +127,11 @@ no event payload changed, so every event log and golden is byte-identical (no `E
   each crane's packages are exactly its bays', hatch off before hold work and on after hold load, a shared cell's
   discharge before its load, stacks load bottom up, a package no longer `planned` keeps its place). `conflicts.ts`:
   `predictConflicts` (windows where neighbouring cranes' planned gantry paths are closer than `stsMinSpacingM`).
-- The decision point stays `craneSplit` in the event log (reply = assignments); `cranePlan` is accepted as an alias in
-  `decisions.points` and `--strategy cranePlan=...`. Strategies: `balanced-moves` (default), `as-today` (the same),
-  `equal-bays`. A strategy that supplies its own package order needs the reply and request to carry packages, which changes
-  the event log: a successor ticket with an `ENGINE_VERSION` bump.
+- The decision point is `cranePlan` (#355; `craneSplit` no longer appears in the event log); `craneSplit` is still read
+  as an alias in `decisions.points` and `--strategy craneSplit=...`. Strategies (`engine/decisions/quayStrategies.ts`):
+  `as-today` (default), `balanced-moves` (old name, the same plan), `equal-bays`, `hatch-clear` (#419,
+  `hatchClearPlan.ts`: the as-today split, each crane ascending or descending by bay against a simulated hatch laydown, the request's `laydown`; params `MIN_GAIN_S`, `MIN_GAIN_SHARE`, `PACE_SLOW_FACTOR`). A strategy may reorder a crane's
+  packages in any way `validatePlan` accepts; the re-plan hook stays at `keepPolicy`.
 - Reads: `Simulation.cranePlan(vesselId)`, `planAccuracy()`; worker query kinds `cranePlan`, `planAccuracy`; the bay viewer's
   Crane plan view (`modules/cranePlanView.ts`, `components/CranePlanView.vue`); CLI `pnpm run tt:plan`.
 
@@ -143,20 +151,89 @@ stack" is `isStackBase`, not tier 0. Used by the bay planner (discharge fill, lo
 `extraLoadCell`), ROB fill and `workableCells`, and the capacity check (`setup.check.capacity`,
 `scenario/overrides.ts`). Invariant `hull.profile`: a box on board never sits outside its tier's rows.
 
-**Bay plan (`planCargo(config, seed)`, own RNG stream).** Discharge boxes are spread unevenly over bays, hold and
-deck in proportion (deck only with `deckOnly`), stacked bottom up and level: a bay section uses the fewest stacks
-nearest the centreline that hold its cells, each next box goes on the lowest of them (ties nearest the centreline),
-used stacks differ by at most one tier. 20 ft boxes pair aft/fore; never a 20 on a 40 or a 40 on a single 20 half; a
+**Bay plan (`planCargo(config, seed)`, own RNG stream).** Discharge boxes are spread somewhat unevenly over bays (a bay
+weight of 0.6 to 1.4, #439), hold and deck in proportion (deck only with `deckOnly`), stacked bottom up and level over
+the full width: each next box goes on the lowest stack of every usable row of the section (ties nearest the
+centreline), so stacks differ by at most one tier. 20 ft boxes pair aft/fore; never a 20 on a 40 or a 40 on a single 20 half; a
 lone 20 ft half goes on top of the lowest stack (after trading places with twin-20 cells) or on the floor of the
 stack that leaves the section most level. Load bookings (exports, transshipment, then empties, one bay per empties
-requirement) fill every non-ROB cell bottom up (hold before deck, lowest tier first, level, bays round-robin), so
+requirement) fill every non-ROB cell bottom up (hold before deck, lowest tier first; `grouped` by profile or
+`round-robin` over the bays, see below), so
 discharge and load **share cells** (#203): a load booking of the same shape as a discharge slot reuses it
 (`PlannedSlot.loadPurpose`; `loadPurposeOf`), the other shape is a separate slot of the same cell. The fit check
 counts discharge and load separately (`N discharge cells ... do not fit`, `N load cells do not fit`). The scene model
 regenerates the plan from config and seed, so it never crosses the worker protocol. Query: `sim.query.vesselSlots(id?)`.
+**One load-booking function (#429).** Every load cell, planned or late, comes from `bookLoadCell(free, unit)` in
+`scenario/loadBooking.ts`: `free` is a vessel's free cells (`planningFreeCells(spec, robBays)` for the planner,
+`loadFreeCellsOf(sizeClass, slots, robBays)` for a vessel that already has bookings), `unit` one 40, one 20 or a twin
+pair, each box with its purpose, empties requirement and stored properties (drawn before the booking since 0.64.0). It
+returns the cell and each box's half and records the booking. The rule is `free.rule`, set by
+`vesselPlanning.loadStowage` (`loadStowageOf`, `tt:run --load-stowage`).
+**Stack floors (#445).** Where each stack (bay, row, hold or deck) starts comes from one place,
+`scenario/stackFloors.ts`: a `StackFloors` lookup `(bay, row, deck) => { tier, state }` gives its floor tier (the
+lowest tier a discharge or load box may use) and its starting TT-R07 state (`open`, `full`, `lone`). The arrival
+discharge fill (its section room and level fill) and every load booking (`planningFreeCells(spec, robBays, rule,
+floors)`, `loadFreeCellsOf(..., floors)`, `extraLoadCell(..., { floors })`) read it. The default `hullStackFloors` is
+the hull floor or hatch cover, open (the plan before #445); `planCargo(config, seed, { stackFloors })` takes another
+`StackFloorsFor` per vessel (a raised ROB floor, tested in `stack-floors.test.ts`). The discharge fill reads the floor
+tier only; its TT-R07 order inside a stack (`stowDischarge`) does not read the starting state yet.
+- `round-robin` (the rollback, the 0.64.0 bookings): bays in turn from a cursor, lowest legal cell, a lone 20
+  completes a lone aft half of the same booking class, no non-empty box on an empties stack.
+- `tier-first` (#448, default since 0.73.0): `bookLoadCells` sorts the laden units as `grouped` does (twin 20s,
+  lone 20s, then 40s; later POD first; heavy first) and deals them over the bays, each to the bay furthest under its
+  `grouped` share (the #437 levelling; ties: bay order), so every bay's list keeps the sort order. In its bay a unit
+  takes the lowest stack that takes it (hold before deck, lowest tier, row nearest the centreline, then lowest row); a
+  lone 20 first completes a lone aft half of its own POD there. So each bay fills its hold tier by tier across every
+  row, then its deck, twin 20s below 40s, later PODs and heavier boxes lower. A unit no bay under its share takes goes
+  to the bay with the fewest moves that takes it, then bottom-up. Twin 20s pair by POD (`pairTwentiesByPod`) and the
+  empties go on top as under `grouped`. A late export (`bookLoadCell`) goes on the lowest stack topped by its profile
+  (#432), else `bookLowestFree`: the bay with the fewest load bookings (`LoadFreeCells.bookings`) first, hold before
+  deck, lowest tier, row nearest the centreline. Load packages are cut per bay section as under `round-robin` (no
+  profile cut). Note: `grouped` and `round-robin` also book a section's lowest free cell first, so the tier-order test
+  holds under all three; what differs is that `tier-first` gives each bay a slice of every profile.
+- `grouped` (#430, default from 0.65.0 to 0.72.0): the planner books a whole vessel at once with `bookLoadCells(free, units,
+  ports)`. Laden 20s of one kind first pair up by POD and weight (`pairTwentiesByPod`); only two boxes of one POD
+  (and laden or empty) make a pair, the odd box of a POD stays a lone 20 (0.69.0). A lone 20 completes a lone aft half
+  of its own POD in a bay under its share; another POD's half only as a last resort, when no stack takes a new lone 20
+  (so a twin cell holds one POD except then; before 0.69.0 a lone 20 completed any POD's half).
+  The laden units are sorted 20s then 40s, each later POD first, twin pairs before lone 20s, heavy first (one run per
+  profile), and laid along the
+  bay sections (bay order, hold before deck), each bay taking its share of the laden boxes, counted as moves the
+  way the crane plan counts them (a twin pair is two; hold first; #433, 0.68.0). The shares are set against each
+  bay's discharge moves (`bookLoadCells(..., discharge)`, #437, 0.70.0): each box goes to the bay with the fewest
+  moves so far (discharge plus share), so a bay with more discharge gets fewer loads and every bay's discharge plus
+  laden load comes out as level as the cargo allows (before 0.70.0 each bay got an even share, so the crane on the
+  busiest discharge bays also got a full load share). A twin pair over its bay's share takes the box from the later
+  bay with the most moves; a unit no share takes goes to the bay with the fewest moves that has room, then bottom-up. A section takes
+  a run of the sorted list from its lowest stack up, a band too large spills into the next section. So a section
+  holds one size except the one where the 20s end (its 20s below its 40s, TT-R07), POD bands lie with later ports
+  lower, and the hold of a bay holds later ports than its deck.
+  (Before 0.68.0 the share counted units, so the twin pairs, sorted first,
+  put extra boxes in the first bays: on the peak day at moves scale 0.25 V002's bay 11 got 194 load boxes against
+  128 in its other two bays, and its crane finished 1.5 h later than under `round-robin`.) Empties go last, each requirement from the bay with the most free cells, on top of the laden bands.
+  A single booking (a late export, #432) goes on top of a band of its own profile (`LoadBookingUnit.profile`; the
+  lowest stack whose top load booking has that profile, hold before deck; a lone 20 first completes such a stack's
+  lone aft half); with no such stack left, or under `round-robin`, it takes the bottom-up cell, so it is never
+  refused only because its band is full. `extraLoadCellOf` (landside) hands each booked slot's `profile` over.
 Detail of the planner's inputs (props, presets): [../scenarios-and-persistence.md](../scenarios-and-persistence.md).
 
-### ROB bays (engine side)
+### Layered arrival stow (default, #446)
+
+`vesselPlanning.arrivalStow` (`layered` default, `rob-bays` the 0.71.0 stow; CLI `--arrival-stow`). Under `layered`
+`planCargo` calls `fillLayeredRob` instead of picking ROB bays: `layeredRobCellsPerBay` gives every bay the same ROB
+count (`arrivalFill` of the hull minus the call's discharge cells, over the bays), capped so each bay keeps room for
+its share of the discharge and load cells plus 10 %; short of the target the vessel arrives emptier. The cells lie level
+over the hold stacks (`stackHeights`), on deck only once the hold is full (no hold work in that bay, so its hatch stays
+closed). Composition as the ROB bays, plus the farthest port lowest and a share (the 20 ft share) of the stacks twin-20
+only, so 20s of the call find open stacks. `robStackFloors` (`scenario/stackFloors.ts`) turns the ROB into each stack's
+floor tier and TT-R07 starting state for the discharge fill, every planned booking and late exports
+(`extraLoadCellOf`). A stack over a 40 ft ROB cell takes 40 ft discharge only (`stowDischarge`); with too few 40s the
+top cells of such stacks move onto the lowest open stacks, so a section's tops may differ by two tiers. Every bay with
+ROB keeps its hatch panels. Invariants `rob.floor` and `rob.no-deck-over-opened-hatch`; `stowage.order` counts a ROB box
+below. `robBayFraction > 0` needs `rob-bays` (validator; builder `.robBays()` selects it). Restows are out of scope
+([ADR 0001](../../../../../docs/adr/0001-rob-as-display-only-floor.md)).
+
+### ROB bays (engine side, `arrivalStow: 'rob-bays'`)
 
 `ScenarioConfig.robBayFraction` (default 0; builder `.robBays(fraction, fill?)`) sets aside `round(fraction x bays)`
 of each vessel's bays (never all) as remain-on-board bays; `robFill` (default `DEFAULT_ROB_FILL` 0.7). All in
@@ -175,8 +252,8 @@ looks stowed (`arrivalRobBayCount`).
   bottom up and level, twin-20 cells first then 40 ft (`stackAccepts`), heaviest first within a kind. PODs come from
   the ports after the terminal in the rotation (`laterPorts`). Lines and empty share follow `config.cargo`.
 - A vessel whose working bays cannot hold its discharge and load throws at planning ("do not fit"): lower the fraction.
-  `validateRob` runs in `validateScenario`. Peak-day preset: `PEAK_DAY_ROB` (30 % of bays, 70 % full,
-  `terminals/tti-algeciras/constants.ts`).
+  `validateRob` runs in `validateScenario`. No preset sets ROB bays since spec #443 (the peak day's 30 % went with
+  the layered default); fixture `rob-bays` and `.robBays()` in the builder still do.
 
 ## STS ground positions
 
@@ -280,15 +357,22 @@ they are set down one after the other (two `StsGrounded`, `payload.x` = set-down
 
 ## Work packages (`engine/subsystems/workPackages.ts`)
 
-A package = one crane's moves for one bay section (deck or hold) of one vessel: kind `discharge`, `load`,
+A package = one crane's moves for one bay section (deck or hold) of one vessel, or for one profile band of it (load, `grouped`): kind `discharge`, `load`,
 `hatch-remove`, `hatch-replace`. Status `planned -> released -> active -> complete`. Ids `WP<n>`.
 
-`createPackages(ctx, sts, vesselId, bays)` at crane split:
+`createVesselPackages(ctx, vesselId, bays)` when the crane plan is first asked (all work bays of the vessel; each crane then gets its share in `assignPackages`):
 1. Discharge slots (box on board) sorted bay asc, deck first, tier desc, row asc, aft before fore; load slots
    (`isLoadSlot`, only while `loadActive`: quay, SHC and ASC all not `off`) by `loadSequenceKey` (bay, hold first,
    empties after boxes, tier asc, row, aft first).
 2. With `pod-weight` (default) both lists are re-sorted by `orderDischarge` / `orderLoad` and `kpis.ordering` counted.
 3. Consecutive slots of one bay section (and one empties requirement) form a package (`emptyReq` for empties).
+   Under load stowage `grouped` (#431, 0.67.0) a load package is also cut where the profile (`profileKey`) changes,
+   and first `bandSequence` (0.69.0) makes each band (one bay section, one profile or empties requirement) one run of
+   the load sequence: in a section the next band is the earliest whose every slot sits on a loaded slot, a slot of its
+   own band or no load slot, so each band is exactly one package and a bay section can hold several, worked lowest
+   band first. (Before 0.69.0 a band that shared a tier with another, say 40s beside the last 20s, was cut into
+   several packages: 39 load packages for 33 bands on the Small preset.) Should two bands each lie under the other, the
+   band of the lowest slot left goes in part. `round-robin` cuts as before.
 4. Hatch off: all discharge packages, then all load packages. Hatch on, per bay ascending: deck discharge,
    `hatch-remove` per opening panel (index ascending), hold discharge, hold load, `hatch-replace` (reverse index, so the
    top of the laydown stack goes back first), deck load. A bay without hold work gets no hatch packages.
@@ -309,7 +393,7 @@ released -> `waiting` (ask release); empties not allocated -> `waiting`; deck lo
 
 `config.vesselPlanning.ordering` (builder `.vesselPlanning({ ordering })`, CLI `--ordering as-today|pod-weight`) is a
 planning option, not a decision point. Default `DEFAULT_VESSEL_ORDERING` = `pod-weight` (read via `vesselOrderingOf`).
-`as-today` restores the plain sorts of `createPackages` and drops `kpis.ordering`. Stacking is the only hard rule;
+`as-today` restores the plain sorts of `createVesselPackages` and drops `kpis.ordering`. Stacking is the only hard rule;
 POD and weight are soft preferences: nothing refuses or waits for them, broken preferences are counted.
 
 - **Discharge, stow sequence `tier`** (`config.vesselPlanning.stowSequence`, only `tier`, `DEFAULT_STOW_SEQUENCE`,
@@ -335,12 +419,16 @@ POD and weight are soft preferences: nothing refuses or waits for them, broken p
 | `stowage.order` | A filled load slot above its section base has a box directly below; no 20 on a 40; a 40 rests on a 40 or two filled halves | vessel moves, scoped |
 | `stowage.no-floating` | Every box on board (discharge, load, transshipment, ROB) above its `isStackBase` has a box below (a half needs a half or a whole cell) | on arrival and every vessel move, `reads: vessel, container` |
 | `stowage.cell-free` | No cell (either half for a 40, same half for a 20) holds two boxes, ROB boxes included (#202) | state-only, vessel-scoped; no hash change |
+| `bay.discharged-before-load` | No load or transshipment box lands in a bay (deck or hold) while that bay still has a discharge box aboard, any STS (spec #443); held everywhere with hatches on and off, so no gate option | touched boxes in load slots; sweep checks every loaded box; no hash change |
+| `rob.floor` | No slot booked and no box stowed at or below a ROB box of its stack (#446) | touched boxes in vessel slots; sweep checks every slot |
+| `rob.no-deck-over-opened-hatch` | No deck ROB box on a hatch panel the call opens (#446; restows out of scope) | touched vessels |
 | `hull.profile` | No box outside its tier's rows | |
 
 Shared cells in the engine (#203): `isLoadSlot` is true for a slot with a `loadPurpose`; `StsPicked` flips such a slot
 to its load purpose once its discharge box is lifted; a discharge package never reads a shared slot's `emptyReq`;
 `pumpLoadPrep` asks for a load box's ground position only when `cellIsEmpty` (no discharge box left in the cell).
-Late truck exports use `extraLoadCell` and `bookExtraExport` (`engine/subsystems/landside.ts`), same bottom-up rule.
+Late truck exports use `extraLoadCell` (a thin wrapper over `bookLoadCell`: a band of the box's profile under `grouped`, else bottom-up
+with the cursor at the bay with the fewest load bookings) and `bookExtraExport` (`engine/subsystems/landside.ts`), so they cannot drift from the planner.
 The arrival bay plan floats nothing for any fixture or preset over the nine seeds tested; `fill` in
 `scenario/bayPlan.ts` would crash (not plan short) if a section ran out of cells.
 
@@ -486,7 +574,7 @@ TTI presets and the `boom-berthing` fixture.
 | Point | Asked when | Default | Built-ins |
 |---|---|---|---|
 | `berthAllocation` | head of the arrival queue, after arrival or a departure | `first-fit` | `best-fit` |
-| `craneSplit` | head of the crane queue, after berthing or a crane release | `balanced-moves` | `equal-bays` |
+| `cranePlan` | head of the crane queue, after berthing or a crane release | `as-today` | `balanced-moves` (same plan), `equal-bays`, `hatch-clear` (#419) |
 | `workPackageRelease` | assignment, package start and completion | `keep-k-ahead` | `just-in-time` |
 | `stsGroundPosition` | per carried box (discharge), per load box (`direction: 'load'`, yard side) | `lowest-free-lane` | `highest-free-lane` |
 
@@ -518,7 +606,7 @@ Request and reply shapes, latency model: [../decision-points.md](../decision-poi
   the hatch events and waits.
 - **Measure**: `pnpm run tt:run --preset "TTI Algeciras, peak day" --until time:7200 --events /tmp/peak.jsonl`, then
   `pnpm run tt:sts /tmp/peak.jsonl --until 7200`; `pnpm run tt:profile <fixture> --until T`. Compare strategies with
-  `--strategy craneSplit=equal-bays`, `--ordering as-today`.
+  `--strategy cranePlan=equal-bays`, `--ordering as-today`.
 
 ## Crane classes (#303)
 
@@ -534,7 +622,7 @@ Request and reply shapes, latency model: [../decision-points.md](../decision-poi
   more than the outreach seaward of the waterside rail (`STS_WATER_RAIL_Z` = 3 m).
 - **Crane split:** `stsCanWork(config, id, sizeClass)` (`subsystems/berth.ts`) is false when the top of a high-cube box
   in the vessel's top deck tier is above the lift height or the outer row is beyond the outreach. Such a crane gets
-  `outOfReach: true` in the `craneSplit` request (the field is absent otherwise, so event logs of fleets that reach
+  `outOfReach: true` in the `cranePlan` request (the field is absent otherwise, so event logs of fleets that reach
   every vessel are unchanged); the built-in strategies skip it and never choose cranes on both sides of it, and
   `validateSplit` rejects a reply that assigns it. With the default vessel classes only the ULCV (top box 48.0 m) is
   out of reach of a 43 m crane; the Neo-Panamax top box is at 40.3 m.

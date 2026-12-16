@@ -23,6 +23,7 @@ import type { ContainerSize, VesselSizeClass } from '../scenario/types'
 import { isCellUsable, vesselSlotId, VESSEL_CLASSES, type CellHalf } from '../scenario/vesselClasses'
 import { colourOf, DEFAULT_ROB_DISPLAY, legendOf, robColourOf, type ColourBy, type ColourContext, type ColourSubject, type RobDisplay } from './colourBy'
 import { vesselBayNumber, vesselRowNumber, vesselTierNumber } from './locationNotation'
+import type { MovesCount } from './vesselStatus'
 
 export type CellStatus = 'planned-discharge' | 'planned-load' | 'in-progress' | 'done' | 'rob' | 'empty'
 export const CELL_STATUSES: readonly CellStatus[] = ['planned-discharge', 'planned-load', 'in-progress', 'done', 'rob', 'empty']
@@ -264,9 +265,13 @@ export interface PackageRow {
   status: WorkPackage['status']
   stsId: string
   seq: number
-  /** Boxes done and planned in this bay section (discharge and load packages; null for a hatch step). */
+  /** Boxes done and planned in this package (discharge and load packages; null for a hatch step). */
   done: number | null
   total: number | null
+  /** The package's cells in this bay (a load package: its own band, #431; a discharge package: its section's discharge cells; a hatch step: none). */
+  slotIds: string[]
+  /** Maritime tier numbers of the package's cells, lowest and highest; null for a hatch step. A bay section can hold several load packages one above the other (#431). */
+  tiers: [number, number] | null
 }
 
 export interface LegendEntry {
@@ -344,7 +349,9 @@ function slotBox(data: BayViewData, slot: VesselSlotState): BayBox | undefined {
 export function stripOf(raw: BayViewData, plan?: BayPlan): StripEntry[] {
   const data = dataForPlan(raw, plan)
   const spec = VESSEL_CLASSES[data.sizeClass]
-  const robBays = new Set(data.robBoxes.map((b) => b.bay))
+  // A ROB bay (rob-bays arrival stow) holds ROB and none of this call's slots; a layered bay (#447) holds ROB under its own work.
+  const workedBays = new Set(raw.slots.map((s) => s.bay))
+  const robBays = new Set(data.robBoxes.map((b) => b.bay).filter((b) => !workedBays.has(b)))
   const total = new Map<number, number>()
   const done = new Map<number, number>()
   for (const s of data.slots) {
@@ -369,6 +376,21 @@ export function stripOf(raw: BayViewData, plan?: BayPlan): StripEntry[] {
 export function remainingByPlan(raw: BayViewData): Record<BayPlan, number> {
   const left = (plan: BayPlan): number => stripOf(raw, plan).reduce((n, e) => n + e.total - e.done, 0)
   return { discharge: left('discharge'), load: left('load') }
+}
+
+/** The whole vessel's progress (#427): `done` of `total` for the plan shown (the bay strip summed), and both plans together. */
+export interface VesselProgress {
+  done: number
+  total: number
+  overall: MovesCount
+}
+
+export function vesselProgress(raw: BayViewData, plan: BayPlan): VesselProgress {
+  const sum = (p: BayPlan): MovesCount =>
+    stripOf(raw, p).reduce((n, e) => ({ done: n.done + e.done, total: n.total + e.total }), { done: 0, total: 0 })
+  const shown = sum(plan)
+  const other = sum(plan === 'load' ? 'discharge' : 'load')
+  return { ...shown, overall: { done: shown.done + other.done, total: shown.total + other.total } }
 }
 
 /** The colour context of a vessel's data: the scenario's ports, else the ports on this vessel. */
@@ -559,15 +581,25 @@ export function buildBayView(raw: BayViewData, bay: number, opts: BayViewOptions
     sections: sections.map((s) => panelSection(s, half)),
   }))
 
+  const slotOfPlanned = new Map(data.slots.filter((x) => x.plannedContainerId).map((x) => [x.plannedContainerId as string, x.id]))
+  const loadPackageSlots = (p: WorkPackage): Set<string> =>
+    new Set([...(p.emptyReq?.slotIds ?? []), ...p.containerIds.map((id) => slotOfPlanned.get(id)).filter((id): id is string => !!id)])
+  const tierNumberOf = new Map<string, number>()
+  for (const sec of sections) for (const t of sec.tiers) for (const pos of t.positions) for (const c of pos.cells) tierNumberOf.set(c.slotId, t.number)
   const packages = data.packages
     .filter((p) => p.vesselId === data.vesselId && p.bay === bay)
     .filter((p) => opts.plan === undefined || (opts.plan === 'load' ? p.kind !== 'discharge' : p.kind !== 'load'))
     .sort((a, b) => (a.stsId < b.stsId ? -1 : a.stsId > b.stsId ? 1 : a.seq - b.seq))
     .map((p) => {
       const deck = p.section === 'deck'
-      const mine = allCells.filter((c) => c.deck === deck && (p.kind === 'discharge' ? c.purpose === 'discharge' : p.kind === 'load' ? c.purpose !== null && c.purpose !== 'discharge' : false))
+      // a load package is its own cells: grouped stowage cuts one package per profile band (#431), so a bay section can hold several
+      const own = p.kind === 'load' ? loadPackageSlots(p) : null
+      const mine = allCells.filter((c) =>
+        own ? own.has(c.cell.slotId) : c.deck === deck && (p.kind === 'discharge' ? c.purpose === 'discharge' : p.kind === 'load' ? c.purpose !== null && c.purpose !== 'discharge' : false),
+      )
       const hatch = p.kind === 'hatch-remove' || p.kind === 'hatch-replace'
       const planned = mine.filter((c) => c.cell.status !== 'empty')
+      const numbers = planned.flatMap((c) => tierNumberOf.get(c.cell.slotId) ?? [])
       return {
         id: p.id,
         kind: p.kind,
@@ -577,6 +609,8 @@ export function buildBayView(raw: BayViewData, bay: number, opts: BayViewOptions
         seq: p.seq,
         done: hatch ? null : planned.filter((c) => c.cell.status === 'done').length,
         total: hatch ? null : planned.length,
+        slotIds: hatch ? [] : planned.map((c) => c.cell.slotId),
+        tiers: hatch || numbers.length === 0 ? null : [Math.min(...numbers), Math.max(...numbers)],
       } satisfies PackageRow
     })
 

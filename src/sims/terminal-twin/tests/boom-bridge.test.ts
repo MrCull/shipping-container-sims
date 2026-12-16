@@ -99,7 +99,7 @@ describe('STS booms pass a vessel bridge (#302)', () => {
     expect(blocked[0].payload).toMatchObject({ stsId: 'STS01', vesselId: 'V001' })
     expect(boomUpGantries(segmentsOf(log, 'STS01'))).toEqual([])
     const splits = (l: readonly EngineEvent[]) =>
-      l.filter((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'craneSplit').map((e) => (e as { payload: { reply: unknown } }).payload.reply)
+      l.filter((e) => e.type === 'DecisionResolved' && e.payload.decisionPoint === 'cranePlan').map((e) => (e as { payload: { reply: unknown } }).payload.reply)
     expect(splits(log).length).toBeGreaterThan(0)
     expect(splits(log)).toEqual(splits(run(bridgeFixture).log))
   })

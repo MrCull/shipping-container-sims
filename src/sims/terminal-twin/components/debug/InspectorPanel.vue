@@ -605,7 +605,8 @@ h3 {
 .progress span {
   display: block;
   height: 100%;
-  background: var(--tt-accent);
+  /* the Bay Viewer's progress green (#427: its --bv-in-progress) */
+  background: var(--tt-data-active);
 }
 
 .per-sts {

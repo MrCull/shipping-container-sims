@@ -1,0 +1,5 @@
+#!/bin/sh
+# Refuse a push whose newest commit says [skip ci] over older unmarked commits: GitHub would skip CI for all of them
+# (scripts/check-skip-ci-push.mjs). Installed in cloud sessions by .claude/hooks/session-start.sh
+# (git config core.hooksPath .githooks).
+exec node scripts/check-skip-ci-push.mjs

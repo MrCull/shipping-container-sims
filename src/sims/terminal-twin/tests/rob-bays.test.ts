@@ -126,7 +126,9 @@ describe('ROB bay planning', () => {
 
   it('validates the settings', () => {
     expect(validateRob({})).toEqual([])
-    expect(validateRob({ robBayFraction: 0.5, robFill: 0.7 })).toEqual([])
+    expect(validateRob({ robBayFraction: 0.5, robFill: 0.7, vesselPlanning: { arrivalStow: 'rob-bays' } })).toEqual([])
+    // ROB bays need the rob-bays arrival stow: the default (layered, #446) refuses them
+    expect(validateRob({ robBayFraction: 0.5 })[0]).toMatch(/arrivalStow: 'rob-bays'/)
     expect(validateRob({ robBayFraction: 1 })).toHaveLength(1)
     expect(validateRob({ robBayFraction: -0.1 })).toHaveLength(1)
     expect(validateRob({ robFill: 0 })).toHaveLength(1)
@@ -195,15 +197,14 @@ describe('ROB bays in the headless engine (fixture rob-bays)', () => {
   })
 })
 
-describe('the peak-day preset keeps remain-on-board bays', () => {
-  it('sets aside a share of every vessel’s bays, with the figures marked unverified', () => {
+describe('the peak-day preset carries its ROB layered, in every hold (spec #443)', () => {
+  it('sets no ROB bays, validates, and arrives with ROB under every vessel’s discharge', () => {
     const c = presets['TTI Algeciras, peak day']()
-    expect(c.robBayFraction).toBeGreaterThan(0)
-    expect(c.robBayFraction).toBeLessThan(0.7)
+    expect(c.robBayFraction).toBeUndefined()
     expect(validateScenario(c)).toEqual({ errors: [], warnings: [] })
     const plan = planCargo(c, c.seed)
-    for (const v of c.vessels) expect(plan.robBays[v.id]?.length).toBeGreaterThan(0)
-    expect(plan.rob.length).toBeGreaterThan(1000)
+    for (const v of c.vessels) expect(plan.robBays[v.id] ?? [], v.id).toEqual([])
+    for (const v of c.vessels) expect(plan.rob.some((r) => r.vesselId === v.id), v.id).toBe(true)
     expect(c.description).toMatch(/unverified/i)
   })
 })

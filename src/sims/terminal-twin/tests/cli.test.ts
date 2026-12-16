@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { runCli } from '../cli/runCli'
+import { loadScenario, runCli } from '../cli/runCli'
 import { fixtures } from '../scenario/fixtures'
+import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
 
 const golden = JSON.parse(
   readFileSync(fileURLToPath(new URL('../scenario/fixtures/tracer-1sts-10-boxes.golden.json', import.meta.url)), 'utf8'),
@@ -26,6 +27,22 @@ describe('CLI runner', () => {
     expect(text).toMatch(/Moves completed:\s+10/)
     expect(text).toMatch(/Invariants:\s+\d+ checks, 0 violations/)
     expect(text).toMatch(/First error:\s+none/)
+  })
+
+  it('prints the summed berth time (departed minus berthed over departed vessels) from the KPIs', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tt-cli-'))
+    const out = join(dir, 'summary.json')
+    const { exitCode, text } = cli('--fixture', 'berth-overtaking', '--out', out)
+    expect(exitCode).toBe(0)
+    const kpis = JSON.parse(readFileSync(out, 'utf8')).kpis
+    const departed = Object.values(kpis.vessels as Record<string, { berthedAtS: number | null; departedAtS: number | null }>).filter(
+      (v) => v.berthedAtS !== null && v.departedAtS !== null,
+    )
+    const total = departed.reduce((a, v) => a + v.departedAtS! - v.berthedAtS!, 0)
+    expect(departed.length).toBe(3)
+    expect(kpis.quay.berthTimeS.vessels).toBe(3)
+    expect(kpis.quay.berthTimeS.total).toBeCloseTo(total, 2)
+    expect(text).toContain(`Berth time:       ${kpis.quay.berthTimeS.total} s over 3 vessel(s)`)
   })
 
   it('writes the summary JSON and the event log (JSON lines) to the output paths', () => {
@@ -113,6 +130,15 @@ describe('CLI runner', () => {
     expect(cli('--fixture', 'no-such-fixture').text).toMatch(/Unknown fixture/)
     expect(cli('--preset', 'nope').exitCode).toBe(2)
     expect(cli('--fixture', 'tracer-1sts-10-boxes', '--until', 'banana').exitCode).toBe(2)
+    expect(cli('--fixture', 'tracer-1sts-10-boxes', '--moves-scale', '0.5').text).toMatch(/--moves-scale needs --preset/)
+    expect(cli('--preset', SMALL_PRESET_NAME, '--moves-scale', '0').exitCode).toBe(2)
+  })
+
+  it('--moves-scale rebuilds a preset at another moves scale without touching the default', () => {
+    const vessels = (scale?: string) => JSON.stringify(loadScenario(undefined, SMALL_PRESET_NAME, scale).vessels)
+    expect(vessels('0.1')).toBe(vessels())
+    expect(vessels('0.2')).not.toBe(vessels())
+    expect(JSON.stringify(presets[SMALL_PRESET_NAME]().vessels)).toBe(vessels())
   })
 
   it('the npm entry point runs under tsx and sets the process exit code', () => {

@@ -11,12 +11,15 @@
  * bundle with the dev API kept, so the renderer code it measures is the one users get. The opt-in Vite dev server
  * (`SMOKE_SERVER=dev`) gives the same counts. Run alone with `pnpm run test:smoke --project=dev terminal-twin-render-budget`.
  * Belongs to the core smoke set (`@core`): it runs on every PR that changes `src/`.
+ * `RENDER_BUDGET_UPDATE=1` writes the measured counts into the budget file with a reason placeholder and passes; replace
+ * the placeholder with what got heavier or lighter and why (a unit test fails while it is there).
  */
+import { readFileSync, writeFileSync } from 'node:fs'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import type { CameraPose } from '../../modules/cameraKeys'
 import { openTwin } from './openTwin'
-import { renderBudgetFailures } from './renderBudget'
+import { renderBudgetFailures, updateBudgetSource } from './renderBudget'
 import { RENDER_BUDGETS, RENDER_BUDGET_FILE, RENDER_BUDGET_TOLERANCE } from './renderBudget.budget'
 
 /** The run point: this many engine events after load, so the quay and yard are the same on every run. */
@@ -47,7 +50,7 @@ test('TTI baseline on High at fixed cameras stays within the rendering budget @c
   expect((await page.evaluate(() => window.__tt!.perf())).effective).toBe('high')
 
   const failures: string[] = []
-  const measured: Record<string, unknown> = {}
+  const measured: Record<string, { calls: number; triangles: number }> = {}
   for (const camera of Object.keys(RENDER_BUDGETS) as (keyof typeof RENDER_BUDGETS)[]) {
     expect(await page.evaluate((pose) => window.__tt!.setCameraPose(pose), POSES[camera])).toBe(true)
     // The frame update (LODs, culling, hero selection) runs with render off; let it see the new pose and wait until
@@ -69,6 +72,12 @@ test('TTI baseline on High at fixed cameras stays within the rendering budget @c
   }
   console.log(`render budget measured: ${JSON.stringify(measured)}`)
   test.info().annotations.push({ type: 'render-budget', description: JSON.stringify(measured) })
+  if (process.env.RENDER_BUDGET_UPDATE === '1') {
+    const date = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+    writeFileSync(RENDER_BUDGET_FILE, updateBudgetSource(readFileSync(RENDER_BUDGET_FILE, 'utf8'), measured, date))
+    console.log(`render budget: wrote the measured counts to ${RENDER_BUDGET_FILE}; replace its reason placeholder`)
+    failures.length = 0
+  }
   expect(failures, failures.join('\n')).toEqual([])
   expect(errors).toEqual([])
 })

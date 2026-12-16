@@ -4,7 +4,7 @@
  *   pnpm run tt:run --fixture tracer-1sts-10-boxes [--seed 7] [--until moves:5]
  *                     [--out summary.json] [--events events.jsonl] [--handlers default]
  *                     [--async-mode keep-running|pause] [--strategy dp=name] [--param dp.name=value] [--latency dp=spec]
- *                     [--end time:<s>] [--warm-up <s>] [--patch <json|file>]
+ *                     [--end time:<s>] [--warm-up <s>] [--patch <json|file>] [--moves-scale 0.5]
  *                     [--log run.log.jsonl --log-level sts=debug,*=warn] [--snapshot s.json]
  *   pnpm run tt:run --from-snapshot s.json --until time:900   (run only a window)
  *
@@ -42,6 +42,8 @@ import { presets } from '../scenario/presets'
 import { formatPlanAccuracy } from './planFormat'
 import type { EndConditions, ScenarioConfig, SubsystemMode, SubsystemModes } from '../scenario/types'
 import { validateSubsystemModes } from '../scenario/validate'
+import { isLoadStowage, LOAD_STOWAGES } from '../scenario/loadBooking'
+import { ARRIVAL_STOWS, isArrivalStow } from '../scenario/robBays'
 import { t } from '../i18n/messages'
 import { handlerSets } from './handlerSets'
 
@@ -52,6 +54,8 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
   --from-snapshot <file> Resume from a snapshot (written by --snapshot) and run only from its time on;
                          --events/--log then hold only the window's events
   --seed <n>             Override the scenario seed (not with --from-snapshot)
+  --moves-scale <n>      Moves scale of a --preset's vessel calls (TTI presets default 1, Small automated 0.1);
+                         e.g. 0.5 for a half-size peak day, without editing TTI_MOVES_SCALE
   --patch <json|file>    JSON Merge Patch (RFC 7396) on the scenario, inline ('{"quay":{"mooringS":90}}') or a file;
                          applied first, before --end, --warm-up and the decision flags (not with --from-snapshot)
   --until <cond>         Stop condition: end (default) | time:<s> | moves:<n> | vessels:<n> | event:<Type>
@@ -68,6 +72,8 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
                          instant keeps the events with zero durations; off removes the subsystem. Impossible
                          combinations (e.g. yard=off with asc=real) exit with code 2
   --ordering <name>      Vessel Planning work order inside a package: pod-weight (default) | as-today
+  --load-stowage <name>  Load booking: tier-first (default; lowest tier first) | grouped (by profile) | round-robin (the 0.64.0 bookings)
+  --arrival-stow <name>  Arrival ROB: layered (ROB in every hold, below the discharge) | rob-bays (whole ROB bays, 0.71.0)
   --no-fail-fast         Keep running after an invariant violation
   --end <cond>           End condition (repeatable; the first one met ends the run): moves:<n> | vessels:<n> | time:<s>
   --warm-up <s>          Measurement warm-up: KPIs and end conditions count only after it (any yard start;
@@ -89,12 +95,16 @@ export class UsageError extends Error {}
 /** Events per write of `--events`. */
 const EVENTS_CHUNK = 5000
 
-export function loadScenario(fixture: string | undefined, preset: string | undefined): ScenarioConfig {
+export function loadScenario(fixture: string | undefined, preset: string | undefined, movesScale?: string): ScenarioConfig {
   if (fixture && preset) throw new UsageError('Use either --fixture or --preset, not both')
+  if (movesScale !== undefined && !preset) throw new UsageError('--moves-scale needs --preset')
   if (preset) {
     const build = presets[preset]
     if (!build) throw new UsageError(`Unknown preset "${preset}" (available: ${Object.keys(presets).join(', ') || 'none yet'})`)
-    return build()
+    if (movesScale === undefined) return build()
+    const scale = Number(movesScale)
+    if (!Number.isFinite(scale) || scale <= 0) throw new UsageError(`Bad --moves-scale "${movesScale}" (a number above 0)`)
+    return build({ movesScale: scale })
   }
   if (!fixture) throw new UsageError('Missing --fixture or --preset')
   if (fixtures[fixture]) return fixtures[fixture]
@@ -154,7 +164,7 @@ function subsystemsFromArgs(base: SubsystemModes | undefined, args: string[]): S
 function splitPoint(text: string, flag: string): [DecisionPointId, string] {
   const eq = text.indexOf('=')
   const named = text.slice(0, eq)
-  const dp = (named === 'cranePlan' ? 'craneSplit' : named) as DecisionPointId // #288: cranePlan is the craneSplit point
+  const dp = (named === 'craneSplit' ? 'cranePlan' : named) as DecisionPointId // #355: craneSplit is the old name of cranePlan
   if (eq < 1 || !DECISION_POINT_IDS.includes(dp))
     throw new UsageError(`Bad ${flag} "${text}" (decision points: ${DECISION_POINT_IDS.join(', ')})`)
   return [dp, text.slice(eq + 1)]
@@ -246,6 +256,8 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
     lines.push(
       `  ${id.padEnd(15)} ${v.sizeClass}, berth ${v.berthX === null ? '–' : `${v.berthX} m`}, anchorage ${s3(v.anchorageWaitS)}, turnaround ${s3(v.turnaroundS)}, STS ${v.sts.join(' ') || '–'}`,
     )
+  const bt = s.kpis.quay.berthTimeS
+  lines.push(`Berth time:       ${bt.total} s over ${bt.vessels} vessel(s) (sum of berthed to departed)`)
   lines.push(
     `Quay:             ${s.kpis.quay.vesselsWaited} vessel(s) waited at anchorage, max ${s.kpis.quay.anchorageWaitS.max} s, mean ${s.kpis.quay.anchorageWaitS.mean} s`,
   )
@@ -255,6 +267,14 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
       `Hatch covers:     ${hatch.moves} moves (${hatch.removes} off, ${hatch.replaces} on), ${hatch.stsTimeS} s of STS time, ${hatch.waitS} s waiting for lashing`,
     )
     for (const [id, k] of Object.entries(hatch.sts)) lines.push(`  ${id.padEnd(15)} ${k.moves} hatch moves, ${k.timeS} s, waited ${k.waitS} s`)
+  }
+  const st = s.kpis.loadStowage
+  if (st) {
+    lines.push(
+      `Load stowage:     ${st.loadPackages} load packages, ${st.meanProfilesPerPackage} profiles per package (mean), ${st.freedCellPct} % of ${st.loadBoxes} load boxes in freed cells`,
+    )
+    for (const [id, v] of Object.entries(st.vessels))
+      lines.push(`  ${id.padEnd(15)} arrival fill ${v.arrivalFillPct} % (${v.filledCells} of ${v.cells} cells), ${v.freedCellBoxes} of ${v.loadBoxes} load boxes in freed cells`)
   }
   const hz = s.kpis.horizontal
   if (hz) {
@@ -320,12 +340,15 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         preset: { type: 'string' },
         'from-snapshot': { type: 'string' },
         seed: { type: 'string' },
+        'moves-scale': { type: 'string' },
         patch: { type: 'string' },
         until: { type: 'string' },
         handlers: { type: 'string', default: 'default' },
         'no-fail-fast': { type: 'boolean', default: false },
         subsystem: { type: 'string', multiple: true, default: [] },
         ordering: { type: 'string' },
+        'load-stowage': { type: 'string' },
+        'arrival-stow': { type: 'string' },
         out: { type: 'string' },
         events: { type: 'string' },
         'async-mode': { type: 'string' },
@@ -351,10 +374,10 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
       return 0
     }
     const fromFile = values['from-snapshot']
-    if (fromFile && (values.fixture || values.preset || values.seed !== undefined))
-      throw new UsageError('--from-snapshot takes scenario and seed from the snapshot: drop --fixture/--preset/--seed')
+    if (fromFile && (values.fixture || values.preset || values.seed !== undefined || values['moves-scale'] !== undefined))
+      throw new UsageError('--from-snapshot takes scenario and seed from the snapshot: drop --fixture/--preset/--seed/--moves-scale')
     const start = fromFile ? loadSnapshot(fromFile) : null
-    let config = start ? start.config : loadScenario(values.fixture, values.preset)
+    let config = start ? start.config : loadScenario(values.fixture, values.preset, values['moves-scale'])
     if (values.patch !== undefined) {
       if (start) throw new UsageError('--from-snapshot takes the scenario from the snapshot: drop --patch')
       let patch: Record<string, unknown>
@@ -395,6 +418,18 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
       if (values.ordering !== 'as-today' && values.ordering !== 'pod-weight')
         throw new UsageError(`Bad --ordering "${values.ordering}" (as-today | pod-weight)`)
       config = { ...config, vesselPlanning: { ...config.vesselPlanning, ordering: values.ordering } }
+    }
+    const loadStowage = values['load-stowage']
+    if (loadStowage !== undefined) {
+      if (start) throw new UsageError('--from-snapshot takes the load stowage from the snapshot: drop --load-stowage')
+      if (!isLoadStowage(loadStowage)) throw new UsageError(`Bad --load-stowage "${loadStowage}" (${LOAD_STOWAGES.join(' | ')})`)
+      config = { ...config, vesselPlanning: { ...config.vesselPlanning, loadStowage } }
+    }
+    const arrivalStow = values['arrival-stow']
+    if (arrivalStow !== undefined) {
+      if (start) throw new UsageError('--from-snapshot takes the arrival stow from the snapshot: drop --arrival-stow')
+      if (!isArrivalStow(arrivalStow)) throw new UsageError(`Bad --arrival-stow "${arrivalStow}" (${ARRIVAL_STOWS.join(' | ')})`)
+      config = { ...config, vesselPlanning: { ...config.vesselPlanning, arrivalStow } }
     }
     const seed = values.seed === undefined ? undefined : Number(values.seed)
     if (seed !== undefined && !Number.isInteger(seed)) throw new UsageError(`Bad --seed "${values.seed}"`)

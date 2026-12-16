@@ -1018,6 +1018,8 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
       .vesselCall('V001', { name: 'Remain Star', sizeClass: 'feeder', discharge: 16, load: 6, maxSts: 1, sizeMix: { '20': 1, '40': 1 } })
       .vesselCall('V002', { name: 'Export Star', sizeClass: 'feeder', arrivalS: 20000, load: 4, maxSts: 1 })
       .robBays(0.43, 0.7)
+      // the 0.71.0 load stowage too, so this fixture is the rob-bays rollback: its golden equals 0.71.0's (#443)
+      .vesselPlanning({ loadStowage: 'grouped' })
       .shcs(2)
       .block('B01', { x: 20, bays: 10, tiers: 3, transferStalls: 2 })
       .ascsPerBlock(2)

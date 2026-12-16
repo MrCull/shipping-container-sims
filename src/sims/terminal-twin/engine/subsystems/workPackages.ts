@@ -3,9 +3,11 @@
  * one vessel, discharge or load. An STS only works packages the
  * `workPackageRelease` decision point has released, in sequence.
  *
- *   crane split → createPackages (all discharge packages, bay by bay with deck
- *   before hold, then all load packages, bay by bay with hold before deck)
- *   → workPackageRelease (asked at assignment and whenever a package starts or
+ *   first cranePlan ask for a vessel → createVesselPackages (no crane yet; all
+ *   discharge packages, bay by bay with deck before hold, then all load
+ *   packages, bay by bay with hold before deck; with hatch covers bay by bay)
+ *   → cranePlan reply (each crane's bays and package order, #355)
+ *   → assignPackages → workPackageRelease (asked at assignment and whenever a package starts or
  *   completes) → WorkPackageReleased → [load: pumpLoadPrep starts the yard work]
  *   → WorkPackageStarted (the crane starts it: `lead time` = release → start)
  *   → … moves … → WorkPackageCompleted → next package, or StsWorkComplete.
@@ -21,6 +23,9 @@ import { countDischargeSplits, countLoadBreaks, orderDischarge, orderLoad, stowS
 import { continueWork } from './quay'
 import { cranePackageIds, maybeReplan } from '../cranePlan/plan'
 import { pumpLoadPrep } from './loadPrep'
+import { recordLoadStowage } from '../loadStowage'
+import { loadStowageOf } from '../../scenario/loadBooking'
+import { profileOfContainer } from '../../scenario/loadProfile'
 import { raiseEmptiesRequired } from './empties'
 import { hatchActive, hatchBlocker, hatchOpenPanel, openingPanels, prepareHatches, startHatchJob, waitForHatch } from './hatch'
 
@@ -51,11 +56,60 @@ export const packageMoves = (p: WorkPackage): number => (p.emptyReq ? p.emptyReq
 
 const section = (deck: boolean): 'deck' | 'hold' => (deck ? 'deck' : 'hold')
 
+/**
+ * Grouped load stowage (#431, 0.69.0): reorder a load sequence so each band (the slots of one bay section with one
+ * `bandOf` key: an empties requirement or a profile) is one contiguous run, and so becomes one package. Sections keep
+ * their order; in a section the bands go lowest first: the next band is the earliest (in the given sequence) whose
+ * every slot sits on a slot already loaded, on one of its own band, or on no load slot. Should no band be ready (two
+ * bands each under the other), the band of the lowest slot left goes in part, its slots that are ready, and the rest
+ * of it later. Inside a band the given order stays (tier first), so no box is ever loaded onto an empty cell.
+ */
+export function bandSequence(load: VesselSlotState[], bandOf: (s: VesselSlotState) => string): VesselSlotState[] {
+  const out: VesselSlotState[] = []
+  const sections = new Map<string, VesselSlotState[]>()
+  for (const s of load) {
+    const k = `${s.bay}:${s.deck}`
+    sections.set(k, [...(sections.get(k) ?? []), s])
+  }
+  for (const slots of sections.values()) {
+    const at = new Map<string, VesselSlotState[]>()
+    for (const s of slots) {
+      const k = `${s.row}:${s.tier}`
+      at.set(k, [...(at.get(k) ?? []), s])
+    }
+    const below = (s: VesselSlotState) => at.get(`${s.row}:${s.tier - 1}`) ?? []
+    const bands = new Map<string, VesselSlotState[]>()
+    for (const s of slots) bands.set(bandOf(s), [...(bands.get(bandOf(s)) ?? []), s])
+    const done = new Set<string>()
+    const ready = (s: VesselSlotState, band: string) => below(s).every((b) => done.has(b.id) || bandOf(b) === band)
+    while (bands.size > 0) {
+      let next = [...bands].find(([band, list]) => list.every((s) => ready(s, band)))
+      if (!next) {
+        const low = [...bands.values()].flat().reduce((a, b) => (b.tier < a.tier ? b : a))
+        const band = bandOf(low)
+        next = [band, (bands.get(band) as VesselSlotState[]).filter((s) => below(s).every((b) => done.has(b.id)))]
+      }
+      const [band, list] = next
+      for (const s of list) done.add(s.id)
+      out.push(...list)
+      const left = (bands.get(band) as VesselSlotState[]).filter((s) => !done.has(s.id))
+      if (left.length > 0) bands.set(band, left)
+      else bands.delete(band)
+    }
+  }
+  return out
+}
+
 /** The crane's packages in work order. */
 export const packagesOf = (state: SimState, sts: StsState): WorkPackage[] => cranePackageIds(state, sts).map((id) => state.workPackages[id])
 
-/** Create the packages of a crane for its bays of a vessel (all `planned`). */
-export function createPackages(ctx: EngineContext, sts: StsState, vesselId: string, bays: number[]): void {
+/**
+ * Create the packages of a vessel's work bays (all `planned`, no crane yet), in creation order: every discharge package
+ * bay by bay (deck before hold), then every load package bay by bay (hold before deck); with hatch covers bay by bay
+ * (deck discharge, remove, hold discharge, hold load, replace, deck load). Made when the crane plan is first asked
+ * (#355): the plan only assigns and orders them (`assignPackages`). A crane's share of this order is today's plan.
+ */
+export function createVesselPackages(ctx: EngineContext, vesselId: string, bays: number[]): WorkPackage[] {
   const { state } = ctx
   const inBays = new Set(bays)
   const slots = Object.values(state.vesselSlots).filter((s) => s.vesselId === vesselId && inBays.has(s.bay))
@@ -96,12 +150,10 @@ export function createPackages(ctx: EngineContext, sts: StsState, vesselId: stri
     discharge = dischargeSeq.map((e) => e.slot)
     load = loadSeq.map((e) => e.slot)
   }
-  sts.packageIds = []
-  sts.activePackageId = null
   const make = (kind: WorkPackage['kind'], bay: number, sec: 'deck' | 'hold'): WorkPackage => {
     const pkg: WorkPackage = {
       id: `WP${++state.nextWorkPackage}`,
-      stsId: sts.id,
+      stsId: '',
       vesselId,
       kind,
       section: sec,
@@ -116,19 +168,31 @@ export function createPackages(ctx: EngineContext, sts: StsState, vesselId: stri
     state.workPackages[pkg.id] = pkg
     return pkg
   }
-  /** Group consecutive slots of the same bay section (and empties requirement) into packages. */
+  // grouped load stowage (#431): a load package is one profile band, so the profile is a cut too, and each band's
+  // slots are made contiguous in the load sequence (lower band first, 0.69.0)
+  const byProfile = loadStowageOf(ctx.config) === 'grouped'
+  const profileOf = (s: VesselSlotState): string | null => {
+    const c = byProfile && !s.emptyReq && s.plannedContainerId ? state.containers[s.plannedContainerId] : undefined
+    return c ? profileOfContainer(c) : null
+  }
+  if (byProfile) load = bandSequence(load, (s) => (s.emptyReq ? `E${s.emptyReq.index}` : (profileOf(s) ?? '')))
+  /** Group consecutive slots of the same bay section (and empties requirement; for grouped loads, profile) into packages. */
   const add = (kind: 'discharge' | 'load', group: typeof slots): WorkPackage[] => {
     const made: WorkPackage[] = []
     let current: WorkPackage | null = null
+    let currentProfile: string | null = null
     for (const s of group) {
       // a shared cell's `emptyReq` is its load booking: a discharge package never reads it (#203)
       const req = kind === 'load' ? s.emptyReq : undefined
+      const profile = kind === 'load' ? profileOf(s) : null
       if (
         !current ||
         current.bay !== s.bay ||
         current.section !== section(s.deck) ||
-        (current.emptyReq?.index ?? -1) !== (req?.index ?? -1)
+        (current.emptyReq?.index ?? -1) !== (req?.index ?? -1) ||
+        profile !== currentProfile
       ) {
+        currentProfile = profile
         current = make(kind, s.bay, section(s.deck))
         if (req)
           current.emptyReq = { index: req.index, size: req.size, line: req.line, isoType: req.isoType, count: 0, slotIds: [], stage: 'pending' }
@@ -143,6 +207,7 @@ export function createPackages(ctx: EngineContext, sts: StsState, vesselId: stri
   }
   const dischargePkgs = add('discharge', discharge)
   const loadPkgs = add('load', load)
+  recordLoadStowage(state, vesselId, loadPkgs, isLoadSlot)
   let ordered = [...dischargePkgs, ...loadPkgs]
   if (hatchActive(ctx)) {
     // hatch covers: bay by bay, deck discharge → remove → hold discharge → hold load → replace → deck load
@@ -173,10 +238,39 @@ export function createPackages(ctx: EngineContext, sts: StsState, vesselId: stri
         ...of(loadPkgs, 'deck'),
       )
     }
-    prepareHatches(ctx, vesselId, bays, opening)
   }
   ordered.forEach((p, i) => (p.seq = i))
-  sts.packageIds = ordered.map((p) => p.id)
+  return ordered
+}
+
+/** The vessel's packages that no crane has yet, in creation order. */
+export function unassignedPackages(state: SimState, vesselId: string): WorkPackage[] {
+  return Object.values(state.workPackages)
+    .filter((p) => p.vesselId === vesselId && p.stsId === '')
+    .sort((a, b) => a.seq - b.seq)
+}
+
+/**
+ * Give a crane its bays' packages in the plan's order: the package's crane and its place in that crane's sequence;
+ * with hatch covers the crane's opening panels are marked and their deck boxes counted (as before #355, per crane).
+ */
+export function assignPackages(ctx: EngineContext, sts: StsState, vesselId: string, bays: number[], packageIds: string[]): void {
+  const { state } = ctx
+  sts.activePackageId = null
+  sts.packageIds = [...packageIds]
+  packageIds.forEach((id, i) => {
+    const p = state.workPackages[id]
+    p.stsId = sts.id
+    p.seq = i
+  })
+  if (hatchActive(ctx)) {
+    const panels = packageIds
+      .map((id) => state.workPackages[id])
+      .filter((p) => p.kind === 'hatch-remove' && p.hatchPanelId)
+      .map((p) => state.hatchPanels[p.hatchPanelId as string])
+      .sort((a, b) => a.bay - b.bay || a.index - b.index)
+    prepareHatches(ctx, vesselId, bays, panels)
+  }
 }
 
 /** Ask the release decision for the crane, unless a request is pending. */

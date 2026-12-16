@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.73.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -21,7 +21,7 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:experiment` | `cli/experimentRun.ts` -> `cli/experimentCli.ts#runExperimentCli` (core: `cli/experiment.ts#runExperiment`) | Run configs x seeds in parallel under the heavy lock and compare each config with the baseline, paired by seed (spec #309) |
 | `tt:golden` | `cli/golden-cli.ts` -> `cli/golden.ts#runGoldenCli` | Check or rewrite fixture golden summaries |
 | `tt:fixtures` | `cli/build-fixtures.ts` | Regenerate every fixture JSON from `definitions.ts` |
-| `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log |
+| `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log; `--rail-classes` classifies the rail wait (#417) |
 | `tt:plan` | `cli/plan.ts` -> `cli/planCli.ts#runPlanCli` | A vessel's crane plan as a text table with predicted conflict windows; `--until` adds actual times and plan accuracy (#288) |
 | `tt:profile` | `cli/profile.ts` -> `cli/profileCli.ts#runProfileCli` | Where a run's time goes (hourly moves, idle shares, box waits) |
 | `tt:baseline` | `cli/baselineCli.ts` -> `cli/baseline.ts#baselineMain` (+ `cli/headlessPose.ts`, `tests/browser/terminal-twin-baseline.smoke.ts`) | Frame-rate baseline (#246): posing ms per frame at the Overview camera in Node, plus achieved sim s per wall s per speed step x60 to x3600 for the engine in its worker in headless Chromium, no rendering. Local only, heavy (run it under `scripts/bg.sh run --heavy`). `--skip-rate` / `--skip-posing` / `--out <file>`. Numbers go in `docs/optimising/frame-rate.md` |
@@ -47,13 +47,14 @@ Scenario source (exactly one):
 - `--fixture <id>`: a key of `scenario/fixtures/index.ts#fixtures`, or a path ending in `.json` (a `ScenarioConfig`).
 - `--preset <name>`: a key of `scenario/presets.ts#presets` (quote names with spaces: `--preset "TTI Algeciras, peak day"`).
 - `--from-snapshot <file>`: resume a snapshot written by `--snapshot` (read with `readJsonFile`, restored with
-  `adopt: true`). It takes scenario, seed, decisions, end conditions, subsystems, ordering and match-line from the
-  snapshot: combining it with `--fixture/--preset/--seed/--patch/--async-mode/--strategy/--param/--latency/--end/--warm-up/--match-line/
-  --subsystem/--ordering` is a usage error. `--events` and `--log` then hold only the window's events.
+  `adopt: true`). It takes scenario, seed, decisions, end conditions, subsystems, ordering, load stowage and match-line from the
+  snapshot: combining it with `--fixture/--preset/--seed/--moves-scale/--patch/--async-mode/--strategy/--param/--latency/--end/--warm-up/--match-line/
+  --subsystem/--ordering/--load-stowage` is a usage error. `--events` and `--log` then hold only the window's events.
 
 | Flag | Values | Effect |
 |---|---|---|
 | `--seed <n>` | integer | override the scenario seed |
+| `--moves-scale <n>` | number above 0 | with `--preset` only: rebuild the preset's vessel calls at this moves scale (TTI presets default 1, `Small automated` 0.1), e.g. `0.5` for a half-size peak day; the hash differs from a default run. Use it instead of editing `TTI_MOVES_SCALE`; not with `--from-snapshot` |
 | `--patch <json\|file>` | a JSON object inline (starts with `{`) or a JSON file | JSON Merge Patch (RFC 7396, `cli/scenarioPatch.ts#mergePatch`, the same one experiment configs use) on the loaded scenario, applied before every other flag; not with `--from-snapshot`. Example: `--patch '{"quay":{"mooringS":90}}'` |
 | `--until <cond>` | `end` (default), `time:<s>`, `moves:<n>`, `vessels:<n>`, `event:<Type>` | stop condition (`parseUntil`); `time:T` leaves `now = T` exactly |
 | `--end <cond>` | `moves:<n>`, `vessels:<n>`, `time:<s>`; repeatable | replaces `config.endConditions`; the first met ends the run |
@@ -66,6 +67,7 @@ Scenario source (exactly one):
 | `--match-line` | flag | `emptyAllocation.matchLine = true` |
 | `--subsystem <name>=<mode>` | repeatable; quay, berth, yard, shc, asc, landside = real, instant, off | merged over `config.subsystems`; impossible combinations exit 2 |
 | `--ordering <name>` | `pod-weight` (engine default), `as-today` | `vesselPlanning.ordering` |
+| `--load-stowage <name>` | `tier-first` (engine default, #448), `grouped`, `round-robin` | `vesselPlanning.loadStowage` (#430) |
 | `--no-fail-fast` | flag | keep running after an invariant violation |
 | `--out <file>` | path | `RunSummary` JSON (the golden format) |
 | `--events <file>` | path | event log as JSON lines (only events of this run when resuming) |
@@ -83,8 +85,8 @@ proves the invariant checker and the failure exit code).
 
 Output (stdout): `Terminal Twin, <name> (seed N)`, `Started`, `Stopped: <reason> (<endReason>)`, `Async mode`,
 `Sim time` (`hh:mm:ss.sss`, `day N` prefix past 24 h) with events, `Event-log hash`, `Moves completed`,
-`Vessels done`, one line per STS (moves, cycles, twin-20, gross moves/h, rail wait) and per vessel, `Quay:`, then
-when present `Hatch covers:`, `Horizontal:` (per-SHC jobs, distances, reservation wait, handovers, parking returns,
+`Vessels done`, one line per STS (moves, cycles, twin-20, gross moves/h, rail wait) and per vessel, `Berth time:` (`quay.berthTimeS`: departed minus berthed summed over departed vessels, and their count), `Quay:`, then
+when present `Hatch covers:`, `Load stowage:` (load packages, mean profiles per package, share of load boxes in freed cells; per vessel arrival fill), `Horizontal:` (per-SHC jobs, distances, reservation wait, handovers, parking returns,
 queue arrivals, state time; ground-position waits per STS), `Headline KPIs:`, `Landside:` (holding, appointments),
 `TOS handlers:` (per decision point: strategy, calls, ok, fallbacks, timeouts, errors, late, sim and wall latency,
 backlog, idle caused), `Invariants: N checks, M violations` and `First error:`. Tracer reference: 10 moves, 104
@@ -103,7 +105,7 @@ equals that slice of the uninterrupted run. Handlers are not in snapshots: pass 
 Guide, example files and how to read the report: [experiments.md](experiments.md). This section is the flag and field reference.
 
 ```
-pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--yes] [--dry-run]
+pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
 ```
 
 Runs every config of an experiment file on every seed, then compares each config with the baseline config seed by
@@ -115,6 +117,8 @@ seed. Flags (#317):
 - `--out DIR` (default `.tt-experiments/<timestamp>/`, gitignored, printed at the start): `report.json`, `report.md` and
   `replicates/<config>/<seed>.summary.json` (each replicate's `RunSummary`; a config name's characters outside
   `A-Za-z0-9._=,+-` become `_` in its folder name).
+- `--arrival-stow layered|rob-bays` (#443): the arrival stow of every config's base, as on `tt:run`; each replicate's
+  `tt:run` command carries it. A config can still set `patch.vesselPlanning.arrivalStow` (or a grid factor) for a matrix.
 - `--yes`: skip the cost question.
 - `--dry-run`: validate, print the expanded configs (baseline marked), the replicate count and the estimate, then exit 0
   without taking the lock or running anything.
@@ -269,12 +273,19 @@ definition change: `tt:fixtures`, then `tt:golden --update`, then review both di
 
 ## tt:sts
 
-`pnpm run tt:sts <events.jsonl> [--until <seconds>]`. Reads a JSON-lines event log and prints
+`pnpm run tt:sts <events.jsonl> [--until <seconds>] [--rail-classes]`. Reads a JSON-lines event log and prints
 `engine/stsProductivity.ts#formatStsProductivity`: per crane and overall, moves, gross moves per hour and the share of
 crane time in `cycle`, `hatch`, `lashing`, `ground`, `box`, `rail`, `reposition`, `done`, from each crane's first
 work package to `--until` (default the last event time). No file: usage, exit 2; bad `--until`: exit 2; else 0.
 Typical input: `tt:run --preset "TTI Algeciras, peak day" --until time:7200 --events /tmp/peak.jsonl` (minutes; run it
 under the heavy lock). Interpretation of the buckets: [kpis-and-reports.md](kpis-and-reports.md).
+
+`--rail-classes` (#417) adds `engine/stsRailClasses.ts#formatStsRailClasses`: every `rail` second classified by the
+waiting crane's active package kind (a wait between packages goes to its next package, flagged `pre-start`), the blocker's
+package kind at that moment (`idle` without one, `quay-end`) and `same`/`other` vessel; then the top five cranes, the
+gate share (waiting load, blocker discharge, same vessel) and the lowest-bay share (within the gate, the waiting crane at
+the lowest bay of its cranePlan range). Exit 1 when the classified seconds differ from the rail bucket; without the
+option the output is unchanged.
 
 ## tt:profile
 

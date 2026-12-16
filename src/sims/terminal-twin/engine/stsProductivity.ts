@@ -52,7 +52,8 @@ export interface StsProductivityReport {
 
 const zero = (): Record<StsTimeBucket, number> => Object.fromEntries(STS_TIME_BUCKETS.map((b) => [b, 0])) as Record<StsTimeBucket, number>
 
-const ENTER: Partial<Record<EngineEvent['type'], StsTimeBucket>> = {
+/** The bucket each event puts its crane in (shared with `stsRailClasses`, so both end a rail wait on the same event). */
+export const STS_BUCKET_ENTER: Partial<Record<EngineEvent['type'], StsTimeBucket>> = {
   StsMoveStarted: 'cycle',
   StsLoadStarted: 'cycle',
   StsGroundPositionWaitEnded: 'cycle',
@@ -101,7 +102,7 @@ export function stsProductivity(events: readonly EngineEvent[], endS: number): S
       for (const s of (e.payload as { segments?: MotionSegment[] }).segments ?? []) if (s.axis === 'boom') c.boomInCycle += Math.max(0, Math.min(s.t1, endS) - s.t0)
     }
     if (e.type === 'StsBoomStarted') c.beforeBoom = c.bucket
-    const next = e.type === 'StsBoomCompleted' ? (c.beforeBoom === 'done' ? 'done' : 'cycle') : ENTER[e.type]
+    const next = e.type === 'StsBoomCompleted' ? (c.beforeBoom === 'done' ? 'done' : 'cycle') : STS_BUCKET_ENTER[e.type]
     if (!next) continue
     c.buckets[c.bucket] += e.t - c.since
     c.bucket = next

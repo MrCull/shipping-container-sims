@@ -169,3 +169,7 @@ export function createFormatter(settings: DisplaySettings): Formatter {
     },
   }
 }
+
+const EN_US = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
+/** Whole numbers in en-US, for numbers drawn where no display settings reach (the headless scene, tests). */
+export const defaultNumberFormat = (n: number): string => EN_US.format(n)

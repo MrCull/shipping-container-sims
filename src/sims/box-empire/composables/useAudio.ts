@@ -66,7 +66,7 @@ export function useAudio() {
 
   function startBgMusic(): void {
     if (bgAudio) return
-    if (audioStore.musicMuted) return
+    if (audioStore.musicGain === 0) return
     bgAudio = new Audio(bgTrackUrl)
     bgAudio.loop = true
     // The slider changes the level of music that is already playing.
@@ -75,7 +75,7 @@ export function useAudio() {
   }
 
   // Watch for music mute toggles while game is running
-  watch(() => audioStore.musicMuted, (muted) => {
+  watch(() => audioStore.musicGain === 0, (muted) => {
     if (muted) {
       bgAudio?.pause()
     } else {

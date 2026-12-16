@@ -139,8 +139,9 @@ describe('experiment overrides change KPIs (seam B, real executor)', () => {
     )
     const kpi = (config: string, k: string) => report.replicates.find((r) => r.config === config)!.kpis[k]!
     expect(report.replicates.every((r) => r.status === 'ok')).toBe(true)
-    // One SHC instead of three: fewer moves in the same 40 minutes.
-    expect(kpi('one-shc', 'movesDone')).toBeLessThan(kpi('A', 'movesDone'))
+    // One SHC instead of three: the one left is far busier (the ASC, not the SHCs, limits the moves in this fixture
+    // since the full-width discharge stow, #439, so the move count no longer shows it).
+    expect(kpi('one-shc', 'shcBusyPct')).toBeGreaterThan(1.5 * kpi('A', 'shcBusyPct'))
     // No pairing: the SHC empty-travel share changes (the dispatch picks the nearest job, not the paired one).
     expect(kpi('no-pairing', 'shcEmptyTravelRatio')).not.toBe(kpi('A', 'shcEmptyTravelRatio'))
   })

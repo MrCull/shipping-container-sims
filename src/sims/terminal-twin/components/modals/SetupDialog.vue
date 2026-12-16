@@ -17,6 +17,7 @@ import SetupStsSection from '../setup/SetupStsSection.vue'
 import SetupLandsideSection from '../setup/SetupLandsideSection.vue'
 import SetupShcSection from '../setup/SetupShcSection.vue'
 import SetupYardSection from '../setup/SetupYardSection.vue'
+import SetupVesselPlanningSection from '../setup/SetupVesselPlanningSection.vue'
 import SetupModesSection from '../setup/SetupModesSection.vue'
 import SetupStrictChecks from '../setup/SetupStrictChecks.vue'
 import SetupDecisionsSection from '../setup/SetupDecisionsSection.vue'
@@ -280,6 +281,7 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
             <SetupLandsideSection />
             <SetupShcSection />
             <SetupYardSection />
+            <SetupVesselPlanningSection />
             <SetupModesSection />
           </div>
 

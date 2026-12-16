@@ -36,13 +36,15 @@ import {
   type ReplicateResult,
 } from './experiment'
 import { acquireHeavyLock } from './heavyLock'
+import { ARRIVAL_STOWS, isArrivalStow } from '../scenario/robBays'
 
-export const EXPERIMENT_USAGE = `Usage: pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--yes] [--dry-run]
+export const EXPERIMENT_USAGE = `Usage: pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
 
   <experiment.json>  Experiment file (format terminal-twin-experiment, version 1)
   --jobs <n>         Replicates run at once, in worker processes (default the CPU count; 1 runs them in process)
   --out <dir>        Output directory (default .tt-experiments/<timestamp>/): report.json, report.md and
                      replicates/<config>/<seed>.summary.json
+  --arrival-stow <name>  Arrival ROB of every config: layered (default) | rob-bays (0.71.0), as on tt:run
   --yes              Run without asking when the estimate is above 10 minutes
   --dry-run          Validate, print the expanded configs, the replicate count and the estimate, then exit 0
 
@@ -278,6 +280,7 @@ export async function runExperimentCli(
       options: {
         out: { type: 'string' },
         jobs: { type: 'string' },
+        'arrival-stow': { type: 'string' },
         yes: { type: 'boolean', default: false },
         'dry-run': { type: 'boolean', default: false },
         help: { type: 'boolean', default: false },
@@ -299,7 +302,9 @@ export async function runExperimentCli(
     } catch (err) {
       throw new UsageError(`Cannot read ${path}: ${(err as Error).message}`)
     }
-    const plan = planExperiment(file)
+    const arrivalStow = values['arrival-stow']
+    if (arrivalStow !== undefined && !isArrivalStow(arrivalStow)) throw new UsageError(`Bad --arrival-stow "${arrivalStow}" (${ARRIVAL_STOWS.join(' | ')})`)
+    const plan = planExperiment(file, { arrivalStow })
     for (const w of plan.warnings) print(`Warning: ${w}`)
     const inProcess = Boolean(options.executeReplicate) || jobs === 1
     const estimate = estimateExperiment(plan, inProcess ? 1 : jobs, options.perfBaseline)

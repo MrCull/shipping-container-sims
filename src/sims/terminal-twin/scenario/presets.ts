@@ -11,7 +11,6 @@ import type { AccessRoadConfig, AppointmentConfig, EmptyPoolConfig, FlowMix, Hol
 import {
   PEAK_DAY_FLOW_MIX,
   PEAK_DAY_PRESET_NAME,
-  PEAK_DAY_ROB,
   PEAK_DAY_ROTATION,
   TTI_ACCESS_ROAD_RUNUP_M,
   TTI_ACCESS_ROAD_Z,
@@ -24,7 +23,7 @@ import {
 } from '../terminals/tti-algeciras/constants'
 
 // The TTI Algeciras constants live in the terminal folder; re-exported for the code that already imports them from here.
-export { PEAK_DAY_FLOW_MIX, PEAK_DAY_ROB, PEAK_DAY_ROTATION, TTI_BAYS, TTI_BLOCKS, TTI_ROWS, TTI_TIERS, TTI_YARD_TEU } from '../terminals/tti-algeciras/constants'
+export { PEAK_DAY_FLOW_MIX, PEAK_DAY_ROTATION, TTI_BAYS, TTI_BLOCKS, TTI_ROWS, TTI_TIERS, TTI_YARD_TEU } from '../terminals/tti-algeciras/constants'
 
 interface TerminalSpec {
   name: string
@@ -52,8 +51,6 @@ interface TerminalSpec {
   reefers?: { share: number; poweredRows: number[] }
   /** Port rotation of the service (spec #106): sets POL and POD; absent = the generic default rotation. */
   portRotation?: PortRotation
-  /** ROB bays (spec #106): share of each vessel's bays held back as remain-on-board and their fill level; absent = none. */
-  rob?: { bayFraction: number; fill: number }
   /** Empty pool (#149): the starting stock of empties. */
   emptyPool?: EmptyPoolConfig
   /** Load release-ahead (#186): see `YardConfig.loadReleaseAhead`; absent = off. */
@@ -95,7 +92,6 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     .endWhen({ vesselsCompleted: spec.vessels.length })
   if (spec.portRotation) b.containerProps({ portRotation: spec.portRotation })
   b.arrivalFill(NORMAL_ARRIVAL_FILL)
-  if (spec.rob) b.robBays(spec.rob.bayFraction, spec.rob.fill)
   if (spec.emptyPool) b.emptyPool(spec.emptyPool)
   if (spec.loadReleaseAhead) b.loadReleaseAhead(spec.loadReleaseAhead)
   if (spec.yardReserve) b.yardReserve(spec.yardReserve)
@@ -140,8 +136,13 @@ function hubVessels(count: number, intervalS: number, jitterS: number, movesScal
 export { PEAK_DAY_PRESET_NAME, TTI_PRESET_NAME }
 export const SMALL_PRESET_NAME = 'Small automated'
 
-export const presets: Record<string, () => ScenarioConfig> = {
-  'TTI Algeciras baseline': () =>
+/** Options a preset builder takes (#355 retro): `movesScale` replaces the preset's own moves scale (`tt:run --moves-scale`). */
+export interface PresetOptions {
+  movesScale?: number
+}
+
+export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> = {
+  'TTI Algeciras baseline': (opts) =>
     terminal({
       name: 'TTI Algeciras baseline',
       description:
@@ -155,7 +156,7 @@ export const presets: Record<string, () => ScenarioConfig> = {
       tiers: TTI_TIERS,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
-      vessels: hubVessels(4, 3 * 3600, 900, TTI_MOVES_SCALE, 11),
+      vessels: hubVessels(4, 3 * 3600, 900, opts?.movesScale ?? TTI_MOVES_SCALE, 11),
       // #149: a hub yard holds mostly transshipment boxes waiting for their onward vessel, a minority of imports, and an empty depot
       yardStart: { mode: 'prefilled', targetPct: 60, mix: { import: 25, export: 10, transshipment: 65 } },
       truckScale: 1,
@@ -167,7 +168,7 @@ export const presets: Record<string, () => ScenarioConfig> = {
       booms: true,
       stsClasses: TTI_STS_CLASSES,
     }),
-  [SMALL_PRESET_NAME]: () =>
+  [SMALL_PRESET_NAME]: (opts) =>
     terminal({
       name: SMALL_PRESET_NAME,
       description: '400 m quay, 3 STS, 6 blocks, 8 SHC: a small automated terminal',
@@ -186,18 +187,18 @@ export const presets: Record<string, () => ScenarioConfig> = {
         intervalS: 4 * 3600,
         jitterS: 600,
         seed: 5,
-        movesScale: 0.1,
+        movesScale: opts?.movesScale ?? 0.1,
         sizeMix: { feedermax: 2, panamax: 2, feeder: 1 },
         flowMix: { import: 30, export: 30, transshipment: 40 },
       }),
       yardStart: { mode: 'prefilled', targetPct: 60 },
       truckScale: 0.4,
     }),
-  'TTI Algeciras, peak day': () =>
+  'TTI Algeciras, peak day': (opts) =>
     terminal({
       name: 'TTI Algeciras, peak day',
       description:
-        'TTI layout; 5 vessels arrive within 40 minutes; heavy truck peak (about 3x the default profile); Asia-Mediterranean port rotation, ~89% transshipment and 30% of each vessel kept as remain-on-board bays (all unverified assumptions)',
+        'TTI layout; 5 vessels arrive within 40 minutes; heavy truck peak (about 3x the default profile); Asia-Mediterranean port rotation and ~89% transshipment (all unverified assumptions)',
       seed: 99,
       quayM: 850,
       stsFirst: 101,
@@ -207,7 +208,7 @@ export const presets: Record<string, () => ScenarioConfig> = {
       tiers: TTI_TIERS,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
-      vessels: hubVessels(5, 600, 300, TTI_MOVES_SCALE, 21, PEAK_DAY_FLOW_MIX),
+      vessels: hubVessels(5, 600, 300, opts?.movesScale ?? TTI_MOVES_SCALE, 21, PEAK_DAY_FLOW_MIX),
       yardStart: { mode: 'prefilled', targetPct: 75, mix: { import: 15, export: 8, transshipment: 77 } },
       truckScale: 3,
       // Peak day: appointments bunched into the first two hours (x1.5, 4 windows). [A] unverified: TTI's real window
@@ -218,7 +219,6 @@ export const presets: Record<string, () => ScenarioConfig> = {
       accessRoad: ttiAccessRoad(850),
       reefers: TTI_REEFERS,
       portRotation: PEAK_DAY_ROTATION,
-      rob: PEAK_DAY_ROB,
       emptyPool: { count: 1500, maxAgeS: 7 * 86400 },
       loadReleaseAhead: TTI_LOAD_RELEASE_AHEAD,
       yardReserve: TTI_YARD_RESERVE,

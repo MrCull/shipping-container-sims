@@ -306,9 +306,13 @@ export class ScenarioBuilder {
     return this
   }
 
-  /** ROB bays (spec #106): the share of each vessel's bays held back as display-only remain-on-board boxes, and how full they are (default 0.7). */
+  /**
+   * ROB bays (spec #106): the share of each vessel's bays held back as display-only remain-on-board boxes, and how full
+   * they are (default 0.7). A share above 0 also selects the `rob-bays` arrival stow (#446), which ROB bays need.
+   */
   robBays(fraction: number, fill?: number): this {
     this.config.robBayFraction = fraction
+    if (fraction > 0) this.config.vesselPlanning = { ...this.config.vesselPlanning, arrivalStow: 'rob-bays' }
     if (fill !== undefined) this.config.robFill = fill
     return this
   }

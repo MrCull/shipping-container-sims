@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createSimulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
-import { bayOrder, buildBayView, defaultBay, remainingByPlan, stripOf, type BayCell, type BayPlan, type BayView, type BayViewData, type CellStatus } from '../modules/bayView'
+import { bayOrder, buildBayView, defaultBay, remainingByPlan, stripOf, vesselProgress, type BayCell, type BayPlan, type BayView, type BayViewData, type CellStatus } from '../modules/bayView'
 import type { RobDisplay } from '../modules/colourBy'
 import { collectBayViewData } from '../modules/bayViewData'
 import type { EngineResponse } from '../modules/engineClient'
@@ -45,7 +45,8 @@ function midRun(): { data: BayViewData; discharging: string; discharged: string;
   // a cell with slots of both shapes (#203: a 40 discharge slot and two 20 load slots) draws one of them: pick cells without
   const alone = (s: BayViewData['slots'][number]): boolean =>
     !before.slots.some((o) => o.id !== s.id && o.bay === s.bay && o.row === s.row && o.tier === s.tier && (o.half === null) !== (s.half === null))
-  const [disSlot, dischargedSlot] = before.slots.filter((s) => s.purpose === 'discharge' && s.containerId !== null && alone(s))
+  // and no shared cell (#203, a discharge slot carrying a load booking): grouped stowage (#430) books loads into them
+  const [disSlot, dischargedSlot] = before.slots.filter((s) => s.purpose === 'discharge' && !before.shared?.[s.id] && s.containerId !== null && alone(s))
   const [loadSlot, loadedSlot] = before.slots.filter((s) => s.purpose !== 'discharge' && s.plannedContainerId && alone(s))
   const slots = before.slots.map((s) => {
     if (s.id === disSlot.id || s.id === dischargedSlot.id) return { ...s, containerId: null }
@@ -65,10 +66,11 @@ describe('Discharge plan | Load plan (view-model)', () => {
     const { data } = midRun()
     expect(statuses(cellsOf(data, 'load'))).toEqual(new Set(['planned-load', 'in-progress', 'done', 'rob']))
     expect(statuses(cellsOf(data, 'discharge'))).toEqual(new Set(['planned-discharge', 'in-progress', 'done', 'rob']))
-    // every cell shown in a plan is a slot of that plan's move (or ROB)
-    const purposeOf = new Map(data.slots.map((s) => [s.id, s.purpose]))
+    // every cell shown in a plan is a slot of that plan's move (or ROB); a shared cell (#203) is drawn as its discharge
+    // slot until the load is aboard, so the Load plan shows it through its load booking
+    const purposeOf = new Map(data.slots.map((s) => [s.id, data.shared?.[s.id] ? 'shared' : s.purpose]))
     for (const c of cellsOf(data, 'load').filter((x) => x.status !== 'empty' && !x.rob)) expect(purposeOf.get(c.slotId)).not.toBe('discharge')
-    for (const c of cellsOf(data, 'discharge').filter((x) => x.status !== 'empty' && !x.rob)) expect(purposeOf.get(c.slotId)).toBe('discharge')
+    for (const c of cellsOf(data, 'discharge').filter((x) => x.status !== 'empty' && !x.rob)) expect(['discharge', 'shared']).toContain(purposeOf.get(c.slotId))
   })
 
   it('a box on the spreader shows in the plan of its move only', () => {
@@ -108,6 +110,20 @@ describe('Discharge plan | Load plan (view-model)', () => {
     const r0 = remainingByPlan(before)
     expect(r0.discharge - r.discharge).toBe(1)
     expect(r0.load - r.load).toBe(1)
+  })
+
+  it('the vessel bar (#427) is the bay strip summed for the plan shown, and its overall figure both plans', () => {
+    const { data } = midRun()
+    const strip = (plan: BayPlan) => stripOf(data, plan).reduce((n, e) => ({ done: n.done + e.done, total: n.total + e.total }), { done: 0, total: 0 })
+    const dis = vesselProgress(data, 'discharge')
+    const load = vesselProgress(data, 'load')
+    expect({ done: dis.done, total: dis.total }).toEqual(strip('discharge'))
+    expect({ done: load.done, total: load.total }).toEqual(strip('load'))
+    expect(dis.done).toBeGreaterThan(0)
+    expect(load.done).toBeGreaterThan(0)
+    expect(dis.total).not.toBe(load.total)
+    expect(dis.overall).toEqual({ done: dis.done + load.done, total: dis.total + load.total })
+    expect(load.overall).toEqual(dis.overall)
   })
 
   it('the ROB display hide removes ROB in both plans', () => {

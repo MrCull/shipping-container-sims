@@ -21,7 +21,7 @@ export function useGameMusic() {
 
   function tryPlay() {
     const audio = getAudio()
-    if (audioStore.musicMuted) {
+    if (audioStore.musicGain === 0) {
       audio.pause()
       return
     }
@@ -41,7 +41,7 @@ export function useGameMusic() {
     followMasterGain(getAudio(), GAME_MUSIC_VOLUME, 'music')
     tryPlay()
     watch(
-      () => audioStore.musicMuted,
+      () => audioStore.musicGain === 0,
       (isMuted) => {
         const audio = getAudio()
         if (isMuted) audio.pause()

@@ -1,6 +1,6 @@
 # Optimising terminal throughput
 
-Checked against ENGINE_VERSION 0.62.0.
+Checked against ENGINE_VERSION 0.63.0.
 
 Read this when you want the simulated terminal to move more boxes per hour, idle its STS less, drive SHCs empty less,
 rehandle less or turn vessels round faster, or when you compare two TOS strategies. It says what limits throughput
@@ -126,7 +126,7 @@ Full table of points, contracts and strategies: [../decision-points.md](../decis
 
 | Point | Default (TTI preset) | Alternatives | Measured effect |
 |---|---|---|---|
-| `craneSplit` | `balanced-moves` | `equal-bays` | proposed (#229): give one crane every bay closer than `stsMinSpacingM` to another crane's range; would cut the 36 % rail share of the 0.5 slice. Not built |
+| `cranePlan` (was `craneSplit`, #355: the reply is the whole plan, so a strategy can reorder packages) | `as-today` | `equal-bays`, `hatch-clear` | `hatch-clear` (#419, aimed at the 63.3 % hatch-replace share of rail wait): peak day to the fifth vessel 195,007 s of rail wait against 216,130 s (-9.8 %, target -25 % missed), hatch-replace waits -48.6 %, sim end 10.4 h earlier, 0 violations; the 0.5 slice is unchanged (it keeps today's order there). Proposed (#229): give one crane every bay closer than `stsMinSpacingM` to another crane's range; would cut the 36 % rail share of the 0.5 slice. Not built |
 | `berthAllocation` | `first-fit` | `best-fit` | proposed: berth look-ahead or overtaking for a vessel that fits; blocked until rail and load supply improve |
 | `workPackageRelease` | `keep-k-ahead` (`workPackages.releaseAhead` default 2) | `just-in-time` | `releaseAhead` 6 measured and rejected in #176; package look-ahead for a yielding crane (#229, #240) left the 0.5 run identical |
 | `shcDispatch` | `oldest-job` (TTI: `chained-nearest`) | `nearest-job`, `paired-dual-cycle`, `predispatch` | `chained-nearest` drops parking returns to 0 on `shc-queue-chained` (about 19 with `oldest-job`); `paired-dual-cycle` cuts empty travel (7,364 m vs 7,665 m on its fixture, pairing radius `PAIRING_RADIUS_M` 150 m); `predispatch` cuts STS ground waits on `shc-prepositioning` (margin `queueAreas.predispatchMarginS` 15 s). Under `grouped` yard allocation the ASC became the bottleneck and `predispatch` lost its edge |

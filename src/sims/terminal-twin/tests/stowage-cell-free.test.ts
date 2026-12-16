@@ -60,7 +60,10 @@ describe('stowage.cell-free invariant', () => {
   it('a legal load (a booked load slot filled in its own empty cell) gets no violation', () => {
     let filled = false
     const msgs = tamperedMessages((state) => {
-      const load = Object.values(state.vesselSlots).find((s) => s.purpose === 'load' && s.plannedContainerId != null && s.containerId === null)
+      const slots = Object.values(state.vesselSlots)
+      // a cell nothing stands in yet (a load booked into a freed cell waits for its discharge box to leave)
+      const empty = (s: (typeof slots)[number]) => !slots.some((o) => o.containerId && o.vesselId === s.vesselId && o.bay === s.bay && o.row === s.row && o.tier === s.tier && o.deck === s.deck)
+      const load = slots.find((s) => s.purpose === 'load' && s.plannedContainerId != null && s.containerId === null && empty(s))
       if (!load) return
       load.containerId = load.plannedContainerId as string
       filled = true
