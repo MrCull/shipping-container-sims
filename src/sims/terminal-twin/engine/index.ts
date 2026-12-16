@@ -74,7 +74,7 @@ export { ascIdOf, ascIndexOf, resolveSubsystemModes, stsBoom, stsLimits, stsPark
 export { stsCanWork } from './subsystems/berth'
 export { buildLaneGraph, laneGraphOf, shortestPath, wtpPadLayout, apronLayout, DEFAULT_APRON_LAYOUT } from './laneGraph'
 export type { LaneGraph, LaneNode, LaneEdge, ConflictZone, WtpPadLayout } from './laneGraph'
-export { buildLandsideGraph, landsideGraphOf, hasLandside, queueSlotZ, queueSlotAt, QUEUE_PITCH_M, OUT_ROAD_SECTION_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, GATE_ISLAND_W_M, HOLDING_PITCH_M } from './landsideGraph'
+export { buildLandsideGraph, landsideGraphOf, hasLandside, stallReverseOf, DEFAULT_STALL_REVERSE, queueSlotZ, queueSlotAt, QUEUE_PITCH_M, OUT_ROAD_SECTION_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, GATE_ISLAND_W_M, HOLDING_PITCH_M } from './landsideGraph'
 export type { LandsideGraph, LandsideNode, LandsideEdge, LandsideZone, GateLaneLayout, HoldingLayout } from './landsideGraph'
 export { truckPositionAt } from './subsystems/landside'
 export { appointmentCap, planAppointments } from './appointments'

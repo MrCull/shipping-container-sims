@@ -335,6 +335,7 @@ const en = {
   'setup.check.reeferShare': 'Reefer share must be between 0 and 1',
   'setup.check.yardReserve': 'Yard reserve must be a share from 0 to {max}',
   'setup.check.loadReleaseAhead': 'Load release-ahead must be a whole number from 0 to {max}',
+  'setup.check.stallReverse': 'landside.stallReverse: {detail}',
   'setup.check.containerProps': 'Container properties: {detail}',
   'setup.check.loadStowage': 'Load stowage must be {allowed}, got {value}',
   'setup.check.reeferNoPower': 'Reefers need at least one block with powered rows',

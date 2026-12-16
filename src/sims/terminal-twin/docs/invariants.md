@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.73.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in
@@ -55,6 +55,7 @@ below).
 | `landside.segregation` | external trucks only on landside road nodes and never within the waterside network (now and at every breakpoint of their planned motion); SHCs only on waterside lane-graph nodes | equipment | yes: touched equipment |
 | `landside.stall-exclusive` | no two trucks claim the same transfer stall or holding position; stall and truck record each other (TT-R16) | equipment | no |
 | `landside.waiting-off-road` | a waiting truck (gate queue, kiosk, holding) never stands on a road or junction (TT-R16) | equipment, time | no |
+| `landside.stall-reverse-in` | trucks reverse into a transfer stall and drive out forwards: every drive leg ending at a stall node is marked `reverse`, none starting at one is (#455) | equipment | no |
 | `landside.leaves-complete` | a truck leaves only after every drop and pick leg is done (TT-R16) | equipment | no |
 | `landside.stranded-truck` | a truck at its stall longer than `STALL_STRAND_LIMIT_S` (1800 s) with no ASC of its block working and no open job that can start is stranded (TT-175); also an exit-slot wait over the same limit (TT-183) | equipment, time | no |
 | `yard.no-progress` | a block with a claimed job, all ASCs idle, no ASC job start for more than `STALL_STRAND_LIMIT_S`, no decision or allocation in flight and no pending event that could start a job is deadlocked (TT-183) | equipment, time | no |

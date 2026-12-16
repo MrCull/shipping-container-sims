@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.62.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -549,7 +549,10 @@ A true telescoping mesh needs a generator change.
   Lowest travel puts the plane at 2.9 m, the top of a 40HC on the ground.
 - Pose (`SceneModel.shcPose`, pure, `tests/shc-pose.test.ts`): wheel roll = -odometerM / tyre radius (reversing rolls
   backwards); at a corner the yaw swings over 2 s (shorter on short legs, smoothstep) and `steerRad` follows
-  sin(PI * progress) up to +-35 deg, rear pair opposite; a reversal over 135 deg is driven in reverse. Spawn yaw faces
+  sin(PI * progress) up to +-35 deg, rear pair opposite. A leg the engine marks `reverse` (#454: a truck backing into a
+  transfer stall (#455) or out of a holding position, an SHC clearing a WTP pad) is driven in reverse whatever its angle, tail first
+  (heading kept on a straight leg); an unmarked leg falls back to the old rule, a reversal over 135 deg is driven in
+  reverse (an SHC backing out of its parking spot, or on from a pad clearing into its next trip). Spawn yaw faces
   the first leg (`modules/shcSpawn.ts#shcSpawnYaw`; east, yaw 0, before any leg is known).
 - Hoist (`equipmentKinds/shc.ts`): carrying, it follows the engine's `lift` exactly. Empty, it is raised while driving or
   parked and lowered otherwise, eased at `EMPTY_HOIST_MPS` 1.5 m/s of display time, so it never snaps. Corners are
@@ -565,7 +568,15 @@ A true telescoping mesh needs a generator change.
 - Pose (`SceneModel.truckPose`, `tests/truck-pose.test.ts`): wheel roll = -odometerM / 0.5; `articulationRad = steerRad x 1.15`
   clamped to 40 deg (`MAX_ARTICULATION_RAD`) swings the tractor about `fifth_wheel`; `loadOffsetM` = -3.0675
   (`TRUCK_BOX20_OFFSET_M`) for a 20 ft box so it sits on the front pins. A truck's box is drawn doors to the rear (yaw + PI).
-- Reversing into a stall does not articulate realistically (follows the steering sign, no hitch model). Placeholder steering sign is `+steerRad`.
+- Reverse into a transfer stall (LSTP, #455/#456): the engine marks both legs `reverse` (west along the inbound road
+  from the set-up point to the junction, then down the spur). The scene model draws them as one curved reverse: when two
+  marked reverse legs meet at a corner, the body yaw swings across it (`DriveLeg.corner`), over up to
+  `REVERSE_CORNER_HALF_S` 3 s of the end of the first leg and 3 s of the start of the second (smoothstep), the wheels
+  steering against the swing. `isReversing` is true for both legs (the reversing beeper plays throughout) and the truck
+  ends in the stall with the cab towards the road (+Z, yaw -PI/2). The engine legs stay axis-aligned: the swing is
+  cosmetic. Driving out is forwards, drawn as any leg. The rig reports the drawn yaw (`TruckRigState.yaw`,
+  `__tt.sceneState().truckRigs`). Smoke: `tests/browser/truck-reverse-in.smoke.ts`.
+- Reversing does not articulate realistically (follows the steering sign, no hitch model). Placeholder steering sign is `+steerRad`.
 
 ### ASC
 

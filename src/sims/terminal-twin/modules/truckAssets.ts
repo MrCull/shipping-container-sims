@@ -74,6 +74,8 @@ export interface TruckRigState {
   shape: TruckShape
   livery: number
   maker: string
+  /** Body yaw drawn (rad about +Y; 0 = cab towards +X, -PI/2 = towards +Z, the road from a transfer stall). */
+  yaw: number
   steerRad: number
   articulationRad: number
   wheelRollRad: number
@@ -185,7 +187,7 @@ export class TruckRig {
     // the rest pose the level measures the rig's motion against: the shape's unposed source LOD0, read once per shape
     const template = models.sources[shape].getObjectByName('LOD0')!
     this.heroMount = heroBodyMount(this.lods[0], template, new THREE.Vector3((TRUCK.rearX + TRUCK.frontX) / 2, TRUCK.height / 2, 0), { materials: new Map([[material.name, material]]) })
-    this.state = { lod: 0, shape, livery, maker: truckMaker(livery), steerRad: 0, articulationRad: 0, wheelRollRad: 0, loadOffsetM: 0, loadCentre: [0, TRUCK_RIG.deckY, 0] }
+    this.state = { lod: 0, shape, livery, maker: truckMaker(livery), yaw: 0, steerRad: 0, articulationRad: 0, wheelRollRad: 0, loadOffsetM: 0, loadCentre: [0, TRUCK_RIG.deckY, 0] }
     this.setLod(0)
   }
 
@@ -218,7 +220,7 @@ export class TruckRig {
     const attachX = p.loadOffsetM < 0 ? TRUCK_RIG.loads.load_20_front : TRUCK_RIG.loads.load_40
     this.body.updateWorldMatrix(true, false)
     const c = this.body.localToWorld(new THREE.Vector3(attachX, TRUCK_RIG.deckY, 0))
-    this.state = { ...this.state, lod: this.lod, steerRad: p.steerRad, articulationRad: p.articulationRad, wheelRollRad: roll, loadOffsetM: p.loadOffsetM, loadCentre: [c.x, c.y, c.z] }
+    this.state = { ...this.state, lod: this.lod, yaw: p.yaw, steerRad: p.steerRad, articulationRad: p.articulationRad, wheelRollRad: roll, loadOffsetM: p.loadOffsetM, loadCentre: [c.x, c.y, c.z] }
   }
 
   get rigState(): TruckRigState {

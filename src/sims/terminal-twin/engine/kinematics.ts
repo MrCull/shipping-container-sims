@@ -39,6 +39,12 @@ export interface MotionSegment {
   v0?: number
   /** Speed at t1 (m/s); absent = 0 (ends at rest). */
   v1?: number
+  /**
+   * #454: an X/Z drive leg driven in reverse (the vehicle backs along it, tail first). Absent = not marked: a renderer
+   * infers backing up from the turn (more than 135 degrees from the heading). Set last on the segment, and left out of
+   * the event-log hash (`simulation.ts`), so marking a leg changes no hash.
+   */
+  reverse?: true
 }
 
 /** How a vehicle takes a turn: an assumed radius and the lateral acceleration it tolerates. */

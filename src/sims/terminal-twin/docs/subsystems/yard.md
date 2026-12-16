@@ -1,6 +1,6 @@
 # Yard: ASC blocks, allocation, rehandles and yard starts
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when you change how boxes are stacked, retrieved or dug out of an ASC block, touch ASC dispatch or the
 twin-ASC rail, tune a yard strategy (`yardAllocation`, `rehandleTarget`, `ascDispatch`, `emptyAllocation`), work on
@@ -265,7 +265,9 @@ maybeDispatchAsc -> pumpRehandle -> (first time) RehandleRequired {jobId, contai
 - **Room promise for picks** (`rehandleRoomFor`, `admittedPicksKeepRoom`, `placesFor`, #185, #215): used by stall
   legality in [landside.md](landside.md#stall-legality). A greedy packing under the stacking rules (40 ft first, a
   stack takes its bottom box's length, a 40 needs two equal-height stacks) of this truck's blockers plus the blockers
-  of every pick whose truck holds a stall in the block, outside the columns being dug. Not a reservation.
+  of every pick whose truck holds a stall in the block, plus (#455) the boxes still to be dropped by the trucks that
+  hold a stall of the block or are being admitted to one, outside the columns being dug. A drop-only truck is admitted
+  only when every admitted pick keeps its room with its drops counted. Not a reservation.
 
 ## Export load preparation
 

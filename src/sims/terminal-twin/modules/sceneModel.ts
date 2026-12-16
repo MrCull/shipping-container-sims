@@ -181,11 +181,20 @@ interface DriveLeg {
   to: number
   yaw0: number
   yaw1: number
-  /** +1 driving forwards, -1 backing up (a reversal of more than 135° is driven in reverse). */
+  /** +1 driving forwards, -1 backing up (a leg marked `reverse`, or unmarked and turning more than 135° from the heading). */
   fwd: 1 | -1
   odoStart: number
   seg: MotionSegment
+  /**
+   * #456: a swing across the corner between two consecutive marked reverse legs (backing into a transfer stall: west
+   * along the road, then down the spur). Shared by both legs: the yaw runs from `from` to `to` over `[t0, t1]`, the end
+   * of the first leg and the start of the second, so the reverse looks like one curved move. Cosmetic only.
+   */
+  corner?: { t0: number; t1: number; from: number; to: number }
 }
+
+/** #456: seconds of the reverse-corner swing taken from each of the two legs (less on a short leg). */
+const REVERSE_CORNER_HALF_S = 3
 
 const wrapPi = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -532,9 +541,25 @@ export class SceneModel {
     // a truck appears facing its first drive (the access road, #146: north; the terminal road: towards the gate);
     // a shuttle carrier too (#142), so its first move needs no turn on the spot
     const yawPrev = prev ? prev.yaw1 : this.truckIds.includes(shcId) ? (seg.axis === 'x' ? target : Math.PI / 2) : shcSpawnYaw({ axis: seg.axis as 'x' | 'z', from: seg.from, to: seg.to })
-    const delta = wrapPi(target - yawPrev)
-    const reverse = Math.abs(delta) > (3 * Math.PI) / 4
+    const turn = wrapPi(target - yawPrev)
+    // #454: a marked leg is backed along tail first whatever the turn; an unmarked one is backed up when it turns more
+    // than 135 degrees (the old rule). Backing up keeps the heading on a straight leg (the body lines up with the leg,
+    // tail first, on any other).
+    const reverse = seg.reverse ?? Math.abs(turn) > (3 * Math.PI) / 4
+    const align = seg.reverse ? wrapPi(target + Math.PI - yawPrev) : 0
+    const delta = !reverse ? turn : Math.abs(align) < 1e-9 ? 0 : align
     const odoPrev = prev ? prev.odoStart + prev.fwd * Math.abs(prev.to - prev.from) : 0
+    // #456: two marked reverse legs back to back round a corner swing across it instead of turning at the second's start
+    const corner =
+      seg.reverse && prev?.seg.reverse && Math.abs(delta) > 1e-6 && Math.abs(prev.t1 - seg.t0) < 1e-6
+        ? {
+            t0: prev.t1 - Math.min(REVERSE_CORNER_HALF_S, (prev.t1 - prev.t0) / 2),
+            t1: seg.t0 + Math.min(REVERSE_CORNER_HALF_S, (seg.t1 - seg.t0) / 2),
+            from: yawPrev,
+            to: yawPrev + delta,
+          }
+        : undefined
+    if (corner && prev) prev.corner = corner
     list.push({
       t0: seg.t0,
       t1: seg.t1,
@@ -542,10 +567,11 @@ export class SceneModel {
       from: seg.from,
       to: seg.to,
       yaw0: yawPrev,
-      yaw1: reverse ? yawPrev : yawPrev + delta,
+      yaw1: yawPrev + delta,
       fwd: reverse ? -1 : 1,
       odoStart: odoPrev,
       seg,
+      ...(corner ? { corner } : {}),
     })
   }
 
@@ -668,16 +694,31 @@ export class SceneModel {
     // before the first leg: facing it (#142), or along the parking row towards the work when none is known yet
     if (i < 0) return { yaw: list.length > 0 && !this.truckIds.includes(shcId) ? list[0].yaw0 : shcSpawnYaw(null), steerRad: 0, odometerM: 0, travelling: false }
     const leg = list[i]
+    const travelledM = Math.abs(positionAt(leg.seg, time) - leg.from)
+    const c = leg.corner
+    if (c && (time >= c.t0 || leg.t0 >= c.t0)) {
+      // #456: inside (or after) the reverse corner swing shared with the neighbouring leg
+      const q = c.t1 > c.t0 ? Math.min(1, Math.max(0, (time - c.t0) / (c.t1 - c.t0))) : 1
+      const eased = q * q * (3 - 2 * q)
+      const swingC = c.to - c.from
+      const inSwing = q < 1 && Math.abs(swingC) > 1e-6
+      return {
+        yaw: c.from + swingC * eased,
+        // backing up: the wheels steer against the way the body swings
+        steerRad: inSwing ? -Math.sign(swingC) * MAX_STEER_RAD * Math.sin(Math.PI * q) : 0,
+        odometerM: leg.odoStart + leg.fwd * travelledM,
+        travelling: time < leg.t1,
+      }
+    }
     const swing = leg.yaw1 - leg.yaw0
     const turnS = Math.max(1e-6, Math.min(TURN_S, (leg.t1 - leg.t0) * 0.6))
     const p = Math.min(1, Math.max(0, (time - leg.t0) / turnS))
     const smooth = p * p * (3 - 2 * p)
     const turning = Math.abs(swing) > 1e-6 && p < 1
-    const travelled = Math.abs(positionAt(leg.seg, time) - leg.from)
     return {
       yaw: leg.yaw0 + swing * smooth,
       steerRad: turning ? Math.sign(swing) * MAX_STEER_RAD * Math.sin(Math.PI * p) : 0,
-      odometerM: leg.odoStart + leg.fwd * travelled,
+      odometerM: leg.odoStart + leg.fwd * travelledM,
       travelling: time < leg.t1,
     }
   }
@@ -724,7 +765,7 @@ export class SceneModel {
     return this.driveLegAt(id, time) !== null
   }
 
-  /** True while an SHC or truck backs up (a drive leg against its heading, with no turn): the reversing beeper. */
+  /** True while an SHC or truck backs up (a drive leg marked `reverse`, or one against its heading): the reversing beeper. */
   isReversing(id: string, time: number): boolean {
     return this.driveLegAt(id, time)?.fwd === -1
   }

@@ -37,7 +37,11 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // Re-measured 6 Dec 2026 for #448 (tier-first load stowage is the default, engine 0.73.0): no renderer change, but the
   // new bookings put other boxes and equipment in view at the fixed run point. Start 805 to 820 calls and 1,177,681
   // triangles, yard close-up 483 to 498 calls and 780,413 triangles; overview came down to 326 calls and 399,487.
-  start: { calls: 820, triangles: 1_177_681 },
-  overview: { calls: 326, triangles: 399_487 },
-  'yard-closeup': { calls: 498, triangles: 780_413 },
+  // Re-measured 16 Dec 2026 for #455 (trucks reverse into the LSTP, engine 0.75.0): no renderer change, but the longer truck
+  // trips (set-up point, pause, reverse in) put trucks and boxes elsewhere at the fixed run point. Start 820 to 760 calls
+  // and 1,177,681 to 1,177,419 triangles; overview 326 calls, 399,487 to 399,535 triangles; yard close-up 498 to 478
+  // calls and 780,413 to 783,423 triangles.
+  start: { calls: 760, triangles: 1_177_419 },
+  overview: { calls: 326, triangles: 399_535 },
+  'yard-closeup': { calls: 478, triangles: 783_423 },
 }

@@ -451,7 +451,16 @@ export type TruckStatus =
 
 /** One planned phase event of a truck's trip (the next one is scheduled by the previous). */
 export interface TruckPlannedEvent {
-  type: 'TruckGateIn' | 'TruckRoutingToHolding' | 'TruckAtHolding' | 'TruckRoutingToStall' | 'TruckAtStall' | 'TruckRoutingToExit' | 'TruckGateOut' | 'TruckDeparted'
+  type:
+    | 'TruckGateIn'
+    | 'TruckRoutingToHolding'
+    | 'TruckAtHolding'
+    | 'TruckRoutingToStall'
+    | 'TruckReversingIntoStall'
+    | 'TruckAtStall'
+    | 'TruckRoutingToExit'
+    | 'TruckGateOut'
+    | 'TruckDeparted'
   at: number
   segments: MotionSegment[]
   /** TruckGateIn: the processing time spent at the kiosk (s). */
@@ -503,7 +512,7 @@ export interface TransferStallState {
   blockId: string
   x: number
   z: number
-  /** The truck that holds the stall, from its stall assignment until it has reversed clear. */
+  /** The truck that holds the stall, from its stall assignment until it has driven clear. */
   truckId: string | null
 }
 

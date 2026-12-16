@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.69.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -37,6 +37,7 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | `drive` | vMax 8 m/s, accel 1, decel 1.5 | truck motion |
 | `scripted` | none | `[{atS, transaction}]` fixed arrivals |
 | `appointments`, `holding`, `accessRoad`, `teardropLoop` | absent | opt-in features below |
+| `stallReverse` | `{ setupM: 15, reverseSpeedMps: 2, alignPauseS: 10 }` (`DEFAULT_STALL_REVERSE`) | the reverse into a transfer stall, below; validated (`setup.check.stallReverse`: setupM above 0 and at most 100, speed above 0 and at most 10, pause 0 to 600), saved with the config save, not in the setup dialog |
 
 The clock hour comes from `kpi.startTimeOfDayS` (`engine/kpi/clock.ts#kpiClockOf`), so the start time of day changes
 truck counts and nothing else. TTI presets (`scenario/presets.ts#terminal`): profile scaled by `truckScale`, gate
@@ -53,12 +54,16 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   gate cluster (west)                         blocks (stalls at their landside end)
   in lanes | OOG | out lanes   kiosks at roadOutZ + 14, queue behind the in lanes
   RO westbound  <-------------------------------------------+   z = roadInZ + 8
-  RI eastbound  ---H--H--+-------+-------+----------------->+   z = last stall z + 10
-                         | spur  | spur  |   one dead-end spur per stall (in cab first, reverse out)
-                        stall   stall   stall
+  RI eastbound  ---H--H--+-------+--S----+--S--------S----->+   z = last stall z + 10
+                         | spur  | spur  |   one dead-end spur per stall (reverse in, drive out)
+                        stall   stall   stall    S = a stall's set-up point, setupM east of its junction
+
+  the way in (#455):  --->+--------S   drive past the junction to S, pause alignPauseS,
+                          |<-------+   back west to the junction, back down the spur (both legs marked reverse);
+                          v            the way out: forwards, cab first, then east
 ```
 
-- **Inbound road** `ls:RI@<x>`: one node per in lane, stall spur, holding spur and the east end; each section is its
+- **Inbound road** `ls:RI@<x>`: one node per in lane, stall spur, stall set-up point, holding spur and the east end; each section is its
   own conflict zone `ls:SI@<x>`. **Outbound road** `ls:RO@<x>`: sections longer than `OUT_ROAD_SECTION_M` 40 are cut
   into pieces, zones `ls:SO@<x>.<k>` (#184): one 700 m zone capped exits near 37 trucks/h on the peak day.
 - **End connector:** two sharp turns, or with `teardropLoop` (TTI only) the loop `ls:LP1..4` (kind `loop`, `rolling`,
@@ -73,6 +78,11 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
 - **Holding positions** (`holding.positions`): dead-end spurs `ls:H<n>` (zone `H<n>`) off the inbound road, all west
   of every stall spur (`HOLDING_PITCH_M` 5.5), so every stall stays reachable on the one-way road. Without holding the
   graph is unchanged.
+- **Set-up points and the reverse-in** (#455, `stallReverse`): one road node per stall `setupM` east of its junction,
+  added also where it falls between or on other stalls' junctions (the road runs at least 8 m past the last one).
+  `stallReverse[<stall>]` holds `setupNode`, the edge pair the truck backs along (westbound road edge set-up to
+  junction, then the spur entry) and the nodes it backs through; the westbound edge is not in `out`, so no route uses
+  it and the inbound road stays one way.
 - Zone clearance `TRUCK_ZONE_CLEARANCE_M` 10. Routes: `landsideRoute` (throws "No landside route" when none exists).
 - **Invariant `landside.segregation`:** trucks only on landside nodes and never in the waterside area (now and at every
   motion breakpoint); SHCs only on lane-graph nodes.
@@ -118,8 +128,9 @@ Rejected demand is counted, never booked. Booked kinds are forced like scripted 
 TruckArrivalDue -> TruckArrived (queue, FIFO) -> [admission with holding] -> gateLaneAssignment
   -> TruckGateStarted -> TruckGateIn (kiosk processing) -> transferStallSelection (or reserved at admission)
   -> TruckStallAssigned (trip planned, zones reserved) -> TruckRoutingToStall (frees the lane / holding spot)
-  -> TruckAtStall -> ASC interchange (AscPickedFromTruck / AscDroppedAtStall) -> TruckInterchangeDone
-  -> TruckRoutingToExit (reverse out, frees the stall) -> TruckGateOut -> TruckDeparted
+  -> TruckReversingIntoStall (at the set-up point: pause, then back in) -> TruckAtStall
+  -> ASC interchange (AscPickedFromTruck / AscDroppedAtStall) -> TruckInterchangeDone
+  -> TruckRoutingToExit (drive out forwards, frees the stall) -> TruckGateOut -> TruckDeparted
 with holding: TruckGateIn -> TruckRoutingToHolding -> TruckAtHolding -> (stall decision) -> TruckStallAssigned ...
 ```
 
@@ -134,7 +145,17 @@ routing-to-exit`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
   lane** until it drives to a stall; `TruckWaitingForStall` marks a wait with no free stall at all. `pumpStalls` serves
   `stallWaiting` in order but skips a truck with no free legal stall, so a truck whose block is full does not hold up
   the others.
-- **Exit** (`planExit`): every out lane is planned (reverse out, roads, out kiosk `outProcessingS`, lane end) and the
+- **Reverse in** (`reverseIntoStall`, #455, always on): from the kiosk or a holding position (reversing out of its
+  spur) the truck drives east past its junction to the set-up point and raises `TruckReversingIntoStall` there (the
+  start of the manoeuvre; no status change). It pauses `alignPauseS`, then backs in at `reverseSpeedMps` (accel and
+  decel of `drive`): west along the road to the junction, then down the spur, both legs marked `reverse`. From reaching
+  its junction until it is in, it holds the junction intersection, every inbound road section and intersection out to
+  the set-up point and its own stall zone (`TripBuilder.hold`), never a neighbouring stall (their trucks stand clear of
+  the road). Trucks behind it on the inbound road wait for those zones. Instant mode: the pause and the legs take no
+  time, the events keep their order. No new KPI: turn time, internal drive time and road use take the extra time
+  (about 22 s of internal drive per truck at the defaults). Invariant `landside.stall-reverse-in`: every drive leg
+  ending at a stall node is marked reverse and none starting at one is.
+- **Exit** (`planExit`): every out lane is planned (forwards out of the stall, roads, out kiosk `outProcessingS`, lane end) and the
   one with the earliest start wins. The stall is freed at `TruckRoutingToExit`. Picked boxes leave with custody
   `external` at `TruckDeparted`; `lastDepartureByLane` is stamped for the exit-wait check.
 

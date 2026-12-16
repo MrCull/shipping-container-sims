@@ -741,6 +741,21 @@ export interface LandsideConfig {
   accessRoad?: AccessRoadConfig
   /** The two sharp turns at the far end of the terminal road become a teardrop loop trucks drive without stopping (#146). */
   teardropLoop?: boolean
+  /** How a truck reverses into its transfer stall (LSTP, #455); absent = the defaults (`DEFAULT_STALL_REVERSE`). */
+  stallReverse?: StallReverseConfig
+}
+
+/**
+ * The reverse into a transfer stall (#455, all [A]): the truck drives `setupM` past its stall's junction on the inbound
+ * road, pauses `alignPauseS` to line up, then backs in at `reverseSpeedMps`.
+ */
+export interface StallReverseConfig {
+  /** Distance of the set-up point east of the stall's junction (m, default 15). */
+  setupM?: number
+  /** Top speed while backing in (m/s, default 2). */
+  reverseSpeedMps?: number
+  /** Pause at the set-up point to line up (s, default 10). */
+  alignPauseS?: number
 }
 
 /** Where the trucks' access road runs (scene metres: +x south along the quay, +z landward). */

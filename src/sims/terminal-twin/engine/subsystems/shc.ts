@@ -158,6 +158,14 @@ export class TripBuilder<M extends string = PlannedType> {
     else this.visits.push({ zone, s0, s1 })
   }
 
+  /**
+   * Hold `zone` over the path-distance interval `[s0, s1]` of the trip (plus the clearance either side), on top of the
+   * visits the drives record: the reverse into a transfer stall (#455) holds the road from its junction until it is in.
+   */
+  hold(zone: string, s0: number, s1: number): void {
+    this.visits.push({ zone, s0, s1 })
+  }
+
   mark(type: M): void {
     this.marks.push({ type, at: this.t })
   }
@@ -175,8 +183,10 @@ export class TripBuilder<M extends string = PlannedType> {
   /**
    * Drive through `points` (the first is the next waypoint after the current
    * position). `lastRunMark` is marked when the final straight run starts.
+   * `reverseRuns` (#454): how many of the leading straight runs are driven in reverse; their segments carry the
+   * `reverse` mark (`Infinity` marks every run).
    */
-  driveThrough(points: Waypoint[], profile: AxisProfile, lastRunMark?: M): void {
+  driveThrough(points: Waypoint[], profile: AxisProfile, lastRunMark?: M, { reverseRuns = 0 }: { reverseRuns?: number } = {}): void {
     // Split into straight runs.
     const runs: Waypoint[][] = []
     let pending: Waypoint[] = []
@@ -206,6 +216,7 @@ export class TripBuilder<M extends string = PlannedType> {
       const axis = end.x !== this.x ? 'x' : 'z'
       const s0 = this.s
       const seg = this.plan(axis, axis === 'x' ? this.x : this.z, axis === 'x' ? end.x : end.z, profile, speeds[i], speeds[i + 1])
+      if (i < reverseRuns) seg.reverse = true
       // zone visits along the run, waypoint by waypoint
       let px = this.x
       let pz = this.z
@@ -871,7 +882,7 @@ function assignJob(ctx: EngineContext, shc: ShcState, jobId: string, padId: stri
   trip.mark('ShcUnlocking')
   trip.dwell(k.unlockS)
   trip.mark('ShcDroppedAtWtp')
-  trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty)
+  trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty, undefined, { reverseRuns: Infinity })
   trip.mark('ShcCleared')
 
   commitTrip(ctx, shc, job, trip, emptyM, loadedM, pad.id, cNode)
@@ -996,7 +1007,7 @@ function resumeFromQueue(ctx: EngineContext, shc: ShcState, job: ShcJob, padId: 
   trip.mark('ShcUnlocking')
   trip.dwell(k.unlockS)
   trip.mark('ShcDroppedAtWtp')
-  trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty)
+  trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty, undefined, { reverseRuns: Infinity })
   trip.mark('ShcCleared')
   commitTrip(ctx, shc, job, trip, 0, loadedM, pad.id, cNode, true)
 }
