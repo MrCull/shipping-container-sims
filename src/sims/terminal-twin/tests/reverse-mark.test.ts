@@ -86,7 +86,8 @@ function drawn(fixture: string, byEntity: Record<string, MotionSegment[]>, strip
     entityId,
     segments: segs.map((s) => {
       if (!strip) return s
-      const { reverse: _drop, ...rest } = s
+      const rest = { ...s }
+      delete rest.reverse
       return rest
     }),
   }))
