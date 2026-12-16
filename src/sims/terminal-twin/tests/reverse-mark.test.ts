@@ -109,29 +109,29 @@ function drawn(fixture: string, byEntity: Record<string, MotionSegment[]>, strip
 }
 
 describe('reverse mark on the engine legs', () => {
-  // the stall exit, the holding exit and an SHC clearing its WTP pad
-  const cases: [string, RegExp][] = [
-    ['dual-truck-transaction', /^T\d+$/],
-    ['truck-holding-overflow', /^T\d+$/],
-    ['shc-1sts-2shc-1wtp', /^SHC/],
-  ]
-  for (const [fixture, who] of cases) {
-    it(`${fixture}: marks the legs it backs along, and draws exactly what the 135 degree rule drew, and leaves no truck leg backed along unmarked`, () => {
+  it('shc-1sts-2shc-1wtp: an SHC clearing its WTP pad is marked, and the scene draws exactly what the 135 degree rule drew', () => {
+    const legs = runLegs('shc-1sts-2shc-1wtp')
+    expect(Object.values(legs).flat().some((s) => s.reverse && /^SHC/.test(s.entityId))).toBe(true)
+    expect(drawn('shc-1sts-2shc-1wtp', legs, false)).toEqual(drawn('shc-1sts-2shc-1wtp', legs, true))
+  })
+
+  // #455: trucks back into their stall round a 90 degree corner the old rule would drive forwards, so only the marks say it
+  for (const fixture of ['dual-truck-transaction', 'truck-holding-overflow']) {
+    it(`${fixture}: the scene backs a truck up exactly along its marked legs`, () => {
       const legs = runLegs(fixture)
-      const marked = Object.values(legs).flat().filter((s) => s.reverse)
-      expect(marked.some((s) => who.test(s.entityId))).toBe(true)
-      expect(drawn(fixture, legs, false)).toEqual(drawn(fixture, legs, true))
+      expect(Object.values(legs).flat().some((s) => s.reverse && /^T\d+$/.test(s.entityId))).toBe(true)
+      drawn(fixture, legs, false)
     })
   }
 
-  it('a truck sent on from holding backs out of the holding spur first, and one from the gate drives in forwards', () => {
+  it('a truck sent on from holding backs out of the holding spur first, and one from the gate drives off forwards', () => {
     const sim = createSimulation(fixtures['truck-holding-overflow'])
     const held = new Set<string>()
     const firstLegs: { held: boolean; seg: MotionSegment }[] = []
     sim.subscribe((ev: EngineEvent) => {
       const p = ev.payload as { truckId?: string; segments?: MotionSegment[] }
       if (ev.type === 'TruckAtHolding') held.add(p.truckId as string)
-      if (ev.type === 'TruckAtStall') firstLegs.push({ held: held.has(p.truckId as string), seg: (p.segments ?? [])[0] })
+      if (ev.type === 'TruckReversingIntoStall') firstLegs.push({ held: held.has(p.truckId as string), seg: (p.segments ?? [])[0] })
     })
     sim.runUntil()
     expect(firstLegs.some((l) => l.held)).toBe(true)

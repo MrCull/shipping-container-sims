@@ -312,11 +312,16 @@ export interface EventPayloads {
   TruckStallAssigned: { truckId: string; stallId: string; blockId: string; departAt: number; waitedS: number; reservations: Reservation[] }
   /** The truck leaves the gate lane for its stall. */
   TruckRoutingToStall: { truckId: string; stallId: string; laneId: string; segments: MotionSegment[] }
-  /** The truck stands in its stall; the landside ASC can work its chassis. */
+  /**
+   * The truck reached its stall's set-up point on the inbound road, past the junction (#455): it pauses to line up, then
+   * reverses into the stall (`segments` = the drive here; the reverse legs come with `TruckAtStall`).
+   */
+  TruckReversingIntoStall: { truckId: string; stallId: string; segments: MotionSegment[] }
+  /** The truck stands in its stall (backed in, cab towards the road); the landside ASC can work its chassis. */
   TruckAtStall: { truckId: string; stallId: string; segments: MotionSegment[] }
   /** The ASC interchange is finished: every leg is done. */
   TruckInterchangeDone: { truckId: string; stallId: string; serviceS: number }
-  /** The truck reverses out and heads for an outbound lane. */
+  /** The truck drives out of its stall forwards and heads for an outbound lane. */
   TruckRoutingToExit: { truckId: string; stallId: string; laneId: string; departAt: number; reservations: Reservation[] }
   /** The outbound lane has processed the truck: gate out. `turnS` = gate-in to gate-out. */
   TruckGateOut: { truckId: string; laneId: string; turnS: number; segments: MotionSegment[] }

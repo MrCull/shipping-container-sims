@@ -15,7 +15,7 @@
  * `reads`. When a ticket adds a new custody owner kind, extend `custodyHolders`
  * and `heldAt`.
  */
-import { boomAngleAt } from './kinematics'
+import { boomAngleAt, type MotionSegment } from './kinematics'
 import { laneGraphOf } from './laneGraph'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
 import { overlappingNewReservations, overlappingReservations } from './reservations'
@@ -415,6 +415,37 @@ function isEmptyRecord(record: object): boolean {
 }
 
 type LandsideGraphOf = ReturnType<typeof landsideGraphOf>
+
+/** Stall node positions (`x,z` keys) of a landside graph, cached per graph. */
+const stallPointsCache = new WeakMap<LandsideGraphOf, Map<string, string>>()
+function stallPointsOf(graph: LandsideGraphOf): Map<string, string> {
+  let points = stallPointsCache.get(graph)
+  if (!points) {
+    points = new Map(graph.stalls.map((s) => [`${graph.nodes[graph.stallNode[s.id]].x},${graph.nodes[graph.stallNode[s.id]].z}`, s.id]))
+    stallPointsCache.set(graph, points)
+  }
+  return points
+}
+
+/** `landside.stall-reverse-in` per installed truck trip (a trip's motion array is replaced, never changed, when a new one is planned). */
+const stallReverseChecked = new WeakMap<MotionSegment[], string | null>()
+
+/** The first leg of a truck trip that drives into a stall without the reverse mark, or backs out of one; null when none. */
+function stallReverseProblem(motion: MotionSegment[], stalls: Map<string, string>): string | null {
+  const firstX = motion.find((s) => s.axis === 'x')
+  const firstZ = motion.find((s) => s.axis === 'z')
+  if (!firstX || !firstZ) return null
+  const at = { x: firstX.from, z: firstZ.from }
+  for (const seg of motion) {
+    if ((seg.axis !== 'x' && seg.axis !== 'z') || seg.from === seg.to) continue
+    const from = stalls.get(`${at.x},${at.z}`)
+    at[seg.axis] = seg.to
+    const to = stalls.get(`${at.x},${at.z}`)
+    if (to !== undefined && seg.reverse !== true) return `drives into stall ${to} at t=${seg.t0.toFixed(1)} s without reversing (the leg is not marked reverse)`
+    if (from !== undefined && seg.reverse === true) return `reverses out of stall ${from} at t=${seg.t0.toFixed(1)} s (a truck drives out of a stall forwards)`
+  }
+  return null
+}
 type RoadZone = LandsideGraphOf['zones'][string]
 /** The box around every WTP pad's lifting envelope, per lane graph: a spreader outside it is in no envelope. */
 const padBoxCache = new WeakMap<ReturnType<typeof laneGraphOf>, { x0: number; x1: number; z0: number; z1: number }>()
@@ -1219,12 +1250,12 @@ export const INVARIANTS: Invariant[] = [
     reads: ['equipment'],
     description:
       'No two trucks claim the same transfer stall (or holding position): a stall is reserved for one truck from its admission until ' +
-      'it has reversed clear, the stall records that truck, and the truck records the stall (TT-R16).',
+      'it has driven clear, the stall records that truck, and the truck records the stall (TT-R16).',
     check(state) {
       const messages: string[] = []
       const ls = state.landside
       if (!ls) return messages
-      // a truck that has reversed out of its stall keeps `stallId` for its exit trip but no longer holds it
+      // a truck that has driven out of its stall keeps `stallId` for its exit trip but no longer holds it
       const claims = (key: 'stallId' | 'holdingId') => {
         const by = new Map<string, string[]>()
         for (const t of Object.values(state.trucks)) {
@@ -1285,9 +1316,31 @@ export const INVARIANTS: Invariant[] = [
     },
   },
   {
+    id: 'landside.stall-reverse-in',
+    reads: ['equipment'],
+    description:
+      'Trucks reverse into a transfer stall and drive out forwards (#455): every drive leg that ends at a stall node is marked ' +
+      'reverse, and no leg that starts at a stall node is.',
+    check(state, config) {
+      const messages: string[] = []
+      if (!hasLandside(config)) return messages
+      const stalls = stallPointsOf(landsideGraphOf(config))
+      for (const id in state.trucks) {
+        const t = state.trucks[id]
+        let found = stallReverseChecked.get(t.motion)
+        if (found === undefined) {
+          found = stallReverseProblem(t.motion, stalls)
+          stallReverseChecked.set(t.motion, found)
+        }
+        if (found !== null) messages.push(`${t.id} ${found}`)
+      }
+      return messages
+    },
+  },
+  {
     id: 'landside.leaves-complete',
     reads: ['equipment'],
-    description: 'A truck drives out of the terminal only after all its transfers are complete: every drop and pick leg is done before it reverses out of its stall (TT-R16).',
+    description: 'A truck drives out of the terminal only after all its transfers are complete: every drop and pick leg is done before it drives out of its stall (TT-R16).',
     check(state) {
       const messages: string[] = []
       for (const t of Object.values(state.trucks)) {

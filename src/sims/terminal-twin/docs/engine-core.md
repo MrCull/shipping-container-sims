@@ -1,6 +1,6 @@
 # Engine core: the discrete-event loop
 
-Checked against ENGINE_VERSION 0.74.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when you change or debug how events are scheduled, processed, hashed, logged, snapshotted or replayed;
 when you add an event type or reactor; or when you hunt headless run time per event. The state the loop mutates is
@@ -128,7 +128,7 @@ runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word
 | ASC truck interchange | `AscRoutingToTruck`, `AscPositioningAtTruck`, `AscPickedFromTruck`, `AscRoutingToStall`, `AscPositioningAtStall`, `AscDroppedAtStall` | asc, landside |
 | Yard extras | `RehandleRequired`, `AscYieldAssigned` | asc |
 | Empties and transshipment | `EmptiesRequired`, `EmptiesAllocated`, `TransshipmentReady` | empties, transshipment |
-| Landside | `TruckArrivalDue`, `TruckArrived`, `TruckGateStarted`, `TruckGateIn`, `TruckStallReserved`, `TruckHoldingAssigned`, `TruckHeldOutside`, `TruckRoutingToHolding`, `TruckAtHolding`, `TruckWaitingForStall`, `TruckReachedGateHead`, `TruckStallAssigned`, `TruckRoutingToStall`, `TruckAtStall`, `TruckInterchangeDone`, `TruckRoutingToExit`, `TruckGateOut`, `TruckDeparted` | landside |
+| Landside | `TruckArrivalDue`, `TruckArrived`, `TruckGateStarted`, `TruckGateIn`, `TruckStallReserved`, `TruckHoldingAssigned`, `TruckHeldOutside`, `TruckRoutingToHolding`, `TruckAtHolding`, `TruckWaitingForStall`, `TruckReachedGateHead`, `TruckStallAssigned`, `TruckRoutingToStall`, `TruckReversingIntoStall`, `TruckAtStall`, `TruckInterchangeDone`, `TruckRoutingToExit`, `TruckGateOut`, `TruckDeparted` | landside |
 
 Phase chains: equipment plans a whole cycle at once and keeps the remaining phase events in `plan`
 (`ShcState.plan`, `AscState.plan`, `TruckState.plan`); each phase event's reactor schedules the next. So one SHC trip
@@ -186,8 +186,8 @@ a given STS or SHC: experiments on one seed compare strategies, not luck (`tests
 - `travelTime(distance, profile)` is rest to rest.
 - Reverse mark (#454): an `x`/`z` segment may carry `reverse: true`, meaning the vehicle backs along it tail first;
   absent means "not marked", and a renderer infers backing up from the turn as before (over 135 deg). `TripBuilder.driveThrough`
-  marks the first `reverseRuns` straight runs of a drive (a truck out of a transfer stall or a holding position, an SHC
-  clearing its WTP pad). The mark is set last on the segment and cut out of the event-log hash (`hashedJson` in
+  marks the first `reverseRuns` straight runs of a drive (a truck out of a holding position, a truck backing into its
+  transfer stall (#455), an SHC clearing its WTP pad). The mark is set last on the segment and cut out of the event-log hash (`hashedJson` in
   `simulation.ts`), so marking a leg changes no hash or golden.
 - Axes: `gantry`, `trolley`, `hoist`, `boom` (cranes; `boom` is the STS boom angle in degrees, #298), `x`, `z`, `lift` (vehicles). Each crane move plans one segment per
   axis; the event is scheduled at the end of the last one plus lock/unlock time.

@@ -16,9 +16,11 @@
  *   TruckArrived (the truck queues at the gate) → gateLaneAssignment decision →
  *   TruckGateStarted (drives to the kiosk of its lane) → TruckGateIn (processed) →
  *   transferStallSelection decision → TruckStallAssigned (trip planned, reserved) →
- *   TruckRoutingToStall → TruckAtStall → the landside ASC works the chassis
- *   (asc.ts: AscPickedFromTruck / AscDroppedAtStall) → TruckInterchangeDone →
- *   TruckRoutingToExit (reverses out, outbound lane) → TruckGateOut → TruckDeparted.
+ *   TruckRoutingToStall → TruckReversingIntoStall (at the set-up point past the
+ *   stall's junction: pause, then back in, #455) → TruckAtStall → the landside ASC
+ *   works the chassis (asc.ts: AscPickedFromTruck / AscDroppedAtStall) →
+ *   TruckInterchangeDone → TruckRoutingToExit (drives out forwards, outbound lane) →
+ *   TruckGateOut → TruckDeparted.
  *
  * Trucks drive the landside road graph only (`engine/landsideGraph.ts`), never
  * the waterside lane graph; invariant `landside.segregation` checks it.
@@ -32,6 +34,7 @@ import {
   landsideGraphOf,
   landsideRoute,
   queueSlotAt,
+  stallReverseOf,
   queueSlotZ,
   type GateLaneLayout,
   type HoldingLayout,
@@ -74,7 +77,7 @@ import { robStackFloors } from '../../scenario/stackFloors'
 import { appointmentWindowS, planAppointments } from '../appointments'
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { admittedPicksKeepRoom, rehandleRoomFor } from './rehandle'
-import { TripBuilder, blockRoom, waypoints } from './shc'
+import { TripBuilder, blockRoom, waypoints, type Waypoint } from './shc'
 
 type PlannedType = TruckPlannedEvent['type']
 
@@ -83,6 +86,7 @@ const STATUS_AFTER: Record<PlannedType, TruckStatus | null> = {
   TruckRoutingToHolding: 'routing-to-holding',
   TruckAtHolding: 'holding',
   TruckRoutingToStall: 'routing-to-stall',
+  TruckReversingIntoStall: null,
   TruckAtStall: 'at-stall',
   TruckRoutingToExit: 'routing-to-exit',
   TruckGateOut: null,
@@ -462,6 +466,7 @@ function scheduleNext(ctx: EngineContext, truck: TruckState): void {
     case 'TruckRoutingToStall':
       ctx.schedule(next.type, next.at, subjects, { ...base, stallId: truck.stallId as string, laneId: truck.laneId as string })
       break
+    case 'TruckReversingIntoStall':
     case 'TruckAtStall':
       ctx.schedule(next.type, next.at, subjects, { ...base, stallId: truck.stallId as string })
       break
@@ -831,6 +836,9 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
     return true
   }
   if (!truck.legs.every((l) => l.kind !== 'drop' || room(blockId, ctx.state.containers[l.containerId]))) return false
+  // #455: the picks already admitted to the block keep the room their rehandles need with this truck's drops among them
+  const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
+  if (spec && !admittedPicksKeepRoom(ctx.state, spec, truck.id)) return false
   // #184: the room a block shows counts only drops whose truck already stands at its stall (their jobs exist). Trucks still
   // driving to a stall of the block would each find the same last cells and several would meet "full" at the stall
   // (the peak day's stranded T0481 at B03-TS5, with the block at 90 %), so their drops come off the room first
@@ -1087,6 +1095,37 @@ function resolveStall(ctx: EngineContext, truckId: string, stallId: string | nul
   if (holdingOn(ctx)) pumpGate(ctx)
 }
 
+/**
+ * #455: the way into a transfer stall, reversing in. From `from` (a gate kiosk or a holding position; out of a holding
+ * spur the truck reverses, #454) it drives east past the stall's junction to the set-up point, marks
+ * `TruckReversingIntoStall`, pauses `alignPauseS` to line up, then backs in at `reverseSpeedMps`: west along the road
+ * to the junction, then down the spur (both legs marked reverse). From reaching the junction until it is in, it holds
+ * the junction, every road section and intersection out to the set-up point, and its own stall zone; never a
+ * neighbouring stall. Instant mode: the pause and the legs take no time, the events keep their order.
+ */
+function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, from: string, stallId: string): void {
+  const graph = graphOf(ctx)
+  const cfg = stallReverseOf(ctx.config)
+  const rev = graph.stallReverse[stallId]
+  const drive = driveOf(ctx)
+  const path = landsideRoute(graph, from, rev.setupNode)
+  trip.driveThrough(waypoints(graph, path).slice(1), drive, undefined, { reverseRuns: graph.nodes[from].kind === 'holding' ? 1 : 0 })
+  // the last run reaches the set-up point eastbound along the road, through the junction
+  const atJunction = trip.s - rev.edges[0].lengthM
+  trip.mark('TruckReversingIntoStall')
+  trip.dwell(cfg.alignPauseS)
+  const back: Waypoint[] = rev.path.slice(1).map((id, i) => {
+    const prev = rev.path[i]
+    const edge = graph.edges.find((e) => (e.from === prev && e.to === id) || (e.from === id && e.to === prev))
+    return { nodeId: id, x: graph.nodes[id].x, z: graph.nodes[id].z, zone: graph.nodes[id].zone, edgeZone: edge?.zone ?? null }
+  })
+  trip.driveThrough(back, { vMax: cfg.reverseSpeedMps, accel: drive.accel, decel: drive.decel }, undefined, { reverseRuns: Infinity })
+  const zones = new Set<string>()
+  for (const id of rev.path) if (graph.nodes[id].zone) zones.add(graph.nodes[id].zone as string)
+  for (const w of back) if (w.edgeZone) zones.add(w.edgeZone)
+  for (const zone of zones) trip.hold(zone, atJunction, trip.s)
+}
+
 /** Plan and reserve the truck's trip from where it stands to its stall (reserved already) and announce it. */
 function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): void {
   const { state } = ctx
@@ -1095,10 +1134,8 @@ function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): 
   const truckId = truck.id
   truck.stallAssignedAt = state.now
   const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [truck.nodeId])[0], isInstant(state), undefined, TRUCK_CORNER)
-  const path = landsideRoute(graph, truck.nodeId, graph.stallNode[stallId])
   trip.mark('TruckRoutingToStall')
-  // from a holding position the truck reverses out of its spur first (#454); from the gate it drives forwards
-  trip.driveThrough(waypoints(graph, path).slice(1), driveOf(ctx), undefined, { reverseRuns: graph.nodes[truck.nodeId].kind === 'holding' ? 1 : 0 })
+  reverseIntoStall(ctx, trip, truck.nodeId, stallId)
   trip.mark('TruckAtStall')
   const windows = trip.windows()
   const start = earliestStart(state, windows, state.now)
@@ -1142,7 +1179,7 @@ function planHoldingTrip(ctx: EngineContext, truck: TruckState): void {
 
 // ── exit ────────────────────────────────────────────────────────────────────
 
-/** Plan the way out: reverse out of the stall, the roads, the outbound lane with the least wait. */
+/** Plan the way out: forwards out of the stall, the roads, the outbound lane with the least wait. */
 function planExit(ctx: EngineContext, truck: TruckState): void {
   const { state } = ctx
   const graph = graphOf(ctx)
@@ -1152,8 +1189,8 @@ function planExit(ctx: EngineContext, truck: TruckState): void {
     const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [stallNode])[0], isInstant(state), undefined, TRUCK_CORNER)
     trip.mark('TruckRoutingToExit')
     const path = landsideRoute(graph, stallNode, lane.kioskNode)
-    // the first run is the stall spur, backed out of (#454)
-    trip.driveThrough(waypoints(graph, path).slice(1), driveOf(ctx), undefined, { reverseRuns: 1 })
+    // the truck backed in, so it drives out of the stall spur forwards, cab first (#455)
+    trip.driveThrough(waypoints(graph, path).slice(1), driveOf(ctx))
     trip.dwell(processingTime(ctx, landsideOf(ctx.config).gate.outProcessingS))
     trip.mark('TruckGateOut')
     const rest = landsideRoute(graph, lane.kioskNode, lane.endNode)
@@ -1460,6 +1497,11 @@ export const landsideReactors: ReactorMap = {
       truck.holdingId = null
     }
     pumpGate(ctx)
+  },
+
+  /** The truck is at its stall's set-up point (#455): it pauses to line up, then reverses in. */
+  TruckReversingIntoStall: (e, ctx) => {
+    advance(ctx, e)
   },
 
   TruckAtStall: (e, ctx) => {

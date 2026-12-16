@@ -85,6 +85,7 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   if (shc > lim.shc.max) err('setup.check.shcCount', { min: lim.shc.min, max: lim.shc.max })
   const peak = peakTrucksPerHour(config)
   if (peak > lim.trucksPerHour) err('setup.check.trucks', { max: lim.trucksPerHour })
+  for (const detail of stallReverseProblems(config)) err('setup.check.stallReverse', { detail })
   const mode = config.yardStart?.mode
   if ((mode === 'empty' || mode === 'warmup') && !config.landside) err('setup.check.startNeedsLandside')
   const measured = config.measurementWarmUpS
@@ -100,6 +101,20 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
     peak > STRESS_SCALE.trucksPerHour
   if (heavy) warn('setup.check.heavy')
   return { errors, warnings }
+}
+
+/** #455: what is wrong with `landside.stallReverse` (absent fields take their defaults). */
+function stallReverseProblems(config: ScenarioConfig): string[] {
+  const r = config.landside?.stallReverse
+  if (r === undefined) return []
+  const out: string[] = []
+  const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+  if (r.setupM !== undefined && !(num(r.setupM) && r.setupM > 0 && r.setupM <= 100)) out.push(`setupM must be a number above 0 and at most 100 m, got ${String(r.setupM)}`)
+  if (r.reverseSpeedMps !== undefined && !(num(r.reverseSpeedMps) && r.reverseSpeedMps > 0 && r.reverseSpeedMps <= 10))
+    out.push(`reverseSpeedMps must be a number above 0 and at most 10 m/s, got ${String(r.reverseSpeedMps)}`)
+  if (r.alignPauseS !== undefined && !(num(r.alignPauseS) && r.alignPauseS >= 0 && r.alignPauseS <= 600))
+    out.push(`alignPauseS must be a number from 0 to 600 s, got ${String(r.alignPauseS)}`)
+  return out
 }
 
 /** Thrown by `createSimulation` for a configuration with errors. */
@@ -126,6 +141,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.measurementWarmUp',
   'setup.check.yardReserve',
   'setup.check.loadReleaseAhead',
+  'setup.check.stallReverse',
   'setup.check.modeNoSts',
   'setup.check.modeNoBlocks',
   'setup.check.modeYardOff',

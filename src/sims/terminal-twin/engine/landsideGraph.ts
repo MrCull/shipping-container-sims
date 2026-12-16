@@ -15,13 +15,21 @@
  *   │ in … OOG out … │  kiosks at zK, queue behind the in lanes (+Z)
  *   └───────────────┘
  *   RO westbound ◄────────────────────────────────────────┐  z = roadOutZ
- *   RI eastbound ─────┬───────┬───────┬──────────────────►┘  z = roadInZ
- *                     │ spur  │ spur  │      (one spur per transfer stall)
- *                    stall   stall   stall                   z = stall Z
+ *   RI eastbound ─────┬───────┬──S────┬──S───────────S───►┘  z = roadInZ
+ *                     │ spur  │ spur  │      (one spur per transfer stall;
+ *                    stall   stall   stall    S = a stall's set-up point)
  *
- * An inbound truck leaves its in lane onto the eastbound road, turns into the
- * spur of its stall (drives in cab first), and reverses out after the
- * interchange. It continues east to the end connector (at TTI the teardrop loop,
+ * Reversing in (#455): ──────►┬────────S   drive past the junction to S, pause,
+ *                             │◄───────┘   back west to the junction, then
+ *                             ▼            back down the spur; out cab first.
+ *
+ * An inbound truck leaves its in lane onto the eastbound road and drives past
+ * the junction of its stall to the stall's set-up point (`setupM` further east,
+ * #455). There it pauses to line up, then reverses into the stall in two legs:
+ * west along the road back to the junction, then down the spur (the edge pair
+ * of `stallReverse`, never used for routing). After the interchange it drives
+ * out forwards, cab first, onto the inbound road and continues east to the end
+ * connector (at TTI the teardrop loop,
  * driven at speed), returns on the westbound road and leaves through an out lane.
  * With an access road (TTI, #146) trucks come from the south along z = access.z
  * and turn right (-z) into the queue road at the gate. The out-of-gauge (OOG) lane between the
@@ -29,7 +37,15 @@
  */
 import { shortestPath, type PathGraph } from './laneGraph'
 import { blockSpecs, transferStallLayout, type TransferStallLayout } from './yardLayout'
-import type { GateConfig, ScenarioConfig } from '../scenario/types'
+import type { GateConfig, ScenarioConfig, StallReverseConfig } from '../scenario/types'
+
+/** [A] The reverse into a transfer stall (#455): set-up point 15 m past the junction, back in at 2 m/s after a 10 s pause. */
+export const DEFAULT_STALL_REVERSE: Required<StallReverseConfig> = { setupM: 15, reverseSpeedMps: 2, alignPauseS: 10 }
+
+/** The stall reverse parameters of a config, defaults filled in. */
+export function stallReverseOf(config: ScenarioConfig): Required<StallReverseConfig> {
+  return { ...DEFAULT_STALL_REVERSE, ...config.landside?.stallReverse }
+}
 
 export const DEFAULT_GATE_LAYOUT: GateConfig = { inLanes: 4, outLanes: 4, inProcessingS: 40, outProcessingS: 20, processingVariationPct: 0, oogLane: true }
 
@@ -135,6 +151,12 @@ export interface LandsideGraph {
   stallNode: Record<string, string>
   /** Stall id → the road node its spur starts at. */
   stallJunction: Record<string, string>
+  /**
+   * Stall id → its reverse-in (#455): the set-up node on the inbound road `setupM` east of the junction, the edge pair the
+   * truck backs along (west along the road to the junction, then down the spur; not in `out`, so no route uses them),
+   * and the nodes it backs through, set-up node first and stall node last.
+   */
+  stallReverse: Record<string, { setupNode: string; edges: [LandsideEdge, LandsideEdge]; path: string[] }>
   /** Holding positions (empty without `config.landside.holding`). */
   holding: HoldingLayout[]
   inLanes: GateLaneLayout[]
@@ -242,13 +264,18 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const inX = (k: number) => laneX(k)
   const oogX = gate.oogLane === false ? null : laneX(gate.inLanes)
   const outX = (j: number) => laneX(gate.inLanes + (oogX === null ? 0 : 1) + j)
-  const eastX = r3(maxX + ROAD_EAST_GAP_M)
+  const reverse = stallReverseOf(config)
+  const setupX = (x: number) => r3(x + reverse.setupM)
+  // the road runs on past the last stall's set-up point
+  const eastX = r3(Math.max(maxX + ROAD_EAST_GAP_M, Math.max(...stalls.map((s) => setupX(s.x))) + 8))
   const queueX = r3((inX(0) + inX(gate.inLanes - 1)) / 2)
 
   // road X positions
   const riXs = new Set<number>()
   for (let k = 0; k < gate.inLanes; k++) riXs.add(inX(k))
   for (const s of stalls) riXs.add(s.x)
+  // a set-up node per stall (#455), also where it falls between or on other stalls' junctions
+  for (const s of stalls) riXs.add(setupX(s.x))
   riXs.add(eastX)
   const firstStallX = Math.min(...stalls.map((s) => s.x))
   const holdingXs = Array.from({ length: holdingCount }, (_, k) => r3(firstStallX - HOLDING_EAST_GAP_M - k * HOLDING_PITCH_M))
@@ -326,6 +353,19 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     edge(roadId('I', s.x), `ls:${s.id}`, s.id)
     edge(`ls:${s.id}`, roadId('I', s.x), s.id)
   }
+  // the reverse-in (#455): back west along the inbound road from the set-up node to the junction, then down the spur
+  const stallReverse: LandsideGraph['stallReverse'] = {}
+  for (const s of stalls) {
+    const setupNode = roadId('I', setupX(s.x))
+    const roadNodes = riSorted.filter((x) => x >= s.x && x <= setupX(s.x)).reverse().map((x) => roadId('I', x))
+    const lengthM = r3(setupX(s.x) - s.x)
+    const spur = edges.find((e) => e.from === roadId('I', s.x) && e.to === `ls:${s.id}`) as LandsideEdge
+    stallReverse[s.id] = {
+      setupNode,
+      edges: [{ from: setupNode, to: roadId('I', s.x), lengthM, axis: 'x', zone: null }, spur],
+      path: [...roadNodes, `ls:${s.id}`],
+    }
+  }
 
   // holding positions: a spur off the inbound road west of every stall spur (so a truck can reach every stall from
   // any of them), in and out (the truck reverses out); they never lie on a road, a junction or a gate exit
@@ -394,6 +434,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     stalls,
     stallNode,
     stallJunction,
+    stallReverse,
     holding,
     inLanes,
     outLanes,

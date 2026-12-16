@@ -3,10 +3,10 @@
   "seed": 12,
   "status": "ended",
   "endReason": "simDurationS >= 7200",
-  "eventLogHash": "0af8ef9b1d7a70",
+  "eventLogHash": "022ffbb1662f4e",
   "kpis": {
     "simTimeS": 7200,
-    "eventsProcessed": 1902,
+    "eventsProcessed": 1938,
     "movesCompleted": 16,
     "vesselsCompleted": 1,
     "sts": {
@@ -371,12 +371,12 @@
         },
         "B01-ASC2": {
           "jobs": 41,
-          "gantryM": 3309.8,
-          "trolleyM": 446.95,
+          "gantryM": 3246.3,
+          "trolleyM": 443.75,
           "hoistM": 1388.892,
           "padWaitS": 0,
           "railWaitS": 44.882,
-          "busyS": 4087.368,
+          "busyS": 4071.784,
           "yields": 0
         }
       }
@@ -386,40 +386,40 @@
       "trucksOut": 35,
       "trucksInside": 1,
       "gateQueue": 0,
-      "gateQueueMax": 1,
+      "gateQueueMax": 2,
       "turnTimeS": {
-        "mean": 299.604,
+        "mean": 319.959,
         "max": 1223.774
       },
       "gateWaitS": {
-        "mean": 5.468,
-        "max": 116.039
+        "mean": 7.267,
+        "max": 137.974
       },
       "stallAllocWaitS": {
-        "mean": 37.785,
-        "max": 238.283
+        "mean": 44.968,
+        "max": 243.228
       },
       "stallWaitS": {
-        "mean": 67.927,
-        "max": 1017.827
+        "mean": 57.423,
+        "max": 995.892
       },
       "gateProcessingS": {
         "mean": 45,
         "max": 45
       },
       "internalDriveS": {
-        "mean": 29.384,
-        "max": 29.979
+        "mean": 51.339,
+        "max": 51.913
       },
       "totalTurnaroundS": {
-        "mean": 393.311,
+        "mean": 414.92,
         "max": 1314.904
       },
       "road": {
-        "meanTrucks": 0.458,
-        "maxTrucks": 3
+        "meanTrucks": 0.565,
+        "maxTrucks": 4
       },
-      "serviceS": 155.613,
+      "serviceS": 143.313,
       "transactions": {
         "dropExport": 9,
         "pickImport": 8,
@@ -444,20 +444,20 @@
       "IMPORT": {
         "count": 13,
         "departed": 13,
-        "meanS": 2417.239,
-        "maxS": 3511.108
+        "meanS": 2419.713,
+        "maxS": 3340.902
       },
       "EXPORT": {
         "count": 18,
         "departed": 0,
-        "meanS": 4537.024,
+        "meanS": 4509.128,
         "maxS": 7200
       },
       "STORAGE": {
         "count": 15,
         "departed": 2,
-        "meanS": 3525.348,
-        "maxS": 6921.988
+        "meanS": 3512.661,
+        "maxS": 6900.054
       }
     },
     "workPackages": {
@@ -498,7 +498,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 1608,
+    "checks": 1644,
     "violations": 0,
     "first": null
   },

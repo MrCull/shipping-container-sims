@@ -158,6 +158,14 @@ export class TripBuilder<M extends string = PlannedType> {
     else this.visits.push({ zone, s0, s1 })
   }
 
+  /**
+   * Hold `zone` over the path-distance interval `[s0, s1]` of the trip (plus the clearance either side), on top of the
+   * visits the drives record: the reverse into a transfer stall (#455) holds the road from its junction until it is in.
+   */
+  hold(zone: string, s0: number, s1: number): void {
+    this.visits.push({ zone, s0, s1 })
+  }
+
   mark(type: M): void {
     this.marks.push({ type, at: this.t })
   }

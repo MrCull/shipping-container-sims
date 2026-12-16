@@ -65,7 +65,11 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.74.0 (#454): an X/Z motion segment may carry `reverse: true` (driven in reverse); trucks backing out of a transfer
 // stall or a holding position and SHCs clearing a WTP pad carry it. The mark is not hashed: event-log hashes and
 // goldens are unchanged.
-export const ENGINE_VERSION = '0.74.0'
+// 0.75.0 (#455): trucks reverse into a transfer stall (LSTP) and drive out forwards: a set-up node per stall on the
+// inbound road (`landside.stallReverse`), event `TruckReversingIntoStall`, invariant `landside.stall-reverse-in`; a
+// pick's rehandle-room check also counts the drops of trucks holding a stall of the block. Event-log hashes and the
+// landside goldens change.
+export const ENGINE_VERSION = '0.75.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

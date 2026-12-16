@@ -219,6 +219,15 @@ export function rehandleRoomFor(state: SimState, block: BlockSpec, job: AscJob, 
       for (const c of columnsOfSlot(b)) forbidden.add(c)
     }
   }
+  // #455: and to the boxes still to be dropped by the trucks that hold a stall of this block (or are being admitted to
+  // one): a drop admitted next to this pick takes the same free cells (seeds 1 and 6 of the TT-184 test deadlocked once
+  // the reverse into the stall made the trips longer)
+  const dropping = new Set<string>()
+  for (const st of Object.values(state.landside?.stalls ?? {})) if (st.blockId === block.id && st.truckId !== null) dropping.add(st.truckId)
+  if (admitting !== undefined) dropping.add(admitting)
+  dropping.delete(job.truckId ?? '')
+  for (const id of dropping)
+    for (const l of state.trucks[id]?.legs ?? []) if (l.kind === 'drop' && !l.done) spans.push(state.containers[l.containerId].size === '20' ? 1 : 2)
   return placesFor(state, block, spans, forbidden)
 }
 
