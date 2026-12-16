@@ -34,6 +34,7 @@
 (^|/)(spreader|Spreader)[A-Za-z-]*\.(ts|vue|py)$|models/spreader/ => equipment
 (^|/)container(Markings|Textures|Closeups|Assets|Lod)[A-Za-z]*\.ts$|models/container/ => yard
 (^|/)(truck|Truck)[A-Za-z-]*\.(ts|vue|py)$|equipmentKinds/truck|models/truck/ => equipment engine camera
+(^|/)engine/(landsideGraph|subsystems/landside)\.ts$ => equipment engine
 (^|/)(vessel|Vessel)[A-Za-z-]*\.(ts|vue|py)$|models/vessel => vessel
 (^|/)(hatch|Hatch)[A-Za-z-]*\.(ts|vue)$ => vessel
 (^|/)(Kpi|kpi|Dashboard|dashboard|FinalReport)[A-Za-z-]*\.(ts|vue)$|engine/kpi/ => analysis

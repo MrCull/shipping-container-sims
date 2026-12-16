@@ -568,7 +568,15 @@ A true telescoping mesh needs a generator change.
 - Pose (`SceneModel.truckPose`, `tests/truck-pose.test.ts`): wheel roll = -odometerM / 0.5; `articulationRad = steerRad x 1.15`
   clamped to 40 deg (`MAX_ARTICULATION_RAD`) swings the tractor about `fifth_wheel`; `loadOffsetM` = -3.0675
   (`TRUCK_BOX20_OFFSET_M`) for a 20 ft box so it sits on the front pins. A truck's box is drawn doors to the rear (yaw + PI).
-- Reversing into a stall does not articulate realistically (follows the steering sign, no hitch model). Placeholder steering sign is `+steerRad`.
+- Reverse into a transfer stall (LSTP, #455/#456): the engine marks both legs `reverse` (west along the inbound road
+  from the set-up point to the junction, then down the spur). The scene model draws them as one curved reverse: when two
+  marked reverse legs meet at a corner, the body yaw swings across it (`DriveLeg.corner`), over up to
+  `REVERSE_CORNER_HALF_S` 3 s of the end of the first leg and 3 s of the start of the second (smoothstep), the wheels
+  steering against the swing. `isReversing` is true for both legs (the reversing beeper plays throughout) and the truck
+  ends in the stall with the cab towards the road (+Z, yaw -PI/2). The engine legs stay axis-aligned: the swing is
+  cosmetic. Driving out is forwards, drawn as any leg. The rig reports the drawn yaw (`TruckRigState.yaw`,
+  `__tt.sceneState().truckRigs`). Smoke: `tests/browser/truck-reverse-in.smoke.ts`.
+- Reversing does not articulate realistically (follows the steering sign, no hitch model). Placeholder steering sign is `+steerRad`.
 
 ### ASC
 

@@ -68,6 +68,61 @@ describe('reverse mark in the scene model', () => {
   })
 })
 
+describe('the reverse into a transfer stall swings across the corner (#456)', () => {
+  // backing in: west along the road (tail first, the cab still facing east), then down the spur towards -Z
+  const legsIn = () => {
+    const p0 = new SceneModel(config).truckPose(TRUCK, 0)
+    const east = seg('x', p0.x, p0.x + 60, 0)
+    const west = seg('x', p0.x + 60, p0.x + 45, east.t1 + 10, true)
+    const spur = seg('z', p0.z, p0.z - 12, west.t1, true)
+    const out = seg('z', p0.z - 12, p0.z, spur.t1 + 120)
+    return { east, west, spur, out }
+  }
+
+  it('gives a continuous yaw that swings over the corner, ends with the cab facing the road, and is reversing throughout', () => {
+    const { east, west, spur, out } = legsIn()
+    const m = drive([east, west, spur, out])
+    let prev = m.truckPose(TRUCK, west.t0).yaw
+    for (let t = west.t0; t <= spur.t1; t += 0.05) {
+      const yaw = m.truckPose(TRUCK, t).yaw
+      expect(Math.abs(yaw - prev), `t=${t.toFixed(2)}`).toBeLessThan(0.05)
+      prev = yaw
+      if (t > west.t0 + 0.01 && t < spur.t1 - 0.01) expect(m.isReversing(TRUCK, t), `t=${t.toFixed(2)}`).toBe(true)
+    }
+    // the swing starts before the corner and is not done at it
+    expect(m.truckPose(TRUCK, west.t0 + 1).yaw).toBe(0)
+    const atCorner = m.truckPose(TRUCK, west.t1).yaw
+    expect(atCorner).toBeLessThan(-0.1)
+    expect(atCorner).toBeGreaterThan(-Math.PI / 2 + 0.1)
+    expect(m.truckPose(TRUCK, west.t1 - 0.5).yaw).toBeLessThan(0)
+    // in the stall: cab towards the road (+Z), wheels rolled backwards the whole way in
+    const parked = m.truckPose(TRUCK, spur.t1 + 1)
+    expect(parked.yaw).toBeCloseTo(-Math.PI / 2, 6)
+    expect(parked.steerRad).toBe(0)
+    expect(parked.odometerM).toBeCloseTo(60 - 15 - 12, 6)
+    // the drive out is forwards, cab first, with no turn
+    expect(m.isReversing(TRUCK, (out.t0 + out.t1) / 2)).toBe(false)
+    expect(m.truckPose(TRUCK, (out.t0 + out.t1) / 2).yaw).toBeCloseTo(-Math.PI / 2, 6)
+  })
+
+  it('draws an engine truck backed into its stall with the cab facing the road', () => {
+    const legs = runLegs('dual-truck-transaction')
+    const m = new SceneModel(fixtures['dual-truck-transaction'])
+    m.apply(emptyDelta({ motion: Object.entries(legs).map(([entityId, segments]) => ({ entityId, segments })) }))
+    const truck = Object.keys(legs).find((id) => /^T\d+$/.test(id)) as string
+    const marked = legs[truck].filter((s) => s.reverse)
+    expect(marked.map((s) => s.axis)).toEqual(['x', 'z'])
+    const [west, spur] = marked
+    let prev = m.truckPose(truck, west.t0).yaw
+    for (let t = west.t0; t <= spur.t1; t += 0.1) {
+      const yaw = m.truckPose(truck, t).yaw
+      expect(Math.abs(yaw - prev), `t=${t.toFixed(2)}`).toBeLessThan(0.05)
+      prev = yaw
+    }
+    expect(m.truckPose(truck, spur.t1 + 1).yaw).toBeCloseTo(-Math.PI / 2, 6)
+  })
+})
+
 /** Every drive leg of a fixture run, by entity, as the events carry them. */
 function runLegs(fixture: string): Record<string, MotionSegment[]> {
   const sim = createSimulation(fixtures[fixture])
