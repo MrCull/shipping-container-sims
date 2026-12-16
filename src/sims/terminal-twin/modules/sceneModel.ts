@@ -181,7 +181,7 @@ interface DriveLeg {
   to: number
   yaw0: number
   yaw1: number
-  /** +1 driving forwards, -1 backing up (a reversal of more than 135° is driven in reverse). */
+  /** +1 driving forwards, -1 backing up (a leg marked `reverse`, or unmarked and turning more than 135° from the heading). */
   fwd: 1 | -1
   odoStart: number
   seg: MotionSegment
@@ -532,8 +532,13 @@ export class SceneModel {
     // a truck appears facing its first drive (the access road, #146: north; the terminal road: towards the gate);
     // a shuttle carrier too (#142), so its first move needs no turn on the spot
     const yawPrev = prev ? prev.yaw1 : this.truckIds.includes(shcId) ? (seg.axis === 'x' ? target : Math.PI / 2) : shcSpawnYaw({ axis: seg.axis as 'x' | 'z', from: seg.from, to: seg.to })
-    const delta = wrapPi(target - yawPrev)
-    const reverse = Math.abs(delta) > (3 * Math.PI) / 4
+    const turn = wrapPi(target - yawPrev)
+    // #454: a marked leg is backed along tail first whatever the turn; an unmarked one is backed up when it turns more
+    // than 135 degrees (the old rule). Backing up keeps the heading on a straight leg (the body lines up with the leg,
+    // tail first, on any other).
+    const reverse = seg.reverse ?? Math.abs(turn) > (3 * Math.PI) / 4
+    const align = seg.reverse ? wrapPi(target + Math.PI - yawPrev) : 0
+    const delta = !reverse ? turn : Math.abs(align) < 1e-9 ? 0 : align
     const odoPrev = prev ? prev.odoStart + prev.fwd * Math.abs(prev.to - prev.from) : 0
     list.push({
       t0: seg.t0,
@@ -542,7 +547,7 @@ export class SceneModel {
       from: seg.from,
       to: seg.to,
       yaw0: yawPrev,
-      yaw1: reverse ? yawPrev : yawPrev + delta,
+      yaw1: yawPrev + delta,
       fwd: reverse ? -1 : 1,
       odoStart: odoPrev,
       seg,
@@ -724,7 +729,7 @@ export class SceneModel {
     return this.driveLegAt(id, time) !== null
   }
 
-  /** True while an SHC or truck backs up (a drive leg against its heading, with no turn): the reversing beeper. */
+  /** True while an SHC or truck backs up (a drive leg marked `reverse`, or one against its heading): the reversing beeper. */
   isReversing(id: string, time: number): boolean {
     return this.driveLegAt(id, time)?.fwd === -1
   }

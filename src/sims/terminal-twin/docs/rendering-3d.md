@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.62.0.
+Checked against ENGINE_VERSION 0.74.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -549,7 +549,10 @@ A true telescoping mesh needs a generator change.
   Lowest travel puts the plane at 2.9 m, the top of a 40HC on the ground.
 - Pose (`SceneModel.shcPose`, pure, `tests/shc-pose.test.ts`): wheel roll = -odometerM / tyre radius (reversing rolls
   backwards); at a corner the yaw swings over 2 s (shorter on short legs, smoothstep) and `steerRad` follows
-  sin(PI * progress) up to +-35 deg, rear pair opposite; a reversal over 135 deg is driven in reverse. Spawn yaw faces
+  sin(PI * progress) up to +-35 deg, rear pair opposite. A leg the engine marks `reverse` (#454: a truck backing out of
+  a transfer stall or a holding position, an SHC clearing a WTP pad) is driven in reverse whatever its angle, tail first
+  (heading kept on a straight leg); an unmarked leg falls back to the old rule, a reversal over 135 deg is driven in
+  reverse (an SHC backing out of its parking spot, or on from a pad clearing into its next trip). Spawn yaw faces
   the first leg (`modules/shcSpawn.ts#shcSpawnYaw`; east, yaw 0, before any leg is known).
 - Hoist (`equipmentKinds/shc.ts`): carrying, it follows the engine's `lift` exactly. Empty, it is raised while driving or
   parked and lowered otherwise, eased at `EMPTY_HOIST_MPS` 1.5 m/s of display time, so it never snaps. Corners are

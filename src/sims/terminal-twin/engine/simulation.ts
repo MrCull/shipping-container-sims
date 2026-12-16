@@ -62,8 +62,14 @@ import { assertValidScenario } from '../scenario/validate'
 // shares) and fills its hold lowest tier first across every row (centreline first), then the deck, twin 20s below 40s,
 // later PODs and heavier boxes lower; a late export goes on a stack topped by its profile, else the lowest free cell of
 // the bay with the fewest bookings. Bookings, event-log hashes and goldens change; `grouped` and `round-robin` are unchanged.
-export const ENGINE_VERSION = '0.73.0'
+// 0.74.0 (#454): an X/Z motion segment may carry `reverse: true` (driven in reverse); trucks backing out of a transfer
+// stall or a holding position and SHCs clearing a WTP pad carry it. The mark is not hashed: event-log hashes and
+// goldens are unchanged.
+export const ENGINE_VERSION = '0.74.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
+
+/** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
+const REVERSE_MARK_JSON = ',"reverse":true'
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
 const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, landsideReactors, warmUpReactors]
@@ -349,12 +355,17 @@ export function createSimulation(
     heapPush(state.queue, ev)
   }
 
-  /** The event's JSON for the log hash. A measured wall latency is not reproducible with a real async handler, so it is not hashed. */
+  /**
+   * The event's JSON for the log hash. A measured wall latency is not reproducible with a real async handler, so it is
+   * not hashed. Nor is a motion leg's `reverse` mark (#454): it says how a leg the trip already fixes is drawn, so
+   * marking it changes no hash (the segment sets it last, so its text is always `,"reverse":true`).
+   */
   function hashedJson(ev: EngineEvent): string {
     if (ev.type === 'DecisionResolved' && ev.payload.wallLatencyMs !== undefined) {
       return JSON.stringify(ev, (k, v) => (k === 'wallLatencyMs' ? undefined : v))
     }
-    return JSON.stringify(ev)
+    const json = JSON.stringify(ev)
+    return json.includes(REVERSE_MARK_JSON) ? json.split(REVERSE_MARK_JSON).join('') : json
   }
 
   /** Append a processed event to the log, hash it and notify subscribers. */
