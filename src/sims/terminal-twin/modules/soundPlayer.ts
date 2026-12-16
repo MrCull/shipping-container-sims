@@ -6,6 +6,7 @@
  * is throttled by speed (`modules/cues.ts`). A blocked or failing
  * play() is swallowed: sound is never worth an error.
  */
+import { scaleGain } from '@/stores/audio'
 import { SoundThrottle, type Cue, type CueKind } from './cues'
 
 const urls = {
@@ -45,7 +46,7 @@ export class SoundPlayer {
       const url = cue.kind === 'landed' ? urls.landed : cue.kind === 'complete' ? urls.complete : cue.large ? urls.hornLarge : urls.hornSmall
       const audio = new Audio(url)
       const entry = { audio, base: cue.kind === 'landed' ? 0.35 : 0.5 }
-      audio.volume = entry.base * this.clampedGain()
+      audio.volume = scaleGain(entry.base, this.masterGain())
       this.active.add(entry)
       const done = () => this.active.delete(entry)
       audio.onended = done
@@ -62,14 +63,10 @@ export class SoundPlayer {
     return true
   }
 
-  private clampedGain(): number {
-    return Math.min(1, Math.max(0, this.masterGain()))
-  }
-
   /** The master gain changed: retune the sounds still playing. */
   applyGain(): void {
-    const gain = this.clampedGain()
-    for (const { audio, base } of this.active) audio.volume = base * gain
+    const gain = this.masterGain()
+    for (const { audio, base } of this.active) audio.volume = scaleGain(base, gain)
   }
 
   /** Dev/test view: how many sounds played and the most recent ones. */

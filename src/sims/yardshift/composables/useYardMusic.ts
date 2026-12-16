@@ -20,7 +20,7 @@ export function useYardMusic(state: () => ShiftState): void {
   const element = new Audio(musicUrl)
   element.loop = true
   const stopFollow = followMasterGain(element, MUSIC_GAIN, 'music')
-  const wanted = computed(() => musicPlaying(state()) && !audio.musicMuted)
+  const wanted = computed(() => musicPlaying(state()) && audio.musicGain > 0)
 
   function retryOnGesture(): void {
     window.addEventListener('pointerdown', onGesture, { once: true, passive: true })
