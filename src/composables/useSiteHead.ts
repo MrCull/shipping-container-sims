@@ -1,24 +1,29 @@
 import { watch } from 'vue'
+import {
+  absoluteUrl,
+  homeMeta,
+  jsonLdText,
+  normaliseOrigin,
+  notFoundMeta,
+  simMeta,
+  SITE_NAME,
+  type PageMeta,
+} from '@/seo/siteMeta'
 import type { SimDefinition } from '@/types/sim'
+
+/**
+ * Keeps the live document head in step with the route. The tags come from `src/seo/siteMeta.ts`, the same module
+ * the build uses to write each page's static head (`vite-seo-pages.ts`), so what a crawler reads before JavaScript
+ * matches what the app sets after.
+ */
 
 /** Production site origin; override with VITE_SITE_ORIGIN in .env for previews. */
 export function getSiteOrigin(): string {
-  const fromEnv = import.meta.env.VITE_SITE_ORIGIN
-  if (typeof fromEnv === 'string' && fromEnv.length > 0) {
-    return fromEnv.replace(/\/$/, '')
-  }
-  return 'https://container-games.net'
+  return normaliseOrigin(import.meta.env.VITE_SITE_ORIGIN)
 }
 
-const SITE_NAME = 'Shipping Container Sims'
-const DEFAULT_TITLE = `${SITE_NAME} | Port & logistics browser games`
-const DEFAULT_DESCRIPTION =
-  'Play free 3D shipping-container games in your browser: stack towers in Contenga, plan vessel stowage in ' +
-  'Stowage Master, and build a logistics empire in Box Empire. Stack, ship, and simulate, no install required.'
-
 function ensureMeta(attr: 'name' | 'property', key: string): HTMLMetaElement {
-  const selector = attr === 'name' ? `meta[name="${key}"]` : `meta[property="${key}"]`
-  let el = document.head.querySelector(selector) as HTMLMetaElement | null
+  let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`)
   if (!el) {
     el = document.createElement('meta')
     el.setAttribute(attr, key)
@@ -27,8 +32,12 @@ function ensureMeta(attr: 'name' | 'property', key: string): HTMLMetaElement {
   return el
 }
 
+function removeMeta(attr: 'name' | 'property', key: string): void {
+  document.head.querySelector(`meta[${attr}="${key}"]`)?.remove()
+}
+
 function setLinkRel(rel: string, href: string): void {
-  let el = document.head.querySelector(`link[rel="${rel}"]`) as HTMLLinkElement | null
+  let el = document.head.querySelector<HTMLLinkElement>(`link[rel="${rel}"]`)
   if (!el) {
     el = document.createElement('link')
     el.rel = rel
@@ -37,59 +46,58 @@ function setLinkRel(rel: string, href: string): void {
   el.href = href
 }
 
-export function applySiteMeta(opts: {
-  title: string
-  description: string
-  canonicalPath: string
-  ogType?: 'website' | 'article'
-}): void {
-  const origin = getSiteOrigin()
-  const path = opts.canonicalPath.startsWith('/') ? opts.canonicalPath : `/${opts.canonicalPath}`
-  const canonical = `${origin}${path === '//' ? '/' : path}`
-
-  document.title = opts.title
-
-  ensureMeta('name', 'description').content = opts.description
-  setLinkRel('canonical', canonical)
-
-  ensureMeta('property', 'og:type').content = opts.ogType ?? 'website'
-  ensureMeta('property', 'og:site_name').content = SITE_NAME
-  ensureMeta('property', 'og:title').content = opts.title
-  ensureMeta('property', 'og:description').content = opts.description
-  ensureMeta('property', 'og:url').content = canonical
-
-  const shareImage = `${origin}/favicon.svg`
-  ensureMeta('property', 'og:image').content = shareImage
-  ensureMeta('name', 'twitter:image').content = shareImage
-
-  ensureMeta('name', 'twitter:card').content = 'summary'
-  ensureMeta('name', 'twitter:title').content = opts.title
-  ensureMeta('name', 'twitter:description').content = opts.description
+function setJsonLd(data: Record<string, unknown>): void {
+  let el = document.head.querySelector<HTMLScriptElement>('script#seo-jsonld')
+  if (!el) {
+    el = document.createElement('script')
+    el.type = 'application/ld+json'
+    el.id = 'seo-jsonld'
+    document.head.appendChild(el)
+  }
+  el.textContent = jsonLdText(data)
 }
 
-export function setHomePageMeta(): void {
-  applySiteMeta({
-    title: DEFAULT_TITLE,
-    description: DEFAULT_DESCRIPTION,
-    canonicalPath: '/',
-  })
+export function applyPageMeta(meta: PageMeta): void {
+  const origin = getSiteOrigin()
+  const canonical = absoluteUrl(origin, meta.path)
+
+  document.title = meta.title
+  ensureMeta('name', 'description').content = meta.description
+  ensureMeta('name', 'robots').content = meta.robots
+  setLinkRel('canonical', canonical)
+
+  ensureMeta('property', 'og:type').content = meta.ogType
+  ensureMeta('property', 'og:site_name').content = SITE_NAME
+  ensureMeta('property', 'og:title').content = meta.title
+  ensureMeta('property', 'og:description').content = meta.description
+  ensureMeta('property', 'og:url').content = canonical
+  ensureMeta('name', 'twitter:title').content = meta.title
+  ensureMeta('name', 'twitter:description').content = meta.description
+
+  if (meta.image) {
+    const image = absoluteUrl(origin, meta.image)
+    ensureMeta('property', 'og:image').content = image
+    ensureMeta('name', 'twitter:image').content = image
+    ensureMeta('name', 'twitter:card').content = 'summary_large_image'
+  } else {
+    removeMeta('property', 'og:image')
+    removeMeta('name', 'twitter:image')
+    ensureMeta('name', 'twitter:card').content = 'summary'
+  }
+
+  setJsonLd(meta.jsonLd)
+}
+
+export function setHomePageMeta(sims: readonly SimDefinition[]): void {
+  applyPageMeta(homeMeta(sims, getSiteOrigin()))
 }
 
 export function setSimPageMeta(sim: SimDefinition): void {
-  const description = `${sim.tagline} ${sim.description}`.replace(/\s+/g, ' ').trim()
-  applySiteMeta({
-    title: `${sim.icon} ${sim.title} | ${SITE_NAME}`,
-    description,
-    canonicalPath: `/sim/${sim.id}`,
-  })
+  applyPageMeta(simMeta(sim, getSiteOrigin()))
 }
 
 export function setSimNotFoundMeta(simId: string): void {
-  applySiteMeta({
-    title: `Game not found | ${SITE_NAME}`,
-    description: `No game matches “${simId}” on ${SITE_NAME}. Browse container stacking, stowage, and tycoon games on the home page.`,
-    canonicalPath: '/',
-  })
+  applyPageMeta(notFoundMeta(simId))
 }
 
 /** Call from SimPage: keeps document title and meta in sync when sim loads or route changes. */
@@ -100,7 +108,8 @@ export function watchSimHead(
   return watch(
     () => [getSimId(), getSim()] as const,
     ([id, sim]) => {
-      if (sim) setSimPageMeta(sim)
+      if (sim && sim.status === 'playable') setSimPageMeta(sim)
+      else if (sim) applyPageMeta({ ...simMeta(sim, getSiteOrigin()), robots: 'noindex, follow' })
       else setSimNotFoundMeta(id)
     },
     { immediate: true },

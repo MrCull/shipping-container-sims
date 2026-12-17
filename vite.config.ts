@@ -2,6 +2,7 @@ import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
+import { seoPages } from './vite-seo-pages.ts'
 
 /** Short commit hash for the main-menu build stamp; "" when git is unavailable (the stamp then shows time only). */
 function shortCommit(): string {
@@ -57,7 +58,7 @@ export default defineConfig(({ mode }) => ({
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     __BUILD_COMMIT__: JSON.stringify(shortCommit()),
   },
-  plugins: [vue(), dropGoogleTag(mode)],
+  plugins: [vue(), dropGoogleTag(mode), seoPages()],
   server: {
     watch: { ignored: DEV_WATCH_IGNORED },
   },

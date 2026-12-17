@@ -36,8 +36,8 @@ const stillBeingBuilt = computed(() => [
 useMenuMusic()
 
 onMounted(() => {
-  setHomePageMeta()
   registerAll()
+  setHomePageMeta(store.sims)
   lastPlayedId.value = readLastPlayed()
   setAudioPopoverTheme(true)
 

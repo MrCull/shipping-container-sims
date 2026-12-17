@@ -3,7 +3,7 @@ import type { SimDefinition } from '@/types/sim'
 
 /**
  * Registers all known sims into the Pinia store via glob discovery.
- * When adding a playable sim, add its `/sim/{id}` URL to `public/sitemap.xml` for SEO.
+ * The build (`vite-seo-pages.ts`) reads the same definitions for each sim's static head and the sitemap.
  */
 export function useSimRegistry() {
   const store = useSimsStore()
