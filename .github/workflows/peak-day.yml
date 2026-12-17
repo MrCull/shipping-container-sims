@@ -1,11 +1,9 @@
-name: Nightly peak day
+name: Peak day
 
-# Runs "TTI Algeciras, peak day" to its fifth vessel every night and on demand. A run that stops idle short of its
+# Runs "TTI Algeciras, peak day" to its fifth vessel, on demand only (Run workflow; no nightly schedule). A run that stops idle short of its
 # vessels passes every PR check (0 violations, no smoke failure), so this is the guardrail for it (#365). A failure opens
 # one needs-triage issue, or comments on the open one (scripts/peak-day-check.mjs). About 5 minutes; too slow for every PR.
 on:
-  schedule:
-    - cron: '17 2 * * *'
   workflow_dispatch:
 
 concurrency:
