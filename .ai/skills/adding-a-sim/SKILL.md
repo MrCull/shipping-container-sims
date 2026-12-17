@@ -97,6 +97,8 @@ export const definition: SimDefinition = {
 
 The sim opens at `/sim/<id>` (the `/sim/:simId` route renders it inside `SimPage.vue`); no router change is needed.
 
+The definition is also the game's search listing: the build writes a static page for each playable sim with its `title`, `tagline` + `description` (meta description), `tags` (genre) and `cardImage` (share image, so give one over 4 KB, about 1200x630), and adds it to `sitemap.xml` (`src/seo/siteMeta.ts`, `vite-seo-pages.ts`). Write the tagline and description for a player searching, not for the team.
+
 ### 3. Create the root component
 
 At minimum:
