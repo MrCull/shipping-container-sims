@@ -1,4 +1,4 @@
-// Nightly peak-day check (.github/workflows/peak-day.yml): reads the `tt:run --out` summary of
+// Peak-day check (.github/workflows/peak-day.yml): reads the `tt:run --out` summary of
 // "TTI Algeciras, peak day" run to `--until vessels:<n>` and fails unless all <n> vessels finished with 0 violations
 // and no first error. A preset that stops idle short of its vessels (#365) passes every other check, so this is the
 // only guardrail for a run that goes quiet.
