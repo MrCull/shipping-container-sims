@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
+import { seoPages } from './vite-plugins/seoPages.ts'
 import { fileURLToPath } from 'node:url'
 import { execFileSync } from 'node:child_process'
 
@@ -57,7 +58,7 @@ export default defineConfig(({ mode }) => ({
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
     __BUILD_COMMIT__: JSON.stringify(shortCommit()),
   },
-  plugins: [vue(), dropGoogleTag(mode)],
+  plugins: [vue(), dropGoogleTag(mode), seoPages()],
   server: {
     watch: { ignored: DEV_WATCH_IGNORED },
   },

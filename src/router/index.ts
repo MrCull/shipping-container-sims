@@ -16,6 +16,8 @@ export const router = createRouter({
       component: () => import('@/pages/SimPage.vue'),
       props: true,
     },
+    // Unknown paths showed a blank page; send them to the game list instead.
+    { path: '/:pathMatch(.*)*', redirect: { name: 'home' } },
   ],
 })
 
