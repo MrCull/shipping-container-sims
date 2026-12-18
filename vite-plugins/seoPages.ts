@@ -1,0 +1,196 @@
+import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { createServer, type Plugin, type ViteDevServer } from 'vite'
+import {
+  HOME_DESCRIPTION,
+  HOME_SHARE_IMAGE_PATH,
+  HOME_TITLE,
+  SITE_NAME,
+  absoluteUrl,
+  homeJsonLd,
+  simJsonLd,
+  simPageDescription,
+  simPageTitle,
+  simPath,
+  type SeoSim,
+} from '../src/utils/seo.ts'
+
+/** What the build needs from a sim's `definition.ts`. */
+interface SeoSimDefinition extends SeoSim {
+  status: string
+  order?: number
+  /** Dev URL of the cover (`/src/sims/<id>/assets/...`), from its `?url` import. */
+  cardImage?: string
+}
+
+interface PageHead {
+  title: string
+  description: string
+  path: string
+  image: string
+  jsonLd: object
+}
+
+const SEO_BLOCK = /<!-- seo:start -->[\s\S]*?<!-- seo:end -->/
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+}
+
+function escapeXml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+/** The head tags between index.html's seo markers: title, description, canonical, share cards and JSON-LD. */
+export function renderHead(head: PageHead): string {
+  const url = absoluteUrl(head.path)
+  const image = absoluteUrl(head.image)
+  const title = escapeHtml(head.title)
+  const description = escapeHtml(head.description)
+  const json = JSON.stringify(head.jsonLd).replace(/</g, '\\u003c')
+  return [
+    '<!-- seo:start -->',
+    `<title>${title}</title>`,
+    `<meta name="description" content="${description}" />`,
+    '<meta name="robots" content="index, follow" />',
+    `<link rel="canonical" href="${url}" />`,
+    '<meta property="og:type" content="website" />',
+    `<meta property="og:site_name" content="${escapeHtml(SITE_NAME)}" />`,
+    `<meta property="og:title" content="${title}" />`,
+    `<meta property="og:description" content="${description}" />`,
+    `<meta property="og:url" content="${url}" />`,
+    `<meta property="og:image" content="${image}" />`,
+    '<meta name="twitter:card" content="summary_large_image" />',
+    `<meta name="twitter:title" content="${title}" />`,
+    `<meta name="twitter:description" content="${description}" />`,
+    `<meta name="twitter:image" content="${image}" />`,
+    `<script type="application/ld+json">${json}</script>`,
+    '<!-- seo:end -->',
+  ].join('\n    ')
+}
+
+export function replaceHead(html: string, head: PageHead): string {
+  if (!SEO_BLOCK.test(html)) throw new Error('seo-pages: index.html has no <!-- seo:start --> ... <!-- seo:end --> block')
+  return html.replace(SEO_BLOCK, () => renderHead(head))
+}
+
+export function renderSitemap(entries: readonly { path: string; image?: string }[]): string {
+  const urls = entries.map(({ path, image }) => {
+    const img = image ? `\n    <image:image><image:loc>${escapeXml(absoluteUrl(image))}</image:loc></image:image>` : ''
+    return `  <url>\n    <loc>${escapeXml(absoluteUrl(path))}</loc>${img}\n  </url>`
+  })
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">',
+    ...urls,
+    '</urlset>',
+    '',
+  ].join('\n')
+}
+
+export function renderRobots(): string {
+  return `User-agent: *\nAllow: /\n\nSitemap: ${absoluteUrl('/sitemap.xml')}\n`
+}
+
+function homeHead(sims: readonly SeoSim[]): PageHead {
+  return {
+    title: HOME_TITLE,
+    description: HOME_DESCRIPTION,
+    path: '/',
+    image: HOME_SHARE_IMAGE_PATH,
+    jsonLd: homeJsonLd(sims),
+  }
+}
+
+/** Playable sims in home-page order, read through Vite so their `?url` imports resolve. */
+async function loadSims(server: ViteDevServer, root: string): Promise<SeoSimDefinition[]> {
+  const ids = readdirSync(join(root, 'src/sims')).filter((id) => existsSync(join(root, 'src/sims', id, 'definition.ts')))
+  const sims: SeoSimDefinition[] = []
+  for (const id of ids) {
+    const mod = (await server.ssrLoadModule(`/src/sims/${id}/definition.ts`)) as { definition?: SeoSimDefinition }
+    if (mod.definition?.status === 'playable') sims.push(mod.definition)
+  }
+  return sims.sort((a, b) => (a.order ?? 99) - (b.order ?? 99))
+}
+
+/**
+ * Writes the site's search files at build time from the sims' definitions, so a new game is listed without a
+ * hand-edited file: `sitemap.xml`, `robots.txt`, and `sim/<id>.html` per playable game (index.html with that game's
+ * title, description, canonical, share image and JSON-LD, so crawlers and link previews that run no JavaScript see
+ * the right page), plus the Azure Static Web Apps rewrites that serve those files at `/sim/<id>`. The home head in
+ * index.html (between the seo markers) is filled the same way, in the dev server too.
+ */
+export function seoPages(): Plugin {
+  let root = process.cwd()
+  let outDir = 'dist'
+  let sims: SeoSimDefinition[] | undefined
+  let devServer: ViteDevServer | undefined
+
+  async function getSims(): Promise<SeoSimDefinition[]> {
+    if (sims) return sims
+    if (devServer) return (sims = await loadSims(devServer, root))
+    const server = await createServer({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      appType: 'custom',
+      server: { middlewareMode: true, hmr: false, watch: null },
+      resolve: { alias: { '@': join(root, 'src') } },
+    })
+    try {
+      return (sims = await loadSims(server, root))
+    } finally {
+      await server.close()
+    }
+  }
+
+  return {
+    name: 'seo-pages',
+    configResolved(config) {
+      root = config.root
+      outDir = join(config.root, config.build.outDir)
+    },
+    configureServer(server) {
+      devServer = server
+    },
+    async transformIndexHtml(html) {
+      return replaceHead(html, homeHead(await getSims()))
+    },
+    async writeBundle(_options, bundle) {
+      const all = await getSims()
+      // Built URL of each cover, keyed by its dev URL (`/src/...`).
+      const builtAsset = new Map<string, string>()
+      for (const out of Object.values(bundle)) {
+        if (out.type !== 'asset') continue
+        for (const original of out.originalFileNames ?? []) builtAsset.set(`/${original}`, `/${out.fileName}`)
+      }
+
+      const indexHtml = readFileSync(join(outDir, 'index.html'), 'utf8')
+      mkdirSync(join(outDir, 'sim'), { recursive: true })
+      const sitemap: { path: string; image?: string }[] = [{ path: '/', image: HOME_SHARE_IMAGE_PATH }]
+      const routes: { route: string; rewrite: string }[] = []
+
+      for (const sim of all) {
+        const image = (sim.cardImage && builtAsset.get(sim.cardImage)) || HOME_SHARE_IMAGE_PATH
+        const head: PageHead = {
+          title: simPageTitle(sim),
+          description: simPageDescription(sim),
+          path: simPath(sim.id),
+          image,
+          jsonLd: simJsonLd(sim, absoluteUrl(image)),
+        }
+        writeFileSync(join(outDir, 'sim', `${sim.id}.html`), replaceHead(indexHtml, head))
+        sitemap.push({ path: simPath(sim.id), image })
+        routes.push({ route: simPath(sim.id), rewrite: `${simPath(sim.id)}.html` })
+      }
+
+      writeFileSync(join(outDir, 'sitemap.xml'), renderSitemap(sitemap))
+      writeFileSync(join(outDir, 'robots.txt'), renderRobots())
+
+      const swaPath = join(outDir, 'staticwebapp.config.json')
+      const swa = existsSync(swaPath) ? (JSON.parse(readFileSync(swaPath, 'utf8')) as { routes?: unknown[] }) : {}
+      swa.routes = [...routes, ...(swa.routes ?? [])]
+      writeFileSync(swaPath, `${JSON.stringify(swa, null, 2)}\n`)
+    },
+  }
+}

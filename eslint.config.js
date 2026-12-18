@@ -50,7 +50,7 @@ export default tseslint.config(
   },
 
   {
-    files: ['vite.config.ts', 'vitest.config.ts', 'playwright.config.ts', 'src/**/*.smoke.ts'],
+    files: ['vite.config.ts', 'vite-plugins/**/*.ts', 'vitest.config.ts', 'playwright.config.ts', 'src/**/*.smoke.ts'],
     languageOptions: {
       globals: {
         ...globals.node,
