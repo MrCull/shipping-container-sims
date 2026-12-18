@@ -146,7 +146,7 @@ export class PositionalSound {
       gain.gain.setTargetAtTime(voice.gain, ctx.currentTime, SMOOTH_S)
       source.connect(gain)
       gain.connect(this.master!)
-      source.start(0, phaseOf(voice.key) * buffer.duration)
+      source.start(0, source.loop ? phaseOf(voice.key) * buffer.duration : 0)
       this.running.set(voice.key, { voice, source, gain })
     } catch {
       // no audio support

@@ -92,7 +92,7 @@ describe('PositionalSound', () => {
     const ctx = contexts[0]
     expect(ctx.sources).toHaveLength(1)
     expect(ctx.sources[0].loop).toBe(true)
-    expect(ctx.sources[0].started).not.toBeNull()
+    expect(ctx.sources[0].started).toBeGreaterThan(0)
     expect(player.stats().voices.map((v) => v.key)).toEqual(['gantryAlarm:A'])
     player.update(cam, [sts('A', 30, 'idle')])
     expect(ctx.sources[0].stopped).toBe(true)
@@ -154,6 +154,7 @@ describe('PositionalSound', () => {
     const ctx = contexts[0]
     const clunk = ctx.sources.at(-1)!
     expect(clunk.loop).toBe(false)
+    expect(clunk.started).toBe(0)
     expect(player.stats().voices.map((v) => v.key)).toEqual(['twistlock:S1'])
     player.update(cam, [])
     expect(clunk.stopped).toBe(false)
