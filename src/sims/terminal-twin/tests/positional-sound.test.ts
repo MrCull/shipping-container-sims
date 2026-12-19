@@ -77,23 +77,26 @@ function make(masterGain: () => number) {
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 describe('PositionalSound', () => {
-  it('allows just the strongest travel warning and spaces subsequent starts', async () => {
+  it('joins mid-travel, loops only the strongest warning, and fades it when travel ends', async () => {
     const { player, contexts } = make(() => 1)
-    const asc: SoundSource = { ...cam, machine: 'asc', id: 'A', motion: 'gantryStart' }
-    const sts: SoundSource = { ...cam, machine: 'sts', id: 'S', motion: 'gantryStart' }
+    const asc: SoundSource = { ...cam, machine: 'asc', id: 'A', motion: 'gantrying' }
+    const sts: SoundSource = { ...cam, machine: 'sts', id: 'S', motion: 'gantrying' }
+    player.update({ ...cam, x: 400 }, [asc, sts])
+    expect(contexts).toHaveLength(0)
     player.update(cam, [asc, sts])
     await flush()
     const ctx = contexts[0]
     player.update(cam, [asc, sts])
     expect(player.stats().voices.map(v => v.key)).toEqual(['stsWarning:S'])
-    player.update(cam, [])
-    ctx.currentTime = 1
-    player.update(cam, [asc])
+    ctx.currentTime = 5
+    player.update(cam, [asc, sts])
     expect(ctx.sources).toHaveLength(1)
-    ctx.currentTime = 4
+    expect(ctx.sources[0]).toMatchObject({ loop: true, started: 0 })
     player.update(cam, [asc])
-    expect(ctx.sources).toHaveLength(2)
-    expect(ctx.sources.every(s => !s.loop && s.started === 0)).toBe(true)
+    expect(ctx.sources[0].stopped).toBe(true)
+    expect(player.stats().voices.map(v => v.key)).toEqual(['ascWarning:A'])
+    player.update(cam, [])
+    expect(ctx.sources[1].stopped).toBe(true)
   })
 
   it('fades the winch on touchdown and lets the impact precede release', async () => {

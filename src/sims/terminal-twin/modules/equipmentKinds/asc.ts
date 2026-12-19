@@ -92,6 +92,7 @@ class AscRenderer implements KindRenderer {
       const pose = model.ascPose(id, t)
       const gantrying = frame.live && model.isGantrying(id, t)
       this.host.beacons.update(id, { x: parts.blockX, y: 0, z: pose.z }, gantrying, frame.flashOn)
+      if (gantrying) frame.sounds.push({ machine: 'asc', id, motion: 'gantrying', x: parts.blockX, y: 4, z: pose.z })
       const motion = frame.live && model.hoistMotion(id, t)
       if (motion) frame.sounds.push({ machine: 'asc', id, motion, x: pose.x, y: pose.hoistY + HC_HEIGHT_M, z: pose.z })
       const lx = pose.x - parts.blockX

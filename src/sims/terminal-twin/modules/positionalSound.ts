@@ -5,7 +5,8 @@
  * master gain 0 all voices are stopped and no AudioContext is created. A blocked or failing context is swallowed:
  * sound is never worth an error.
  */
-import { diffVoices, mixSources, SOUND_PROFILES, type SoundKind, type SoundSource, type Vec3, type Voice } from './soundMixer'
+import { BEACON_PERIOD_MS, beaconFlashOn } from './gantryBeacons'
+import { diffVoices, isTravelWarning, mixSources, SOUND_PROFILES, type SoundKind, type SoundSource, type Vec3, type Voice } from './soundMixer'
 
 export const positionalUrls: Record<SoundKind, string> = {
   // Source recordings and edits are credited in public/credits/terminal-twin*.txt.
@@ -62,7 +63,14 @@ function defaultCreateContext(): AudioContextLike {
 
 async function defaultLoadBuffer(ctx: AudioContextLike, sound: SoundKind): Promise<AudioBuffer> {
   const res = await fetch(positionalUrls[sound])
-  return ctx.decodeAudioData!(await res.arrayBuffer())
+  const clip = await ctx.decodeAudioData!(await res.arrayBuffer())
+  if (!isTravelWarning(sound)) return clip
+  // Leave space after the pulses. One Web Audio loop spans three amber flashes at any sim speed.
+  const length = Math.round(clip.sampleRate * 3 * BEACON_PERIOD_MS / 1000)
+  if (clip.length >= length) return clip
+  const loop = new AudioBuffer({ length, sampleRate: clip.sampleRate, numberOfChannels: clip.numberOfChannels })
+  for (let i = 0; i < clip.numberOfChannels; i++) loop.getChannelData(i).set(clip.getChannelData(i))
+  return loop
 }
 
 /** Stable per-key start offset (0..1 of the loop) so machines do not beep in lockstep. */
@@ -77,7 +85,6 @@ export class PositionalSound {
   private master: GainNode | null = null
   private buffers = new Map<SoundKind, AudioBuffer>()
   private loading = new Set<SoundKind>()
-  private nextWarningTime = 0
   private running = new Map<string, Running>()
   private disposed = false
 
@@ -143,11 +150,6 @@ export class PositionalSound {
       const buffer = this.buffers.get(v.sound)
       if (!buffer) this.load(ctx, v.sound)
       else {
-        // Loudest first. Keep a quiet interval even at accelerated simulation speeds.
-        if (v.sound === 'ascWarning' || v.sound === 'stsWarning') {
-          if (ctx.currentTime < this.nextWarningTime) continue
-          this.nextWarningTime = ctx.currentTime + buffer.duration + 2
-        }
         const afterImpact = v.sound === 'release' && voices.some(other =>
           other.sourceId === v.sourceId && (other.sound === 'landingThud' || other.sound === 'shipLanding'))
         this.start(ctx, buffer, v, afterImpact ? 0.16 : 0)
@@ -166,8 +168,14 @@ export class PositionalSound {
       gain.gain.setTargetAtTime(voice.gain, ctx.currentTime, SMOOTH_S)
       source.connect(gain)
       gain.connect(this.master!)
-      // Keep the attack of a latch or impact. Only continuous loops need staggered phases.
-      source.start(delay ? ctx.currentTime + delay : 0, source.loop ? phaseOf(voice.key) * buffer.duration : 0)
+      // Start warnings on a lit beacon, including when the camera approaches mid-travel.
+      const warning = isTravelWarning(voice.sound)
+      if (warning) {
+        const now = performance.now()
+        if (!beaconFlashOn(now)) delay = (BEACON_PERIOD_MS - now % BEACON_PERIOD_MS) / 1000
+      }
+      const offset = source.loop && !warning ? phaseOf(voice.key) * buffer.duration : 0
+      source.start(delay ? ctx.currentTime + delay : 0, offset)
       this.running.set(voice.key, { voice, source, gain })
     } catch {
       // no audio support

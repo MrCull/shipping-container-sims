@@ -29,8 +29,8 @@ describe('scene model sound states', () => {
     expect(m.hoistMotion(sts, hoist.t0)).toBe('raising')
     expect(m.hoistMotion(sts, hoist.t1)).toBeNull()
     expect(m.hoistMotion(asc, trolley.t0 + 1)).toBeNull()
-    expect(m.shotsBetween(199, 201)).toMatchObject([{ id: sts, motion: 'gantryStart', x: 0 }])
-    expect(m.shotsBetween(201, 202)).toEqual([])
+    expect(m.isGantrying(sts, 201)).toBe(true)
+    expect(m.isGantrying(sts, gantry.t1)).toBe(false)
   })
 
   it('separates an ASC rail start from lowering the spreader', () => {
@@ -38,7 +38,8 @@ describe('scene model sound states', () => {
     const id = m.ascIds[0]
     const segments = [planSegment(id, 'gantry', 20, 40, 5, PROFILE), planSegment(id, 'hoist', 10, 1, 50, PROFILE)]
     m.apply(emptyDelta({ motion: [{ entityId: id, segments }] }))
-    expect(m.shotsBetween(4, 6)).toMatchObject([{ id, motion: 'gantryStart', z: 20 }])
+    expect(m.isGantrying(id, 6)).toBe(true)
+    expect(m.isGantrying(id, 51)).toBe(false)
     expect(m.shotsBetween(49, 51)).toEqual([])
     expect(m.hoistMotion(id, 51)).toBe('lowering')
   })

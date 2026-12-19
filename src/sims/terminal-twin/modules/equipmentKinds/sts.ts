@@ -98,6 +98,7 @@ class StsRenderer implements KindRenderer {
       const gantrying = frame.live && model.isGantrying(id, t)
       const pose = model.stsPose(id, t)
       const x = pose.gantryX
+      if (gantrying) frame.sounds.push({ machine: 'sts', id, motion: 'gantrying', x, y: 4, z: 0 })
       const motion = frame.live && model.hoistMotion(id, t)
       if (motion) frame.sounds.push({ machine: 'sts', id, motion, x, y: pose.hoistY, z: pose.trolleyZ })
       this.host.beacons.update(id, { x, y: 0, z: 0 }, gantrying, frame.flashOn)

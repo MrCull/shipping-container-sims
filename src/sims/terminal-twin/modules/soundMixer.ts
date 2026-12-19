@@ -27,7 +27,7 @@ export type SoundKind =
  * hoist moving; `locking`, `unlocking`, `landing` and `braking` are short one-shot moments; `driving`/`reversing`
  * are vehicles under way.
  */
-export type MotionState = 'gantryStart' | 'raising' | 'lowering' | 'idle' | 'working' | 'gantrying' | 'driving' | 'reversing' | 'locking' | 'unlocking' | 'landing' | 'braking'
+export type MotionState = 'raising' | 'lowering' | 'idle' | 'working' | 'gantrying' | 'driving' | 'reversing' | 'locking' | 'unlocking' | 'landing' | 'braking'
 /** `harbour` is the scene's own ambience source: not a machine, not positional. */
 export type MachineKind = 'sts' | 'asc' | 'shc' | 'truck' | 'harbour' | 'reefer' | 'vessel'
 
@@ -73,8 +73,8 @@ export interface SoundProfile {
 }
 
 export const SOUND_PROFILES: Record<SoundKind, SoundProfile> = {
-  ascWarning: { when: { asc: ['gantryStart'] }, refDistanceM: 20, maxDistanceM: 130, level: 0.19, loop: false },
-  stsWarning: { when: { sts: ['gantryStart'] }, refDistanceM: 32, maxDistanceM: 200, level: 0.21, loop: false },
+  ascWarning: { when: { asc: ['gantrying'] }, refDistanceM: 36, maxDistanceM: 180, level: 0.32, loop: true },
+  stsWarning: { when: { sts: ['gantrying'] }, refDistanceM: 48, maxDistanceM: 250, level: 0.4, loop: true },
   hoistUp: { when: { asc: ['raising'], sts: ['raising'] }, refDistanceM: 24, maxDistanceM: 135, level: 0.24, loop: false },
   hoistDown: { when: { asc: ['lowering'], sts: ['lowering'] }, refDistanceM: 24, maxDistanceM: 135, level: 0.22, loop: false },
   carrier: { when: { shc: ['driving'] }, refDistanceM: 24, maxDistanceM: 175, level: 0.32, loop: true },
@@ -105,6 +105,10 @@ export function attenuate(profile: SoundProfile, distanceM: number): number {
   return profile.level * fade / Math.hypot(1, distanceM / profile.refDistanceM)
 }
 
+export function isTravelWarning(sound: SoundKind): boolean {
+  return sound === 'ascWarning' || sound === 'stsWarning'
+}
+
 export function mixSources(camera: Vec3, sources: readonly SoundSource[], opts: { maxVoices?: number; enabled?: (sound: SoundKind) => boolean } = {}): Voice[] {
   const voices: Voice[] = []
   const ambient: Voice[] = []
@@ -123,7 +127,17 @@ export function mixSources(camera: Vec3, sources: readonly SoundSource[], opts: 
   }
   const cap = opts.maxVoices ?? MAX_VOICES
   const kept = ambient.slice(0, cap) // ambience is never crowded out by machines
-  return [...voices.sort(byLoudness).slice(0, cap - kept.length), ...kept].sort(byLoudness)
+  // Reserve at most one channel for rail warnings, after distance and user preferences.
+  let warning = false
+  for (const voice of voices.sort(byLoudness)) {
+    if (kept.length >= cap) break
+    if (isTravelWarning(voice.sound)) {
+      if (warning) continue
+      warning = true
+    }
+    kept.push(voice)
+  }
+  return kept.sort(byLoudness)
 }
 
 const SOUND_KINDS = Object.keys(SOUND_PROFILES) as SoundKind[]

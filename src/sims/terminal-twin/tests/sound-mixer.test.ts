@@ -22,10 +22,23 @@ describe('sound mixer', () => {
     expect(near.gain).toBeCloseTo(same.gain, 2)
   })
 
-  it('keeps generic crane states silent between explicit movement cues', () => {
+  it('keeps a moving crane audible over harbour ambience at 60 m and fades it with distance', () => {
     for (const machine of ['asc', 'sts'] as const) {
-      expect(mixSources(cam, [{ ...moving('A', 1), machine, motion: 'gantrying' }, { ...moving('B', 1), machine, motion: 'working' }])).toEqual([])
+      const crane: SoundSource = { ...moving('A', 60), machine, motion: 'gantrying' }
+      const [warning] = mixSources(cam, [crane])
+      expect(warning.sound).toBe(machine + 'Warning')
+      expect(warning.gain).toBeGreaterThan(SOUND_PROFILES.harbourAmbience.level)
+      expect(mixSources(cam, [{ ...crane, x: 120 }])[0].gain).toBeLessThan(warning.gain)
+      expect(mixSources(cam, [{ ...crane, x: 300 }])).toEqual([])
     }
+  })
+
+  it('lets a quieter enabled crane through when the closest warning is disabled', () => {
+    const cranes: SoundSource[] = [
+      { ...moving('S', 10), machine: 'sts', motion: 'gantrying' },
+      { ...moving('A', 60), machine: 'asc', motion: 'gantrying' },
+    ]
+    expect(mixSources(cam, cranes, { enabled: k => k !== 'stsWarning' }).map(v => v.key)).toEqual(['ascWarning:A'])
   })
 
   it('filters disabled sounds before assigning the available voices', () => {
