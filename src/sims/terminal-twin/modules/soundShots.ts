@@ -26,8 +26,8 @@ export class ShotTracker {
     this.lastT = live ? t : null
     if (live && prev !== null && t >= prev && t - prev <= JUMP_S) {
       for (const s of model.shotsBetween(prev, t)) {
-        // one voice per machine and sound (locking and unlocking are the same clunk)
-        const kind = s.motion === 'landing' ? 'landing' : s.motion === 'braking' ? 'braking' : 'lock'
+        // Coalesce rapid lock changes during fast playback, independently of impacts and warnings.
+        const kind = s.motion === 'locking' || s.motion === 'unlocking' ? 'lock' : s.motion
         this.active.set(`${kind}:${s.machine}:${s.id}`, {
           source: { id: s.id, machine: s.machine, x: s.x, y: s.y, z: s.z, motion: s.motion },
           until: nowMs + SHOT_MS,

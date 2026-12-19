@@ -11,7 +11,7 @@ class VesselRenderer implements KindRenderer {
   private vessels: VesselHulls
   private countdowns: VesselCountdownLabels
 
-  constructor(host: KindRendererHost) {
+  constructor(private host: KindRendererHost) {
     this.vessels = new VesselHulls(host.model)
     host.scene.add(this.vessels.group)
     this.countdowns = new VesselCountdownLabels(host.model)
@@ -22,6 +22,12 @@ class VesselRenderer implements KindRenderer {
     this.vessels.setColour(frame.colour.mode, frame.colour.robDisplay, frame.colour.ctx)
     this.vessels.update(frame.t, frame.cameraPosition)
     this.countdowns.update(frame.t, frame.formatNumber)
+    const { model } = this.host
+    for (const id of model.vesselIds) {
+      if (model.vesselPlacement(id, frame.t)?.zOffset !== 0) continue
+      const centre = model.entityCentre(id, frame.t)
+      if (centre) frame.sounds.push({ id, machine: 'vessel', motion: 'idle', ...centre })
+    }
   }
 
   rigState(): Record<string, unknown> {

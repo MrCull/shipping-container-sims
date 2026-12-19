@@ -5,19 +5,29 @@
  * master gain 0 all voices are stopped and no AudioContext is created. A blocked or failing context is swallowed:
  * sound is never worth an error.
  */
-import { diffVoices, mixSources, SOUND_PROFILES, type SoundKind, type SoundSource, type Vec3, type Voice } from './soundMixer'
+import { BEACON_PERIOD_MS, beaconFlashOn } from './gantryBeacons'
+import { diffVoices, isTravelWarning, mixSources, SOUND_PROFILES, type SoundKind, type SoundSource, type Vec3, type Voice } from './soundMixer'
 
-const urls: Record<SoundKind, string> = {
-  gantryAlarm: new URL('../assets/sounds/gantry-alarm.wav', import.meta.url).href,
-  motorWhine: new URL('../assets/sounds/motor-whine.wav', import.meta.url).href,
-  twistlock: new URL('../assets/sounds/twistlock.wav', import.meta.url).href,
-  landingThud: new URL('../assets/sounds/landing-thud.wav', import.meta.url).href,
-  reverseBeeper: new URL('../assets/sounds/reverse-beeper.wav', import.meta.url).href,
-  truckEngine: new URL('../assets/sounds/truck-engine.wav', import.meta.url).href,
-  airBrake: new URL('../assets/sounds/air-brake.wav', import.meta.url).href,
-  harbourAmbience: new URL('../assets/sounds/harbour-ambience.wav', import.meta.url).href,
+export const positionalUrls: Record<SoundKind, string> = {
+  // Source recordings and edits are credited in public/credits/terminal-twin*.txt.
+  ascWarning: new URL('../assets/sounds/Dortmund-warning.wav', import.meta.url).href,
+  stsWarning: new URL('../assets/sounds/Rauma-warning.wav', import.meta.url).href,
+  hoistUp: new URL('../assets/sounds/Hoist-take-up.wav', import.meta.url).href,
+  hoistDown: new URL('../assets/sounds/Hoist-pay-out.wav', import.meta.url).href,
+  truckIdle: new URL('../assets/sounds/gdynia-idle.wav', import.meta.url).href,
+  truckEngine: new URL('../assets/sounds/gdynia-drive.wav', import.meta.url).href,
+  twistlock: new URL('../assets/sounds/Dockside-latch.wav', import.meta.url).href,
+  release: new URL('../assets/sounds/Dockside-release.wav', import.meta.url).href,
+  landingThud: new URL('../assets/sounds/Landing-square.wav', import.meta.url).href,
+  shipLanding: new URL('../assets/sounds/Landing-heavy.wav', import.meta.url).href,
+  reverseBeeper: new URL('../assets/sounds/Dockside-pulse.wav', import.meta.url).href,
+  airBrake: new URL('../assets/sounds/Queue-release.wav', import.meta.url).href,
+  carrier: new URL('../assets/sounds/SHC-carry.wav', import.meta.url).href,
+  reefer: new URL('../assets/sounds/Cooler-air.wav', import.meta.url).href,
+  vessel: new URL('../assets/sounds/Vessel-berth.wav', import.meta.url).href,
+  harbourAmbience: new URL('../assets/sounds/Dockside-basin.wav', import.meta.url).href,
 }
-const ALL_SOUNDS = Object.keys(urls) as SoundKind[]
+const ALL_SOUNDS = Object.keys(positionalUrls) as SoundKind[]
 
 /** The parts of an AudioContext this layer uses (a fake stands in for it in tests). */
 export interface AudioContextLike {
@@ -32,6 +42,7 @@ export interface AudioContextLike {
 }
 
 export interface PositionalSoundOptions {
+  enabled?: (sound: SoundKind) => boolean
   createContext?: () => AudioContextLike
   loadBuffer?: (ctx: AudioContextLike, sound: SoundKind) => Promise<AudioBuffer>
 }
@@ -51,8 +62,15 @@ function defaultCreateContext(): AudioContextLike {
 }
 
 async function defaultLoadBuffer(ctx: AudioContextLike, sound: SoundKind): Promise<AudioBuffer> {
-  const res = await fetch(urls[sound])
-  return ctx.decodeAudioData!(await res.arrayBuffer())
+  const res = await fetch(positionalUrls[sound])
+  const clip = await ctx.decodeAudioData!(await res.arrayBuffer())
+  if (!isTravelWarning(sound)) return clip
+  // Leave space after the pulses. One Web Audio loop spans three amber flashes at any sim speed.
+  const length = Math.round(clip.sampleRate * 3 * BEACON_PERIOD_MS / 1000)
+  if (clip.length >= length) return clip
+  const loop = new AudioBuffer({ length, sampleRate: clip.sampleRate, numberOfChannels: clip.numberOfChannels })
+  for (let i = 0; i < clip.numberOfChannels; i++) loop.getChannelData(i).set(clip.getChannelData(i))
+  return loop
 }
 
 /** Stable per-key start offset (0..1 of the loop) so machines do not beep in lockstep. */
@@ -121,7 +139,7 @@ export class PositionalSound {
       this.stopAll()
       return
     }
-    const voices = mixSources(camera, sources)
+    const voices = mixSources(camera, sources, { enabled: this.opts.enabled })
     if (voices.length === 0 && this.running.size === 0) return
     const ctx = this.ensureContext()
     if (!ctx || !this.master) return
@@ -131,22 +149,33 @@ export class PositionalSound {
     for (const v of diff.start) {
       const buffer = this.buffers.get(v.sound)
       if (!buffer) this.load(ctx, v.sound)
-      else this.start(ctx, buffer, v)
+      else {
+        const afterImpact = v.sound === 'release' && voices.some(other =>
+          other.sourceId === v.sourceId && (other.sound === 'landingThud' || other.sound === 'shipLanding'))
+        this.start(ctx, buffer, v, afterImpact ? 0.16 : 0)
+      }
     }
     for (const v of diff.update) this.retune(ctx, v)
   }
 
-  private start(ctx: AudioContextLike, buffer: AudioBuffer, voice: Voice): void {
+  private start(ctx: AudioContextLike, buffer: AudioBuffer, voice: Voice, delay: number): void {
     try {
       const source = ctx.createBufferSource()
       const gain = ctx.createGain()
       source.buffer = buffer
       source.loop = SOUND_PROFILES[voice.sound].loop
-      gain.gain.value = 0
+      gain.gain.value = source.loop ? 0 : voice.gain
       gain.gain.setTargetAtTime(voice.gain, ctx.currentTime, SMOOTH_S)
       source.connect(gain)
       gain.connect(this.master!)
-      source.start(0, phaseOf(voice.key) * buffer.duration)
+      // Start warnings on a lit beacon, including when the camera approaches mid-travel.
+      const warning = isTravelWarning(voice.sound)
+      if (warning) {
+        const now = performance.now()
+        if (!beaconFlashOn(now)) delay = (BEACON_PERIOD_MS - now % BEACON_PERIOD_MS) / 1000
+      }
+      const offset = source.loop && !warning ? phaseOf(voice.key) * buffer.duration : 0
+      source.start(delay ? ctx.currentTime + delay : 0, offset)
       this.running.set(voice.key, { voice, source, gain })
     } catch {
       // no audio support
@@ -164,7 +193,9 @@ export class PositionalSound {
     const r = this.running.get(key)
     if (!r) return
     this.running.delete(key)
-    if (!SOUND_PROFILES[r.voice.sound].loop) {
+    // The winch runs once from its attack, fading early if the spreader stops or reverses.
+    const hoist = r.voice.sound === 'hoistUp' || r.voice.sound === 'hoistDown'
+    if (!hoist && !SOUND_PROFILES[r.voice.sound].loop) {
       // a one-shot rings out; only its nodes are freed when it ends
       r.source.onended = () => {
         r.source.disconnect()
@@ -173,8 +204,11 @@ export class PositionalSound {
       return
     }
     try {
-      if (this.ctx) r.gain.gain.setTargetAtTime(0, this.ctx.currentTime, SMOOTH_S / 2)
-      r.source.stop((this.ctx?.currentTime ?? 0) + 0.12)
+      // Let the louder road noise decay over the returning idle rumble.
+      const release = hoist || r.voice.sound === 'truckEngine' ? 0.08 : SMOOTH_S / 2
+      const now = this.ctx?.currentTime ?? 0
+      r.gain.gain.setTargetAtTime(0, now, release)
+      r.source.stop(now + 6 * release)
       r.source.onended = () => {
         r.source.disconnect()
         r.gain.disconnect()

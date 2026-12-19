@@ -26,6 +26,22 @@ describe('scene model sound states', () => {
     expect(m.isWorking(asc, (trolley.t0 + trolley.t1) / 2)).toBe(true)
     expect(m.isWorking(sts, (gantry.t0 + gantry.t1) / 2)).toBe(false)
     expect(m.isWorking('nope', 5)).toBe(false)
+    expect(m.hoistMotion(sts, hoist.t0)).toBe('raising')
+    expect(m.hoistMotion(sts, hoist.t1)).toBeNull()
+    expect(m.hoistMotion(asc, trolley.t0 + 1)).toBeNull()
+    expect(m.isGantrying(sts, 201)).toBe(true)
+    expect(m.isGantrying(sts, gantry.t1)).toBe(false)
+  })
+
+  it('separates an ASC rail start from lowering the spreader', () => {
+    const m = new SceneModel(config)
+    const id = m.ascIds[0]
+    const segments = [planSegment(id, 'gantry', 20, 40, 5, PROFILE), planSegment(id, 'hoist', 10, 1, 50, PROFILE)]
+    m.apply(emptyDelta({ motion: [{ entityId: id, segments }] }))
+    expect(m.isGantrying(id, 6)).toBe(true)
+    expect(m.isGantrying(id, 51)).toBe(false)
+    expect(m.shotsBetween(49, 51)).toEqual([])
+    expect(m.hoistMotion(id, 51)).toBe('lowering')
   })
 })
 

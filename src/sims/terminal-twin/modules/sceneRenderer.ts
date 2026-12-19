@@ -168,6 +168,8 @@ export class SceneRenderer {
   private renderers: { def: EquipmentKindDef; renderer: KindRenderer }[] = []
   private beacons: GantryBeacons
   private sounds: SoundSource[] = []
+  // Reuse the incremental box pose pass. A stack of reefers should sound like one fan bed.
+  private readonly yardReefers = new Map<number, SoundSource>()
   private shots = new ShotTracker()
   /** True while the sim clock runs: cranes only gantry (alarm, beacons) when time moves. */
   live = false
@@ -594,6 +596,7 @@ export class SceneRenderer {
       visit = ids.keys()
       this.moving.clear()
       this.vesselBoxes.clear()
+      this.yardReefers.clear()
       this.boxVessel.length = 0
       this.vesselSig.clear()
     } else {
@@ -625,6 +628,10 @@ export class SceneRenderer {
     for (const i of visit) {
       const id = ids[i]
       const c = model.containerPose(id, t)
+      if (model.containerDetail[id]?.isoType[2] === 'R') {
+        if (c?.yard) this.yardReefers.set(i, { id: 'fans', machine: 'reefer', motion: 'idle', x: c.x, y: c.y, z: c.z })
+        else this.yardReefers.delete(i)
+      }
       const rest = model.poseRest
       if (rest === 0) {
         this.moving.add(i)
@@ -668,6 +675,16 @@ export class SceneRenderer {
     this.atmosphere.update(t)
     this.infrastructure.update(cameraPosition) // far tier (#249)
     this.sounds.length = 0
+    let nearest: SoundSource | undefined
+    let best = Infinity
+    for (const fan of this.yardReefers.values()) {
+      const d2 = (fan.x - cameraPosition.x) ** 2 + (fan.y - cameraPosition.y) ** 2 + (fan.z - cameraPosition.z) ** 2
+      if (d2 < best) {
+        best = d2
+        nearest = fan
+      }
+    }
+    if (nearest) this.sounds.push(nearest)
     const frame: KindFrame = { t, cameraPosition, lodScale: this.quality.lodScale, carried, loads, live: this.live, flashOn: beaconFlashOn(performance.now()), colour: { mode: this.colourBy, robDisplay: this.robDisplay, ctx: this.colourCtx }, formatNumber: this.formatNumber, offerHeroEquipment: (offer) => this.heroEquipment.offer(offer, cameraPosition), sounds: this.sounds }
     this.heroEquipment.begin()
     for (const { renderer } of this.renderers) renderer.update(frame)
