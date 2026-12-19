@@ -13,7 +13,9 @@ const urls: Record<SoundKind, string> = {
   twistlock: new URL('../assets/sounds/twistlock.wav', import.meta.url).href,
   landingThud: new URL('../assets/sounds/landing-thud.wav', import.meta.url).href,
   reverseBeeper: new URL('../assets/sounds/reverse-beeper.wav', import.meta.url).href,
-  truckEngine: new URL('../assets/sounds/truck-engine.wav', import.meta.url).href,
+  // Gdynia recordings and edits credited in public/credits/terminal-twin-trucks.txt.
+  truckIdle: new URL('../assets/sounds/gdynia-idle.wav', import.meta.url).href,
+  truckEngine: new URL('../assets/sounds/gdynia-drive.wav', import.meta.url).href,
   airBrake: new URL('../assets/sounds/air-brake.wav', import.meta.url).href,
   harbourAmbience: new URL('../assets/sounds/harbour-ambience.wav', import.meta.url).href,
 }

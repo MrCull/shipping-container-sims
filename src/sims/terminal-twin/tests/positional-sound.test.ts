@@ -75,6 +75,27 @@ function make(masterGain: () => number) {
 const flush = () => new Promise((r) => setTimeout(r, 0))
 
 describe('PositionalSound', () => {
+  it('fades between idle and travel once per truck state change', async () => {
+    const { player, contexts } = make(() => 1)
+    const truck: SoundSource = { ...cam, machine: 'truck', id: 'T', motion: 'idle' }
+    player.update(cam, [truck])
+    await flush()
+    player.update(cam, [truck])
+    const ctx = contexts[0]
+    const idle = ctx.gains[1].gain.target!
+    truck.motion = 'driving'
+    player.update(cam, [truck])
+    player.update(cam, [truck])
+    expect(ctx.sources).toHaveLength(2)
+    expect(ctx.gains[1].gain.target).toBe(0)
+    expect(ctx.gains[2].gain.target).toBeGreaterThan(idle)
+    truck.motion = 'idle'
+    player.update(cam, [truck])
+    expect(ctx.gains[2].gain.target).toBe(0)
+    expect(ctx.gains[3].gain.target).toBe(idle)
+    expect(ctx.sources.map((s) => s.stopped)).toEqual([true, true, false])
+  })
+
   it('creates nothing while the master gain is 0', async () => {
     const { player, contexts } = make(() => 0)
     player.update(cam, [sts('A', 30)])

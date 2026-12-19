@@ -11,6 +11,7 @@ export type SoundKind =
   | 'twistlock'
   | 'landingThud'
   | 'reverseBeeper'
+  | 'truckIdle'
   | 'truckEngine'
   | 'airBrake'
   | 'harbourAmbience'
@@ -70,7 +71,8 @@ export const SOUND_PROFILES: Record<SoundKind, SoundProfile> = {
   twistlock: { when: { sts: ['locking', 'unlocking'], asc: ['locking', 'unlocking'], shc: ['locking', 'unlocking'] }, refDistanceM: 15, maxDistanceM: 160, level: 0.7, loop: false },
   landingThud: { when: { sts: ['landing'], asc: ['landing'], shc: ['landing'] }, refDistanceM: 20, maxDistanceM: 220, level: 0.8, loop: false },
   reverseBeeper: { when: { shc: ['reversing'], truck: ['reversing'] }, refDistanceM: 12, maxDistanceM: 130, level: 0.5, loop: true },
-  truckEngine: { when: { truck: ['idle', 'driving'] }, refDistanceM: 8, maxDistanceM: 80, level: 0.3, loop: true },
+  truckIdle: { when: { truck: ['idle'] }, refDistanceM: 8, maxDistanceM: 80, level: 0.14, loop: true },
+  truckEngine: { when: { truck: ['driving'] }, refDistanceM: 8, maxDistanceM: 80, level: 0.3, loop: true },
   airBrake: { when: { truck: ['braking'] }, refDistanceM: 8, maxDistanceM: 90, level: 0.5, loop: false },
   harbourAmbience: { when: { harbour: ['idle'] }, refDistanceM: 0, maxDistanceM: Infinity, level: 0.12, loop: true, positional: false },
 }
