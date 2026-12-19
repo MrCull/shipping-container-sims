@@ -175,8 +175,11 @@ export class PositionalSound {
       return
     }
     try {
-      if (this.ctx) r.gain.gain.setTargetAtTime(0, this.ctx.currentTime, SMOOTH_S / 2)
-      r.source.stop((this.ctx?.currentTime ?? 0) + 0.12)
+      // Let the louder road noise decay over the returning idle rumble.
+      const release = r.voice.sound === 'truckEngine' ? 0.08 : SMOOTH_S / 2
+      const now = this.ctx?.currentTime ?? 0
+      r.gain.gain.setTargetAtTime(0, now, release)
+      r.source.stop(now + 6 * release)
       r.source.onended = () => {
         r.source.disconnect()
         r.gain.disconnect()
