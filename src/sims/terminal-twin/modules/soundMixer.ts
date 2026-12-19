@@ -6,6 +6,10 @@
  */
 
 export type SoundKind =
+  | 'ascWarning'
+  | 'stsWarning'
+  | 'hoistUp'
+  | 'hoistDown'
   | 'carrier'
   | 'vessel'
   | 'reefer'
@@ -23,7 +27,7 @@ export type SoundKind =
  * hoist moving; `locking`, `unlocking`, `landing` and `braking` are short one-shot moments; `driving`/`reversing`
  * are vehicles under way.
  */
-export type MotionState = 'idle' | 'working' | 'gantrying' | 'driving' | 'reversing' | 'locking' | 'unlocking' | 'landing' | 'braking'
+export type MotionState = 'gantryStart' | 'raising' | 'lowering' | 'idle' | 'working' | 'gantrying' | 'driving' | 'reversing' | 'locking' | 'unlocking' | 'landing' | 'braking'
 /** `harbour` is the scene's own ambience source: not a machine, not positional. */
 export type MachineKind = 'sts' | 'asc' | 'shc' | 'truck' | 'harbour' | 'reefer' | 'vessel'
 
@@ -69,6 +73,10 @@ export interface SoundProfile {
 }
 
 export const SOUND_PROFILES: Record<SoundKind, SoundProfile> = {
+  ascWarning: { when: { asc: ['gantryStart'] }, refDistanceM: 20, maxDistanceM: 130, level: 0.19, loop: false },
+  stsWarning: { when: { sts: ['gantryStart'] }, refDistanceM: 32, maxDistanceM: 200, level: 0.21, loop: false },
+  hoistUp: { when: { asc: ['raising'], sts: ['raising'] }, refDistanceM: 24, maxDistanceM: 135, level: 0.24, loop: false },
+  hoistDown: { when: { asc: ['lowering'], sts: ['lowering'] }, refDistanceM: 24, maxDistanceM: 135, level: 0.22, loop: false },
   carrier: { when: { shc: ['driving'] }, refDistanceM: 24, maxDistanceM: 175, level: 0.32, loop: true },
   vessel: { when: { vessel: ['idle'] }, refDistanceM: 55, maxDistanceM: 300, level: 0.22, loop: true },
   reefer: { when: { reefer: ['idle'] }, refDistanceM: 9, maxDistanceM: 55, level: 0.2, loop: true },

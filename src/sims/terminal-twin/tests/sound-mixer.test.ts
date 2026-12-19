@@ -22,7 +22,7 @@ describe('sound mixer', () => {
     expect(near.gain).toBeCloseTo(same.gain, 2)
   })
 
-  it('keeps crane travel and hoist motion silent', () => {
+  it('keeps generic crane states silent between explicit movement cues', () => {
     for (const machine of ['asc', 'sts'] as const) {
       expect(mixSources(cam, [{ ...moving('A', 1), machine, motion: 'gantrying' }, { ...moving('B', 1), machine, motion: 'working' }])).toEqual([])
     }

@@ -9,6 +9,10 @@ import { diffVoices, mixSources, SOUND_PROFILES, type SoundKind, type SoundSourc
 
 export const positionalUrls: Record<SoundKind, string> = {
   // Source recordings and edits are credited in public/credits/terminal-twin*.txt.
+  ascWarning: new URL('../assets/sounds/Dortmund-warning.wav', import.meta.url).href,
+  stsWarning: new URL('../assets/sounds/Rauma-warning.wav', import.meta.url).href,
+  hoistUp: new URL('../assets/sounds/Hoist-take-up.wav', import.meta.url).href,
+  hoistDown: new URL('../assets/sounds/Hoist-pay-out.wav', import.meta.url).href,
   truckIdle: new URL('../assets/sounds/gdynia-idle.wav', import.meta.url).href,
   truckEngine: new URL('../assets/sounds/gdynia-drive.wav', import.meta.url).href,
   twistlock: new URL('../assets/sounds/Dockside-latch.wav', import.meta.url).href,
@@ -73,6 +77,7 @@ export class PositionalSound {
   private master: GainNode | null = null
   private buffers = new Map<SoundKind, AudioBuffer>()
   private loading = new Set<SoundKind>()
+  private nextWarningTime = 0
   private running = new Map<string, Running>()
   private disposed = false
 
@@ -137,12 +142,21 @@ export class PositionalSound {
     for (const v of diff.start) {
       const buffer = this.buffers.get(v.sound)
       if (!buffer) this.load(ctx, v.sound)
-      else this.start(ctx, buffer, v)
+      else {
+        // Loudest first. Keep a quiet interval even at accelerated simulation speeds.
+        if (v.sound === 'ascWarning' || v.sound === 'stsWarning') {
+          if (ctx.currentTime < this.nextWarningTime) continue
+          this.nextWarningTime = ctx.currentTime + buffer.duration + 2
+        }
+        const afterImpact = v.sound === 'release' && voices.some(other =>
+          other.sourceId === v.sourceId && (other.sound === 'landingThud' || other.sound === 'shipLanding'))
+        this.start(ctx, buffer, v, afterImpact ? 0.16 : 0)
+      }
     }
     for (const v of diff.update) this.retune(ctx, v)
   }
 
-  private start(ctx: AudioContextLike, buffer: AudioBuffer, voice: Voice): void {
+  private start(ctx: AudioContextLike, buffer: AudioBuffer, voice: Voice, delay: number): void {
     try {
       const source = ctx.createBufferSource()
       const gain = ctx.createGain()
@@ -153,7 +167,7 @@ export class PositionalSound {
       source.connect(gain)
       gain.connect(this.master!)
       // Keep the attack of a latch or impact. Only continuous loops need staggered phases.
-      source.start(0, source.loop ? phaseOf(voice.key) * buffer.duration : 0)
+      source.start(delay ? ctx.currentTime + delay : 0, source.loop ? phaseOf(voice.key) * buffer.duration : 0)
       this.running.set(voice.key, { voice, source, gain })
     } catch {
       // no audio support
@@ -171,7 +185,9 @@ export class PositionalSound {
     const r = this.running.get(key)
     if (!r) return
     this.running.delete(key)
-    if (!SOUND_PROFILES[r.voice.sound].loop) {
+    // The winch runs once from its attack, fading early if the spreader stops or reverses.
+    const hoist = r.voice.sound === 'hoistUp' || r.voice.sound === 'hoistDown'
+    if (!hoist && !SOUND_PROFILES[r.voice.sound].loop) {
       // a one-shot rings out; only its nodes are freed when it ends
       r.source.onended = () => {
         r.source.disconnect()
@@ -181,7 +197,7 @@ export class PositionalSound {
     }
     try {
       // Let the louder road noise decay over the returning idle rumble.
-      const release = r.voice.sound === 'truckEngine' ? 0.08 : SMOOTH_S / 2
+      const release = hoist || r.voice.sound === 'truckEngine' ? 0.08 : SMOOTH_S / 2
       const now = this.ctx?.currentTime ?? 0
       r.gain.gain.setTargetAtTime(0, now, release)
       r.source.stop(now + 6 * release)

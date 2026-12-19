@@ -99,7 +99,7 @@ export interface SoundShot {
   t: number
   machine: 'sts' | 'asc' | 'shc' | 'truck'
   id: string
-  motion: 'locking' | 'unlocking' | 'landing' | 'braking'
+  motion: 'gantryStart' | 'locking' | 'unlocking' | 'landing' | 'braking'
   x: number
   y: number
   z: number
@@ -742,6 +742,13 @@ export class SceneModel {
     return i >= 0 && time < list[i].t1 && list[i].from !== list[i].to
   }
 
+  hoistMotion(id: string, time: number): 'raising' | 'lowering' | null {
+    const list = this.axisSegments[id]?.hoist ?? []
+    const segment = list[lastAtOrBefore(list, time, (s) => s.t0)]
+    if (!segment || time >= segment.t1 || segment.from === segment.to) return null
+    return segment.to > segment.from ? 'raising' : 'lowering'
+  }
+
   /** True while an STS or ASC trolley or hoist segment is in progress at `time`. */
   isWorking(id: string, time: number): boolean {
     const axes = this.axisSegments[id]
@@ -777,6 +784,19 @@ export class SceneModel {
    */
   shotsBetween(t0: number, t1: number): SoundShot[] {
     const out: SoundShot[] = []
+    // Use the same rail segments as the beacons. Resuming or approaching mid-run stays quiet.
+    const warn = (id: string, machine: 'asc' | 'sts') => {
+      const list = this.axisSegments[id].gantry
+      const i = lastAtOrBefore(list, t1, (s) => s.t0)
+      const run = list[i]
+      if (!run || run.t0 <= t0 || run.t1 <= t1 || run.from === run.to) return
+      const previous = list[i - 1]
+      if (previous && previous.t1 === run.t0 && previous.from !== previous.to) return
+      const x = machine === 'asc' ? this.blockOfAsc(id).x : run.from
+      out.push({ t: run.t0, machine, id, motion: 'gantryStart', x, y: 4, z: machine === 'asc' ? run.from : 0 })
+    }
+    for (const { id } of this.config.sts) warn(id, 'sts')
+    for (const id of this.ascIds) warn(id, 'asc')
     let lo = 0
     let hi = this.handoffs.length
     while (lo < hi) {

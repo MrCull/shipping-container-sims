@@ -771,14 +771,19 @@ selects idle and driving. Play previews one sample at the shared effects level w
   drop most by design. `SoundPlayer` plays cues at base level x gain; at gain 0 no `Audio` object is created; a gain
   change retunes sounds still playing. `minGapMs`: landed 150 ms up to x10, 600 ms to x60, 2.5 s above; horns 3 s, 12 s above x60.
 - **Positional** (#125, #129): kind renderers push `SoundSource`s into `KindFrame.sounds`; `ShotTracker`
-  (`soundShots.ts`) adds one-shots from `SceneModel.shotsBetween(t0, t1)` (custody handoffs, truck leg ends), each kept
+  (`soundShots.ts`) adds one-shots from `SceneModel.shotsBetween(t0, t1)` (gantry starts, custody handoffs, truck leg ends), each kept
   `SHOT_MS` 300 ms of wall clock so it is heard at any speed; seeks, rewinds and a paused clock make none.
   `modules/soundMixer.ts#mixSources` (pure) returns at most `MAX_VOICES` 12 voices (loudest, ties by id); `diffVoices`
   gives start / stop / retune. `PositionalSound` (Web Audio, lazy, nothing created at gain 0) loops one buffer per voice
-  through one master `GainNode`.
+  through one master `GainNode`. A rail start plays a single warning with a shared two-second gap after it ends.
+  Hoists play one directional run up to six seconds and fade on stop. Release follows a simultaneous impact by 160 ms.
 
 | `SOUND_PROFILES` entry | When | Ref / max distance (m) | Level | Loop |
 |---|---|---|---|---|
+| `ascWarning` | ASC · travel warning | 20 / 130 | 0.19 | no |
+| `stsWarning` | STS · travel warning | 32 / 200 | 0.21 | no |
+| `hoistUp` | Spreader · lift | 24 / 135 | 0.24 | no |
+| `hoistDown` | Spreader · lower | 24 / 135 | 0.22 | no |
 | `twistlock` | STS, ASC, SHC lock | 18 / 160 | 0.56 | no |
 | `release` | STS, ASC, SHC unlock | 18 / 160 | 0.35 | no |
 | `shipLanding` | STS set down | 28 / 250 | 0.72 | no |

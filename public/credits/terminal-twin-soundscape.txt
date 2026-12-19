@@ -85,3 +85,27 @@ Vincent Duseigne, Breskens, Nederlands - Ferry leaving the harbour, CC BY 3.0, h
 https://creativecommons.org/licenses/by/3.0/
 Mono excerpt, 35 Hz low cut, 500 ms loop crossfade, loudness match and peak control. Layered Breskens-departure with variable shaft harmonics, filtered noise and phase envelope.
 Ferry propeller wash standing in for a box ship. Propeller gathering speed.
+
+Dortmund-warning.wav (ascWarning)
+Konrad Gutkowski and Jonathan Nicolai / Work With Sounds, WWS ContainerTerminalatthePortofDortmund.ogg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:WWS_ContainerTerminalatthePortofDortmund.ogg
+https://creativecommons.org/licenses/by/4.0/
+Mono excerpt, 720 Hz low cut, 500 ms loop crossfade, loudness match and peak control.
+Distant pulsed warning at Dortmund container terminal with background movement.
+
+Rauma-warning.wav (stsWarning)
+Teemu Ahola / Work With Sounds / Werstas, WWS Mobileharbourcrane.ogg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:WWS_Mobileharbourcrane.ogg
+https://creativecommons.org/licenses/by/4.0/
+Mono excerpt, 750 Hz low cut, 500 ms loop crossfade, loudness match and peak control.
+Three clear pulses from a Gottwald mobile crane operation. Gantry travel proxy.
+
+Hoist-take-up.wav (hoistUp)
+Wu,Tsan-Cheng, 馬公港, Penghu County - Ice making factory, CC BY 3.0, https://archive.org/details/aporee_26652_30754
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 46 Hz low cut, 500 ms loop crossfade, loudness match and peak control. Variable playback rate, motor harmonics and distance envelope.
+Winch ramps up under load and brakes to a stop.
+
+Hoist-pay-out.wav (hoistDown)
+Wu,Tsan-Cheng, 興港北街, Magong City - Ice making factory, CC BY 3.0, https://archive.org/details/aporee_26870_30981
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 42 Hz low cut, 500 ms loop crossfade, loudness match and peak control. Variable playback rate, motor harmonics and distance envelope.
+Lowering run with a softer coast down.
