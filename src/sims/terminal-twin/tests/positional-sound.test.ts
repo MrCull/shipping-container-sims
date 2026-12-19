@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { PositionalSound, type AudioContextLike } from '../modules/positionalSound'
-import type { SoundSource } from '../modules/soundMixer'
+import { SOUND_PROFILES, type SoundSource } from '../modules/soundMixer'
 
 class FakeParam {
   value = 1
@@ -193,7 +193,7 @@ describe('PositionalSound', () => {
       },
     })
     player.update(cam, [sts('A', 30)])
-    expect(new Set(loaded).size).toBe(8)
+    expect(loaded.sort()).toEqual(Object.keys(SOUND_PROFILES).sort())
   })
 
   it('plays the non-positional harbour ambience through the master gain and silences it on mute', async () => {

@@ -782,7 +782,7 @@ or 0 while muted; default unmuted at 40% master, 100% effects). Terminal Twin ha
 | `twistlock` | STS, ASC, SHC lock or unlock | 15 / 160 | 0.7 | no |
 | `landingThud` | set down (not carrier to carrier) | 20 / 220 | 0.8 | no |
 | `reverseBeeper` | SHC, truck reversing | 12 / 130 | 0.5 | yes |
-| `truckIdle` | visible trucks waiting | 8 / 80 | 0.14 | yes |
+| `truckIdle` | visible trucks waiting | 8 / 80 | 0.25 | yes |
 | `truckEngine` | visible trucks driving | 8 / 80 | 0.3 | yes |
 | `airBrake` | truck drive leg ends | 8 / 90 | 0.5 | no |
 | `harbourAmbience` | always (`HARBOUR_SOURCE`), not positional, counts toward 12 but never crowded out | all | 0.12 | yes |
