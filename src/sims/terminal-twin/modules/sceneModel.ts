@@ -735,14 +735,14 @@ export class SceneModel {
     return { x: value('trolley', start.x), z: value('gantry', start.z), hoistY: value('hoist', start.hoistY) }
   }
 
-  /** True while the STS or ASC `id` travels along its rails at `time` (a gantry-axis segment is in progress). Drives the gantry alarm and beacons. */
+  /** True while the STS or ASC `id` travels along its rails at `time` (a gantry-axis segment is in progress). Drives the gantry beacons. */
   isGantrying(id: string, time: number): boolean {
     const list = this.axisSegments[id]?.gantry ?? []
     const i = lastAtOrBefore(list, time, (s) => s.t0)
     return i >= 0 && time < list[i].t1 && list[i].from !== list[i].to
   }
 
-  /** True while an STS or ASC trolley or hoist segment is in progress at `time` (the motor and cable whine). */
+  /** True while an STS or ASC trolley or hoist segment is in progress at `time`. */
   isWorking(id: string, time: number): boolean {
     const axes = this.axisSegments[id]
     if (!axes) return false

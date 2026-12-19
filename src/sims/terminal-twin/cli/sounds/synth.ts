@@ -46,14 +46,6 @@ function beep(out: Float32Array, startS: number, durS: number, hz: number, amp: 
   }
 }
 
-/** Gantry travel alarm: a two-tone electronic warble, then a pause, seamlessly loopable (1.2 s). */
-function gantryAlarm(): Float32Array {
-  const out = new Float32Array(Math.round(1.2 * SAMPLE_RATE))
-  beep(out, 0, 0.25, 1100, 0.7)
-  beep(out, 0.35, 0.25, 1450, 0.7)
-  return out
-}
-
 /** Deterministic pseudo-random numbers in 0..1 (mulberry32): the same seed always gives the same sound. */
 function rng(seed: number): () => number {
   let a = seed >>> 0
@@ -79,19 +71,7 @@ function normalize(out: Float32Array, peak: number): Float32Array {
   return out
 }
 
-/** STS and ASC trolley and hoist: motor hum with cable whine, a wavering high tone, 1 s loop (whole cycles only). */
-function motorWhine(): Float32Array {
-  const out = new Float32Array(SAMPLE_RATE)
-  periodic(out, 95, 0.5)
-  periodic(out, 190, 0.3, 0.2)
-  periodic(out, 640, 0.25, 0.1)
-  periodic(out, 1310, 0.35) // cable whine
-  periodic(out, 1317, 0.2, 0.4) // beats against it: the waver
-  periodic(out, 2620, 0.08)
-  return normalize(out, 0.5)
-}
-
-/** Reversing beeper: one 0.4 s beep per second at 1 kHz (plain, unlike the gantry warble), seamlessly loopable. */
+/** Reversing beeper: one 0.4 s beep per second at 1 kHz, seamlessly loopable. */
 function reverseBeeper(): Float32Array {
   const out = new Float32Array(SAMPLE_RATE)
   beep(out, 0, 0.4, 1000, 0.6)
@@ -193,8 +173,6 @@ function harbourAmbience(): Float32Array {
 
 /** Every generated file: name to samples. */
 export const SYNTHS: Record<string, () => Float32Array> = {
-  'gantry-alarm.wav': gantryAlarm,
-  'motor-whine.wav': motorWhine,
   'twistlock.wav': twistlock,
   'landing-thud.wav': landingThud,
   'reverse-beeper.wav': reverseBeeper,

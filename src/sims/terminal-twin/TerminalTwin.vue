@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
+import AdvancedSounds from './components/AdvancedSounds.vue'
 import FpsChip from './components/FpsChip.vue'
 import DashboardHost from './components/DashboardHost.vue'
 import FinalReport from './components/FinalReport.vue'
@@ -86,6 +87,7 @@ onBeforeUnmount(() => {
     >
       <FpsChip />
     </Teleport>
+    <AdvancedSounds v-if="hasHeaderSlot" />
     <TopBar
       v-if="store.hasScenario"
       :show-graphics="!webglFailed"

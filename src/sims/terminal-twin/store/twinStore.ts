@@ -42,6 +42,7 @@ import { DEFAULT_SCENARIO_NAME } from '../terminals'
 import { NO_OVERLAYS, type OverlayState } from '../modules/overlays'
 import type { RenderedLivery, SceneStats } from '../modules/sceneRenderer'
 import { CuePlanner } from '../modules/cues'
+import { readSamples, saveSamples, type Sample } from '../modules/soundSettings'
 import { SoundPlayer } from '../modules/soundPlayer'
 import { PositionalSound } from '../modules/positionalSound'
 import type { AtmosphereState } from '../modules/atmosphereRig'
@@ -357,11 +358,19 @@ export const useTwinStore = defineStore('terminal-twin', () => {
 
   /** Sound effects (TT-21): the shared effects gain (master volume times effects level, 0 while muted; `stores/audio.ts`) scales all playback. */
   const audio = useAudioStore()
-  const sounds = markRaw(new SoundPlayer(() => audio.sfxGain))
+  const previewingSound = ref(false)
+  const sceneGain = () => previewingSound.value ? 0 : audio.sfxGain
+  const enabledSamples = ref(readSamples(browserStorage()))
+  const enabled = (sample: Sample) => enabledSamples.value.includes(sample)
+  const sounds = markRaw(new SoundPlayer(sceneGain, enabled))
+  watch(enabledSamples, (samples) => {
+    saveSamples(browserStorage(), samples)
+    sounds.applyGain()
+  }, { deep: true })
   /** Positional sound (#125): looping voices placed by the sound mixer, through the same effects gain. */
-  const positional = markRaw(new PositionalSound(() => audio.sfxGain))
+  const positional = markRaw(new PositionalSound(sceneGain, { enabled }))
   watch(
-    () => audio.sfxGain,
+    sceneGain,
     () => {
       sounds.applyGain()
       positional.applyGain()
@@ -1234,6 +1243,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     setDashboardTab,
     refreshDashboard,
     helpOpen,
+    previewingSound,
+    enabledSamples,
     sounds,
     positional,
     lockDaylight,

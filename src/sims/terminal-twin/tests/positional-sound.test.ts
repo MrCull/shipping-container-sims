@@ -58,7 +58,7 @@ class FakeContext {
 }
 
 const cam = { x: 0, y: 10, z: 0 }
-const sts = (id: string, x: number, motion: SoundSource['motion'] = 'gantrying'): SoundSource => ({ id, machine: 'sts', x, y: 10, z: 0, motion })
+const moving = (id: string, x: number, motion: SoundSource['motion'] = 'driving'): SoundSource => ({ id, machine: 'truck', x, y: 10, z: 0, motion })
 
 function make(masterGain: () => number) {
   const contexts: FakeContext[] = []
@@ -98,24 +98,24 @@ describe('PositionalSound', () => {
 
   it('creates nothing while the master gain is 0', async () => {
     const { player, contexts } = make(() => 0)
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     await flush()
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     expect(contexts).toHaveLength(0)
     expect(player.stats().voices).toEqual([])
   })
 
-  it('starts a looping voice for a gantrying source and stops it when the gantry ends', async () => {
+  it('starts a looping voice for a moving truck and stops it when the truck leaves', async () => {
     const { player, contexts } = make(() => 0.4)
-    player.update(cam, [sts('A', 30)]) // creates the context and starts loading
+    player.update(cam, [moving('A', 30)]) // creates the context and starts loading
     await flush()
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     const ctx = contexts[0]
     expect(ctx.sources).toHaveLength(1)
     expect(ctx.sources[0].loop).toBe(true)
     expect(ctx.sources[0].started).not.toBeNull()
-    expect(player.stats().voices.map((v) => v.key)).toEqual(['gantryAlarm:A'])
-    player.update(cam, [sts('A', 30, 'idle')])
+    expect(player.stats().voices.map((v) => v.key)).toEqual(['truckEngine:A'])
+    player.update(cam, [])
     expect(ctx.sources[0].stopped).toBe(true)
     expect(player.stats().voices).toEqual([])
   })
@@ -123,9 +123,9 @@ describe('PositionalSound', () => {
   it('routes every voice through one master gain node set from the shared gain, and retunes it live', async () => {
     let gain = 0.4
     const { player, contexts } = make(() => gain)
-    player.update(cam, [sts('A', 30), sts('B', 60)])
+    player.update(cam, [moving('A', 30), moving('B', 60)])
     await flush()
-    player.update(cam, [sts('A', 30), sts('B', 60)])
+    player.update(cam, [moving('A', 30), moving('B', 60)])
     const ctx = contexts[0]
     const master = ctx.gains[0]
     expect(master.gain.value).toBeCloseTo(0.4)
@@ -140,24 +140,24 @@ describe('PositionalSound', () => {
   it('goes silent on mute (all voices stop) and resumes when unmuted', async () => {
     let gain = 0.4
     const { player, contexts } = make(() => gain)
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     await flush()
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     gain = 0
     player.applyGain()
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     expect(contexts[0].sources[0].stopped).toBe(true)
     expect(player.stats().voices).toEqual([])
     gain = 0.4
     player.applyGain()
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     expect(contexts[0].sources).toHaveLength(2)
     expect(player.stats().voices).toHaveLength(1)
   })
 
   it('makes a nearer machine louder and keeps at most 12 voices', async () => {
     const { player } = make(() => 1)
-    const many = Array.from({ length: 20 }, (_, i) => sts(`S${i}`, 30 + i * 5))
+    const many = Array.from({ length: 20 }, (_, i) => moving(`S${i}`, 30 + i * 5))
     player.update(cam, many)
     await flush()
     player.update(cam, many)
@@ -192,7 +192,7 @@ describe('PositionalSound', () => {
         return Promise.resolve({ duration: 1 } as AudioBuffer)
       },
     })
-    player.update(cam, [sts('A', 30)])
+    player.update(cam, [moving('A', 30)])
     expect(loaded.sort()).toEqual(Object.keys(SOUND_PROFILES).sort())
   })
 

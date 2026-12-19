@@ -7,9 +7,7 @@
  */
 import { diffVoices, mixSources, SOUND_PROFILES, type SoundKind, type SoundSource, type Vec3, type Voice } from './soundMixer'
 
-const urls: Record<SoundKind, string> = {
-  gantryAlarm: new URL('../assets/sounds/gantry-alarm.wav', import.meta.url).href,
-  motorWhine: new URL('../assets/sounds/motor-whine.wav', import.meta.url).href,
+export const positionalUrls: Record<SoundKind, string> = {
   twistlock: new URL('../assets/sounds/twistlock.wav', import.meta.url).href,
   landingThud: new URL('../assets/sounds/landing-thud.wav', import.meta.url).href,
   reverseBeeper: new URL('../assets/sounds/reverse-beeper.wav', import.meta.url).href,
@@ -19,7 +17,7 @@ const urls: Record<SoundKind, string> = {
   airBrake: new URL('../assets/sounds/air-brake.wav', import.meta.url).href,
   harbourAmbience: new URL('../assets/sounds/harbour-ambience.wav', import.meta.url).href,
 }
-const ALL_SOUNDS = Object.keys(urls) as SoundKind[]
+const ALL_SOUNDS = Object.keys(positionalUrls) as SoundKind[]
 
 /** The parts of an AudioContext this layer uses (a fake stands in for it in tests). */
 export interface AudioContextLike {
@@ -34,6 +32,7 @@ export interface AudioContextLike {
 }
 
 export interface PositionalSoundOptions {
+  enabled?: (sound: SoundKind) => boolean
   createContext?: () => AudioContextLike
   loadBuffer?: (ctx: AudioContextLike, sound: SoundKind) => Promise<AudioBuffer>
 }
@@ -53,7 +52,7 @@ function defaultCreateContext(): AudioContextLike {
 }
 
 async function defaultLoadBuffer(ctx: AudioContextLike, sound: SoundKind): Promise<AudioBuffer> {
-  const res = await fetch(urls[sound])
+  const res = await fetch(positionalUrls[sound])
   return ctx.decodeAudioData!(await res.arrayBuffer())
 }
 
@@ -123,7 +122,7 @@ export class PositionalSound {
       this.stopAll()
       return
     }
-    const voices = mixSources(camera, sources)
+    const voices = mixSources(camera, sources, { enabled: this.opts.enabled })
     if (voices.length === 0 && this.running.size === 0) return
     const ctx = this.ensureContext()
     if (!ctx || !this.master) return

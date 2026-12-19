@@ -1,6 +1,6 @@
 # Asset pipeline
 
-Checked against ENGINE_VERSION 0.60.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when you add or change a GLB model, a livery or atlas, a sidecar, an asset budget, or a synthesized sound;
 when `tt:assets:check` or `tt:sounds:check` fails in CI; or when you need the dev asset viewer. How the renderer uses
@@ -297,10 +297,10 @@ Terminal-specific scenery is described in the terminal's folder (`terminals/<id>
 - `pnpm run tt:sounds` writes `assets/sounds/*.wav` from `cli/sounds/synth.ts#SYNTHS` (pure maths at `SAMPLE_RATE`
   22 050 Hz, a seeded mulberry32 PRNG for noise). `pnpm run tt:sounds:check` regenerates in memory and fails on any
   byte of drift, naming the file (`Sounds are up to date.`, exit 0). It runs in `pnpm test` (`tests/sound-synth.test.ts`) and as a CI step.
-- WAVs: `gantry-alarm`, `motor-whine`, `twistlock`, `landing-thud`, `reverse-beeper`, `truck-engine`, `air-brake`,
+- WAVs: `twistlock`, `landing-thud`, `reverse-beeper`, `truck-engine`, `air-brake`,
   `harbour-ambience` (8 s whole-cycle loop). MP3 cues (`container-landed`, `horn-small`, `horn-large` cut to 1.7 s,
   `scenario-complete`) are copies from `available-media/sound-samples`. No music.
-- **Adding a sound:** one `SYNTHS` entry, one `SOUND_PROFILES` entry (`modules/soundMixer.ts`) and a `urls` entry in
+- **Adding a synthesized sound:** one `SYNTHS` entry, one `SOUND_PROFILES` entry (`modules/soundMixer.ts`) and a `urls` entry in
   `modules/positionalSound.ts`, then `pnpm run tt:sounds`.
 
 ## Adding the next asset

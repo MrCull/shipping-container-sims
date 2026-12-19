@@ -6,8 +6,6 @@
  */
 
 export type SoundKind =
-  | 'gantryAlarm'
-  | 'motorWhine'
   | 'twistlock'
   | 'landingThud'
   | 'reverseBeeper'
@@ -53,11 +51,11 @@ export interface Voice {
 export interface SoundProfile {
   /** Motion states in which the machine makes this sound, by machine kind. */
   when: Partial<Record<MachineKind, readonly MotionState[]>>
-  /** Full level inside this distance (m). */
+  /** Distance (m) where geometric spreading costs 3 dB. */
   refDistanceM: number
   /** Silent from this distance on (m). */
   maxDistanceM: number
-  /** Level at the reference distance. */
+  /** Level at the source. */
   level: number
   /** Loops while its state lasts (true) or plays once from its start (false). */
   loop: boolean
@@ -66,13 +64,11 @@ export interface SoundProfile {
 }
 
 export const SOUND_PROFILES: Record<SoundKind, SoundProfile> = {
-  gantryAlarm: { when: { sts: ['gantrying'], asc: ['gantrying'] }, refDistanceM: 40, maxDistanceM: 500, level: 0.6, loop: true },
-  motorWhine: { when: { sts: ['working'], asc: ['working'] }, refDistanceM: 25, maxDistanceM: 220, level: 0.35, loop: true },
   twistlock: { when: { sts: ['locking', 'unlocking'], asc: ['locking', 'unlocking'], shc: ['locking', 'unlocking'] }, refDistanceM: 15, maxDistanceM: 160, level: 0.7, loop: false },
   landingThud: { when: { sts: ['landing'], asc: ['landing'], shc: ['landing'] }, refDistanceM: 20, maxDistanceM: 220, level: 0.8, loop: false },
   reverseBeeper: { when: { shc: ['reversing'], truck: ['reversing'] }, refDistanceM: 12, maxDistanceM: 130, level: 0.5, loop: true },
-  truckIdle: { when: { truck: ['idle'] }, refDistanceM: 8, maxDistanceM: 80, level: 0.25, loop: true },
-  truckEngine: { when: { truck: ['driving'] }, refDistanceM: 8, maxDistanceM: 80, level: 0.3, loop: true },
+  truckIdle: { when: { truck: ['idle'] }, refDistanceM: 30, maxDistanceM: 220, level: 0.42, loop: true },
+  truckEngine: { when: { truck: ['driving'] }, refDistanceM: 30, maxDistanceM: 220, level: 0.65, loop: true },
   airBrake: { when: { truck: ['braking'] }, refDistanceM: 8, maxDistanceM: 90, level: 0.5, loop: false },
   harbourAmbience: { when: { harbour: ['idle'] }, refDistanceM: 0, maxDistanceM: Infinity, level: 0.12, loop: true, positional: false },
 }
@@ -80,24 +76,25 @@ export const SOUND_PROFILES: Record<SoundKind, SoundProfile> = {
 /** Voices playing at once, at most. */
 export const MAX_VOICES = 12
 /** Quieter than this is not worth a voice. */
-const MIN_GAIN = 0.01
+const MIN_GAIN = 0.001
 
-/** Level at `distanceM`: inverse distance beyond the reference, faded to zero at the maximum so voices end cleanly. */
+/** Smooth inverse-distance rolloff with a soft cutoff, including as the camera passes directly overhead. */
 export function attenuate(profile: SoundProfile, distanceM: number): number {
+  if (profile.positional === false) return profile.level
   if (distanceM >= profile.maxDistanceM) return 0
-  if (distanceM <= profile.refDistanceM) return profile.level
-  const span = profile.maxDistanceM - profile.refDistanceM
-  const fade = 1 - ((distanceM - profile.refDistanceM) / span) ** 2
-  return profile.level * (profile.refDistanceM / distanceM) * fade
+  const t = distanceM / profile.maxDistanceM
+  const fade = 1 - t * t * (3 - 2 * t)
+  return profile.level * fade / Math.hypot(1, distanceM / profile.refDistanceM)
 }
 
-export function mixSources(camera: Vec3, sources: readonly SoundSource[], opts: { maxVoices?: number } = {}): Voice[] {
+export function mixSources(camera: Vec3, sources: readonly SoundSource[], opts: { maxVoices?: number; enabled?: (sound: SoundKind) => boolean } = {}): Voice[] {
   const voices: Voice[] = []
   const ambient: Voice[] = []
   for (const s of sources) {
     for (const sound of SOUND_KINDS) {
       const profile = SOUND_PROFILES[sound]
       if (!profile.when[s.machine]?.includes(s.motion)) continue
+      if (opts.enabled && !opts.enabled(sound)) continue
       if (profile.positional === false) {
         ambient.push({ key: `${sound}:${s.id}`, sound, sourceId: s.id, gain: profile.level })
         continue

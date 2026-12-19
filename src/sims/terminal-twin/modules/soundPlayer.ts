@@ -9,7 +9,7 @@
 import { scaleGain } from '@/stores/audio'
 import { SoundThrottle, type Cue, type CueKind } from './cues'
 
-const urls = {
+export const cueUrls = {
   landed: new URL('../assets/sounds/container-landed.mp3', import.meta.url).href,
   hornSmall: new URL('../assets/sounds/horn-small.mp3', import.meta.url).href,
   hornLarge: new URL('../assets/sounds/horn-large.mp3', import.meta.url).href,
@@ -17,8 +17,10 @@ const urls = {
 }
 
 /** The samples hold three horn blasts: cut them to one short one. */
-const HORN_MS = 1700
+export const HORN_MS = 1700
 const LOG_CAP = 200
+
+type CueSample = keyof typeof cueUrls
 
 export interface PlayedSound {
   kind: CueKind
@@ -27,9 +29,12 @@ export interface PlayedSound {
 }
 
 export class SoundPlayer {
-  private active = new Set<{ audio: HTMLAudioElement; base: number }>()
+  private active = new Set<{ audio: HTMLAudioElement; base: number; sample: CueSample }>()
   /** `masterGain` reads the shared effects gain: master volume times effects level, 0 while muted. */
-  constructor(private masterGain: () => number = () => 1) {}
+  constructor(
+    private masterGain: () => number = () => 1,
+    private enabled: (sample: CueSample) => boolean = () => true,
+  ) {}
 
   private throttle = new SoundThrottle()
   private log: PlayedSound[] = []
@@ -37,15 +42,15 @@ export class SoundPlayer {
 
   /** Play the sound of a cue unless throttled. Returns whether it played. */
   play(cue: Cue, speed: number, nowMs: number): boolean {
-    if (this.masterGain() <= 0) return false
+    const sample = cue.kind === 'horn' ? (cue.large ? 'hornLarge' : 'hornSmall') : cue.kind
+    if (!this.enabled(sample) || this.masterGain() <= 0) return false
     if (!this.throttle.allow(cue.kind, speed, nowMs)) return false
     this.played++
     this.log.push({ kind: cue.kind, large: !!cue.large, simT: cue.t })
     if (this.log.length > LOG_CAP) this.log.shift()
     try {
-      const url = cue.kind === 'landed' ? urls.landed : cue.kind === 'complete' ? urls.complete : cue.large ? urls.hornLarge : urls.hornSmall
-      const audio = new Audio(url)
-      const entry = { audio, base: cue.kind === 'landed' ? 0.35 : 0.5 }
+      const audio = new Audio(cueUrls[sample])
+      const entry = { audio, sample, base: cue.kind === 'landed' ? 0.35 : 0.5 } as const
       audio.volume = scaleGain(entry.base, this.masterGain())
       this.active.add(entry)
       const done = () => this.active.delete(entry)
@@ -66,7 +71,12 @@ export class SoundPlayer {
   /** The master gain changed: retune the sounds still playing. */
   applyGain(): void {
     const gain = this.masterGain()
-    for (const { audio, base } of this.active) audio.volume = scaleGain(base, gain)
+    for (const entry of this.active) {
+      if (!this.enabled(entry.sample)) {
+        entry.audio.pause()
+        this.active.delete(entry)
+      } else entry.audio.volume = scaleGain(entry.base, gain)
+    }
   }
 
   /** Dev/test view: how many sounds played and the most recent ones. */
