@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.73.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -330,7 +330,7 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
 - `tt:assets:shots [--base <url>] [--out <dir>] [--no-yard]`: starts Vite on a free port unless `--base`, opens
   `/sim/terminal-twin?viewer=yard`, and through `window.__ttAssets` screenshots each asset at LOD0, LOD1, LOD2 (when
   present) into `.screenshots/assets/` (git-ignored) plus `yard.png` (18,000 instanced boxes). Exit 1 on page errors.
-- `tt:sounds` writes the 8 WAVs of `cli/sounds/synth.ts#SYNTHS` (gantry-alarm, motor-whine, twistlock, landing-thud,
+- `tt:sounds` writes the 6 WAVs of `cli/sounds/synth.ts#SYNTHS` (twistlock, landing-thud,
   reverse-beeper, truck-engine, air-brake, harbour-ambience; 16-bit mono PCM at `SAMPLE_RATE` 22050, no randomness)
   to `assets/sounds/`. `tt:sounds:check` (`--check`) regenerates in memory: `Sounds are up to date.` (exit 0) or the
   drifted files (exit 1). Also `tests/sound-synth.test.ts` and a CI step. Add a sound: one more `SYNTHS` entry.

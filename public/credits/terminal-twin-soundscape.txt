@@ -1,0 +1,87 @@
+Terminal Twin soundscape | Audition edits from Terminal Soundscape
+https://github.com/MrCull/terminal-soundscape/tree/e7d2cdb737534cb6b8b6f7e41ab1098ce6e7adbd/starter
+Truck engine credits are in terminal-twin-trucks.txt.
+
+Dockside-latch.wav (twistlock)
+Fritz Schlüter, Triest, Italien - Trieste - Sailing port, CC BY 3.0, https://archive.org/details/aporee_33996_39098
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 150 Hz low cut, edge fades, loudness match and peak control.
+Sharp metallic snap at Trieste sailing port. Trigger once on lock engagement. Marina hardware stands in for the spreader.
+
+Dockside-release.wav (release)
+Fritz Schlüter, Triest, Italien - Trieste - Sailing port, CC BY 3.0, https://archive.org/details/aporee_33996_39098
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 120 Hz low cut, edge fades, loudness match and peak control.
+Lighter metal chatter from Trieste sailing port. Play once on unlock as a spreader substitute.
+
+Landing-square.wav (landingThud)
+Teemu Ahola / Work With Sounds / Werstas, WWS Containershipgantrycrane.ogg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:WWS_Containershipgantrycrane.ogg
+https://creativecommons.org/licenses/by/4.0/
+Mono excerpt, 66 Hz low cut, edge fades, loudness match and peak control.
+Single blunt knock with a hollow steel tail at Rauma. Cut before the following squeal.
+
+Landing-heavy.wav (shipLanding)
+Teemu Ahola / Work With Sounds / Werstas, WWS Containershipgantrycrane.ogg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:WWS_Containershipgantrycrane.ogg
+https://creativecommons.org/licenses/by/4.0/
+Mono excerpt, 45 Hz low cut, edge fades, loudness match and peak control.
+Deep slam followed by a rolling second thump during ship loading at Rauma.
+
+Dockside-pulse.wav (reverseBeeper)
+Konrad Gutkowski and Jonathan Nicolai / Work With Sounds, WWS ContainerTerminalatthePortofDortmund.ogg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:WWS_ContainerTerminalatthePortofDortmund.ogg
+https://creativecommons.org/licenses/by/4.0/
+Mono excerpt, 620 Hz low cut, 500 ms loop crossfade, loudness match and peak control. Bandpass 940–1110 Hz and single pulse gate.
+Single Dortmund terminal signal isolated from overlapping alarms. Reverse proxy for short manoeuvres, vehicle unknown.
+
+Queue-release.wav (airBrake)
+Lorries at Gdynia container-terminal entrance, Museum of Municipal Engineering, sound recordist Monika Widzicka, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/); resampled to 48 kHz PCM WAV; https://www.soundsofchanges.eu/sound/gdynia-port-container-terminal-2/
+https://creativecommons.org/licenses/by/4.0/
+Mono excerpt, 1250 Hz low cut, edge fades, loudness match and peak control.
+Short air release in Gdynia lorry traffic. Brake proxy, exact valve unknown.
+
+SHC-carry.wav (carrier)
+Teemu Ahola / Work With Sounds / Werstas, WWS Containerreachstackers.ogg, CC BY 4.0, https://commons.wikimedia.org/wiki/File:WWS_Containerreachstackers.ogg
+https://creativecommons.org/licenses/by/4.0/
+Excerpt, mono resample, high-pass, loudness matching with soft peak control and 500 ms crossfade Layered Reach-Rauma with variable shaft harmonics, filtered noise and phase envelope.
+Shuttle carrier diesel proxy with tyre rumble. Steady loaded travel.
+
+Cooler-air.wav (reefer)
+Wu,Tsan-Cheng, 馬公港, Penghu County - Ice making factory, CC BY 3.0, https://archive.org/details/aporee_26652_30754
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 68 Hz low cut, 500 ms loop crossfade, loudness match and peak control.
+Short steady ice plant fan for refrigerated stacks.
+
+Vessel-berth.wav (vessel)
+Vincent Duseigne, Breskens, Nederlands - Ferry leaving the harbour, CC BY 3.0, https://archive.org/details/aporee_42868_48871
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 35 Hz low cut, 500 ms loop crossfade, loudness match and peak control. Layered Breskens-departure with variable shaft harmonics, filtered noise and phase envelope.
+Ferry propeller wash standing in for a box ship. Low auxiliary hum alongside.
+
+Dockside-basin.wav (harbourAmbience)
+Wu,Tsan-Cheng, 北寮漁港, Huxi Township - In the fishing port, CC BY 3.0, https://archive.org/details/aporee_26170_30253
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 80 Hz low cut, 500 ms loop crossfade, loudness match and peak control.
+Soft water, distant hum and a faint bird at Beiliao fishing port in Penghu. Keep low under idle machinery.
+
+Workboat-call.wav (hornLarge)
+david m, 5 Harbour Rd, Seahouses NE68 7RN, UK - RNLI lifeboat Grace Darling on the move ..., CC BY 3.0, https://archive.org/details/aporee_41806_47658
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 280 Hz low cut, edge fades, loudness match and peak control. Resampled to one third speed with a softened tail.
+Low harbour signal made from a slowed recovery klaxon. Workboat proxy.
+
+Harbour-toot.wav (hornSmall)
+david m, 5 Harbour Rd, Seahouses NE68 7RN, UK - RNLI lifeboat Grace Darling on the move ..., CC BY 3.0, https://archive.org/details/aporee_41806_47658
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 310 Hz low cut, edge fades, loudness match and peak control. Trimmed and slowed to 40 percent speed.
+Short higher-pitched harbour call for manoeuvring. Recovery horn proxy.
+
+Vessel-approach.wav (approach)
+Vincent Duseigne, Breskens, Nederlands - Ferry leaving the harbour, CC BY 3.0, https://archive.org/details/aporee_42868_48871
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 35 Hz low cut, 500 ms loop crossfade, loudness match and peak control. Layered Breskens-departure with variable shaft harmonics, filtered noise and phase envelope.
+Ferry propeller wash standing in for a box ship. Throttle easing off.
+
+Vessel-departure.wav (departure)
+Vincent Duseigne, Breskens, Nederlands - Ferry leaving the harbour, CC BY 3.0, https://archive.org/details/aporee_42868_48871
+https://creativecommons.org/licenses/by/3.0/
+Mono excerpt, 35 Hz low cut, 500 ms loop crossfade, loudness match and peak control. Layered Breskens-departure with variable shaft harmonics, filtered noise and phase envelope.
+Ferry propeller wash standing in for a box ship. Propeller gathering speed.

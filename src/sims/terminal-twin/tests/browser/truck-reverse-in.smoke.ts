@@ -13,6 +13,9 @@ import { openTwin } from './openTwin'
 /** One scripted dual truck: the smallest fixture with a stall visit. */
 const FIXTURE = 'dual-truck-transaction'
 
+// Isolate the saved beeper preference from other scenarios.
+test.use({ fresh: true })
+
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
   page.on('console', (msg) => {
@@ -30,6 +33,11 @@ test('a truck backs into its transfer stall with the reversing beeper on and sta
   const speaker = page.getByTestId('audio-button')
   if ((await speaker.getAttribute('aria-pressed')) === 'true') await speaker.click()
   await expect(speaker).toHaveAttribute('aria-pressed', 'false')
+  // The truck listening trial starts with only idle and driving enabled.
+  await page.getByTestId('audio-menu-button').click()
+  await page.getByRole('button', { name: 'Advanced sounds' }).click()
+  await page.getByRole('checkbox', { name: 'Reversing beeper' }).check()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
 
   // to the set-up point past the junction: the truck pauses there, then backs in
   await page.evaluate(() => window.__tt!.runUntil({ eventType: 'TruckReversingIntoStall' }))

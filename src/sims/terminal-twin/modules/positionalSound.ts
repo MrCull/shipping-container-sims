@@ -7,17 +7,22 @@
  */
 import { diffVoices, mixSources, SOUND_PROFILES, type SoundKind, type SoundSource, type Vec3, type Voice } from './soundMixer'
 
-const urls: Record<SoundKind, string> = {
-  gantryAlarm: new URL('../assets/sounds/gantry-alarm.wav', import.meta.url).href,
-  motorWhine: new URL('../assets/sounds/motor-whine.wav', import.meta.url).href,
-  twistlock: new URL('../assets/sounds/twistlock.wav', import.meta.url).href,
-  landingThud: new URL('../assets/sounds/landing-thud.wav', import.meta.url).href,
-  reverseBeeper: new URL('../assets/sounds/reverse-beeper.wav', import.meta.url).href,
-  truckEngine: new URL('../assets/sounds/truck-engine.wav', import.meta.url).href,
-  airBrake: new URL('../assets/sounds/air-brake.wav', import.meta.url).href,
-  harbourAmbience: new URL('../assets/sounds/harbour-ambience.wav', import.meta.url).href,
+export const positionalUrls: Record<SoundKind, string> = {
+  // Source recordings and edits are credited in public/credits/terminal-twin*.txt.
+  truckIdle: new URL('../assets/sounds/gdynia-idle.wav', import.meta.url).href,
+  truckEngine: new URL('../assets/sounds/gdynia-drive.wav', import.meta.url).href,
+  twistlock: new URL('../assets/sounds/Dockside-latch.wav', import.meta.url).href,
+  release: new URL('../assets/sounds/Dockside-release.wav', import.meta.url).href,
+  landingThud: new URL('../assets/sounds/Landing-square.wav', import.meta.url).href,
+  shipLanding: new URL('../assets/sounds/Landing-heavy.wav', import.meta.url).href,
+  reverseBeeper: new URL('../assets/sounds/Dockside-pulse.wav', import.meta.url).href,
+  airBrake: new URL('../assets/sounds/Queue-release.wav', import.meta.url).href,
+  carrier: new URL('../assets/sounds/SHC-carry.wav', import.meta.url).href,
+  reefer: new URL('../assets/sounds/Cooler-air.wav', import.meta.url).href,
+  vessel: new URL('../assets/sounds/Vessel-berth.wav', import.meta.url).href,
+  harbourAmbience: new URL('../assets/sounds/Dockside-basin.wav', import.meta.url).href,
 }
-const ALL_SOUNDS = Object.keys(urls) as SoundKind[]
+const ALL_SOUNDS = Object.keys(positionalUrls) as SoundKind[]
 
 /** The parts of an AudioContext this layer uses (a fake stands in for it in tests). */
 export interface AudioContextLike {
@@ -32,6 +37,7 @@ export interface AudioContextLike {
 }
 
 export interface PositionalSoundOptions {
+  enabled?: (sound: SoundKind) => boolean
   createContext?: () => AudioContextLike
   loadBuffer?: (ctx: AudioContextLike, sound: SoundKind) => Promise<AudioBuffer>
 }
@@ -51,7 +57,7 @@ function defaultCreateContext(): AudioContextLike {
 }
 
 async function defaultLoadBuffer(ctx: AudioContextLike, sound: SoundKind): Promise<AudioBuffer> {
-  const res = await fetch(urls[sound])
+  const res = await fetch(positionalUrls[sound])
   return ctx.decodeAudioData!(await res.arrayBuffer())
 }
 
@@ -121,7 +127,7 @@ export class PositionalSound {
       this.stopAll()
       return
     }
-    const voices = mixSources(camera, sources)
+    const voices = mixSources(camera, sources, { enabled: this.opts.enabled })
     if (voices.length === 0 && this.running.size === 0) return
     const ctx = this.ensureContext()
     if (!ctx || !this.master) return
@@ -142,11 +148,12 @@ export class PositionalSound {
       const gain = ctx.createGain()
       source.buffer = buffer
       source.loop = SOUND_PROFILES[voice.sound].loop
-      gain.gain.value = 0
+      gain.gain.value = source.loop ? 0 : voice.gain
       gain.gain.setTargetAtTime(voice.gain, ctx.currentTime, SMOOTH_S)
       source.connect(gain)
       gain.connect(this.master!)
-      source.start(0, phaseOf(voice.key) * buffer.duration)
+      // Keep the attack of a latch or impact. Only continuous loops need staggered phases.
+      source.start(0, source.loop ? phaseOf(voice.key) * buffer.duration : 0)
       this.running.set(voice.key, { voice, source, gain })
     } catch {
       // no audio support
@@ -173,8 +180,11 @@ export class PositionalSound {
       return
     }
     try {
-      if (this.ctx) r.gain.gain.setTargetAtTime(0, this.ctx.currentTime, SMOOTH_S / 2)
-      r.source.stop((this.ctx?.currentTime ?? 0) + 0.12)
+      // Let the louder road noise decay over the returning idle rumble.
+      const release = r.voice.sound === 'truckEngine' ? 0.08 : SMOOTH_S / 2
+      const now = this.ctx?.currentTime ?? 0
+      r.gain.gain.setTargetAtTime(0, now, release)
+      r.source.stop(now + 6 * release)
       r.source.onended = () => {
         r.source.disconnect()
         r.gain.disconnect()

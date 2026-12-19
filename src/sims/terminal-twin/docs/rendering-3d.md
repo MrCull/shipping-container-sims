@@ -760,13 +760,15 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 ## Sound
 
 Every sound goes through the shared effects gain (`useAudioStore().sfxGain`: master volume times the effects level,
-or 0 while muted; default unmuted at 40% master, 100% effects). Terminal Twin has no sound toggle of its own.
+or 0 while muted; default unmuted at 40% master, 100% effects). Volume > Advanced sounds stores enabled samples per browser.
+The Terminal mix enables all except the global landing cue, to avoid doubling the positional impact. Trucks only
+selects idle and driving. Play previews one sample at the shared effects level while silencing the scene.
 
-- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselArrived` / `VesselDeparted` horn
+- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselArrived` / `VesselDeparted` horn and wash
   (departure also shows `components/DepartureBanner.vue`, 3.5 s, click-through, shown regardless of mute),
   `ScenarioEnded` chime. Released when the display clock reaches them; long-past cues (a Run to jump) are dropped.
   Cues come from `delta.events`, capped at `EVENT_SUMMARY_CAP` 200 per batch (`worker/protocol.ts`), so flat-out runs
-  drop most by design. `SoundPlayer` plays MP3s at base level x gain; at gain 0 no `Audio` object is created; a gain
+  drop most by design. `SoundPlayer` plays cues at base level x gain; at gain 0 no `Audio` object is created; a gain
   change retunes sounds still playing. `minGapMs`: landed 150 ms up to x10, 600 ms to x60, 2.5 s above; horns 3 s, 12 s above x60.
 - **Positional** (#125, #129): kind renderers push `SoundSource`s into `KindFrame.sounds`; `ShotTracker`
   (`soundShots.ts`) adds one-shots from `SceneModel.shotsBetween(t0, t1)` (custody handoffs, truck leg ends), each kept
@@ -777,17 +779,23 @@ or 0 while muted; default unmuted at 40% master, 100% effects). Terminal Twin ha
 
 | `SOUND_PROFILES` entry | When | Ref / max distance (m) | Level | Loop |
 |---|---|---|---|---|
-| `gantryAlarm` | STS, ASC gantrying | 40 / 500 | 0.6 | yes |
-| `motorWhine` | STS, ASC working (trolley or hoist moving) | 25 / 220 | 0.35 | yes |
-| `twistlock` | STS, ASC, SHC lock or unlock | 15 / 160 | 0.7 | no |
-| `landingThud` | set down (not carrier to carrier) | 20 / 220 | 0.8 | no |
-| `reverseBeeper` | SHC, truck reversing | 12 / 130 | 0.5 | yes |
-| `truckEngine` | visible trucks idle or driving | 8 / 80 | 0.3 | yes |
-| `airBrake` | truck drive leg ends | 8 / 90 | 0.5 | no |
-| `harbourAmbience` | always (`HARBOUR_SOURCE`), not positional, counts toward 12 but never crowded out | all | 0.12 | yes |
+| `twistlock` | STS, ASC, SHC lock | 18 / 160 | 0.56 | no |
+| `release` | STS, ASC, SHC unlock | 18 / 160 | 0.35 | no |
+| `shipLanding` | STS set down | 28 / 250 | 0.72 | no |
+| `landingThud` | ASC or SHC set down | 22 / 200 | 0.65 | no |
+| `carrier` | SHC moving | 24 / 175 | 0.32 | yes |
+| `vessel` | vessel alongside | 55 / 300 | 0.22 | yes |
+| `reefer` | nearest yard reefer | 9 / 55 | 0.2 | yes |
+| `reverseBeeper` | SHC, truck reversing | 12 / 130 | 0.26 | yes |
+| `truckIdle` | visible trucks waiting | 30 / 220 | 0.42 | yes |
+| `truckEngine` | visible trucks driving | 30 / 220 | 0.65 | yes |
+| `airBrake` | truck drive leg ends | 16 / 100 | 0.38 | no |
+| `harbourAmbience` | always (`HARBOUR_SOURCE`), not positional, counts toward 12 but never crowded out | all | 0.085 | yes |
 
-Gain = level inside the reference distance, then level x (ref / d) x (1 - ((d - ref) / (max - ref))^2), 0 at max (`attenuate`).
-Files: MP3 cues copied from `available-media/sound-samples`; WAVs synthesized (`pnpm run tt:sounds`, see [assets-pipeline.md](assets-pipeline.md#synthesized-sounds)).
+Gain uses 3D camera distance d, with t = d / max. Below max it is level x (1 - 3t² + 2t³) / sqrt(1 + (d / ref)²), then zero.
+Recordings and edits: [truck credits](../../../../public/credits/terminal-twin-trucks.txt) and
+[soundscape credits](../../../../public/credits/terminal-twin-soundscape.txt). One-shots play from the start.
+Loop offsets are staggered per source. The cue MP3s come from `available-media/sound-samples`.
 
 **Mute on entry (#171, #192).** `store.enterSim()` (from `TerminalTwin.vue` `onMounted`) mutes the shared store on every
 entry; `store.leaveSim()` (`onBeforeUnmount`) restores the mute from before entry unless the owner changed it inside.
@@ -823,7 +831,7 @@ pauses, hides all UI, `cameraTo('STS104', 380)`, and captures 1200x630 to `asset
 | STS, SHC, ASC, truck | `sts-asset`, `shc-asset`, `shc-pose`, `shc-fleet-number`, `asc-asset`, `asc-rig`, `truck-asset`, `truck-pose`, `spreader-mode` | `sts-asset`, `shc-model`, `asc-model`, `truck-model`, `spreader-spawn` |
 | Hulls, hatches | `vessel-hulls`, `vessel-liveries`, `hatch-scene`, `hull-profile` | `vessel-hulls`, `terminal-twin-hatch` |
 | Infrastructure, scenery | `infrastructure`, `backdrop`, `surroundings`, `scenery-road`, `tti-road`, `terminals` | `infrastructure` |
-| Atmosphere, sound | `atmosphere`, `cues`, `sound-player`, `sound-mixer`, `positional-sound`, `sound-synth`, `gantry-beacons`, `gantry-motion`, `sound-sources`, `sound-shot-tracker`, `daylight-and-mute` | `terminal-twin-atmosphere`, `gantry-alarm` |
+| Atmosphere, sound | `atmosphere`, `cues`, `sound-player`, `sound-mixer`, `positional-sound`, `sound-synth`, `gantry-beacons`, `gantry-motion`, `sound-sources`, `sound-shot-tracker`, `daylight-and-mute` | `terminal-twin-atmosphere`, `advanced-sounds` |
 
 Screenshots: `pnpm run screenshot --path /sim/terminal-twin ...` (commands in terminal-twin-AGENTS.md). Headless runs use
 SwiftShader: only draw calls and triangles mean anything there, never fps.

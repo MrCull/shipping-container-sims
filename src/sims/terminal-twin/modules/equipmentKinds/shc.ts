@@ -83,6 +83,7 @@ class ShcRenderer implements KindRenderer {
       // An SHC carries one box (no twin-20): 20 ft takes the short spreader, telescoped before the lift and kept after.
       const spreader = spreaderModeFor(frame.loads.get(`shc:${id}`), { canTwin: false, previous: this.lastSpreader.get(id) })
       this.lastSpreader.set(id, spreader)
+      if (frame.live && pose.travelling) frame.sounds.push({ id, machine: 'shc', x: pose.x, y: 3, z: pose.z, motion: 'driving' })
       if (frame.live && model.isReversing(id, t)) frame.sounds.push({ id, machine: 'shc', x: pose.x, y: 3, z: pose.z, motion: 'reversing' })
       if (parts.rig) {
         const boxHeight = frame.carried.get(id)

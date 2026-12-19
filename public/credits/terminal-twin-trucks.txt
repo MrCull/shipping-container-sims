@@ -1,0 +1,16 @@
+Terminal Twin truck audio
+
+Lorries at Gdynia container-terminal entrance
+Museum of Municipal Engineering, sound recordist Monika Widzicka
+https://www.soundsofchanges.eu/sound/gdynia-port-container-terminal-2/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+Edits from the Terminal Soundscape starter bank
+https://github.com/MrCull/terminal-soundscape/tree/5a51ef419ec8560f661156afa4a6d38dcb0cc2b8/starter
+
+Both excerpts were converted to mono, high-pass filtered, level matched
+and peak controlled, with a 500 ms loop crossfade.
+Truck-idle uses queue traffic from 35.9 s as an idle approximation.
+Truck-drive uses traffic from 42 s with added shaft harmonics, filtered
+noise and a phase envelope.

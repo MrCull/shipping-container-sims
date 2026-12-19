@@ -12,12 +12,12 @@ describe('sound synthesis', () => {
   it('generates byte-identical files on every run', () => {
     const a = synthesizeAll()
     const b = synthesizeAll()
-    expect([...a.keys()]).toContain('gantry-alarm.wav')
+    expect([...a.keys()]).toContain('reverse-beeper.wav')
     for (const [name, bytes] of a) expect(Buffer.compare(bytes, b.get(name)!), name).toBe(0)
   })
 
   it('writes a mono 16-bit PCM WAV with a repeating beep (loud bursts with silence between)', () => {
-    const wav = Buffer.from(synthesizeAll().get('gantry-alarm.wav')!)
+    const wav = Buffer.from(synthesizeAll().get('reverse-beeper.wav')!)
     expect(wav.toString('ascii', 0, 4)).toBe('RIFF')
     expect(wav.toString('ascii', 8, 12)).toBe('WAVE')
     expect(wav.readUInt16LE(20)).toBe(1) // PCM
@@ -43,7 +43,7 @@ describe('sound synthesis', () => {
     expect(Math.abs(samples[samples.length - 1])).toBeLessThan(50)
   })
 
-  it('synthesizes a file for every mixer sound, with the right shape (#129)', () => {
+  it('synthesizes a file for every synthesized sound, with the right shape (#129)', () => {
     const all = synthesizeAll()
     const peakAndLength = (name: string) => {
       const wav = Buffer.from(all.get(name)!)
@@ -54,7 +54,7 @@ describe('sound synthesis', () => {
       for (let i = 1; i < samples.length; i++) maxStep = Math.max(maxStep, Math.abs(samples[i] - samples[i - 1]))
       return { peak, seconds: samples.length / wav.readUInt32LE(24), first: samples[0], last: samples[samples.length - 1], maxStep }
     }
-    const loops = ['motor-whine.wav', 'reverse-beeper.wav', 'truck-engine.wav', 'harbour-ambience.wav']
+    const loops = ['reverse-beeper.wav', 'truck-engine.wav', 'harbour-ambience.wav']
     const shots = ['twistlock.wav', 'landing-thud.wav', 'air-brake.wav']
     for (const name of [...loops, ...shots]) {
       expect(all.has(name), name).toBe(true)
@@ -85,13 +85,13 @@ describe('sound synthesis', () => {
     try {
       for (const [name, bytes] of synthesizeAll()) writeFileSync(join(dir, name), bytes)
       expect(checkSounds(dir)).toEqual([])
-      const f = join(dir, 'gantry-alarm.wav')
+      const f = join(dir, 'reverse-beeper.wav')
       const bytes = readFileSync(f)
       bytes[100] ^= 1
       writeFileSync(f, bytes)
-      expect(checkSounds(dir).join('\n')).toMatch(/gantry-alarm\.wav.*differs/)
+      expect(checkSounds(dir).join('\n')).toMatch(/reverse-beeper\.wav.*differs/)
       rmSync(f)
-      expect(checkSounds(dir).join('\n')).toMatch(/gantry-alarm\.wav.*missing/)
+      expect(checkSounds(dir).join('\n')).toMatch(/reverse-beeper\.wav.*missing/)
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

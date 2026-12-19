@@ -92,8 +92,6 @@ class AscRenderer implements KindRenderer {
       const pose = model.ascPose(id, t)
       const gantrying = frame.live && model.isGantrying(id, t)
       this.host.beacons.update(id, { x: parts.blockX, y: 0, z: pose.z }, gantrying, frame.flashOn)
-      frame.sounds.push({ id, machine: 'asc', x: parts.blockX, y: 8, z: pose.z, motion: gantrying ? 'gantrying' : 'idle' })
-      if (frame.live && model.isWorking(id, t)) frame.sounds.push({ id, machine: 'asc', x: pose.x, y: parts.height, z: pose.z, motion: 'working' })
       const lx = pose.x - parts.blockX
       const boxHeight = frame.carried.get(id)
       // An ASC carries one box at a time (no twin-20): 20 ft takes the short spreader, telescoped before the lift and kept after.

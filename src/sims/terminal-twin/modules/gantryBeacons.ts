@@ -1,6 +1,6 @@
 /**
  * Gantry beacons (#125): flashing amber lamps on STS cranes and ASCs, lit only while the machine gantries along its
- * rails (the same condition as the gantry alarm). One small mesh per lamp, hidden unless lit, so a stopped crane
+ * rails. One small mesh per lamp, hidden unless lit, so a stopped crane
  * costs nothing to draw. The flash phase is wall-clock, so it stays readable at any sim speed.
  */
 import * as THREE from 'three'
