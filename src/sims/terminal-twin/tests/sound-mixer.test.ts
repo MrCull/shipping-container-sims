@@ -64,7 +64,11 @@ describe('sound mixer: the rest of the terminal (#129)', () => {
     expect(soundsOf([src('S', 'sts', 'working')])).toEqual([])
     expect(soundsOf([src('A', 'asc', 'working')])).toEqual([])
     expect(soundsOf([src('S', 'sts', 'locking')])).toEqual(['twistlock'])
-    expect(soundsOf([src('H', 'shc', 'unlocking')])).toEqual(['twistlock'])
+    expect(soundsOf([src('H', 'shc', 'unlocking')])).toEqual(['release'])
+    expect(soundsOf([src('S', 'sts', 'landing')])).toEqual(['shipLanding'])
+    expect(soundsOf([src('H', 'shc', 'driving')])).toEqual(['carrier'])
+    expect(soundsOf([src('R', 'reefer', 'idle')])).toEqual(['reefer'])
+    expect(soundsOf([src('V', 'vessel', 'idle')])).toEqual(['vessel'])
     expect(soundsOf([src('A', 'asc', 'landing')])).toEqual(['landingThud'])
     expect(soundsOf([src('H', 'shc', 'reversing')])).toEqual(['reverseBeeper'])
     expect(soundsOf([src('T', 'truck', 'reversing')])).toEqual(['reverseBeeper'])
@@ -74,7 +78,7 @@ describe('sound mixer: the rest of the terminal (#129)', () => {
   })
 
   it('keeps machines silent in states that make no sound', () => {
-    expect(soundsOf([src('S', 'sts', 'idle'), src('A', 'asc', 'idle'), src('H', 'shc', 'idle'), src('H2', 'shc', 'driving')])).toEqual([])
+    expect(soundsOf([src('S', 'sts', 'idle'), src('A', 'asc', 'idle'), src('H', 'shc', 'idle'), src('H2', 'shc', 'idle')])).toEqual([])
     expect(soundsOf([src('T', 'truck', 'working')])).toEqual([])
   })
 
@@ -86,8 +90,8 @@ describe('sound mixer: the rest of the terminal (#129)', () => {
   })
 
   it('plays one-shots once (no loop) and the rest looped', () => {
-    for (const s of ['twistlock', 'landingThud', 'airBrake'] as const) expect(SOUND_PROFILES[s].loop, s).toBe(false)
-    for (const s of ['reverseBeeper', 'truckIdle', 'truckEngine', 'harbourAmbience'] as const) expect(SOUND_PROFILES[s].loop, s).toBe(true)
+    for (const s of ['twistlock', 'release', 'shipLanding', 'landingThud', 'airBrake'] as const) expect(SOUND_PROFILES[s].loop, s).toBe(false)
+    for (const s of ['carrier', 'vessel', 'reefer', 'reverseBeeper', 'truckIdle', 'truckEngine', 'harbourAmbience'] as const) expect(SOUND_PROFILES[s].loop, s).toBe(true)
   })
 
   it('plays the harbour ambience everywhere, faintly, whatever the camera does', () => {

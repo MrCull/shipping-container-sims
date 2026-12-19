@@ -8,11 +8,13 @@ interface Props {
   placement?: 'absolute' | 'inline'
   /** Show a small volume meter (four bars) on the button that opens the sliders. */
   showLevel?: boolean
+  advanced?: { label: string; open: () => void }
 }
 
 const props = withDefaults(defineProps<Props>(), {
   placement: 'absolute',
   showLevel: false,
+  advanced: undefined,
 })
 
 const audioStore = useAudioStore()
@@ -208,6 +210,15 @@ onBeforeUnmount(close)
             data-testid="audio-sfx-volume-label"
           >{{ sfxPercent }}%</span>
         </label>
+        <button
+          v-if="props.advanced"
+          class="audio-mute-all"
+          aria-haspopup="dialog"
+          data-testid="audio-advanced"
+          @click="close(); props.advanced.open()"
+        >
+          {{ props.advanced.label }}
+        </button>
         <button
           class="audio-mute-all"
           :class="{ active: audioStore.soundMuted }"

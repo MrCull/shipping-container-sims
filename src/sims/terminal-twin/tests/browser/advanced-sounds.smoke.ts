@@ -5,15 +5,20 @@ import { openTwin } from './openTwin'
 // A saved sample selection must survive a page reload without leaking to another test.
 test.use({ fresh: true })
 
-test('trucks alone by default, preview a disabled sample and remember the selection', { tag: '@equipment' }, async ({ page }) => {
+test('the volume menu opens the terminal mix, previews a disabled sample and remembers changes', { tag: '@equipment' }, async ({ page }) => {
   await openTwin(page, { scenario: 'landside-morning-peak' })
   const open = page.getByRole('button', { name: 'Advanced sounds' })
+  await page.getByTestId('audio-menu-button').click()
   await open.click()
+  await expect(page.getByTestId('audio-popover')).toHaveCount(0)
   const panel = page.getByRole('dialog', { name: 'Advanced sounds' })
-  await expect(panel.getByRole('checkbox')).toHaveCount(11)
-  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(2)
+  await expect(panel.getByRole('checkbox')).toHaveCount(18)
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(17)
   await expect(panel.getByRole('checkbox', { name: 'Truck · idle' })).toBeChecked()
   await expect(panel.getByRole('checkbox', { name: 'Truck · driving' })).toBeChecked()
+  await expect(panel.getByRole('checkbox', { name: 'Container · landed cue' })).not.toBeChecked()
+  await panel.getByText('Trucks only').click()
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(2)
   await panel.getByText('Unmute to listen').click()
   await panel.getByRole('button', { name: 'Play Harbour ambience' }).click()
   await panel.getByRole('button', { name: 'Stop Harbour ambience' }).click()
@@ -26,8 +31,16 @@ test('trucks alone by default, preview a disabled sample and remember the select
   await expect.poll(voices).not.toContain('harbourAmbience:harbour')
   await panel.getByText('Disable all').click()
   await page.reload()
+  await page.getByTestId('audio-menu-button').click()
   await open.click()
+  await expect(page.getByTestId('audio-popover')).toHaveCount(0)
   await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(0)
+  await panel.getByText('Terminal mix', { exact: true }).click()
+  await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(17)
+  await page.goto('/sim/container-stack')
+  await page.getByTestId('audio-menu-button').click()
+  await expect(page.getByTestId('audio-popover')).toBeVisible()
+  await expect(page.getByTestId('audio-advanced')).toHaveCount(0)
 })
 
 test('moving the camera away quiets a real truck and mute stops it', { tag: '@equipment' }, async ({ page }) => {

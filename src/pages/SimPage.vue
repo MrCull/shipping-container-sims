@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, onUnmounted } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import AudioControls from '@/components/AudioControls.vue'
 import { useSimRegistry } from '@/composables/useSimRegistry'
@@ -23,6 +23,7 @@ if (store.sims.length === 0) {
 
 const sim = computed(() => store.getById(props.simId))
 
+const activeSim = shallowRef<{ advancedAudio?: { label: string; open: () => void } }>()
 const asyncComponent = computed(() => {
   if (!sim.value || sim.value.status !== 'playable') return null
   return defineAsyncComponent(sim.value.component)
@@ -105,12 +106,18 @@ onUnmounted(() => {
       >
         ⚡
       </div>
-      <AudioControls placement="inline" />
+      <AudioControls
+        placement="inline"
+        :advanced="activeSim?.advancedAudio"
+      />
     </div>
 
     <main class="sim-content">
       <template v-if="sim && sim.status === 'playable' && asyncComponent">
-        <component :is="asyncComponent" />
+        <component
+          :is="asyncComponent"
+          ref="activeSim"
+        />
       </template>
 
       <div

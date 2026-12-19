@@ -760,13 +760,15 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 ## Sound
 
 Every sound goes through the shared effects gain (`useAudioStore().sfxGain`: master volume times the effects level,
-or 0 while muted; default unmuted at 40% master, 100% effects). The Sounds dialog stores enabled samples per browser. Only idle and driving start enabled.
+or 0 while muted; default unmuted at 40% master, 100% effects). Volume > Advanced sounds stores enabled samples per browser.
+The Terminal mix enables all except the global landing cue, to avoid doubling the positional impact. Trucks only
+selects idle and driving. Play previews one sample at the shared effects level while silencing the scene.
 
-- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselArrived` / `VesselDeparted` horn
+- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselArrived` / `VesselDeparted` horn and wash
   (departure also shows `components/DepartureBanner.vue`, 3.5 s, click-through, shown regardless of mute),
   `ScenarioEnded` chime. Released when the display clock reaches them; long-past cues (a Run to jump) are dropped.
   Cues come from `delta.events`, capped at `EVENT_SUMMARY_CAP` 200 per batch (`worker/protocol.ts`), so flat-out runs
-  drop most by design. `SoundPlayer` plays MP3s at base level x gain; at gain 0 no `Audio` object is created; a gain
+  drop most by design. `SoundPlayer` plays cues at base level x gain; at gain 0 no `Audio` object is created; a gain
   change retunes sounds still playing. `minGapMs`: landed 150 ms up to x10, 600 ms to x60, 2.5 s above; horns 3 s, 12 s above x60.
 - **Positional** (#125, #129): kind renderers push `SoundSource`s into `KindFrame.sounds`; `ShotTracker`
   (`soundShots.ts`) adds one-shots from `SceneModel.shotsBetween(t0, t1)` (custody handoffs, truck leg ends), each kept
@@ -777,16 +779,23 @@ or 0 while muted; default unmuted at 40% master, 100% effects). The Sounds dialo
 
 | `SOUND_PROFILES` entry | When | Ref / max distance (m) | Level | Loop |
 |---|---|---|---|---|
-| `twistlock` | STS, ASC, SHC lock or unlock | 15 / 160 | 0.7 | no |
-| `landingThud` | set down (not carrier to carrier) | 20 / 220 | 0.8 | no |
-| `reverseBeeper` | SHC, truck reversing | 12 / 130 | 0.5 | yes |
+| `twistlock` | STS, ASC, SHC lock | 18 / 160 | 0.56 | no |
+| `release` | STS, ASC, SHC unlock | 18 / 160 | 0.35 | no |
+| `shipLanding` | STS set down | 28 / 250 | 0.72 | no |
+| `landingThud` | ASC or SHC set down | 22 / 200 | 0.65 | no |
+| `carrier` | SHC moving | 24 / 175 | 0.32 | yes |
+| `vessel` | vessel alongside | 55 / 300 | 0.22 | yes |
+| `reefer` | nearest yard reefer | 9 / 55 | 0.2 | yes |
+| `reverseBeeper` | SHC, truck reversing | 12 / 130 | 0.26 | yes |
 | `truckIdle` | visible trucks waiting | 30 / 220 | 0.42 | yes |
 | `truckEngine` | visible trucks driving | 30 / 220 | 0.65 | yes |
-| `airBrake` | truck drive leg ends | 8 / 90 | 0.5 | no |
-| `harbourAmbience` | always (`HARBOUR_SOURCE`), not positional, counts toward 12 but never crowded out | all | 0.12 | yes |
+| `airBrake` | truck drive leg ends | 16 / 100 | 0.38 | no |
+| `harbourAmbience` | always (`HARBOUR_SOURCE`), not positional, counts toward 12 but never crowded out | all | 0.085 | yes |
 
 Gain uses 3D camera distance d, with t = d / max. Below max it is level x (1 - 3t² + 2t³) / sqrt(1 + (d / ref)²), then zero.
-Files: MP3 cues copied from `available-media/sound-samples`; truck loops from [Gdynia](../../../../public/credits/terminal-twin-trucks.txt), other WAVs synthesized (`pnpm run tt:sounds`, see [assets-pipeline.md](assets-pipeline.md#synthesized-sounds)).
+Recordings and edits: [truck credits](../../../../public/credits/terminal-twin-trucks.txt) and
+[soundscape credits](../../../../public/credits/terminal-twin-soundscape.txt). One-shots play from the start.
+Loop offsets are staggered per source. The cue MP3s come from `available-media/sound-samples`.
 
 **Mute on entry (#171, #192).** `store.enterSim()` (from `TerminalTwin.vue` `onMounted`) mutes the shared store on every
 entry; `store.leaveSim()` (`onBeforeUnmount`) restores the mute from before entry unless the owner changed it inside.

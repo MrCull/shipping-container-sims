@@ -5,6 +5,8 @@ export const sampleUrls = { ...positionalUrls, ...cueUrls }
 export type Sample = keyof typeof sampleUrls
 export const truckSamples: Sample[] = ['truckIdle', 'truckEngine']
 export const samples = [...truckSamples, ...(Object.keys(sampleUrls) as Sample[]).filter(s => !truckSamples.includes(s))]
+// The older global landing cue would double the local impact. Keep it available for comparison.
+export const terminalMix = samples.filter(s => s !== 'landed')
 const key = 'terminal-twin.enabled-sounds.v1'
 
 export function readSamples(storage: Storage | null): Sample[] {
@@ -14,7 +16,7 @@ export function readSamples(storage: Storage | null): Sample[] {
   } catch {
     // Ignore unreadable settings.
   }
-  return [...truckSamples]
+  return [...terminalMix]
 }
 
 export function saveSamples(storage: Storage | null, enabled: Sample[]): void {

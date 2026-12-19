@@ -2,8 +2,7 @@
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useAudioStore } from '@/stores/audio'
 import { t } from '../i18n/messages'
-import { samples, sampleUrls, truckSamples, type Sample } from '../modules/soundSettings'
-import { HORN_MS } from '../modules/soundPlayer'
+import { samples, sampleUrls, terminalMix, truckSamples, type Sample } from '../modules/soundSettings'
 import { useTwinStore } from '../store/twinStore'
 
 const store = useTwinStore()
@@ -12,10 +11,8 @@ const dialog = ref<HTMLDialogElement>()
 const playing = ref<Sample>()
 const failed = ref(false)
 let player: HTMLAudioElement | undefined
-let timer: ReturnType<typeof setTimeout> | undefined
 
 function stop() {
-  clearTimeout(timer)
   player?.pause()
   player = undefined
   playing.value = undefined
@@ -33,9 +30,7 @@ function preview(sample: Sample) {
   store.previewingSound = true
   clip.volume = audio.gainFor(1, 'sfx')
   clip.onended = () => { if (player === clip) stop() }
-  void clip.play().then(() => {
-    if (player === clip && (sample === 'hornLarge' || sample === 'hornSmall')) timer = setTimeout(stop, HORN_MS)
-  }).catch(() => {
+  void clip.play().catch(() => {
     if (player !== clip) return
     stop()
     failed.value = true
@@ -47,19 +42,10 @@ watch(() => audio.sfxGain, gain => {
   else if (player) player.volume = audio.gainFor(1, 'sfx')
 })
 onBeforeUnmount(stop)
+defineExpose({ open: () => dialog.value?.showModal() })
 </script>
 
 <template>
-  <Teleport to="#sim-header-slot">
-    <button
-      class="launch tt-skin"
-      :aria-label="t('sounds.title')"
-      :title="t('sounds.title')"
-      @click="dialog?.showModal()"
-    >
-      {{ t('sounds.open') }}
-    </button>
-  </Teleport>
   <dialog
     ref="dialog"
     aria-labelledby="sounds-heading"
@@ -76,6 +62,9 @@ onBeforeUnmount(stop)
     </header>
     <p>{{ t('sounds.hint') }}</p>
     <div class="presets">
+      <button @click="store.enabledSamples = [...terminalMix]">
+        {{ t('sounds.mix') }}
+      </button>
       <button @click="store.enabledSamples = [...truckSamples]">
         {{ t('sounds.trucks') }}
       </button>
@@ -146,7 +135,7 @@ header, .sample { justify-content: space-between; }
 header { position: sticky; top: 0; padding: 1rem 0 .5rem; background: var(--tt-surface); }
 h2 { margin: 0; font-size: 1.1rem; }
 p { margin: .25rem 0 .9rem; }
-.presets { flex-wrap: wrap; margin-bottom: .75rem; }
+.presets { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: .75rem; }
 .sample { padding: .3rem 0; border-top: 1px solid var(--tt-border); }
 label { cursor: pointer; flex: 1; min-height: 2rem; }
 input { accent-color: var(--tt-accent); width: 1rem; height: 1rem; }
@@ -162,5 +151,4 @@ button {
 button:disabled { cursor: default; opacity: .5; }
 button:enabled:hover, button[aria-pressed=true], .unmute { color: var(--tt-accent); border-color: currentColor; }
 .unmute { width: 100%; margin-bottom: .75rem; }
-.launch { background: var(--tt-panel-strong); }
 </style>

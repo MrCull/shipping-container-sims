@@ -23,6 +23,10 @@ import { t } from './i18n/messages'
 import { quayNote } from './modules/microcopy'
 
 const store = useTwinStore()
+const soundPanel = ref<InstanceType<typeof AdvancedSounds>>()
+defineExpose({
+  advancedAudio: computed(() => soundPanel.value && { label: t('sounds.title'), open: soundPanel.value.open }),
+})
 // Light or dark skin: on <html> while the sim is mounted (the FPS chip and the volume popover sit outside this root).
 const themes = useThemeStore()
 applyTheme(themes.theme)
@@ -87,7 +91,7 @@ onBeforeUnmount(() => {
     >
       <FpsChip />
     </Teleport>
-    <AdvancedSounds v-if="hasHeaderSlot" />
+    <AdvancedSounds ref="soundPanel" />
     <TopBar
       v-if="store.hasScenario"
       :show-graphics="!webglFailed"

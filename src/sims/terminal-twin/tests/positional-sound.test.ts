@@ -175,6 +175,8 @@ describe('PositionalSound', () => {
     const ctx = contexts[0]
     const clunk = ctx.sources.at(-1)!
     expect(clunk.loop).toBe(false)
+    expect(clunk.started).toBe(0)
+    expect(ctx.gains[1].gain.value).toBeGreaterThan(0)
     expect(player.stats().voices.map((v) => v.key)).toEqual(['twistlock:S1'])
     player.update(cam, [])
     expect(clunk.stopped).toBe(false)

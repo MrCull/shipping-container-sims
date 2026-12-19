@@ -6,6 +6,11 @@
  */
 
 export type SoundKind =
+  | 'carrier'
+  | 'vessel'
+  | 'reefer'
+  | 'shipLanding'
+  | 'release'
   | 'twistlock'
   | 'landingThud'
   | 'reverseBeeper'
@@ -20,7 +25,7 @@ export type SoundKind =
  */
 export type MotionState = 'idle' | 'working' | 'gantrying' | 'driving' | 'reversing' | 'locking' | 'unlocking' | 'landing' | 'braking'
 /** `harbour` is the scene's own ambience source: not a machine, not positional. */
-export type MachineKind = 'sts' | 'asc' | 'shc' | 'truck' | 'harbour'
+export type MachineKind = 'sts' | 'asc' | 'shc' | 'truck' | 'harbour' | 'reefer' | 'vessel'
 
 export interface SoundSource {
   /** Machine id (unique per scene). */
@@ -64,13 +69,18 @@ export interface SoundProfile {
 }
 
 export const SOUND_PROFILES: Record<SoundKind, SoundProfile> = {
-  twistlock: { when: { sts: ['locking', 'unlocking'], asc: ['locking', 'unlocking'], shc: ['locking', 'unlocking'] }, refDistanceM: 15, maxDistanceM: 160, level: 0.7, loop: false },
-  landingThud: { when: { sts: ['landing'], asc: ['landing'], shc: ['landing'] }, refDistanceM: 20, maxDistanceM: 220, level: 0.8, loop: false },
-  reverseBeeper: { when: { shc: ['reversing'], truck: ['reversing'] }, refDistanceM: 12, maxDistanceM: 130, level: 0.5, loop: true },
+  carrier: { when: { shc: ['driving'] }, refDistanceM: 24, maxDistanceM: 175, level: 0.32, loop: true },
+  vessel: { when: { vessel: ['idle'] }, refDistanceM: 55, maxDistanceM: 300, level: 0.22, loop: true },
+  reefer: { when: { reefer: ['idle'] }, refDistanceM: 9, maxDistanceM: 55, level: 0.2, loop: true },
+  twistlock: { when: { sts: ['locking'], asc: ['locking'], shc: ['locking'] }, refDistanceM: 18, maxDistanceM: 160, level: 0.56, loop: false },
+  release: { when: { sts: ['unlocking'], asc: ['unlocking'], shc: ['unlocking'] }, refDistanceM: 18, maxDistanceM: 160, level: 0.35, loop: false },
+  shipLanding: { when: { sts: ['landing'] }, refDistanceM: 28, maxDistanceM: 250, level: 0.72, loop: false },
+  landingThud: { when: { asc: ['landing'], shc: ['landing'] }, refDistanceM: 22, maxDistanceM: 200, level: 0.65, loop: false },
+  reverseBeeper: { when: { shc: ['reversing'], truck: ['reversing'] }, refDistanceM: 12, maxDistanceM: 130, level: 0.26, loop: true },
   truckIdle: { when: { truck: ['idle'] }, refDistanceM: 30, maxDistanceM: 220, level: 0.42, loop: true },
   truckEngine: { when: { truck: ['driving'] }, refDistanceM: 30, maxDistanceM: 220, level: 0.65, loop: true },
-  airBrake: { when: { truck: ['braking'] }, refDistanceM: 8, maxDistanceM: 90, level: 0.5, loop: false },
-  harbourAmbience: { when: { harbour: ['idle'] }, refDistanceM: 0, maxDistanceM: Infinity, level: 0.12, loop: true, positional: false },
+  airBrake: { when: { truck: ['braking'] }, refDistanceM: 16, maxDistanceM: 100, level: 0.38, loop: false },
+  harbourAmbience: { when: { harbour: ['idle'] }, refDistanceM: 0, maxDistanceM: Infinity, level: 0.085, loop: true, positional: false },
 }
 
 /** Voices playing at once, at most. */

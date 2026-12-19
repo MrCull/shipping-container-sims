@@ -117,7 +117,9 @@ test('entering with sound on shows muted and no sound plays; unmuting inside pla
   expect(await audioCreated(page)).toBe(0)
 
   await page.evaluate(() => window.__tt!.pause())
+  await page.getByTestId('audio-menu-button').click()
   await page.getByRole('button', { name: 'Advanced sounds' }).click()
+  await page.getByRole('button', { name: 'Disable all' }).click()
   await page.getByRole('checkbox', { name: 'Container · landed cue' }).check()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
   await page.getByTestId('audio-button').click()
