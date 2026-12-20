@@ -19,7 +19,6 @@ test('the volume menu opens the terminal mix, previews a disabled sample and rem
   await expect(panel.getByRole('checkbox', { name: 'Container · landed cue' })).not.toBeChecked()
   await panel.getByText('Trucks only').click()
   await expect(panel.getByRole('checkbox', { checked: true })).toHaveCount(2)
-  await panel.getByText('Unmute to listen').click()
   await panel.getByRole('button', { name: 'Play Harbour ambience' }).click()
   await panel.getByRole('button', { name: 'Stop Harbour ambience' }).click()
   const harbour = panel.getByRole('checkbox', { name: 'Harbour ambience' })
@@ -45,7 +44,8 @@ test('the volume menu opens the terminal mix, previews a disabled sample and rem
 
 test('moving the camera away quiets a real truck and mute stops it', { tag: '@equipment' }, async ({ page }) => {
   await openTwin(page, { scenario: 'landside-morning-peak' })
-  await page.getByTestId('audio-button').click()
+  // Terminal Twin opens with the sound on
+  await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'false')
   await page.evaluate(() => {
     window.__tt!.pause()
     window.__tt!.followNextTruck()

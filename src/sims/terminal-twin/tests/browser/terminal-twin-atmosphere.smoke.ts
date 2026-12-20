@@ -91,12 +91,21 @@ test('the Algeciras backdrop shows for the TTI preset only', { tag: '@yard' }, a
 
 const audioCreated = (page: Page) => page.evaluate(() => (window as unknown as { __audioCreated: number }).__audioCreated)
 
-test('a global mute set elsewhere is honoured: nothing plays, no audio is created', { tag: '@yard' }, async ({ page }) => {
-  await spyOnAudio(page)
+test('a global mute set elsewhere is lifted for the visit, without writing the stored mute', { tag: '@yard' }, async ({ page }) => {
   await page.addInitScript(() => {
     window.localStorage.setItem('shipping-container-sims', JSON.stringify({ version: 1, global: { soundMuted: true, godModeEnabled: false, volume: 0.4 }, sims: {} }))
   })
   await open(page, TRACER, '2026-10-26T13:00:00.000Z')
+  expect((await atmosphere(page)).soundGain).toBeCloseTo(0.4)
+  await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'false')
+  const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem('shipping-container-sims') ?? '{}').global?.soundMuted)
+  expect(stored).toBe(true)
+})
+
+test('muting inside: nothing plays, no audio is created', { tag: '@yard' }, async ({ page }) => {
+  await spyOnAudio(page)
+  await open(page, TRACER, '2026-10-26T13:00:00.000Z')
+  await page.getByTestId('audio-button').click()
   await page.evaluate(() => window.__tt!.setSpeed(60))
   await page.evaluate(() => window.__tt!.play())
   await page.waitForFunction(() => window.__tt!.clock().displayTime > 400)
@@ -105,24 +114,15 @@ test('a global mute set elsewhere is honoured: nothing plays, no audio is create
   expect(await audioCreated(page)).toBe(0)
 })
 
-test('entering with sound on shows muted and no sound plays; unmuting inside plays at the master volume', { tag: '@yard' }, async ({ page }) => {
+test('entering turns the sound on, and cues play at the master volume', { tag: '@yard' }, async ({ page }) => {
   await spyOnAudio(page)
   await open(page, TRACER, '2026-10-26T13:00:00.000Z')
-  expect((await atmosphere(page)).soundGain).toBe(0)
-  await expect(page.getByTestId('audio-button')).toHaveText('🔇')
-  await page.evaluate(() => window.__tt!.setSpeed(60))
-  await page.evaluate(() => window.__tt!.play())
-  await page.waitForFunction(() => window.__tt!.clock().displayTime > 400)
-  expect((await atmosphere(page)).sound.played).toBe(0)
-  expect(await audioCreated(page)).toBe(0)
-
-  await page.evaluate(() => window.__tt!.pause())
+  await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'false')
   await page.getByTestId('audio-menu-button').click()
   await page.getByRole('button', { name: 'Advanced sounds' }).click()
   await page.getByRole('button', { name: 'Disable all' }).click()
   await page.getByRole('checkbox', { name: 'Container · landed cue' }).check()
   await page.getByRole('button', { name: 'Done', exact: true }).click()
-  await page.getByTestId('audio-button').click()
   expect((await atmosphere(page)).soundGain).toBeCloseTo(0.4)
   await page.evaluate(() => window.__tt!.setSpeed(10))
   await page.evaluate(() => window.__tt!.play())
@@ -148,12 +148,12 @@ test('entering with sound on shows muted and no sound plays; unmuting inside pla
   expect(a.sound.played - before).toBeLessThanOrEqual(Math.ceil(seconds / 2.5) + 3)
 })
 
-test('leaving restores the sound on the main menu', { tag: '@yard' }, async ({ page }) => {
+test('leaving keeps the stored sound choice untouched', { tag: '@yard' }, async ({ page }) => {
   await open(page, TRACER, '2026-10-26T13:00:00.000Z')
-  expect((await atmosphere(page)).soundGain).toBe(0)
+  expect((await atmosphere(page)).soundGain).toBeCloseTo(0.4)
   await page.locator('.back-btn').click()
   await page.waitForURL((url) => url.pathname === '/')
-  // the entry mute is transient since #192: nothing is written to storage, so the owner's saved choice is never forced to muted
+  // the entry unmute is a hold: nothing is written to storage
   const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem('shipping-container-sims') ?? '{}').global?.soundMuted)
   expect(stored === undefined || stored === false).toBe(true)
 })

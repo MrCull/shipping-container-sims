@@ -804,10 +804,11 @@ Recordings and edits: [truck credits](../../../../public/credits/terminal-twin-t
 [soundscape credits](../../../../public/credits/terminal-twin-soundscape.txt). One-shots play from the start.
 Loop offsets are staggered per source. The cue MP3s come from `available-media/sound-samples`.
 
-**Mute on entry (#171, #192).** `store.enterSim()` (from `TerminalTwin.vue` `onMounted`) mutes the shared store on every
-entry; `store.leaveSim()` (`onBeforeUnmount`) restores the mute from before entry unless the owner changed it inside.
-Both are transient (`audio.setSoundMutedTransient`, no write to site storage), so closing the tab inside leaves the
-stored choice alone; only the owner's own change is stored. Other sims are untouched. Proof: `tests/daylight-and-mute.test.ts`.
+**Sound on at entry (replaces the #171 entry mute).** `store.enterSim()` (from `TerminalTwin.vue` `onMounted`) turns the
+shared sound on for the visit with `audio.holdSoundMuted(false)`, as Yardshift and Lock and Load do: it plays even after
+the home page's default mute or a stored mute, and writes nothing to site storage. A mute the owner chooses inside ends
+the hold and is stored. `store.leaveSim()` (`onBeforeUnmount`) releases the hold, so the stored choice decides again.
+Proof: `tests/daylight-and-mute.test.ts`.
 
 ## Home card
 

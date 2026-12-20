@@ -378,10 +378,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   )
   /** Keep the sun daylight all day. On at every run launch (#171); a toggle lasts for that run only. */
   const lockDaylight = ref(true)
-  /** Sound on entry (#171): the mute before entering, or null when not inside; and whether the owner changed it inside. */
-  let soundBeforeEntry: boolean | null = null
-  let soundChangedInside = false
-  let forcingSoundMute = false
+  /** Sound on entry: the release of the sim's unmute hold while inside, or null when not inside. */
+  let releaseSoundOn: (() => void) | null = null
   const banner = ref<TwinBanner | null>(null)
   const cues = markRaw(new CuePlanner())
   let bannerTimer: ReturnType<typeof setTimeout> | null = null
@@ -448,34 +446,20 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     showToast(lockDaylight.value ? 'twin.toast.daylightLocked' : 'twin.toast.daylightFollows')
   }
 
-  // Any change to the mute while inside, other than the sim's own mute on entry, is the owner's choice (sync, so none is missed).
-  watch(
-    () => audio.soundMuted,
-    () => {
-      if (soundBeforeEntry !== null && !forcingSoundMute) soundChangedInside = true
-    },
-    { flush: 'sync' },
-  )
-
-  /** Entering Terminal Twin mutes the shared audio store, on every entry (#171). */
+  /**
+   * Entering Terminal Twin turns the sound on for the visit, like Yardshift and Lock and Load (`holdSoundMuted(false)`):
+   * it plays even after the home page's default mute or a stored mute, without writing the stored mute or moving the
+   * sliders. A mute the player chooses inside ends the hold and is kept; leaving releases the hold.
+   */
   function enterSim(): void {
-    if (soundBeforeEntry !== null) return
-    soundBeforeEntry = audio.soundMuted
-    soundChangedInside = false
-    forcingSoundMute = true
-    try {
-      audio.setSoundMutedTransient(true)
-    } finally {
-      forcingSoundMute = false
-    }
+    if (releaseSoundOn) return
+    releaseSoundOn = audio.holdSoundMuted(false)
   }
 
-  /** Leaving restores the mute from before entry, unless the owner changed it while inside (their latest choice stays). */
+  /** Leaving releases the hold: the stored choice (or the next page's own hold) decides again. */
   function leaveSim(): void {
-    if (soundBeforeEntry === null) return
-    const before = soundBeforeEntry
-    soundBeforeEntry = null
-    if (!soundChangedInside) audio.setSoundMutedTransient(before)
+    releaseSoundOn?.()
+    releaseSoundOn = null
   }
 
   /** Copy the controller's playback state into reactive refs (once per frame and after actions). */

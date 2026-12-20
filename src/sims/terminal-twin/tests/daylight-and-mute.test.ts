@@ -1,6 +1,7 @@
 /**
- * #171: every run launch starts with the daylight lock on (a toggle lasts for that run only), and entering Terminal
- * Twin mutes the shared audio store, leaving restores the mute from before entry unless the owner changed it inside.
+ * #171: every run launch starts with the daylight lock on (a toggle lasts for that run only). Entering Terminal Twin
+ * turns the shared sound on for the visit (a hold, like Yardshift and Lock and Load); leaving releases it, and a mute
+ * the owner chooses inside is kept.
  * Seam: the twin store (over the engine host in-process) for the daylight lock and entry and leave; the shared audio
  * store for the mute it reads and writes.
  */
@@ -83,7 +84,7 @@ describe('daylight lock: every run launch starts in daylight', () => {
   })
 })
 
-describe('sound on entry: muted on every entry, restored on leave', () => {
+describe('sound on entry: on for the visit, released on leave', () => {
   let data: Map<string, string>
 
   beforeEach(() => {
@@ -93,85 +94,74 @@ describe('sound on entry: muted on every entry, restored on leave', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('entering with sound on mutes it, and the master gain is 0', () => {
+  it('entering with sound on keeps it on at the master volume', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
-    expect(audio.soundMuted).toBe(false)
     store.enterSim()
-    expect(audio.soundMuted).toBe(true)
-    expect(audio.masterGain).toBe(0)
+    expect(audio.soundMuted).toBe(false)
+    expect(audio.masterGain).toBe(0.4)
   })
 
-  it('#192: the forced mute is not written to storage, so a tab closed inside leaves the stored choice alone', () => {
+  it('entering after a stored mute turns the sound on, without writing the stored choice', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
-    audio.setSoundMuted(false)
-    store.enterSim()
-    expect(audio.soundMuted).toBe(true)
-    expect(storedMute(data)).toBe(false)
     audio.setSoundMuted(true)
+    store.enterSim()
+    expect(audio.soundMuted).toBe(false)
+    expect(audio.gainFor(0.5, 'sfx')).toBeCloseTo(0.2)
     expect(storedMute(data)).toBe(true)
   })
 
-  it('leaving without touching the speaker restores unmuted', () => {
+  it('entering from the home page default mute turns the sound on, and leaving does not mute it again', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
+    const leaveMenu = audio.enterMenu()
+    expect(audio.soundMuted).toBe(true)
     store.enterSim()
-    store.leaveSim()
+    leaveMenu()
     expect(audio.soundMuted).toBe(false)
-    expect(audio.masterGain).toBe(0.4)
-    expect(storedMute(data)).not.toBe(true)
   })
 
-  it('entering while already muted stays muted, and leaving keeps it muted', () => {
+  it('leaving restores a stored mute the owner did not change inside', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
     audio.setSoundMuted(true)
     store.enterSim()
-    expect(audio.soundMuted).toBe(true)
     store.leaveSim()
     expect(audio.soundMuted).toBe(true)
   })
 
-  it('unmuting inside plays at the master volume', () => {
+  it('a mute the owner chooses inside is stored and stays on leave', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
     store.enterSim()
     audio.toggleSound()
-    expect(audio.soundMuted).toBe(false)
-    expect(audio.gainFor(0.5, 'sfx')).toBeCloseTo(0.2)
+    expect(audio.soundMuted).toBe(true)
+    expect(storedMute(data)).toBe(true)
     store.leaveSim()
-    expect(audio.soundMuted).toBe(false)
+    expect(audio.soundMuted).toBe(true)
   })
 
-  it('a mute the owner clears inside stays cleared on leave, even from a muted start', () => {
+  it('an unmute the owner chooses inside after a stored mute stays on leave', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
     audio.setSoundMuted(true)
     store.enterSim()
+    audio.setSoundMuted(true)
     audio.moveVolumeSlider(0.6)
     store.leaveSim()
     expect(audio.soundMuted).toBe(false)
     expect(audio.volume).toBeCloseTo(0.6)
   })
 
-  it('the owner\'s latest choice stays on leave: unmute then mute inside leaves it muted', () => {
+  it('a second entry before a leave does not stack holds', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
-    store.enterSim()
-    audio.toggleSound()
     audio.setSoundMuted(true)
+    store.enterSim()
+    store.enterSim()
     store.leaveSim()
     expect(audio.soundMuted).toBe(true)
-  })
-
-  it('a second entry before a leave does not lose the restore point', () => {
-    const store = useTwinStore()
-    const audio = useAudioStore()
-    store.enterSim()
-    store.enterSim()
-    store.leaveSim()
-    expect(audio.soundMuted).toBe(false)
   })
 
   it('leave without an entry changes nothing', () => {
@@ -182,15 +172,16 @@ describe('sound on entry: muted on every entry, restored on leave', () => {
     expect(audio.soundMuted).toBe(true)
   })
 
-  it('every entry mutes again, after a leave that restored sound', () => {
+  it('every entry turns the sound on again, after a leave that restored a stored mute', () => {
     const store = useTwinStore()
     const audio = useAudioStore()
+    audio.setSoundMuted(true)
     store.enterSim()
     store.leaveSim()
-    expect(audio.soundMuted).toBe(false)
-    store.enterSim()
     expect(audio.soundMuted).toBe(true)
-    store.leaveSim()
+    store.enterSim()
     expect(audio.soundMuted).toBe(false)
+    store.leaveSim()
+    expect(audio.soundMuted).toBe(true)
   })
 })

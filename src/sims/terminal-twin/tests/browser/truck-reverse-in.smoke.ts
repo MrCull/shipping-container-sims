@@ -29,7 +29,7 @@ test('a truck backs into its transfer stall with the reversing beeper on and sta
   const errors = collectErrors(page)
   await openTwin(page, { scenario: FIXTURE })
   await page.waitForFunction(() => (window.__tt!.scene()?.frames ?? 0) > 3)
-  // Terminal Twin opens muted (#171); the beeper voice only exists once the sound is on
+  // Terminal Twin opens with the sound on; the beeper voice only exists while it is on
   const speaker = page.getByTestId('audio-button')
   if ((await speaker.getAttribute('aria-pressed')) === 'true') await speaker.click()
   await expect(speaker).toHaveAttribute('aria-pressed', 'false')
