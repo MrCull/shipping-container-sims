@@ -15,6 +15,8 @@ export const definition: SimDefinition = {
   color: '#ef4444',
   cardImage,
   tags: ['3D', 'Physics', 'Puzzle'],
+  seoKind: 'free 3D container stacking game',
+  seoKeywords: ['stacking game', 'Jenga style game', 'tower building game', 'physics puzzle'],
   progressSummary: getContainerStackProgressSummary,
   component: () => import('./ContainerStack.vue'),
 }

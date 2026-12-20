@@ -16,6 +16,8 @@ export const definition: SimDefinition = {
   color: '#3b82f6',
   cardImage,
   tags: ['3D', 'Puzzle', 'Logistics'],
+  seoKind: 'free ship stowage puzzle game',
+  seoKeywords: ['container ship loading game', 'stowage planning puzzle', 'logistics puzzle game', 'Tetris style puzzle'],
   progressSummary: getStowageMasterProgressSummary,
   component: () => import('./StowageMaster.vue'),
 }

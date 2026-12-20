@@ -17,5 +17,7 @@ export const definition: SimDefinition = {
   color: '#f59e0b',
   cardImage,
   tags: ['Tycoon', 'Strategy', 'Economy'],
+  seoKind: 'free container port tycoon game',
+  seoKeywords: ['port tycoon game', 'container terminal simulator', 'shipping management game', 'strategy game'],
   component: () => import('./BoxEmpire.vue'),
 }

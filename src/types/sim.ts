@@ -15,6 +15,10 @@ export interface SimDefinition {
   status: SimStatus
   color: string
   tags: string[]
+  /** What the game is, for search titles and copy (e.g. "free container yard puzzle game"). */
+  seoKind?: string
+  /** Search phrases people use for this kind of game; used in page copy and JSON-LD keywords. */
+  seoKeywords?: string[]
   order?: number
   progressSummary?: () => string | null
   component: () => Promise<{ default: Component }>

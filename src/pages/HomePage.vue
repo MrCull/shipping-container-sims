@@ -130,6 +130,34 @@ function dismissCookieNotice(): void {
         </section>
 
         <section
+          v-if="games.length"
+          class="about"
+          aria-labelledby="about-heading"
+        >
+          <h2 id="about-heading">
+            Free container games and puzzle challenges
+          </h2>
+          <p class="about-intro">
+            Every game here is free to play online in your browser, on a phone or a desktop, with no download and no
+            sign-up. Take on stacking challenges, logistics puzzles, crane skill games and a port tycoon sim, all about
+            the shipping containers that move the world.
+          </p>
+          <ul class="about-list">
+            <li
+              v-for="sim in store.playable"
+              :key="sim.id"
+            >
+              <h3>
+                <RouterLink :to="{ name: 'sim', params: { simId: sim.id } }">
+                  {{ sim.title }}
+                </RouterLink>
+                <span v-if="sim.seoKind">: {{ sim.seoKind }}</span>
+              </h3>
+              <p>{{ sim.description }}</p>
+            </li>
+          </ul>
+        </section>
+        <section
           v-if="cookieNoticeVisible"
           class="cookie-notice"
           aria-label="Cookie and analytics notice"
@@ -170,6 +198,48 @@ function dismissCookieNotice(): void {
 </template>
 
 <style scoped>
+.about {
+  max-width: 72ch;
+  padding-block: 36px 8px;
+  color: var(--home-muted);
+}
+
+.about h2 {
+  font-size: 22px;
+  color: var(--home-ink);
+  margin-bottom: 10px;
+}
+
+.about-intro {
+  line-height: 1.6;
+  margin-bottom: 18px;
+}
+
+.about-list {
+  list-style: none;
+  display: grid;
+  gap: 14px;
+}
+
+.about-list h3 {
+  font-size: 16px;
+  color: var(--home-ink);
+}
+
+.about-list h3 span {
+  font-weight: 400;
+  color: var(--home-muted);
+}
+
+.about-list a {
+  color: var(--home-accent);
+}
+
+.about-list p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
 /* The home page is light (paper and navy, blue accent); the sims keep the dark site tokens from main.css. */
 .home {
   --home-bg: #eef1f5;

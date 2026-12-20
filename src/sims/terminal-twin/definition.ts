@@ -18,5 +18,7 @@ export const definition: SimDefinition = {
   color: '#3b82f6',
   cardImage,
   tags: ['Simulation', 'Digital twin', '3D'],
+  seoKind: 'free container terminal simulator',
+  seoKeywords: ['container terminal simulation', 'port digital twin', 'terminal operating system test bench'],
   component: () => import('./TerminalTwin.vue'),
 }
