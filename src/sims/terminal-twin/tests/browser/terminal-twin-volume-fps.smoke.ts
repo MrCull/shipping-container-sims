@@ -11,7 +11,7 @@ import { openTwin } from './openTwin'
 // Fresh page (#329): volume and mute persist across a reload and another sim, and one spec stubs audio with addInitScript.
 test.use({ fresh: true })
 
-/** Terminal Twin opens muted whatever the shared setting (#171): these specs are about the volume, so they unmute inside. */
+/** Terminal Twin opens with the sound on for the visit; make sure of it, since these specs are about the volume. */
 async function unmute(page: Page): Promise<void> {
   const speaker = page.getByTestId('audio-button')
   if ((await speaker.getAttribute('aria-pressed')) === 'true') await speaker.click()
@@ -52,7 +52,9 @@ test('volume and mute drive Terminal Twin playback level, and survive a reload a
 
   await page.reload()
   await page.waitForFunction(() => !!window.__tt)
-  await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'true')
+  // a reload is a new entry: the sound is on for the visit, and the stored mute stays for the other sims
+  await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'false')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('shipping-container-sims') ?? '{}').global?.soundMuted)).toBe(true)
   await page.getByTestId('audio-menu-button').click()
   await expect(page.getByTestId('audio-volume')).toHaveValue('75')
 
@@ -66,9 +68,8 @@ test('volume and mute drive Terminal Twin playback level, and survive a reload a
   await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'false')
 
   await openTwin(page, { scenario: 'tracer-1sts-10-boxes' })
-  // entering Terminal Twin muted the shared sound (#171); unmuting inside keeps the 20% volume
-  await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'true')
-  await unmute(page)
+  // entering Terminal Twin turns the sound on at the 20% volume
+  await expect(page.getByTestId('audio-button')).toHaveAttribute('aria-pressed', 'false')
   expect((await page.evaluate(() => window.__tt!.atmosphere())).soundGain).toBeCloseTo(0.2)
 })
 
