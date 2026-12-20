@@ -48,3 +48,40 @@ button {
   cursor: pointer;
   font-family: inherit;
 }
+
+/* Prerendered page content (vite-plugins/seoPages.ts) shown until the app mounts and replaces it. */
+.prerender {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem;
+  line-height: 1.5;
+}
+
+.prerender h1 {
+  font-size: 1.6rem;
+  margin-bottom: 0.75rem;
+}
+
+.prerender h2 {
+  font-size: 1.2rem;
+  margin: 1.5rem 0 0.5rem;
+}
+
+.prerender h3 {
+  font-size: 1rem;
+}
+
+.prerender ul {
+  list-style: none;
+}
+
+.prerender li,
+.prerender p,
+.prerender nav {
+  margin-bottom: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.prerender a {
+  color: var(--color-primary-glow);
+}

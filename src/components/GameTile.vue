@@ -36,7 +36,7 @@ function onClick(): void {
     <img
       v-if="sim.cardImage"
       :src="sim.cardImage"
-      alt=""
+      :alt="`${sim.title} game screenshot`"
       class="tile-art"
       :loading="featured ? 'eager' : 'lazy'"
     >

@@ -14,5 +14,7 @@ export const definition: SimDefinition = {
   color: '#ffb21f',
   cardImage,
   tags: ['Arcade', 'Skill', 'Phone'],
+  seoKind: 'free crane operator game',
+  seoKeywords: ['crane game', 'ship-to-shore crane simulator', 'container crane game', 'skill game'],
   component: () => import('./LockAndLoad.vue'),
 }

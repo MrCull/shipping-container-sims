@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
 import {
   HOME_DESCRIPTION,
+  HOME_HEADING,
   HOME_SHARE_IMAGE_PATH,
   HOME_TITLE,
   SITE_NAME,
@@ -10,6 +11,7 @@ import {
   homeJsonLd,
   simJsonLd,
   simPageDescription,
+  simPageHeading,
   simPageTitle,
   simPath,
   type SeoSim,
@@ -29,9 +31,12 @@ interface PageHead {
   path: string
   image: string
   jsonLd: object
+  /** Readable page content put inside `#app` (the app replaces it when it mounts). */
+  body: string
 }
 
 const SEO_BLOCK = /<!-- seo:start -->[\s\S]*?<!-- seo:end -->/
+const BODY_BLOCK = /<!-- seo-body:start -->[\s\S]*?<!-- seo-body:end -->/
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -60,6 +65,8 @@ export function renderHead(head: PageHead): string {
     `<meta property="og:description" content="${description}" />`,
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:image" content="${image}" />`,
+    `<meta property="og:image:alt" content="${title}" />`,
+    '<meta property="og:locale" content="en_GB" />',
     '<meta name="twitter:card" content="summary_large_image" />',
     `<meta name="twitter:title" content="${title}" />`,
     `<meta name="twitter:description" content="${description}" />`,
@@ -71,7 +78,49 @@ export function renderHead(head: PageHead): string {
 
 export function replaceHead(html: string, head: PageHead): string {
   if (!SEO_BLOCK.test(html)) throw new Error('seo-pages: index.html has no <!-- seo:start --> ... <!-- seo:end --> block')
-  return html.replace(SEO_BLOCK, () => renderHead(head))
+  if (!BODY_BLOCK.test(html)) throw new Error('seo-pages: index.html has no <!-- seo-body:start --> ... <!-- seo-body:end --> block')
+  return html
+    .replace(SEO_BLOCK, () => renderHead(head))
+    .replace(BODY_BLOCK, () => `<!-- seo-body:start -->${head.body}<!-- seo-body:end -->`)
+}
+
+function gameLinks(sims: readonly SeoSim[]): string {
+  const items = sims.map((sim) => {
+    const kind = sim.seoKind ? `: ${escapeHtml(sim.seoKind)}` : ''
+    return (
+      `<li><h3><a href="${simPath(sim.id)}">${escapeHtml(sim.title)}</a>${kind}</h3>` +
+      `<p>${escapeHtml(sim.description)}</p></li>`
+    )
+  })
+  return `<ul>${items.join('')}</ul>`
+}
+
+/**
+ * Plain HTML content for crawlers and link checkers that run no JavaScript: a heading, what the page is and links to
+ * every game. Vue replaces it when the app mounts.
+ */
+export function renderHomeBody(sims: readonly SeoSim[]): string {
+  return (
+    '<main class="prerender">' +
+    `<h1>${escapeHtml(HOME_HEADING)}</h1>` +
+    `<p>${escapeHtml(HOME_DESCRIPTION)}</p>` +
+    `<h2>Play ${sims.length} free container games</h2>` +
+    gameLinks(sims) +
+    '</main>'
+  )
+}
+
+export function renderSimBody(sim: SeoSim, others: readonly SeoSim[]): string {
+  const keywords = sim.seoKeywords ?? []
+  return (
+    '<main class="prerender">' +
+    `<nav><a href="/">${escapeHtml(SITE_NAME)}</a> / ${escapeHtml(sim.title)}</nav>` +
+    `<h1>${escapeHtml(simPageHeading(sim))}</h1>` +
+    `<p>${escapeHtml(simPageDescription(sim))}</p>` +
+    (keywords.length ? `<p>Genre: ${escapeHtml(keywords.join(', '))}.</p>` : '') +
+    (others.length ? `<h2>More free container games</h2>${gameLinks(others)}` : '') +
+    '</main>'
+  )
 }
 
 export function renderSitemap(entries: readonly { path: string; image?: string }[]): string {
@@ -99,6 +148,7 @@ function homeHead(sims: readonly SeoSim[]): PageHead {
     path: '/',
     image: HOME_SHARE_IMAGE_PATH,
     jsonLd: homeJsonLd(sims),
+    body: renderHomeBody(sims),
   }
 }
 
@@ -178,6 +228,10 @@ export function seoPages(): Plugin {
           path: simPath(sim.id),
           image,
           jsonLd: simJsonLd(sim, absoluteUrl(image)),
+          body: renderSimBody(
+            sim,
+            all.filter((other) => other.id !== sim.id),
+          ),
         }
         writeFileSync(join(outDir, 'sim', `${sim.id}.html`), replaceHead(indexHtml, head))
         sitemap.push({ path: simPath(sim.id), image })

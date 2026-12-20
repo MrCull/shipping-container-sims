@@ -12,12 +12,18 @@ export const SITE_ORIGIN = 'https://www.container-games.net'
 
 export const SITE_NAME = 'Shipping Container Sims'
 
-export const HOME_TITLE = `${SITE_NAME} | Free shipping container games in your browser`
+export const HOME_TITLE = `Free Container Games Online: Puzzle, Crane and Port Challenges | ${SITE_NAME}`
+
+/** The home page's visible headline in the prerendered HTML (the Vue page has its own styled one). */
+export const HOME_HEADING = 'Free shipping container games and puzzle challenges in your browser'
 
 export const HOME_DESCRIPTION =
-  'Free shipping container games in your browser: stack towers in Contenga, plan vessel stowage in Stowage Master, ' +
-  'run a terminal in Box Empire, drive a ship-to-shore crane in Lock & Load and dig out boxes in Yardshift. ' +
-  'No install, no sign-up.'
+  'Play free online container games: stack a tower in Contenga, solve ship stowage puzzles in Stowage Master, ' +
+  'build a port in Box Empire, drive a crane in Lock & Load and beat yard puzzle challenges in Yardshift. ' +
+  'No download, no sign-up.'
+
+/** The closing line of every game page's description. */
+export const PLAY_FREE_LINE = 'Play free in your browser on phone or desktop, no download or sign-up.'
 
 /** Share image for the home page (in `public/`): 1200 by 630, the size link previews expect. */
 export const HOME_SHARE_IMAGE_PATH = '/og-image.jpg'
@@ -29,20 +35,40 @@ export interface SeoSim {
   tagline: string
   description: string
   tags: string[]
+  /** What the game is, in search words (e.g. "free container yard puzzle game"). */
+  seoKind?: string
+  /** Search phrases people use for this kind of game. */
+  seoKeywords?: string[]
+}
+
+function capitalise(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1)
 }
 
 export function simPath(id: string): string {
   return `/sim/${id}`
 }
 
+/** The game's name with what it is, e.g. "Yardshift: Free container yard puzzle game". */
+export function simPageHeading(sim: SeoSim): string {
+  return sim.seoKind ? `${sim.title}: ${capitalise(sim.seoKind)}` : sim.title
+}
+
 export function simPageTitle(sim: SeoSim): string {
-  return `${sim.title} | ${SITE_NAME}`
+  return `${simPageHeading(sim)} | ${SITE_NAME}`
 }
 
 export function simPageDescription(sim: SeoSim): string {
   const tagline = sim.tagline.trim()
   const joined = /[.!?]$/.test(tagline) ? `${tagline} ${sim.description}` : `${tagline}. ${sim.description}`
-  return joined.replace(/\s+/g, ' ').trim()
+  const body = joined.replace(/\s+/g, ' ').trim()
+  return /[.!?]$/.test(body) ? `${body} ${PLAY_FREE_LINE}` : `${body}. ${PLAY_FREE_LINE}`
+}
+
+/** Every search phrase for a game: its kind, its keywords and its tags, without repeats. */
+export function simKeywords(sim: SeoSim): string[] {
+  const all = [sim.seoKind, ...(sim.seoKeywords ?? []), ...sim.tags.map((t) => `${t.toLowerCase()} game`)]
+  return [...new Set(all.filter((k): k is string => Boolean(k)))]
 }
 
 /** An absolute URL on the site for a root-relative path (already absolute URLs pass through). */
@@ -64,6 +90,12 @@ export function homeJsonLd(sims: readonly SeoSim[], origin: string = SITE_ORIGIN
         inLanguage: 'en',
       },
       {
+        '@type': 'Organization',
+        name: SITE_NAME,
+        url: absoluteUrl('/', origin),
+        logo: absoluteUrl('/favicon.svg', origin),
+      },
+      {
         '@type': 'ItemList',
         name: `Games on ${SITE_NAME}`,
         itemListElement: sims.map((sim, i) => ({
@@ -77,21 +109,36 @@ export function homeJsonLd(sims: readonly SeoSim[], origin: string = SITE_ORIGIN
   }
 }
 
-/** schema.org data for one game's page. */
+/** schema.org data for one game's page: the game and its breadcrumb trail back to the home page. */
 export function simJsonLd(sim: SeoSim, imageUrl: string | undefined, origin: string = SITE_ORIGIN): object {
+  const url = absoluteUrl(simPath(sim.id), origin)
   return {
     '@context': 'https://schema.org',
-    '@type': 'VideoGame',
-    name: sim.title,
-    description: simPageDescription(sim),
-    url: absoluteUrl(simPath(sim.id), origin),
-    ...(imageUrl ? { image: imageUrl } : {}),
-    genre: sim.tags,
-    gamePlatform: 'Web browser',
-    applicationCategory: 'Game',
-    operatingSystem: 'Any',
-    isAccessibleForFree: true,
-    inLanguage: 'en',
-    isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: absoluteUrl('/', origin) },
+    '@graph': [
+      {
+        '@type': 'VideoGame',
+        name: sim.title,
+        headline: simPageHeading(sim),
+        description: simPageDescription(sim),
+        url,
+        ...(imageUrl ? { image: imageUrl } : {}),
+        genre: sim.tags,
+        keywords: simKeywords(sim).join(', '),
+        gamePlatform: ['Web browser', 'Mobile', 'Desktop'],
+        playMode: 'SinglePlayer',
+        applicationCategory: 'GameApplication',
+        operatingSystem: 'Any',
+        isAccessibleForFree: true,
+        inLanguage: 'en',
+        isPartOf: { '@type': 'WebSite', name: SITE_NAME, url: absoluteUrl('/', origin) },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Games', item: absoluteUrl('/', origin) },
+          { '@type': 'ListItem', position: 2, name: sim.title, item: url },
+        ],
+      },
+    ],
   }
 }

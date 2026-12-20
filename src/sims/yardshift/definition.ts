@@ -14,5 +14,7 @@ export const definition: SimDefinition = {
   color: '#54ddb0',
   cardImage,
   tags: ['Puzzle', 'Arcade', 'Phone'],
+  seoKind: 'free container yard puzzle game',
+  seoKeywords: ['container yard puzzle', 'sliding block puzzle', 'brain teaser', 'mobile puzzle game'],
   component: () => import('./Yardshift.vue'),
 }
