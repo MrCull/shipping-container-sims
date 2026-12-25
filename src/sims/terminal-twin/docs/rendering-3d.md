@@ -606,13 +606,20 @@ wall-clock flash phase (`BEACON_PERIOD_MS` 800). A paused sim is never gantrying
 - `VesselHulls` draws a procedural placeholder at once, then loads only the classes the scenario uses. Livery: hull UVs
   authored for tile 0, shifted per line (`vesselLiveryIndex`); line from `VesselConfig.line` or the name's style
   (`scenario/vesselNames.ts#vesselLine`, `lineFromVesselName`); `vesselName(line, random)` builds fictional names. Name
-  boards are runtime canvas textures. LOD distance is to the hull's bounding box, at berth and anchorage alike.
+  boards are runtime canvas textures; the bow boards are laid on the flared plating (sidecar `surface`). LOD distance is to the hull's bounding box, at berth and anchorage alike.
+
+- **Painted steel** (`modules/hullPaint.ts#paintHull`, patched onto the livery material): plate seams, tone and dishing per plate,
+  scupper runs, fender scuffs and a stained waterline, from one shared 256 px noise texture. Pixels are chosen by the atlas
+  region the vertex is authored on, so a new hull region must be added there. No extra draw call. Corner shading is baked
+  in the generator as vertex colour (`COLOR_0`, kept by `bakeLod`).
+- **Mooring lines** (`modules/mooringLines.ts`): seven or so lines from the hull's bollard attach points to the quay bollards while
+  the vessel lies alongside, one mesh per vessel, hidden at LOD2. Drawn from arrival to departure, with no casting-off animation.
 
 **V-shaped holds, rendering side (#131).** Below deck the holds narrow towards the keel per `VesselClassSpec.holdRows`
 (engine side and the "never enumerate `0..spec.rows` for a hold tier" rule: [state-model.md](state-model.md)). In 3D the
 hold liner under each open hatch (`modules/hullHatchOpening.ts#holdLinerOutline`, extruded by `VesselHulls.holdLiners`)
-is the same stepped V. The bay viewer marks out-of-profile cells `BayCell.absent`. Not done: the outer hull skin is baked
-by the Blender generator (`vessels.py`) and is unchanged.
+is the same stepped V. The bay viewer marks out-of-profile cells `BayCell.absent`. The outer hull skin (`vessels.py`,
+`section_fore`) is faired round the same profile at the bow.
 
 **Hatch cover cutting (TT-R10, #173).** The GLB's `hatch_covers` are static, so for every LOD `VesselHulls` cuts its copy
 of the hull with `hullWithOpenHatches(meta, lod, mesh, bays)`: cover triangles inside an open bay's footprint go, flat

@@ -62,7 +62,7 @@ export function loadGltf(url: string): Promise<GLTF> {
 /** Float32, non-quantised copy of the attributes we render with. */
 export function toFloatGeometry(src: THREE.BufferGeometry): THREE.BufferGeometry {
   const out = new THREE.BufferGeometry()
-  for (const name of ['position', 'normal', 'uv', 'uv1']) {
+  for (const name of ['position', 'normal', 'uv', 'uv1', 'color']) {
     const a = src.getAttribute(name)
     if (!a) continue
     const arr = new Float32Array(a.count * a.itemSize)

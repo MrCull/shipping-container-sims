@@ -17,9 +17,12 @@ import { vesselLine } from '../scenario/vesselNames'
 import { liveryMaterial } from './containerAssets'
 import type { SceneModel, Vec3 } from './sceneModel'
 import { hullMeta, loadHullModel, VESSEL_LIVERY_ATLAS, vesselHullColour, vesselLiveryIndex, type HullModel } from './vesselAssets'
-import { holdLinerOutline, hullHatchOpenings, hullWithOpenHatches, openHatchBays } from './hullHatchOpening'
+import { HULL_COAMING_M, holdLinerOutline, hullHatchOpenings, hullWithOpenHatches, openHatchBays } from './hullHatchOpening'
 import { hatchEnabled } from '../engine'
 import { hullPlacement, type HullMeta } from './vesselHull'
+import { paintHull } from './hullPaint'
+import { mooringLines, ropeGeometry } from './mooringLines'
+import { boxUnit } from './boxHash'
 import { buildRobMesh, type RobMesh } from './robBoxes'
 import type { ColourBy, ColourContext, RobDisplay } from './colourBy'
 
@@ -74,6 +77,9 @@ interface VesselEntry {
   disposables: { dispose(): void }[]
   robBoxes: number
   rob: RobMesh | null
+  /** Lines to the quay, built when the vessel first lies alongside (`berthX` they were built for). */
+  lines: THREE.Mesh | null
+  linesAt: number | null
 }
 
 export class VesselHulls {
@@ -117,6 +123,8 @@ export class VesselHulls {
         disposables: [],
         robBoxes: 0,
         rob: null,
+        lines: null,
+        linesAt: null,
       }
       const rob = buildRobMesh(this.model.vesselSpec(v.id), model.robBoxesOf(v.id))
       if (rob) {
@@ -195,7 +203,8 @@ export class VesselHulls {
   private attachHull(e: VesselEntry, model: HullModel): void {
     const material = liveryMaterial(model.material, VESSEL_LIVERY_ATLAS)
     material.userData.liveryBase.value = e.liveryIndex
-    if (material.map) material.map.anisotropy = 4
+    if (material.map) material.map.anisotropy = 8
+    paintHull(material, VESSEL_LIVERY_ATLAS, model.meta.bayGrid.holdTopY - HULL_COAMING_M, boxUnit(e.id, 'hull-wear'))
     e.disposables.push(material)
     const hull = new THREE.Group()
     hull.name = 'hull'
@@ -293,6 +302,10 @@ export class VesselHulls {
         h *= b.widthM! / w
         w = b.widthM!
       }
+      if (b.surface) {
+        this.boardOnPlating(b.surface, n.z > 0, w / b.widthM!, h / b.heightM!, positions, uvs)
+        continue
+      }
       const c = new THREE.Vector3(...b.position).addScaledVector(n, 0.02)
       const corner = (sx: number, sy: number) => c.clone().addScaledVector(right, (sx * w) / 2).addScaledVector(up, (sy * h) / 2)
       const [a, bb, cc, d] = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)]
@@ -309,6 +322,52 @@ export class VesselHulls {
     mesh.name = 'name_boards'
     return mesh
   }
+
+  /** A name laid on the flared bow plating: a strip between the sidecar's two edges. `across` and `up` are the shares of the board the text fills. */
+  private boardOnPlating(surface: { bottom: [number, number, number][]; top: [number, number, number][] }, quaySide: boolean, across: number, up: number, positions: number[], uvs: number[]): void {
+    const n = surface.bottom.length - 1
+    const at = (s: number, v: number): [number, number, number] => {
+      const x = Math.min(n - 1e-6, Math.max(0, (0.5 + (s - 0.5) * across) * n))
+      const i = Math.floor(x)
+      const f = x - i
+      const r = 0.5 + (v - 0.5) * up
+      return [0, 1, 2].map((c) => {
+        const low = surface.bottom[i][c] * (1 - f) + surface.bottom[i + 1][c] * f
+        const high = surface.top[i][c] * (1 - f) + surface.top[i + 1][c] * f
+        return low * (1 - r) + high * r
+      }) as [number, number, number]
+    }
+    for (let i = 0; i < n; i++) {
+      const [s0, s1] = [i / n, (i + 1) / n]
+      // the quay side reads aft to fore, the sea side fore to aft
+      const [u0, u1] = quaySide ? [s0, s1] : [1 - s0, 1 - s1]
+      const corners: [[number, number, number], number, number][] = [[at(s0, 0), u0, 0], [at(s1, 0), u1, 0], [at(s1, 1), u1, 1], [at(s0, 1), u0, 1]]
+      for (const k of quaySide ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) {
+        positions.push(...corners[k][0])
+        uvs.push(corners[k][1], corners[k][2])
+      }
+    }
+  }
+
+  /** Shows a ship's mooring lines while she lies alongside; one mesh per vessel, rebuilt only if she berths elsewhere. */
+  private updateLines(e: VesselEntry, alongsideX: number | null): void {
+    if (alongsideX !== null && e.linesAt !== alongsideX) {
+      e.lines?.removeFromParent()
+      e.lines?.geometry.dispose()
+      const { position, normal } = ropeGeometry(mooringLines(e.meta, alongsideX, this.model.config.quay.lengthM))
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+      this.ropeMaterial ??= this.track(new THREE.MeshStandardMaterial({ color: '#cfc6ad', roughness: 0.95 }))
+      e.lines = new THREE.Mesh(geometry, this.ropeMaterial)
+      e.lines.name = 'mooring_lines'
+      e.linesAt = alongsideX
+      e.root.add(e.lines)
+    }
+    if (e.lines) e.lines.visible = alongsideX !== null && e.lod < 2
+  }
+
+  private ropeMaterial: THREE.MeshStandardMaterial | null = null
 
   update(t: number, cameraPosition: THREE.Vector3): void {
     const { lod1M, lod2M, hysteresis } = DEFAULT_VESSEL_LOD
@@ -332,6 +391,7 @@ export class VesselHulls {
         e.levels[next].visible = true
         e.lod = next
       }
+      this.updateLines(e, p.zOffset === 0 ? p.x : null)
     }
   }
 
@@ -407,7 +467,10 @@ export class VesselHulls {
   dispose(): void {
     this.disposed = true
     for (const d of this.shared) d.dispose()
-    for (const e of this.entries) for (const d of e.disposables) d.dispose()
+    for (const e of this.entries) {
+      for (const d of e.disposables) d.dispose()
+      e.lines?.geometry.dispose()
+    }
     this.shared = []
   }
 }
