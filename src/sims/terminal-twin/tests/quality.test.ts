@@ -26,7 +26,6 @@ describe('quality profiles', () => {
     expect(med.lodScale).toBeLessThan(high.lodScale)
     expect(low.lod0Cap).toBeLessThan(high.lod0Cap)
     expect(low.resolutionScale).toBeLessThan(high.resolutionScale)
-    expect(low.oceanSegments).toBeLessThan(high.oceanSegments)
     expect(low.nightLights).toBeLessThan(high.nightLights)
   })
 

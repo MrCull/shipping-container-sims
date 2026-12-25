@@ -54,8 +54,6 @@ export interface QualityProfile {
   lodScale: number
   /** Multiplier on the device pixel ratio (render resolution), before the cap of 2. */
   resolutionScale: number
-  /** Water plane subdivisions per side (1 = a flat quad); also picks the water material. */
-  oceanSegments: number
   /** Most high-mast glow points night mode draws (the atmosphere adds no real lights; 400 = every mast). */
   nightLights: number
   /**
@@ -70,9 +68,9 @@ export interface QualityProfile {
 }
 
 export const QUALITY_PROFILES: Readonly<Record<QualityLevel, QualityProfile>> = {
-  low: { shadows: false, shadowMapSize: 512, lod0DistanceM: 40, lod0Cap: 60, closeupDistanceM: 18, closeupFaceBudget: 48, heroBoxes: 0, heroStillBoxes: 0, heroEquipment: 0, heroShc: 0, heroTrucks: 0, lodScale: 0.4, resolutionScale: 0.65, oceanSegments: 1, nightLights: 24, environmentReflections: true, contactShadows: false },
-  medium: { shadows: true, shadowMapSize: 1024, lod0DistanceM: 90, lod0Cap: 180, closeupDistanceM: 25, closeupFaceBudget: 120, heroBoxes: 12, heroStillBoxes: 0, heroEquipment: 1, heroShc: 0, heroTrucks: 1, lodScale: 0.7, resolutionScale: 0.85, oceanSegments: 24, nightLights: 120, environmentReflections: true, contactShadows: true },
-  high: { shadows: true, shadowMapSize: 2048, lod0DistanceM: 140, lod0Cap: 300, closeupDistanceM: 35, closeupFaceBudget: 400, heroBoxes: 32, heroStillBoxes: 0, heroEquipment: 3, heroShc: 1, heroTrucks: 2, lodScale: 1, resolutionScale: 1, oceanSegments: 96, nightLights: 400, environmentReflections: true, contactShadows: true },
+  low: { shadows: false, shadowMapSize: 512, lod0DistanceM: 40, lod0Cap: 60, closeupDistanceM: 18, closeupFaceBudget: 48, heroBoxes: 0, heroStillBoxes: 0, heroEquipment: 0, heroShc: 0, heroTrucks: 0, lodScale: 0.4, resolutionScale: 0.65, nightLights: 24, environmentReflections: true, contactShadows: false },
+  medium: { shadows: true, shadowMapSize: 1024, lod0DistanceM: 90, lod0Cap: 180, closeupDistanceM: 25, closeupFaceBudget: 120, heroBoxes: 12, heroStillBoxes: 0, heroEquipment: 1, heroShc: 0, heroTrucks: 1, lodScale: 0.7, resolutionScale: 0.85, nightLights: 120, environmentReflections: true, contactShadows: true },
+  high: { shadows: true, shadowMapSize: 2048, lod0DistanceM: 140, lod0Cap: 300, closeupDistanceM: 35, closeupFaceBudget: 400, heroBoxes: 32, heroStillBoxes: 0, heroEquipment: 3, heroShc: 1, heroTrucks: 2, lodScale: 1, resolutionScale: 1, nightLights: 400, environmentReflections: true, contactShadows: true },
 }
 
 export const profileFor = (level: QualityLevel): QualityProfile => QUALITY_PROFILES[level]

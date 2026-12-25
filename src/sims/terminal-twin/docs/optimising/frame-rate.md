@@ -1,6 +1,6 @@
 # Optimising browser frame rate
 
-Checked against ENGINE_VERSION 0.73.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when the 3D view is slow, before you change posing, instancing, LODs, quality profiles or shadows, and when
 you write a smoke test that looks at frames. The pipeline itself is described in [../rendering-3d.md](../rendering-3d.md);
@@ -164,9 +164,10 @@ Recorded numbers section below. The laptop run is #262.
 | Equipment LOD | `lodScale` (STS, SHC, ASC), `*_LOD_DISTANCES`, `DEFAULT_VESSEL_LOD` | e.g. STS LOD0 31 690 vs LOD2 490 triangles | trucks and hulls ignore `lodScale` |
 | Far tier | `modules/farTier.ts`, `InfrastructureScene.update` | fences, ASC rails and masts beyond 220 to 350 m draw as 12-triangle boxes: TTI overview 1.56M to 382k triangles, 282 draw calls both | per instance, hysteresis; headless counts only (#249) |
 | Draw calls | `StaticBatch` per material, `InfrastructureScene` one InstancedMesh per geometry key, instanced masts, hatch panels and containers | TTI overview went from 1 563 to 265 draw calls with `StaticBatch` | new static scenery must be batched or instanced |
-| Shadows | `shadows`, `shadowMapSize`; night drops the shadow pass | the shadow pass roughly doubles triangles (Low has half the triangles of Medium) | `normalBias` 0.35 must stay for containers |
+| Shadows | `shadows`, `shadowMapSize`; night drops the shadow pass | the shadow pass roughly doubles triangles (Low has half the triangles of Medium) | since 25 Dec 2026 the map is drawn every second frame while things move and never when still (`modules/sunShadow.ts`); each skipped pass saves about half the draw calls |
+| Idle drawing | `modules/drawSchedule.ts` | paused and still: 4 draws a second | battery and fan noise, not fps |
 | Render resolution | `resolutionScale` (0.65 / 0.85 / 1, cap 2 x DPR) | fill-rate only | no help when main-thread bound |
-| Ocean | `oceanSegments` (1 flat Lambert quad, 24, 96) | small | |
+| Sky, water, ground | `modules/skyDome.ts`, `water.ts`, `groundDetail.ts` | per-pixel cost only, one extra draw call (the sky) | the same on every level; `resolutionScale` scales it; not yet measured on a laptop GPU |
 | Night glow | `nightLights` | glow points drawn | 2 draw calls in all |
 | Pose cost | `SceneModel.containerPose`, `yardPoses`, `wantsContainerOwners`, colour budget | the real limit today | see "What has been tried" |
 

@@ -10,10 +10,13 @@ import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
 import { MAX_MASTS, mastSpots } from './infrastructureLayout'
 import { EnvironmentCache, environmentIntensity, skyColours } from './skyEnvironment'
+import { createSkyDome, createSkyUniforms, setDisplayColour } from './skyDome'
+import { aimSunShadow, shadowBoxFor, ShadowSchedule, type GroundBounds } from './sunShadow'
 
-const DAY = { sky: new THREE.Color('#a9bfd3'), hemiSky: new THREE.Color('#dfe9f5'), hemiGround: new THREE.Color('#5a5248'), sun: new THREE.Color('#fff4e0') }
-const NIGHT = { sky: new THREE.Color('#0b1424'), hemiSky: new THREE.Color('#7088bd'), hemiGround: new THREE.Color('#454859'), sun: new THREE.Color('#8fa6d6') }
+const DAY = { horizon: new THREE.Color('#ccdce8'), zenith: new THREE.Color('#3873bd'), hemiSky: new THREE.Color('#cfe2fa'), hemiGround: new THREE.Color('#5a5248'), sun: new THREE.Color('#ffedd2') }
+const NIGHT = { horizon: new THREE.Color('#0b1424'), zenith: new THREE.Color('#04070f'), hemiSky: new THREE.Color('#7088bd'), hemiGround: new THREE.Color('#454859'), sun: new THREE.Color('#8fa6d6') }
 const DUSK_SUN = new THREE.Color('#ffb070')
+const DUSK_HORIZON = new THREE.Color('#e3a47c')
 
 export interface MastLayout {
   /** Z of the quay-side mast row. */
@@ -81,8 +84,12 @@ function glowTexture(): THREE.Texture | null {
 export class AtmosphereRig {
   readonly sun = new THREE.DirectionalLight('#fff4e0', 2.2)
   readonly hemi = new THREE.HemisphereLight('#dfe9f5', '#5a5248', 1.4)
-  private readonly background = new THREE.Color(DAY.sky)
-  private readonly fog = new THREE.Fog(DAY.sky, 900, 9000)
+  /** The sky dome's uniforms, shared with the water so both follow the time of day (`modules/skyDome.ts`). */
+  readonly sky = createSkyUniforms()
+  private readonly zenith = new THREE.Color(DAY.zenith)
+  private readonly fog = new THREE.Fog(DAY.horizon, 700, 9000)
+  private readonly toSun = new THREE.Vector3(0, 1, 0)
+  private readonly shadowSchedule = new ShadowSchedule()
   private readonly masts: THREE.InstancedMesh
   private readonly mastGlow: THREE.Points
   private readonly equipGlow: THREE.Points
@@ -109,11 +116,12 @@ export class AtmosphereRig {
     fogFarM = 9000,
   ) {
     this.scene = scene
-    scene.background = this.background
+    const dome = createSkyDome(this.sky)
+    scene.add(dome)
+    this.disposables.push(dome.geometry, dome.material)
     this.fog.far = fogFarM
     scene.fog = this.fog
     this.sun.castShadow = true
-    configureSunShadow(this.sun)
     scene.add(this.hemi, this.sun, this.sun.target)
 
     // High-mast poles (always visible) and their glow (night only).
@@ -195,18 +203,25 @@ export class AtmosphereRig {
     this.lighting = l
     this.applyEnvironment(l)
     const d = l.daylight
-    this.background.lerpColors(NIGHT.sky, DAY.sky, d)
-    this.fog.color.copy(this.background)
+    // the horizon glows while the sun is low, most at half daylight
+    this.fog.color.lerpColors(NIGHT.horizon, DAY.horizon, d).lerp(DUSK_HORIZON, 0.6 * 4 * d * (1 - d))
+    this.zenith.lerpColors(NIGHT.zenith, DAY.zenith, d)
+    setDisplayColour(this.sky.skyHorizon.value, this.fog.color)
+    setDisplayColour(this.sky.skyZenith.value, this.zenith)
+    this.sky.skyDaylight.value = d
     this.hemi.color.lerpColors(NIGHT.hemiSky, DAY.hemiSky, d)
     this.hemi.groundColor.lerpColors(NIGHT.hemiGround, DAY.hemiGround, d)
     this.hemi.intensity = ambientIntensity(d)
     const warm = Math.max(0, 1 - Math.abs(l.sun.y - 40) / 90) * (l.mode === 'dusk' ? 1 : 0)
     this.sun.color.lerpColors(NIGHT.sun, DAY.sun, d).lerp(DUSK_SUN, warm * 0.6)
     // At night the "sun" is a dim moon: same light, no shadow pass.
-    this.sun.intensity = 1.2 + 1.0 * d
+    this.sun.intensity = 1.2 + 2.4 * d
     this.sun.castShadow = l.shadows && this.shadowsAllowed
     const p = sunPosition(l)
-    this.sun.position.set(p.x, p.y, p.z)
+    this.toSun.set(p.x, p.y, p.z).normalize()
+    this.sky.sunDirection.value.copy(this.toSun)
+    if (!this.sun.castShadow) this.sun.position.copy(this.toSun).multiplyScalar(300).add(this.sun.target.position)
+    this.shadowSchedule.invalidate()
     const on = l.floodGlow > 0.02
     this.mastGlow.visible = on
     this.mastGlow.geometry.setDrawRange(0, Math.min(this.mastCount, this.mastGlowLimit))
@@ -227,6 +242,19 @@ export class AtmosphereRig {
     }
     if (this.lighting) this.apply(this.lighting)
     else this.sun.castShadow = profile.shadows
+  }
+
+  /**
+   * Before a draw: aims the sun's shadow map at the ground in view and says whether it must be drawn again. `content`
+   * names everything that moves shadows (display time, camera, loaded models); `always` skips the thrift.
+   */
+  updateShadow(camera: THREE.PerspectiveCamera, bounds: GroundBounds, content: string, always = false): boolean {
+    if (!this.sun.castShadow) return false
+    const box = shadowBoxFor(camera, this.toSun, bounds)
+    if (always) this.shadowSchedule.invalidate()
+    if (!this.shadowSchedule.due(box.key, content)) return false
+    aimSunShadow(this.sun, this.toSun, box)
+    return true
   }
 
   /** Test seam: environments built so far. */
@@ -281,28 +309,9 @@ export class AtmosphereRig {
   }
 }
 
-/** Where the sun light sits for a lighting state (never below 30 m, so it always shines down). */
+/** Where the sun stands for a lighting state, seen from the origin (never below 30 m, so it always shines down). */
 export function sunPosition(l: Lighting): { x: number; y: number; z: number } {
   return { x: l.sun.x, y: Math.max(30, l.sun.y), z: l.sun.z }
-}
-
-/**
- * The sun's shadow map: 2048 texels over a 500 m square around the origin, and a depth range that holds a raised STS
- * boom (tip about 126 m up, #301) at every shadow-casting sun position (`tests/sun-shadow.test.ts`).
- */
-export function configureSunShadow(sun: THREE.DirectionalLight): void {
-  sun.shadow.mapSize.set(2048, 2048)
-  // ~0.25 m shadow texels: bias so container corrugation does not self-shadow (acne).
-  sun.shadow.normalBias = 0.35
-  sun.shadow.bias = -0.00016 // the same 0.3 m depth bias as -0.0004 over the former 800 m range
-  const c = sun.shadow.camera
-  c.left = -250
-  c.right = 250
-  c.top = 250
-  c.bottom = -250
-  c.near = 10
-  c.far = 2000 // a raised boom at a low sun throws its shadow over 1 km (#301)
-  c.updateProjectionMatrix()
 }
 
 const lightingDay: Lighting ={ mode: 'day', daylight: 1, sun: { x: 0, y: 300, z: 180 }, shadows: true, floodGlow: 0 }

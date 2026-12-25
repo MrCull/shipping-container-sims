@@ -67,7 +67,6 @@ export const TTI_GROUND = {
   southTarmacM: 2400,
   /** Same grey as the shared apron. */
   tarmacColour: '#9a9c9a',
-  seaColour: '#2d5873',
   greenColour: '#5f7a45',
   hillColour: '#4a6339',
 }
