@@ -8,7 +8,7 @@ bridges and the `bay_grid` marker sit exactly where the engine puts the slots.
 
 Hierarchy (glTF names):
   vessel-<class>          root; origin = stern (aft end of LOA), centreline, waterline
-    LOD0                  ~10-20k triangles
+    LOD0                  ~8-20k triangles
       hull                hull (lofted, bulbous bow, transom), deck, topside band,
                           wordmark decals, breakwater, accommodation, bridge and
                           wings, funnel, lifeboats, mooring gear, anchors
@@ -23,12 +23,17 @@ Hierarchy (glTF names):
 
 Blender axes: X = length (stern 0 -> bow +X), Y = beam (row 0 at -Y), Z = up (0 = waterline).
 glTF axes:    X = length, Y = up, Z = beam (row 0 at +Z = the quay side).
+The hull is wall sided amidships and faired over the last fifth of the length into the hold profile
+(`holdRows`), which gives the flared bow. Occlusion is baked per vertex (`bake_occlusion`, glTF COLOR_0).
 One material (`vessel_livery`, the vessel livery atlas); every UV is authored
 for atlas tile 0 and the renderer shifts it to the vessel's line.
 """
 import math
 
-from .blender import MeshBuilder, empty, textured_material
+import mathutils
+from mathutils.bvhtree import BVHTree
+
+from .blender import MeshBuilder, bake_occlusion, empty, textured_material
 from . import vessel_liveries as VL
 
 # [A] Design draft per class (m): keel below the waterline.
@@ -38,6 +43,8 @@ COAMING_M = 1.7          # main deck below the coaming top
 FORECASTLE_RISE = 2.6
 HATCH_GAP = 1.4          # between hatch covers of adjacent bays (lashing bridge)
 LASHING_W = 1.0
+BULWARK_M = 1.3          # solid bulwark above the forecastle deck
+COUNTER_Z = 1.8          # the transom ends here (m above the waterline); the counter runs forward below
 DECAL_OFFSET = 0.03      # hull plating sits this far inside the beam; decals sit on the beam line
 
 
@@ -74,75 +81,103 @@ class Hull:
         self.lash_levels = 1 if self.deck_tiers <= 4 else 2 if self.deck_tiers <= 7 else 3
         self.z_bridge = self.zH + self.deck_tiers * self.TP + 2.0    # wheelhouse floor: sees over the stack
         self.bilge_r = min(2.5, 0.08 * self.B)
+        self.skin_tree = None                                        # set once LOD0's plating is built
+        self.x_fore = self.gx1 + 1.6                                 # forecastle bulkhead
+        self.x_entrance = self.gx1 - 0.2 * self.L                    # end of the parallel mid-body
+        # Fore section through the outer lower corner of every hold tier (rows per tier from the engine's hull profile).
+        side = self.HB - DECAL_OFFSET
+        tiers = [(self.hold_bottom + t * self.TP - 0.2, min(side, n * self.RP / 2 + 0.4)) for t, n in enumerate(cls['holdRows'])]
+        self.fore_points = [(-self.T, 0.7 * tiers[0][1])] + tiers + [(self.zD, side)]
 
     # --- shape ---------------------------------------------------------
     def z_top(self, x):
-        return self.zD + (self.zF - self.zD) * smoothstep(self.gx1 + 1.5, self.gx1 + 4.5, x)
+        """Top edge of the shell plating: the deck edge, then the forecastle bulwark sweeping up to the stem."""
+        return self.zD + (self.zF + BULWARK_M - self.zD) * smoothstep(self.gx1 - 5.0, self.gx1 + 4.0, x)
+
+    def z_deck(self, x):
+        return self.zF if x > self.x_fore else self.zD
 
     def stem_x(self, z):
-        """Forward end of the hull at height z (raked stem, bulbous bow, forefoot)."""
+        """Forward end of the hull at height z (raked, slightly hollow stem over a bulbous bow)."""
         L, T = self.L, self.T
-        top = self.zF
-        if z >= 0:
-            base = L - 6.0 * (1 - min(1.0, z / top)) ** 1.5
-        else:
-            base = L - 6.0 - 4.0 * min(1.0, -z / T)
-        zb, rb = -0.55 * T, 0.27 * T
+        top = self.zF + BULWARK_M
+        rake = 6.0
+        base = L - rake * (1 - min(1.0, max(0.0, z) / top)) ** 1.35
+        zb, rb = -0.55 * T, 0.3 * T
         d = (z - zb) / rb
         if abs(d) < 1:
-            base = max(base, L - 2.5 - 7.0 * (1 - math.sqrt(1 - d * d)))
+            base = max(base, L - 3.0 - 7.0 * (1 - math.sqrt(1 - d * d)))
         return base
 
     def stern_start(self, z):
-        """Aft end of the hull at height z (transom above, cut-up for the propeller below)."""
-        cut = -0.3 * self.T
-        if z >= cut:
-            return 0.0
-        return (cut - z) / (self.T + cut) * 0.07 * self.L
+        """Aft end of the hull at height z: a flat transom above `COUNTER_Z`, the counter running forward below it."""
+        return min(max(0.0, COUNTER_Z - z) * 1.8, 0.085 * self.L)
 
-    def plan_half(self, x, z):
-        """Half-breadth of the hull outline at x for height z (before depth shaping)."""
-        HB = self.HB
-        b = HB * (0.84 + 0.16 * smoothstep(0, min(self.gx0, 30) * 0.8, x))
-        lead = self.stem_x(z)
-        if x > self.gx1:
-            u = (x - self.gx1) / max(1e-6, lead - self.gx1)
-            b *= math.sqrt(max(0.0, 1 - min(1.0, u) ** 2.2)) if u < 1 else 0.0
-        start = self.stern_start(z)
-        if start > 0:
-            b *= math.sqrt(smoothstep(start, start + 0.06 * self.L, x))
-        return b
+    def section_mid(self, z):
+        """Half-breadth of the parallel mid-body: wall sided over a rounded bilge."""
+        r, h = self.bilge_r, z + self.T
+        return self.HB - DECAL_OFFSET - (0 if h >= r else r - math.sqrt(max(0.0, r * r - (r - h) ** 2)))
+
+    def section_fore(self, z):
+        """Half-breadth at the fore end of the bay grid: the hold stacks' own stepped V (`holdRows`) faired into a
+        flared section, so the entrance is fine at the waterline and full at the deck, outside every hold cell."""
+        pts = self.fore_points
+        if z <= pts[0][0]:
+            return pts[0][1]
+        for (z0, w0), (z1, w1) in zip(pts, pts[1:]):
+            if z <= z1:
+                return w0 + (w1 - w0) * (z - z0) / (z1 - z0)
+        return pts[-1][1]
 
     def half_breadth(self, x, z):
-        T = self.T
-        h = z + T
-        r = self.bilge_r
-        g = 1.0 if h >= r else (self.HB - r + math.sqrt(max(0.0, r * r - (r - h) ** 2))) / self.HB
-        top = self.z_top(x)
-        v = max(0.0, min(1.0, h / (top + T))) ** 0.8
-        fine = min(1 - smoothstep(self.gx1 - 2 * self.BP, self.L, x) ** 0.7, smoothstep(0, self.gx0 + 0.5 * self.BP, x))
-        w = self.plan_half(x, z) * g * (fine + (1 - fine) * v)
-        # Hold stacks stay inside the hull for the whole bay grid.
-        if self.gx0 - 0.5 <= x <= self.gx1 + 0.5 and z >= self.hold_bottom - 0.5:
-            w = max(w, self.rows_half + 0.3)
-        return min(w, self.HB - DECAL_OFFSET)
+        w = self.section_mid(z)
+        k = min(1.0, max(0.0, (x - self.x_entrance) / (self.gx1 - self.x_entrance))) ** 1.7
+        if k > 0:
+            w += (min(w, self.section_fore(z)) - w) * k
+        if x > self.gx1:
+            lead = self.stem_x(z)
+            u = min(1.0, (x - self.gx1) / max(1e-6, lead - self.gx1))
+            up = min(1.0, max(0.0, z / self.zF))
+            up = up ** 0.8
+            w *= max(0.0, 1 - u ** (1.2 + 0.9 * up)) ** (1.1 - 0.55 * up)
+        if x < self.gx0 - 1:
+            up = min(1.0, max(0.0, (z - COUNTER_Z) / (self.zD - COUNTER_Z)))
+            below = min(1.0, max(0.0, (COUNTER_Z - z) / (self.T + COUNTER_Z)))
+            narrow = 0.32 + (0.09 - 0.32) * up ** 0.7 + 0.6 * below
+            w *= 1 - narrow * (1 - smoothstep(-0.25, 1.0, x / (self.gx0 - 1)))
+        return w
+
+    def skin(self, x, z):
+        """Half-breadth of the plating as modelled at LOD0 (flat facets), so marks lie on it and never sink in."""
+        if self.skin_tree is not None:
+            hit = self.skin_tree.ray_cast(mathutils.Vector((x, -self.B, z)), mathutils.Vector((0, 1, 0)))[0]
+            if hit is not None:
+                return -hit.y
+        return self.half_breadth(x, z)
+
+    def bulge(self, xs, z0, z1):
+        """How far the plating stands out of the straight line from z0 to z1 (m), at most over `xs`: what a flat mark must clear."""
+        most = 0.0
+        for x in xs:
+            a, b = self.skin(x, z0), self.skin(x, z1)
+            for i in range(1, 8):
+                most = max(most, self.skin(x, z0 + (z1 - z0) * i / 8) - (a + (b - a) * i / 8))
+        return most
 
     def stations(self, lod):
         """Hull sections, aft to fore, as ('stern', q) | ('x', x) | ('bow', q). Stern and bow
         sections follow each height's own stern / stem line (`section_x`), so the run and the
         stem close cleanly; parallel mid-body sections are plain x positions."""
-        step_stern, step_bow, mid = {0: (1.6, 1.0, 8), 1: (3.5, 2.0, 3), 2: (9.0, 5.0, 1)}[lod]
-        a = self.stern_end
-        b = self.gx1 - 2 * self.BP
-        out = []
-        n = max(1, math.ceil(a / step_stern))
-        out += [('stern', i / n) for i in range(n)]
+        step_stern, step_ent, n_bow, mid = {0: (3.0, 4.5, 14, 3), 1: (7.0, 10.0, 7, 1), 2: (16.0, 30.0, 4, 0)}[lod]
+        a, b = self.stern_end, self.x_entrance
+        n = max(2, math.ceil(a / step_stern))
+        out = [('stern', i / n) for i in range(n)]
         xs = [a + (b - a) * i / (mid + 1) for i in range(mid + 2)]
-        n = max(1, math.ceil((self.gx1 - b) / (2 * step_bow)))
+        n = max(2, math.ceil((self.gx1 - b) / step_ent))
         xs += [b + (self.gx1 - b) * i / n for i in range(1, n)]
         out += [('x', round(x, 5)) for x in xs]
-        n = max(2, math.ceil((self.L - self.gx1) / step_bow))
-        out += [('bow', i / n) for i in range(n + 1)]
+        # Sections crowd towards the stem, where the waterlines turn fastest.
+        out += [('bow', 1 - (1 - i / n_bow) ** 1.7) for i in range(n_bow + 1)]
         return out
 
     @property
@@ -173,32 +208,110 @@ def sw(name):
     return VL.swatch_uv(name)
 
 
+ALL = ('+x', '-x', '+y', '-y', '+z', '-z')
+
+
 def box(m, lo, hi, swatch, faces=('+x', '-x', '+y', '-y', '+z')):
     uv = sw(swatch)
+    lo, hi = tuple(min(a, b) for a, b in zip(lo, hi)), tuple(max(a, b) for a, b in zip(lo, hi))
     m.box_faces(lo, hi, list(faces), lambda f, pts: [uv] * 4)
 
 
-def window_band(m, x0, x1, y, z0, z1, side):
-    """Glass band on a ±Y face (`side` = +1 / -1)."""
-    uv = sw('glass')
-    yy = y + side * 0.03
-    m.quad([(x0, yy, z0), (x1, yy, z0), (x1, yy, z1), (x0, yy, z1)], [uv] * 4, outward=(0, side, 0))
+def plate(m, pts, swatch, outward):
+    """A one-sided polygon in a flat colour."""
+    m.quad(pts, [sw(swatch)] * len(pts), outward=outward)
 
 
-def window_band_x(m, x, y0, y1, z0, z1, side):
-    uv = sw('glass')
-    xx = x + side * 0.03
-    m.quad([(xx, y0, z0), (xx, y1, z0), (xx, y1, z1), (xx, y0, z1)], [uv] * 4, outward=(side, 0, 0))
+def beam(m, a, b, w, swatch, sides=4):
+    """A thin prism between two points (rails, braces, masts, pipes)."""
+    a, b = mathutils.Vector(a), mathutils.Vector(b)
+    d = (b - a).normalized()
+    up = mathutils.Vector((0, 0, 1)) if abs(d.z) < 0.95 else mathutils.Vector((1, 0, 0))
+    s = d.cross(up).normalized()
+    t = s.cross(d).normalized()
+    ring = [(s * math.cos(q) + t * math.sin(q)) * (w * 0.7071) for q in (2 * math.pi * (k + 0.5) / sides for k in range(sides))]
+    uv = sw(swatch)
+    for k in range(sides):
+        p, q = ring[k], ring[(k + 1) % sides]
+        m.quad([a + p, a + q, b + q, b + p], [uv] * 4, outward=p + q)
+
+
+def railing(m, pts, swatch='white', height=1.1, post_every=2.4, rails=(0.55, 1.1)):
+    """Guard rail along a polyline of deck points: flat posts and bars, each drawn from both sides."""
+    uv = sw(swatch)
+    for a, b in zip(pts, pts[1:]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        length = math.hypot(dx, dy)
+        if length < 0.05:
+            continue
+        nrm = (-dy / length, dx / length, 0)
+        quads = []
+        for r in rails:
+            z = height * r / rails[-1]
+            quads.append([(a[0], a[1], a[2] + z - 0.06), (b[0], b[1], b[2] + z - 0.06), (b[0], b[1], b[2] + z), (a[0], a[1], a[2] + z)])
+        n = max(1, round(length / post_every))
+        ex, ey = 0.035 * dx / length, 0.035 * dy / length
+        for i in range(n):
+            x, y, z = (a[c] + (b[c] - a[c]) * i / n for c in range(3))
+            quads.append([(x - ex, y - ey, z), (x + ex, y + ey, z), (x + ex, y + ey, z + height), (x - ex, y - ey, z + height)])
+        for q in quads:
+            for s in (1, -1):
+                m.quad(q, [uv] * 4, outward=tuple(s * c for c in nrm))
+
+
+def strip(m, region, face, fixed, a0, a1, z0, z1, side, span, whole=True, off=0.0):
+    """A repeating atlas strip (`windows`, `bridge`) along a wall: `face` 'x' (wall normal ±X, runs along y) or 'y'.
+    The wall is cut into runs of at most `span` metres so the texture keeps its scale."""
+    u0, v0, u1, v1 = VL.region_uv_rect(region)
+    length = a1 - a0
+    n = max(1, math.ceil(length / span - 1e-6))
+    fixed += side * off
+    for i in range(n):
+        p, q = a0 + length * i / n, a0 + length * (i + 1) / n
+        frac = min(1.0, (q - p) / span)
+        if whole:                                       # keep whole windows: 12 (cabins) or 16 (bridge panes) per span
+            cells = 12 if region == 'windows' else 16
+            frac = max(1, round(frac * cells)) / cells
+        ue = u0 + (u1 - u0) * frac
+        if face == 'x':
+            pts = [(fixed, p, z0), (fixed, q, z0), (fixed, q, z1), (fixed, p, z1)]
+            out = (side, 0, 0)
+        else:
+            pts = [(p, fixed, z0), (q, fixed, z0), (q, fixed, z1), (p, fixed, z1)]
+            out = (0, side, 0)
+        m.quad(pts, [(u0, v0), (ue, v0), (ue, v1), (u0, v1)], outward=out)
+
+
+def decal(m, region, pts, outward):
+    """An atlas region on a quad given as bottom-left, bottom-right, top-right, top-left."""
+    u0, v0, u1, v1 = VL.region_uv_rect(region)
+    m.quad(pts, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], outward=outward)
+
+
+def dome(m, c, r, swatch, sides=8):
+    """Low-poly radome: a cylinder skirt and a two-ring cap."""
+    prof = [(r * 0.8, -0.5 * r), (r, 0.0), (r * 0.8, 0.6 * r), (0.0, r)]
+    uv = sw(swatch)
+    for k in range(sides):
+        a0, a1 = 2 * math.pi * k / sides, 2 * math.pi * (k + 1) / sides
+        out = (math.cos((a0 + a1) / 2), math.sin((a0 + a1) / 2), 0.4)
+        for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+            p = [(c[0] + r0 * math.cos(a0), c[1] + r0 * math.sin(a0), c[2] + z0), (c[0] + r0 * math.cos(a1), c[1] + r0 * math.sin(a1), c[2] + z0)]
+            if r1 < 1e-6:
+                m.ngon(p + [(c[0], c[1], c[2] + z1)], [uv] * 3, outward=out)
+            else:
+                m.quad(p + [(c[0] + r1 * math.cos(a1), c[1] + r1 * math.sin(a1), c[2] + z1), (c[0] + r1 * math.cos(a0), c[1] + r1 * math.sin(a0), c[2] + z1)],
+                       [uv] * 4, outward=out)
 
 
 # --- hull -------------------------------------------------------------------
 
 def build_hull_surface(h, lod, m):
     stations = h.stations(lod)
-    n_low = {0: 20, 1: 10, 2: 5}[lod]
+    # Heights: few under water (never seen), dense from the waterline up, where the flare shows.
+    n_up = {0: 9, 1: 5, 2: 2}[lod]
+    under = {0: (0.0, 0.25, 0.45, 0.65, 0.85), 1: (0.0, 0.45, 0.8), 2: (0.0, 0.7)}[lod]
     n_band = {0: 2, 1: 1, 2: 1}[lod]
-    # Depth samples: denser at the bilge and towards the waterline.
-    s_low = [(1 - math.cos(math.pi * i / n_low)) / 2 if lod < 2 else i / n_low for i in range(n_low + 1)]
     low, band, xs = [], [], []
 
     def point(st, z):
@@ -210,7 +323,8 @@ def build_hull_surface(h, lod, m):
         xs.append(xd)
         top = h.z_top(xd)
         band_bottom = top - h.band
-        zs = [-h.T + s * (band_bottom + h.T) for s in s_low]
+        zs = [-h.T + s * (h.T - 0.5) for s in under] + [-0.5]
+        zs += [COUNTER_Z + (band_bottom - COUNTER_Z) * i / n_up for i in range(n_up + 1)]
         low.append([point(st, z) for z in zs])
         zb = [band_bottom + (top - band_bottom) * i / n_band for i in range(n_band + 1)]
         band.append([point(st, z) for z in zb])
@@ -225,7 +339,7 @@ def build_hull_surface(h, lod, m):
     m.grid(mirror(low), hull_uv, flip=True)
     m.grid(band, top_uv)
     m.grid(mirror(band), top_uv, flip=True)
-    # Flat bottom, transom, deck.
+    # Flat bottom, transom, decks.
     red = VL.hull_uv(-h.T)
     for i in range(len(xs) - 1):
         a, b = low[i][0], low[i + 1][0]
@@ -233,52 +347,107 @@ def build_hull_surface(h, lod, m):
     stern = low[0] + band[0][1:]
     for j in range(len(stern) - 1):
         p, q = stern[j], stern[j + 1]
-        if abs(p[1]) < 1e-4 and abs(q[1]) < 1e-4:
-            continue
         uv = [VL.hull_uv(p[2]), VL.hull_uv(q[2]), VL.hull_uv(q[2]), VL.hull_uv(p[2])]
         if j >= len(low[0]) - 1:
             uv = [sw('topside')] * 4
-        m.quad([p, q, (q[0], -q[1], q[2]), (p[0], -p[1], p[2])], uv, outward=(-1, 0, 0))
+        m.quad([p, q, (q[0], -q[1], q[2]), (p[0], -p[1], p[2])], uv, outward=(-1, 0, -0.2))
     deck_uv = sw('deck')
-    for i in range(len(xs) - 1):
-        a, b = band[i][-1], band[i + 1][-1]
-        m.quad([a, b, (b[0], -b[1], b[2]), (a[0], -a[1], a[2])], [deck_uv] * 4, outward=(0, 0, 1))
+    main = [x for x in xs if x < h.x_fore - 0.2] + [h.x_fore]
+    fore = [h.x_fore] + [x for x in xs if x > h.x_fore + 0.2]
+    for line, z in ((main, h.zD), (fore, h.zF)):
+        for a, b in zip(line, line[1:]):
+            ya, yb = h.half_breadth(a, z), h.half_breadth(min(b, h.stem_x(z)), z)
+            m.quad([(a, -ya, z), (b, -yb, z), (b, yb, z), (a, ya, z)], [deck_uv] * 4, outward=(0, 0, 1))
+    # Forecastle bulkhead (faces the boxes) and the inside of the bow bulwark.
+    y = h.half_breadth(h.x_fore, h.zF)
+    plate(m, [(h.x_fore, -y, h.zD), (h.x_fore, y, h.zD), (h.x_fore, y, h.zF), (h.x_fore, -y, h.zF)], 'white', (-1, 0, 0))
+    if lod < 2:
+        rim = [x for x in xs if h.gx1 - 5.0 < x < h.L - 0.3]
+        for side in (-1, 1):
+            for a, b in zip(rim, rim[1:]):
+                quad_in, cap = [], []
+                for x in (a, b):
+                    zt, zd = h.z_top(x), h.z_deck(x)
+                    lead = h.stem_x(zd)
+                    y_deck = side * max(0.0, h.half_breadth(min(x, lead), zd) - 0.3)
+                    y_out = side * h.half_breadth(x, zt)
+                    y_in = side * max(0.0, abs(y_out) - 0.3)
+                    quad_in.append(((x, y_deck, zd), (x, y_in, zt)))
+                    cap.append(((x, y_out, zt), (x, y_in, zt)))
+                m.quad([quad_in[0][0], quad_in[1][0], quad_in[1][1], quad_in[0][1]], [sw('white')] * 4, outward=(0, -side, 0))
+                m.quad([cap[0][0], cap[1][0], cap[1][1], cap[0][1]], [sw('white')] * 4, outward=(0, 0, 1))
     return xs
 
 
-def build_railings(h, m, xs):
-    """LOD0: deck-edge railings (posts + top rail) on the main deck, and a solid
-    bulwark around the forecastle."""
-    uv_rail = sw('light')
+def shell_quad(m, h, x0, x1, z0, z1, side, swatch=None, region=None, off=0.08):
+    """A patch lying on the shell plating (openings, marks, doors)."""
+    pts = [(x, side * min(h.HB, h.skin(x, z) + off), z) for x, z in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))]
+    if region:
+        if side > 0:                      # read from outside: the far side runs the other way
+            pts = [pts[1], pts[0], pts[3], pts[2]]
+        decal(m, region, pts, (0, side, 0))
+    else:
+        plate(m, pts, swatch, (0, side, 0))
+
+
+def build_shell_details(h, m):
+    """LOD0: draught and thruster marks, mooring openings, pilot door, stowed gangway, tug marks, rails."""
+    d0, d1 = VL.DRAUGHT_Z
+    d1 = min(d1, h.zD - h.band - 0.2)
+    u0, v0, u1, v1 = VL.region_uv_rect('draught')
     for side in (-1, 1):
-        # Bulwark: inner face of the hull side extended 1.2 m up over the forecastle.
-        bow = [x for x in xs if x >= h.gx1 + 4.5]
-        for a, b in zip(bow, bow[1:]):
-            za, zb = h.z_top(a), h.z_top(b)
-            ya, yb = side * h.half_breadth(a, za - 1e-3), side * h.half_breadth(b, zb - 1e-3)
-            quad = [(a, ya, za), (b, yb, zb), (b, yb, zb + 1.2), (a, ya, za + 1.2)]
-            m.quad(quad, [sw('topside')] * 4, outward=(0, side, 0))
-            m.quad(quad, [sw('white')] * 4, outward=(0, -side, 0))
-            m.quad([(a, ya, za + 1.2), (b, yb, zb + 1.2), (b, yb * 0.985, zb + 1.2), (a, ya * 0.985, za + 1.2)], [uv_rail] * 4,
-                   outward=(0, 0, 1))
-        # Railing posts every ~3 m along the main deck, from the stern to the forecastle.
-        n = max(2, round((h.gx1 + 1.5) / 3.0))
-        for i in range(n + 1):
-            x = (h.gx1 + 1.5) * i / n
-            z = h.z_top(x)
-            y = side * (h.half_breadth(x, z - 1e-3) - 0.15)
-            box(m, (x - 0.04, y - 0.04, z), (x + 0.04, y + 0.04, z + 1.1), 'light', faces=('+x', '-x', '+y', '-y'))
-        y = side * (h.HB - DECAL_OFFSET - 0.15)
-        box(m, (h.gx0 - 2, y - 0.03, h.zD + 1.05), (h.gx1 + 1.5, y + 0.03, h.zD + 1.12), 'light', faces=('+y', '-y', '+z', '-z'))
+        # Draught marks aft, amidships and forward. The strip carries its own waterline, so it lines up with the hull's.
+        for x in (h.gx0 + 1.0, (h.gx0 + h.gx1) / 2 - 0.36 * (h.gx1 - h.gx0) + 6, h.gx1 - 1.5):
+            w = 1.0
+            steps = 13
+            off = 0.08 + max(h.bulge((x, x + w / 2, x + w), d0 + (d1 - d0) * i / steps, d0 + (d1 - d0) * (i + 1) / steps) for i in range(steps))
+            for i in range(steps):
+                za, zb = d0 + (d1 - d0) * i / steps, d0 + (d1 - d0) * (i + 1) / steps
+                pts = [(xx, side * min(h.HB, h.skin(xx, z) + off), z) for xx, z in ((x, za), (x + w, za), (x + w, zb), (x, zb))]
+                va, vb = (v0 + (v1 - v0) * (z - d0) / (VL.DRAUGHT_Z[1] - d0) for z in (za, zb))
+                uv = [(u0, va), (u1, va), (u1, vb), (u0, vb)]
+                if side > 0:
+                    uv = [(u1, va), (u0, va), (u0, vb), (u1, vb)]
+                m.quad(pts, uv, outward=(0, side, 0))
+        z = 4.2
+        shell_quad(m, h, h.gx1 - 6.2, h.gx1 - 4.2, z, z + 2.0, side, region='thruster')
+        # Mooring deck openings aft, and fairleads in the bow bulwark.
+        for x in (2.2, 6.2):
+            shell_quad(m, h, x, x + 2.6, h.zD - 1.75, h.zD - 0.55, side, swatch='soot')
+        for x in (h.gx1 + 6.0, h.gx1 + 9.5, h.gx1 + 12.5):
+            shell_quad(m, h, x, x + 1.1, h.zF + 0.3, h.zF + 0.85, side, swatch='soot', off=0.06)
+        # Pilot door with its frame, a third of the way forward.
+        x = h.gx0 + 0.16 * (h.gx1 - h.gx0)
+        z0 = min(4.0, 0.35 * h.zD)
+        shell_quad(m, h, x - 0.12, x + 2.12, z0 - 0.12, z0 + 2.32, side, swatch='yellow', off=0.03)
+        shell_quad(m, h, x, x + 2.0, z0, z0 + 2.2, side, swatch='machinery', off=0.05)
+        # Accommodation ladder stowed on edge below the deck line.
+        x0 = h.gx0 + 3.0
+        y = side * (h.half_breadth(x0 + 5, h.zD) - 0.35)
+        box(m, (x0, y - 0.3, h.zD + 0.15), (x0 + 11.0, y + 0.3, h.zD + 1.0), 'steel', ALL)
+    # Transom: mooring deck openings and the rudder head's shadow line.
+    w = h.half_breadth(0.0, h.zD - 1.2)
+    n = 4 if h.B > 30 else 2
+    for i in range(n):
+        yc = -w * 0.72 + 1.44 * w * i / (n - 1)
+        hw = 0.5 * w / n
+        plate(m, [(-0.02, yc - hw, h.zD - 1.75), (-0.02, yc + hw, h.zD - 1.75), (-0.02, yc + hw, h.zD - 0.55), (-0.02, yc - hw, h.zD - 0.55)], 'soot', (-1, 0, 0))
+    # Guard rails along the deck edge, round the stern, following the plating.
+    n = max(6, round((h.gx1 - 5.0) / 12.0))
+    side_pts = [(0.25 + (h.gx1 - 5.25) * i / n) for i in range(n + 1)]
+    for side in (-1, 1):
+        railing(m, [(x, side * (h.half_breadth(x, h.zD) - 0.12), h.zD) for x in side_pts], post_every=3.0)
+    w = h.half_breadth(0.25, h.zD) - 0.12
+    railing(m, [(0.25, -w, h.zD), (0.25, w, h.zD)], post_every=3.0)
 
 
 def build_wordmarks(h, m):
     """Hull-side wordmark decals (both sides), on the parallel mid-body."""
     aspect = VL.wordmark_aspect()
-    span = h.bays * h.BP
-    hw = min(12.0, max(2.5, 0.6 * (h.zD - h.band - 3.0)), 0.6 * span / aspect)
+    span = h.x_entrance - h.gx0
+    hw = min(13.0, max(2.5, 0.66 * (h.zD - h.band - 3.0)), 0.72 * span / aspect)
     ww = hw * aspect
-    cx = h.gx0 + 0.52 * span
+    cx = h.gx0 + 0.56 * span
     z1 = h.zD - h.band - 0.5
     z0 = z1 - hw
     u0, v0, u1, v1 = VL.region_uv_rect('wordmark')
@@ -291,134 +460,280 @@ def build_wordmarks(h, m):
 
 
 def build_breakwater(h, m, lod):
-    """V-shaped breakwater on the forecastle, ahead of the first deck tiers (two plates, 0.25 m thick)."""
-    x = h.gx1 + 2.2
-    ht = min(2, h.deck_tiers) * h.TP
-    yw = h.rows_half + 0.2
+    """V-shaped breakwater on the forecastle, raked forward, with stiffeners behind it."""
+    x, tip = h.gx1 + 2.6, h.gx1 + 5.6
+    ht = min(4.2, max(2.6, 0.075 * h.B + 1.0))
+    yw = min(h.rows_half, h.half_breadth(x, h.zF) - 1.2)
+    lean = 0.35 * ht
     z0, z1 = h.zF, h.zF + ht
-    uv = sw('light')
-    tip = x + 3.0
     for side in (-1, 1):
-        for off, out_sign in ((0.0, 1), (-0.25, -1)):
-            a, b = (x + off, side * yw), (tip + off, 0.0)
-            pts = [(a[0], a[1], z0), (b[0], b[1], z0), (b[0], b[1], z1), (a[0], a[1], z1)]
-            m.quad(pts, [uv] * 4, outward=(out_sign, out_sign * side * 0.3, 0))
+        for off, sign in ((0.0, 1), (-0.2, -1)):
+            pts = [(x + off, side * yw, z0), (tip + off, 0, z0), (tip + off + lean, 0, z1), (x + off + lean, side * yw, z1)]
+            plate(m, pts, 'white', (sign, sign * side * 0.2, 0))
         if lod == 0:
-            m.quad([(x, side * yw, z1), (tip, 0.0, z1), (tip - 0.25, 0.0, z1), (x - 0.25, side * yw, z1)], [uv] * 4, outward=(0, 0, 1))
+            plate(m, [(x + lean, side * yw, z1), (tip + lean, 0, z1), (tip + lean - 0.2, 0, z1), (x + lean - 0.2, side * yw, z1)], 'white', (0, 0, 1))
+            n = max(3, round(yw / 3.0))
+            for i in range(1, n):
+                t = i / n
+                xb, y = tip + (x - tip) * t - 0.2, side * yw * t
+                tri = [(xb, y, z0), (xb - 1.3, y, z0), (xb + lean * 0.9, y, z1 - 0.1 * ht)]
+                for s in (1, -1):
+                    m.ngon(tri, [sw('white')] * 3, outward=(0, s, 0))
 
 
 def build_superstructure(h, m, lod):
-    """Accommodation (stepped), wheelhouse with wings, mast, funnel, lifeboats."""
+    """Accommodation tower with cabin windows, deck edges and outside stairs, wheelhouse with wings, masts, engine
+    casing and funnel, lifeboats in davits."""
     L_acc = min(16.0, max(8.0, 0.4 * h.gx0))
     hx1 = h.gx0 - 1.5
     hx0 = hx1 - L_acc
     zD, zb = h.zD, h.z_bridge
-    z_mid = zD + (zb - zD) * 0.5
-    w_low = h.HB - 2.0
-    w_up = h.HB - 4.5
-    box(m, (hx0, -w_low, zD), (hx1, w_low, z_mid), 'white')
-    box(m, (hx0 + 1.5, -w_up, z_mid), (hx1, w_up, zb), 'white')
-    # Wheelhouse at the front of the house, wings across the beam.
-    wh0 = hx1 - 6.0
-    box(m, (wh0, -w_up, zb), (hx1, w_up, zb + 3.2), 'white')
-    if lod < 2:
-        box(m, (hx1 - 4.0, -(h.HB - 0.05), zb - 0.4), (hx1, h.HB - 0.05, zb), 'white', faces=('+x', '-x', '+y', '-y', '+z', '-z'))
-        window_band_x(m, hx1, -w_up + 0.3, w_up - 0.3, zb + 1.2, zb + 2.6, 1)
-        for side in (-1, 1):
-            window_band(m, wh0 + 0.4, hx1 - 0.4, side * w_up, zb + 1.2, zb + 2.6, side)
-        # Mast and radar on the monkey island.
-        mx = wh0 + 2.5
-        box(m, (mx - 0.25, -0.25, zb + 3.2), (mx + 0.25, 0.25, zb + 9.0), 'light')
-        box(m, (mx - 0.15, -2.2, zb + 7.4), (mx + 0.15, 2.2, zb + 7.7), 'light')
-    if lod == 0:
-        decks = max(3, round((zb - zD) / 2.8))
-        dh = (zb - zD) / decks
-        for i in range(decks):
-            z0 = zD + i * dh + dh * 0.45
-            z1 = z0 + dh * 0.32
-            upper = z0 >= z_mid
-            half = w_up if upper else w_low
-            window_band_x(m, hx1, -half + 0.6, half - 0.6, z0, z1, 1)
+    decks = max(3, round((zb - zD) / VL.WINDOW_DECK_M))
+    dh = (zb - zD) / decks
+    low_decks = 2 if decks > 5 else 1
+    z_low = zD + low_decks * dh                  # boat deck: roof of the full-width lower block
+    w_low = h.half_breadth(hx0, zD) - 1.6
+    w_up = min(w_low - 2.6, max(7.0, 0.66 * h.HB))
+    ax = hx0 + 1.6                               # aft wall of the tower
+    if lod == 2:
+        box(m, (hx0, -w_low, zD), (hx1, w_low, z_low), 'white')
+        for i in range(low_decks, decks, 3):
+            z0, z1 = zD + i * dh, zD + min(decks, i + 3) * dh
+            strip(m, 'windows', 'x', hx1, -w_up, w_up, z0, z1, 1, VL.WINDOW_SPAN_M)
             for side in (-1, 1):
-                window_band(m, (hx0 + 1.5 if upper else hx0) + 0.6, hx1 - 0.6, side * half, z0, z1, side)
-        # Davit lifeboats on the lower block's roof, outboard of the upper block.
+                strip(m, 'windows', 'y', side * w_up, ax, hx1, z0, z1, side, VL.WINDOW_SPAN_M)
+        box(m, (ax, -w_up, z_low), (hx1, w_up, zb), 'white', ('-x', '+z'))
+    else:
+        for i in range(decks):
+            z0, z1 = zD + i * dh, zD + (i + 1) * dh
+            low = i < low_decks
+            half, back = (w_low, hx0) if low else (w_up, ax)
+            strip(m, 'windows', 'x', hx1, -half, half, z0, z1, 1, VL.WINDOW_SPAN_M)
+            strip(m, 'windows', 'x', back, -half, half, z0, z1, -1, VL.WINDOW_SPAN_M)
+            for side in (-1, 1):
+                strip(m, 'windows', 'y', side * half, back, hx1, z0, z1, side, VL.WINDOW_SPAN_M)
+            if lod == 0 and not low:
+                # Side walkway of each deck: slab, and a rail on its edge.
+                for side in (-1, 1):
+                    box(m, (ax - 1.3, side * w_up, z0 - 0.14), (hx1 - 0.4, side * (w_up + 1.15), z0), 'white', ALL)
+                    y = side * (w_up + 1.1)
+                    railing(m, [(hx1 - 0.45, side * w_up, z0), (hx1 - 0.45, y, z0), (ax - 1.25, y, z0)])
+                box(m, (ax - 1.3, -w_up, z0 - 0.14), (ax, w_up, z0), 'white', ('-x', '+z', '-z'))
+        box(m, (hx0, -w_low, z_low - 0.14), (hx1 + 0.12, w_low, z_low), 'white', ALL if lod == 0 else ('+z',))
+        if lod == 0:
+            railing(m, [(hx0 + 0.1, -w_low + 0.1, z_low), (hx0 + 0.1, w_low - 0.1, z_low)])
+            # House-front notice under the wheelhouse.
+            nw = min(1.5 * w_up, 16.0)
+            nh = min(1.25, nw * 18 / 260 * 1.15)
+            zn = zD + (decks - 0.92) * dh - nh / 2 - 0.05   # the blank strip between two rows of windows
+            decal(m, 'notice', [(hx1 + 0.04, -nw / 2, zn), (hx1 + 0.04, nw / 2, zn), (hx1 + 0.04, nw / 2, zn + nh), (hx1 + 0.04, -nw / 2, zn + nh)], (1, 0, 0))
+            # Outside stairs zigzag down the aft wall.
+            for i in range(low_decks, decks):
+                z0 = zD + i * dh
+                s = 1 if i % 2 else -1
+                y0 = 0.62 * w_up
+                beam(m, (ax - 0.7, y0 - s * 1.7, z0), (ax - 0.7, y0 + s * 1.7, z0 + dh), 0.55, 'steel')
+    # Wheelhouse: glazed all round under a visor roof, wings out to the ship's side.
+    wh0, z_roof = hx1 - min(7.0, L_acc - 2.0), zb + 3.0
+    w_wh = w_up + 0.6
+    for (face, fixed, a0, a1, side) in (('x', hx1 + 0.35, -w_wh, w_wh, 1), ('x', wh0, -w_wh, w_wh, -1), ('y', w_wh, wh0, hx1 + 0.35, 1), ('y', -w_wh, wh0, hx1 + 0.35, -1)):
+        zg0, zg1 = zb + 1.05, zb + 2.45
+        for za, zc in ((zb - 0.4, zg0), (zg1, z_roof)):
+            if face == 'x':
+                plate(m, [(fixed, a0, za), (fixed, a1, za), (fixed, a1, zc), (fixed, a0, zc)], 'white', (side, 0, 0))
+            else:
+                plate(m, [(a0, fixed, za), (a1, fixed, za), (a1, fixed, zc), (a0, fixed, zc)], 'white', (0, side, 0))
+        strip(m, 'bridge', face, fixed, a0, a1, zg0, zg1, side, VL.BRIDGE_SPAN_M)
+    box(m, (wh0 - 0.3, -w_wh - 0.3, z_roof), (hx1 + 0.9, w_wh + 0.3, z_roof + 0.2), 'white', ALL)
+    if lod < 2:
+        tip = h.HB - 0.15
+        wx0, wx1 = hx1 - 3.6, hx1 + 0.35
         for side in (-1, 1):
-            y0, y1 = sorted((side * (w_up + 0.2), side * (w_up + 2.3)))
-            box(m, (hx0 + 2.5, y0, z_mid), (hx0 + 9.0, y1, z_mid + 2.2), 'lifeboat', faces=('+x', '-x', '+y', '-y', '+z'))
-    # Funnel just aft of the house.
-    fl = min(9.0, max(4.0, 0.16 * h.B))
-    fw = fl * 0.7
-    fc = max(fl / 2 + 1.5, hx0 - fl / 2 - 2.0)
-    build_funnel(h, m, lod, fc, fl, fw, zD, zb + 4.5)
-    return {'house': (hx0, hx1), 'wheelhouseTop': zb + 3.2, 'mastTop': zb + 9.0, 'funnel': (fc, fl, fw)}
+            a, b = side * w_wh, side * tip
+            box(m, (wx0, a, zb - 0.4), (wx1, b, zb - 0.15), 'white', ALL)
+            # Solid wing parapets, inside and out, with the enclosed control cab at the tip.
+            for x, s in ((wx1, 1), (wx0, -1)):
+                for off in (0.0, -0.12 * s):
+                    out = s if off == 0.0 else -s
+                    plate(m, [(x + off, a, zb - 0.15), (x + off, b, zb - 0.15), (x + off, b, zb + 1.05), (x + off, a, zb + 1.05)], 'white', (out, 0, 0))
+            cab = b - side * 2.4
+            box(m, (wx0 + 0.2, cab, zb - 0.15), (wx1, b, zb + 1.05), 'white', ('+x', '-x', '+y', '-y'))
+            for face, fixed, a0, a1, s in (('x', wx1, *sorted((cab, b)), 1), ('x', wx0 + 0.2, *sorted((cab, b)), -1), ('y', b, wx0 + 0.2, wx1, side), ('y', cab, wx0 + 0.2, wx1, -side)):
+                strip(m, 'bridge', face, fixed, a0, a1, zb + 1.05, zb + 2.35, s, VL.BRIDGE_SPAN_M)
+            box(m, (wx0, cab - side * 0.15, zb + 2.35), (wx1 + 0.15, b, zb + 2.5), 'white', ALL)
+            if lod == 0:
+                # Struts carry the wing from the tower's side.
+                for x in (wx0 + 0.5, wx1 - 0.8):
+                    reach = min(abs(b) - w_up - 1.5, 2.6 * dh)
+                    beam(m, (x, side * w_up, zb - 0.4 - reach * 0.75), (x, side * (w_up + reach), zb - 0.4), 0.45, 'white')
+        # Monkey island: main mast with yards and radar scanners, radomes, rail.
+        mx, zt = wh0 + 2.6, z_roof + 0.2
+        mast_top = zb + 9.0
+        beam(m, (mx, 0, zt), (mx, 0, mast_top), 0.55, 'white', 6 if lod == 0 else 4)
+        box(m, (mx - 0.12, -2.6, zt + 3.1), (mx + 0.12, 2.6, zt + 3.35), 'white', ALL)
+        if lod == 0:
+            for side in (-1, 1):
+                beam(m, (mx - 1.6, side * 1.3, zt), (mx, side * 0.12, zt + 3.6), 0.2, 'white')
+                dome(m, (mx - 0.8, side * min(5.0, 0.6 * w_wh), zt + 1.4), 0.95, 'white')
+                beam(m, (mx - 0.8, side * min(5.0, 0.6 * w_wh), zt), (mx - 0.8, side * min(5.0, 0.6 * w_wh), zt + 1.0), 0.4, 'white')
+            box(m, (mx + 0.2, -1.1, zt + 1.9), (mx + 1.0, 1.1, zt + 2.0), 'white', ALL)
+            box(m, (mx + 0.5, -1.9, zt + 2.3), (mx + 0.75, 1.9, zt + 2.55), 'steel', ALL)
+            box(m, (mx - 0.1, -1.4, zt + 4.4), (mx + 0.15, 1.4, zt + 4.62), 'steel', ALL)
+            for y in (-2.4, 2.4):
+                beam(m, (mx, y, zt + 3.3), (mx, y, zt + 5.0), 0.08, 'steel')
+            ring = [(wh0, -w_wh, zt), (hx1 + 0.6, -w_wh, zt), (hx1 + 0.6, w_wh, zt), (wh0, w_wh, zt), (wh0, -w_wh, zt)]
+            railing(m, ring)
+        # Enclosed lifeboats in their davits on the boat deck, outboard of the tower.
+        for side in (-1, 1):
+            build_lifeboat(m, hx0 + 0.45 * L_acc + 0.6, side * (w_low - 0.9), z_low + 1.7, side, lod)
+    # Engine casing behind the house, the funnel on top of it.
+    fl = min(12.0, max(4.6, 0.19 * h.B), hx0 - 4.2)
+    fw = min(fl * 0.85, 9.5)
+    fc = max(fl / 2 + 2.6, hx0 - fl / 2 - 0.9)
+    z1 = zb + 4.5
+    perimeter = math.pi * (fl + fw) / 2 * 1.06
+    z0 = max(z_low, z1 - perimeter / 1.87)       # the funnel region of the atlas keeps its proportions
+    cw, cl = fw / 2 + 1.6, fl / 2 + 0.8
+    box(m, (fc - cl, -cw, zD), (max(fc + cl, hx0 + 0.1), cw, z0), 'white', ('+x', '-x', '+y', '-y', '+z'))
+    if lod == 0:
+        for side in (-1, 1):
+            for k in range(max(2, int((z0 - zD) / 5))):
+                za = zD + 1.6 + k * 5.0
+                if za + 1.9 > z0:
+                    break
+                for j in range(5):               # louvres
+                    plate(m, [(fc - 1.6, side * (cw + 0.03), za + j * 0.4), (fc + 1.6, side * (cw + 0.03), za + j * 0.4),
+                              (fc + 1.6, side * (cw + 0.03), za + j * 0.4 + 0.24), (fc - 1.6, side * (cw + 0.03), za + j * 0.4 + 0.24)], 'machinery', (0, side, 0))
+        edge = [(fc - cl + 0.1, -cw + 0.1, z0), (fc - cl + 0.1, cw - 0.1, z0)]
+        railing(m, [(hx0, -cw + 0.1, z0)] + edge + [(hx0, cw - 0.1, z0)])
+    build_funnel(h, m, lod, fc, fl, fw, z0, z1)
+    return {'house': (hx0, hx1), 'wheelhouseTop': z_roof, 'mastTop': zb + 9.0, 'funnel': (fc, fl, fw)}
+
+
+def build_lifeboat(m, cx, cy, cz, side, lod):
+    """Totally enclosed lifeboat (a faceted capsule) hanging from two davit arms."""
+    half = 3.6
+    stations = [(-1.0, 0.25), (-0.8, 0.8), (-0.35, 1.0), (0.45, 1.0), (0.82, 0.75), (1.0, 0.2)] if lod == 0 else [(-1.0, 0.4), (-0.5, 1.0), (0.6, 1.0), (1.0, 0.35)]
+    n = 8 if lod == 0 else 6
+    rings = [[(cx + t * half, cy + s * 1.25 * math.cos(2 * math.pi * (k + 0.5) / n), cz + s * 1.35 * math.sin(2 * math.pi * (k + 0.5) / n)) for k in range(n)]
+             for t, s in stations]
+    uv = sw('lifeboat')
+    for a, b in zip(rings, rings[1:]):
+        for k in range(n):
+            j = (k + 1) % n
+            c = [(a[k][i] + a[j][i]) / 2 for i in range(3)]
+            m.quad([a[k], a[j], b[j], b[k]], [uv] * 4, outward=(0, c[1] - cy, c[2] - cz))
+    m.quad(rings[0], [uv] * n, outward=(-1, 0, 0))
+    m.quad(rings[-1], [uv] * n, outward=(1, 0, 0))
+    if lod == 0:
+        box(m, (cx - 1.9, cy - 0.7, cz + 1.2), (cx - 0.4, cy + 0.7, cz + 1.75), 'lifeboat', ('+x', '-x', '+y', '-y', '+z'))
+        for dx in (-2.6, 2.6):
+            y_in = cy - side * 1.9
+            beam(m, (cx + dx, y_in, cz - 1.7), (cx + dx, y_in, cz + 1.9), 0.4, 'white')
+            beam(m, (cx + dx, y_in, cz + 1.9), (cx + dx, cy, cz + 2.4), 0.35, 'white')
+            beam(m, (cx + dx, cy, cz + 2.4), (cx + dx, cy, cz + 0.9), 0.08, 'machinery')
 
 
 def build_funnel(h, m, lod, cx, fl, fw, z0, z1):
-    sides = {0: 12, 1: 8, 2: 4}[lod]
+    """Funnel casing: a rounded box in the line's colours, an open sooted top with the exhaust uptakes standing in it."""
+    sides = {0: 20, 1: 12, 2: 8}[lod]
     u0, v0, u1, v1 = VL.region_uv_rect('funnel')
-    taper = 0.9
 
-    def pt(a, z):
+    def pt(k, z, inset=0.0):
+        a = 2 * math.pi * (k + (0.5 if lod == 2 else 0.0)) / sides
+        c, s = math.cos(a), math.sin(a)
+        e = 0.55                                 # superellipse: flat sides, round corners
         t = (z - z0) / (z1 - z0)
-        s = 1 - (1 - taper) * t
-        return (cx + s * fl / 2 * math.cos(a) - 0.6 * t, s * fw / 2 * math.sin(a), z)
+        x = math.copysign(abs(c) ** e, c) * (fl / 2 - inset)
+        y = math.copysign(abs(s) ** e, s) * (fw / 2 - inset)
+        # The aft face rakes back up its height; the top slopes down aft.
+        return (cx + x * (1 - 0.06 * t), y * (1 - 0.06 * t), z)
 
     for k in range(sides):
-        a0 = 2 * math.pi * k / sides + (math.pi / sides if sides == 4 else 0)
-        a1 = a0 + 2 * math.pi / sides
-        ua = u0 + (u1 - u0) * (k / sides)
-        ub = u0 + (u1 - u0) * ((k + 1) / sides)
-        if sides == 4:
-            ua, ub = u0 + (u1 - u0) * ((k + 0.5) / sides - 0.125), u0 + (u1 - u0) * ((k + 1.5) / sides - 0.125)
-        mid_a = (a0 + a1) / 2
-        m.quad([pt(a0, z0), pt(a1, z0), pt(a1, z1), pt(a0, z1)], [(ua, v0), (ub, v0), (ub, v1), (ua, v1)],
-               outward=(math.cos(mid_a), math.sin(mid_a), 0))
-    m.quad([pt(2 * math.pi * k / sides + (math.pi / sides if sides == 4 else 0), z1) for k in range(sides)], [sw('soot')] * sides,
-           outward=(0, 0, 1))
+        uv_a, uv_b = (u0 + (u1 - u0) * min(1.0, (k + i + (0.5 if lod == 2 else 0.0)) / sides) for i in (0, 1))
+        p, q = pt(k, z0), pt(k + 1, z0)
+        out = ((p[0] + q[0]) / 2 - cx, (p[1] + q[1]) / 2, 0)
+        m.quad([p, q, pt(k + 1, z1), pt(k, z1)], [(uv_a, v0), (uv_b, v0), (uv_b, v1), (uv_a, v1)], outward=out)
+        if lod == 0:
+            plate(m, [pt(k, z1), pt(k + 1, z1), pt(k + 1, z1, 0.25), pt(k, z1, 0.25)], 'soot', (0, 0, 1))
+            plate(m, [pt(k, z1, 0.25), pt(k + 1, z1, 0.25), pt(k + 1, z1 - 1.0, 0.25), pt(k, z1 - 1.0, 0.25)], 'soot', tuple(-c for c in out))
+    zt, inset = (z1 - 1.0, 0.25) if lod == 0 else (z1, 0.0)
+    m.quad([pt(k, zt, inset) for k in range(sides)], [sw('soot')] * sides, outward=(0, 0, 1))
     if lod == 0:
-        for dy in (-0.25 * fw, 0.25 * fw):
-            m.cylinder((cx - 0.6, dy, z1), 0.35, 1.6, 8, sw('machinery'), caps=True)
+        r = 0.085 * fl
+        for dx, dy, rr in ((-0.18, 0.0, 1.5), (0.16, -0.22, 0.8), (0.16, 0.22, 0.8), (-0.2, -0.3, 0.6), (-0.2, 0.3, 0.6)):
+            x, y = cx + dx * fl, dy * fw
+            beam(m, (x, y, zt), (x - 0.5, y, z1 + 1.3), 2 * r * rr, 'steel', 8)
+            m.cylinder((x - 0.5, y, z1 + 1.25), r * rr * 0.9, 0.12, 8, sw('soot'))
 
 
 def bollard_pair(m, x, y, z, segments):
+    box(m, (x - 0.9, y - 0.35, z), (x + 0.9, y + 0.35, z + 0.12), 'machinery')
     for dx in (-0.45, 0.45):
-        m.cylinder((x + dx, y, z), 0.28, 0.75, segments, sw('machinery'))
+        m.cylinder((x + dx, y, z), 0.24, 0.8, segments, sw('machinery'))
 
 
 def winch(m, x, y, z, lod):
-    box(m, (x - 1.0, y - 0.9, z), (x + 1.0, y + 0.9, z + 1.1), 'machinery')
+    """Mooring winch: gear case, two rope drums with flanges, warping end."""
+    box(m, (x - 0.7, y - 0.45, z), (x + 0.7, y + 0.45, z + 1.5), 'steel')
     if lod == 0:
-        for dy in (-1.6, 1.0):
-            m.cylinder((x, y + dy, z + 0.9), 0.75, 0.6, 12, sw('rope'), axis='y')
+        for dy in (-1.75, 0.55):
+            m.cylinder((x, y + dy, z + 0.95), 0.55, 1.2, 10, sw('rope'), axis='y')
+            for e in (dy - 0.06, dy + 1.2):
+                m.cylinder((x, y + e, z + 0.95), 0.85, 0.08, 10, sw('steel'), axis='y')
 
 
 def build_mooring(h, m, lod):
-    """Windlasses, winches and bollards fore and aft; anchors in the hawse. Returns attach points."""
+    """Windlasses, winches, bollards, foremast and anchors. Returns the bollard attach points."""
     seg = 8
     points = []
     zF, zD = h.zF, h.zD
-    for i, x in enumerate((h.L - 9.0, h.L - 15.0, h.gx1 + 6.5)):
+    for i, x in enumerate((h.gx1 + 13.0, h.gx1 + 9.8, h.gx1 + 6.5)):
         for side, label in ((-1, 'quay'), (1, 'sea')):
-            y = side * max(1.0, h.half_breadth(x, zF - 0.01) - 1.4)
+            y = side * max(1.0, h.half_breadth(x, zF) - 1.5)
             bollard_pair(m, x, y, zF, seg)
             points.append((f'bollard_fwd_{i + 1}_{label}', (x, y, zF + 0.75)))
     for side in (-1, 1):
-        winch(m, h.L - 13.0, side * 0.3 * h.HB, zF, lod)
-        winch(m, h.gx1 + 9.0, side * 0.55 * h.HB, zF, lod)
-        winch(m, 5.0, side * 0.45 * h.HB, zD, lod)
-    for i, x in enumerate((1.6, 7.5)):
+        winch(m, h.gx1 + 12.0, side * 0.2 * h.HB, zF, lod)
+        winch(m, h.gx1 + 9.0, side * 0.5 * h.HB, zF, lod)
+        winch(m, 4.2, side * 0.62 * h.HB, zD, lod)
+        # Anchor chain from the windlass to the hawse pipe.
+        beam(m, (h.gx1 + 12.6, side * 0.2 * h.HB, zF + 0.9), (h.gx1 + 15.0, side * 0.2 * h.HB, zF + 0.1), 0.35, 'machinery')
+    for i, x in enumerate((1.8, 7.5)):
         for side, label in ((-1, 'quay'), (1, 'sea')):
-            y = side * max(1.0, h.half_breadth(x, zD - 0.01) - 1.4)
+            y = side * max(1.0, h.half_breadth(x, zD) - 1.4)
             bollard_pair(m, x, y, zD, seg)
             points.append((f'bollard_aft_{i + 1}_{label}', (x, y, zD + 0.75)))
-    # Anchors housed in the hawse pockets on both bow flanks.
-    xa = h.L - 10.0
-    za = zF - 4.0
+    # Foremast with its light platform.
+    fx = h.gx1 + 10.5
+    beam(m, (fx, 0, zF), (fx, 0, zF + 9.0), 0.5, 'white', 6)
+    box(m, (fx - 0.5, -0.9, zF + 6.2), (fx + 0.5, 0.9, zF + 6.32), 'white', ALL)
     for side in (-1, 1):
-        y = side * (h.half_breadth(xa, za) + 0.05)
-        y0, y1 = sorted((y, y + side * 0.45))
-        box(m, (xa - 1.2, y0, za - 1.4), (xa + 1.2, y1, za + 1.2), 'machinery', faces=('+x', '-x', '+y', '-y', '+z', '-z'))
+        beam(m, (fx - 1.8, side * 1.2, zF), (fx, 0, zF + 5.0), 0.18, 'white')
+    # Anchors housed in their pockets on both bow flanks.
+    xa = h.gx1 + 0.47 * (h.L - h.gx1)
+    za = zF - 0.36 * (zF - 2.0)
+    for side in (-1, 1):
+        build_anchor(h, m, xa, za, side)
     return points
+
+
+def build_anchor(h, m, xa, za, side):
+    """Stockless anchor against its bolster: a dark pocket on the plating, shank, crown and two flukes."""
+    def on(x, z, off):
+        return (x, side * (h.skin(x, z) + off), z)
+    n = 10
+    ring = [(xa + 1.75 * math.cos(2 * math.pi * k / n), za + 1.75 * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    inner = [(xa + 1.35 * math.cos(2 * math.pi * k / n), za + 1.35 * math.sin(2 * math.pi * k / n)) for k in range(n)]
+    uv = sw('soot')
+    m.ngon([on(x, z, 0.16) for x, z in inner], [uv] * n, outward=(0, side, 0))
+    for k in range(n):
+        j = (k + 1) % n
+        m.quad([on(*ring[k], 0.03), on(*ring[j], 0.03), on(*inner[j], 0.3), on(*inner[k], 0.3)], [sw('hull')] * 4, outward=(0, side, 0))
+    beam(m, on(xa, za + 0.9, 0.25), on(xa, za - 1.5, 0.45), 0.4, 'machinery')
+    beam(m, on(xa - 1.15, za - 1.55, 0.4), on(xa + 1.15, za - 1.55, 0.4), 0.6, 'machinery')
+    for s in (-1, 1):
+        beam(m, on(xa + s * 0.95, za - 1.5, 0.45), on(xa + s * 1.15, za + 0.5, 0.45), 0.42, 'machinery')
 
 
 def build_hatches(h, m, lod):
@@ -431,6 +746,13 @@ def build_hatches(h, m, lod):
         x1 = x0 + h.BP - HATCH_GAP
         if lod == 0:
             box(m, (x0 + 0.1, -(yw - 0.1), h.zD), (x1 - 0.1, yw - 0.1, h.hold_top), 'hatch', faces=('+x', '-x', '+y', '-y'))
+            # Coaming stays along the side passage.
+            for side in (-1, 1):
+                for i in range(1, 6):
+                    x, y = x0 + (x1 - x0) * i / 6, side * (yw - 0.1)
+                    tri = [(x, y, h.zD), (x, y + side * 0.55, h.zD), (x, y, h.hold_top - 0.15)]
+                    for s in (1, -1):
+                        m.ngon(tri, [sw('hatch')] * 3, outward=(s, 0, 0))
         for p in range(panels):
             ya = -yw + 2 * yw * p / panels + (gap / 2 if p > 0 else 0)
             yb = -yw + 2 * yw * (p + 1) / panels - (gap / 2 if p < panels - 1 else 0)
@@ -447,34 +769,53 @@ def build_lashing_bridges(h, m, lod):
             posts = max(2, round(h.rows / 8)) + 1
             for i in range(posts):
                 y = -yw + 2 * yw * i / (posts - 1)
-                box(m, (x0, y - 0.2, h.zD), (x1, y + 0.2, top - 1.0), 'lashing', faces=('+x', '-x', '+y', '-y', '+z'))
+                box(m, (x0, y - 0.2, h.zD), (x1, y + 0.2, top - 1.0), 'lashing', faces=('+x', '-x', '+y', '-y'))
             for lvl in range(1, h.lash_levels + 1):
                 z = h.zH + lvl * h.TP - 1.0
-                box(m, (x0, -yw, z - 0.2), (x1, yw, z), 'lashing', faces=('+x', '-x', '+z', '-z'))
+                box(m, (x0, -yw, z - 0.2), (x1, yw, z), 'lashing', faces=('+x', '-x', '+z'))
             continue
-        posts = max(2, round(h.rows / 2)) + 1
-        for i in range(posts):
-            y = -yw + 2 * yw * i / (posts - 1)
-            box(m, (x0, y - 0.15, h.zD), (x1, y + 0.15, top - 1.0), 'lashing', faces=('+x', '-x', '+y', '-y', '+z'))
+        posts = max(2, round(h.rows / 3)) + 1
+        ys = [-yw + 2 * yw * i / (posts - 1) for i in range(posts)]
+        for y in ys:
+            # Plate frames with a man-hole's worth of light between the two legs.
+            for xa in (x0, x1 - 0.22):
+                box(m, (xa, y - 0.13, h.zD), (xa + 0.22, y + 0.13, top - 1.0), 'lashing', faces=('+x', '-x', '+y', '-y'))
         for lvl in range(1, h.lash_levels + 1):
             z = h.zH + lvl * h.TP - 1.0
-            box(m, (x0, -yw, z - 0.15), (x1, yw, z), 'lashing', faces=('+x', '-x', '+y', '-y', '+z', '-z'))
-            box(m, (x0 + 0.05, -yw, z + 0.95), (x0 + 0.12, yw, z + 1.0), 'lashing', faces=('+x', '-x', '+z', '-z'))
+            box(m, (x0, -yw, z - 0.18), (x1, yw, z), 'lashing', faces=ALL)
+            for xr in (x0 + 0.03, x1 - 0.03):
+                wide = h.lash_levels > 2         # the biggest class has 23 bridges: top bar only, fewer posts
+                railing(m, [(xr, -yw, z), (xr, yw, z)], swatch='lashing', height=1.0, post_every=15.0 if wide else 7.6,
+                        rails=(1.0,) if wide else (0.5, 1.0))
+        # Shear bracing in the outer panels of each side.
+        z_lo, z_hi = h.zH + 0.1, h.zH + h.TP - 1.2
+        for a, b in ((ys[0], ys[1]), (ys[-1], ys[-2])):
+            beam(m, (x, a, z_lo), (x, b, z_hi), 0.16, 'lashing', 3)
+            beam(m, (x, b, z_lo), (x, a, z_hi), 0.16, 'lashing', 3)
 
 
 def nameboards(h):
-    """Name boards (centre, outward normal, max width, letter height): bow flanks on the flat
-    side just aft of the bow, below the topside band, and on the transom."""
+    """Name boards (centre, outward normal, max width, letter height, surface). The bow boards follow the flared plating:
+    `surface` is the bottom and the top edge as polylines, evenly spaced along the ship, aft to fore."""
     hh = min(2.8, max(1.2, 0.1 * h.zD))
-    wmax = min(30.0, 0.25 * h.L)
-    xb = h.gx1 - 2.0 - wmax / 2
+    wmax = min(30.0, 0.2 * h.L)
+    xb = h.gx1 + 1.0 - wmax / 2
     zb = h.zD - h.band - 0.4 - hh / 2
-    stern_w = h.half_breadth(0.0, zb) * 1.4
-    return [
-        ('nameboard_bow_quay', (xb, -h.HB, zb), (0, -1, 0), wmax, hh),
-        ('nameboard_bow_sea', (xb, h.HB, zb), (0, 1, 0), wmax, hh),
-        ('nameboard_stern', (-0.03, 0.0, zb), (-1, 0, 0), stern_w, hh),
-    ]
+    n = 24
+
+    def edge(side, z):
+        xs = [xb - wmax / 2 + wmax * i / n for i in range(n + 1)]
+        clear = 0.1 + h.bulge(xs, zb - hh / 2, zb + hh / 2)
+        return [(x, side * min(h.HB, h.skin(x, z) + clear), z) for x in xs]
+    stern_z = h.zD - 2.2 - hh / 2
+    stern_w = h.half_breadth(0.0, stern_z) * 1.4
+    out = []
+    for name, side in (('nameboard_bow_quay', -1), ('nameboard_bow_sea', 1)):
+        lower, upper = edge(side, zb - hh / 2), edge(side, zb + hh / 2)
+        c = tuple((lower[n // 2][i] + upper[n // 2][i]) / 2 for i in range(3))
+        out.append((name, c, (0, side, 0), wmax, hh, (lower, upper)))
+    out.append(('nameboard_stern', (-0.03, 0.0, stern_z), (-1, 0, 0), stern_w, hh, None))
+    return out
 
 
 # --- assembly ---------------------------------------------------------------
@@ -498,8 +839,9 @@ def build_vessel(key, cls, grid, atlas_image):
     # LOD0: hull (+ everything except covers and bridges), hatch_covers, lashing_bridges.
     lod0 = empty('LOD0', root)
     hull = MeshBuilder()
-    xs0 = build_hull_surface(h, 0, hull)
-    build_railings(h, hull, xs0)
+    build_hull_surface(h, 0, hull)
+    h.skin_tree = BVHTree.FromPolygons(hull.verts, hull.faces)
+    build_shell_details(h, hull)
     info['wordmark'] = build_wordmarks(h, hull)
     build_breakwater(h, hull, 0)
     info['superstructure'] = build_superstructure(h, hull, 0)
@@ -508,6 +850,7 @@ def build_vessel(key, cls, grid, atlas_image):
     build_hatches(h, hatch, 0)
     lash = MeshBuilder()
     build_lashing_bridges(h, lash, 0)
+    bake_occlusion([hull, hatch, lash])
     hull.to_object('hull', mat, lod0)
     hatch.to_object('hatch_covers', mat, lod0)
     lash.to_object('lashing_bridges', mat, lod0)
@@ -522,13 +865,14 @@ def build_vessel(key, cls, grid, atlas_image):
         build_superstructure(h, m, lod)
         if lod == 1:
             for side in (-1, 1):
-                winch(m, h.L - 13.0, side * 0.3 * h.HB, h.zF, 1)
-                winch(m, 5.0, side * 0.45 * h.HB, h.zD, 1)
+                winch(m, h.gx1 + 9.0, side * 0.5 * h.HB, h.zF, 1)
+                build_anchor(h, m, h.gx1 + 0.47 * (h.L - h.gx1), h.zF - 0.36 * (h.zF - 2.0), side)
             build_hatches(h, m, 1)
             build_lashing_bridges(h, m, 1)
         else:
             yw = h.rows_half + 0.25
             box(m, (h.gx0 + HATCH_GAP / 2, -yw, h.zD), (h.gx1 - HATCH_GAP / 2, yw, h.zH), 'hatch')
+        bake_occlusion([m])
         m.to_object(f'hull_lod{lod}', mat, parent)
         tris[f'LOD{lod}'] = m.triangles
 
@@ -542,9 +886,10 @@ def sidecar(key, cls, grid, info):
     h = info['hull']
     s = info['superstructure']
     attach = [{'name': n, 'position': gl(p), 'tag': 'A'} for n, p in info['mooring']]
-    for n, p, normal, w, hh in nameboards(h):
+    for n, p, normal, w, hh, surface in nameboards(h):
         attach.append({'name': n, 'position': gl(p), 'normal': gl(normal), 'widthM': round(w, 3), 'heightM': round(hh, 3),
-                       'tag': 'A', 'description': 'runtime name board: the renderer draws the vessel name here'})
+                       'tag': 'A', 'description': 'runtime name board: the renderer draws the vessel name here',
+                       **({'surface': {'bottom': [gl(q) for q in surface[0]], 'top': [gl(q) for q in surface[1]]}} if surface else {})})
     origin = gl(info['origin'])
     return {
         'asset': info['name'],
@@ -610,7 +955,7 @@ def sidecar(key, cls, grid, info):
              'reason': 'the engine bay plan is contiguous from the aft offset to 20 m from the bow'},
             {'fact': 'wheelhouse floor 2 m above the top of a full deck stack (line of sight)', 'tag': 'A'},
             {'fact': 'hatch covers 0.5 m thick, coaming 1.7 m, 1.4 m gap between hatches for lashing bridges', 'tag': 'A'},
-            {'fact': 'hull form does not narrow inside the bay grid', 'tag': 'M', 'reason': 'every bay has the full row count in the engine'},
+            {'fact': 'above the holds the hull keeps its full beam over the whole bay grid; below, the entrance follows the hold profile', 'tag': 'M', 'reason': 'every bay has the full row count on deck in the engine'},
             {'fact': 'line hull colours, funnel marks, wordmarks', 'tag': 'A', 'source': 'vessel-livery-atlas.json'},
             {'fact': 'vessel names are drawn at runtime on the name boards (attachPoints nameboard_*)', 'tag': 'A'},
         ],
