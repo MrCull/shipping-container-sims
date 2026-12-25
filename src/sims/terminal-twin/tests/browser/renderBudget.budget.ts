@@ -41,7 +41,12 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // trips (set-up point, pause, reverse in) put trucks and boxes elsewhere at the fixed run point. Start 820 to 760 calls
   // and 1,177,681 to 1,177,419 triangles; overview 326 calls, 399,487 to 399,535 triangles; yard close-up 498 to 478
   // calls and 780,413 to 783,423 triangles.
-  start: { calls: 760, triangles: 1_177_419 },
-  overview: { calls: 326, triangles: 399_535 },
-  'yard-closeup': { calls: 478, triangles: 783_423 },
+  // Re-measured 25 Dec 2026 for the camera-following shadow map (and the new hulls of #467, which were within the old budget):
+  // the map now covers the ground in view instead of 500 m round the origin. Start 760 to 890 calls and 1,177,419 to
+  // 1,230,639 triangles, overview 326 to 354 calls (cranes and boxes outside the old square now cast shadows), yard close-up
+  // 478 to 147 calls and 783,423 to 613,905 triangles (only what is near the camera casts). Worth it: these counts include the
+  // shadow pass, which now runs on every second frame while things move and not at all when still. The sky is one more call.
+  start: { calls: 890, triangles: 1_230_639 },
+  overview: { calls: 354, triangles: 396_441 },
+  'yard-closeup': { calls: 147, triangles: 613_905 },
 }

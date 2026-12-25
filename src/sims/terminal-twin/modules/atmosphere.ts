@@ -54,9 +54,9 @@ export function lightingFor(hour: number, lockDaylight: boolean): Lighting {
 }
 
 /**
- * Hemisphere (ambient) light intensity at a daylight level (0 to 1). The night colours are dim, so the night intensity
- * is higher than the day's: boxes, trucks, the gate and equipment must stay distinguishable from the ground (V11-03).
+ * Hemisphere (ambient) light intensity at a daylight level (0 to 1). By day it stays well below the sun, so lit and shaded
+ * sides differ. The night colours are dim, so the night intensity is higher than the day's: boxes, trucks, the gate and equipment must stay distinguishable from the ground (V11-03).
  */
 export function ambientIntensity(daylight: number): number {
-  return 1.4 + 0.5 * (1 - daylight)
+  return 0.55 + 1.35 * (1 - daylight)
 }

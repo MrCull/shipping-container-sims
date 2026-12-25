@@ -42,6 +42,9 @@ import { QUALITY_PROFILES, type QualityProfile } from './quality'
 import { AtmosphereRig, type AtmosphereState } from './atmosphereRig'
 import { setContactShadows } from './contactShadow'
 import type { Lighting } from './atmosphere'
+import { withGroundDetail } from './groundDetail'
+import type { GroundBounds } from './sunShadow'
+import { createWaterMaterial } from './water'
 import { backdropModelAssets, buildBackdrop, sceneryFor, type Backdrop, type BackdropKind } from './backdrop'
 import type { TerminalScenery } from '../terminals'
 import { InfrastructureScene, type InfrastructureStats } from './infrastructureRenderer'
@@ -184,9 +187,10 @@ export class SceneRenderer {
   private readonly matrix = new THREE.Matrix4()
   private selection: THREE.LineSegments
   private disposables: { dispose(): void }[] = []
-  private water!: THREE.Mesh
-  private waterSegments = 0
-  private waterBase!: THREE.BufferGeometry
+  /** Every water plane (the sea, a terminal's channel) wears this one material (`modules/water.ts`). */
+  private water: THREE.ShaderMaterial
+  /** Ground whose shadows are drawn: the terminal, its aprons and the water beside the ships. */
+  private readonly shadowGround: GroundBounds
   private quality: QualityProfile = QUALITY_PROFILES.high
   private atmosphere: AtmosphereRig
   private backdrop: Backdrop
@@ -203,8 +207,10 @@ export class SceneRenderer {
     const { config } = model
     const scenery = (this.scenery = sceneryFor(config.name))
     this.atmosphere = new AtmosphereRig(this.scene, model, { quayZ: LAND_RAIL_Z + 6 }, scenery.fogFarM)
+    this.water = this.track(createWaterMaterial(this.atmosphere.sky))
+    this.shadowGround = { minX: -600, maxX: config.quay.lengthM + 600, minZ: -120, maxZ: 900 }
     this.addGround(config)
-    this.backdrop = buildBackdrop(scenery, config.quay.lengthM)
+    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water)
     this.scene.add(this.backdrop.group)
     this.addYard()
     this.beacons = new GantryBeacons(this.scene, (thing) => this.track(thing))
@@ -283,12 +289,7 @@ export class SceneRenderer {
 
   private addGround(config: ScenarioConfig): void {
     const length = config.quay.lengthM
-    const water = (this.water = new THREE.Mesh(
-      this.track(new THREE.PlaneGeometry(40000, 12000)),
-      this.track(new THREE.MeshStandardMaterial({ color: '#2d5873', roughness: 0.35, metalness: 0.1 })),
-    ))
-    this.waterBase = water.geometry
-    this.waterSegments = 1
+    const water = new THREE.Mesh(this.track(new THREE.PlaneGeometry(40000, 12000)), this.water)
     water.rotation.x = -Math.PI / 2
     water.position.set(length / 2, -QUAY_ABOVE_WATER_M, -6000)
     water.receiveShadow = true
@@ -297,7 +298,7 @@ export class SceneRenderer {
     const apronDepth = 900
     const apron = new THREE.Mesh(
       this.track(new THREE.BoxGeometry(length + 1200, 3, apronDepth)),
-      this.track(new THREE.MeshStandardMaterial({ color: '#9a9c9a', roughness: 0.95 })),
+      this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#9a9c9a', roughness: 0.95 }), 'concrete')),
     )
     apron.position.set(length / 2, -1.5, apronDepth / 2)
     apron.receiveShadow = true
@@ -325,7 +326,7 @@ export class SceneRenderer {
   /** Blocks: paved slab, ASC rails, bay marks and transfer stalls; WTP pad markings. */
   private addYard(): void {
     const { graph } = this.model
-    const slab = this.track(new THREE.MeshStandardMaterial({ color: '#b4b6b3', roughness: 0.95 }))
+    const slab = this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#b4b6b3', roughness: 0.95 }), 'concrete'))
     const rail = this.track(new THREE.MeshStandardMaterial({ color: '#4b4f55', roughness: 0.8 }))
     const mark = this.track(new THREE.MeshBasicMaterial({ color: '#8d9091' }))
     const stall = this.track(new THREE.MeshStandardMaterial({ color: '#f2c94c', roughness: 0.8 }))
@@ -486,8 +487,8 @@ export class SceneRenderer {
   }
 
   /**
-   * Applies a quality profile (TT-19): sun shadow on/off and map size, container LOD range, ocean
-   * detail, night-glow budget. Render resolution and the shadow switch of the renderer itself are
+   * Applies a quality profile (TT-19): sun shadow on/off and map size, container LOD range,
+   * night-glow budget. Render resolution and the shadow switch of the renderer itself are
    * applied by `useTwinScene`; the sun shadow and the glow points are the atmosphere's (`AtmosphereRig.setQuality`).
    */
   setQuality(profile: QualityProfile): void {
@@ -497,43 +498,25 @@ export class SceneRenderer {
     this.containers.setLodOptions({ lod0DistanceM: profile.lod0DistanceM, lod0Cap: profile.lod0Cap, closeupDistanceM: profile.closeupDistanceM, closeupFaceBudget: profile.closeupFaceBudget })
     this.hero.setLimits({ boxes: profile.heroBoxes, stillBoxes: profile.heroStillBoxes })
     this.heroEquipment.setCaps(profile)
-    this.setOceanDetail(profile.oceanSegments)
   }
 
   get qualityProfile(): QualityProfile {
     return this.quality
   }
 
-  /**
-   * Water: the standard material at every detail (a flat quad at the lowest, else a gently displaced grid of `segments` per
-   * side). Low once drew a Lambert quad: no sky reflection, so the sea snapped from sky-tinted to dark blue when Auto shed to Low.
-   */
-  private setOceanDetail(segments: number): void {
-    if (segments === this.waterSegments) return
-    this.waterSegments = segments
-    const old = this.water.geometry
-    const oldMat = this.water.material as THREE.Material
-    if (segments <= 1) {
-      this.water.geometry = this.waterBase
-    } else {
-      const { width, height } = (this.waterBase as THREE.PlaneGeometry).parameters
-      const geo = this.track(new THREE.PlaneGeometry(width, height, segments, Math.max(1, Math.round(segments / 3))))
-      const pos = geo.getAttribute('position')
-      // a long, low swell: wavelengths of about 1.6 km and 1 km, 0.18 m high
-      for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.18 * Math.sin(pos.getX(i) * 0.0039) * Math.cos(pos.getY(i) * 0.0063))
-      geo.computeVertexNormals()
-      this.water.geometry = geo
-    }
-    if (!(oldMat instanceof THREE.MeshStandardMaterial)) {
-      this.water.material = this.track(new THREE.MeshStandardMaterial({ color: '#2d5873', roughness: 0.35, metalness: 0.1 }))
-      oldMat.dispose()
-    }
-    if (old !== this.waterBase && old !== this.water.geometry) old.dispose()
-  }
-
   /** Apply the time-of-day lighting (day/dusk/night; cheap, call when it changes). */
   setLighting(l: Lighting): void {
     this.atmosphere.apply(l)
+  }
+
+  /** Moves the waves and clouds on by `dt` real seconds (they stand still while the sim is paused). */
+  advanceSurface(dt: number): void {
+    this.atmosphere.sky.surfaceTime.value += dt
+  }
+
+  /** Before a draw: whether the sun's shadow map must be drawn again (`AtmosphereRig.updateShadow`). */
+  updateShadow(camera: THREE.PerspectiveCamera, content: string, always: boolean): boolean {
+    return this.atmosphere.updateShadow(camera, this.shadowGround, content, always)
   }
 
   /** Gives the atmosphere the GPU renderer for the sky reflections (#248); a headless host never calls it. */

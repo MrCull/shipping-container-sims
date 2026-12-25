@@ -17,6 +17,7 @@ import { cameraMotion } from '../modules/shortcuts'
 import { stepCameraPose, type CameraPose } from '../modules/cameraKeys'
 import { viewPresetPose, type ViewPresetName } from '../modules/viewPresets'
 import { hourOfDay } from '../modules/atmosphere'
+import { DrawSchedule } from '../modules/drawSchedule'
 import { openingCamera, SceneDriver } from '../modules/sceneDriver'
 import { SceneRenderer } from '../modules/sceneRenderer'
 import type { SceneModel } from '../modules/sceneModel'
@@ -53,6 +54,9 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   /** Auto's paused-detail boost (`pausedDetailProfile`): the sim is paused and the camera has stopped. */
   let pausedDetail = false
   let lastPoseKey = ''
+  /** What the last frame showed besides the camera: a change redraws an idle view at once. */
+  let lastContentKey = ''
+  const drawSchedule = new DrawSchedule()
   let lastCameraMoveAt = 0
   const webglFailed = ref(false)
   let renderer: THREE.WebGLRenderer | null = null
@@ -76,9 +80,10 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
+    drawSchedule.wake(performance.now()) // setSize clears the canvas
   }
 
-  /** Puts the effective quality profile in force: shadows, render resolution, and the scene's own LOD / ocean settings. */
+  /** Puts the effective quality profile in force: shadows, render resolution, and the scene's own LOD settings. */
   function applyQuality(): void {
     if (!renderer) return
     const profile = profileInForce()
@@ -279,9 +284,14 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     aim(opening.target, false, undefined, opening.offset)
   }
 
-  /** Draws the scene as last updated and records the draw calls and triangles; null before the view exists. */
-  function draw(): RenderInfo | null {
+  /**
+   * Draws the scene as last updated and records the draw calls and triangles; null before the view exists. The shadow map
+   * is drawn only when due (`modules/sunShadow.ts`); `withShadows` draws it whatever has changed.
+   */
+  function draw(withShadows: boolean): RenderInfo | null {
     if (!renderer || !camera || !view) return null
+    camera.updateMatrixWorld()
+    renderer.shadowMap.needsUpdate = view.updateShadow(camera, `${lastPoseKey}|${lastContentKey}`, withShadows)
     renderer.render(view.scene, camera)
     lastRender = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
     return { ...lastRender }
@@ -310,7 +320,8 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     camera.updateMatrixWorld()
     // Auto, paused, camera stopped: nothing moves, so frame time is free and the close-up detail goes up (#still)
     const poseKey = `${camera.position.x},${camera.position.y},${camera.position.z},${camera.quaternion.x},${camera.quaternion.y},${camera.quaternion.z}`
-    if (poseKey !== lastPoseKey) {
+    const cameraMoved = poseKey !== lastPoseKey
+    if (cameraMoved) {
       lastPoseKey = poseKey
       lastCameraMoveAt = now
     }
@@ -348,7 +359,14 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
       }
     }
     // `?render=off` (#322): the whole update above still runs; only the draw is skipped (`renderOnce` draws on demand)
-    if (perf.renderEnabled) draw()
+    // Paused with nothing changing, the draws thin out; the few that remain redraw the shadows too, so a model that has just loaded gets its shadow
+    if (!controller.paused) view.advanceSurface(dt)
+    const contentKey = `${controller.displayTime}|${store.overlaysVisible}|${JSON.stringify(store.overlays)}|${store.colourBy}|${store.robDisplay}|${store.lockDaylight}|${store.selectedId}`
+    const moving = !controller.paused || cameraMoved || contentKey !== lastContentKey || !view.heroSettled() || perf.benchmark !== null
+    lastContentKey = contentKey
+    const wasIdle = drawSchedule.idle
+    const drawDue = drawSchedule.due(now, moving)
+    if (perf.renderEnabled && drawDue) draw(drawSchedule.idle)
     cpuMs = cpuMs === 0 ? performance.now() - cpuStart : cpuMs * 0.9 + (performance.now() - cpuStart) * 0.1
     framesRendered++
     // quality: measure this frame, let Auto judge, apply a changed level on the next frame
@@ -359,7 +377,8 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     }
     if (perf.setting === 'auto' && auto.rung !== perf.rung) auto.reset(perf.rung) // the dev API forced a rung
     auto.setFpsThresholds(perf.debugAuto?.down ?? null, perf.debugAuto?.up ?? null)
-    if (perf.setting === 'auto' && !pausedDetail) auto.frame(now)
+    if (wasIdle && !drawSchedule.idle) auto.reset(perf.rung) // the undrawn frames say nothing about the rung either
+    if (perf.setting === 'auto' && !pausedDetail && !drawSchedule.idle) auto.frame(now)
     if (appliedKey !== forceKey()) applyQuality()
     if (now - lastReportAt >= 250) {
       lastReportAt = now
@@ -375,6 +394,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
         renderer.shadowMap.enabled = true
         renderer.shadowMap.type = THREE.PCFShadowMap
+        renderer.shadowMap.autoUpdate = false // drawn when due, see draw()
         renderer.toneMapping = THREE.ACESFilmicToneMapping
         renderer.outputColorSpace = THREE.SRGBColorSpace
         el.appendChild(renderer.domElement)
@@ -437,7 +457,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
       setCameraPose: writePose,
       heroSettled: () => view?.heroSettled() ?? true,
       renderOnce() {
-        const info = draw()
+        const info = draw(true)
         if (info) perf.report({ ...perf.stats, calls: info.calls, triangles: info.triangles })
         return info
       },

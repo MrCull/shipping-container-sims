@@ -675,7 +675,6 @@ top is clipped over every open bay (needed so a crane never works under a solid 
 | `heroBoxes` | 0 | 12 | 32 | `HeroLevel.setLimits` via `SceneRenderer.setQuality`: boxes' worth of hero faces (x3 faces; #258) |
 | `lodScale` | 0.4 | 0.7 | 1 | `KindFrame.lodScale` (STS, SHC, ASC) |
 | `resolutionScale` | 0.65 | 0.85 | 1 | pixel ratio |
-| `oceanSegments` | 1 (flat quad) | 24 | 96 (0.18 m swell; the standard material on every level) | `SceneRenderer.setOceanDetail` |
 | `nightLights` | 24 | 120 | 400 | mast glow points drawn at night |
 | `environmentReflections` | on | on | on | `AtmosphereRig.setQuality`: `scene.environment` is the sky environment or null (#248) |
 | `contactShadows` | off | on | on | `SceneRenderer.setQuality` sets the shared contact-shadow uniform to 0 or 0.5 (#248) |
@@ -710,14 +709,30 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - `modules/atmosphere.ts` (pure): `hourOfDay(startIso, t)` is the local hour (same zone as the clock display).
   `lightingFor(hour, lockDaylight)`: sun between `SUNRISE_H` 6.5 and `SUNSET_H` 19.5, modes `day` / `dusk` / `night`.
   The daylight lock squeezes 24 h into the daylight window: the sun still travels, night never falls.
-  `ambientIntensity(daylight)` = 1.4 + 0.5 (1 - daylight): brighter at night (1.9), with brighter night colours, so
+  `ambientIntensity(daylight)` = 0.55 + 1.35 (1 - daylight): low by day, so the sun (3.6, warm) models the shapes; 1.9 at night, with brighter night colours, so
   boxes, trucks and cranes stay distinguishable.
 - `modules/atmosphereRig.ts#AtmosphereRig` (owned by `SceneRenderer`): hemisphere light, sun, sky and fog colours.
-  Sun shadow camera (`configureSunShadow`) is a fixed 500 x 500 m box (near 10, far 2000: a raised STS boom at a low sun
-  throws its shadow over 1 km, #301, `tests/sun-shadow.test.ts`), `normalBias` 0.35 (container corrugation shows acne
-  without it), `bias` -0.00016 (the former -0.0004 over far 800, the same depth in metres). The sun casts only when both the time of day and the quality allow it.
+  The sun casts only when both the time of day and the quality allow it.
+- **Shadow map (`modules/sunShadow.ts`, `tests/sun-shadow.test.ts`):** it covers the ground in view (`shadowBoxFor`: half side from
+  80 to 1 100 m, within the terminal and its aprons), deep enough for a raised STS boom at a low sun (#301). The box moves in steps of
+  1/16 of the map, whole texels, so edges do not crawl. Bias is set in metres for the size of the box (`aimSunShadow`): container
+  corrugation shows acne without it. `renderer.shadowMap.autoUpdate` is off; `ShadowSchedule` draws the map at once when the box, the
+  sun or the quality changes, every `SHADOW_EVERY_FRAMES` (2) frames while the sim plays or the camera moves, and not at all when
+  everything is still. `renderOnce()` always draws it, so its counts include the shadow pass and stay repeatable; the
+  performance readout shows the last drawn frame, with or without.
+- **Sky and water:** `modules/skyDome.ts` (gradient, sun glow, drifting clouds; one draw call after the opaque things) and
+  `modules/water.ts` (waves, a reflection of the same sky, sun glint, received shadows; one material for the sea and a terminal's
+  channel, `SceneryContext.water`) share the uniforms of `AtmosphereRig.sky`, so both follow daylight. They write display (sRGB) values
+  without tone mapping: the horizon equals the fog colour, which three.js blends in display space, so there is no seam. Waves
+  and clouds move by real time and stand still while paused (`SceneRenderer.advanceSurface`). No reflection pass, no download: the noise and
+  wave textures are made in code (`modules/surfaceTextures.ts`).
+- **Ground (`modules/groundDetail.ts`):** `withGroundDetail(material, 'concrete' | 'grass')` patches a lit material's shader with stains,
+  7.5 m slab joints or grass patches from the world position. No draw calls.
+- **Idle drawing (`modules/drawSchedule.ts`, `tests/draw-schedule.test.ts`):** a second after the last change (sim paused, camera still,
+  same overlays, colours and selection, hero detail settled) the view is drawn four times a second instead of every frame,
+  shadows included, so an asset that finishes loading still appears. The frame update runs on; Auto ignores idle frames.
 - **Sky reflections and contact shadows (#248):** `modules/skyEnvironment.ts` (pure, `tests/skyEnvironment.test.ts`)
-  holds the sky colours per lighting mode, `environmentIntensity(daylight)` (0.12 at night to 0.67 by day) and
+  holds the sky colours per lighting mode, `environmentIntensity(daylight)` (0.12 at night to 0.6 by day) and
   `EnvironmentCache`. `AtmosphereRig.attachRenderer` (called by `useTwinScene` after `setQuality`; headless hosts never call it, so
   they get no reflections) bakes a procedural sky dome (gradient plus a sun patch) into a PMREM texture, once per
   lighting mode on first use and cached (`environmentBuilds` in `atmosphere()` is at most 3, never per frame). Only
@@ -741,7 +756,7 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   scenario no terminal owns gets `GENERIC_SCENERY` (coastline, headland, `fogFarM` 9 000 m). Generic modules never compare
   preset names (`tests/terminals.test.ts` fails if one imports a TTI preset-name constant).
 - `buildBackdrop` adds a hinterland plane, then calls the scenery's `build(ctx)`. Parts are flat-shaded Lambert meshes
-  that neither cast nor receive shadows. `Backdrop.useModels` swaps the parts named in `modelParts` for GLB geometry
+  that neither cast nor receive shadows (the channel's water receives them). `Backdrop.useModels` swaps the parts named in `modelParts` for GLB geometry
   once infrastructure has loaded (`atmosphere().scene.backdrop.models`).
 - TTI (`terminals/tti-algeciras/scenery.ts#TTI_SCENERY`, `fogFarM` 24 000 so the Rock reads as haze): the Rock at true
   scale (`ROCK`: 5.2 km x 1.2 km x 426 m, centre 9.2 km east and 600 m south of the quay middle; the GLB
