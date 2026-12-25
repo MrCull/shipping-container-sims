@@ -31,7 +31,7 @@ describe('KPI strip', () => {
   it('formats through the shared formatter', () => {
     const items = Object.fromEntries(stripItems(headline({ ascUtilisationPct: 55.55, wtpDwellS: 80 })).map((i) => [i.id, i]))
     expect(items.moves.format(fmt, 12)).toBe('12')
-    expect(items.gross.format(fmt, 24.5)).toBe('24.5 moves/h')
+    expect(items.gross.format(fmt, 24.5)).toBe('24.5')
     expect(items.asc.format(fmt, 55.55)).toBe('55.6 %')
     expect(items.dwell.format(fmt, 80)).toBe('1 min 20 s')
   })
@@ -42,9 +42,9 @@ describe('KPI strip', () => {
     )
     expect(items.moves.format(fmt, 12)).toBe('12')
     expect(items.vessels.format(fmt, 1.4)).toBe('1')
-    expect(items.gross.format(fmt, 12)).toBe('12.0 moves/h')
-    expect(items.gross.format(fmt, 12.34)).toBe('12.3 moves/h')
-    expect(items.net.format(fmt, 0)).toBe('0.0 moves/h')
+    expect(items.gross.format(fmt, 12)).toBe('12.0')
+    expect(items.gross.format(fmt, 12.34)).toBe('12.3')
+    expect(items.net.format(fmt, 0)).toBe('0.0')
     expect(items.shcBusy.format(fmt, 40)).toBe('40.0 %')
     expect(items.shcEmpty.format(fmt, 0.5)).toBe('50.0 %')
     expect(items.asc.format(fmt, 100)).toBe('100.0 %')
@@ -58,7 +58,7 @@ describe('KPI strip', () => {
     for (const i of items) expect(i.minWidthCh, i.id).toBeGreaterThanOrEqual(4)
     // wide enough for the longest value the unit can show
     const byId = Object.fromEntries(items.map((i) => [i.id, i]))
-    expect(byId.gross.minWidthCh).toBeGreaterThanOrEqual(fmt.movesPerHour(1000).length)
+    expect(byId.gross.minWidthCh).toBeGreaterThanOrEqual(fmt.fixed(1000, 1).length)
     expect(byId.asc.minWidthCh).toBeGreaterThanOrEqual('100.0 %'.length)
   })
 

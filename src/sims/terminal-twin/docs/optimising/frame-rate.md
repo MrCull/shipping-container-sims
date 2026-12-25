@@ -1,6 +1,6 @@
 # Optimising browser frame rate
 
-Checked against ENGINE_VERSION 0.73.0.
+Checked against ENGINE_VERSION 0.75.0.
 
 Read this when the 3D view is slow, before you change posing, instancing, LODs, quality profiles or shadows, and when
 you write a smoke test that looks at frames. The pipeline itself is described in [../rendering-3d.md](../rendering-3d.md);
@@ -108,8 +108,8 @@ calls), so the comparison is the same machine before and after, and a frame entr
 
 ## One-click benchmark (production build, no console)
 
-The `__tt` procedure above needs a dev server. The **Benchmark** button in the performance panel (top bar, next to Quality
-and Stats; `components/PerfPanel.vue`) does the measuring on any build, including `pnpm run build && pnpm run preview` and
+The `__tt` procedure above needs a dev server. The **Benchmark** button in the performance readout (click the FPS chip or
+press P; `components/PerfReadout.vue`) does the measuring on any build, including `pnpm run build && pnpm run preview` and
 the deployed site, and downloads one JSON file. Code: `modules/frameBenchmark.ts` (plan, summary, report; pure, unit-tested)
 and `composables/useFrameBenchmark.ts` (runner). It reads quality, camera and playback through the store and the 3D view, never `window.__tt`.
 
@@ -119,7 +119,7 @@ How to run it:
 1. Open the production site (or `pnpm run build && pnpm run preview`, then `/sim/terminal-twin`) in the browser and on the GPU you want to measure.
    Close other heavy tabs, keep this tab in front (a hidden tab throttles animation frames). "1080p window" means a maximised
    browser on a 1920x1080 screen; do not resize it during the run. The JSON records the canvas size, so a short viewport is visible.
-2. Press **Start** on any scenario, open the performance panel (the FPS button in the top bar, or press P) and click
+2. Press **Start** on any scenario, open the performance readout (the FPS button in the top bar, or press P) and click
    **Benchmark**; the button only exists in a running sim. It restarts the sim on the TTI baseline preset (its own seed), runs it flat out to 7,200 s, then plays
    the tour unattended. About 6 minutes. The button shows `Benchmark n of 20: <stage>`; **Cancel benchmark** stops it without a file.
 3. The browser downloads `terminal-twin-benchmark-<time>-<gpu>.json`. The quality setting, speed and pause state come back as they were.

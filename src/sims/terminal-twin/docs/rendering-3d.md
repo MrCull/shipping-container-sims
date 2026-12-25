@@ -700,7 +700,8 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   drawn. The manual levels fix the ladder (`MANUAL_RUNG`: High 0, Medium 7 with Medium's own hero caps (12 boxes, 1 spreader) and sharp
   markings, Low 8). `useTwinScene` puts the rung's profile and mark step in force; the overlay row `tt-perf-rung` names
   the rung ("Full detail", "Hero spreaders off", "Hero cap half", ... "Low profile"). Dev API: `perf().rung` / `rungName`, `setAutoRung(n)`.
-- UI: `components/PerfPanel.vue` (quality picker, Stats button, key P: fps, draw calls, triangles, frame CPU ms, level).
+- UI: `components/PerfPanel.vue` (quality picker and Stats button, in the Display menu) and `components/PerfReadout.vue` (key P: fps, draw calls,
+  triangles, frame CPU ms, level, Benchmark).
   `components/FpsChip.vue` (`tt-fps-chip`, teleported into `SimPage`'s `#sim-header-slot`, hidden when `webglFailed`)
   shows the `FpsMeter` 1 s average; `modules/fpsChip.ts#fpsSeverity` amber below 30, red below 20; a click toggles the overlay.
 

@@ -403,8 +403,6 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
   justify-content: center;
   padding: 1.25rem;
   background: var(--tt-scrim);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
 }
 
 /* First visit: nothing is running behind the dialog, so the terminal picture fills the screen under the scrim. */

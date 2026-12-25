@@ -6,7 +6,7 @@ import { DATA_PALETTE, DWELL_PALETTE, LENGTH_PALETTE, RAMP_PALETTE } from '../mo
 
 /**
  * Terminal Twin skin (#122): every component takes its colours and fonts from the `--tt-*` tokens in `skin.css`,
- * and the text/surface pairs of the frosted panels meet WCAG AA.
+ * and the text/surface pairs of the panels meet WCAG AA.
  */
 const root = join(__dirname, '..')
 const skin = readFileSync(join(root, 'skin.css'), 'utf8')
@@ -136,7 +136,7 @@ const contrast = (a: Rgb, b: Rgb): number => {
 }
 const over = (top: { rgb: Rgb; a: number }, under: Rgb): Rgb => top.rgb.map((c, i) => Math.round(c * top.a + under[i]! * (1 - top.a))) as Rgb
 
-describe.each(['dark', 'light'] as const)('WCAG AA on the frosted panels (%s theme)', (theme) => {
+describe.each(['dark', 'light'] as const)('WCAG AA on the panels (%s theme)', (theme) => {
   const t = tokens(theme)
   const colour = (name: string) => parseColour(t.get(name) ?? '')
   // The scene behind a panel is anything from the near-black night sea to white sky.
@@ -156,11 +156,12 @@ describe.each(['dark', 'light'] as const)('WCAG AA on the frosted panels (%s the
     }
   }
 
-  it('the panel is translucent enough to be frosted but opaque enough to read', () => {
+  it('the panel lets a little of the scene through and never blurs the canvas behind it', () => {
     const panel = colour('--tt-panel')
-    expect(panel.a).toBeGreaterThan(0.7)
+    expect(panel.a).toBeGreaterThan(0.9)
     expect(panel.a).toBeLessThan(1)
-    expect(t.get('--tt-blur')).toMatch(/blur\(/)
+    // A backdrop blur over the canvas is filtered again on every drawn frame: costly on integrated graphics.
+    for (const file of surfaceFiles) expect(readFileSync(file, 'utf8'), file).not.toMatch(/backdrop-filter:\s*(?!none)/)
   })
 
   it('text on the accent and status fills is at least 4.5:1', () => {
