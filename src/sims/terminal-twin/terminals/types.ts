@@ -14,6 +14,8 @@ export interface SceneryContext {
   quayLengthM: number
   /** Flat-shaded, disposed with the backdrop. */
   flat(color: string): THREE.Material
+  /** The scene's moving water (shared, disposed by the scene); wear it on a horizontal plane. */
+  water: THREE.Material
   /** Adds a named mesh at a position; its geometry is disposed with the backdrop. */
   add(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh
   /** Registers something to dispose with the backdrop. */

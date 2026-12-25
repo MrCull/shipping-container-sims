@@ -21,6 +21,7 @@ function boxes(list: Box[]): THREE.BufferGeometry {
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { jaggedRidge, ridge } from '../../modules/backdropGeometry'
+import { withGroundDetail } from '../../modules/groundDetail'
 import type { SceneryContext, TerminalScenery } from '../types'
 import { NORTH_QUAY_LENGTH_M, ROCK, SURROUNDINGS, TTI_GROUND, TTI_ROAD_NORTH_END_X, TTI_SEA_CHANNEL_Y } from './constants'
 
@@ -66,21 +67,21 @@ export const TTI_SCENERY: TerminalScenery = {
     // The ground around the terminal (#147), after the aerial photo: tarmac south, a sea channel then grey ground north, green land and mountains beyond.
     const g = TTI_GROUND
     const L = ctx.quayLengthM
-    const plane = (name: string, colour: string, x0: number, x1: number, z0: number, z1: number, y: number) => {
+    const plane = (name: string, material: THREE.Material, x0: number, x1: number, z0: number, z1: number, y: number) => {
       const geo = new THREE.PlaneGeometry(x1 - x0, z1 - z0)
       geo.rotateX(-Math.PI / 2)
-      ctx.add(name, geo, ctx.flat(colour), (x0 + x1) / 2, y, (z0 + z1) / 2)
+      return ctx.add(name, geo, material, (x0 + x1) / 2, y, (z0 + z1) / 2)
     }
     // South: the same grey tarmac as the terminal apron (which ends 600 m past the quay's end).
-    plane('tarmacSouth', g.tarmacColour, L + 600, L + 600 + g.southTarmacM, 0, 900, 0)
+    plane('tarmacSouth', withGroundDetail(ctx.flat(g.tarmacColour), 'concrete'), L + 600, L + 600 + g.southTarmacM, 0, 900, 0)
     // North: the sea channel in front of the North Quay (over the shared apron, which reaches 600 m north); grey ground beyond it up to the green.
-    plane('seaChannel', g.seaColour, -(g.northQuayEdgeM + g.seaChannelM), -g.northQuayEdgeM, 0, 900, TTI_SEA_CHANNEL_Y)
+    plane('seaChannel', ctx.water, -(g.northQuayEdgeM + g.seaChannelM), -g.northQuayEdgeM, 0, 900, TTI_SEA_CHANNEL_Y).receiveShadow = true
     // From the line where the green starts, the sea also turns into land (over the water, under the apron).
-    plane('greenLand', g.greenColour, -20000, -g.greenStartM, -12000, 12900, -1)
+    plane('greenLand', withGroundDetail(ctx.flat(g.greenColour), 'grass'), -20000, -g.greenStartM, -12000, 12900, -1)
     // Green mountains running away to the north, a ridge along the water side and one inland.
     const mountains = new THREE.Group()
     mountains.name = 'northMountains'
-    const mat = ctx.flat(g.hillColour)
+    const mat = withGroundDetail(ctx.flat(g.hillColour), 'grass')
     for (const [seed, hi, x, z] of [[21, 420, -2600, -2500], [33, 650, -4800, 1500], [47, 900, -7500, -1000]] as const) {
       const geo = ridge(jaggedRidge(7000, 350, hi * 0.3, hi, seed), 900)
       ctx.track(geo)

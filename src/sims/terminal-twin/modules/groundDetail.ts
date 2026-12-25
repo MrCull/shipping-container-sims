@@ -1,0 +1,42 @@
+/**
+ * Breaks up the large flat ground colours in the material's own shader, from the world position: no extra draw call and
+ * no geometry. `concrete` gets stains, grain and the joints of 7.5 m slabs (faded out where they would be thinner than a
+ * pixel, so they never shimmer), `grass` gets broad light and dark patches.
+ */
+import type * as THREE from 'three'
+import { surfaceTextures } from './surfaceTextures'
+
+export type GroundKind = 'concrete' | 'grass'
+
+const DETAIL: Record<GroundKind, string> = {
+  concrete: /* glsl */ `
+  diffuseColor.rgb *= 0.58 + 0.34 * texture2D(groundNoise, vGround.xz / 170.0).r + 0.20 * texture2D(groundNoise, vGround.zx / 23.0).r + 0.10 * texture2D(groundNoise, vGround.xz / 3.1).r;
+  vec2 slab = vGround.xz / 7.5;
+  vec2 pixel = max(fwidth(slab), vec2(0.012));
+  float coarse = max(pixel.x, pixel.y);
+  vec2 toJoint = abs(fract(slab - 0.5) - 0.5);
+  float joint = 1.0 - min(smoothstep(0.0, pixel.x * 1.3, toJoint.x), smoothstep(0.0, pixel.y * 1.3, toJoint.y));
+  diffuseColor.rgb *= 1.0 - 0.22 * joint * min(1.0, 0.03 / coarse);
+  float tone = fract(sin(dot(floor(slab), vec2(12.99, 78.23))) * 4375.5) - 0.5;
+  diffuseColor.rgb *= 1.0 + 0.05 * tone * (1.0 - smoothstep(0.1, 0.6, coarse));`,
+  // the height shifts the pattern, so a slope is not streaked from top to bottom
+  grass: /* glsl */ `
+  float broad = texture2D(groundNoise, (vGround.xz + vGround.y * vec2(3.1, 2.3)) / 2600.0).r;
+  float patches = texture2D(groundNoise, (vGround.zx + vGround.y * vec2(1.7, 2.9)) / 610.0).r;
+  diffuseColor.rgb *= mix(vec3(0.62, 0.62, 0.66), vec3(1.35, 1.02, 1.0), smoothstep(0.3, 0.7, 0.6 * broad + 0.4 * patches));`,
+}
+
+/** Adds the detail to a built-in lit material (Lambert or Standard) and returns it. */
+export function withGroundDetail<T extends THREE.Material>(material: T, kind: GroundKind): T {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.groundNoise = { value: surfaceTextures().noise }
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGround;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = (modelMatrix * vec4(position, 1.0)).xyz;')
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGround;\nuniform sampler2D groundNoise;')
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${DETAIL[kind]}`)
+  }
+  material.customProgramCacheKey = () => `ground-${kind}`
+  return material
+}

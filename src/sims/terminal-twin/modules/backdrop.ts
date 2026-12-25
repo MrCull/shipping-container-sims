@@ -1,5 +1,6 @@
 /**
- * Distant backdrop (TT-21): a handful of flat-shaded low-poly meshes, no textures. The generic backdrop is a coastline;
+ * Distant backdrop (TT-21): a handful of flat-shaded low-poly meshes (the nearby land gets
+ * light and dark patches in its shader, `groundDetail.ts`). The generic backdrop is a coastline;
  * a scenario that belongs to a terminal (`terminals/`) gets that terminal's scenery instead (TTI Algeciras: the Rock of
  * Gibraltar, the hills, the North Quay). This module never names a terminal or a preset. Scene axes: quay along +x,
  * water towards -z.
@@ -8,6 +9,7 @@ import * as THREE from 'three'
 import { terminalForScenario } from '../terminals'
 import type { SceneryContext, TerminalScenery } from '../terminals/types'
 import { jaggedRidge, ridge } from './backdropGeometry'
+import { withGroundDetail } from './groundDetail'
 import { clipMeshToHalfSpace } from './meshClip'
 import type { InfraAssetName, InfraAssets } from './infrastructureAssets'
 
@@ -75,7 +77,8 @@ export interface Backdrop {
   dispose(): void
 }
 
-export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number): Backdrop {
+/** `water`: the scene's water material (`modules/water.ts`), for water a terminal's scenery adds; the caller disposes it. */
+export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number, water?: THREE.Material): Backdrop {
   const group = new THREE.Group()
   group.name = `backdrop-${scenery.kind}`
   const disposables: { dispose(): void }[] = []
@@ -98,9 +101,9 @@ export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number): Ba
   // Hinterland behind the terminal, so the yard does not float in the void.
   const land = new THREE.PlaneGeometry(40000, 12000)
   land.rotateX(-Math.PI / 2)
-  add('land', land, flat(scenery.kind === 'generic' ? '#80866f' : '#7b8068'), quayLengthM / 2, -1.2, 900 + 6000)
+  add('land', land, withGroundDetail(flat(scenery.kind === 'generic' ? '#80866f' : '#7b8068'), 'grass'), quayLengthM / 2, -1.2, 900 + 6000)
 
-  scenery.build({ group, quayLengthM, flat, add, track: (thing) => disposables.push(thing) })
+  scenery.build({ group, quayLengthM, flat, water: water ?? flat('#2d5873'), add, track: (thing) => disposables.push(thing) })
   const modelParts = Object.entries(scenery.modelParts) as [string, InfraAssetName][]
   const modelClipX = scenery.modelClipX ?? {}
   const backdrop: Backdrop = {
