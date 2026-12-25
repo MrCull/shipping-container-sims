@@ -35,6 +35,8 @@ export interface HullAttachPoint {
   normal?: [number, number, number]
   widthM?: number
   heightM?: number
+  /** Bow name boards: the bottom and top edge along the flared plating, evenly spaced aft to fore. */
+  surface?: { bottom: [number, number, number][]; top: [number, number, number][] }
   tag?: string
 }
 

@@ -1,29 +1,25 @@
 #!/usr/bin/env node
 /**
- * The CI side of the browser smoke tests (.github/workflows/pr-checks.yml): which groups a run takes, the PR comment
- * that says why, and the issue a red full run on `main` opens. The workflow stays thin; the decisions live here.
+ * The CI side of the browser smoke tests (.github/workflows/pr-checks.yml): which groups a run takes, the run
+ * summary that says why, and the issue a red full run on `main` opens. The workflow stays thin; the decisions live here.
  *
- *   node scripts/smoke-ci.mjs plan --event <name> [--labels a,b] [--files-from F] [--github-output F] [--comment-out F]
- *   node scripts/smoke-ci.mjs comment --repo owner/name --pr N --body-file F [--dry-run]
+ *   node scripts/smoke-ci.mjs plan --event <name> [--labels a,b] [--files-from F] [--github-output F] [--summary-out F]
  *   node scripts/smoke-ci.mjs red-main --repo owner/name --sha S --run-url U [--dry-run] <results.jsonl>...
  *
  * plan: a pull_request event runs scripts/smoke-select.mjs's groups for its labels and changed files (none when no
  * file under src/ changed and no `smoke` or `smoke:<group>` label is set); push (a merge to main) and workflow_dispatch run every group. Writes `run=true|false` and
- * `grep=<pattern>` (empty: every group) to `--github-output`, and the PR comment body to `--comment-out`.
- * comment: creates the PR's one smoke comment (found by its hidden marker) or updates it in place. Needs GITHUB_TOKEN.
+ * `grep=<pattern>` (empty: every group) to `--github-output`, and appends the selection as Markdown to `--summary-out`.
  * red-main: opens an issue (label needs-triage) naming the failing specs, the commit, its PR (from the merge commit
  * message in COMMIT_MESSAGE) and the run. Needs GITHUB_TOKEN. `--dry-run` prints the request instead of sending it.
  *
  * Test: node --test scripts/test-smoke-ci.mjs
  */
-import { existsSync, readFileSync, appendFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { GROUPS } from './smoke-groups.mjs'
 import { HOME_WALL, loadSelectionInputs, selectGroups } from './smoke-select.mjs'
 import { mergeShards } from './smoke-merge.mjs'
-
-export const COMMENT_MARKER = '<!-- smoke-selection -->'
 
 /**
  * @param {{ event: string, labels: string[], files: string[], map: object[], specGroup: (f: string) => string | null }} input
@@ -50,9 +46,9 @@ export function sourcesOf(reasons) {
   return s
 }
 
-/** The PR comment: one row per group that ran, with its source and the first reasons. */
-export function commentBody(plan, { maxReasons = 3 } = {}) {
-  const lines = [COMMENT_MARKER, '### Browser smoke selection', '']
+/** The run summary: one row per group that ran, with its source and the first reasons. */
+export function selectionSummary(plan, { maxReasons = 3 } = {}) {
+  const lines = ['### Browser smoke selection', '']
   if (!plan.run) {
     lines.push(`No smoke tests ran: ${plan.why}.`)
   } else {
@@ -109,14 +105,6 @@ export function redMainIssue({ shards, expect, repo, sha, message, runUrl }) {
   return { title, body, labels: ['needs-triage'] }
 }
 
-/** Create or update the PR's smoke comment. `request(method, path, body)` returns parsed JSON. */
-export async function upsertComment({ request, repo, pr, body }) {
-  const comments = await request('GET', `/repos/${repo}/issues/${pr}/comments?per_page=100`)
-  const mine = comments.find((c) => typeof c.body === 'string' && c.body.includes(COMMENT_MARKER))
-  if (mine) return request('PATCH', `/repos/${repo}/issues/comments/${mine.id}`, { body })
-  return request('POST', `/repos/${repo}/issues/${pr}/comments`, { body })
-}
-
 /** A GitHub REST request function, or with dryRun one that prints writes and returns [] for reads. */
 export function githubRequest({ token, dryRun, log = console.log, fetchFn = globalThis.fetch }) {
   return async (method, path, body) => {
@@ -152,12 +140,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     for (const g of plan.groups) console.log(`smoke-ci: ${g.group.padEnd(10)}${g.reasons.join('; ')}`)
     const out = opt('--github-output')
     if (out) appendFileSync(out, `run=${plan.run}\ngrep=${plan.grep}\n`)
-    const commentOut = opt('--comment-out')
-    if (commentOut) writeFileSync(commentOut, commentBody(plan))
-  } else if (cmd === 'comment') {
-    const body = readFileSync(opt('--body-file'), 'utf8')
-    await upsertComment({ request, repo: opt('--repo'), pr: opt('--pr'), body })
-    console.log(`smoke-ci: smoke comment ${dryRun ? 'printed' : 'posted'} on #${opt('--pr')}`)
+    const summaryOut = opt('--summary-out')
+    if (summaryOut) appendFileSync(summaryOut, selectionSummary(plan))
   } else if (cmd === 'red-main') {
     const paths = args.filter((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'))
     const shards = paths.filter((p) => existsSync(p)).map((p) => ({ name: p, text: readFileSync(p, 'utf8') }))
@@ -173,7 +157,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     const made = await request('POST', `/repos/${repo}/issues`, issue)
     console.log(`smoke-ci: ${dryRun ? 'would open:' : `opened ${made.html_url ?? 'an issue'}:`} ${issue.title}`)
   } else {
-    console.error('usage: smoke-ci.mjs plan|comment|red-main ... (see the header)')
+    console.error('usage: smoke-ci.mjs plan|red-main ... (see the header)')
     process.exit(2)
   }
 }

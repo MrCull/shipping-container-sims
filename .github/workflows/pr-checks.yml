@@ -106,7 +106,7 @@ jobs:
       - name: Sounds (regenerate and compare the synthesized Terminal Twin sounds)
         run: pnpm run tt:sounds:check
 
-  # Browser smoke tests run in four jobs: `smoke-select` picks the groups (and comments on the PR why), `smoke-build`
+  # Browser smoke tests run in four jobs: `smoke-select` picks the groups (the run summary says why), `smoke-build`
   # makes both bundles once and splits the selected tests into 1 to 6 shards by recorded time, `smoke-shard` runs them,
   # and `smoke` merges the shards' per-test results into one SMOKE line, one timing table and one pass or fail. `smoke`
   # (Browser smoke tests (Terminal Twin)) is the required check: it passes as a no-op when nothing was selected.
@@ -115,11 +115,10 @@ jobs:
     runs-on: ubuntu-latest
     name: Smoke selection
     timeout-minutes: 5
-    # pull-requests: read lists the PR's files; issues: write and pull-requests: write post the selection comment.
+    # pull-requests: read lists the PR's files.
     permissions:
       contents: read
-      pull-requests: write
-      issues: write
+      pull-requests: read
     outputs:
       run: ${{ steps.plan.outputs.run }}
       grep: ${{ steps.plan.outputs.grep }}
@@ -134,22 +133,14 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
         run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename' > .smoke-changed.txt
 
-      # Labels come from the event payload, which already holds the label a `labeled` event added.
+      # Labels come from the event payload, which already holds the label a `labeled` event added. The selection goes to
+      # the run summary, not a PR comment: GitHub emails a comment to everyone on the PR.
       - name: Select smoke groups
         id: plan
         env:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           EVENT: ${{ github.event_name }}
-        run: node scripts/smoke-ci.mjs plan --event "$EVENT" --labels "$LABELS" --files-from .smoke-changed.txt --github-output "$GITHUB_OUTPUT" --comment-out .smoke-comment.md
-
-      # One comment per PR, updated in place. A fork PR's token cannot write: the selection still runs.
-      - name: Comment the selection on the PR
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-        run: node scripts/smoke-ci.mjs comment --repo "$GITHUB_REPOSITORY" --pr "$PR" --body-file .smoke-comment.md
+        run: node scripts/smoke-ci.mjs plan --event "$EVENT" --labels "$LABELS" --files-from .smoke-changed.txt --github-output "$GITHUB_OUTPUT" --summary-out "$GITHUB_STEP_SUMMARY"
 
   smoke-build:
     needs: smoke-select

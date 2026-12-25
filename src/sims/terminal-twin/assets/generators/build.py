@@ -445,7 +445,7 @@ def build_vessels(out_dir, classes_file, previews=True, samples=48):
         name = info['name']
         t = info['triangles']
         print(f'[vessels] {name}: LOD0 {t["LOD0"]} tris, LOD1 {t["LOD1"]} tris, LOD2 {t["LOD2"]} tris', flush=True)
-        B.export_glb(root, os.path.join(out_dir, f'{name}.glb'))
+        B.export_glb(root, os.path.join(out_dir, f'{name}.glb'), vertex_color='ACTIVE')
         write_json(os.path.join(out_dir, f'{name}.meta.json'), VS.sidecar(key, cls, table['grid'], info))
         if not previews:
             continue

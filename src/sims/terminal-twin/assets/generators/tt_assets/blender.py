@@ -58,6 +58,7 @@ class MeshBuilder:
         self.faces = []
         self.smooth = []
         self.uvs = [[] for _ in range(uv_layers)]
+        self.shade = None    # optional grey per vertex (0..1), written as the colour attribute (glTF COLOR_0)
 
     def quad(self, points, uv0, uv1=None, outward=None):
         pts = [mathutils.Vector(p) for p in points]
@@ -187,12 +188,67 @@ class MeshBuilder:
                 uv_layer.data[i].uv = uvs[loop.vertex_index]
         for poly, smooth in zip(mesh.polygons, self.smooth):
             poly.use_smooth = smooth
+        if self.shade is not None:
+            colour = mesh.color_attributes.new(name='Shade', type='BYTE_COLOR', domain='POINT')
+            for i, g in enumerate(self.shade):
+                colour.data[i].color = (g, g, g, 1.0)
         mesh.materials.append(material)
         obj = bpy.data.objects.new(name, mesh)
         bpy.context.scene.collection.objects.link(obj)
         if parent is not None:
             obj.parent = parent
         return obj
+
+
+def bake_occlusion(builders, reach=9.0, rays=20, strength=0.8, sky=0.35):
+    """Ambient occlusion per vertex, ray-cast over all `builders` together, into each builder's `shade`.
+    Deterministic: a fixed spiral of directions around each vertex normal."""
+    from mathutils.bvhtree import BVHTree
+    verts, faces = [], []
+    for b in builders:
+        base = len(verts)
+        verts.extend(b.verts)
+        faces.extend(tuple(base + i for i in f) for f in b.faces)
+    tree = BVHTree.FromPolygons(verts, faces)
+    golden = math.pi * (3 - math.sqrt(5))
+    dirs = []
+    for k in range(rays):
+        r = math.sqrt((k + 0.5) / rays)
+        dirs.append((r * math.cos(k * golden), r * math.sin(k * golden), math.sqrt(1 - r * r)))
+    for b in builders:
+        normals = [mathutils.Vector((0, 0, 0)) for _ in b.verts]
+        for f in b.faces:
+            p = [mathutils.Vector(b.verts[i]) for i in f]
+            n = (p[1] - p[0]).cross(p[2] - p[0])
+            if len(p) == 4:
+                n += (p[2] - p[0]).cross(p[3] - p[0])
+            for i in f:
+                normals[i] += n
+        centre = [mathutils.Vector((0, 0, 0)) for _ in b.verts]
+        count = [0] * len(b.verts)
+        for f in b.faces:
+            c = sum((mathutils.Vector(b.verts[i]) for i in f), mathutils.Vector((0, 0, 0))) / len(f)
+            for i in f:
+                centre[i] += c
+                count[i] += 1
+        shade = []
+        for i, v in enumerate(b.verts):
+            n = normals[i]
+            if n.length < 1e-9 or not count[i]:
+                shade.append(1.0)
+                continue
+            n = n.normalized()
+            t = n.orthogonal().normalized()
+            s = n.cross(t)
+            # Start a little inside the face, so a vertex on another part's edge does not sample from within it.
+            o = mathutils.Vector(v).lerp(centre[i] / count[i], 0.06) + n * 0.04
+            hit = 0.0
+            for x, y, z in dirs:
+                loc, _, _, dist = tree.ray_cast(o, t * x + s * y + n * z, reach)
+                if loc is not None:
+                    hit += 1 - sky * dist / reach
+            shade.append(round(1 - strength * hit / rays, 3))
+        b.shade = shade
 
 
 def load_image(path, non_color=False, name=None):
@@ -260,7 +316,7 @@ def select_hierarchy(root):
         stack.extend(o.children)
 
 
-def export_glb(root, path, image_quality=90):
+def export_glb(root, path, image_quality=90, vertex_color='MATERIAL'):
     """Exports `root` and its descendants only, as a GLB with WebP textures."""
     select_hierarchy(root)
     bpy.context.view_layer.objects.active = root
@@ -275,6 +331,7 @@ def export_glb(root, path, image_quality=90):
         export_tangents=False,
         export_materials='EXPORT',
         export_image_format='WEBP',
+        export_vertex_color=vertex_color,
         export_image_quality=image_quality,
         export_extras=False,
         export_cameras=False,

@@ -34,7 +34,16 @@ REGIONS = {
     'wordmark': (8, 8, 1016, 150),
     'hull': (8, 162, 48, 333),
     'funnel': (108, 162, 428, 333),
+    'windows': (440, 256, 952, 286),      # one accommodation deck, WINDOW_DECK_M high: a row of cabin windows
+    'bridge': (440, 292, 952, 308),       # wheelhouse glazing with mullions
+    'notice': (440, 314, 700, 332),       # house-front notice
+    'draught': (962, 166, 988, 333),      # draught marks on the hull colour
+    'thruster': (992, 166, 1016, 190),    # bow thruster mark on the hull colour
 }
+WINDOW_DECK_M = 2.9                       # height of the `windows` region on the house
+WINDOW_SPAN_M = 28.8                      # width of the `windows` region on the house (12 cabins)
+BRIDGE_SPAN_M = 24.0
+DRAUGHT_Z = (-1.0, 12.0)                  # heights (m above the waterline) the draught strip covers
 SWATCH = 36
 SWATCH_ORIGIN = (440, 166)
 SWATCH_COLS = 12
@@ -44,8 +53,8 @@ SWATCH_NAMES = ['white', 'deck', 'hatch', 'steel', 'lashing', 'glass', 'lifeboat
 # Hull strip height mapping (m above the waterline).
 HULL_Z_MIN = -20.0
 HULL_Z_MAX = 36.0
-BOOT_TOP = (-1.2, 1.6)   # [A] boot-top band around the design waterline
-ANTIFOULING = '#8c2f2f'
+BOOT_TOP = (1.5, 2.1)    # [A] boot-top line above the antifouling: a ship alongside floats above her marks, so the red shows
+ANTIFOULING = '#7e2f2a'
 BOOT = '#24272b'
 
 # [A] Per-line hull liveries. `hull` hull colour, `text` wordmark colour,
@@ -187,6 +196,47 @@ def _hull_strip(canvas, ox, oy, h):
     canvas.rect(ox + x0, y_of(BOOT_TOP[1]), ox + x1, y_of(BOOT_TOP[0]), BOOT)
 
 
+def _house_regions(canvas, ox, oy, h):
+    """Accommodation windows, wheelhouse glazing, house notice, draught and thruster marks (same on every tile but for the hull colour)."""
+    white, glass, frame = COMMON_SWATCHES['white'], COMMON_SWATCHES['glass'], '#c3c8cd'
+    x0, y0, x1, y1 = REGIONS['windows']
+    canvas.rect(ox + x0, oy + y0, ox + x1, oy + y1, white)
+    canvas.rect(ox + x0, oy + y1 - 2, ox + x1, oy + y1, '#d3d7db')      # deck edge shadow line
+    pitch = (x1 - x0) / 12
+    for k in range(12):
+        cx = ox + x0 + (k + 0.5) * pitch
+        # Cabins have one window; every fourth is a narrow stairwell or bathroom port.
+        half = pitch * (0.10 if k % 4 == 3 else 0.21)
+        canvas.rect(cx - half - 1.5, oy + y0 + 7, cx + half + 1.5, oy + y0 + 19, frame)
+        canvas.rect(cx - half, oy + y0 + 8.5, cx + half, oy + y0 + 17.5, glass if k % 3 else '#33424f')
+    x0, y0, x1, y1 = REGIONS['bridge']
+    canvas.rect(ox + x0, oy + y0, ox + x1, oy + y1, glass)
+    for k in range(17):
+        cx = ox + x0 + k * (x1 - x0) / 16
+        canvas.rect(max(ox + x0, cx - 1.6), oy + y0, min(ox + x1, cx + 1.6), oy + y1, white)
+    x0, y0, x1, y1 = REGIONS['notice']
+    canvas.rect(ox + x0, oy + y0, ox + x1, oy + y1, white)
+    canvas.text('SAFETY FIRST   NO SMOKING', 'Archivo-ExtraBold.ttf', '#b3202a', ox + (x0 + x1) / 2, oy + (y0 + y1) / 2, (x1 - x0) * 0.96, (y1 - y0) * 0.8)
+    x0, y0, x1, y1 = REGIONS['draught']
+    z0, z1 = DRAUGHT_Z
+    y_of = lambda z: oy + y1 - (z - z0) / (z1 - z0) * (y1 - y0)  # noqa: E731
+    canvas.rect(ox + x0, oy + y0, ox + x1, oy + y1, h['hull'])
+    canvas.rect(ox + x0, y_of(BOOT_TOP[0]), ox + x1, oy + y1, ANTIFOULING)
+    canvas.rect(ox + x0, y_of(BOOT_TOP[1]), ox + x1, y_of(BOOT_TOP[0]), BOOT)
+    for m in range(0, 12):
+        canvas.rect(ox + x0 + 1, y_of(m) - 0.8, ox + x0 + 7, y_of(m) + 0.8, '#e8eaec')
+        canvas.text(str(m + 8), 'Archivo-ExtraBold.ttf', '#e8eaec', ox + x0 + 17, y_of(m + 0.35), 15, 8)
+    x0, y0, x1, y1 = REGIONS['thruster']
+    canvas.rect(ox + x0, oy + y0, ox + x1, oy + y1, h['hull'])
+    cx, cy, r = ox + (x0 + x1) / 2, oy + (y0 + y1) / 2, (x1 - x0) * 0.46
+    circle = lambda rad: [(cx + rad * math.cos(2 * math.pi * k / 24), cy + rad * math.sin(2 * math.pi * k / 24)) for k in range(24)]  # noqa: E731
+    _polygon(canvas, circle(r), '#e8eaec')
+    _polygon(canvas, circle(r * 0.8), h['hull'])
+    for s in (-1, 1):
+        d, t = r * 0.62, r * 0.13
+        _polygon(canvas, [(cx - d - t, cy - s * d + s * t), (cx - d + t, cy - s * d - s * t), (cx + d + t, cy + s * d - s * t), (cx + d - t, cy + s * d + s * t)], '#e8eaec')
+
+
 def _draw_tile(canvas, index, base):
     ox, oy = tile_origin(index)
     h = _livery(base['line'])
@@ -220,6 +270,7 @@ def _draw_tile(canvas, index, base):
             canvas.text(mark, h.get('mark_font', 'Archivo-ExtraBold.ttf'), h['mark_colour'], cx, cy, w * 0.22, hh * 0.2)
     for name in SWATCH_NAMES:
         canvas.rect(*swatch_rect(name, index), _swatch_colour(name, h))
+    _house_regions(canvas, ox, oy, h)
 
 
 def manifest():
@@ -238,6 +289,7 @@ def manifest():
         ],
         'regions': {k: list(v) for k, v in REGIONS.items()},
         'hullStripM': [HULL_Z_MIN, HULL_Z_MAX],
+        'swatches': {name: [round(c, 3) for c in swatch_rect(name)] for name in SWATCH_NAMES},
         'provenance': [
             {'fact': 'hull, boot-top, funnel colours and funnel marks approximate each line\'s fleet livery', 'tag': 'A'},
             {'fact': 'hull-side wordmarks reuse the container atlas wordmark typefaces (open licence)', 'tag': 'A'},
