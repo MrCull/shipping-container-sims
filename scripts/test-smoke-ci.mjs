@@ -7,19 +7,19 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { GROUPS } from './smoke-groups.mjs'
 import { parseMap } from './smoke-select.mjs'
-import { COMMENT_MARKER, commentBody, githubRequest, planSmoke, prNumberOf, redMainIssue, sourcesOf, upsertComment } from './smoke-ci.mjs'
+import { githubRequest, planSmoke, prNumberOf, redMainIssue, selectionSummary, sourcesOf } from './smoke-ci.mjs'
 
 const map = parseMap(readFileSync(new URL('./smoke-map.txt', import.meta.url), 'utf8'))
 const plan = (event, labels, files, specGroup = () => null) => planSmoke({ event, labels, files, map, specGroup })
 const BAY = 'src/sims/terminal-twin/components/BayViewer.vue'
 
-test('a PR touching only the bay viewer runs the home wall spec and vessel, and the comment says why', () => {
+test('a PR touching only the bay viewer runs the home wall spec and vessel, and the summary says why', () => {
   const p = plan('pull_request', [], [BAY])
   assert.equal(p.run, true)
   assert.equal(p.all, false)
   assert.equal(p.grep, '@home-wall|@vessel')
-  const body = commentBody(p)
-  assert.ok(body.startsWith(COMMENT_MARKER))
+  const body = selectionSummary(p)
+  assert.ok(body.startsWith('### Browser smoke selection'))
   assert.match(body, new RegExp(`1 of ${GROUPS.length} groups ran, plus the home wall spec in place of \`core\` \\(sim-only change\\)`))
   assert.match(body, /\| `home-wall` \| sim-only \| sim-only: every changed src\/ path is inside a sim folder/)
   assert.match(body, /\| `vessel` \| path \| path `src\/sims\/terminal-twin\/components\/BayViewer\.vue` \|/)
@@ -28,15 +28,15 @@ test('a PR touching only the bay viewer runs the home wall spec and vessel, and 
 test('a shared src/ change keeps core; every non-core group plus the home wall spec is still not every group', () => {
   const p = plan('pull_request', [], [BAY, 'src/utils/format.ts'])
   assert.equal(p.grep, '@core|@vessel')
-  assert.match(commentBody(p), /\| `core` \| core \| always \|/)
+  assert.match(selectionSummary(p), /\| `core` \| core \| always \|/)
   const wide = plan('pull_request', [], ['src/sims/terminal-twin/tests/browser/openTwin.ts'])
   assert.equal(wide.all, true)
 })
 
-test('a docs-only PR runs nothing, and the comment says so', () => {
+test('a docs-only PR runs nothing, and the summary says so', () => {
   const p = plan('pull_request', ['bug'], ['README.md', 'docs/agents/tooling.md'])
   assert.equal(p.run, false)
-  assert.match(commentBody(p), /No smoke tests ran: no file under src\/ changed/)
+  assert.match(selectionSummary(p), /No smoke tests ran: no file under src\/ changed/)
 })
 
 test('the smoke label on a docs-only PR runs every group', () => {
@@ -53,7 +53,7 @@ test('the smoke label runs every group with no grep; a smoke:<group> label shows
   assert.equal(all.groups.length, GROUPS.length)
   const one = plan('pull_request', ['smoke:yard'], [BAY])
   assert.equal(one.grep, '@home-wall|@vessel|@yard')
-  assert.match(commentBody(one), /\| `yard` \| label \| label smoke:yard \|/)
+  assert.match(selectionSummary(one), /\| `yard` \| label \| label smoke:yard \|/)
 })
 
 test('push to main and workflow_dispatch run every group, whatever changed', () => {
@@ -74,7 +74,7 @@ test('sourcesOf: label, path (spec counts as path), core', () => {
 
 test('long reason lists are cut with a count', () => {
   const files = ['bayA.ts', 'bayB.ts', 'bayC.ts', 'bayD.ts', 'bayE.ts'].map((f) => `src/sims/terminal-twin/modules/${f}`)
-  assert.match(commentBody(plan('pull_request', [], files)), /; and 2 more \|/)
+  assert.match(selectionSummary(plan('pull_request', [], files)), /; and 2 more \|/)
 })
 
 test('prNumberOf reads merge commits and squash titles', () => {
@@ -109,18 +109,6 @@ test('red-main issue with no failing test names the problem instead', () => {
   assert.match(issue.body, /- PR: not found/)
 })
 
-test('upsertComment posts a new comment, or patches the one with the marker', async () => {
-  const calls = []
-  const fake = (existing) => async (method, path, body) => {
-    calls.push([method, path, body])
-    return method === 'GET' ? existing : {}
-  }
-  await upsertComment({ request: fake([{ id: 1, body: 'other' }]), repo: 'o/r', pr: 5, body: 'B' })
-  assert.deepEqual(calls.at(-1), ['POST', '/repos/o/r/issues/5/comments', { body: 'B' }])
-  await upsertComment({ request: fake([{ id: 1, body: 'other' }, { id: 7, body: `${COMMENT_MARKER}\nold` }]), repo: 'o/r', pr: 5, body: 'B' })
-  assert.deepEqual(calls.at(-1), ['PATCH', '/repos/o/r/issues/comments/7', { body: 'B' }])
-})
-
 test('githubRequest sends a bearer token; dry-run prints writes and never fetches', async () => {
   const seen = []
   const fetchFn = async (url, init) => {
@@ -138,11 +126,11 @@ test('githubRequest sends a bearer token; dry-run prints writes and never fetche
   assert.match(logs[0], /dry-run: POST \/z/)
 })
 
-test('CLI: plan writes run and grep outputs and the comment; red-main --dry-run prints the issue', () => {
+test('CLI: plan writes run and grep outputs and the summary; red-main --dry-run prints the issue', () => {
   const dir = mkdtempSync(join(tmpdir(), 'smoke-ci-'))
   writeFileSync(join(dir, 'files.txt'), `${BAY}\n`)
   const out = join(dir, 'out.txt')
-  execFileSync(process.execPath, ['scripts/smoke-ci.mjs', 'plan', '--event', 'pull_request', '--labels', 'bug', '--files-from', join(dir, 'files.txt'), '--github-output', out, '--comment-out', join(dir, 'c.md')], { encoding: 'utf8' })
+  execFileSync(process.execPath, ['scripts/smoke-ci.mjs', 'plan', '--event', 'pull_request', '--labels', 'bug', '--files-from', join(dir, 'files.txt'), '--github-output', out, '--summary-out', join(dir, 'c.md')], { encoding: 'utf8' })
   assert.equal(readFileSync(out, 'utf8'), 'run=true\ngrep=@home-wall|@vessel\n')
   assert.match(readFileSync(join(dir, 'c.md'), 'utf8'), /`vessel` \| path/)
   writeFileSync(join(dir, 'docs.txt'), 'README.md\n')
