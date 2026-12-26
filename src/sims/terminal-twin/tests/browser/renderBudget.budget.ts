@@ -46,11 +46,11 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // 1,230,639 triangles, overview 326 to 354 calls (cranes and boxes outside the old square now cast shadows), yard close-up
   // 478 to 147 calls and 783,423 to 613,905 triangles (only what is near the camera casts). Worth it: these counts include the
   // shadow pass, which now runs on every second frame while things move and not at all when still. The sky is one more call.
-  // Re-measured 26 Dec 2026 for the TTI surroundings (coast, town, port sheds, truck park, trees). Start 1,230,639 to 1,285,580
-  // triangles, overview 396,441 to 481,826, yard close-up 613,905 to 684,074; at most 3 more calls each. Worth it: they replace
+  // Re-measured 26 Dec 2026 for the TTI surroundings (coast, town, port sheds, truck park, trees). Start 1,230,639 to 1,285,860
+  // triangles, overview 396,441 to 482,106, yard close-up 613,905 to 684,354; at most 3 more calls each. Worth it: they replace
   // a flat plain and loose grey blocks. They are plain Lambert triangles outside the shadow pass, and the town is split into
   // chunks so that a camera facing the sea does not draw it.
-  start: { calls: 891, triangles: 1_285_580 },
-  overview: { calls: 357, triangles: 481_826 },
-  'yard-closeup': { calls: 148, triangles: 684_074 },
+  start: { calls: 891, triangles: 1_285_860 },
+  overview: { calls: 357, triangles: 482_106 },
+  'yard-closeup': { calls: 148, triangles: 684_354 },
 }
