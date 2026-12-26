@@ -12,6 +12,16 @@ case "$target" in
 esac
 [ -d "$path" ] || { echo "remove-worktree: refused: $path is not a directory" >&2; exit 1; }
 abs="$(cd "$path" && pwd -P)"
+# The path as git prints it: Git Bash says /c/work where git on Windows says C:/work, and the lock lookup compares the two.
+listed="$(git -C "$path" rev-parse --show-toplevel)"
+
+# Windows: node_modules goes past the 260-character path limit, and git then leaves the folder half deleted. Git also
+# reports success while pnpm's folder links stay behind; rm deletes those as links, never what they point at.
+remove() {
+  git -c core.longpaths=true worktree remove "$path" || return 1
+  [ ! -e "$abs" ] || rm -rf -- "$abs"
+  [ ! -e "$abs" ]
+}
 
 # One "pid command" line per process whose working directory is the worktree or below it (Linux /proc).
 in_use() {
@@ -37,18 +47,18 @@ if [ -n "$(git -C "$path" status --porcelain)" ]; then
 fi
 
 # The lock line of this worktree, if any: "locked" or "locked <reason>".
-lock="$(git worktree list --porcelain | awk -v p="$abs" '/^worktree / {cur = substr($0, 10)} /^locked/ && cur == p {print; exit}')"
+lock="$(git worktree list --porcelain | awk -v p="$listed" '/^worktree / {cur = substr($0, 10)} /^locked/ && cur == p {print; exit}')"
 if [ -n "$lock" ]; then
   reason="${lock#locked}"; reason="${reason# }"
   git worktree unlock "$path"
-  if ! git worktree remove "$path"; then
+  if ! remove; then
     git worktree lock ${reason:+--reason "$reason"} "$path"
     echo "remove-worktree: refused: $path could not be removed; it is locked again" >&2
     exit 1
   fi
   echo "Unlocked and removed $path (lock reason: ${reason:-none}; no live process used it)."
 else
-  git worktree remove "$path"
+  remove || { echo "remove-worktree: failed: $path is not fully removed" >&2; exit 1; }
   echo "Removed $path."
 fi
 echo "Free disk: $(df -h . | awk 'NR==2 {print $4}')"

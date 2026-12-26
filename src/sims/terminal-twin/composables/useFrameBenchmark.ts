@@ -129,6 +129,7 @@ export function useFrameBenchmark() {
     const move = aim(plan)
     const settleUntil = performance.now() + o.warmupMs
     while (performance.now() < settleUntil && !cancelled) await nextFrame()
+    store.view()?.takeGpuTimes() // the settling frames' answers
     const samples: FrameSample[] = []
     const t0 = performance.now()
     for (;;) {
@@ -140,7 +141,7 @@ export function useFrameBenchmark() {
       samples.push({ at, simTime: controller.displayTime, calls: s.calls, triangles: s.triangles, poseMs: s.poseMs, cpuMs: s.cpuMs, boxesPosed: s.boxesPosed, heroFaces: s.heroFaces })
       if ((elapsed >= o.stageMs && samples.length >= o.minFrames) || elapsed >= o.maxStageMs) break
     }
-    return summariseStage(plan, samples, store.runEnded)
+    return summariseStage(plan, samples, store.runEnded, store.view()?.takeGpuTimes() ?? null)
   }
 
   /** Runs the whole benchmark and downloads the report; resolves with it (null when cancelled). */

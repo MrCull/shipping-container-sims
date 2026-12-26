@@ -5,6 +5,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
 import { EM_DASH, findEmDashLines } from './check-no-em-dash.mjs'
 import { COMMENT_MARKER, LABEL, commentBody, findInTitleAndBody, itemOfEvent, planActions, runGuardrail } from './em-dash-bodies.mjs'
 
@@ -124,7 +125,7 @@ test('the repo-file check names each em dash line of a tracked file through the 
   execFileSync('git', ['init', '-q'], { cwd: dir })
   writeFileSync(join(dir, 'a.md'), `ok\nbad ${D} here\n`)
   execFileSync('git', ['add', 'a.md'], { cwd: dir })
-  const script = new URL('./check-no-em-dash.mjs', import.meta.url).pathname
+  const script = fileURLToPath(new URL('./check-no-em-dash.mjs', import.meta.url))
   assert.throws(() => execFileSync(process.execPath, [script], { cwd: dir, encoding: 'utf8', stdio: 'pipe' }), (e) => {
     assert.equal(e.status, 1)
     assert.match(e.stderr, new RegExp(`a\\.md:2:bad ${D} here`))

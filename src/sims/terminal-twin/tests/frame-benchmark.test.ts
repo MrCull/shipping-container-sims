@@ -34,6 +34,12 @@ describe('frame benchmark', () => {
     expect(r.drawCalls).toEqual({ mean: 102.5, max: 105 })
   })
 
+  it('summarises GPU times when the browser gives them', () => {
+    const [plan] = planStages(QUICK_BENCHMARK)
+    expect(summariseStage(plan, [sample(0, 0)], false, [4, 8, 4, 8]).gpuMs).toEqual({ mean: 6, p50: 4, p95: 8 })
+    expect(summariseStage(plan, [sample(0, 0)], false, null).gpuMs).toBeNull()
+  })
+
   it('copes with no frames', () => {
     const r = summariseStage(planStages(QUICK_BENCHMARK)[0], [])
     expect(r.fps).toBe(0)
