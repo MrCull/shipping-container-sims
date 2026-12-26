@@ -6,6 +6,7 @@
 import type * as THREE from 'three'
 import { lcg } from '../../modules/backdropGeometry'
 import { FACADE, footprintPoint, MeshPainter, type Footprint } from '../../modules/meshPainter'
+import type { ParkedTruck } from '../../modules/parkedTrucks'
 import type { TreeSpot } from '../../modules/trees'
 import { TTI_GROUND } from './constants'
 import { BUILT_GROUND, inlandM, landHeight, rolling, townDensity } from './landscape'
@@ -123,7 +124,8 @@ function addShed(p: MeshPainter, random: Random, f: Footprint): void {
   p.box({ ...f, x: ox, z: oz, length: 11, width: 15 }, 0, 6.8, '#e8e5dc', '#a7a49b', FACADE.windows)
 }
 
-const PLOT_Y = 0.18
+/** Top of a plot on the apron (m). */
+export const PLOT_Y = 0.18
 /** A kerbed plot on the apron. */
 const addPlot = (p: MeshPainter, f: Footprint, colour: string): void => p.box(f, 0, PLOT_Y, '#b9b7ae', colour)
 
@@ -136,19 +138,32 @@ function addCar(p: MeshPainter, random: Random, x: number, z: number): void {
   p.box({ ...f, length: 1.6, width: 2.3 }, PLOT_Y + 0.95, PLOT_Y + 1.5, '#2b333b', colour)
 }
 
-/** A parked truck and its box trailer. */
-function addTruck(p: MeshPainter, random: Random, x: number, z: number): void {
-  const colour = pick(random, VEHICLES)
-  p.box({ x, z: z + 1.6, length: 2.5, width: 12.6, heading: 0 }, PLOT_Y + 1.2, PLOT_Y + 4, pick(random, ['#e9e9e5', '#d9dcdd', '#9b4a35', '#2d5b8c', '#c8b27a'] as const))
-  p.box({ x, z: z + 1.6, length: 2.2, width: 12, heading: 0 }, PLOT_Y, PLOT_Y + 1.2, '#24272b')
-  p.box({ x, z: z - 6.6, length: 2.5, width: 2.4, heading: 0 }, PLOT_Y + 0.5, PLOT_Y + 3.6, colour)
+const TRAILERS = ['#e4e4df', '#d3d7d9', '#8e3d30', '#2d5b8c', '#c9c2ae'] as const
+const STRIPES = ['#2f5f92', '#a03329', '#3c6e52', '#c98a2b', '#4a5058'] as const
+/** Trailers dark enough to carry a white stripe. */
+const DARK: readonly string[] = ['#8e3d30', '#2d5b8c']
+
+/** A lorry in its bay, a little off the middle and not quite straight. Which one it is follows from where it stands. */
+function parkedTruck(random: Random, x: number, z: number): ParkedTruck {
+  const cab = pick(random, VEHICLES)
+  const trailer = pick(random, TRAILERS)
+  const own = lcg(Math.round(x * 7 + z * 131))
+  own()
+  return {
+    x: x + (own() - 0.5) * 0.4,
+    z: z + (own() - 0.5) * 0.9,
+    yaw: (own() - 0.5) * 0.03,
+    cab,
+    trailer,
+    stripe: DARK.includes(trailer) ? '#e4e4df' : pick(own, STRIPES),
+  }
 }
 
 /** Row of parked vehicles along x, about `fill` of the bays taken, with painted bay lines. */
-function addParking(p: MeshPainter, random: Random, x0: number, x1: number, z: number, bay: number, depth: number, fill: number, add: typeof addCar): void {
+function addParking(p: MeshPainter, random: Random, x0: number, x1: number, z: number, bay: number, depth: number, fill: number, park: (x: number, z: number) => void): void {
   for (let x = x0; x <= x1; x += bay) {
     p.slab({ x, z, length: 0.3, width: depth, heading: 0 }, PLOT_Y + 0.04, '#e4e4de')
-    if (x + bay <= x1 && random() < fill) add(p, random, x + bay / 2, z)
+    if (x + bay <= x1 && random() < fill) park(x + bay / 2, z)
   }
 }
 
@@ -170,8 +185,8 @@ export const PORT_SHEDS: readonly Footprint[] = [
   { x: -440, z: 380, length: 120, width: 46, heading: Math.PI / 2 },
 ]
 
-/** Sheds and the truck park (`geometry`), the scrub fields (`fields`, for the ground material) and their trees. */
-export function portGeometry(): { geometry: THREE.BufferGeometry; fields: THREE.BufferGeometry; trees: TreeSpot[] } {
+/** Sheds, the truck park and its cars (`geometry`), the lorries on it, the scrub fields (`fields`, for the ground material) and the trees. */
+export function portGeometry(): { geometry: THREE.BufferGeometry; fields: THREE.BufferGeometry; trees: TreeSpot[]; trucks: ParkedTruck[] } {
   const p = new MeshPainter()
   const fields = new MeshPainter()
   const random = lcg(83)
@@ -180,11 +195,13 @@ export function portGeometry(): { geometry: THREE.BufferGeometry; fields: THREE.
   for (const shed of PORT_SHEDS) addShed(p, random, shed)
 
   addPlot(p, plots.truckPark, '#5b5d60')
+  const trucks: ParkedTruck[] = []
+  const parkTruck = (x: number, z: number) => void trucks.push(parkedTruck(random, x, z))
   const left = plots.truckPark.x - plots.truckPark.length / 2 + 8
   const right = plots.truckPark.x + plots.truckPark.length / 2 - 8
-  addParking(p, random, left, right, plots.truckPark.z - 56, 4, 18, 0.55, addTruck)
-  addParking(p, random, left, right, plots.truckPark.z - 14, 4, 18, 0.4, addTruck)
-  for (const dz of [22, 34, 58]) addParking(p, random, left, right, plots.truckPark.z + dz, 2.7, 5.2, 0.6, addCar)
+  addParking(p, random, left, right, plots.truckPark.z - 56, 4, 18, 0.55, parkTruck)
+  addParking(p, random, left, right, plots.truckPark.z - 14, 4, 18, 0.4, parkTruck)
+  for (const dz of [22, 34, 58]) addParking(p, random, left, right, plots.truckPark.z + dz, 2.7, 5.2, 0.6, (x, z) => addCar(p, random, x, z))
 
   for (const [plot, colour, count] of [[plots.scrub, '#968c66', 34], [plots.southField, '#9a8f69', 60], [plots.farField, '#8d8b60', 80], [plots.northPark, '#88905c', 46]] as const) {
     addPlot(fields, plot, colour)
@@ -196,7 +213,7 @@ export function portGeometry(): { geometry: THREE.BufferGeometry; fields: THREE.
   // the avenue: trees between the parking and the Isla Verde road, and behind the sheds
   for (let x = 90; x < 3300; x += 19 + random() * 8) trees.push({ x, z: 650 + random() * 3, y: 0, height: 7 + random() * 3, variety: random() })
   for (let x = 0; x < 3300; x += 24 + random() * 22) trees.push({ x, z: 882 + random() * 12, y: 0, height: 7 + random() * 5, variety: random() })
-  return { geometry: p.build(), fields: fields.build(), trees }
+  return { geometry: p.build(), fields: fields.build(), trees, trucks }
 }
 
 /** Walls of the North Quay basin (the sea channel): the quay face, the far bank and the inland end, down into the water. */

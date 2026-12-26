@@ -761,7 +761,10 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   access road (`ls:AS`), which belongs to the terminal's scenery.
 - **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no
   room). Scenery only: never put a container in it, a viewer would take it for a box the simulation tracks. Keep it a strip: the ground
-  beyond it belongs to the terminal's scenery. Three draw calls, the trailers one `InstancedMesh`.
+  beyond it belongs to the terminal's scenery. Two draw calls and one per cluster of trailers in view.
+- **Parked vehicles (`modules/parkedClusters.ts`):** `buildParkedClusters` splits a park into 90 m clusters, each a `THREE.LOD` of two
+  `InstancedMesh`es: the detailed shape, and a plain one beyond 230 m. Used by the empty trailers and by the parked lorries
+  (`modules/parkedTrucks.ts`: one shape built in code, 766 / 86 triangles, with a cab, trailer and stripe colour per truck). `tests/parked-trucks.test.ts`.
 - **Idle drawing (`modules/drawSchedule.ts`, `tests/draw-schedule.test.ts`):** a second after the last change (sim paused, camera still,
   same overlays, colours and selection, hero detail settled) the view is drawn four times a second instead of every frame,
   shadows included, so an asset that finishes loading still appears. The frame update runs on; Auto ignores idle frames.
@@ -802,7 +805,8 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
     (`COAST`), town ground, hills and mountains. The bay is water: a ship at anchor may stand anywhere the height is below
     the sea (`tests/tti-landscape.test.ts` checks all nine). Keep the slope through the waterline even over more than one
     grid square and not flatter than about 0.04, or the shoreline turns into teeth from afar (depth precision).
-  - `townscape.ts`: `town` (street blocks in 1.7 km chunks, so only those in view are drawn), `port` (sheds, truck park),
+  - `townscape.ts`: `town` (street blocks in 1.7 km chunks, so only those in view are drawn), `port` (sheds, truck park and its cars; the lorries
+    on it are `parkedTrucks`),
     `fields` (scrub plots) and `trees` (three instanced meshes). Plots and sheds keep off the engine's roads (tested).
   - Buildings are painted boxes (`modules/meshPainter.ts`); `modules/facadeMaterial.ts` draws windows and cladding ribs in
     the shader and lights some windows after dark.
