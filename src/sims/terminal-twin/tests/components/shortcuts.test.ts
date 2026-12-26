@@ -125,7 +125,7 @@ describe('keyboard shortcuts', () => {
     expect(help.attributes('role')).toBe('dialog')
     expect(help.text()).toContain('Keyboard shortcuts')
     const keys = help.findAll('kbd').map((k) => k.text())
-    for (const key of ['Space', '0', '.', 'F', 'Esc', 'B', 'O', '?', 'WASD', 'Shift + AD', 'Shift + WS', '= / -']) {
+    for (const key of ['Space', '0', '.', 'F', 'Esc', 'B', 'O', '?', 'WASD', 'Shift', 'Q / E', 'PgUp / PgDn', '= / -']) {
       expect(keys.filter((k) => k === key), key).toHaveLength(1)
     }
     await press('Escape')

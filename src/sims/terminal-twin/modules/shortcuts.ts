@@ -42,15 +42,16 @@ export const SHORTCUT_HELP: readonly ShortcutHelpRow[] = [
   { keys: 'shortcuts.key.esc', action: 'shortcuts.deselect' },
   { keys: 'shortcuts.key.b', action: 'shortcuts.dashboard' },
   { keys: 'shortcuts.key.o', action: 'shortcuts.overlays' },
-  { keys: 'shortcuts.key.e', action: 'shortcuts.feed' },
+  { keys: 'shortcuts.key.l', action: 'shortcuts.feed' },
   { keys: 'shortcuts.key.i', action: 'shortcuts.inspector' },
   { keys: 'shortcuts.key.p', action: 'shortcuts.perf' },
   { keys: 'shortcuts.key.h', action: 'shortcuts.hud' },
-  { keys: 'shortcuts.key.q', action: 'shortcuts.viewQuay' },
+  { keys: 'shortcuts.key.k', action: 'shortcuts.viewQuay' },
   { keys: 'shortcuts.key.y', action: 'shortcuts.viewYard' },
   { keys: 'shortcuts.key.g', action: 'shortcuts.viewGate' },
   { keys: 'shortcuts.key.v', action: 'shortcuts.viewOverview' },
   { keys: 'shortcuts.key.camPan', action: 'shortcuts.camPan' },
+  { keys: 'shortcuts.key.camFast', action: 'shortcuts.camFast' },
   { keys: 'shortcuts.key.camOrbit', action: 'shortcuts.camOrbit' },
   { keys: 'shortcuts.key.camTilt', action: 'shortcuts.camTilt' },
   { keys: 'shortcuts.key.camZoom', action: 'shortcuts.camZoom' },
@@ -92,7 +93,7 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
       return { kind: 'dashboard' }
     case 'o':
       return { kind: 'overlays' }
-    case 'e':
+    case 'l':
       return { kind: 'feed' }
     case 'i':
       return { kind: 'inspector' }
@@ -100,7 +101,7 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
       return { kind: 'perf' }
     case 'h':
       return { kind: 'hud' }
-    case 'q':
+    case 'k':
       return { kind: 'view', preset: 'quay' }
     case 'y':
       return { kind: 'view', preset: 'yard' }
@@ -113,8 +114,8 @@ export function shortcutFor(e: KeyLike): ShortcutAction | null {
   }
 }
 
-/** The held-key camera controls (TT-R03): pan, or with Shift orbit (left/right) and tilt (forward/back), plus zoom. */
-export type CameraKey = 'forward' | 'back' | 'left' | 'right' | 'zoomIn' | 'zoomOut'
+/** The held-key camera controls (TT-R03): pan (faster with Shift), turn, tilt and zoom. */
+export type CameraKey = 'forward' | 'back' | 'left' | 'right' | 'turnLeft' | 'turnRight' | 'tiltUp' | 'tiltDown' | 'zoomIn' | 'zoomOut'
 
 /**
  * The camera key for a key event, or null. Same ignore rules as `shortcutFor` (modifiers other than Shift, typing
@@ -140,6 +141,16 @@ export function cameraKeyFor(e: KeyLike): CameraKey | null {
     case 'D':
     case 'ArrowRight':
       return 'right'
+    case 'q':
+    case 'Q':
+      return 'turnLeft'
+    case 'e':
+    case 'E':
+      return 'turnRight'
+    case 'PageUp':
+      return 'tiltUp'
+    case 'PageDown':
+      return 'tiltDown'
     case '=':
     case '+':
       return 'zoomIn'
@@ -151,16 +162,18 @@ export function cameraKeyFor(e: KeyLike): CameraKey | null {
   }
 }
 
-/** Held camera keys and the Shift state as per-axis motion: without Shift left/right/forward/back pan; with Shift they orbit (right = +) and tilt (forward = toward top-down). */
+/**
+ * Held camera keys and the Shift state as per-axis motion. Turning left swings the view left, so the camera itself moves
+ * right around the target (orbit +); tilting up looks up towards the horizon. Shift only makes the pan faster.
+ */
 export function cameraMotion(held: ReadonlySet<CameraKey>, shift: boolean): CameraMotion {
   const axis = (pos: CameraKey, neg: CameraKey): number => (held.has(pos) ? 1 : 0) - (held.has(neg) ? 1 : 0)
-  const lateral = axis('right', 'left')
-  const longitudinal = axis('forward', 'back')
   return {
-    forward: shift ? 0 : longitudinal,
-    right: shift ? 0 : lateral,
-    orbit: shift ? lateral : 0,
-    tilt: shift ? -longitudinal : 0,
+    forward: axis('forward', 'back'),
+    right: axis('right', 'left'),
+    orbit: axis('turnLeft', 'turnRight'),
+    tilt: axis('tiltUp', 'tiltDown'),
     zoom: axis('zoomIn', 'zoomOut'),
+    fast: shift,
   }
 }

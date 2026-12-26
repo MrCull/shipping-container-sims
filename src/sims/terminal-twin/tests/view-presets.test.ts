@@ -83,7 +83,7 @@ describe('view preset shortcuts', () => {
   const key = (k: string) => ({ key: k, ctrlKey: false, metaKey: false, altKey: false, target: null })
 
   it('Q, Y, G and V pick a preset', () => {
-    expect(shortcutFor(key('q'))).toEqual({ kind: 'view', preset: 'quay' })
+    expect(shortcutFor(key('k'))).toEqual({ kind: 'view', preset: 'quay' })
     expect(shortcutFor(key('y'))).toEqual({ kind: 'view', preset: 'yard' })
     expect(shortcutFor(key('g'))).toEqual({ kind: 'view', preset: 'gate' })
     expect(shortcutFor(key('v'))).toEqual({ kind: 'view', preset: 'overview' })
@@ -92,6 +92,6 @@ describe('view preset shortcuts', () => {
   it('are listed in the help and ignored in inputs or with modifiers', () => {
     const actions = SHORTCUT_HELP.map((r) => r.action)
     for (const a of ['shortcuts.viewQuay', 'shortcuts.viewYard', 'shortcuts.viewGate', 'shortcuts.viewOverview']) expect(actions).toContain(a)
-    expect(shortcutFor({ ...key('q'), ctrlKey: true })).toBeNull()
+    expect(shortcutFor({ ...key('k'), ctrlKey: true })).toBeNull()
   })
 })

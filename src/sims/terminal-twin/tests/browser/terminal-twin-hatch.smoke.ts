@@ -36,7 +36,7 @@ async function nextFrames(page: Page): Promise<void> {
 test('a panel in the laydown is drawn, can be clicked, and is inspected; hatch moves are in the event feed', { tag: '@vessel' }, async ({ page }) => {
   const errors = collectErrors(page)
   await open(page)
-  await page.keyboard.press('e')
+  await page.keyboard.press('l')
   await page.evaluate(() => window.__tt!.runUntil({ eventType: 'HatchSetInLaydown' }))
   const [panel] = (await page.evaluate(() => window.__tt!.query<HatchPanelState[]>('hatchList'))).filter((p) => p.status === 'in-laydown')
   expect(panel.siteId).not.toBeNull()

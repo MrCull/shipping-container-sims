@@ -132,7 +132,7 @@ export function useTwinShortcuts(): void {
   }
 
   function onKeydown(event: KeyboardEvent): void {
-    store.cameraKeys.shift = event.shiftKey // pressing Shift with a key already held switches pan to orbit
+    store.cameraKeys.shift = event.shiftKey // pressing Shift with a pan key already held speeds it up
     if (event.key === 'Escape' || event.key === 'Esc') {
       onEscape(event)
       return

@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cameraKeyFor, cameraMotion, SHORTCUT_HELP, shortcutFor, type CameraKey } from '../modules/shortcuts'
-import { PAN_MIN_DISTANCE_M, stepCameraPose, type CameraLimits, type CameraPose } from '../modules/cameraKeys'
+import { FAST_PAN, PAN_MIN_DISTANCE_M, stepCameraPose, type CameraLimits, type CameraPose } from '../modules/cameraKeys'
 
 const key = (k: string, extra: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; target: EventTarget | null }> = {}) => ({
   key: k,
@@ -24,6 +24,8 @@ describe('keymap', () => {
       ['s', 'back'], ['S', 'back'], ['ArrowDown', 'back'],
       ['a', 'left'], ['A', 'left'], ['ArrowLeft', 'left'],
       ['d', 'right'], ['D', 'right'], ['ArrowRight', 'right'],
+      ['q', 'turnLeft'], ['Q', 'turnLeft'], ['e', 'turnRight'], ['E', 'turnRight'],
+      ['PageUp', 'tiltUp'], ['PageDown', 'tiltDown'],
       ['=', 'zoomIn'], ['+', 'zoomIn'],
       ['-', 'zoomOut'], ['_', 'zoomOut'],
     ]
@@ -36,10 +38,10 @@ describe('keymap', () => {
   })
 
   it('binds no key as both a camera key and a shortcut', () => {
-    for (const k of ['w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '=', '+', '-', '_']) {
+    for (const k of ['q', 'e', 'Q', 'E', 'PageUp', 'PageDown', 'w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '=', '+', '-', '_']) {
       expect(shortcutFor(key(k)), `${k} is a camera key`).toBeNull()
     }
-    for (const k of ['b', 'f', 'n', 'o', 'e', 'i', 'p', 'q', 'y', 'g', 'v', '.', '?', ' ', '0', '1', 'Escape']) {
+    for (const k of ['b', 'f', 'n', 'o', 'l', 'i', 'p', 'k', 'y', 'g', 'v', '.', '?', ' ', '0', '1', 'Escape']) {
       expect(cameraKeyFor(key(k)), `${k} is a shortcut`).toBeNull()
     }
   })
@@ -68,27 +70,29 @@ describe('keymap', () => {
 
   it('lists the camera keys in the help', () => {
     const actions = SHORTCUT_HELP.map((r) => r.action)
-    for (const a of ['shortcuts.camPan', 'shortcuts.camOrbit', 'shortcuts.camTilt', 'shortcuts.camZoom']) expect(actions).toContain(a)
+    for (const a of ['shortcuts.camPan', 'shortcuts.camFast', 'shortcuts.camOrbit', 'shortcuts.camTilt', 'shortcuts.camZoom']) expect(actions).toContain(a)
     const dashboard = SHORTCUT_HELP.find((r) => r.action === 'shortcuts.dashboard')
     expect(dashboard?.keys).toBe('shortcuts.key.b')
   })
 })
 
 describe('cameraMotion', () => {
-  it('pans without Shift, orbits and tilts with Shift, zooms either way', () => {
-    expect(cameraMotion(new Set<CameraKey>(['forward', 'right']), false)).toEqual({ forward: 1, right: 1, orbit: 0, tilt: 0, zoom: 0 })
-    expect(cameraMotion(new Set<CameraKey>(['forward', 'right']), true)).toEqual({ forward: 0, right: 0, orbit: 1, tilt: -1, zoom: 0 })
-    expect(cameraMotion(new Set<CameraKey>(['back', 'left']), true)).toEqual({ forward: 0, right: 0, orbit: -1, tilt: 1, zoom: 0 })
-    expect(cameraMotion(new Set<CameraKey>(['zoomIn']), true).zoom).toBe(1)
-    expect(cameraMotion(new Set<CameraKey>(['zoomOut']), false).zoom).toBe(-1)
-    expect(cameraMotion(new Set<CameraKey>(['forward', 'back']), false).forward).toBe(0)
+  const none = { forward: 0, right: 0, orbit: 0, tilt: 0, zoom: 0, fast: false }
+  const motion = (keys: CameraKey[], shift = false) => cameraMotion(new Set(keys), shift)
+
+  it('gives every key pair its own axis, and Shift only the faster pan', () => {
+    expect(motion(['forward', 'right'])).toEqual({ ...none, forward: 1, right: 1 })
+    expect(motion(['back', 'left'], true)).toEqual({ ...none, forward: -1, right: -1, fast: true })
+    expect(motion(['turnLeft', 'tiltUp', 'zoomIn'])).toEqual({ ...none, orbit: 1, tilt: 1, zoom: 1 })
+    expect(motion(['turnRight', 'tiltDown', 'zoomOut'])).toEqual({ ...none, orbit: -1, tilt: -1, zoom: -1 })
+    expect(motion(['forward', 'back', 'turnLeft', 'turnRight'])).toEqual(none)
   })
 })
 
 describe('stepCameraPose', () => {
   const limits: CameraLimits = { minDistance: 8, maxDistance: 3500, minPolar: 0.01, maxPolar: Math.PI / 2.05 }
   const pose: CameraPose = { target: { x: 0, y: 0, z: 0 }, distance: 100, azimuth: 0, polar: 1 }
-  const idle = { forward: 0, right: 0, orbit: 0, tilt: 0, zoom: 0 }
+  const idle = { forward: 0, right: 0, orbit: 0, tilt: 0, zoom: 0, fast: false }
 
   it('does nothing without motion', () => {
     expect(stepCameraPose(pose, idle, 0.5, limits)).toEqual(pose)
@@ -120,6 +124,18 @@ describe('stepCameraPose', () => {
     const next = stepCameraPose(pose, { ...idle, forward: 1, right: 1 }, 1, limits)
     const straight = stepCameraPose(pose, { ...idle, forward: 1 }, 1, limits)
     expect(Math.hypot(next.target.x, next.target.z)).toBeCloseTo(Math.abs(straight.target.z), 6)
+  })
+
+  it('pans faster with Shift, and turns, tilts and zooms no faster', () => {
+    const fast = { ...idle, fast: true }
+    expect(stepCameraPose(pose, { ...fast, forward: 1 }, 1, limits).target.z).toBeCloseTo(FAST_PAN * stepCameraPose(pose, { ...idle, forward: 1 }, 1, limits).target.z, 6)
+    const others = { orbit: 1, tilt: 1, zoom: 1 }
+    expect(stepCameraPose(pose, { ...fast, ...others }, 0.1, limits)).toEqual(stepCameraPose(pose, { ...idle, ...others }, 0.1, limits))
+  })
+
+  it('turns the view left on Q: what was ahead moves to the right', () => {
+    const next = stepCameraPose(pose, cameraMotion(new Set<CameraKey>(['turnLeft']), false), 0.5, limits)
+    expect(-Math.sin(next.azimuth)).toBeLessThan(0) // from looking toward -z, the heading swings toward -x, the left
   })
 
   it('keeps a walking pace close up', () => {
