@@ -478,7 +478,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   width: min(54rem, calc(100% - 1.8rem));
   max-width: calc(100% - 0.4rem);
-  max-height: calc(100% - 8.2rem); /* clear of the overlay bar at the bottom */
+  max-height: calc(100% - 12rem); /* clear of the overlay bar at the bottom, also after a small drag */
   overflow: hidden;
   border-radius: var(--tt-radius-lg);
   border: 1px solid var(--tt-border);
