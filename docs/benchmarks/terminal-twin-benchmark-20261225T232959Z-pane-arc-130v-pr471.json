@@ -1,0 +1,722 @@
+{
+  "format": 1,
+  "startedAt": "2026-12-25T23:29:59.788Z",
+  "durationS": 225.6,
+  "scenario": {
+    "name": "TTI Algeciras baseline",
+    "seed": 2026,
+    "warmSimSeconds": 7200
+  },
+  "machine": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Claude/20.3155.1 Chrome/156.0.8078.159 Safari/537.36 MSIX",
+    "platform": "Win32",
+    "hardwareConcurrency": 8,
+    "deviceMemoryGb": 16,
+    "devicePixelRatio": 1.5,
+    "screen": "1280x800",
+    "viewport": "1280x622",
+    "gpu": "ANGLE (Intel, Intel(R) Arc(TM) 130V GPU (8GB) (0x000064A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "gpuVendor": "Google Inc. (Intel)"
+  },
+  "build": {
+    "engineVersion": "0.75.0",
+    "builtAt": "2026-12-25T23:22:57.276Z",
+    "commit": "175adb0",
+    "production": true
+  },
+  "settings": {
+    "stageMs": 8000,
+    "warmupMs": 3000,
+    "minFrames": 30,
+    "viewSpeed": 60,
+    "viewNotes": {
+      "overview": "view preset Overview: the whole terminal in frame",
+      "yard": "view preset Yard",
+      "crane": "first STS crane from 60 m",
+      "closeup": "first yard block from 10 m (hero containers)",
+      "flythrough": "camera glides from the Yard preset to 60 m above the quay over the stage"
+    }
+  },
+  "stages": [
+    {
+      "name": "overview-low",
+      "view": "overview",
+      "quality": "low",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "longest": 16.8
+      },
+      "poseMs": 1.29,
+      "cpuMs": 3.64,
+      "drawCalls": {
+        "mean": 286.2,
+        "max": 298
+      },
+      "triangles": {
+        "mean": 231402.5,
+        "max": 233051
+      },
+      "boxesPosed": {
+        "mean": 9.3,
+        "max": 19
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 7377,
+      "simEndS": 7856.8,
+      "simEnded": false
+    },
+    {
+      "name": "yard-low",
+      "view": "yard",
+      "quality": "low",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.24,
+      "cpuMs": 3.63,
+      "drawCalls": {
+        "mean": 274.1,
+        "max": 290
+      },
+      "triangles": {
+        "mean": 230108,
+        "max": 232331
+      },
+      "boxesPosed": {
+        "mean": 9,
+        "max": 13
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 8038.8,
+      "simEndS": 8518.7,
+      "simEnded": false
+    },
+    {
+      "name": "crane-low",
+      "view": "crane",
+      "quality": "low",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7997.7,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.06,
+      "cpuMs": 3.03,
+      "drawCalls": {
+        "mean": 83.1,
+        "max": 95
+      },
+      "triangles": {
+        "mean": 231479.9,
+        "max": 234209
+      },
+      "boxesPosed": {
+        "mean": 2.5,
+        "max": 6
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 8700.6,
+      "simEndS": 9180.5,
+      "simEnded": false
+    },
+    {
+      "name": "closeup-low",
+      "view": "closeup",
+      "quality": "low",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1,
+      "cpuMs": 2.89,
+      "drawCalls": {
+        "mean": 69.3,
+        "max": 70
+      },
+      "triangles": {
+        "mean": 288324.1,
+        "max": 288345
+      },
+      "boxesPosed": {
+        "mean": 1.9,
+        "max": 5
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 9362.5,
+      "simEndS": 9842.3,
+      "simEnded": false
+    },
+    {
+      "name": "flythrough-low",
+      "view": "flythrough",
+      "quality": "low",
+      "speed": 60,
+      "frames": 479,
+      "wallMs": 7997.9,
+      "fps": 59.77,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 50
+      },
+      "poseMs": 1.42,
+      "cpuMs": 3.85,
+      "drawCalls": {
+        "mean": 198.5,
+        "max": 278
+      },
+      "triangles": {
+        "mean": 240924.8,
+        "max": 309365
+      },
+      "boxesPosed": {
+        "mean": 4.3,
+        "max": 8
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 10024.3,
+      "simEndS": 10504.2,
+      "simEnded": false
+    },
+    {
+      "name": "overview-medium",
+      "view": "overview",
+      "quality": "medium",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.3,
+      "cpuMs": 3.89,
+      "drawCalls": {
+        "mean": 308.6,
+        "max": 363
+      },
+      "triangles": {
+        "mean": 332190.2,
+        "max": 452401
+      },
+      "boxesPosed": {
+        "mean": 8.3,
+        "max": 12
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 10686.1,
+      "simEndS": 11166,
+      "simEnded": false
+    },
+    {
+      "name": "yard-medium",
+      "view": "yard",
+      "quality": "medium",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "longest": 16.9
+      },
+      "poseMs": 1.34,
+      "cpuMs": 3.88,
+      "drawCalls": {
+        "mean": 310.1,
+        "max": 357
+      },
+      "triangles": {
+        "mean": 356737.3,
+        "max": 453127
+      },
+      "boxesPosed": {
+        "mean": 9.6,
+        "max": 13
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 11347.9,
+      "simEndS": 11827.8,
+      "simEnded": false
+    },
+    {
+      "name": "crane-medium",
+      "view": "crane",
+      "quality": "medium",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.12,
+      "cpuMs": 3.47,
+      "drawCalls": {
+        "mean": 213.1,
+        "max": 460
+      },
+      "triangles": {
+        "mean": 413332.7,
+        "max": 655525
+      },
+      "boxesPosed": {
+        "mean": 2.7,
+        "max": 6
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 12009.8,
+      "simEndS": 12489.6,
+      "simEnded": false
+    },
+    {
+      "name": "closeup-medium",
+      "view": "closeup",
+      "quality": "medium",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.18,
+      "cpuMs": 3.47,
+      "drawCalls": {
+        "mean": 105.4,
+        "max": 137
+      },
+      "triangles": {
+        "mean": 449716.6,
+        "max": 637709
+      },
+      "boxesPosed": {
+        "mean": 3.1,
+        "max": 6
+      },
+      "heroFaces": 24,
+      "achievedSpeed": 60,
+      "simStartS": 12671.6,
+      "simEndS": 13151.5,
+      "simEnded": false
+    },
+    {
+      "name": "flythrough-medium",
+      "view": "flythrough",
+      "quality": "medium",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998.1,
+      "fps": 60.01,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.37,
+      "cpuMs": 4.12,
+      "drawCalls": {
+        "mean": 284.5,
+        "max": 492
+      },
+      "triangles": {
+        "mean": 366112.3,
+        "max": 659349
+      },
+      "boxesPosed": {
+        "mean": 11.9,
+        "max": 19
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 13333.4,
+      "simEndS": 13813.3,
+      "simEnded": false
+    },
+    {
+      "name": "overview-high",
+      "view": "overview",
+      "quality": "high",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7997.9,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.32,
+      "cpuMs": 4,
+      "drawCalls": {
+        "mean": 323.5,
+        "max": 367
+      },
+      "triangles": {
+        "mean": 369187.8,
+        "max": 452729
+      },
+      "boxesPosed": {
+        "mean": 15.8,
+        "max": 20
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 13995.3,
+      "simEndS": 14475.1,
+      "simEnded": false
+    },
+    {
+      "name": "yard-high",
+      "view": "yard",
+      "quality": "high",
+      "speed": 60,
+      "frames": 389,
+      "wallMs": 7997.8,
+      "fps": 48.51,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 33.4,
+        "p99": 33.7,
+        "longest": 66.6
+      },
+      "poseMs": 1.39,
+      "cpuMs": 4.4,
+      "drawCalls": {
+        "mean": 373.5,
+        "max": 423
+      },
+      "triangles": {
+        "mean": 443299.4,
+        "max": 537503
+      },
+      "boxesPosed": {
+        "mean": 12,
+        "max": 18
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 14657.1,
+      "simEndS": 15137,
+      "simEnded": false
+    },
+    {
+      "name": "crane-high",
+      "view": "crane",
+      "quality": "high",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.14,
+      "cpuMs": 3.66,
+      "drawCalls": {
+        "mean": 196.4,
+        "max": 373
+      },
+      "triangles": {
+        "mean": 445152.1,
+        "max": 650135
+      },
+      "boxesPosed": {
+        "mean": 2.3,
+        "max": 5
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 15318.9,
+      "simEndS": 15798.8,
+      "simEnded": false
+    },
+    {
+      "name": "closeup-high",
+      "view": "closeup",
+      "quality": "high",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998.1,
+      "fps": 60.01,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.12,
+      "cpuMs": 3.46,
+      "drawCalls": {
+        "mean": 116.4,
+        "max": 150
+      },
+      "triangles": {
+        "mean": 478788.9,
+        "max": 663897
+      },
+      "boxesPosed": {
+        "mean": 2.5,
+        "max": 6
+      },
+      "heroFaces": 40,
+      "achievedSpeed": 60,
+      "simStartS": 15980.7,
+      "simEndS": 16460.6,
+      "simEnded": false
+    },
+    {
+      "name": "flythrough-high",
+      "view": "flythrough",
+      "quality": "high",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "longest": 16.9
+      },
+      "poseMs": 1.36,
+      "cpuMs": 4.39,
+      "drawCalls": {
+        "mean": 426,
+        "max": 833
+      },
+      "triangles": {
+        "mean": 496129.2,
+        "max": 962727
+      },
+      "boxesPosed": {
+        "mean": 7.6,
+        "max": 15
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 16642.6,
+      "simEndS": 17122.4,
+      "simEnded": false
+    },
+    {
+      "name": "speed-x60",
+      "view": "overview",
+      "quality": "high",
+      "speed": 60,
+      "frames": 481,
+      "wallMs": 7998.1,
+      "fps": 60.01,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.26,
+      "cpuMs": 3.95,
+      "drawCalls": {
+        "mean": 314.9,
+        "max": 365
+      },
+      "triangles": {
+        "mean": 359241.8,
+        "max": 452297
+      },
+      "boxesPosed": {
+        "mean": 10,
+        "max": 14
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 60,
+      "simStartS": 17304.4,
+      "simEndS": 17784.3,
+      "simEnded": false
+    },
+    {
+      "name": "speed-x300",
+      "view": "overview",
+      "quality": "high",
+      "speed": 300,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.38,
+      "cpuMs": 4.13,
+      "drawCalls": {
+        "mean": 306.2,
+        "max": 367
+      },
+      "triangles": {
+        "mean": 326158.4,
+        "max": 452417
+      },
+      "boxesPosed": {
+        "mean": 13.3,
+        "max": 19
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 300,
+      "simStartS": 18694,
+      "simEndS": 21093.4,
+      "simEnded": false
+    },
+    {
+      "name": "speed-x600",
+      "view": "overview",
+      "quality": "high",
+      "speed": 600,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.9,
+        "longest": 16.9
+      },
+      "poseMs": 1.58,
+      "cpuMs": 4.5,
+      "drawCalls": {
+        "mean": 330.4,
+        "max": 389
+      },
+      "triangles": {
+        "mean": 416747.6,
+        "max": 531681
+      },
+      "boxesPosed": {
+        "mean": 16.1,
+        "max": 24
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 600,
+      "simStartS": 22912.9,
+      "simEndS": 27711.7,
+      "simEnded": false
+    },
+    {
+      "name": "speed-x1200",
+      "view": "overview",
+      "quality": "high",
+      "speed": 1200,
+      "frames": 481,
+      "wallMs": 7998,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "longest": 16.9
+      },
+      "poseMs": 1.76,
+      "cpuMs": 4.76,
+      "drawCalls": {
+        "mean": 329.1,
+        "max": 379
+      },
+      "triangles": {
+        "mean": 445005.5,
+        "max": 535729
+      },
+      "boxesPosed": {
+        "mean": 12.4,
+        "max": 21
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 1200,
+      "simStartS": 31330.7,
+      "simEndS": 40928.3,
+      "simEnded": false
+    },
+    {
+      "name": "speed-x3600",
+      "view": "overview",
+      "quality": "high",
+      "speed": 3600,
+      "frames": 480,
+      "wallMs": 7981.3,
+      "fps": 60.02,
+      "frameMs": {
+        "p50": 16.7,
+        "p95": 16.8,
+        "p99": 16.8,
+        "longest": 17.4
+      },
+      "poseMs": 1.76,
+      "cpuMs": 4.7,
+      "drawCalls": {
+        "mean": 327.6,
+        "max": 361
+      },
+      "triangles": {
+        "mean": 464124,
+        "max": 514403
+      },
+      "boxesPosed": {
+        "mean": 12.9,
+        "max": 30
+      },
+      "heroFaces": 0,
+      "achievedSpeed": 2812.7,
+      "simStartS": 49222.6,
+      "simEndS": 71671.8,
+      "simEnded": false
+    }
+  ]
+}

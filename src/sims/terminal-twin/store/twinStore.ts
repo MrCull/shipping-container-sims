@@ -114,6 +114,8 @@ export interface TwinView {
   readonly heroMarkStep: 'sharp' | 'standard'
   /** Draw exactly one frame of the scene as last updated (works with `?render=off`) and refresh the draw-call and triangle counters; null without a 3D view. */
   renderOnce(): RenderInfo | null
+  /** GPU ms of the frames drawn since the last call; measured only while a benchmark runs, null where the browser has no GPU timer. */
+  takeGpuTimes(): number[] | null
   /** Rendered entity counts plus frames rendered so far and the last frame's draw calls/triangles; null without a 3D view. */
   stats(): (SceneStats & { frames: number; render: RenderInfo }) | null
   /** Livery index, size and LOD drawn per container; null without a 3D view. */
@@ -439,6 +441,11 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       if (c.banner === 'departure') showBanner('departure', c.vesselId)
       if (!flatOut) sounds.play(c, playSpeed, performance.now())
     }
+  }
+
+  /** Sets the daylight lock without a toast (dev API: `tt:looks` photographs dusk and night). */
+  function setLockDaylight(on: boolean): void {
+    lockDaylight.value = on
   }
 
   function toggleLockDaylight(): void {
@@ -1232,6 +1239,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     sounds,
     positional,
     lockDaylight,
+    setLockDaylight,
     toggleLockDaylight,
     enterSim,
     leaveSim,
