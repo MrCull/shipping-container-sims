@@ -17,10 +17,10 @@ export const RENDER_BUDGET_TOLERANCE = 0.02
 export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', RenderCounts> = {
   // Measured 26 Dec 2026 on engine 0.80.0 (smoke build, software WebGL, main plus shadow pass). Since the ground wear (#476):
   // start 852 to 845 calls and 1,299,620 to 1,160,040 triangles, overview 362 to 358 calls, yard close-up 151 to 134 calls and
-  // 705,990 to 653,308 triangles. Lighter near containers (440 to 188 triangles each, #485), and other boxes and trucks in view
-  // on the newer engine (#482, #486). What the overview pays for: coast, town and port (#474, about 86k) and the parked
+  // 705,990 to 656,786 triangles. Lighter near containers (440 to 188 triangles each, #485), and other boxes and trucks in view
+  // on the newer engine (#482, #486), and new lettering (#489). What the overview pays for: coast, town and port (#474, about 86k) and the parked
   // trailers (#476, about 38k).
   start: { calls: 845, triangles: 1_160_040 },
   overview: { calls: 358, triangles: 519_192 },
-  'yard-closeup': { calls: 134, triangles: 653_308 },
+  'yard-closeup': { calls: 134, triangles: 656_786 },
 }
