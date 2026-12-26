@@ -328,6 +328,16 @@ body:has(.tt-home) .top-right-controls .header-slot {
   display: none;
 }
 
+/* A crane's own colour (`craneColour` in modules/cranePlanView.ts), the same in the ship profile and the crane plan. */
+.terminal-twin .tt-crane-0 { --tt-crane: var(--tt-data-0); }
+.terminal-twin .tt-crane-1 { --tt-crane: var(--tt-data-1); }
+.terminal-twin .tt-crane-2 { --tt-crane: var(--tt-data-2); }
+.terminal-twin .tt-crane-3 { --tt-crane: var(--tt-data-3); }
+.terminal-twin .tt-crane-4 { --tt-crane: var(--tt-data-4); }
+.terminal-twin .tt-crane-5 { --tt-crane: var(--tt-data-5); }
+.terminal-twin .tt-crane-6 { --tt-crane: var(--tt-data-6); }
+.terminal-twin .tt-crane-7 { --tt-crane: var(--tt-data-7); }
+
 /* Outline icons (TtIcon.vue) */
 .tt-icon {
   width: 1.1em;

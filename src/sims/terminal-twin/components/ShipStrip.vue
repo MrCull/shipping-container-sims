@@ -1,0 +1,315 @@
+<script setup lang="ts">
+/**
+ * The bay strip drawn as the ship from its side, bow left: a deck stack and a hold stack per bay, as tall as the boxes
+ * the shown plan moves there, the part still to move in the plan's colour and the rest grey. The crane at work stands
+ * over its bay. A click picks the bay. Data: `stripOf` in `modules/bayView.ts`.
+ */
+import { computed } from 'vue'
+import TtIcon from './ui/TtIcon.vue'
+import type { BayPlan, StripEntry } from '../modules/bayView'
+import { craneColour } from '../modules/cranePlanView'
+import type { MovesCount } from '../modules/vesselStatus'
+import { t, type MessageKey } from '../i18n/messages'
+
+const props = defineProps<{ strip: StripEntry[]; bay: number; prev: number | null; next: number | null; plan: BayPlan }>()
+const emit = defineEmits<{ go: [bay: number] }>()
+
+const pad2 = (n: number): string => String(n).padStart(2, '0')
+const title = (e: StripEntry): string =>
+  [
+    t('bayViewer.stripBay', { bay: pad2(e.number), state: t(`bayViewer.stripState.${e.state}` as MessageKey) }),
+    ...(e.total > 0 ? [t('bayViewer.stripProgress', { done: e.done, total: e.total })] : []),
+    ...e.cranes.map((sts) => t('bayViewer.pkgSts', { sts })),
+  ].join(' · ')
+
+/** The fullest stack of the ship fills its space; the others are drawn to the same scale. */
+const tallest = computed(() => Math.max(1, ...props.strip.flatMap((e) => [e.deck.total, e.hold.total])))
+const stackStyle = (c: MovesCount): Record<string, string> => ({
+  height: `${Math.round((100 * c.total) / tallest.value)}%`,
+  '--left': `${Math.round((100 * (c.total - c.done)) / Math.max(1, c.total))}%`,
+})
+</script>
+
+<template>
+  <div
+    class="ship"
+    :class="`plan-${plan}`"
+  >
+    <button
+      type="button"
+      class="step"
+      data-testid="tt-bay-prev"
+      :disabled="prev === null"
+      :title="t('bayViewer.prev')"
+      :aria-label="t('bayViewer.prev')"
+      @click="prev !== null && emit('go', prev)"
+    >
+      <TtIcon name="prev" />
+      <span>{{ t('bayViewer.prevShort') }}</span>
+    </button>
+    <div class="side-view">
+      <svg
+        class="end"
+        viewBox="0 0 36 72"
+        aria-hidden="true"
+      >
+        <path d="M36 36V30L3 25q5 27 17 47h16z" />
+      </svg>
+      <ol
+        class="bays"
+        data-testid="tt-bay-strip"
+        :aria-label="t('bayViewer.strip')"
+      >
+        <li
+          v-for="e in strip"
+          :key="e.bay"
+        >
+          <button
+            type="button"
+            class="bay"
+            :class="[`state-${e.state}`, { current: e.bay === bay }]"
+            :data-testid="`tt-bay-strip-${e.bay}`"
+            :data-state="e.state"
+            :aria-current="e.bay === bay ? 'true' : undefined"
+            :title="title(e)"
+            @click="emit('go', e.bay)"
+          >
+            <span class="over">
+              <span
+                v-if="e.cranes.length > 0"
+                class="crane"
+                :class="`tt-crane-${craneColour(e.cranes[0])}`"
+              >{{ e.cranes.join(' ') }}</span>
+              <TtIcon
+                v-else-if="e.state === 'complete'"
+                class="tick"
+                name="check"
+              />
+            </span>
+            <span class="deck"><span
+              v-if="e.deck.total > 0"
+              class="stack"
+              :style="stackStyle(e.deck)"
+            /></span>
+            <span class="hold"><span
+              v-if="e.hold.total > 0"
+              class="stack"
+              :style="stackStyle(e.hold)"
+            /></span>
+            <span class="no">{{ pad2(e.number) }}</span>
+          </button>
+        </li>
+      </ol>
+      <svg
+        class="end"
+        viewBox="0 0 48 72"
+        aria-hidden="true"
+      >
+        <path d="M0 36h46l-4 28q-1 8-9 8H0zM6 36V8H4V4h20v4h-2v28zM29 36V18h9v18z" />
+      </svg>
+    </div>
+    <button
+      type="button"
+      class="step"
+      data-testid="tt-bay-next"
+      :disabled="next === null"
+      :title="t('bayViewer.next')"
+      :aria-label="t('bayViewer.next')"
+      @click="next !== null && emit('go', next)"
+    >
+      <TtIcon name="next" />
+      <span>{{ t('bayViewer.nextShort') }}</span>
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.ship {
+  --over: 1.25rem;
+  --half: 36px;
+  display: flex;
+  align-items: stretch;
+  gap: 0.5rem;
+}
+
+.plan-discharge {
+  --to-move: var(--tt-data-discharge);
+}
+
+.plan-load {
+  --to-move: var(--tt-data-load);
+}
+
+.step {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  width: 2.9rem;
+  margin: var(--over) 0;
+  background: var(--tt-control);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+  color: var(--tt-text);
+  font-size: var(--tt-text-xs);
+  font-weight: 600;
+}
+
+.step .tt-icon {
+  font-size: 1.1rem;
+}
+
+.step:hover:not(:disabled) {
+  background: var(--tt-control-hover);
+  border-color: var(--tt-border-strong);
+}
+
+.step:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.side-view {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.end {
+  flex: none;
+  height: calc(2 * var(--half));
+  margin-top: var(--over);
+  fill: var(--tt-border);
+}
+
+.bays {
+  flex: 1;
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bays li {
+  flex: 1 0 1.5rem;
+  min-width: 0;
+}
+
+.bay {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--tt-text-muted);
+  font: inherit;
+  font-size: var(--tt-text-sm);
+}
+
+.over {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--over);
+}
+
+.crane {
+  display: flex;
+  position: relative;
+  z-index: 1;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.2rem;
+  background: var(--tt-panel-strong);
+  color: var(--tt-text);
+  font-size: var(--tt-text-xs);
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.crane::before {
+  content: '';
+  width: 0.5rem;
+  height: 0.5rem;
+  background: var(--tt-crane);
+  border-radius: 2px;
+}
+
+.tick {
+  color: var(--tt-success);
+  font-size: 0.85rem;
+  stroke-width: 2.6;
+}
+
+.deck,
+.hold {
+  display: flex;
+  align-items: flex-end;
+  height: var(--half);
+  padding: 4px 3px 0;
+}
+
+.hold {
+  padding-bottom: 4px;
+  background: var(--tt-border);
+}
+
+.stack {
+  flex: 1;
+  min-height: 3px;
+  border-radius: 2px;
+}
+
+/* A ship empties from the top and fills from the bottom. */
+.plan-discharge .stack {
+  background: linear-gradient(to top, var(--to-move) var(--left), var(--tt-border-strong) var(--left));
+}
+
+.plan-load .stack {
+  background: linear-gradient(to bottom, var(--to-move) var(--left), var(--tt-border-strong) var(--left));
+}
+
+.state-rob .hold {
+  background-image: repeating-linear-gradient(45deg, var(--tt-border-strong) 0 2px, transparent 2px 6px);
+}
+
+.no {
+  display: block;
+  margin-top: 0.2rem;
+  border-radius: 5px;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.state-empty .no,
+.state-rob .no {
+  color: var(--tt-text-faint);
+}
+
+.bay:hover .no {
+  background: var(--tt-control-hover);
+  color: var(--tt-text);
+}
+
+.bay.current .no {
+  background: var(--tt-accent);
+  color: var(--tt-on-accent);
+  font-weight: 700;
+}
+
+.bay.current::after {
+  content: '';
+  position: absolute;
+  inset: var(--over) 0 1.45rem;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--tt-accent);
+  pointer-events: none;
+}
+</style>

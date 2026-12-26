@@ -59,7 +59,7 @@ const heading = (w: VueWrapper) => w.get('[data-testid=tt-bay-heading]').text()
 const cells = (w: VueWrapper, status: string): DOMWrapper<Element>[] => w.findAll(`[data-testid=tt-bay-cell][data-status=${status}]`)
 const strip = (w: VueWrapper) => w.findAll('[data-testid=tt-bay-strip] button')
 const legend = (w: VueWrapper) => w.get('[data-testid=tt-bay-legend]').text()
-const planCount = (w: VueWrapper, p: string): number => Number(w.get(`[data-testid=tt-bay-plan-count-${p}]`).text().replace(/[()]/g, ''))
+const planCount = (w: VueWrapper, p: string): number => Number(w.get(`[data-testid=tt-bay-plan-count-${p}]`).text())
 
 async function firstIdleBay(w: VueWrapper): Promise<void> {
   await w.get('[data-testid^=tt-bay-strip-][data-state=idle]').trigger('click')
@@ -92,11 +92,11 @@ describe('bay viewer', () => {
     const evenBay = Number(heading(w).match(/bay (\d\d)/i)![1])
     expect(Number(fore.attributes('data-bay-number'))).toBe(evenBay - 1)
     expect(Number(aft.attributes('data-bay-number'))).toBe(evenBay + 1)
-    expect(fore.get('[data-testid=tt-bay-panel-title]').text()).toBe(`Bay ${String(evenBay - 1).padStart(2, '0')}`)
+    expect(fore.get('[data-testid=tt-bay-panel-title]').text()).toBe(`Bay ${String(evenBay - 1).padStart(2, '0')} fore half`)
     expect(w.findAll('[data-testid=tt-bay-cell][data-status=planned-discharge]:not([data-continuation])').length).toBeGreaterThan(0)
     const continuation = aft.findAll('[data-testid=tt-bay-cell][data-continuation=true]')
     expect(continuation.length).toBeGreaterThan(0)
-    expect(continuation[0].text()).toBe('40′ ▸')
+    expect(legend(w)).toContain('Other end of a 40 ft box')
     expect(fore.findAll('[data-continuation=true]')).toHaveLength(0)
   })
 
@@ -152,16 +152,16 @@ describe('bay viewer', () => {
     expect(w.get('[data-testid=tt-bay-plan]').findAll('[role=radio]')[0].attributes('data-testid')).toBe('tt-bay-plan-discharge')
     expect(cells(w, 'planned-discharge').length).toBeGreaterThan(0)
     expect(cells(w, 'planned-load')).toHaveLength(0)
-    expect(discharge.text()).toMatch(/^Discharge plan \(\d+\)$/)
-    expect(w.get('[data-testid=tt-bay-plan-load]').text()).toMatch(/^Load plan \(\d+\)$/)
+    expect(discharge.text()).toMatch(/Discharge plan.*16 to go.*0 of 16 boxes done/)
+    expect(w.get('[data-testid=tt-bay-plan-load]').text()).toMatch(/Load plan.*6 to go.*0 of 6 boxes done/)
     expect(planCount(w, 'discharge')).toBe(16)
     expect(planCount(w, 'load')).toBe(6)
     expect(legend(w)).toContain('Planned discharge')
     expect(legend(w)).toContain('Discharged')
     expect(legend(w)).toContain('Remain on board')
     expect(legend(w)).not.toContain('Planned load')
-    // the vessel bar (#427): the strip summed for the plan shown, the whole call in its tooltip
-    const bar = () => w.get('[data-testid=tt-bay-vessel-bar]')
+    // the plan cards (#427): the strip summed for the plan shown, the whole call in the tooltip
+    const bar = () => w.get('[data-testid=tt-bay-plan] [aria-checked=true]')
     const stripTotal = () => strip(w).reduce((n, b) => n + Number(/of (\d+) boxes/.exec(b.attributes('title') ?? '')?.[1] ?? 0), 0)
     expect(Number(bar().attributes('data-total'))).toBe(16)
     expect(Number(bar().attributes('data-total'))).toBe(stripTotal())
@@ -182,6 +182,23 @@ describe('bay viewer', () => {
     useTwinStore().closeBayViewer()
     await openViewer('V002')
     expect(w.get('[data-testid=tt-bay-plan]').attributes('data-plan')).toBe('load')
+  })
+
+  it('follows a crane along the ship until another bay is picked', async () => {
+    const store = await boot({ eventType: 'StsPicked' })
+    const w = await openViewer()
+    const follow = () => w.get('[data-testid=tt-bay-follow]')
+    await follow().trigger('click')
+    expect(follow().attributes('aria-pressed')).toBe('true')
+    const sts = /STS\d+/.exec(follow().text())![0]
+    const first = store.bayViewerBay
+    for (let i = 0; i < 60 && store.bayViewerBay === first; i++) await runUntil({ time: store.displayTime + 300 })
+    expect(store.bayViewerBay).not.toBe(first)
+    expect(w.get('[data-testid=tt-bay-strip] [aria-current=true]').text()).toContain(sts)
+    await w.get('[data-testid^=tt-bay-strip-][data-state=rob]').trigger('click')
+    const picked = store.bayViewerBay
+    await runUntil({ time: store.displayTime + 60 })
+    expect(store.bayViewerBay).toBe(picked)
   })
 
   it('cells go to done and the package list completes as the run proceeds; the close button closes it', async () => {

@@ -24,6 +24,8 @@ export type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6
 export interface Formatter {
   readonly settings: DisplaySettings
   clock(startIso: string, simTimeS: number): ClockParts
+  /** Weekday and time of day without seconds, for axes and headline figures. */
+  shortClock(startIso: string, simTimeS: number): { day: string; time: string }
   /** Date and time of day, e.g. for previews. */
   dateTime(date: Date): { date: string; time: string }
   /** Locale number formatting (grouping, decimal separator). */
@@ -107,6 +109,7 @@ export function createFormatter(settings: DisplaySettings): Formatter {
   const weekdayFmt = new Intl.DateTimeFormat(locale, { weekday: 'short' })
   const dateFmt = new Intl.DateTimeFormat(locale, { dateStyle: 'medium' })
   const timeFmt = new Intl.DateTimeFormat(locale, { timeStyle: 'medium' })
+  const shortTimeFmt = new Intl.DateTimeFormat(locale, { timeStyle: 'short' })
   const numberFmts = new Map<number, Intl.NumberFormat>()
 
   const number = (value: number, maxFractionDigits = 1): string => {
@@ -141,6 +144,10 @@ export function createFormatter(settings: DisplaySettings): Formatter {
         time: timeFmt.format(d),
         elapsed: days > 0 ? t('clock.elapsedDays', { days, hms }) : t('clock.elapsed', { hms }),
       }
+    },
+    shortClock(startIso, simTimeS) {
+      const d = new Date(new Date(startIso).getTime() + simTimeS * 1000)
+      return { day: weekdayFmt.format(d), time: shortTimeFmt.format(d) }
     },
     dateTime: (date) => ({ date: dateFmt.format(date), time: timeFmt.format(date) }),
     number,

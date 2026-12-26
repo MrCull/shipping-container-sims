@@ -53,8 +53,9 @@ test('crane plan: the Crane plan view opens beside its key, drags and resizes, a
   const moved = await viewer.boundingBox()
   expect(moved!.x).toBeGreaterThan(before!.x + 50)
   expect(moved!.y).toBeGreaterThan(before!.y + 30)
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('tt.cranePlan.panel') ?? 'null'))
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('tt.bayViewer.panel') ?? 'null'))
   expect(stored).toMatchObject({ left: expect.any(Number), top: expect.any(Number) })
+  expect(moved!.height).toBeCloseTo(before!.height, 0)
   // resize from the corner handle
   const box = (await viewer.boundingBox())!
   const grip = (await page.getByTestId('tt-bay-resize').boundingBox())!
@@ -65,8 +66,14 @@ test('crane plan: the Crane plan view opens beside its key, drags and resizes, a
   const grown = await viewer.boundingBox()
   expect(grown!.width).toBeGreaterThan(box.width + 60)
   expect(grown!.height).toBeGreaterThan(box.height + 40)
-  const stored2 = await page.evaluate(() => JSON.parse(localStorage.getItem('tt.cranePlan.panel') ?? 'null'))
+  const stored2 = await page.evaluate(() => JSON.parse(localStorage.getItem('tt.bayViewer.panel') ?? 'null'))
   expect(stored2.width).toBeGreaterThan(box.width + 60)
+
+  // a double click on the header puts it back
+  const moveAt = (await page.getByTestId('tt-bay-head').boundingBox())!
+  await page.mouse.dblclick(moveAt.x + 150, moveAt.y + 10)
+  await expect.poll(async () => (await viewer.boundingBox())!.x).toBeCloseTo(before!.x, 0)
+  expect(await page.evaluate(() => localStorage.getItem('tt.bayViewer.panel'))).toBeNull()
 
   // a click on a package opens that bay in the Bays view
   await page.locator('[data-testid^=tt-crane-plan-pkg-]').first().click()

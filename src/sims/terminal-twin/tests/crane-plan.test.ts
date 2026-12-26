@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildCranePlanModel } from '../modules/cranePlanView'
-import { clampPanel } from '../composables/useFloatingPanel'
+import { fitPanel } from '../composables/useFloatingPanel'
 import { craneColour, timeTicks } from '../modules/cranePlanView'
 import { runPlanCli } from '../cli/planCli'
 import { createSimulation, estimateTimes, predictConflicts, validatePlan, type PlanPackage } from '../engine'
@@ -244,12 +244,14 @@ describe('crane plan: view model and CLI', () => {
 })
 
 describe('crane plan: panel and labels', () => {
-  it('keeps a moved or resized panel inside its container', () => {
+  it('lets a panel hang over the sides and the bottom with its header in reach, and keeps a resized one within its container', () => {
     const bounds = { width: 1000, height: 600 }
-    expect(clampPanel({ left: -50, top: -10, width: 700, height: 400 }, bounds)).toEqual({ left: 0, top: 0, width: 700, height: 400 })
-    expect(clampPanel({ left: 900, top: 500, width: 700, height: 400 }, bounds)).toEqual({ left: 300, top: 200, width: 700, height: 400 })
-    expect(clampPanel({ left: 0, top: 0, width: 5000, height: 5000 }, bounds)).toMatchObject({ width: 1000, height: 600 })
-    expect(clampPanel({ left: 0, top: 0, width: 10, height: 10 }, bounds)).toMatchObject({ width: 360, height: 240 })
+    const moved = { width: 700, height: 400, sized: false }
+    expect(fitPanel({ ...moved, left: 200, top: 500 }, bounds)).toEqual({ ...moved, left: 200, top: 500 })
+    expect(fitPanel({ ...moved, left: -5000, top: -10 }, bounds)).toEqual({ ...moved, left: -540, top: 0 })
+    expect(fitPanel({ ...moved, left: 5000, top: 5000 }, bounds)).toEqual({ ...moved, left: 840, top: 544 })
+    expect(fitPanel({ left: 0, top: 0, width: 5000, height: 5000, sized: true }, bounds)).toMatchObject({ width: 1000, height: 600 })
+    expect(fitPanel({ left: 0, top: 0, width: 10, height: 10, sized: true }, bounds)).toMatchObject({ width: 360, height: 240 })
   })
 
   it('gives a crane the same colour on every vessel and ticks the time axis hourly', () => {
