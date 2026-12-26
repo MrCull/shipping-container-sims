@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.79.0.
+Checked against ENGINE_VERSION 0.80.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -166,7 +166,7 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
   `FpsChip.vue` (teleported into the shared header slot), `PerfPanel.vue` (Quality, Stats), `PerfReadout.vue` (figures and Benchmark), `LocaleDateTimeInput.vue`,
   `modals/SetupDialog.vue`, `modals/SavesDialog.vue`, `modals/ShortcutHelp.vue`, `setup/*` (one section component per
   part plus `*Validation.ts`), `ui/TtIcon.vue`.
-- Composables: `useTwinScene` (renderer, camera, OrbitControls min 8 m max 3500 m, the frame loop, pointer picking),
+- Composables: `useTwinScene` (renderer, camera, OrbitControls min 3 m max 3500 m, the frame loop, pointer picking),
   `useTwinShortcuts` (window keydown/keyup to store actions), `useSetupDraft` (`provideSetupDraft`/`useSetupDraft`: the
   setup dialog's draft shared by its sections).
 - Frame loop (`useTwinScene.loop`): `controller.tick` -> `store.sync` -> rebuild on a new model -> (skip if busy)
@@ -302,7 +302,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 
 ## Debugger, feed, inspector, picking
 
-- Panels: `E` toggles the left `EventFeedPanel` (Step, Continue, breakpoints, filter, feed), `I` the right
+- Panels: `L` toggles the left `EventFeedPanel` (Step, Continue, breakpoints, filter, feed), `I` the right
   `InspectorPanel`. Both start collapsed, overlay the canvas, and open on a click or a breakpoint hit.
 - Breakpoints (`modules/breakpoints.ts`): kinds `eventType`, `container` (in `subjects.containers`), `equipment` (in
   `subjects.equipment`), `decision` (`DecisionRequested/Resolved/Failed` of that point). The list goes to the worker,
@@ -341,7 +341,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   priority selected then registry order), `ascRail` (ASC rail segments reserved or held, per ASC). `O` is the master
   switch. `scene().layers` reports counts.
 - View presets (`modules/viewPresets.ts#viewPresetPose`): quay, yard, gate (null without landside), overview; region
-  centre as target, distance fitted to the aspect (FOV 45). `Q Y G V`, `tt-view-<preset>`, `__tt.viewPreset`; all
+  centre as target, distance fitted to the aspect (FOV 45). `K Y G V`, `tt-view-<preset>`, `__tt.viewPreset`; all
   release follow.
 
 ## Bay viewer
@@ -463,7 +463,7 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
 
 `modules/shortcuts.ts` (`shortcutFor`, `SHORTCUT_HELP`, rendered by `ShortcutHelp.vue`; add new keys there) ->
 `composables/useTwinShortcuts.ts`. Space pause/resume (`preventDefault`), `0` pause, `.` step (repeat allowed), `F`
-follow, `N` follow next truck, Esc, `B` dashboard, `O` overlays master, `E` feed, `I` inspector, `P` perf overlay, `Q Y
+follow, `N` follow next truck, Esc, `B` dashboard, `O` overlays master, `L` feed, `I` inspector, `P` perf overlay, `K Y
 G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). Ignored with Ctrl/Meta/Alt, in typing
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
@@ -471,10 +471,10 @@ targets, on repeat (except `.`), and while the setup dialog is open (except Esc)
   loaded, not loading), saves, dashboard, Colour by, Run to, help, bay viewer, inspector, selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.
   `AudioControls.vue` swallows the Esc it uses. `tests/escape-order.test.ts`.
-- Camera keys (TT-R03): W/Up S/Down pan forward/back on the ground, A/Left D/Right pan sideways; with Shift A/D orbit
-  and W/S tilt; `=`/`+` and `-` zoom. Held-key state in `store.cameraKeys` (keyup by camera key, cleared on blur).
+- Camera keys (TT-R03): W/Up S/Down pan forward/back on the ground, A/Left D/Right pan sideways, `FAST_PAN` 2.5 times
+  faster with Shift; Q/E turn the view left/right, PageUp/PageDown tilt up/down, `=`/`+` and `-` zoom. Held-key state in `store.cameraKeys` (keyup by camera key, cleared on blur).
   `useTwinScene.applyCameraKeys` steps the pose with `modules/cameraKeys.ts#stepCameraPose` (dt capped 0.1 s;
-  `PAN_PER_SECOND` 0.8 x distance, `ORBIT_RATE` 1.2, `TILT_RATE` 0.9 rad/s, `ZOOM_RATE` 1.1). The first press releases
+  `PAN_PER_SECOND` 0.8 x distance, at least as at 10 m, diagonals no faster, `ORBIT_RATE` 1.2, `TILT_RATE` 0.9 rad/s, `ZOOM_RATE` 1.1). The first press releases
   follow. Do not mount the shared `useGodModeHotkey`: its `o`/`d` keys would toggle overlays and more.
 
 ## The window.__tt dev API

@@ -28,7 +28,7 @@ async function open(page: Page, fixture = FIXTURE): Promise<void> {
 test('a breakpoint on an event type pauses playback exactly at that event and the inspector shows it', { tag: '@analysis' }, async ({ page }) => {
   const errors = collectErrors(page)
   await open(page)
-  await page.keyboard.press('e')
+  await page.keyboard.press('l')
   await expect(page.getByTestId('tt-feed-filter')).toBeVisible()
 
   // Through the UI: pick the kind, type the value, add.
@@ -188,7 +188,7 @@ test('Esc closes one thing per press, in order, the inspector included; it never
 
   // Typing in a field does not trigger Esc: the feed filter keeps the inspector and the selection.
   await page.evaluate(() => window.__tt!.select('SHC01'))
-  await page.keyboard.press('e')
+  await page.keyboard.press('l')
   await expect(page.getByTestId('tt-feed-filter')).toBeVisible()
   await page.getByTestId('tt-feed-filter').focus()
   await page.keyboard.press('Escape')
@@ -281,7 +281,7 @@ test('the follow camera tracks a moving SHC smoothly', { tag: '@analysis' }, asy
 test('at x600 the feed stays capped, summarises bursts and refreshes at a throttled rate', { tag: '@analysis' }, async ({ page }) => {
   const errors = collectErrors(page)
   await open(page)
-  await page.keyboard.press('e')
+  await page.keyboard.press('l')
   await expect(page.getByTestId('tt-feed-rows')).toBeAttached()
   await page.evaluate(() => {
     const target = document.querySelector('[data-testid="tt-feed-rows"]')!

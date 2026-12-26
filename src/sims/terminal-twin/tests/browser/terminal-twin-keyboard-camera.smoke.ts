@@ -1,5 +1,5 @@
 /**
- * TT-R03 browser smoke: held camera keys move the orbit camera (W pans forward, Shift+→ orbits, = zooms in), releasing
+ * TT-R03 browser smoke: held camera keys move the orbit camera (W pans forward, E turns, Shift pans faster, = zooms in), releasing
  * stops it, typing in a field never moves it, a camera key releases follow mode, and the dashboard is on B.
  * Dev-only `window.__tt` API. Run with `pnpm run test:smoke`.
  */
@@ -39,16 +39,28 @@ test('held keys pan, orbit and zoom; release stops; typing is ignored; follow is
   expect(p1b.target.x).toBeCloseTo(p1.target.x, 3)
   expect(p1b.target.z).toBeCloseTo(p1.target.z, 3)
 
-  // Shift+Right: orbit (azimuth changes, target stays).
-  await page.keyboard.down('Shift')
-  await page.keyboard.down('ArrowRight')
+  // E: turn (azimuth changes, target stays).
+  await page.keyboard.down('e')
   await page.waitForTimeout(600)
-  await page.keyboard.up('ArrowRight')
-  await page.keyboard.up('Shift')
+  await page.keyboard.up('e')
   const p2 = await pose(page)
   expect(Math.abs(p2.azimuth - p1b.azimuth)).toBeGreaterThan(0.05)
   expect(p2.target.x).toBeCloseTo(p1b.target.x, 3)
   expect(p2.target.z).toBeCloseTo(p1b.target.z, 3)
+
+  // Shift+W pans too (it used to tilt), PageUp tilts towards the horizon.
+  await page.keyboard.down('Shift')
+  await page.keyboard.down('w')
+  await page.waitForTimeout(300)
+  await page.keyboard.up('w')
+  await page.keyboard.up('Shift')
+  const p2b = await pose(page)
+  expect(Math.hypot(p2b.target.x - p2.target.x, p2b.target.z - p2.target.z)).toBeGreaterThan(1)
+  expect(p2b.polar).toBeCloseTo(p2.polar, 6)
+  await page.keyboard.down('PageUp')
+  await page.waitForTimeout(300)
+  await page.keyboard.up('PageUp')
+  expect((await pose(page)).polar).toBeGreaterThan(p2b.polar + 0.05)
 
   // =: zoom in (distance shrinks).
   await page.keyboard.down('=')
@@ -61,7 +73,7 @@ test('held keys pan, orbit and zoom; release stops; typing is ignored; follow is
   await page.getByRole('button', { name: 'Run to…' }).click()
   const field = page.getByLabel('Target sim time')
   await field.focus()
-  for (const key of ['w', 'a', 's', 'd', 'ArrowLeft', 'ArrowUp', '=', '-', 'Shift+ArrowRight']) await field.press(key)
+  for (const key of ['w', 'a', 's', 'd', 'ArrowLeft', 'ArrowUp', '=', '-', 'q', 'e', 'PageUp', 'Shift+ArrowRight']) await field.press(key)
   await page.keyboard.down('w')
   await page.waitForTimeout(300)
   await page.keyboard.up('w')

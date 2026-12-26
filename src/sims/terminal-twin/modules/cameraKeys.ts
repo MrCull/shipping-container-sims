@@ -15,13 +15,15 @@ export interface CameraPose {
   polar: number
 }
 
-/** Each axis is -1, 0 or 1: pan forward/right along the ground heading, orbit right, tilt down, zoom in. */
+/** Each axis is -1, 0 or 1: pan forward/right along the ground heading, orbit right, tilt towards the horizon, zoom in. */
 export interface CameraMotion {
   forward: number
   right: number
   orbit: number
   tilt: number
   zoom: number
+  /** Shift held: pan `FAST_PAN` times faster. */
+  fast: boolean
 }
 
 export interface CameraLimits {
@@ -33,6 +35,10 @@ export interface CameraLimits {
 
 /** Pan speed as a fraction of the camera distance per second, so panning feels the same at any zoom. */
 export const PAN_PER_SECOND = 0.8
+/** How much faster the pan is with Shift held. */
+export const FAST_PAN = 2.5
+/** Below this camera distance (m) the pan speed stops falling, so close to a container it is still a brisk walk. */
+export const PAN_MIN_DISTANCE_M = 10
 /** Orbit and tilt rates, radians per second. */
 export const ORBIT_RATE = 1.2
 export const TILT_RATE = 0.9
@@ -43,7 +49,9 @@ const clamp = (v: number, lo: number, hi: number): number => Math.min(hi, Math.m
 
 /** The pose after `dt` seconds of `motion`; a new object, the input is untouched. */
 export function stepCameraPose(pose: CameraPose, motion: CameraMotion, dt: number, limits: CameraLimits): CameraPose {
-  const speed = pose.distance * PAN_PER_SECOND * dt
+  // Two pan keys at once go diagonally at the speed of one.
+  const diagonal = motion.forward !== 0 && motion.right !== 0 ? Math.SQRT1_2 : 1
+  const speed = Math.max(pose.distance, PAN_MIN_DISTANCE_M) * PAN_PER_SECOND * (motion.fast ? FAST_PAN : 1) * diagonal * dt
   // Ground heading (camera toward target) and the direction to its right.
   const fx = -Math.sin(pose.azimuth)
   const fz = -Math.cos(pose.azimuth)
