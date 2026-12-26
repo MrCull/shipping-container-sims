@@ -70,7 +70,7 @@ describe('setup dialog', () => {
   })
 
   it('the twin carry box is off for a TTI preset and sends the choice for the whole SHC fleet when ticked', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     await openTab(w, 'yard')
     const box = w.get('input[name=shc-twin-carry]')
     expect((box.element as HTMLInputElement).checked).toBe(false)
