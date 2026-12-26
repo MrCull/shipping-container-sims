@@ -140,7 +140,7 @@ A smoke spec boots the sim only through `openTwin(page, { scenario })` (`tests/b
 | Regenerate assets (needs bpy) | `pnpm run tt:assets --python <venv python>` | GLBs, sidecars, atlas, previews rewritten; budget check passes; `git diff` shows only intended changes |
 | Generator is deterministic | `pnpm run tt:assets --check --python <venv python>` | `Regenerated assets are identical to the committed ones`, exit 0 |
 | Assets in the real renderer | `pnpm run tt:assets:shots` | PNG per asset × LOD + `yard.png` in `.screenshots/assets/`, no page errors |
-| A change of looks, before and after | `pnpm run tt:looks before` on main, `pnpm run tt:looks after` on the branch | ten matching views in `.screenshots/looks/<label>/`, no page errors |
+| A change of looks, before and after | `pnpm run tt:looks before` on main, `pnpm run tt:looks after` on the branch, `pnpm run tt:looks --compare before after`; `--view` for your own camera | matching views in `.screenshots/looks/<label>/`, side by side in `before-vs-after/`, no page errors |
 | Look at one asset | `pnpm run dev`, open `/sim/terminal-twin?viewer=container-40` (or `?viewer=yard`) | viewer with LOD buttons, livery picker, rig sliders, 20 ft reference box |
 
 Never regenerate goldens to make a failing test pass unless the behaviour change is intended and explained in the commit. Without `--update` / `UPDATE_GOLDEN=1` nothing ever rewrites a golden. Two branches that both regenerate a golden conflict on merge: regenerate on the merged tree instead of hand-merging, and plan a change that moves every golden (a default flip) as its own ticket (`docs/agents/implementing.md`).
