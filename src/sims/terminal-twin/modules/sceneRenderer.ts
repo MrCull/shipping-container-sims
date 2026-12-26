@@ -212,7 +212,7 @@ export class SceneRenderer {
     this.water = this.track(createWaterMaterial(this.atmosphere.sky))
     this.shadowGround = { minX: -600, maxX: config.quay.lengthM + 600, minZ: -120, maxZ: 900 }
     this.addGround(config)
-    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water)
+    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight)
     this.scene.add(this.backdrop.group)
     this.addYard()
     this.addWearAndLot()
@@ -299,11 +299,12 @@ export class SceneRenderer {
     this.scene.add(water)
 
     const apronDepth = 900
+    const northM = this.scenery.apronNorthM ?? 600
     const apron = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(length + 1200, 3, apronDepth)),
+      this.track(new THREE.BoxGeometry(length + 600 + northM, 3, apronDepth)),
       this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#9a9c9a', roughness: 0.95 }), 'concrete')),
     )
-    apron.position.set(length / 2, -1.5, apronDepth / 2)
+    apron.position.set((length + 600 - northM) / 2, -1.5, apronDepth / 2)
     apron.receiveShadow = true
     this.scene.add(apron)
 

@@ -472,8 +472,6 @@ onBeforeUnmount(() => {
   border-right: none;
   border-radius: 8px 0 0 8px;
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text);
   font-size: 0.8rem;
 }
@@ -495,8 +493,6 @@ onBeforeUnmount(() => {
   padding: 0.6rem 0.7rem;
   border-left: 1px solid var(--tt-border);
   background: var(--tt-panel-strong);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   overflow-y: auto;
 }
 

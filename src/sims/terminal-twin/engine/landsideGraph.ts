@@ -70,7 +70,7 @@ const ENTRY_DZ = 26
 const DESPAWN_DZ = 60
 /** Distance west of the first block that the gate cluster ends (m). */
 const GATE_WEST_GAP_M = 40
-/** [A] Pitch of the holding positions along the inbound road (m): the stall pitch. */
+/** [A] Pitch of the holding positions along the inbound road (m): wider than the stalls, no crane spans them. */
 export const HOLDING_PITCH_M = 5.5
 /** First holding spur this far west of the westmost stall spur, and the gate cluster keeps this clear of the last one (m). */
 const HOLDING_EAST_GAP_M = 8

@@ -108,8 +108,8 @@ calls), so the comparison is the same machine before and after, and a frame entr
 
 ## One-click benchmark (production build, no console)
 
-The `__tt` procedure above needs a dev server. The **Benchmark** button in the performance panel (top bar, next to Quality
-and Stats; `components/PerfPanel.vue`) does the measuring on any build, including `pnpm run build && pnpm run preview` and
+The `__tt` procedure above needs a dev server. The **Benchmark** button in the performance readout (click the FPS chip or
+press P; `components/PerfReadout.vue`) does the measuring on any build, including `pnpm run build && pnpm run preview` and
 the deployed site, and downloads one JSON file. Code: `modules/frameBenchmark.ts` (plan, summary, report; pure, unit-tested)
 and `composables/useFrameBenchmark.ts` (runner). It reads quality, camera and playback through the store and the 3D view, never `window.__tt`.
 
@@ -121,7 +121,7 @@ How to run it:
    browser on a 1920x1080 screen; do not resize it during the run. The JSON records the canvas size, so a short viewport is visible.
    Compare production builds only: a dev server once read 30 fps on a laptop where both production builds held 60. If fps looks
    capped, time bare animation frames on a blank page of the same size before you blame the window or the power plan.
-2. Press **Start** on any scenario, open the performance panel (the FPS button in the top bar, or press P) and click
+2. Press **Start** on any scenario, open the performance readout (the FPS button in the top bar, or press P) and click
    **Benchmark**; the button only exists in a running sim. It restarts the sim on the TTI baseline preset (its own seed), runs it flat out to 7,200 s, then plays
    the tour unattended. About 6 minutes. The button shows `Benchmark n of 20: <stage>`; **Cancel benchmark** stops it without a file.
 3. The browser downloads `terminal-twin-benchmark-<time>-<gpu>.json`. The quality setting, speed and pause state come back as they were.
@@ -157,6 +157,8 @@ Recorded numbers section below. The laptop run is #262.
   2020 (Core i5-1135G7 or Apple M1 class), integrated GPU (Intel Iris Xe or similar), 16 GB, Chrome, 1080p window, engine in its worker.
 - Budget that follows: at most about 300 draw calls and 400k triangles (main plus shadow pass), and under about 8 ms of
   main-thread posing per frame.
+  The TTI overview is over it on High since the surroundings were built (about 465k to 482k triangles, 85k of them the coast,
+  town and trees, all outside the shadow pass); not yet measured on a real GPU.
 - Auto holds a median frame time of about 22 ms (45 fps) with few slow frames by shedding in a fixed ladder (hero cap, hero
   marking resolution, hero off, shadows and resolution, then Medium and Low), but only when quality is what costs the time (see below).
 

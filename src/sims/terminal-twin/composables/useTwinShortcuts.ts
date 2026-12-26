@@ -78,6 +78,7 @@ export function useTwinShortcuts(): void {
       dashboardOpen: store.dashboardOpen,
       colourByOpen: store.colourByOpen,
       runToOpen: store.runToOpen,
+      hudMenuOpen: hud.menu !== null,
       helpOpen: store.helpOpen,
       bayViewerOpen: store.bayViewerVesselId !== null,
       inspectorOpen: store.inspectorOpen,
@@ -101,6 +102,9 @@ export function useTwinShortcuts(): void {
         break
       case 'runTo':
         store.setRunToOpen(false)
+        break
+      case 'hudMenu':
+        hud.closeMenu()
         break
       case 'help':
         store.setHelpOpen(false)

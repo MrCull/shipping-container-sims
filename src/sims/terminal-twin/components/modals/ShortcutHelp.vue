@@ -60,8 +60,6 @@ const store = useTwinStore()
   justify-content: center;
   padding: 1rem;
   background: var(--tt-scrim);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   animation: tt-fade 0.16s var(--tt-ease);
 }
 

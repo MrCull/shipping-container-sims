@@ -1,6 +1,6 @@
 /*
  * Terminal Twin skin (#122, dark "control room" pass): the one place that holds the sim's colours, fonts, radii and
- * shadows. Dark glass panels over the 3D view, cool white text, hairline borders, one bright signal-blue accent,
+ * shadows. Dark panels over the 3D view, cool white text, hairline borders, one bright signal-blue accent,
  * amber and red only for warnings and alerts, Inter type with tabular mono figures, outline icons.
  *
  * Scoped to `.terminal-twin` (and `.tt-skin` for the FPS chip, which is teleported into the shared page header), so the
@@ -25,7 +25,7 @@ body:has(.terminal-twin) {
   --tt-text-faint: #7f8da3;
   --tt-on-accent: #06121f;
 
-  /* Surfaces: page, opaque card, raised control, glass panel (translucent, blurred over the scene), scrim behind dialogs */
+  /* Surfaces: page, opaque card, raised control, panel over the scene (nearly opaque; never a backdrop blur, which re-filters the canvas on every frame), scrim behind dialogs */
   --tt-bg: #0a0f17;
   --tt-surface: #121a26;
   --tt-surface-hover: #1b2636;
@@ -33,9 +33,8 @@ body:has(.terminal-twin) {
   --tt-surface-raised: #182231;
   --tt-control: rgba(255, 255, 255, 0.05);
   --tt-control-hover: rgba(255, 255, 255, 0.1);
-  --tt-panel: rgba(14, 20, 30, 0.86);
-  --tt-panel-strong: rgba(14, 20, 30, 0.95);
-  --tt-blur: blur(18px) saturate(1.4);
+  --tt-panel: rgba(14, 20, 30, 0.93);
+  --tt-panel-strong: rgba(14, 20, 30, 0.97);
   --tt-scrim: rgba(4, 8, 14, 0.62);
   --tt-chart-surface: #1a1a19;
   --tt-border: #26334a;
@@ -159,9 +158,8 @@ html[data-tt-theme='light'] body:has(.terminal-twin) {
   --tt-surface-raised: #ffffff;
   --tt-control: rgba(20, 37, 63, 0.04);
   --tt-control-hover: rgba(20, 37, 63, 0.09);
-  --tt-panel: rgba(250, 251, 253, 0.88);
-  --tt-panel-strong: rgba(250, 251, 253, 0.96);
-  --tt-blur: blur(14px) saturate(1.2);
+  --tt-panel: rgba(250, 251, 253, 0.94);
+  --tt-panel-strong: rgba(250, 251, 253, 0.98);
   --tt-scrim: rgba(20, 37, 63, 0.38);
   --tt-chart-surface: #fcfcfb;
   --tt-border: #d3dae6;
@@ -205,7 +203,7 @@ html[data-tt-theme='light'] body:has(.terminal-twin) {
  */
 body:has(.terminal-twin) {
   --audio-popover-bg: var(--tt-panel-strong);
-  --audio-popover-blur: var(--tt-blur);
+  --audio-popover-blur: none;
   --audio-popover-border: var(--tt-border);
   --audio-popover-shadow: var(--tt-shadow);
   --audio-popover-text: var(--tt-text);
@@ -215,14 +213,81 @@ body:has(.terminal-twin) {
   --audio-popover-font: var(--tt-font);
 }
 
-/* Frosted panel: one class for every floating surface over the 3D view. */
+/* Panel: one class for every floating surface over the 3D view. */
 .terminal-twin .tt-frost,
 .tt-skin .tt-frost {
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   border: 1px solid var(--tt-border);
   color: var(--tt-text);
+}
+
+/*
+ * The shared page header (src/pages/SimPage.vue) while Terminal Twin is mounted. Its title takes the ink colour of this
+ * skin, which is dark in the light theme, so the bar takes the skin's surface too.
+ */
+body:has(.terminal-twin) .sim-header {
+  background: var(--tt-panel-strong);
+  border-bottom-color: var(--tt-border);
+  color: var(--tt-text);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+body:has(.terminal-twin) .sim-header .back-btn {
+  border-color: var(--tt-border-strong);
+  color: var(--tt-text-muted);
+}
+
+body:has(.terminal-twin) .sim-header .back-btn:hover {
+  border-color: var(--tt-accent);
+  color: var(--tt-text);
+}
+
+/* The shared sound buttons (AudioControls.vue) are white for the other sims' dark header. */
+body:has(.terminal-twin) .top-right-controls .audio-btn {
+  border-color: var(--tt-hairline);
+  color: var(--tt-text);
+}
+
+body:has(.terminal-twin) .top-right-controls .audio-btn:hover {
+  background: var(--tt-control);
+  border-color: var(--tt-border-strong);
+}
+
+/* With a run on screen, a wide window merges the page header into the sim's top bar: one row instead of two. */
+@media (min-width: 721px) {
+  body:has(.tt-topbar) .sim-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 11;
+    height: 2.9rem;
+    padding: 0 0 0 0.7rem;
+    background: none;
+    border: 0;
+  }
+
+  body:has(.tt-topbar) .sim-header .back-btn {
+    height: 2rem;
+    padding: 0 0.6rem;
+    border-color: var(--tt-hairline);
+    border-radius: var(--tt-radius-sm);
+    font-family: var(--tt-font);
+    font-size: var(--tt-text-xs);
+    font-weight: 600;
+  }
+
+  /* Still read by screen readers and crawlers. */
+  body:has(.tt-topbar) .sim-header .sim-name {
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  body:has(.tt-topbar) .top-right-controls {
+    top: 0.45rem;
+    right: 0.7rem;
+  }
 }
 
 /* Outline icons (TtIcon.vue) */
@@ -243,7 +308,7 @@ body:has(.terminal-twin) {
   outline-offset: 2px;
 }
 
-/* HUD collapse / expand button (store/hudStore.ts): a small frosted pill, big enough to tap on a phone. */
+/* HUD collapse / expand button (store/hudStore.ts): a small pill, big enough to tap on a phone. */
 .terminal-twin .hud-pill {
   display: inline-flex;
   align-items: center;
@@ -255,8 +320,6 @@ body:has(.terminal-twin) {
   border: 1px solid var(--tt-border);
   border-radius: 999px;
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text-muted);
   font-family: var(--tt-font);
   font-size: 0.78rem;

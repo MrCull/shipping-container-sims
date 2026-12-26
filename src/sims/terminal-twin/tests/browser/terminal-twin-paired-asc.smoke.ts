@@ -7,10 +7,12 @@
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { openTwin } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 test('the overlay toggle button turns the ASC rail overlay on and off', { tag: '@equipment' }, async ({ page }) => {
   await openTwin(page, { scenario: 'asc-2asc-block-conflict' })
   await expect(page.getByRole('dialog', { name: /new scenario/i })).toBeHidden()
+  await openHudMenu(page, 'overlays')
   const toggle = page.getByRole('button', { name: /stacking crane rails/i })
   await expect(toggle).toHaveAttribute('aria-pressed', 'false')
   await toggle.click()

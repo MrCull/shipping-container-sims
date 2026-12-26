@@ -29,6 +29,7 @@ vi.mock('../../modules/engineClient', () => ({
 }))
 
 const { useTwinStore } = await import('../../store/twinStore')
+const { useHudStore } = await import('../../store/hudStore')
 const { default: KpiStrip } = await import('../../components/KpiStrip.vue')
 
 let pinia: Pinia
@@ -72,6 +73,15 @@ describe('KPI strip', () => {
       expect(c.get('.label').text(), c.text()).not.toBe('')
       expect(c.get('.value').text(), c.text()).not.toBe('')
     }
+  })
+
+  it('keeps the two variant figures behind More, and remembers the choice', async () => {
+    const w = await mountStrip()
+    expect(w.find('[data-testid=tt-kpi-net]').exists()).toBe(false)
+    await w.get('[data-testid=tt-kpi-more]').trigger('click')
+    expect(w.find('[data-testid=tt-kpi-net]').exists()).toBe(true)
+    setActivePinia(createPinia()) // a reload
+    expect(useHudStore().allKpis).toBe(true)
   })
 
   it('each value keeps a fixed minimum width, and the strip sets tabular figures', async () => {

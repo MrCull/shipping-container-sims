@@ -287,8 +287,6 @@ watch(() => [store.feedOpen, store.feedFilter, store.paused, summarised.value], 
   border-left: none;
   border-radius: 0 8px 8px 0;
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text);
   font-size: 0.8rem;
 }
@@ -309,8 +307,6 @@ watch(() => [store.feedOpen, store.feedFilter, store.paused, summarised.value], 
   padding: 0.6rem 0.7rem;
   border-right: 1px solid var(--tt-border);
   background: var(--tt-panel-strong);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   overflow: hidden;
 }
 

@@ -14,6 +14,8 @@ export interface SceneryContext {
   quayLengthM: number
   /** Flat-shaded, disposed with the backdrop. */
   flat(color: string): THREE.Material
+  /** 1 by day, 0 at night: the sky's own uniform, for materials that light up after dark. */
+  daylight: { value: number }
   /** The scene's moving water (shared, disposed by the scene); wear it on a horizontal plane. */
   water: THREE.Material
   /** Adds a named mesh at a position; its geometry is disposed with the backdrop. */
@@ -35,6 +37,10 @@ export interface TerminalScenery {
    * whose baked geometry runs past where it should stop (over water), so the GLB matches its stand-in. Parts not listed are not cut.
    */
   modelClipX?: Partial<Record<string, number>>
+  /** The scenery brings its own land: the plain plane behind the terminal is not drawn. */
+  ownLand?: boolean
+  /** How far the terminal's apron runs north of the quay (m, along -x); absent = 600. */
+  apronNorthM?: number
   /** Fog far distance (m): far enough that the farthest scenery is hazy, not erased. */
   fogFarM: number
   /**
