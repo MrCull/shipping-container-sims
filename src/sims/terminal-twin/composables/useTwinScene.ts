@@ -8,11 +8,12 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
-import { applyPinchStep } from '../modules/pinchGesture'
+import { applyPinchStep, groundPointUnder, type CanvasPoint, type PinchLimits } from '../modules/pinchGesture'
 import { ORBIT_MIN_DISTANCE_M, sceneCamera } from '../modules/sceneCamera'
-import { WheelZoom } from '../modules/wheelZoom'
+import { MAX_POLAR, maxPolarFor, orbitDamping, pivotAt, SURFACE_MIN_DISTANCE_M, SurfaceDrag, zoomAboutSurface } from '../modules/surfaceCamera'
+import { DOM_DELTA_PIXEL, TRACKPAD_PINCH_GAIN, WHEEL_ANCHOR_RANGE, WheelZoom } from '../modules/wheelZoom'
 import { NO_OVERLAYS } from '../modules/overlays'
-import { pickEntity } from '../modules/picking'
+import { containerSurface, pickEntity } from '../modules/picking'
 import { cameraMotion } from '../modules/shortcuts'
 import { stepCameraPose, type CameraPose } from '../modules/cameraKeys'
 import { viewPresetPose, type ViewPresetName } from '../modules/viewPresets'
@@ -37,6 +38,8 @@ function webglAvailable(): boolean {
 }
 
 const ORIGIN = { x: 0, y: 0, z: 0 }
+/** Ground within this range (m) of the camera is always worth zooming to, however close the orbit target is. */
+const GROUND_RANGE_M = 100
 
 export function useTwinScene(host: Ref<HTMLElement | null>) {
   const store = useTwinStore()
@@ -117,7 +120,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     const offset = keepOffset
       ? camera.position.clone().sub(controls.target)
       : new THREE.Vector3(openingOffset?.x ?? 95, openingOffset?.y ?? 70, openingOffset?.z ?? 115)
-    if (distanceM !== undefined) offset.setLength(Math.max(controls.minDistance, distanceM))
+    if (distanceM !== undefined) offset.setLength(Math.max(ORBIT_MIN_DISTANCE_M, distanceM))
     placeCamera(target, offset)
   }
 
@@ -127,6 +130,12 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   function placeCamera(target: { x: number; y: number; z: number }, offset: THREE.Vector3): void {
     if (!camera || !controls) return
     wheelZoom.clear()
+    moveCamera(target, offset)
+  }
+
+  function moveCamera(target: { x: number; y: number; z: number }, offset: THREE.Vector3): void {
+    if (!camera || !controls) return
+    controls.maxPolarAngle = MAX_POLAR // the floor limit in force belongs to the old pose
     controls.target.set(target.x, target.y, target.z)
     camera.position.copy(controls.target).add(offset)
     controls.update()
@@ -136,6 +145,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   function recentre(centre: { x: number; y: number; z: number }): void {
     if (!camera || !controls) return
     const offset = camera.position.clone().sub(controls.target)
+    if (offset.length() < ORBIT_MIN_DISTANCE_M) offset.setLength(ORBIT_MIN_DISTANCE_M) // the centre is inside the entity
     controls.target.set(centre.x, centre.y, centre.z)
     camera.position.copy(controls.target).add(offset)
     controls.update()
@@ -170,19 +180,59 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   }
 
   /** Held camera keys (TT-R03) move the camera every frame, by elapsed time, so the speed does not depend on the frame rate. */
+  let keysZooming = false
   function applyCameraKeys(dt: number): void {
+    if (store.cameraKeys.held.size === 0) keysZooming = false
     if (!controls || store.cameraKeys.held.size === 0 || dt === 0) return
     const pose = readPose()
     if (!pose) return
     const motion = cameraMotion(store.cameraKeys.held, store.cameraKeys.shift)
-    writePose(
-      stepCameraPose(pose, motion, dt, {
-        minDistance: controls.minDistance,
-        maxDistance: controls.maxDistance,
-        minPolar: 0.01,
-        maxPolar: controls.maxPolarAngle,
-      }),
-    )
+    if (motion.zoom !== 0 && !keysZooming) {
+      pivotOnSurface()
+      Object.assign(pose, readPose())
+    }
+    keysZooming = motion.zoom !== 0
+    const next = stepCameraPose(pose, motion, dt, {
+      minDistance: controls.minDistance,
+      maxDistance: controls.maxDistance,
+      minPolar: 0.01,
+      maxPolar: controls.maxPolarAngle,
+    })
+    // not placeCamera: the wheel works while a key is held
+    sphericalScratch.set(next.distance, next.polar, next.azimuth)
+    moveCamera(next.target, offsetScratch.setFromSpherical(sphericalScratch))
+  }
+
+  function canvasPoint(e: { clientX: number; clientY: number }): CanvasPoint {
+    const rect = renderer!.domElement.getBoundingClientRect()
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top }
+  }
+
+  /** The nearest container face or ground point under a canvas pixel, or null (sky, or ground too far off to head for). */
+  function surfaceUnder(p: CanvasPoint): THREE.Vector3 | null {
+    const controller = store.controller()
+    if (!renderer || !camera || !controls || !controller?.model) return null
+    const { clientWidth: w, clientHeight: h } = renderer.domElement
+    if (w === 0 || h === 0) return null
+    camera.updateMatrixWorld()
+    const raycaster = new THREE.Raycaster()
+    raycaster.setFromCamera(new THREE.Vector2((p.x / w) * 2 - 1, 1 - (p.y / h) * 2), camera)
+    const { origin, direction } = raycaster.ray
+    const box = containerSurface(controller.model, controller.displayTime, { origin, dir: direction })
+    const range = Math.max(GROUND_RANGE_M, WHEEL_ANCHOR_RANGE * camera.position.distanceTo(controls.target))
+    const ground = groundPointUnder(camera, p, w, h, 0, new THREE.Vector3(), range)
+    if (box !== null && (!ground || box < ground.distanceTo(origin))) return raycaster.ray.at(box, new THREE.Vector3())
+    return ground
+  }
+
+  /**
+   * Brings the orbit target to the surface at screen centre, so orbit, pan and zoom speeds fit what the user looks at. A
+   * target left up in the air (the opening view's, a crane followed earlier) would stop a zoom that far above the ground.
+   */
+  function pivotOnSurface(): void {
+    if (!renderer || !camera || !controls || store.following) return
+    const centre = surfaceUnder({ x: renderer.domElement.clientWidth / 2, y: renderer.domElement.clientHeight / 2 })
+    if (centre) pivotAt(camera, controls.target, Math.max(controls.minDistance, camera.position.distanceTo(centre)))
   }
 
   /** The entity under a viewport point (client coordinates) at the displayed time, or null. */
@@ -230,6 +280,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   // which slid the scene sideways while zooming. OrbitControls keeps one finger (orbit) and the mouse.
   const touches = new Map<number, { x: number; y: number }>()
   let pinchPrev: { mid: { x: number; y: number }; spread: number } | null = null
+  let pinchSurface: THREE.Vector3 | null = null
   function pinchState(): { mid: { x: number; y: number }; spread: number } | null {
     if (touches.size !== 2 || !renderer) return null
     const rect = renderer.domElement.getBoundingClientRect()
@@ -244,6 +295,11 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     pinchPrev = pinchState()
     if (touches.size >= 2) pressed = null // a two-finger gesture never selects
+    pinchSurface = null
+    if (!pinchPrev || !camera || !controls || store.following) return
+    pivotOnSurface()
+    pinchSurface = surfaceUnder(pinchPrev.mid) ?? controls.target.clone()
+    drag.begin(camera, controls.target, pinchPrev.mid, pinchSurface)
   }
   function onTouchMove(e: PointerEvent): void {
     if (e.pointerType !== 'touch' || !touches.has(e.pointerId)) return
@@ -252,12 +308,52 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     if (!now || !pinchPrev || !camera || !controls || !renderer) return
     const { clientWidth: w, clientHeight: h } = renderer.domElement
     const ratio = pinchPrev.spread > 0 ? now.spread / pinchPrev.spread : 1
-    if (controls.enabled && applyPinchStep(camera, controls.target, pinchPrev.mid, now.mid, ratio, w, h, controls)) controls.update()
+    if (controls.enabled && pinchSurface && !store.following) {
+      zoomAboutSurface(camera, controls.target, pinchSurface, ratio, controls)
+      drag.move(camera, controls.target, now.mid, w, h)
+      controls.update()
+    } else if (controls.enabled && applyPinchStep(camera, controls.target, pinchPrev.mid, now.mid, ratio, w, h, followLimits())) controls.update()
     pinchPrev = now
   }
   function onTouchUp(e: PointerEvent): void {
     if (!touches.delete(e.pointerId)) return
     pinchPrev = pinchState()
+    pinchSurface = null
+  }
+
+  /** Zoom limits while following: the target is inside the entity, so the camera stays farther off. */
+  function followLimits(): PinchLimits {
+    return { minDistance: ORBIT_MIN_DISTANCE_M, maxDistance: controls!.maxDistance }
+  }
+
+  // Right-button drag: pans with the grabbed point under the cursor (OrbitControls' own let it slip in low views).
+  const drag = new SurfaceDrag()
+  let panPointer: number | null = null
+  function onPanDown(e: PointerEvent): void {
+    if (e.pointerType === 'touch' || e.button !== 2 || !camera || !controls?.enabled) return
+    panPointer = e.pointerId
+    const at = canvasPoint(e)
+    drag.begin(camera, controls.target, at, surfaceUnder(at))
+  }
+  function onPanMove(e: PointerEvent): void {
+    if (e.pointerId !== panPointer || !camera || !controls?.enabled || !renderer) return
+    store.releaseFollow() // as the pan keys do
+    drag.move(camera, controls.target, canvasPoint(e), renderer.domElement.clientWidth, renderer.domElement.clientHeight)
+  }
+  function onPanUp(e: PointerEvent): void {
+    if (e.pointerId !== panPointer) return
+    if (e.type === 'pointerup' && e.button !== 2) return
+    panPointer = null
+    pivotOnSurface()
+  }
+
+  // Double click: glide in to what was clicked, keeping heading and tilt.
+  function onDoubleClick(e: MouseEvent): void {
+    if (!camera || !controls?.enabled || !renderer || store.following) return
+    const surface = surfaceUnder(canvasPoint(e))
+    if (!surface) return
+    pivotOnSurface()
+    wheelZoom.glideTo(surface, camera.position.distanceTo(surface))
   }
 
   // Mouse wheel (spec #293, modules/wheelZoom.ts; why not OrbitControls': docs/rendering-3d.md, Camera controls).
@@ -266,14 +362,19 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     e.stopImmediatePropagation()
     e.preventDefault() // the page must not scroll under the view
     if (!controls?.enabled || !renderer) return
-    const rect = renderer.domElement.getBoundingClientRect()
-    wheelZoom.add(e.deltaY, e.deltaMode, { x: e.clientX - rect.left, y: e.clientY - rect.top })
+    const at = canvasPoint(e)
+    const pinching = e.ctrlKey && e.deltaMode === DOM_DELTA_PIXEL && Math.abs(e.deltaY) < 50 // a mouse notch is 100
+    const deltaY = pinching ? e.deltaY * TRACKPAD_PINCH_GAIN : e.deltaY
+    if (store.following) return wheelZoom.add(deltaY, e.deltaMode, at)
+    if (wheelZoom.continuesAt(at)) return wheelZoom.add(deltaY, e.deltaMode, at, wheelZoom.heading)
+    if (!wheelZoom.active) pivotOnSurface() // a search through every box: once per zoom
+    wheelZoom.add(deltaY, e.deltaMode, at, surfaceUnder(at) ?? controls.target.clone())
   }
   function drainWheelZoom(dt: number): void {
     if (!wheelZoom.active || !camera || !controls || !renderer) return
     if (!controls.enabled) return wheelZoom.clear()
     const { clientWidth: w, clientHeight: h } = renderer.domElement
-    wheelZoom.step(camera, controls.target, w, h, controls, dt)
+    wheelZoom.step(camera, controls.target, w, h, store.following ? followLimits() : controls, dt)
   }
 
   function rebuild(model: SceneModel | null): void {
@@ -319,7 +420,12 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
       else if (controller.model?.truckPhase(store.selectedId, controller.displayTime) !== 'waiting') store.toggleFollow() // a truck still to arrive keeps the camera where it is; otherwise the followed entity left the scene (a truck exited the gate): release, the view stays put
     }
     // close to the target a swipe would swing the view round too fast: orbit speed falls with the distance
-    if (controls) controls.rotateSpeed = orbitSpeedFor(camera.position.distanceTo(controls.target))
+    if (controls) {
+      const radius = camera.position.distanceTo(controls.target)
+      controls.rotateSpeed = orbitSpeedFor(radius)
+      controls.dampingFactor = orbitDamping(dt)
+      controls.maxPolarAngle = maxPolarFor(controls.target.y, radius, controls.getPolarAngle())
+    }
     controls?.update()
     camera.updateMatrixWorld()
     // Auto, paused, camera stopped: nothing moves, so frame time is free and the close-up detail goes up (#still)
@@ -409,15 +515,20 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
         renderer.domElement.addEventListener('wheel', onWheel, { passive: false })
         controls = new OrbitControls(camera, renderer.domElement)
         controls.enableDamping = true
-        controls.dampingFactor = 0.08
-        controls.minDistance = ORBIT_MIN_DISTANCE_M
+        controls.minDistance = SURFACE_MIN_DISTANCE_M
         controls.maxDistance = 3500
-        controls.maxPolarAngle = Math.PI / 2.05
+        controls.maxPolarAngle = MAX_POLAR
+        controls.mouseButtons.RIGHT = null // onPan* below
         // Map-like handling (phones especially): a pan slides the target along the ground instead of lifting it into the
         // air (an elevated target makes later orbits and pinches swing).
         controls.screenSpacePanning = false
         // two fingers are handled by onTouch* below (an unknown TOUCH value leaves OrbitControls idle)
         controls.touches.TWO = -1 as unknown as THREE.TOUCH
+        renderer.domElement.addEventListener('pointerdown', onPanDown)
+        window.addEventListener('pointermove', onPanMove)
+        window.addEventListener('pointerup', onPanUp)
+        window.addEventListener('pointercancel', onPanUp)
+        renderer.domElement.addEventListener('dblclick', onDoubleClick)
         renderer.domElement.addEventListener('pointerdown', onTouchDown)
         window.addEventListener('pointermove', onTouchMove)
         window.addEventListener('pointerup', onTouchUp)
@@ -485,6 +596,11 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     view = null
     renderer?.domElement.removeEventListener('pointerdown', onPointerDown)
     renderer?.domElement.removeEventListener('pointerup', onPointerUp)
+    renderer?.domElement.removeEventListener('pointerdown', onPanDown)
+    window.removeEventListener('pointermove', onPanMove)
+    window.removeEventListener('pointerup', onPanUp)
+    window.removeEventListener('pointercancel', onPanUp)
+    renderer?.domElement.removeEventListener('dblclick', onDoubleClick)
     renderer?.domElement.removeEventListener('pointerdown', onTouchDown)
     renderer?.domElement.removeEventListener('wheel', onWheel)
     window.removeEventListener('pointermove', onTouchMove)

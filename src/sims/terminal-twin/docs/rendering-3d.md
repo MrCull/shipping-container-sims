@@ -313,22 +313,36 @@ forbids it (a test that measures what a rung draws while paused). Smoke: `hero-f
 
 #### Camera controls
 
-`OrbitControls` with map-like handling: `screenSpacePanning = false` (a pan slides the target along the ground, never into the
-air), and the orbit speed falls close to the target (`orbitSpeedFor`: 1 from 40 m out, 0.35 at the 8 m minimum distance).
+`OrbitControls` does the left-drag orbit (and the middle-button dolly, one finger on a phone). Everything else is ours and works
+from **the surface under the cursor**: the nearest container face (`picking.ts#containerSurface`, no picking margin) or the ground
+at y = 0 (`useTwinScene#surfaceUnder`). Cranes, trucks and ships are not surfaces: their boxes are mostly air. The pure moves are
+`modules/surfaceCamera.ts`.
 
-The mouse wheel is not OrbitControls' zoom: a non-passive canvas `wheel` listener, registered before OrbitControls connects,
-stops the event (`stopImmediatePropagation` and `preventDefault`, so neither OrbitControls nor the page sees it; nothing happens
-while `controls.enabled` is false) and feeds `modules/wheelZoom.ts#WheelZoom`. `enableZoom` stays on, so a middle-button drag
-still dollies straight towards the target (no `zoomToCursor`, so it never turns the view); the keyboard `=`/`-` zoom and the pinch
-never used OrbitControls' zoom. Each wheel event adds to a pending zoom in log scale (one 100 px notch is 0.95, OrbitControls'
-default; trackpad deltas proportional; `DOM_DELTA_LINE` counts three lines a notch, `DOM_DELTA_PAGE` 800 px, at most three
-notches an event), and the render loop drains it by elapsed time (a quarter per 1/60 s, so a notch takes the same wall time at
-any frame rate) through `applyPinchStep` with both midpoints at the latest cursor, snapping to zero when negligible. So heading
-and tilt never change, the ground point under the cursor stays put, the orbit target stays the ground point at screen centre,
-and at the 8 m / 3,500 m limits the zoom stops and the pending rest is dropped. With no usable ground under the cursor (sky, or
-a grazing ray whose ground point lies more than `WHEEL_ANCHOR_RANGE` (5) orbit radii from the camera) it zooms straight to the
-target. Every pose writer (`setCameraPose`, the keyboard camera, view presets, `cameraTo`, a scene rebuild) goes through
-`placeCamera`, which drops a pending wheel zoom; the follow camera only re-centres and keeps it.
+- **Why:** the wheel used to scale about the plane of the orbit target and stop 8 m from the target. The opening target hangs 8 m up
+  (a crane followed earlier left it higher still), so a zoom stopped that far above the ground, 50 m from a box with the target
+  30 m up; with a low target it went on into the box. Every gesture now first moves the target along the view ray to the surface at
+  screen centre (`pivotOnSurface`; nothing on screen moves).
+- **Zoom** (`zoomAboutSurface`): camera and target scale about the surface point, so it stays under the cursor and heading and tilt
+  never change. It stops `SURFACE_MIN_DISTANCE_M` (3 m) from the surface and 3,500 m out. No surface (sky, or ground beyond both
+  100 m and `WHEEL_ANCHOR_RANGE` (5) orbit radii): it heads for the target. The `=`/`-` keys zoom to the screen centre.
+- **Wheel:** a non-passive canvas `wheel` listener, registered before OrbitControls connects, stops the event
+  (`stopImmediatePropagation` and `preventDefault`; nothing happens while `controls.enabled` is false) and feeds
+  `modules/wheelZoom.ts#WheelZoom`: a pending zoom in log scale (one 100 px notch is `WHEEL_NOTCH_ZOOM` 0.85; trackpad deltas
+  proportional; a trackpad pinch, a Ctrl wheel of small deltas, times `TRACKPAD_PINCH_GAIN`; `DOM_DELTA_LINE` three lines a notch,
+  `DOM_DELTA_PAGE` 800 px, at most three notches an event), drained by elapsed time (a quarter per 1/60 s). The surface is looked
+  up once per zoom and cursor position (`continuesAt`), not every frame.
+- **Double click** glides the same way to `DOUBLE_CLICK_DISTANCE_M` (12 m) from the point clicked.
+- **Right drag** (`SurfaceDrag`): the grabbed point stays under the cursor (OrbitControls' own let it slip: 19 px of a 100 px drag
+  in a low view). In a view flatter than about 6 degrees it pans at the scale of the grabbed point's distance. It releases follow.
+- **Orbit:** speed falls close to the target (`orbitSpeedFor`: 1 from 40 m out, floor 0.35); damping is by wall time
+  (`orbitDamping`). `maxPolarFor` stops the tilt 1 m above the ground, but never moves a pose already set.
+- **While following**, the target is the entity's centre: the wheel and pinch go through `applyPinchStep`, no closer than
+  `ORBIT_MIN_DISTANCE_M` (8 m, also `cameraTo`'s minimum), and double click does nothing.
+
+Set poses (`setCameraPose`, view presets, `cameraTo`, a scene rebuild) go through `placeCamera`, which drops a pending wheel zoom;
+the camera keys and the follow camera keep it, so the wheel works while a key is held. Tests: `tests/surface-camera.test.ts`,
+smoke `terminal-twin-close-up.smoke.ts`.
+
 Root cause of the old turning (spec #293, three.js OrbitControls source): `zoomToCursor` moved the camera down the cursor ray,
 but with `screenSpacePanning = false` it re-seated the target only when the view direction was more than 20 degrees below the
 horizon (`_TILT_LIMIT`); in shallower views the target stayed and `camera.lookAt(target)` turned the view towards the cursor's
@@ -337,10 +351,9 @@ turned 0.066 rad on the first notch pair). The view's camera settings (field of 
 shared with the tests that reproject points.
 
 Two fingers are not OrbitControls' (`touches.TWO` is set to an unknown value, which leaves it idle): `useTwinScene` tracks touch
-pointers and calls `modules/pinchGesture.ts#applyPinchStep` per move. A zoom scales camera and target about the ground point
-under the finger midpoint (so it stays under the fingers and the view does not turn), then a pan moves both so the point first
-touched stays under the midpoint. Client coordinates throughout. OrbitControls' own pinch scaled its pan to the orbit target's
-distance, so the grabbed point drifted 31 m in the phone smoke's test gesture. One finger (orbit) and the mouse stay
+pointers. Each move zooms about the surface first under the finger midpoint (`zoomAboutSurface`), then pans so that point stays
+under the midpoint (`SurfaceDrag`). Client coordinates throughout. OrbitControls' own pinch scaled its pan to the orbit target's
+distance, so the grabbed point drifted 31 m in the phone smoke's test gesture. One finger (orbit) stays
 OrbitControls'. Tests: `tests/pinch-gesture.test.ts`, smoke `terminal-twin-phone.smoke.ts` (it fails on the old controls).
 
 Phone layout: below 720 px the top bar wraps and the speed buttons scroll sideways. An over-wide top bar once stretched the whole
