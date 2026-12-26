@@ -2,12 +2,14 @@
  * [A] A strip of empty trailers parked beside the truck roads, one double row. Scenery only: the simulation does not know
  * it, and it never holds a container, so nothing here can be taken for a box the simulation tracks. The strip is
  * narrow on purpose: the ground beyond it belongs to the terminal's own scenery (at TTI a truck park, `PORT_PLOTS`).
- * `lotLayout` is a pure function of the landside graph; the scene part is three draw calls.
+ * `lotLayout` is a pure function of the landside graph; the scene part is at most four draw calls
+ * and one for shadows (`parkedVehicles.ts`).
  */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { LandsideGraph } from '../engine'
 import { withGroundDetail } from './groundDetail'
+import { ParkedVehicles, type ParkedSpot } from './parkedVehicles'
 import { StaticBatch, GROUND_ROTATION_X } from './staticBatch'
 
 export interface Rect {
@@ -17,11 +19,8 @@ export interface Rect {
   z1: number
 }
 
-export interface ParkedTrailer {
-  x: number
-  z: number
-  /** Rotation about +Y (rad); the trailer's length lies along z at 0. */
-  yaw: number
+/** The trailer's length lies along z at yaw 0. */
+export interface ParkedTrailer extends ParkedSpot {
   /** Index into `TRAILER_COLOURS`. */
   colour: number
 }
@@ -99,21 +98,56 @@ function tonedBoxes(list: [w: number, h: number, d: number, x: number, y: number
   return merged
 }
 
-/** An empty skeletal chassis on its landing legs: beams, bolsters, legs and three axles. */
-const trailerGeometry = (): THREE.BufferGeometry =>
-  tonedBoxes([
-    [0.18, 0.34, 12.6, -0.5, 1.12, 0, 1],
-    [0.18, 0.34, 12.6, 0.5, 1.12, 0, 1],
-    [2.44, 0.2, 0.3, 0, 1.2, 6, 1],
-    [2.44, 0.2, 0.3, 0, 1.2, 0.1, 1],
-    [2.44, 0.24, 0.3, 0, 1.18, -6, 1],
-    [0.14, 0.95, 0.16, -0.8, 0.5, 3.4, 0.6],
-    [0.14, 0.95, 0.16, 0.8, 0.5, 3.4, 0.6],
-    ...[-5, -3.7, -2.4].flatMap((z): Parameters<typeof tonedBoxes>[0] => [
-      [0.42, 0.96, 0.92, -1, 0.5, z, 0.12],
-      [0.42, 0.96, 0.92, 1, 0.5, z, 0.12],
-    ]),
-  ])
+/** Wheels of an empty chassis: axles along z, tyre radius, outer face and width (m). */
+const WHEEL = { axles: [-5, -3.7, -2.4], radius: 0.48, outer: 1.21, width: 0.42 }
+
+/** Beams, bolsters and landing legs of an empty skeletal chassis. */
+const CHASSIS: Parameters<typeof tonedBoxes>[0] = [
+  [0.18, 0.34, 12.6, -0.5, 1.12, 0, 1],
+  [0.18, 0.34, 12.6, 0.5, 1.12, 0, 1],
+  [2.44, 0.2, 0.3, 0, 1.2, 6, 1],
+  [2.44, 0.2, 0.3, 0, 1.2, 0.1, 1],
+  [2.44, 0.24, 0.3, 0, 1.18, -6, 1],
+  [0.14, 0.95, 0.16, -0.8, 0.5, 3.4, 0.6],
+  [0.14, 0.95, 0.16, 0.8, 0.5, 3.4, 0.6],
+]
+
+/** Puts a part made facing +z on a wheel, facing outwards, in one grey level. */
+function wheelPart(geo: THREE.BufferGeometry, side: number, x: number, z: number, tone: number): THREE.BufferGeometry {
+  geo.rotateY((side * Math.PI) / 2).translate(side * x, WHEEL.radius, z)
+  return geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(geo.getAttribute('position').count * 3).fill(tone), 3))
+}
+
+function merge(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const merged = mergeGeometries(parts)!
+  for (const p of parts) p.dispose()
+  return merged
+}
+
+/** From far off, and for shadows: no landing legs, and the tyres of a side are one box with three rims. */
+function farTrailerGeometry(): THREE.BufferGeometry {
+  const { axles, radius, outer, width } = WHEEL
+  const middle = (axles[0] + axles[2]) / 2
+  const tyres = [-1, 1].map((side): (typeof CHASSIS)[number] => [width, 2 * radius, axles[2] - axles[0] + 2 * radius, side * (outer - width / 2), radius, middle, 0.12])
+  const rims = axles.flatMap((z) => [-1, 1].map((side) => wheelPart(new THREE.PlaneGeometry(0.46, 0.46), side, outer + 0.02, z, 1.1)))
+  return merge([tonedBoxes([...CHASSIS.slice(0, 5), ...tyres]), ...rims])
+}
+
+/** Nearby: round tyres with a rim, on axles. */
+function nearTrailerGeometry(): THREE.BufferGeometry {
+  const { axles, radius, outer, width } = WHEEL
+  const parts = [tonedBoxes([...CHASSIS, ...axles.map((z): (typeof CHASSIS)[number] => [1.7, 0.14, 0.14, 0, radius, z, 0.4])])]
+  for (const z of axles) {
+    for (const side of [-1, 1]) {
+      parts.push(
+        wheelPart(new THREE.CylinderGeometry(radius, radius, width, 10, 1, true).rotateX(Math.PI / 2), side, outer - width / 2, z, 0.12),
+        wheelPart(new THREE.CircleGeometry(radius, 10), side, outer, z, 0.12),
+        wheelPart(new THREE.CircleGeometry(0.28, 8), side, outer + 0.01, z, 1.1),
+      )
+    }
+  }
+  return merge(parts)
+}
 
 /** The lot as a group; everything it makes goes through `track` for disposal. */
 export function buildLandsideLot(layout: LotLayout, track: <T extends { dispose(): void }>(thing: T) => T): THREE.Group {
@@ -131,16 +165,14 @@ export function buildLandsideLot(layout: LotLayout, track: <T extends { dispose(
   for (const l of layout.lines) flat(l, 0.06, paint)
   for (const m of batch.build(track)) group.add(m)
 
-  const material = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 }))
-  const mesh = track(new THREE.InstancedMesh(track(trailerGeometry()), material, layout.trailers.length))
-  mesh.name = 'parkedTrailers'
-  const m = new THREE.Matrix4()
-  const colour = new THREE.Color()
-  layout.trailers.forEach((t, i) => {
-    mesh.setMatrixAt(i, m.makeRotationY(t.yaw).setPosition(t.x, 0.04, t.z))
-    mesh.setColorAt(i, colour.set(TRAILER_COLOURS[t.colour]))
-  })
-  mesh.castShadow = mesh.receiveShadow = true
-  group.add(mesh)
+  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 })
+  group.add(new ParkedVehicles(layout.trailers, {
+    name: 'parkedTrailers',
+    near: nearTrailerGeometry(),
+    far: farTrailerGeometry(),
+    material,
+    y: 0.04,
+    paint: { instanceColor: (i) => TRAILER_COLOURS[layout.trailers[i].colour] },
+  }, track))
   return group
 }
