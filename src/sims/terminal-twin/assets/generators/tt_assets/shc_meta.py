@@ -4,7 +4,7 @@ import bpy
 from .shc import (
     ATLAS, ATTACH_Z, AXLE_Z, CELL, CORNERS, FRAME_HALF_LEN, HOIST_TRAVEL, LEG_X, LEG_Y, PLATE_ATLAS, PLATE_COLS, PLATE_COUNT,
     PLATE_FIRST, PLATE_ROWS, PLATE_TILE_H, PLATE_TILE_W, REGIONS, SPREADER_FLOAT, SWATCHES, SWATCH_COLS, SWATCH_ORDER, TOP_UNDER, TWIST_DEG,
-    TYRE_GAP, TYRE_R, TYRE_W,
+    SPREADER_HALF_X, SPREADER_STROKE, TELESCOPES, TYRE_GAP, TYRE_R, TYRE_W,
 )
 
 TWISTLOCK_X, TWISTLOCK_Y = 6.0, 1.138  # ISO 1161 casting centres of a 40 ft box (m)
@@ -126,9 +126,12 @@ def sidecar(info):
     nodes.append({'name': 'hoist', 'parent': 'LOD*', 'role': 'rig', 'pivot': _gl((0, 0, ATTACH_Z)), 'axis': '+Y',
                   'description': 'lifting frame on the leg guides; pivot = container attach plane at rest (raised); travels down (negative)'})
     nodes.append({'name': 'spreader', 'parent': 'hoist', 'role': 'rig', 'pivot': _gl((0, 0, ATTACH_Z)), 'axis': '+Y',
-                  'description': 'telescopic 40 ft spreader hung from the hoist frame; small float travel'})
+                  'description': 'telescopic spreader hung from the hoist frame, 40 ft at rest; small float travel'})
+    for side, sx in TELESCOPES:
+        nodes.append({'name': f'spreader_tele_{side}', 'parent': 'spreader', 'role': 'rig', 'pivot': _gl((sx * SPREADER_HALF_X, 0, ATTACH_Z)), 'axis': '-X' if sx > 0 else '+X',
+                      'description': f'{side} end of the spreader (end beam, telescopic tubes; LOD0 only): 0 = 40 ft, full travel = 20 ft'})
     for n, sx, sy in CORNERS:
-        nodes.append({'name': f'twistlock_{n}', 'parent': 'spreader', 'role': 'rig',
+        nodes.append({'name': f'twistlock_{n}', 'parent': 'spreader_tele_fore' if sx > 0 else 'spreader_tele_aft', 'role': 'rig',
                       'pivot': _gl((sx * TWISTLOCK_X, sy * TWISTLOCK_Y, ATTACH_Z)), 'axis': '+Y',
                       'description': 'twist-lock; 0 = unlocked, 90 degrees = locked'})
     # Every rig node is an empty at its pivot; the mesh is its `<name>_geo` child (LOD2 keeps only a bare spreader plate).
@@ -139,6 +142,9 @@ def sidecar(info):
         limits[f'steer_{n}'] = {'type': 'rotation', 'axis': '+Y', 'minDeg': -35, 'maxDeg': 35, 'rest': 0, 'tag': 'A'}
         limits[f'wheel_{n}'] = {'type': 'rotation', 'axis': '+Z', 'minDeg': -360, 'maxDeg': 360, 'rest': 0, 'continuous': True, 'tag': 'A'}
         limits[f'twistlock_{n}'] = {'type': 'rotation', 'axis': '+Y', 'minDeg': 0, 'maxDeg': TWIST_DEG, 'rest': 0, 'tag': 'A'}
+    for side, sx in TELESCOPES:
+        limits[f'spreader_tele_{side}'] = {'type': 'translation', 'axis': '-X' if sx > 0 else '+X', 'minM': 0, 'maxM': round(SPREADER_STROKE, 4), 'rest': 0, 'tag': 'V',
+                                           'note': 'inwards: 0 = 40 ft, maxM = 20 ft (ISO 1161 casting spacing 11.985 m and 5.853 m)'}
     limits['hoist'] = {'type': 'translation', 'axis': '+Y', 'minM': -HOIST_TRAVEL, 'maxM': 0, 'rest': 0, 'tag': 'A'}
     limits['spreader'] = {'type': 'translation', 'axis': '+Y', 'minM': 0, 'maxM': SPREADER_FLOAT, 'rest': 0, 'tag': 'A'}
     return {
@@ -182,7 +188,7 @@ def sidecar(info):
              'source': 'the same reference photographs'},
             {'fact': 'frame, tyre, cab, engine and ladder proportions', 'tag': 'A', 'reason': 'no manufacturer drawing; sized from the photographs so a 40 ft HC box fits the tunnel with margin'},
             {'fact': 'clear height 6.4 m (one box over a stacked box), clear width about 4.0 m between tyres', 'tag': 'A'},
-            {'fact': '40 ft spreader with end beams, telescopic tubes and four twist-locks at the ISO 1161 casting centres', 'tag': 'V',
+            {'fact': '20 to 40 ft telescopic spreader with end beams, tubes and four twist-locks at the ISO 1161 casting centres', 'tag': 'V',
              'source': 'ISO 1161 / ISO 668'},
             {'fact': 'cab with a leaning front screen, tinted glass, roof work lights and beacons', 'tag': 'A',
              'source': 'styled after the CC0 straddle-carrier v1 model (tevy.dev); modelled anew, no geometry or textures copied'},

@@ -4,7 +4,7 @@ import bpy
 from .asc import (
     ATLAS, BEACONS, BRIDGE_TOP, BRIDGE_UNDER, CELL, CORNERS, DESIGN_TIERS, GANTRY_TRAVEL, HC_H, REGIONS, REST_PLANE, ROPE_REST_LEN,
     ROPE_TOP_Z, ROW_PITCH, ROWS, RX, SPAN, SPREADER_FLOAT, SWATCHES, SWATCH_ORDER, TIER_PITCH, TROLLEY_TRAVEL, TROLLEY_Z, TWIST_DEG,
-    TWIST_X, TWIST_Y, UNIT_LABEL, BEACON_Z, HEADBLOCK_Z1, LEG_W, SILL_HALF,
+    SPREADER_HALF_Y, SPREADER_STROKE, TELESCOPES, TWIST_X, TWIST_Y, UNIT_LABEL, BEACON_Z, HEADBLOCK_Z1, LEG_W, SILL_HALF,
 )
 
 
@@ -109,8 +109,11 @@ def sidecar(info):
         {'name': 'hoist', 'parent': 'trolley', 'role': 'rig', 'pivot': _gl((0, 0, REST_PLANE)), 'axis': '+Y',
          'description': 'head block with sheaves and hangers; pivot = container attach plane at rest (raised); travels down (negative)'},
         {'name': 'spreader', 'parent': 'hoist', 'role': 'rig', 'pivot': _gl((0, 0, REST_PLANE)), 'axis': '+Y',
-         'description': 'telescopic 40 ft spreader hung from the head block, long axis along the rails; small float travel'},
+         'description': 'telescopic spreader hung from the head block, long axis along the rails, 40 ft at rest; small float travel'},
     ]
+    for side, sy in TELESCOPES:
+        nodes.append({'name': f'spreader_tele_{side}', 'parent': 'spreader', 'role': 'rig', 'pivot': _gl((0, sy * SPREADER_HALF_Y, REST_PLANE)), 'axis': '+Z' if sy > 0 else '-Z',
+                      'description': f'{side} end of the spreader (end beam, flippers, telescopic tubes; LOD0 only): 0 = 40 ft, full travel = 20 ft'})
     twist = []
     limits = {
         'gantry': {'type': 'translation', 'axis': '+Z', 'minM': -GANTRY_TRAVEL, 'maxM': GANTRY_TRAVEL, 'rest': 0, 'tag': 'A',
@@ -120,9 +123,12 @@ def sidecar(info):
         'hoist': {'type': 'translation', 'axis': '+Y', 'minM': hoist_min, 'maxM': 0, 'rest': 0, 'tag': 'A'},
         'spreader': {'type': 'translation', 'axis': '+Y', 'minM': 0, 'maxM': SPREADER_FLOAT, 'rest': 0, 'tag': 'A'},
     }
+    for side, sy in TELESCOPES:
+        limits[f'spreader_tele_{side}'] = {'type': 'translation', 'axis': '+Z' if sy > 0 else '-Z', 'minM': 0, 'maxM': round(SPREADER_STROKE, 4), 'rest': 0, 'tag': 'V',
+                                           'note': 'inwards: 0 = 40 ft, maxM = 20 ft (ISO 1161 casting spacing 11.985 m and 5.853 m)'}
     for n, sy, sx in CORNERS:
         pos = _gl((sx * TWIST_X, sy * TWIST_Y, REST_PLANE))
-        nodes.append({'name': f'twistlock_{n}', 'parent': 'spreader', 'role': 'rig', 'pivot': pos, 'axis': '+Y',
+        nodes.append({'name': f'twistlock_{n}', 'parent': 'spreader_tele_fore' if sy > 0 else 'spreader_tele_aft', 'role': 'rig', 'pivot': pos, 'axis': '+Y',
                       'description': 'twist-lock; 0 = unlocked, 90 degrees = locked'})
         twist.append({'name': f'twistlock_{n}', 'node': 'spreader', 'position': [round(sx * TWIST_X, 4), 0, round(-sy * TWIST_Y, 4)], 'tag': 'V',
                       'source': 'ISO 1161 casting centres of a 40 ft box (twist-lock positions at hoist rest)'})
@@ -133,7 +139,9 @@ def sidecar(info):
         'trolley': 'trolley frame, wheels, machinery houses, drums and motors',
         'ropes': 'four rope strands (1 m, scaled by the stretch rule)',
         'hoist': 'head block with sheaves and hangers (LOD2: with the spreader box)',
-        'spreader': 'telescopic 40 ft spreader',
+        'spreader': 'centre housing of the telescopic spreader (LOD1: the whole 40 ft spreader)',
+        'spreader_tele_fore': 'fore end beam, flippers and telescopic tubes',
+        'spreader_tele_aft': 'aft end beam, flippers and telescopic tubes',
     }
     for n, text in geo_text.items():
         nodes.append({'name': f'{n}_geo', 'parent': n, 'role': 'mesh', 'description': text})
@@ -183,7 +191,7 @@ def sidecar(info):
             {'fact': 'leg, girder, trolley and e-house proportions; 24.7 m overall height; bridge underside 20.0 m', 'tag': 'A',
              'reason': 'no manufacturer drawing in the repo; sized so a 5-high stack plus a carried box fits under the bridge'},
             {'fact': 'portal length 9.4 m (sill) plus buffers, so two ASCs fit the engine 12 m minimum centre separation', 'tag': 'A'},
-            {'fact': '40 ft spreader with end beams, telescopic tubes and four twist-locks at the ISO 1161 casting centres', 'tag': 'V', 'source': 'ISO 1161 / ISO 668'},
+            {'fact': '20 to 40 ft telescopic spreader with end beams, tubes and four twist-locks at the ISO 1161 casting centres', 'tag': 'V', 'source': 'ISO 1161 / ISO 668'},
             {'fact': 'TTI ALGECIRAS, ZPMC and "40 t" plates baked into the atlas (text only), numbered bridge panels 1..8 over the rows', 'tag': 'P', 'source': 'asc-* reference photos'},
             {'fact': 'beacon positions: one amber gantry-alarm lamp on the rail-end face of each leg', 'tag': 'A', 'reason': 'no beacons are visible in the photos'},
             {'fact': 'rope strands are a scaled node (rest length follows the hoist); stiffener ribs, grating and rungs as boxes', 'tag': 'M', 'reason': 'triangle budget'},

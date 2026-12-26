@@ -20,8 +20,7 @@
  * - **Failed load:** the rig spreader stays, and the file is asked for again after a back-off (`HERO_EQUIPMENT_RETRY_MS`,
  *   doubling to `HERO_EQUIPMENT_RETRY_MAX_MS`) for as long as the spreader stays chosen. While it waits on the back-off
  *   the level counts as settled.
- * - **Follow the rig:** the rig code moves its own nodes (twistlock turn, telescoping, the 20 ft squeeze of the ASC
- *   and SHC spreader). Each frame every hero node that has a rig node of the same name takes that node's local
+ * - **Follow the rig:** the rig code moves its own nodes (twistlock turn, telescoping). Each frame every hero node that has a rig node of the same name takes that node's local
  *   transform, relative to rest: `hero = rigNow x rigRest^-1 x heroRest`. So the hero spreader shows exactly the
  *   motion the rig shows, whatever the rig code does to a node.
  * - **Release:** a spreader no longer chosen (farther away, rig left LOD0, cap lowered) fades back out over

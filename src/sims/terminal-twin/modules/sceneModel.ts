@@ -67,7 +67,7 @@ import {
   vesselClass,
   type VesselClassSpec,
 } from '../scenario/vesselClasses'
-import type { Delta, HatchPanelChange, NewContainer } from '../worker/protocol'
+import type { Delta, HatchPanelChange, NewContainer, NextLift } from '../worker/protocol'
 import type { MovesCount } from './vesselStatus'
 
 /** [A] ISO container outer dimensions (m): length, height, width. */
@@ -327,6 +327,8 @@ export class SceneModel {
   /** Display-only ROB boxes of all vessels (spec #106), drawn in the hulls by `VesselHulls`. */
   readonly robBoxes: readonly RobBox[]
   private readonly hatchSpecs: Record<string, HatchPanelSpec> = {}
+  /** Per crane and SHC: its assigned lifts in time order. */
+  private nextLifts: Record<string, NextLift[]> = {}
   /** Per panel: its state changes in time order (a panel with none is secured on its hatch). */
   private hatchTimeline: Record<string, HatchPanelChange[]> = {}
 
@@ -528,6 +530,7 @@ export class SceneModel {
       if (e.kind === 'truck') this.truckArrival[e.id] ??= e.t
       if (e.kind === 'truck' && e.loadSize) this.truckLoad[e.id] = e.loadSize
     }
+    for (const l of delta.nextLifts ?? []) (this.nextLifts[l.equipmentId] ??= []).push(l)
     for (const r of delta.reservations ?? []) (this.reservations[r.zone] ??= []).push(r)
     for (const h of delta.hatch ?? []) this.hatchTimeline[h.panelId]?.push(h)
   }
@@ -599,7 +602,7 @@ export class SceneModel {
       const i = lastAtOrBefore(list, time, (e) => e.t)
       if (i > 0) list.splice(0, i)
     }
-    for (const list of [...Object.values(this.custody), ...Object.values(this.status)]) {
+    for (const list of [...Object.values(this.custody), ...Object.values(this.status), ...Object.values(this.nextLifts)]) {
       const i = lastAtOrBefore(list, time, (e: { t: number }) => e.t)
       if (i > 0) list.splice(0, i)
     }
@@ -734,6 +737,12 @@ export class SceneModel {
       return i < 0 ? list[0].from : positionAt(list[i], time)
     }
     return { x: value('trolley', start.x), z: value('gantry', start.z), hoistY: value('hoist', start.hoistY) }
+  }
+
+  /** The lift a crane or SHC was last sent to by `time` (it may have made it already), undefined before the first. */
+  nextLift(id: string, time: number): NextLift | undefined {
+    const list = this.nextLifts[id] ?? []
+    return list[lastAtOrBefore(list, time, (l) => l.t)]
   }
 
   /** True while the STS or ASC `id` travels along its rails at `time` (a gantry-axis segment is in progress). Drives the gantry beacons. */

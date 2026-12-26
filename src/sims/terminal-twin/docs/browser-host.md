@@ -72,6 +72,7 @@ kpiSeries kpiHeadline dashboard summary invariants eventLog checkpoints`. `kpiHe
 - `custody`: `CustodyChange` per container whose last custody record is this event; ground positions carry `x`
   (payload x, else the crane's gantry X), STS twin lifts carry `dx` (+/- `HALF_OFFSET_M`).
 - `hatch`: `HatchPanelChange` from `hatchChangeOf` (lashing released, lifted, in laydown, replaced, secured).
+- `nextLifts`: `NextLift` (box count and size) when an STS, ASC or SHC is sent to its next lift; its spreader takes that length on the way.
 - `entities`: `EntityStateChange` on status change for sts, shc, asc, truck (with `loadSize`; `gone` on
   `TruckDeparted`) and vessel (with `berthX`, `firstMoveS`, a view field from `SimQuery.vesselFirstMoveS`).
 - `reservations` (new ids only), `events` (`EventSummary`, capped at `EVENT_SUMMARY_CAP` 200), `eventCounts`,
