@@ -9,8 +9,8 @@
 import * as THREE from 'three'
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { STALL_LENGTH_M, TRUCK_DECK_M } from '../engine'
-import { TRUCK } from './equipmentDims'
+import { TRUCK_DECK_M } from '../engine'
+import { TRUCK, TRUCK_BAY } from './equipmentDims'
 import type { SceneModel } from './sceneModel'
 import { TruckRig, type TruckModels, type TruckRigState } from './truckAssets'
 import { offerHeroEquipmentAtLod0, type HeroOfferSink } from './heroEquipmentMount'
@@ -205,19 +205,21 @@ export class LandsideScene {
     }
     plane(eastX - inX0, 0.15, (eastX + inX0) / 2, roadInZ, line, 0.06) // centre lines
     plane(eastX - outX0, 0.15, (eastX + outX0) / 2, roadOutZ, line, 0.06)
-    // stall spurs
+    // stall spurs, each with a bay long enough for the whole truck
+    const bayL = TRUCK_BAY.rearM + TRUCK_BAY.frontM
+    const bayDz = (TRUCK_BAY.frontM - TRUCK_BAY.rearM) / 2
     for (const s of g.stalls) {
       plane(3.6, g.gate.roadInZ - s.z + 1, s.x, (s.z + g.gate.roadInZ) / 2, asphalt, 0.05, true)
-      plane(3.6, STALL_LENGTH_M, s.x, s.z, yellow, 0.07)
-      plane(3.2, STALL_LENGTH_M - 0.5, s.x, s.z, asphalt, 0.075)
+      plane(3.6, bayL, s.x, s.z + bayDz, yellow, 0.07)
+      plane(3.2, bayL - 0.5, s.x, s.z + bayDz, asphalt, 0.075)
     }
     // holding positions (TT-R16): a spur off the inbound road with a blue-edged bay at its end, well clear of the roads
     const blue = this.track(new THREE.MeshStandardMaterial({ color: '#2e86c1', roughness: 0.8 }))
     for (const h of g.holding) {
       plane(3.6, g.gate.roadInZ - h.z + 1, h.x, (h.z + g.gate.roadInZ) / 2, asphalt, 0.05, true)
-      plane(3.6, STALL_LENGTH_M, h.x, h.z, blue, 0.07)
-      plane(3.2, STALL_LENGTH_M - 0.5, h.x, h.z, asphalt, 0.075)
-      plane(2.4, 0.5, h.x, h.z + STALL_LENGTH_M / 2 - 1.5, blue, 0.08) // stop bar at the end of the bay
+      plane(3.6, bayL, h.x, h.z + bayDz, blue, 0.07)
+      plane(3.2, bayL - 0.5, h.x, h.z + bayDz, asphalt, 0.075)
+      plane(2.4, 0.5, h.x, h.z + TRUCK_BAY.frontM - 0.75, blue, 0.08) // stop bar at the end of the bay
     }
     // gate: lane pavement from the roads to the queue, lane lines, kiosks and a canopy over the kiosk row
     const laneW = 3.6 // placeholder lane pitch (the engine pitch is GATE_LANE_W_M plus islands; the placeholder is only an approximation)

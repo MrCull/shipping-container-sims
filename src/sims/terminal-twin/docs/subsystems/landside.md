@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.77.0.
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -54,7 +54,7 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   gate cluster (west)                         blocks (stalls at their landside end)
   in lanes | OOG | out lanes   kiosks at roadOutZ + 14, queue behind the in lanes
   RO westbound  <-------------------------------------------+   z = roadInZ + 8
-  RI eastbound  ---H--H--+-------+--S----+--S--------S----->+   z = last stall z + 10
+  RI eastbound  ---H--H--+-------+--S----+--S--------S----->+   z = last stall z + 14.5
                          | spur  | spur  |   one dead-end spur per stall (reverse in, drive out)
                         stall   stall   stall    S = a stall's set-up point, setupM east of its junction
 
@@ -80,7 +80,9 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   graph is unchanged.
 - **Transfer stalls** stand `STALL_PITCH_M` 4.5 m apart, centred across the block, so five of them fit between the legs of
   the ASC that serves them: the outer trucks, mirrors included, clear the legs by about 1.5 m (5.5 m before 0.76.0, where
-  the legs went through them). `tests/stall-reverse-in.test.ts` pins the clearance.
+  the legs went through them). The inbound road's centre line is `ROAD_GAP_M` 14.5 m from the stall centres (10 m
+  before 0.77.0), so a parked cab, 9.5 m ahead of the centre, stops 1.5 m short of the 7 m wide road; the painted bay
+  (`modules/equipmentDims.ts#TRUCK_BAY`) holds the whole truck. `tests/stall-reverse-in.test.ts` pins both clearances.
 - **Set-up points and the reverse-in** (#455, `stallReverse`): one road node per stall `setupM` east of its junction,
   added also where it falls between or on other stalls' junctions (the road runs at least 8 m past the last one).
   `stallReverse[<stall>]` holds `setupNode`, the edge pair the truck backs along (westbound road edge set-up to

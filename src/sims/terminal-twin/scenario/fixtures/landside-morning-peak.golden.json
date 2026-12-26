@@ -3,10 +3,10 @@
   "seed": 21,
   "status": "ended",
   "endReason": "simDurationS >= 5400",
-  "eventLogHash": "00eb2d6cdb5853",
+  "eventLogHash": "11d041e2d7ce29",
   "kpis": {
     "simTimeS": 5400,
-    "eventsProcessed": 2638,
+    "eventsProcessed": 2636,
     "movesCompleted": 24,
     "vesselsCompleted": 1,
     "sts": {
@@ -141,9 +141,9 @@
       },
       "ascDispatch": {
         "handler": "strategy:waterside-first",
-        "calls": 176,
-        "resolved": 176,
-        "ok": 176,
+        "calls": 175,
+        "resolved": 175,
+        "ok": 175,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -435,38 +435,38 @@
       "gateQueue": 0,
       "gateQueueMax": 4,
       "turnTimeS": {
-        "mean": 570.504,
-        "max": 1330.352
+        "mean": 572.701,
+        "max": 1331.53
       },
       "gateWaitS": {
-        "mean": 65.335,
+        "mean": 65.509,
         "max": 367.662
       },
       "stallAllocWaitS": {
-        "mean": 136.485,
-        "max": 715.276
+        "mean": 136.561,
+        "max": 714.526
       },
       "stallWaitS": {
-        "mean": 169.829,
-        "max": 896.096
+        "mean": 168.329,
+        "max": 893.846
       },
       "gateProcessingS": {
         "mean": 40,
         "max": 40
       },
       "internalDriveS": {
-        "mean": 54.926,
-        "max": 58.526
+        "mean": 57.176,
+        "max": 60.776
       },
       "totalTurnaroundS": {
-        "mean": 706.219,
-        "max": 1466.904
+        "mean": 708.416,
+        "max": 1468.083
       },
       "road": {
-        "meanTrucks": 1.1,
+        "meanTrucks": 1.129,
         "maxTrucks": 4
       },
-      "serviceS": 327.553,
+      "serviceS": 326.018,
       "transactions": {
         "dropExport": 21,
         "pickImport": 10,
@@ -482,19 +482,19 @@
       "IMPORT": {
         "count": 21,
         "departed": 15,
-        "meanS": 2956.676,
+        "meanS": 2956.783,
         "maxS": 4864.958
       },
       "EXPORT": {
         "count": 33,
         "departed": 0,
-        "meanS": 2730.43,
+        "meanS": 2729.066,
         "maxS": 5400
       },
       "STORAGE": {
         "count": 9,
         "departed": 3,
-        "meanS": 2340.451,
+        "meanS": 2339.451,
         "maxS": 4437.42
       }
     },
@@ -536,7 +536,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 2211,
+    "checks": 2210,
     "violations": 0,
     "first": null
   },

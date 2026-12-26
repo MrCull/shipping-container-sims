@@ -71,7 +71,9 @@ import { assertValidScenario } from '../scenario/validate'
 // landside goldens change.
 // 0.76.0: transfer stalls 4.5 m apart instead of 5.5 m (`STALL_PITCH_M`), so the ASC legs clear the trucks in the outer
 // stalls. Truck routes and ASC trolley moves to the stalls change length: event-log hashes and the landside goldens change.
-export const ENGINE_VERSION = '0.76.0'
+// 0.77.0: the terminal road is 4.5 m further from the stalls (`ROAD_GAP_M`), so parked cabs stay off it. Truck routes
+// change length: event-log hashes and the landside goldens change.
+export const ENGINE_VERSION = '0.77.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
