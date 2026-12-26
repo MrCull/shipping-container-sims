@@ -1,6 +1,6 @@
 # Optimising browser frame rate
 
-Checked against ENGINE_VERSION 0.78.0.
+Checked against ENGINE_VERSION 0.80.0.
 
 Read this when the 3D view is slow, before you change posing, instancing, LODs, quality profiles or shadows, and when
 you write a smoke test that looks at frames. The pipeline itself is described in [../rendering-3d.md](../rendering-3d.md);
@@ -113,7 +113,12 @@ press P; `components/PerfReadout.vue`) does the measuring on any build, includin
 the deployed site, and downloads one JSON file. Code: `modules/frameBenchmark.ts` (plan, summary, report; pure, unit-tested)
 and `composables/useFrameBenchmark.ts` (runner). It reads quality, camera and playback through the store and the 3D view, never `window.__tt`.
 
-How to run it:
+**In one command:** `pnpm run tt:frame-bench <ref>...` does all of the steps below on this machine's GPU: `tt:frame-bench origin/main pr/485` builds both
+in temporary worktrees, runs them one at a time under the heavy lock in a windowless Chrome at 1600x900, prints the comparison and
+writes each JSON to `docs/benchmarks/`. `--passes 2` runs A B B A, which shows the noise; one pass is enough to see whether a build holds
+60 fps. It fails when the browser has no real GPU. Compare its numbers only with other windowless runs: the canvas differs from a pane or a window.
+
+How to run it by hand:
 
 0. **Quiet machine.** Run `scripts/bench-preflight.sh` (exit 1: a heavy job holds the machine, wait). It cannot see a plain `pnpm run verify` or a dev server, so also confirm no agent session is working here (`list_sessions` with `linked: true`, or ask the owner). A run beside another job gives pessimistic numbers; say so next to any number you record.
 1. Open the production site (or `pnpm run build && pnpm run preview`, then `/sim/terminal-twin`) in the browser and on the GPU you want to measure.
@@ -147,7 +152,7 @@ clock really advanced), the sim time span, and `simEnded`. Read `achievedSpeed` 
 dropped below 60 fps (repeat those before you judge) and anything that makes the comparison unfair. At the 60 Hz cap fps hides
 graphics cost: judge by the mean `gpuMs`. `--record` also copies the file or files into `docs/benchmarks/`.
 
-**Where to record the result:** `docs/benchmarks/` holds the file (`--record` creates it); add one line, date, machine,
+**Where to record the result:** every full run is committed, also one made only to decide on a merge. `docs/benchmarks/` holds the file (`tt:frame-bench` writes it, `--record` copies it); add one line, date, machine,
 browser and the headline numbers (Overview High fps and p99, close-up High fps, the x3600 `achievedSpeed`), in the
 Recorded numbers section below. The laptop run is #262.
 
@@ -316,7 +321,13 @@ triangles (covered by `sts-asset.test.ts` caps), a 1080p window, a production bu
   - A 1600x900 window (canvas 2400x1138 device px) also held 60 fps on High on both builds in the Overview, Yard, Quay and Gate presets.
   - GPU times are not in the JSON files: they come from an `EXT_disjoint_timer_query_webgl2` query wrapped around each animation frame during the same runs, and at the vsync cap the GPU may lower its clock, so compare them only with each other. One full run per build. Night, Auto and the Iris Xe laptop were not measured.
 
-- **`@load` specs and `tt:baseline` on the Iris Xe laptop (#262), 2026-11-22, engine 0.58.0, dev server, Playwright `--headed` (real Iris Xe; headless is SwiftShader).** Both `@load` specs had failed for one cause that was not load: they waited for more than 10 000 containers, but a fresh load of the TTI baseline holds 9 172, so the wait timed out on any GPU. Threshold lowered to 8 000. Container-closeup (10-box view vs Overview) then passes. Colour-by **fails on `dwell`**: pose ms per frame on the full TTI yard, livery base 3.4 to 3.5, line 2.6 to 3.9, pod 4.1 to 4.4, weight 2.2 to 3.9, iso 1.8 to 2.6, special 2.4 to 3.2, flow 2.4 to 2.9, **dwell 13.6 then 22.2** (limit base x 1.5 + 3 ms). Reproduced twice. Cause: `SceneRenderer.update` forced a full pose of every box each frame in a time-based mode (`dwell`, `departure`, `transit`), undoing posing by custody (#250). Fixed: a time-based mode now poses fully only when its 30 s colour bucket turns over or a pass ran out of colour budget; the colour-by smoke (with the `@load` spec) passes headed. `tt:baseline --skip-posing` ran in headless Chromium, so its rates (x60 40, x600 57, x1200 111, x3600 101 sim s per wall s) are software-GL and do not answer the #253 re-measure; that needs an engine-only run (`--skip-posing` in a headed browser or the in-process measure).
+- **Current main, the reference for the next windowless run: 2026-12-26 02:56 UTC, ENGINE_VERSION 0.79.0, commit 53db38d (#482 and #485 together).** `tt:frame-bench origin/main`: headless Chrome on the same Intel Arc 130V laptop, canvas 1600x854 at dpr 1, one pass. File: `docs/benchmarks/terminal-twin-benchmark-20261226T025621Z-headless-intel-arc-130v-gpu-8gb-53db38d.json`.
+  - 60 fps in all 20 stages (longest frame 17.4 ms). Mean GPU 7.23 ms, `cpuMs` 3.63 ms. Overview High GPU 7.1 ms, p99 16.9 ms; Close-up High 11.6 ms, the dearest stage, p99 16.9 ms. x3600 achieved x2,813.
+- **Two pull requests before their merge, same machine, browser and canvas, one pass each, 2026-12-26 UTC.** Files: `docs/benchmarks/`, names starting `terminal-twin-benchmark-20261226T010853Z` and `terminal-twin-benchmark-20261226T024354Z`.
+  - Coast, town and port (#474), 01:08, engine 0.76.0: 60 fps in all 20 stages, mean GPU 6.35 ms, `cpuMs` 3.59 ms, Close-up High GPU 11.6 ms, longest frame 33.4 ms, x3600 x2,854. The file names a local merge commit, d272532, with the same tree as the squash 963035a. Not comparable with the f5fc516 run above: the canvas is 19 % taller since the slimmer controls (#470).
+  - Realistic containers (#485), 02:43, commit 22a16fc, engine 0.78.0: 60 fps in all 20 stages, mean GPU 7.20 ms, `cpuMs` 3.61 ms, Close-up High GPU 10.7 ms, Overview High 7.1 ms, x3600 x2,869. The 0.85 ms over #474 covers every merge between the two, not #485 alone.
+
+- **`@load` specs and `tt:baseline` on the Iris Xe laptop (#262), 2026-11-22, engine 0.58.0, dev server, Playwright `--headed` (real Iris Xe; Playwright's own headless shell is SwiftShader, an installed Chrome run headless is not).** Both `@load` specs had failed for one cause that was not load: they waited for more than 10 000 containers, but a fresh load of the TTI baseline holds 9 172, so the wait timed out on any GPU. Threshold lowered to 8 000. Container-closeup (10-box view vs Overview) then passes. Colour-by **fails on `dwell`**: pose ms per frame on the full TTI yard, livery base 3.4 to 3.5, line 2.6 to 3.9, pod 4.1 to 4.4, weight 2.2 to 3.9, iso 1.8 to 2.6, special 2.4 to 3.2, flow 2.4 to 2.9, **dwell 13.6 then 22.2** (limit base x 1.5 + 3 ms). Reproduced twice. Cause: `SceneRenderer.update` forced a full pose of every box each frame in a time-based mode (`dwell`, `departure`, `transit`), undoing posing by custody (#250). Fixed: a time-based mode now poses fully only when its 30 s colour bucket turns over or a pass ran out of colour budget; the colour-by smoke (with the `@load` spec) passes headed. `tt:baseline --skip-posing` ran in headless Chromium, so its rates (x60 40, x600 57, x1200 111, x3600 101 sim s per wall s) are software-GL and do not answer the #253 re-measure; that needs an engine-only run (`--skip-posing` in a headed browser or the in-process measure).
 
 **Not measured yet:** real-GPU fps at night (night has no shadow pass); the close-up `@load` spec on a real GPU (Overview
 camera vs about 10 boxes wide, `cameraTo('B01', 40)`, annotation `frame-ms`); the frame cost of Low's 48 close-up faces

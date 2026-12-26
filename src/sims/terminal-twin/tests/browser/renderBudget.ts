@@ -2,7 +2,7 @@
  * Rendering-budget guard (#326), the pure part: compares the draw calls and triangles one frame drew at a fixed camera
  * with that camera's budget and words the failure. The smoke spec `terminal-twin-render-budget.smoke.ts` measures;
  * the budgets live in `renderBudget.budget.ts`. `RENDER_BUDGET_UPDATE=1` on the smoke run writes the measured counts
- * there (`updateBudgetSource`) with a reason placeholder the author replaces. Unit test: `tests/render-budget.test.ts`.
+ * there (`updateBudgetSource`) and swaps the old reason for a placeholder the author fills in. Unit test: `tests/render-budget.test.ts`.
  */
 
 export interface RenderCounts {
@@ -35,8 +35,8 @@ const fmt = (n: number): string => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '_
 
 /**
  * The budget file's source with each camera's budget set to `measured` (raised or lowered: a lighter scene gives its
- * room back) and, above the budgets, a reason placeholder naming the old and new counts. Unchanged when every count
- * already matches.
+ * room back) and the comment above the budgets replaced by a reason placeholder naming the old and new counts: the file
+ * says why the current counts are what they are, git has the earlier reasons. Unchanged when every count already matches.
  */
 export function updateBudgetSource(source: string, measured: Record<string, RenderCounts>, date: string): string {
   const changes: string[] = []
@@ -52,8 +52,8 @@ export function updateBudgetSource(source: string, measured: Record<string, Rend
     out = out.replace(re, `${hit[1]}${key}: { calls: ${m.calls}, triangles: ${fmt(m.triangles)} },`)
   }
   if (changes.length === 0) return source
-  const start = /^(\s*)start: /m.exec(out)
+  const start = /^([ \t]*)start: /m.exec(out)
   if (!start) throw new Error('no start budget line')
   const todo = `${start[1]}// ${RENDER_BUDGET_TODO} re-measured ${date}: ${changes.join('; ')}. Say what got heavier or lighter and why.\n`
-  return out.slice(0, start.index) + todo + out.slice(start.index)
+  return out.slice(0, start.index).replace(/(\n[ \t]*\/\/[^\n]*)+\n$/, '\n') + todo + out.slice(start.index)
 }

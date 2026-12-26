@@ -31,11 +31,12 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:assets:shots` | `cli/assets/screenshots.ts` | Screenshot every asset per LOD in the dev asset viewer |
 | `tt:looks` | `cli/looks.ts` | The same ten views of the TTI baseline (day, dusk, night), or your own cameras, for a before and an after, and the two side by side |
 | `tt:frame-report` | `cli/frameReport.ts` | Read one in-app benchmark file, or compare two |
+| `tt:frame-bench` | `cli/frameBench.ts` (+ `cli/frameBenchPlan.ts`) | Build one or more commits, run the in-app benchmark on this machine's GPU, compare and record |
 | `tt:sounds`, `tt:sounds:check` | `cli/sounds/build.ts` (+ `cli/sounds/synth.ts`) | Write or check the synthesized WAV files (CI) |
 | `tt:card` | `scripts/tt-menu-art.mjs --only home` | Regenerate the home page cover |
 | `tt:menu-art` | `scripts/tt-menu-art.mjs` | Regenerate the start screen pictures and the home page cover |
 
-Support files: `cli/handlerSets.ts` (named `--handlers` sets), `cli/snapshotFile.ts` (streamed JSON for huge
+Support files: `cli/browser.ts` (Vite on a free port and a browser with the GPU, for `tt:looks` and `tt:frame-bench`), `cli/handlerSets.ts` (named `--handlers` sets), `cli/snapshotFile.ts` (streamed JSON for huge
 snapshots), `cli/assets/glb.ts` (GLB JSON-chunk reader for the budget check).
 
 pnpm passes arguments after the script name straight through: `pnpm run tt:run --fixture x`. A literal `--` is handed
