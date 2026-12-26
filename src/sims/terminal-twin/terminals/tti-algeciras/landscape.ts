@@ -32,6 +32,19 @@ export function inlandM(x: number, z: number): number {
   return c.z === -Infinity ? 5000 : (z - c.z) / Math.hypot(1, c.slope)
 }
 
+/**
+ * [V] The flat land at the head of the bay that joins La Linea and the isthmus to the coast: how far from its own shore a
+ * point is (m), negative outside it. [A] its outline. The `scenery-shore` asset (La Linea's blocks, the runway) stands on it.
+ */
+function headlandM(x: number, z: number): number {
+  return Math.min(-2300 - x, -7100 + 120 * Math.sin(x / 700) - z, z + 9800)
+}
+
+/** The headland's height (m), just under the asset's ground, which falls from 8 m above the sea to 2 m on its east side. */
+function headlandHeight(x: number, z: number): number {
+  return SEA_Y + Math.min(THREE.MathUtils.clamp(headlandM(x, z) * 0.04, -6, 8), 1.3 + 6 * THREE.MathUtils.clamp((z + 8900) / 900, 0, 1))
+}
+
 /** Smooth noise, 0 to 1, over cells of 1 unit. */
 const NOISE = 64
 const noiseGrid = (() => {
@@ -61,11 +74,11 @@ export function landHeight(x: number, z: number): number {
   const shore = SEA_Y + THREE.MathUtils.clamp(inland * 0.04, -6, 3)
   const underBuiltGround = x > BUILT_GROUND.minX && x < BUILT_GROUND.maxX && z < BUILT_GROUND.maxZ
   if (underBuiltGround) return Math.min(shore, -1)
-  if (inland < 0) return shore
+  if (inland < 0) return Math.max(shore, headlandHeight(x, z))
   const rise = smoothstep(inland, 250, 3200)
   const hills = 40 * rise + 430 * smoothstep(inland, 1500, 4600) * Math.max(0, rolling(x, z, 2600) - 0.22)
   const mountains = 900 * smoothstep(inland, 4200, 9000) * rolling(x + 5000, z, 4200)
-  return shore + 22 * rise * rolling(x, z, 900) + hills + mountains
+  return Math.max(shore + 22 * rise * rolling(x, z, 900) + hills + mountains, headlandHeight(x, z))
 }
 
 const BEACH = new THREE.Color('#cdbd93')
@@ -77,7 +90,7 @@ const ROCK = new THREE.Color('#8d8a7c')
 
 function landColour(x: number, z: number, y: number, steep: number, target: THREE.Color): THREE.Color {
   const { smoothstep } = THREE.MathUtils
-  const inland = inlandM(x, z)
+  const inland = Math.max(inlandM(x, z), headlandM(x, z))
   target.lerpColors(FIELD, DRY, smoothstep(rolling(x, z, 700), 0.38, 0.62))
   target.lerp(WOOD, smoothstep(rolling(x + 3000, z, 1100) + y / 1400, 0.42, 0.6))
   target.lerp(TOWN, 0.85 * townDensity(x, z))

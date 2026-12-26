@@ -768,7 +768,7 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
     the sea (`tests/tti-landscape.test.ts` checks all nine). Keep the slope through the waterline even over more than one
     grid square and not flatter than about 0.04, or the shoreline turns into teeth from afar (depth precision).
   - `townscape.ts`: `town` (street blocks in 1.7 km chunks, so only those in view are drawn), `port` (sheds, truck park),
-    `fields` (scrub plots) and `trees` (two instanced meshes). Plots and sheds keep off the engine's roads (tested).
+    `fields` (scrub plots) and `trees` (three instanced meshes). Plots and sheds keep off the engine's roads (tested).
   - Buildings are painted boxes (`modules/meshPainter.ts`); `modules/facadeMaterial.ts` draws windows and cladding ribs in
     the shader and lights some windows after dark.
 - Built ground (`TTI_GROUND`, #147): the shared apron stops at the North Quay (`apronNorthM`), then the 200 m sea channel at

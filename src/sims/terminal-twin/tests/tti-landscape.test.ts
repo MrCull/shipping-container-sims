@@ -49,6 +49,13 @@ describe('the land', () => {
     expect(Math.max(...Array.from({ length: 60 }, (_, i) => landHeight(-3000 + i * 120, 5500)))).toBeGreaterThan(150)
   })
 
+  it('joins La Linea to the coast at the head of the bay, below its streets', () => {
+    for (let x = -6300; x <= -2700; x += 100) expect(landHeight(x, -8000), `x ${x}`).toBeGreaterThan(SEA_Y)
+    for (let x = -5300; x <= -2700; x += 100) for (let z = -8850; z <= -7450; z += 100) {
+      expect(landHeight(x, z)).toBeLessThan(SEA_Y + 2 + 6 * Math.min(1, (z + 8900) / 900))
+    }
+  })
+
   it('is one mesh facing up, the same every time', () => {
     const g = landGeometry()
     const normal = g.getAttribute('normal')

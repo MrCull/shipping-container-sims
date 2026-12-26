@@ -22,7 +22,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { jaggedRidge, ridge } from '../../modules/backdropGeometry'
 import { withGroundDetail } from '../../modules/groundDetail'
 import { createFacadeMaterial } from '../../modules/facadeMaterial'
-import { buildTrees } from '../../modules/trees'
+import { buildTrees, type TreeSpot } from '../../modules/trees'
 import { QUAY_ABOVE_WATER_M } from '../../scenario/vesselClasses'
 import type { SceneryContext, TerminalScenery } from '../types'
 import { NORTH_QUAY_LENGTH_M, ROCK, SURROUNDINGS, TTI_GROUND, TTI_ROAD_NORTH_END_X } from './constants'
@@ -87,7 +87,9 @@ export const TTI_SCENERY: TerminalScenery = {
     const trees = new THREE.Group()
     trees.name = 'trees'
     const leaves = track(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
-    for (const spots of [port.trees, town.trees]) {
+    // the port's, the north shore's and the inland ones apart: a camera facing the sea draws neither of the last two
+    const isNorth = (t: TreeSpot) => t.x < -TTI_GROUND.greenStartM
+    for (const spots of [port.trees, town.trees.filter(isNorth), town.trees.filter((t) => !isNorth(t))]) {
       const mesh = track(buildTrees(spots, leaves))
       track(mesh.geometry)
       trees.add(mesh)
