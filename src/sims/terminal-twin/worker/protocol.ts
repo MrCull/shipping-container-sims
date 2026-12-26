@@ -157,6 +157,15 @@ export interface HatchPanelChange {
   level?: number
 }
 
+/** What a crane or SHC lifts next (from the event that sends it to the box): its spreader takes that length on the way. */
+export interface NextLift {
+  equipmentId: string
+  t: number
+  /** Boxes of the lift (two for a twin-20) and the size of the box (or of the last one). */
+  count: number
+  size: ContainerSize
+}
+
 export interface EntityStateChange {
   kind: 'sts' | 'vessel' | 'shc' | 'asc' | 'truck'
   id: string
@@ -209,6 +218,8 @@ export interface Delta {
   /** Hatch panel state changes in this batch (TT-R10; absent when none). */
   hatch?: HatchPanelChange[]
   entities: EntityStateChange[]
+  /** Lifts assigned in this batch (absent when none). */
+  nextLifts?: NextLift[]
   /** Conflict-zone reservations made in this batch (overlay). */
   reservations: Reservation[]
   /** The most recent events of this batch (capped at EVENT_SUMMARY_CAP). */

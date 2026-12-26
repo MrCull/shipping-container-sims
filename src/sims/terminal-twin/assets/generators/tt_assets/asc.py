@@ -11,7 +11,7 @@ the `@LODn` suffix that keeps Blender's object names unique):
           ropes                (LOD0/1) four rope strands, pivot at the drum level; scaled along Y with the hoist.
           hoist                head block with sheaves and hangers; translates along Y; pivot = the twist-lock
                                plane at rest (raised).
-            spreader           telescopic 40 ft spreader (LOD2: no mesh, merged into `hoist`); small float travel
+            spreader           telescopic spreader, 40 ft at rest; LOD0: spreader_tele_fore|aft slide in for a 20 ft box, twist-locks on them (LOD2: no mesh, merged into `hoist`); small float travel
               twistlock_fl|fr|rl|rr   corner twist-locks (LOD0 only)
 
 Blender axes: X = across the rows (trolley travel, = glTF X), Y = along the block rails (gantry travel; glTF Z = -Y),
@@ -54,8 +54,12 @@ SPREADER_FLOAT = 0.35
 TWIST_DEG = 90
 GANTRY_TRAVEL = 200.0
 SPREADER_HALF_Y = 6.0
+SPREADER_HOUSING_HALF = 2.5          # [A] centre housing half length: shorter than a 20 ft box, so the end beams clear it when retracted
+SPREADER_STROKE = (11.985 - 5.853) / 2   # [V] ISO 1161 casting spacing, 40 ft less 20 ft, per end
+SPREADER_TUBE = 3.8                  # [A] telescopic tube length per end; it stays inside the housing at both ends of the stroke
 TWIST_X, TWIST_Y = 1.1295, 5.9925    # ISO 1161 casting centres of a 40 ft box (half width / half length)
 CORNERS = (('fl', 1, 1), ('fr', 1, -1), ('rl', -1, 1), ('rr', -1, -1))  # name, y sign (front = +Y), x sign
+TELESCOPES = (('fore', 1), ('aft', -1))    # sliding spreader ends: name, y sign (front = +Y)
 EHOUSE_X = (12.6, 14.4)
 TOTAL_HEIGHT = 24.7
 WHEEL_R, WHEEL_W = 0.45, 0.3
@@ -437,40 +441,55 @@ def hoist_mesh(detail, with_spreader=False):
     return p
 
 
-def spreader_mesh(detail):
-    """Telescopic 40 ft spreader; origin on the twist-lock plane at the centre. Long axis = Y."""
-    p = Part()
-    hl = SPREADER_HALF_Y
-    for sy in (-1, 1):
-        p.box((-1.4, sy * hl - 0.3, 0.04), (1.4, sy * hl + 0.3, 0.5), 'yellow')                 # end beams
-        if detail == 0:
-            p.box((-1.42, sy * hl - 0.32, 0.0), (-1.1, sy * hl + 0.32, 0.06), 'dark')            # casting guides
-            p.box((1.1, sy * hl - 0.32, 0.0), (1.42, sy * hl + 0.32, 0.06), 'dark')
-            p.box((-1.0, sy * hl - 0.1, 0.5), (1.0, sy * hl + 0.1, 0.62), 'steel')                # flippers
-            p.box((-1.46, sy * hl - 0.2, 0.1), (1.46, sy * hl + 0.2, 0.2), 'black', ('+x', '-x'))
-    p.box((-0.9, -3.2, 0.2), (0.9, 3.2, 0.7), 'yellow')                                          # centre housing
-    for sx in (-1, 1):
-        p.box((sx * 0.5 - 0.12, -hl, 0.28), (sx * 0.5 + 0.12, hl, 0.52), 'steel')                # telescopic tubes
-        if detail == 0:
-            for sy in (-1, 1):
-                p.box((sx * 0.5 - 0.16, sy * 3.2 - 0.06, 0.24), (sx * 0.5 + 0.16, sy * 3.2 + 0.06, 0.56), 'dark')
-    if detail == 1:
-        for sy in (-1, 1):
-            for sx in (-1, 1):
-                p.box((sx * 1.25 - 0.12, sy * (hl - 0.9) - 0.12, 0.5), (sx * 1.25 + 0.12, sy * (hl - 0.9) + 0.12, 0.8), 'black')
-                p.box((sx * 1.42 - 0.02, sy * hl - 0.32, 0.0), (sx * 1.42 + 0.02, sy * hl + 0.32, 0.06), 'dark')
-            p.box((-1.0, sy * hl - 0.1, 0.5), (1.0, sy * hl + 0.1, 0.62), 'steel')
-        p.box((-0.5, -0.6, 0.7), (0.5, 0.6, 1.0), 'dark')
+def _spreader_housing(p, detail):
+    """The fixed middle of the spreader: centre housing, tube collars, bands, junction box."""
+    hh = SPREADER_HOUSING_HALF
+    p.box((-0.9, -hh, 0.2), (0.9, hh, 0.7), 'yellow')                                            # centre housing
+    p.box((-0.5, -0.6, 0.7), (0.5, 0.6, 1.0), 'dark')                                            # junction box
     if detail == 0:
-        p.box((-0.5, -0.6, 0.7), (0.5, 0.6, 1.0), 'dark')
-        for sy in (-1, 1):
-            for sx in (-1, 1):
-                p.box((sx * 1.25 - 0.12, sy * (hl - 0.9) - 0.12, 0.5), (sx * 1.25 + 0.12, sy * (hl - 0.9) + 0.12, 0.8), 'black')   # flipper cylinders
-                p.beam((sx * 1.25, sy * (hl - 0.9), 0.8), (sx * 1.0, sy * (hl - 0.5), 0.55), 0.06, 0.06, 'zinc')
-            p.box((-0.35, sy * (hl + 0.3), 0.1), (0.35, sy * (hl + 0.3) + sy * 0.05, 0.4), 'amber', ('+y' if sy > 0 else '-y',))
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                p.box((sx * 0.5 - 0.16, sy * hh - 0.06, 0.24), (sx * 0.5 + 0.16, sy * hh + 0.06, 0.56), 'dark')   # tube collars
         for k in range(5):
-            y = -2.8 + k * 1.4
+            y = -2.2 + k * 1.075
             p.box((-0.92, y, 0.25), (0.92, y + 0.1, 0.68), 'blue_dark', ('+x', '-x', '+y', '-y'))
+
+
+def _spreader_end(p, detail, sy):
+    """What slides at the `sy` end, drawn extended (40 ft): end beam, guides, flippers and the two telescopic tubes."""
+    hl = SPREADER_HALF_Y
+    p.box((-1.4, sy * hl - 0.3, 0.04), (1.4, sy * hl + 0.3, 0.5), 'yellow')                      # end beam
+    p.box((-1.0, sy * hl - 0.1, 0.5), (1.0, sy * hl + 0.1, 0.62), 'steel')                       # flippers
+    for sx in (-1, 1):
+        p.box((sx * 0.5 - 0.12, min(sy * (hl - SPREADER_TUBE), sy * hl), 0.28), (sx * 0.5 + 0.12, max(sy * (hl - SPREADER_TUBE), sy * hl), 0.52), 'steel')   # telescopic tubes
+        p.box((sx * 1.25 - 0.12, sy * (hl - 0.15) - 0.12, 0.5), (sx * 1.25 + 0.12, sy * (hl - 0.15) + 0.12, 0.8), 'black')   # flipper cylinders
+        if detail == 0:
+            p.beam((sx * 1.25, sy * (hl - 0.15), 0.8), (sx * 1.0, sy * (hl + 0.2), 0.55), 0.06, 0.06, 'zinc')
+        else:
+            p.box((sx * 1.42 - 0.02, sy * hl - 0.32, 0.0), (sx * 1.42 + 0.02, sy * hl + 0.32, 0.06), 'dark')
+    if detail == 0:
+        p.box((-1.42, sy * hl - 0.32, 0.0), (-1.1, sy * hl + 0.32, 0.06), 'dark')                # casting guides
+        p.box((1.1, sy * hl - 0.32, 0.0), (1.42, sy * hl + 0.32, 0.06), 'dark')
+        p.box((-1.46, sy * hl - 0.2, 0.1), (1.46, sy * hl + 0.2, 0.2), 'black', ('+x', '-x'))
+        p.box((-0.35, sy * (hl + 0.3), 0.1), (0.35, sy * (hl + 0.3) + sy * 0.05, 0.4), 'amber', ('+y' if sy > 0 else '-y',))
+
+
+def spreader_mesh(detail):
+    """The fixed housing of the telescopic spreader; origin on the twist-lock plane at the centre, long axis = Y. LOD1 has
+    the whole 40 ft spreader in this one mesh (no telescope nodes: the renderer squeezes it, too far away to tell)."""
+    p = Part()
+    _spreader_housing(p, detail)
+    if detail > 0:
+        for sy in (-1, 1):
+            _spreader_end(p, detail, sy)
+    return p
+
+
+def telescope_mesh(sy):
+    """One sliding end of the LOD0 spreader, about its pivot: the end beam centre on the twist-lock plane, at 40 ft."""
+    p = Part()
+    _spreader_end(p, 0, sy)
+    p.m.shift((0.0, sy * SPREADER_HALF_Y, 0.0))
     return p
 
 
@@ -575,8 +594,9 @@ def build_lod(root, level, material):
     hoist = add(hoist_mesh(level), 'hoist', trolley, (0, 0, REST_PLANE - TROLLEY_Z))
     spreader = add(spreader_mesh(level), 'spreader', hoist, (0, 0, 0))
     if level == 0:
+        ends = {sy: add(telescope_mesh(sy), f'spreader_tele_{side}', spreader, (0, sy * SPREADER_HALF_Y, 0)) for side, sy in TELESCOPES}
         for name, sy, sx in CORNERS:
-            add(twistlock_mesh(), f'twistlock_{name}', spreader, (sx * TWIST_X, sy * TWIST_Y, 0.0))
+            add(twistlock_mesh(), f'twistlock_{name}', ends[sy], (sx * TWIST_X, sy * (TWIST_Y - SPREADER_HALF_Y), 0.0))
     return lod, tris, parts
 
 

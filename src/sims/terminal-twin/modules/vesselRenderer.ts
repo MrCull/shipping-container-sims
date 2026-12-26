@@ -80,6 +80,7 @@ interface VesselEntry {
   /** Lines to the quay, built when the vessel first lies alongside (`berthX` they were built for). */
   lines: THREE.Mesh | null
   linesAt: number | null
+  lineCount: number
 }
 
 export class VesselHulls {
@@ -125,6 +126,7 @@ export class VesselHulls {
         rob: null,
         lines: null,
         linesAt: null,
+        lineCount: 0,
       }
       const rob = buildRobMesh(this.model.vesselSpec(v.id), model.robBoxesOf(v.id))
       if (rob) {
@@ -349,12 +351,13 @@ export class VesselHulls {
     }
   }
 
-  /** Shows a ship's mooring lines while she lies alongside; one mesh per vessel, rebuilt only if she berths elsewhere. */
-  private updateLines(e: VesselEntry, alongsideX: number | null): void {
+  /** Shows the made-fast `share` of a ship's mooring lines while she lies alongside; one mesh per vessel, rebuilt only if she berths elsewhere. */
+  private updateLines(e: VesselEntry, alongsideX: number | null, share: number): void {
     if (alongsideX !== null && e.linesAt !== alongsideX) {
       e.lines?.removeFromParent()
       e.lines?.geometry.dispose()
-      const { position, normal } = ropeGeometry(mooringLines(e.meta, alongsideX, this.model.config.quay.lengthM))
+      const lines = mooringLines(e.meta, alongsideX, this.model.config.quay.lengthM)
+      const { position, normal } = ropeGeometry(lines)
       const geometry = new THREE.BufferGeometry()
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
       geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
@@ -362,9 +365,14 @@ export class VesselHulls {
       e.lines = new THREE.Mesh(geometry, this.ropeMaterial)
       e.lines.name = 'mooring_lines'
       e.linesAt = alongsideX
+      e.lineCount = lines.length
       e.root.add(e.lines)
     }
-    if (e.lines) e.lines.visible = alongsideX !== null && e.lod < 2
+    if (!e.lines) return
+    // every line has the same number of vertices, so drawing the first so many draws whole lines
+    const drawn = Math.round(share * e.lineCount)
+    e.lines.visible = alongsideX !== null && drawn > 0 && e.lod < 2
+    e.lines.geometry.setDrawRange(0, (e.lines.geometry.getAttribute('position').count / Math.max(1, e.lineCount)) * drawn)
   }
 
   private ropeMaterial: THREE.MeshStandardMaterial | null = null
@@ -391,7 +399,7 @@ export class VesselHulls {
         e.levels[next].visible = true
         e.lod = next
       }
-      this.updateLines(e, p.zOffset === 0 ? p.x : null)
+      this.updateLines(e, p.zOffset === 0 ? p.x : null, p.lines)
     }
   }
 

@@ -180,6 +180,13 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     }
     const hatchChange = hatchChangeOf(ev)
     if (hatchChange) (delta.hatch ??= []).push(hatchChange)
+    // a hatch panel is lifted with the spreader at 40 ft
+    if (ev.type === 'StsHatchStarted') (delta.nextLifts ??= []).push({ equipmentId: ev.payload.stsId, t: ev.t, count: 1, size: '40' })
+    if (ev.type === 'AscJobAssigned' || ev.type === 'ShcJobAssigned' || ev.type === 'StsMoveStarted' || ev.type === 'StsLoadStarted') {
+      const boxes = ev.subjects.containers ?? []
+      const equipmentId = ev.subjects.equipment?.[0]
+      if (equipmentId && boxes.length > 0) (delta.nextLifts ??= []).push({ equipmentId, t: ev.t, count: boxes.length, size: sim.query.container(boxes[boxes.length - 1]).size })
+    }
     // Equipment and vessels: only those the event names (#253), in the order of the full scan. The full scan runs at each request boundary (below).
     const named = namedEntities(ev)
     for (const kind of EQUIPMENT_KINDS) for (const id of named[kind]) scanEquipment(kind, sim, id, ev.t)
@@ -352,6 +359,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     delta.motion = compactMotion(delta.motion)
     delta.custody = latestBy(delta.custody, (c) => c.containerId)
     if (delta.hatch) delta.hatch = latestBy(delta.hatch, (c) => c.panelId)
+    if (delta.nextLifts) delta.nextLifts = latestBy(delta.nextLifts, (l) => l.equipmentId)
     delta.entities = latestBy(delta.entities, (e) => `${e.kind}:${e.id}`)
     delta.reservations = delta.reservations.filter((r) => r.to > requireSim().now)
   }

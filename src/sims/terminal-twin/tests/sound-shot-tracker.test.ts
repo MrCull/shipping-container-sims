@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { SoundShot } from '../modules/sceneModel'
-import { SHOT_MS, ShotTracker } from '../modules/soundShots'
+import { GULL_GAP_MS, GULL_SPREAD_MS, GullCalls, SHOT_MS, ShotTracker } from '../modules/soundShots'
 import type { SoundSource } from '../modules/soundMixer'
 
 const shot = (t: number, motion: SoundShot['motion'], id = 'S1', machine: SoundShot['machine'] = 'sts'): SoundShot => ({ t, machine, id, motion, x: 1, y: 2, z: 3 })
@@ -52,5 +52,30 @@ describe('ShotTracker', () => {
     expect(run(tr, m, 1001, 64).map((s) => s.id)).toEqual([]) // first live frame after the pause has no window
     const m2 = model([shot(1001.5, 'locking', 'S3')])
     expect(run(tr, m2, 1002, 80).map((s) => s.id)).toEqual(['S3'])
+  })
+})
+
+describe('occasional gulls', () => {
+  it('calls once in a while, briefly, and does not catch up after time away', () => {
+    const gulls = new GullCalls(() => 0.5)
+    const starts: number[] = []
+    let calling = false
+    const play = (from: number, to: number) => {
+      for (let now = from; now < to; now += 50) {
+        const out: SoundSource[] = []
+        gulls.update(now, out)
+        if (out.length && !calling) starts.push(now)
+        calling = out.length > 0
+      }
+    }
+    play(0, 600_000)
+    expect(starts.length).toBeGreaterThanOrEqual(4)
+    for (let i = 1; i < starts.length; i++) {
+      expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(GULL_GAP_MS)
+      expect(starts[i] - starts[i - 1]).toBeLessThanOrEqual(GULL_GAP_MS + GULL_SPREAD_MS + 2 * SHOT_MS)
+    }
+    const before = starts.length
+    play(5_000_000, 5_040_000)
+    expect(starts.length).toBe(before)
   })
 })

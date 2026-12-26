@@ -162,13 +162,9 @@
     ],
     "vessel arrival and departure": [
       {
-        "count": 12,
-        "layers": {
-          "containers-20-lod1": 5,
-          "containers-40HC-lod1": 5,
-          "containers-40-lod1": 2
-        },
-        "hash": "afe0e33bba09dbac"
+        "count": 0,
+        "layers": {},
+        "hash": "da39a3ee5e6b4b0d"
       },
       {
         "count": 12,
@@ -189,13 +185,13 @@
         "hash": "8256b04cc3ce5b3b"
       },
       {
-        "count": 24,
+        "count": 12,
         "layers": {
-          "containers-20-lod1": 11,
-          "containers-40HC-lod1": 10,
-          "containers-40-lod1": 3
+          "containers-20-lod1": 5,
+          "containers-40HC-lod1": 5,
+          "containers-40-lod1": 2
         },
-        "hash": "eb705be8baeb72ce"
+        "hash": "8256b04cc3ce5b3b"
       },
       {
         "count": 24,

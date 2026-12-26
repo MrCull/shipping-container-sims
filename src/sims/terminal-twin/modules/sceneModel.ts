@@ -55,6 +55,7 @@ import { subjectOfBox, type ColourSubject } from './colourBy'
 import type { RobBox } from '../scenario/robBays'
 import { planExportYard } from '../scenario/exportYard'
 import { driveYaw, shcSpawnYaw } from './shcSpawn'
+import { mooringPose, unmooringPose } from './vesselPassage'
 import type { ContainerSize, ScenarioConfig, VesselConfig } from '../scenario/types'
 import {
   HATCH_THICKNESS_M,
@@ -67,7 +68,7 @@ import {
   vesselClass,
   type VesselClassSpec,
 } from '../scenario/vesselClasses'
-import type { Delta, HatchPanelChange, NewContainer } from '../worker/protocol'
+import type { Delta, HatchPanelChange, NewContainer, NextLift } from '../worker/protocol'
 import type { MovesCount } from './vesselStatus'
 
 /** [A] ISO container outer dimensions (m): length, height, width. */
@@ -78,7 +79,8 @@ export const CONTAINER_DIMS: Record<ContainerSize, { length: number; height: num
 }
 /** Vessel statuses in which a vessel is alongside the quay. */
 const ON_QUAY = new Set(['mooring', 'berthed', 'unmooring'])
-/** [A] Anchorage: offshore, beyond the quay end. */
+/** [A] Anchorage: offshore, before the quay's start, so a vessel comes ahead (+X) to any berth. The first one's stern is at `ANCHORAGE_X`. */
+const ANCHORAGE_X = -650
 const ANCHORAGE_Z = -700
 const ANCHORAGE_SPACING_M = 450
 
@@ -141,6 +143,8 @@ export interface VesselPlacement {
   x: number
   zOffset: number
   status: string
+  /** Share of its mooring lines made fast (0..1), above 0 only alongside. */
+  lines: number
 }
 
 const AXES: Axis[] = ['gantry', 'trolley', 'hoist', 'x', 'z', 'lift']
@@ -327,6 +331,8 @@ export class SceneModel {
   /** Display-only ROB boxes of all vessels (spec #106), drawn in the hulls by `VesselHulls`. */
   readonly robBoxes: readonly RobBox[]
   private readonly hatchSpecs: Record<string, HatchPanelSpec> = {}
+  /** Per crane and SHC: its assigned lifts in time order. */
+  private nextLifts: Record<string, NextLift[]> = {}
   /** Per panel: its state changes in time order (a panel with none is secured on its hatch). */
   private hatchTimeline: Record<string, HatchPanelChange[]> = {}
 
@@ -528,6 +534,7 @@ export class SceneModel {
       if (e.kind === 'truck') this.truckArrival[e.id] ??= e.t
       if (e.kind === 'truck' && e.loadSize) this.truckLoad[e.id] = e.loadSize
     }
+    for (const l of delta.nextLifts ?? []) (this.nextLifts[l.equipmentId] ??= []).push(l)
     for (const r of delta.reservations ?? []) (this.reservations[r.zone] ??= []).push(r)
     for (const h of delta.hatch ?? []) this.hatchTimeline[h.panelId]?.push(h)
   }
@@ -599,7 +606,7 @@ export class SceneModel {
       const i = lastAtOrBefore(list, time, (e) => e.t)
       if (i > 0) list.splice(0, i)
     }
-    for (const list of [...Object.values(this.custody), ...Object.values(this.status)]) {
+    for (const list of [...Object.values(this.custody), ...Object.values(this.status), ...Object.values(this.nextLifts)]) {
       const i = lastAtOrBefore(list, time, (e: { t: number }) => e.t)
       if (i > 0) list.splice(0, i)
     }
@@ -734,6 +741,12 @@ export class SceneModel {
       return i < 0 ? list[0].from : positionAt(list[i], time)
     }
     return { x: value('trolley', start.x), z: value('gantry', start.z), hoistY: value('hoist', start.hoistY) }
+  }
+
+  /** The lift a crane or SHC was last sent to by `time` (it may have made it already), undefined before the first. */
+  nextLift(id: string, time: number): NextLift | undefined {
+    const list = this.nextLifts[id] ?? []
+    return list[lastAtOrBefore(list, time, (l) => l.t)]
   }
 
   /** True while the STS or ASC `id` travels along its rails at `time` (a gantry-axis segment is in progress). Drives the gantry beacons. */
@@ -919,20 +932,29 @@ export class SceneModel {
     return null
   }
 
-  /** Where a vessel is at `time`: alongside at its berth, at anchorage offshore, or null (not arrived / departed). */
+  /** Where a vessel is at `time`: at anchorage offshore, sailing in, alongside, sailing out (`vesselPassage.ts`), or null (not arrived / departed). */
   vesselPlacement(id: string, time: number): VesselPlacement | null {
     const list = this.status[`vessel:${id}`] ?? []
     const i = lastAtOrBefore(list, time, (e) => e.t)
     if (i < 0) return null
-    const { status, berthX } = list[i]
-    if (ON_QUAY.has(status) && berthX !== null && berthX !== undefined) return { x: berthX, zOffset: 0, status }
+    const { status, berthX, t } = list[i]
+    if (ON_QUAY.has(status) && berthX !== null && berthX !== undefined) {
+      if (status === 'berthed') return { x: berthX, zOffset: 0, status, lines: 1 }
+      const { mooringS, unmooringS } = this.config.quay
+      const anchored = list[i - 1]?.status === 'at-anchorage' && list[i - 1].t < t ? this.anchoragePlacement(id) : null
+      const p =
+        status === 'mooring'
+          ? mooringPose(berthX, time - t, mooringS, anchored && { x: anchored.x, z: anchored.zOffset })
+          : unmooringPose(berthX, time - t, unmooringS)
+      return { x: p.x, zOffset: p.z, status, lines: p.lines }
+    }
     if (status === 'at-anchorage') return this.anchoragePlacement(id, status)
     return null
   }
 
   private anchoragePlacement(id: string, status = 'at-anchorage'): VesselPlacement {
-    const x = this.config.quay.lengthM + 200 + (this.anchorageSlot[id] % 4) * ANCHORAGE_SPACING_M
-    return { x, zOffset: ANCHORAGE_Z - Math.floor(this.anchorageSlot[id] / 4) * 120, status }
+    const x = ANCHORAGE_X - (this.anchorageSlot[id] % 4) * ANCHORAGE_SPACING_M
+    return { x, zOffset: ANCHORAGE_Z - Math.floor(this.anchorageSlot[id] / 4) * 120, status, lines: 0 }
   }
 
   vesselVisible(id: string, time: number): boolean {

@@ -169,11 +169,35 @@
         0.0
       ],
       "axis": "+Y",
-      "description": "telescopic 40 ft spreader hung from the hoist frame; small float travel"
+      "description": "telescopic spreader hung from the hoist frame, 40 ft at rest; small float travel"
+    },
+    {
+      "name": "spreader_tele_fore",
+      "parent": "spreader",
+      "role": "rig",
+      "pivot": [
+        6.0,
+        6.0,
+        0.0
+      ],
+      "axis": "-X",
+      "description": "fore end of the spreader (end beam, telescopic tubes; LOD0 only): 0 = 40 ft, full travel = 20 ft"
+    },
+    {
+      "name": "spreader_tele_aft",
+      "parent": "spreader",
+      "role": "rig",
+      "pivot": [
+        -6.0,
+        6.0,
+        0.0
+      ],
+      "axis": "+X",
+      "description": "aft end of the spreader (end beam, telescopic tubes; LOD0 only): 0 = 40 ft, full travel = 20 ft"
     },
     {
       "name": "twistlock_fl",
-      "parent": "spreader",
+      "parent": "spreader_tele_fore",
       "role": "rig",
       "pivot": [
         6.0,
@@ -185,7 +209,7 @@
     },
     {
       "name": "twistlock_fr",
-      "parent": "spreader",
+      "parent": "spreader_tele_fore",
       "role": "rig",
       "pivot": [
         6.0,
@@ -197,7 +221,7 @@
     },
     {
       "name": "twistlock_rl",
-      "parent": "spreader",
+      "parent": "spreader_tele_aft",
       "role": "rig",
       "pivot": [
         -6.0,
@@ -209,7 +233,7 @@
     },
     {
       "name": "twistlock_rr",
-      "parent": "spreader",
+      "parent": "spreader_tele_aft",
       "role": "rig",
       "pivot": [
         -6.0,
@@ -278,6 +302,18 @@
       "parent": "spreader",
       "role": "mesh",
       "description": "mesh of spreader"
+    },
+    {
+      "name": "spreader_tele_fore_geo",
+      "parent": "spreader_tele_fore",
+      "role": "mesh",
+      "description": "mesh of spreader_tele_fore"
+    },
+    {
+      "name": "spreader_tele_aft_geo",
+      "parent": "spreader_tele_aft",
+      "role": "mesh",
+      "description": "mesh of spreader_tele_aft"
     },
     {
       "name": "twistlock_fl_geo",
@@ -405,6 +441,24 @@
       "rest": 0,
       "tag": "A"
     },
+    "spreader_tele_fore": {
+      "type": "translation",
+      "axis": "-X",
+      "minM": 0,
+      "maxM": 3.066,
+      "rest": 0,
+      "tag": "V",
+      "note": "inwards: 0 = 40 ft, maxM = 20 ft (ISO 1161 casting spacing 11.985 m and 5.853 m)"
+    },
+    "spreader_tele_aft": {
+      "type": "translation",
+      "axis": "+X",
+      "minM": 0,
+      "maxM": 3.066,
+      "rest": 0,
+      "tag": "V",
+      "note": "inwards: 0 = 40 ft, maxM = 20 ft (ISO 1161 casting spacing 11.985 m and 5.853 m)"
+    },
     "hoist": {
       "type": "translation",
       "axis": "+Y",
@@ -530,11 +584,11 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 13726,
+      "triangles": 13750,
       "material": "shc_atlas"
     },
     "LOD1": {
-      "triangles": 3470,
+      "triangles": 3494,
       "material": "shc_atlas"
     },
     "LOD2": {
@@ -568,7 +622,7 @@
       "tag": "A"
     },
     {
-      "fact": "40 ft spreader with end beams, telescopic tubes and four twist-locks at the ISO 1161 casting centres",
+      "fact": "20 to 40 ft telescopic spreader with end beams, tubes and four twist-locks at the ISO 1161 casting centres",
       "tag": "V",
       "source": "ISO 1161 / ISO 668"
     },

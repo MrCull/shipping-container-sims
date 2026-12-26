@@ -49,8 +49,42 @@
       "description": "main frame: beams, headblock or its seat, hoses, festoon, fixed fittings"
     },
     {
-      "name": "twistlock_fl",
+      "name": "spreader_tele_fore",
       "parent": "LOD0",
+      "role": "rig",
+      "pivot": [
+        6.0,
+        0,
+        0
+      ],
+      "description": "fore end beam, inner beams, flippers (40 ft at rest)"
+    },
+    {
+      "name": "spreader_tele_fore_geo",
+      "parent": "spreader_tele_fore",
+      "role": "mesh",
+      "description": "mesh of spreader_tele_fore"
+    },
+    {
+      "name": "spreader_tele_aft",
+      "parent": "LOD0",
+      "role": "rig",
+      "pivot": [
+        -6.0,
+        0,
+        0
+      ],
+      "description": "aft end beam, inner beams, flippers (40 ft at rest)"
+    },
+    {
+      "name": "spreader_tele_aft_geo",
+      "parent": "spreader_tele_aft",
+      "role": "mesh",
+      "description": "mesh of spreader_tele_aft"
+    },
+    {
+      "name": "twistlock_fl",
+      "parent": "spreader_tele_fore",
       "role": "rig",
       "pivot": [
         6.0,
@@ -67,7 +101,7 @@
     },
     {
       "name": "twistlock_fr",
-      "parent": "LOD0",
+      "parent": "spreader_tele_fore",
       "role": "rig",
       "pivot": [
         6.0,
@@ -84,7 +118,7 @@
     },
     {
       "name": "twistlock_rl",
-      "parent": "LOD0",
+      "parent": "spreader_tele_aft",
       "role": "rig",
       "pivot": [
         -6.0,
@@ -101,7 +135,7 @@
     },
     {
       "name": "twistlock_rr",
-      "parent": "LOD0",
+      "parent": "spreader_tele_aft",
       "role": "rig",
       "pivot": [
         -6.0,
@@ -153,6 +187,24 @@
       "rest": 0,
       "tag": "A",
       "note": "driven by the source rig code"
+    },
+    "spreader_tele_fore": {
+      "type": "translation",
+      "axis": "-X",
+      "minM": 0,
+      "maxM": 3.066,
+      "rest": 0,
+      "tag": "V",
+      "note": "inwards: 0 = 40 ft, maxM = 20 ft"
+    },
+    "spreader_tele_aft": {
+      "type": "translation",
+      "axis": "+X",
+      "minM": 0,
+      "maxM": 3.066,
+      "rest": 0,
+      "tag": "V",
+      "note": "inwards: 0 = 40 ft, maxM = 20 ft"
     }
   },
   "attachPoints": [],

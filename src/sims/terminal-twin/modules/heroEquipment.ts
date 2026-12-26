@@ -20,8 +20,7 @@
  * - **Failed load:** the rig spreader stays, and the file is asked for again after a back-off (`HERO_EQUIPMENT_RETRY_MS`,
  *   doubling to `HERO_EQUIPMENT_RETRY_MAX_MS`) for as long as the spreader stays chosen. While it waits on the back-off
  *   the level counts as settled.
- * - **Follow the rig:** the rig code moves its own nodes (twistlock turn, telescoping, the 20 ft squeeze of the ASC
- *   and SHC spreader). Each frame every hero node that has a rig node of the same name takes that node's local
+ * - **Follow the rig:** the rig code moves its own nodes (twistlock turn, telescoping). Each frame every hero node that has a rig node of the same name takes that node's local
  *   transform, relative to rest: `hero = rigNow x rigRest^-1 x heroRest`. So the hero spreader shows exactly the
  *   motion the rig shows, whatever the rig code does to a node.
  * - **Release:** a spreader no longer chosen (farther away, rig left LOD0, cap lowered) fades back out over
@@ -41,6 +40,7 @@ import { loadHeroEquipment, type HeroEquipmentKind } from './heroEquipmentAssets
 import { HERO_EQUIPMENT_HYSTERESIS, selectHeroEquipment, type HeroEquipmentCandidate } from './heroEquipmentSelection'
 import { CameraGate, HERO_FADE_MS, runPrep, type PrepItem } from './heroPrep'
 import { gltfNodeName as nodeName, type HeroEquipmentOffer } from './heroEquipmentMount'
+import { castsSpreaderShadow } from './spreaderTelescope'
 import type { HeroCapField, QualityProfile } from './quality'
 
 /** A failed load is asked for again this long (ms) after the failure, while the spreader stays chosen. */
@@ -390,7 +390,7 @@ export class HeroEquipmentLevel {
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (mesh.isMesh) {
-        mesh.castShadow = true
+        mesh.castShadow = castsSpreaderShadow(nodeName(o))
         const shared = materials && !Array.isArray(mesh.material) ? materials.get(mesh.material.name) : undefined
         if (shared) mesh.material = shared
         heroMeshes.push(mesh)
