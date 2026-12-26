@@ -93,7 +93,7 @@ function setup(boxes: number) {
     return stubParts()
   }, () => clock.t)
   hero.setLimits({ boxes })
-  const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} }, () => null)
+  const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} })
   const inst = new ContainerInstancer({ '40': 80 }, {}, closeups)
   inst.setHero(hero)
   inst.setAssets(assets())
@@ -168,16 +168,16 @@ describe('hero level through the close-up offers', () => {
     const wearOf = () => {
       const paint = hero.group.children.find((c) => c.name.endsWith('-paint') && (c as THREE.InstancedMesh).count > 0) as THREE.InstancedMesh
       const attr = paint.geometry.getAttribute('heroWear') as THREE.InstancedBufferAttribute
-      return Array.from(attr.array.slice(0, 3 * paint.count))
+      return Array.from(attr.array.slice(0, 4 * paint.count))
     }
     frame(inst, 4, nearCam)
     const first = wearOf()
     frame(inst, 4, new THREE.Vector3(8, 4, 14)) // another zoom
     frame(inst, 4, nearCam)
     frame(inst, 4, nearCam) // the camera is calm again: the same faces are drawn
-    // faces chosen after the zoom may differ, but the face drawn before still has the same wear triple
+    // faces chosen after the zoom may differ, but the face drawn before still has the same wear (the fourth value is the face)
     const later = wearOf()
-    const triples = Array.from({ length: later.length / 3 }, (_, i) => later.slice(i * 3, i * 3 + 3).join())
+    const triples = Array.from({ length: later.length / 4 }, (_, i) => later.slice(i * 4, i * 4 + 3).join())
     expect(triples).toContain(first.slice(0, 3).join())
   })
 })

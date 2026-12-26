@@ -15,9 +15,9 @@ import * as THREE from 'three'
 import type { ContainerSize } from '../scenario/types'
 import type { ContainerMarkings } from './containerMarkings'
 import type { Region } from './closeupGeometry'
-import { CORRUGATION_PITCH_M } from './closeupGeometry'
+import { FACE_CODE, paintBox } from './boxPaint'
 import { selectFaces, type FaceCandidate } from './closeupFaceBudget'
-import { canvasAtlasBackend, DOOR_BANDS, DOOR_HEADER_M, DOOR_SILL_M, sharedContainerMaps } from './containerTextures'
+import { canvasAtlasBackend } from './containerTextures'
 import { FACES, visibleFaceList, type ExposedFaces, type Face } from './exposedFaces'
 import type { HeroLevel } from './heroRenderer'
 import type { HeroMarkStep } from './heroMarkings'
@@ -27,6 +27,8 @@ export interface CloseupSource {
   markings: ContainerMarkings
   /** Livery body colour (CSS). */
   bodyColour: string
+  /** The box's `liveryIndex` value (tile plus packed tone), which seeds its weathering (`boxPaint.ts`); 0 or absent = none (a colour-by tint). */
+  code?: number
 }
 
 export interface AtlasPage {
@@ -65,6 +67,9 @@ const DIMS: Record<ContainerSize, { length: number; height: number; width: numbe
   '40HC': { length: 12.192, height: 2.896, width: 2.438 },
 }
 
+/** The shader's code of each face (`boxPaint.ts`). */
+const FACE_CODES: Record<Exclude<Face, 'bottom'>, number> = { sideP: FACE_CODE.side, sideN: -FACE_CODE.side, top: FACE_CODE.roof, front: FACE_CODE.front, door: FACE_CODE.door }
+
 /** A decal sits this far off the box so it never z-fights with it. */
 const OFFSET_M = 0.006
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
@@ -99,7 +104,8 @@ interface Page {
   atlas: AtlasPage
   mesh: THREE.InstancedMesh
   uvRect: THREE.InstancedBufferAttribute
-  sizeM: THREE.InstancedBufferAttribute
+  /** Half length, height, code and face of the box (`boxPaint.ts`). */
+  boxFace: THREE.InstancedBufferAttribute
   cols: number
   /** Slot indexes not in use. */
   free: number[]
@@ -113,6 +119,8 @@ interface Slot {
   tint: number
   lastShown: number
   painted: boolean
+  /** `CloseupSource.code` of the painted box. */
+  code: number
 }
 
 interface Offer {
@@ -150,7 +158,6 @@ export class ContainerCloseups {
   private candidates: FaceCandidate[] = []
   /** The hero level above this one (#258): offered the same boxes, draws over the faces it takes. */
   private hero: HeroLevel | null = null
-  private maps: { normal: THREE.Texture; roughness: THREE.Texture } | null | undefined
   private quad: THREE.BufferGeometry | null = null
   private readonly q = new THREE.Quaternion()
   private readonly m = new THREE.Matrix4()
@@ -159,7 +166,6 @@ export class ContainerCloseups {
 
   constructor(
     private readonly backend: AtlasBackend = canvasAtlasBackend(),
-    private readonly getMaps: () => { normal: THREE.Texture; roughness: THREE.Texture } | null = sharedContainerMaps,
   ) {
     this.group.name = 'containers-closeup'
   }
@@ -261,7 +267,12 @@ export class ContainerCloseups {
     }
     for (const [oi, jobs] of jobsByOffer) {
       const o = this.offers[oi]
-      this.backend.paint(o.source(), o.size, jobs)
+      const source = o.source()
+      for (const job of jobs) {
+        const slot = this.slots.get(o.key * 8 + FACES.indexOf(job.face))
+        if (slot) slot.code = source.code ?? 0
+      }
+      this.backend.paint(source, o.size, jobs)
     }
     // write the instances
     const written = new Map<Page, number>()
@@ -291,15 +302,14 @@ export class ContainerCloseups {
       const cy = Math.floor(slot.index / page.cols)
       // inset by a pixel so a neighbouring tile never bleeds in
       page.uvRect.setXYZW(n, (cx * t.w + 1) / PAGE_PX, 1 - ((cy + 1) * t.h - 1) / PAGE_PX, (t.w - 2) / PAGE_PX, (t.h - 2) / PAGE_PX)
-      // a negative width tells the shader this is a door: banded leaves, not wall ribs
-      page.sizeM.setXY(n, face === 'door' ? -f.w : f.w, f.h)
+      page.boxFace.setXYZW(n, DIMS[o.size].length / 2, DIMS[o.size].height, slot.code, FACE_CODES[face])
       this.faceCount++
     }
     for (const [page, n] of written) {
       page.mesh.count = n
       page.mesh.instanceMatrix.needsUpdate = true
       page.uvRect.needsUpdate = true
-      page.sizeM.needsUpdate = true
+      page.boxFace.needsUpdate = true
     }
     this.boxCount = boxes.size
   }
@@ -327,7 +337,7 @@ export class ContainerCloseups {
   }
 
   private slotOf(kind: Kind, page: Page, index: number): Slot {
-    return { kind, page, index, size: '40', tint: -2, lastShown: 0, painted: false }
+    return { kind, page, index, size: '40', tint: -2, lastShown: 0, painted: false, code: 0 }
   }
 
   private newPage(kind: Kind): Page {
@@ -335,50 +345,33 @@ export class ContainerCloseups {
     const t = TILE_PX[kind]
     const cols = Math.floor(PAGE_PX / t.w)
     const cap = cols * Math.floor(PAGE_PX / t.h)
-    const geo = (this.quad ??= (() => {
-      const g = new THREE.PlaneGeometry(1, 1)
-      g.setAttribute('uv1', g.getAttribute('uv').clone()) // the shared normal map reads the second UV set
-      return g
-    })()).clone()
+    const geo = (this.quad ??= new THREE.PlaneGeometry(1, 1)).clone()
     const uvRect = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)
-    const sizeM = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2)
+    const boxFace = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)
     uvRect.setUsage(THREE.DynamicDrawUsage)
-    sizeM.setUsage(THREE.DynamicDrawUsage)
+    boxFace.setUsage(THREE.DynamicDrawUsage)
     geo.setAttribute('uvRect', uvRect)
-    geo.setAttribute('sizeM', sizeM)
-    const maps = (this.maps ??= this.getMaps())
+    geo.setAttribute('boxFace', boxFace)
     const material = new THREE.MeshStandardMaterial({
       map: atlas.texture,
-      normalMap: maps?.normal ?? null,
-      normalScale: new THREE.Vector2(0.45, 0.45),
-      roughness: 0.85,
-      metalness: 0.15,
+      metalness: 0,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     })
     material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nattribute vec4 uvRect;\nattribute vec2 sizeM;')
+        .replace('#include <common>', '#include <common>\nattribute vec4 uvRect;')
         .replace(
           '#include <uv_vertex>',
           `#include <uv_vertex>
 #ifdef USE_MAP
   vMapUv = uv * uvRect.zw + uvRect.xy;
-#endif
-#ifdef USE_NORMALMAP
-  if (sizeM.x < 0.0) {
-    // door leaf: ${DOOR_BANDS} wide horizontal bands between sill and header (the hero door's shape), one ridge each,
-    // the ridge's crest mid-band; the normal map's u runs up the face, so its tilt turns with it
-    float band = (sizeM.y - ${DOOR_SILL_M.toFixed(3)} - ${DOOR_HEADER_M.toFixed(3)}) / ${DOOR_BANDS.toFixed(1)};
-    vNormalMapUv = vec2((uv.y * sizeM.y - ${DOOR_SILL_M.toFixed(3)}) / band - 0.25, 0.5);
-  } else {
-    vNormalMapUv = uv * sizeM / ${CORRUGATION_PITCH_M.toFixed(3)};
-  }
 #endif`,
         )
     }
     material.customProgramCacheKey = () => 'tt-closeup-face'
+    paintBox(material, 'face')
     const mesh = new THREE.InstancedMesh(geo, material, cap)
     mesh.name = `containers-closeup-${kind}-${this.pages[kind].length}`
     mesh.count = 0
@@ -386,7 +379,7 @@ export class ContainerCloseups {
     mesh.castShadow = false
     mesh.receiveShadow = true
     this.group.add(mesh)
-    return { atlas, mesh, uvRect, sizeM, cols, free: Array.from({ length: cap }, (_, i) => cap - 1 - i) }
+    return { atlas, mesh, uvRect, boxFace, cols, free: Array.from({ length: cap }, (_, i) => cap - 1 - i) }
   }
 
   /** Boxes with at least one face drawn in the last frame. */

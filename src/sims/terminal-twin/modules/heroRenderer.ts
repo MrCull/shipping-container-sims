@@ -26,6 +26,7 @@ import type { FaceCandidate } from './closeupFaceBudget'
 import type { CloseupSource } from './containerCloseups'
 import type { ExposedFaces } from './exposedFaces'
 import { patchContactShadow } from './contactShadow'
+import { FACE_CODE, paintBox, withBoxSize } from './boxPaint'
 import { loadHeroFace, type HeroFaceLoader, type HeroPart } from './heroAssets'
 import { canvasHeroMarkBackend } from './containerTextures'
 import { HERO_DEPTH_BIAS_GLSL, HeroMarkings, markKindOf, type HeroMarkBackend, type HeroMarkStep } from './heroMarkings'
@@ -37,6 +38,8 @@ export const HERO_CAPACITY = 128
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
 /** Detail map repeats per world metre (the model's detail maps are authored for 0.5 m). */
 const DETAIL_PER_M = 2
+/** Share of the detail map's relief that is drawn: at full strength its 0.5 m repeat reads as hammered metal. */
+const DETAIL_RELIEF = 0.25
 
 interface Offer {
   key: number
@@ -52,6 +55,7 @@ interface Offer {
 interface Look {
   tint: number
   colour: THREE.Color
+  /** Offset into the detail maps (m) and the box's code (`CloseupSource.code`). */
   wear: [number, number, number]
 }
 
@@ -74,9 +78,10 @@ const FADE_DISCARD = `if (vHeroFade < 0.999) {
 
 /** Patches the paint for per-instance wear and the shared contact darkening (detail maps repeat in world metres). */
 function patchPaint(material: THREE.MeshStandardMaterial): void {
+  material.normalScale.multiplyScalar(DETAIL_RELIEF)
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 heroWear;\nvarying float vHeroWear;\n' + FADE_VERTEX_DECL)
+      .replace('#include <common>', '#include <common>\nattribute vec4 heroWear;\n' + FADE_VERTEX_DECL)
       .replace(
         '#include <uv_vertex>',
         `#include <uv_vertex>
@@ -90,29 +95,20 @@ vec2 heroUv = vec2(position.x + position.z, position.y + 0.37 * (position.x - po
 #endif
 #ifdef USE_METALNESSMAP
   vMetalnessMapUv = heroUv;
-#endif
-vHeroWear = heroWear.z;`,
+#endif`,
       )
       .replace('#include <project_vertex>', '#include <project_vertex>\n' + HERO_DEPTH_BIAS_GLSL)
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying float vHeroWear;\n' + FADE_FRAGMENT_DECL)
+      .replace('#include <common>', '#include <common>\n' + FADE_FRAGMENT_DECL)
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-${FADE_DISCARD}
-#ifdef USE_ROUGHNESSMAP
-  // the wear mask repeats every 0.5 m: a second, five times coarser read of it gates the first, so rust and grime gather
-  // in irregular patches instead of a visible grid
-  float heroPatch = smoothstep(0.45, 0.85, texture2D(roughnessMap, vRoughnessMapUv * 0.19 + vec2(0.37, 0.11)).r);
-  float heroMask = texture2D(roughnessMap, vRoughnessMapUv).r * heroPatch;
-  // toned down (owner, 2026-11-12): rust spots and grime at about half the earlier strength
-  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.15, 0.08), smoothstep(0.75, 0.98, heroMask) * vHeroWear * 0.35);
-  diffuseColor.rgb *= 1.0 - 0.1 * vHeroWear * heroMask;
-#endif`,
+${FADE_DISCARD}`,
       )
     patchContactShadow(shader)
   }
   material.customProgramCacheKey = () => 'tt-hero-paint'
+  paintBox(material, 'hero')
 }
 
 function patchFixed(material: THREE.MeshStandardMaterial): void {
@@ -292,7 +288,7 @@ export class HeroLevel {
         part.fade.setX(n, alpha)
         if (part.wear) {
           part.mesh.setColorAt(n, look.colour)
-          part.wear.setXYZ(n, look.wear[0], look.wear[1], look.wear[2])
+          part.wear.setXYZW(n, look.wear[0], look.wear[1], look.wear[2], info.turn ? -FACE_CODE[info.kind] : FACE_CODE[info.kind])
         }
       }
     }
@@ -357,8 +353,8 @@ export class HeroLevel {
     const look: Look = {
       tint: o.tint,
       colour: new THREE.Color(src.bodyColour),
-      // a per-box offset into the detail maps (metres), and how worn the paint is: all from the wear seed
-      wear: [((seed & 0xffff) / 0xffff) * 31, (((seed >>> 16) & 0xffff) / 0xffff) * 31, 0.35 + 0.65 * src.markings.wear.fade],
+      // a per-box offset into the detail maps (metres), from the wear seed; the weathering itself is the shared one (`boxPaint.ts`)
+      wear: [((seed & 0xffff) / 0xffff) * 31, (((seed >>> 16) & 0xffff) / 0xffff) * 31, src.code ?? 0],
     }
     this.looks.set(id, look)
     return look
@@ -388,10 +384,10 @@ export class HeroLevel {
   private build(size: ContainerSize, kind: HeroKind): void {
     const k = `${size}-${kind}`
     const e = this.entries.get(k)
-    if (e?.state === 'loaded') this.entries.set(k, { state: 'ready', parts: e.raw.map((p) => this.buildPart(k, p)) })
+    if (e?.state === 'loaded') this.entries.set(k, { state: 'ready', parts: e.raw.map((p) => this.buildPart(k, p, size)) })
   }
 
-  private buildPart(name: string, part: HeroPart): Part {
+  private buildPart(name: string, part: HeroPart, size: ContainerSize): Part {
     const material = part.material.clone()
     material.polygonOffset = true
     material.polygonOffsetFactor = -1
@@ -400,9 +396,10 @@ export class HeroLevel {
     else patchFixed(material)
     let wear: THREE.InstancedBufferAttribute | null = null
     if (part.tinted) {
-      wear = new THREE.InstancedBufferAttribute(new Float32Array(HERO_CAPACITY * 3), 3)
+      wear = new THREE.InstancedBufferAttribute(new Float32Array(HERO_CAPACITY * 4), 4)
       wear.setUsage(THREE.DynamicDrawUsage)
       part.geometry.setAttribute('heroWear', wear)
+      withBoxSize(part.geometry, size)
     }
     const fade = new THREE.InstancedBufferAttribute(new Float32Array(HERO_CAPACITY).fill(1), 1)
     fade.setUsage(THREE.DynamicDrawUsage)

@@ -26,7 +26,7 @@ function setup(n: number, opts: { painted?: number[] } = {}) {
     createPage: () => ({ texture: new THREE.Texture(), ctx: null }),
     paint: (_source, _size, j) => jobs.push(...j),
   }
-  const closeups = new ContainerCloseups(backend, () => null)
+  const closeups = new ContainerCloseups(backend)
   const inst = new ContainerInstancer({ '40': n }, {}, closeups)
   inst.setAssets(assets())
   inst.setMarkingsSource((key) => {
@@ -150,7 +150,7 @@ describe('close-up faces per quality level (#158)', () => {
       createPage: () => ({ texture: new THREE.Texture(), ctx: null }),
       paint: (source, _size, jobs) => drawn.push(...jobs.map((j) => `${keyOf.get(source.markings)}:${j.face}`)),
     }
-    const inst = new ContainerInstancer({ '40': 400 }, {}, new ContainerCloseups(backend, () => null))
+    const inst = new ContainerInstancer({ '40': 400 }, {}, new ContainerCloseups(backend))
     inst.setAssets(assets())
     inst.setMarkingsSource((key) => {
       const markings = describeMarkings({ id: makeIso6346Id('MSCU', key + 1), size: '40', line: 'MSC', laden: true })

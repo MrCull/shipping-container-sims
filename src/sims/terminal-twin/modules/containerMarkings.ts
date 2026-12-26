@@ -112,28 +112,10 @@ export interface SideMarkings {
   lineColour: string
 }
 
-export interface RustStreak {
-  /** 0..1 along the face. */
-  x: number
-  /** Width and length as fractions of the face. */
-  w: number
-  len: number
-  alpha: number
-}
-
-export interface Dent {
-  x: number
-  y: number
-  /** Radius as a fraction of the face height. */
-  r: number
-}
-
 export interface Wear {
-  /** Faded paint, 0 (fresh) to 1 (chalky). */
+  /** How worn the lettering is, 0 (fresh) to 1 (chalky). The steel's own weathering is the shader's (`boxPaint.ts`). */
   fade: number
-  rustStreaks: RustStreak[]
-  dents: Dent[]
-  /** Seed for the texture's own speckle, so painting a box twice gives the same pixels. */
+  /** Seed for the chips in the lettering, so painting a box twice gives the same pixels. */
   seed: number
 }
 
@@ -160,17 +142,8 @@ export function wearFor(id: string): Wear {
   const seed = boxHash(id, 'wear')
   const rng = stream(seed)
   const fade = Math.round(rng() * rng() * 100) / 100 // most boxes are fairly fresh, a few chalky
-  const rustStreaks: RustStreak[] = Array.from({ length: Math.floor(rng() * 7) }, () => ({
-    x: round2(rng()),
-    w: round2(0.01 + rng() * 0.03),
-    len: round2(0.1 + rng() * 0.5),
-    alpha: round2(0.15 + rng() * 0.4),
-  }))
-  const dents: Dent[] = Array.from({ length: Math.floor(rng() * 5) }, () => ({ x: round2(rng()), y: round2(rng()), r: round2(0.03 + rng() * 0.07) }))
-  return { fade, rustStreaks, dents, seed }
+  return { fade, seed }
 }
-
-const round2 = (n: number): number => Math.round(n * 100) / 100
 
 /** Everything printed on one box. */
 export function describeMarkings(input: MarkingsInput): ContainerMarkings {

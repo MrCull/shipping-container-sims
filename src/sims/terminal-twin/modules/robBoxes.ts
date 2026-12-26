@@ -10,6 +10,7 @@ import type { RobBox } from '../scenario/robBays'
 import { slotCentre, type VesselClassSpec } from '../scenario/vesselClasses'
 import { DEFAULT_ROB_DISPLAY, robColourOf, type ColourBy, type ColourContext, type RobDisplay } from './colourBy'
 import { CONTAINER_DIMS } from './sceneModel'
+import { paintBox } from './boxPaint'
 
 
 export interface RobMesh {
@@ -26,6 +27,7 @@ export function buildRobMesh(spec: VesselClassSpec, boxes: readonly RobBox[]): R
   if (boxes.length === 0) return null
   const geometry = new THREE.BoxGeometry(1, 1, 1)
   const material = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.1 })
+  paintBox(material, 'stowed')
   const mesh = new THREE.InstancedMesh(geometry, material, boxes.length)
   mesh.name = 'rob_boxes'
   mesh.castShadow = true
