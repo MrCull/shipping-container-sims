@@ -1245,12 +1245,12 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 32218,
+      "triangles": 32886,
       "maxDistanceM": 250,
       "note": "camera to crane centre; the renderer adds 15 % hysteresis"
     },
     "LOD1": {
-      "triangles": 5788,
+      "triangles": 6156,
       "maxDistanceM": 900
     },
     "LOD2": {
@@ -1349,6 +1349,11 @@
       "fact": "no TTI emblem or logo artwork",
       "tag": "M",
       "reason": "text names only"
+    },
+    {
+      "fact": "spoked gantry cable reel on the outer side of the -X side frame at the waterside leg, hub above the sill beam, clear of the lanes under the crane",
+      "tag": "P",
+      "source": "knowledge-base/images/tti-algeciras-sts/cc0 P04, P05 (generic STS, not TTI); size and colour [A]"
     },
     {
       "fact": "beacon mount positions",

@@ -135,6 +135,12 @@ def configure(cls):
     BOOM_TIP_Z = -(OUTREACH + 6.0)
     FORESTAY_END = (58.0, BOOM_TIP_Z + 0.4)
 
+# [P] Gantry power cable reel: a spoked reel facing along the quay on the outer side of the -X side frame, at the
+# waterside leg, with its hub above the sill beam (CC0 photos P04, P05). [A] sizes. Its lowest point is above the sill's
+# underside, so whatever drives under the crane clears it. The old reel hung 5 to 11 m up in the middle of the lanes,
+# where 9.7 m tall shuttle carriers drove through it.
+CABLE_REEL = {'r': 3.0, 'y': 18.4, 'z': 4.9, 'x': (-LEG_X - 1.3, -LEG_X - 2.0)}
+
 # Amber gantry-alarm beacon mount points [A, glTF frame, node `gantry`]: the beacon lamp base on each leg (outer X face)
 # and on the portal-beam ends. The gantry alarm ticket attaches its lights here.
 BEACONS = {
@@ -167,7 +173,8 @@ def _newell(pts):
 class GMesh:
     """Flat-shaded polygons in the glTF frame, one UV per corner, material index per face."""
 
-    def __init__(self):
+    def __init__(self, rigid=False):
+        self.rigid = rigid    # True: heights are the class's own, `ry()` is skipped (round parts would turn oval)
         self.verts = []
         self.faces = []
         self.uvs = []
@@ -183,7 +190,7 @@ class GMesh:
         if outward is not None and _newell(pts).dot(_v(outward)) < 0:
             pts.reverse()
             uvs.reverse()
-        if DY != 0.0:
+        if DY != 0.0 and not self.rigid:
             pts = [Vector(ryp(p)) for p in pts]
         base = len(self.verts)
         self.verts.extend(pts)
@@ -382,6 +389,37 @@ def _uvrect(name):
     return (u, v, u, v)
 
 
+def _cable_reel(d):
+    """The gantry power cable reel (CABLE_REEL), its brackets on the sill beam and the cable down the leg to the quay."""
+    m = GMesh(rigid=True)
+    blue, dblue, grey, dark = (P(k) for k in ('blue', 'blue_dark', 'grey', 'dark'))
+    r, y, z, (xi, xo) = (CABLE_REEL[k] for k in ('r', 'y', 'z', 'x'))
+    xf = -LEG_X - 0.8                     # outer face of the sill beam
+    n = 24 if d == 0 else 12
+    m.cyl((xi - 0.12, y, z), (xo + 0.12, y, z), r * 0.8, n, dark)       # wound cable
+    m.cyl((xf + 0.3, y, z), (xo - 0.15, y, z), 0.45, 10 if d == 0 else 6, grey)     # shaft and hub
+    spokes = 16 if d == 0 else 8
+    for x in (xi, xo):
+        rim = [(x, y + r * math.cos(2 * math.pi * k / n), z + r * math.sin(2 * math.pi * k / n)) for k in range(n)]
+        for a, b in zip(rim, rim[1:] + rim[:1]):
+            m.beam(a, b, 0.12, 0.12, grey, up=(1, 0, 0), caps=False)
+        for k in range(spokes):
+            t = 2 * math.pi * k / spokes
+            c, s = math.cos(t), math.sin(t)
+            m.beam((x, y + 0.4 * c, z + 0.4 * s), (x, y + r * c, z + r * s), 0.1, 0.1, grey, up=(1, 0, 0), caps=False)
+    # Pedestal on the sill top, behind the reel, carrying the shaft and its drive.
+    m.box((xf, SILL_Y[1] - 0.6, z - 0.9), (xf + 1.0, y + 0.6, z + 0.9), blue)
+    m.box((xf + 0.1, y + 0.6, z - 0.5), (xf + 0.9, y + 1.1, z + 0.5), dblue)
+    # The cable leaves the reel's waterside edge, over a guide on the leg, and drops beside the ladder to the rail.
+    xc, zc = (xi + xo) / 2, 1.0
+    guide = SILL_Y[0] - 0.4
+    m.beam((xc, y, z - r * 0.8), (xc, guide, zc), 0.12, 0.12, dark, up=(1, 0, 0), caps=False)
+    m.beam((xc, guide, zc), (xc, 0.05, zc), 0.12, 0.12, dark, up=(1, 0, 0), caps=False)
+    for yy in (guide, BOGIE_TOP + 1.0):
+        m.box((xc - 0.2, yy - 0.2, zc - 0.2), (-LEG_X - 0.9, yy + 0.2, zc + 0.15), dblue)
+    return m
+
+
 def gantry_structure(d):
     m = GMesh()
     blue, dblue, white, grey, dark, red, yellow = (P(k) for k in ('blue', 'blue_dark', 'white', 'grey', 'dark', 'red', 'yellow'))
@@ -538,13 +576,7 @@ def gantry_structure(d):
         x = sx * (GIRDER_X + GIRDER_HALF_W + 0.6)
         m.box((x - 0.55, GIRDER_Y[0] - 0.12, z0), (x + 0.55, GIRDER_Y[0], HOUSE['z'][0] - 1.2), grey)
         _handrail(m, x + sx * 0.5, GIRDER_Y[0], z0, HOUSE['z'][0] - 1.2, d)
-    # Cable reel on the landside of the -X sill, with its support frame.
-    rz = RAIL_GAUGE * 0.5
-    n = 24 if d == 0 else 10
-    m.cyl((-LEG_X - 1.0, 8.0, rz), (-LEG_X - 2.8, 8.0, rz), 3.0, n, grey, up=(0, 1, 0))
-    m.cyl((-LEG_X - 1.2, 8.0, rz), (-LEG_X - 2.6, 8.0, rz), 3.15, n, dark, up=(0, 1, 0), caps=False)
-    m.beam((-LEG_X - 0.8, SILL_Y[0], rz - 2.5), (-LEG_X - 1.9, 8.0, rz), 0.5, 0.5, blue)
-    m.beam((-LEG_X - 0.8, SILL_Y[0], rz + 2.5), (-LEG_X - 1.9, 8.0, rz), 0.5, 0.5, blue)
+    m.merge(_cable_reel(d))
     # Electrical room under the landside portal (between the -X legs, above the lanes).
     m.box((-LEG_X - 0.8 - 3.2, 44.0, RAIL_GAUGE - 6.0), (-LEG_X - 0.8, 49.0, RAIL_GAUGE - 1.4), white)
     # Festoon: trolley power cables drooping from a track along the backreach.
@@ -1117,6 +1149,9 @@ def sidecar(info, scene_water_rail_z):
             {'fact': 'TTI ALGECIRAS livery: cobalt-blue steel, white machinery house with a sloped seaward nose and TTI / ALGECIRAS text, TTI ALGECIRAS text along the girders, ZPMC plates on the legs, crane number plates, X-braced side frames, long forestay rods from the apex to the boom nose, amber beacons',
              'tag': 'P', 'source': 'TTI Algeciras reference photographs of the STS cranes (git-ignored, not committed)'},
             {'fact': 'no TTI emblem or logo artwork', 'tag': 'M', 'reason': 'text names only'},
+            {'fact': 'spoked gantry cable reel on the outer side of the -X side frame at the waterside leg, hub above the sill beam, '
+                     'clear of the lanes under the crane', 'tag': 'P', 'source': 'knowledge-base/images/tti-algeciras-sts/cc0 P04, P05 '
+                     '(generic STS, not TTI); size and colour [A]'},
             {'fact': 'beacon mount positions', 'tag': 'A', 'reason': 'photos show amber beacons low on the legs; exact heights are estimated'},
             {'fact': 'forestays are straight rods that stretch to stay on the apex and the boom nose; boom-hoist ropes run '
                      'straight from the apex to a sheave block on the outer overhead frame (no reeving)', 'tag': 'M',
