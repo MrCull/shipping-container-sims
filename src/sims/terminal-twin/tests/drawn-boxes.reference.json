@@ -9,7 +9,7 @@
           "containers-40HC-lod1": 4341,
           "containers-40-lod1": 2246
         },
-        "hash": "0c24e08509883498"
+        "hash": "86d5a7010f34b2e8"
       },
       {
         "count": 9455,
@@ -18,7 +18,7 @@
           "containers-40HC-lod1": 4341,
           "containers-40-lod1": 2248
         },
-        "hash": "2d076d3f6dc1f5fe"
+        "hash": "54bf42a90cbd0916"
       },
       {
         "count": 9451,
@@ -27,7 +27,7 @@
           "containers-40HC-lod1": 4338,
           "containers-40-lod1": 2247
         },
-        "hash": "6c30a78eadbfbd4a"
+        "hash": "a25af72605364a5b"
       },
       {
         "count": 9450,
@@ -36,7 +36,7 @@
           "containers-40HC-lod1": 4337,
           "containers-40-lod1": 2247
         },
-        "hash": "6e62da986ad990eb"
+        "hash": "878a1f515fb28994"
       },
       {
         "count": 9437,
@@ -45,7 +45,7 @@
           "containers-40HC-lod1": 4330,
           "containers-40-lod1": 2244
         },
-        "hash": "985bf00d6e68e4b3"
+        "hash": "902b5a24050d5288"
       }
     ],
     "custody close early": [
@@ -67,7 +67,7 @@
           "containers-40HC-lod1": 4330,
           "containers-40-lod1": 2244
         },
-        "hash": "dc7f672c6787e638"
+        "hash": "3d2b88bb3b61ccde"
       }
     ],
     "colour by dwell": [
@@ -78,7 +78,7 @@
           "containers-40HC-lod1": 4330,
           "containers-40-lod1": 2244
         },
-        "hash": "2159ce8d5bb8353f"
+        "hash": "be7576cfec724d0f"
       }
     ],
     "colour by flow": [
@@ -89,7 +89,7 @@
           "containers-40HC-lod1": 4330,
           "containers-40-lod1": 2244
         },
-        "hash": "a6f0abdc1d22d7c9"
+        "hash": "b1814e1df3147f59"
       }
     ],
     "quality low": [
@@ -137,7 +137,7 @@
           "containers-40HC-lod1": 4328,
           "containers-40-lod1": 2238
         },
-        "hash": "489aa88c443342fa"
+        "hash": "1e156d314fd40294"
       },
       {
         "count": 9424,
@@ -146,7 +146,7 @@
           "containers-40HC-lod1": 4326,
           "containers-40-lod1": 2238
         },
-        "hash": "37a73a7b509a28c0"
+        "hash": "f2f488852168bde2"
       }
     ],
     "custody close late": [

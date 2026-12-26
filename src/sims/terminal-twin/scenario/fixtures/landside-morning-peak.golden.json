@@ -3,10 +3,10 @@
   "seed": 21,
   "status": "ended",
   "endReason": "simDurationS >= 5400",
-  "eventLogHash": "08bb0e74d22e2f",
+  "eventLogHash": "00eb2d6cdb5853",
   "kpis": {
     "simTimeS": 5400,
-    "eventsProcessed": 2631,
+    "eventsProcessed": 2638,
     "movesCompleted": 24,
     "vesselsCompleted": 1,
     "sts": {
@@ -141,9 +141,9 @@
       },
       "ascDispatch": {
         "handler": "strategy:waterside-first",
-        "calls": 174,
-        "resolved": 174,
-        "ok": 174,
+        "calls": 176,
+        "resolved": 176,
+        "ok": 176,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -350,7 +350,7 @@
       }
     },
     "yard": {
-      "boxesStacked": 58,
+      "boxesStacked": 59,
       "boxesInTransit": 0,
       "allocationFailures": 0,
       "grouping": {
@@ -361,7 +361,7 @@
       },
       "rehandles": {
         "total": 1,
-        "productiveMoves": 76,
+        "productiveMoves": 77,
         "perProductiveMove": 0.013,
         "failures": 0
       },
@@ -376,12 +376,12 @@
           "rehandlesPerProductiveMove": 0.015
         },
         "B02": {
-          "boxes": 11,
-          "cells": 19,
+          "boxes": 12,
+          "cells": 20,
           "capacityCells": 288,
           "maxHeight": 1,
           "rehandles": 0,
-          "productiveMoves": 11,
+          "productiveMoves": 12,
           "rehandlesPerProductiveMove": 0
         }
       },
@@ -392,18 +392,18 @@
           "trolleyM": 290.35,
           "hoistM": 913.254,
           "padWaitS": 0,
-          "railWaitS": 61.909,
+          "railWaitS": 58.909,
           "busyS": 2471.162,
           "yields": 4
         },
         "B01-ASC2": {
           "jobs": 42,
           "gantryM": 3530.9,
-          "trolleyM": 596,
+          "trolleyM": 532.4,
           "hoistM": 1418.872,
           "padWaitS": 0,
           "railWaitS": 34.242,
-          "busyS": 4273.078,
+          "busyS": 4245.735,
           "yields": 0
         },
         "B02-ASC1": {
@@ -419,11 +419,11 @@
         "B02-ASC2": {
           "jobs": 12,
           "gantryM": 534.2,
-          "trolleyM": 109.65,
+          "trolleyM": 97.45,
           "hoistM": 414.624,
           "padWaitS": 0,
           "railWaitS": 0,
-          "busyS": 1107.712,
+          "busyS": 1101.831,
           "yields": 0
         }
       }
@@ -435,19 +435,19 @@
       "gateQueue": 0,
       "gateQueueMax": 4,
       "turnTimeS": {
-        "mean": 573.327,
-        "max": 1337.102
+        "mean": 570.504,
+        "max": 1330.352
       },
       "gateWaitS": {
-        "mean": 66.663,
-        "max": 372.662
+        "mean": 65.335,
+        "max": 367.662
       },
       "stallAllocWaitS": {
-        "mean": 137.728,
-        "max": 744.934
+        "mean": 136.485,
+        "max": 715.276
       },
       "stallWaitS": {
-        "mean": 169.751,
+        "mean": 169.829,
         "max": 896.096
       },
       "gateProcessingS": {
@@ -455,18 +455,18 @@
         "max": 40
       },
       "internalDriveS": {
-        "mean": 55.072,
-        "max": 58.776
+        "mean": 54.926,
+        "max": 58.526
       },
       "totalTurnaroundS": {
-        "mean": 709.971,
-        "max": 1473.654
+        "mean": 706.219,
+        "max": 1466.904
       },
       "road": {
-        "meanTrucks": 1.106,
+        "meanTrucks": 1.1,
         "maxTrucks": 4
       },
-      "serviceS": 328.553,
+      "serviceS": 327.553,
       "transactions": {
         "dropExport": 21,
         "pickImport": 10,
@@ -482,20 +482,20 @@
       "IMPORT": {
         "count": 21,
         "departed": 15,
-        "meanS": 2958.889,
+        "meanS": 2956.676,
         "maxS": 4864.958
       },
       "EXPORT": {
         "count": 33,
         "departed": 0,
-        "meanS": 2727.154,
+        "meanS": 2730.43,
         "maxS": 5400
       },
       "STORAGE": {
         "count": 9,
         "departed": 3,
-        "meanS": 2343.215,
-        "maxS": 4469.177
+        "meanS": 2340.451,
+        "maxS": 4437.42
       }
     },
     "workPackages": {
@@ -536,7 +536,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 2206,
+    "checks": 2211,
     "violations": 0,
     "first": null
   },
