@@ -110,9 +110,11 @@ export function boxWaits(events: readonly EngineEvent[], endS: number, options: 
         break
       case 'ShcPicked':
         taken('discharge', 'horizontal', e.payload.containerId, e.t)
+        if (e.payload.twin) taken('discharge', 'horizontal', e.payload.twin.containerId, e.t)
         break
       case 'ShcDroppedAtWtp':
         ready('discharge', 'yard', e.payload.containerId, e.t)
+        if (e.payload.twin) ready('discharge', 'yard', e.payload.twin.containerId, e.t)
         break
       case 'AscPicked':
         taken('discharge', 'yard', e.payload.containerId, e.t)

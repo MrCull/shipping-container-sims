@@ -10,7 +10,8 @@
 import type { EngineContext } from '../context'
 import { maybeDispatchAsc } from './ascDispatch'
 import type { DecisionRequests } from '../decisions/types'
-import { laneGraphOf } from '../laneGraph'
+import { laneGraphOf, padPlace } from '../laneGraph'
+import { isPlaceFree } from '../twinPositions'
 import { ascIndexOf, type AscJob, type AscState, type SimState, type YardSlotState } from '../state'
 import {
   blockSpec,
@@ -100,7 +101,7 @@ export function freePadFor(ctx: EngineContext, job: AscJob): string | null {
   const row = parseYardSlotId(job.yardSlotId ?? '').row
   const x = rowX(block, row)
   const free = laneGraphOf(ctx.config).pads.filter(
-    (p) => p.blockId === job.blockId && state.wtpPads[p.id].containerId === null && state.wtpPads[p.id].claimedBy === null,
+    (p) => p.blockId === job.blockId && isPlaceFree(state.wtpPads, p.id),
   )
   free.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x) || (a.id < b.id ? -1 : 1))
   return free[0]?.id ?? null
@@ -332,7 +333,7 @@ function requestAllocation(ctx: EngineContext, job: AscJob): void {
   const block = blockOf(ctx, job.blockId)
   const yard = state.yardBlocks[job.blockId]
   const stall = isTruckJob(job) ? stallOf(ctx, job.stallId as string) : null
-  const pad = stall ? null : laneGraphOf(ctx.config).pads.find((p) => p.id === job.wtpPadId)
+  const pad = stall ? null : padPlace(laneGraphOf(ctx.config), job.wtpPadId)
   if (!pad && !stall) throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const from = (stall ?? pad) as { x: number; z: number }
   ctx.requestDecision(

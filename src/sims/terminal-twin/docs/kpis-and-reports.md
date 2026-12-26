@@ -1,6 +1,6 @@
 # KPIs, end conditions and reports
 
-Checked against ENGINE_VERSION 0.71.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you need to measure a run (moves per hour, waits, utilisation), stop a run at a condition, read or change
 a golden summary, export KPIs or events, or find out where crane and box time goes (`tt:profile`, `tt:sts`). The dashboard
@@ -104,7 +104,7 @@ busiest SHC (most `shc.jobs`), longest wait (anchorage, ground-position wait or 
 | `vessels[id]` | `sizeClass, arrivedAtS, anchorageWaitS, berthX, berthedAtS, departedAtS, turnaroundS` (berthed to departed), `sts[]` |
 | `quay` | `vesselsWaited`, `anchorageWaitS { total, mean, max }`, `berthTimeS { total, vessels }` (departed minus berthed, summed over the vessels that departed) |
 | `handlers[dp]` | see [decision-points.md](decision-points.md); decision points never called are omitted |
-| `horizontal` | `boxesToWtp`; per SHC `jobs, emptyDistanceM, loadedDistanceM, reservationWaitS, stateS, handovers, parkingReturns, queueArrivals`; `stsGroundPositionWaitS` per STS |
+| `horizontal` | `boxesToWtp`; per SHC `jobs, emptyDistanceM, loadedDistanceM, reservationWaitS, stateS, handovers, parkingReturns, queueArrivals, twinCarries?` (`jobs` counts boxes, `twinCarries` trips with two); `stsGroundPositionWaitS` per STS |
 | `yard` | `boxesStacked, boxesInTransit, allocationFailures`, `grouping { placements, mixedStack, orderBroken, mixedBay }` (only with `grouped`), `rehandles { total, productiveMoves, perProductiveMove, failures }`, per block and per ASC (gantry/trolley/hoist m, pad wait, rail wait, busy, yields) |
 | `workPackages` | `released, started, completed, leadTimeMeanS, leadTimeMaxS, boxesLoaded` |
 | `ordering` | broken ordering preferences (only with `pod-weight`, the default): discharge `groupSplits`; load `podOnEarlier`, `heavyOnLight` |

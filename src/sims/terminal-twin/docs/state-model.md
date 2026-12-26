@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -183,7 +183,9 @@ or unmooring under this busy crane, which keep it boom up until each has berthed
 (boom mode real): the `VesselBerthed` or `VesselDeparted` waiting for held busy cranes. `SimState.subsystems.boom`
 is `'real' | 'off'`.
 
-`GroundPositionState`: `stsId`, `lane`, `containerId`, `claimedBy` (load flow: the export box reserved for it).
+`GroundPositionState`: `stsId`, `lane`, `containerId`, `claimedBy` (load flow: the export box reserved for it), `x?`
+(centre of the box on it). With `quay.twinLift` each lane `<gp>` also has the half records `<gp>a` and `<gp>f` for the
+two 20s of a twin lift (`engine/twinPositions.ts`); `sts.groundPositionIds` lists the lanes only.
 
 `WorkPackage`: `id`, `stsId`, `vesselId`, `kind` (`discharge`, `load`, `hatch-remove`, `hatch-replace`), `section`
 (`deck`/`hold`), `bay`, `containerIds` (work order), `seq`, `status` (`planned -> released -> active -> complete`),
@@ -204,7 +206,7 @@ is `'real' | 'off'`.
 `ShcState`: `status` (`parked`, `waiting-for-dispatch`, `waiting-for-pad`, `job-assigned`, `routing-empty`,
 `positioning-at-pickup`, `locking`, `lifting`, `routing-loaded`, `positioning-at-dropoff`, `lowering`, `unlocking`,
 `clearing`, `available`, `routing-to-parking`, `queuing-for-pad`, `queuing-for-work`), `nodeId` (lane-graph node at
-the end of its plan), `carrying`, `jobId`, `lastJobKind?` (`paired-dual-cycle` only), `motion` (axes x, z, lift),
+the end of its plan), `carrying`, `jobId`, `carryingTwin?` and `twinJobId?` (second box and job of a twin carry), `lastJobKind?` (`paired-dual-cycle` only), `motion` (axes x, z, lift),
 `plan: ShcPlannedEvent[]` (remaining phase events). `engine/shcStates.ts` maps the 17 statuses to 7 operational
 states for display and KPIs.
 
@@ -213,7 +215,7 @@ discharge), `readyAt`, `shcId` (null = open), `wtpPadId`, `padWait?` (#218: the 
 selection answered none; not offered again until it changes).
 
 `WtpPadState`: `blockId`, `containerId`, `claimedBy` (the SHC, or the ASC for a retrieved export box, that will drop
-a box here).
+a box here). Half records `<pad>a` and `<pad>f` exist when an SHC of the fleet has `twinCarry`.
 
 `Reservation` (`engine/reservations.ts`): `{ id, zone, holder, from, to }`, half-open `[from, to)`. A plan reserves
 every zone it passes before it starts; `earliestStart` moves the whole plan later on any overlap; `reserve` prunes

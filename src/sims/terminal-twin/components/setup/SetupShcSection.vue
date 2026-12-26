@@ -78,6 +78,14 @@ const nominalTrip = computed(() => shcReadout(d))
         </span>
       </label>
     </div>
+    <label class="unit-choice">
+      <input
+        v-model="d.shcTwinCarry"
+        type="checkbox"
+        name="shc-twin-carry"
+      >
+      {{ t('setup.shc.twinCarry') }}
+    </label>
     <p
       v-if="nominalTrip"
       class="hint"

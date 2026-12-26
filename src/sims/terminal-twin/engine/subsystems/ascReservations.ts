@@ -10,7 +10,7 @@ import type { EngineContext } from '../context'
 import { ascKpi, blockOf, isTruckJob, kinematics, partnerOf, stallOf, yardSlotBaseY } from './ascStorage'
 import { truckStallEta } from './landside'
 import { planSegment, positionAt, type AxisProfile, type MotionSegment } from '../kinematics'
-import { laneGraphOf } from '../laneGraph'
+import { laneGraphOf, padPlace } from '../laneGraph'
 import { earliestStart, earliestStartAmong, reserve, type Reservation, type WindowSpec } from '../reservations'
 import { ascIndexOf, type AscJob, type AscPlannedEvent, type AscState } from '../state'
 import {
@@ -146,7 +146,7 @@ function buildRetrieveTrip(ctx: EngineContext, asc: AscState, job: AscJob): { tr
   const { state } = ctx
   const k = kinematics(ctx)
   const block = blockOf(ctx, asc.blockId)
-  const pad = laneGraphOf(ctx.config).pads.find((p) => p.id === job.wtpPadId)
+  const pad = padPlace(laneGraphOf(ctx.config), job.wtpPadId)
   if (!pad) throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const cell = parseYardSlotId(job.yardSlotId ?? '')
   const span = boxSpan(state.containers[job.containerId].size)
@@ -172,7 +172,7 @@ function buildRetrieveTrip(ctx: EngineContext, asc: AscState, job: AscJob): { tr
   trip.hoistTo(travel, k.hoistEmpty)
   trip.padTo = trip.t
   trip.mark('AscReady')
-  return { trip, padId: pad.id }
+  return { trip, padId: pad.zone }
 }
 
 /** A rehandle as a relative trip (blocker's stack → lock → lift → new slot → set down → spreader up); no pad. */
@@ -283,7 +283,7 @@ function buildJobTrip(ctx: EngineContext, asc: AscState, job: AscJob): { trip: A
   const { state } = ctx
   const k = kinematics(ctx)
   const block = blockOf(ctx, asc.blockId)
-  const pad = laneGraphOf(ctx.config).pads.find((p) => p.id === job.wtpPadId)
+  const pad = padPlace(laneGraphOf(ctx.config), job.wtpPadId)
   if (!pad) throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const cell = parseYardSlotId(job.yardSlotId ?? '')
   const span = boxSpan(state.containers[job.containerId].size)
@@ -313,7 +313,7 @@ function buildJobTrip(ctx: EngineContext, asc: AscState, job: AscJob): { trip: A
   trip.mark('AscStacked')
   trip.hoistTo(travel, k.hoistEmpty)
   trip.mark('AscReady')
-  return { trip, padId: pad.id }
+  return { trip, padId: pad.zone }
 }
 
 /** A partner stepping aside along the rail (planned, not yet committed). */

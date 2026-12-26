@@ -61,6 +61,15 @@ describe('setup dialog', () => {
     expect(w.find('[data-testid=tt-subsystem-modes]').isVisible()).toBe(true)
   })
 
+  it('the twin carry box is off for a TTI preset and sends the choice for the whole SHC fleet when ticked', async () => {
+    const w = mountDialog()
+    await openTab(w, 'yard')
+    const box = w.get('input[name=shc-twin-carry]')
+    expect((box.element as HTMLInputElement).checked).toBe(false)
+    await box.setValue(true)
+    expect((await start(w)).shc).toMatchObject({ twinCarry: true })
+  })
+
   it('Start is enabled for the default scenario and sends it to the store', async () => {
     const w = mountDialog()
     expect(w.get('[data-testid=tt-setup-start-button]').attributes('disabled')).toBeUndefined()

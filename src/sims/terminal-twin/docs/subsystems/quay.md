@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.73.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -310,11 +310,11 @@ continueWork -> prepareNextPackage -> StsMoveStarted {containerIds (1, or 2 for 
   else status moving-to-pick: hoist up empty to stsSafeHoistM, gantry, trolley to slotZ(row),
        hoist down to tierBaseY(tier) + tallest box -> +lockS
 -> StsPicked (custody slot -> STS; releaseRail; slot cleared; deckBoxChanged; shared slot flips to its load purpose)
-   status waiting-for-decision -> stsGroundPosition per carried box
--> all boxes have a drop -> status carrying -> planDrop: hoist up loaded (to safe height), trolley to lane Z,
+   status waiting-for-decision -> stsGroundPosition once per lift (one lane for both boxes of a twin-20)
+-> status carrying -> planDrop: hoist up loaded (to safe height), trolley to lane Z,
    hoist down to box height (with SHCs: start delayed until the lane zones under the box are free) -> +unlockS
 -> StsGrounded {groundPositionId, x} (custody STS -> ground position; moves++; SHC job released)
-   twin-20 second box: planDrop from 1 m above the box, no return to safe height
+   twin-20: two StsGrounded at the same time, the fore box first, on the two halves of the lane
 -> status returning: hoist up empty to safe height -> continueWork at the end of that hoist
 ```
 
@@ -350,10 +350,22 @@ are single boxes (no twin-20 on load).
 ## Twin-20 lifts
 
 `quay.twinLift` (default true): `nextLift` takes the next two boxes of the work queue when they are the aft and the
-fore half of one cell (aft first). One `StsPicked` with `payload.twin`; each box gets its own ground-position decision;
-they are set down one after the other (two `StsGrounded`, `payload.x` = set-down X, spreader offset `HALF_OFFSET_M`)
-[A: sequential release]. KPIs: `moves` (boxes), `cycles`, `twinLifts`. Discharge ordering keeps pairs adjacent
-(`twinLeads`, below). Fixture `twin-20-lift`: 4 moves in 2 cycles.
+fore half of one cell (aft first). One `StsPicked` with `payload.twin`, one `stsGroundPosition` decision
+(`twinContainerId`), and one set-down: both boxes land at the same time, end to end in **one** lane (two `StsGrounded`,
+`payload.x` = the box's own centre, spreader offset `HALF_OFFSET_M` each way, 76 mm between the boxes, 12.192 m over
+both). KPIs: `moves` (boxes), `cycles`, `twinLifts`. Discharge ordering keeps pairs adjacent (`twinLeads`, below).
+Fixture `twin-20-lift`: 4 moves in 2 cycles.
+
+- **Two positions per lane** (`engine/twinPositions.ts`): `<gp>a` (aft, low X) and `<gp>f` (fore) are records of their
+  own beside `<gp>`, which a box that takes the whole lane uses. Each has its own box, custody and SHC job, so one box
+  can stay when the other is collected. The lane is offered to a new lift only when all three are free
+  (`isPlaceFree`), so a waiting crane resumes when the last of the two leaves. `position.no-overlap` checks it.
+- **Twin lift is not twin carry.** How the boxes travel on is the SHC's matter
+  ([horizontal.md](horizontal.md#twin-discharge-and-twin-carry)): together or apart.
+- **Twin lift is not tandem lift** (boxes side by side, two spreaders), which is not modelled.
+- **Separate lanes** only when both the terminal (`quay.twinSeparateLanes`) and the crane (`sts[].twinSeparateLanes`)
+  support it: then one decision per box and two set-downs one after the other, the second from 1 m above the box. No
+  preset or fixture sets it.
 
 ## Work packages (`engine/subsystems/workPackages.ts`)
 

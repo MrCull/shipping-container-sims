@@ -166,6 +166,9 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         if (last.owner.kind === 'sts' && ev.type === 'StsPicked' && ev.payload.twin) {
           change.dx = id === ev.payload.twin.containerId ? HALF_OFFSET_M : -HALF_OFFSET_M
         }
+        if (last.owner.kind === 'shc' && ev.type === 'ShcPicked' && ev.payload.twin) {
+          change.dx = id === ev.payload.twin.containerId ? -HALF_OFFSET_M : HALF_OFFSET_M // the aft box is the twin
+        }
         delta.custody.push(change)
       }
     }

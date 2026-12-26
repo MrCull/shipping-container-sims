@@ -11,14 +11,14 @@ const CAP = 60000
 const HOUR = 3600
 
 /** 2 bays x 2 tiers (32 cells), 16 discharge and 16 load boxes, scripted export drops then import pick-ups. */
-function fullBlock(strategy: string, seed: number) {
+function fullBlock(strategy: string, seed: number, shcs = 2, twinCarry = false) {
   return new ScenarioBuilder('block-full', 'block full')
     .hatch({ enabled: false })
     .seed(seed)
     .quay(400, { mooringS: 60, unmooringS: 60 })
     .sts('STS01', { gantryX: 60, groundPositions: 3 })
     .vesselCall('V001', { name: 'Big', sizeClass: 'feeder', discharge: 16, load: 16, maxSts: 1, sizeMix: { '20': 1 } })
-    .shcs(2)
+    .shcs(shcs, undefined, twinCarry)
     .block('B01', { x: 20, bays: 2, tiers: 2 })
     .landside({
       hourlyProfile: Array.from({ length: 24 }, () => 0),
@@ -40,6 +40,20 @@ describe.each(['nearest-job', 'chained-nearest', 'paired-dual-cycle'])('SHC disp
     expect(r.reason).not.toBe('max-events')
     expect(sim.snapshot().state.now).toBeGreaterThan(HOUR)
     expect(sim.invariantReport().violations).toEqual([])
+  })
+})
+
+describe('room on a nearly full block: a truck gets a stall, and a box a pad, only for cells it may use and nobody else is bringing a box for', () => {
+  it.each([
+    [2, false],
+    [4, false],
+    [2, true],
+  ])('%i SHCs, twin carry %s: no truck is stranded and no block deadlocks, seeds 1 to 15', (shcs, twinCarry) => {
+    for (let seed = 1; seed <= 15; seed++) {
+      const sim = createSimulation(fullBlock('nearest-job', seed, shcs, twinCarry))
+      sim.runUntil({ maxEvents: CAP })
+      expect(sim.invariantReport().violations, `seed ${seed}`).toEqual([])
+    }
   })
 })
 

@@ -20,6 +20,7 @@ import {
   landsideGraphOf,
   laydownCentreZ,
   laydownTopY,
+  padPlace,
   parseYardSlotId,
   boomAngleAt,
   positionAt,
@@ -121,7 +122,7 @@ interface CustodyEntry {
   owner: CustodyRef
   /** Ground positions only: X where the box was set down. */
   x?: number
-  /** STS only: offset from the spreader centre (twin-20). */
+  /** STS and SHC only: offset from the spreader centre along the machine (twin-20; + is forward for an SHC). */
   dx?: number
   /** Yard slots only: height of the box bottom (#267), from the custody change (or the initial yard). */
   baseY?: number
@@ -1045,7 +1046,8 @@ export class SceneModel {
     this.poseRest = kind === 'shc' || kind === 'asc' || kind === 'sts' || kind === 'truck' ? 0 : 1
     if (kind === 'shc') {
       const p = this.shcPose(id, time)
-      return { x: p.x, y: p.lift + dims.height / 2, z: p.z, yaw: p.yaw, carriedBy: id }
+      const dx = entry.dx ?? 0
+      return { x: p.x + dx * Math.cos(p.yaw), y: p.lift + dims.height / 2, z: p.z - dx * Math.sin(p.yaw), yaw: p.yaw, carriedBy: id }
     }
     if (kind === 'external') return null
     if (kind === 'truck') {
@@ -1053,7 +1055,7 @@ export class SceneModel {
       return p.visible ? { x: p.x, y: TRUCK_DECK_M + dims.height / 2, z: p.z, yaw: p.yaw + Math.PI } : null // doors at the rear, away from the cab
     }
     if (kind === 'wtpPad') {
-      const pad = this.graph.pads.find((p) => p.id === id)
+      const pad = padPlace(this.graph, id)
       return pad ? { x: pad.x, y: dims.height / 2, z: pad.z, yaw: alongZ } : null
     }
     if (kind === 'asc') {
@@ -1095,8 +1097,8 @@ export class SceneModel {
       const pose = this.stsPose(id, time)
       return { x: pose.gantryX + (entry.dx ?? 0), y: pose.hoistY - dims.height / 2, z: pose.trolleyZ, yaw: 0 }
     }
-    // Ground position "<stsId>-GP<n>" (1-based lane).
-    const lane = Number(id.slice(id.lastIndexOf('GP') + 2)) - 1
+    // Ground position "<stsId>-GP<n>" (1-based lane), with "a" or "f" for one half of the lane.
+    const lane = parseInt(id.slice(id.lastIndexOf('GP') + 2), 10) - 1
     const { layout } = this.config
     return {
       x: entry.x ?? 0,

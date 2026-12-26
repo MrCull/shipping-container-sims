@@ -8,7 +8,8 @@
 import type { EngineContext } from '../context'
 import { commitYield, countGantry, install, planJob, type JobPlan } from './ascReservations'
 import { ascKpi, ascsOfBlock, blockOf, blockedByOlderClaim, freePadFor, isRetrievable, isTruckJob, lockStack, pumpRehandle, stallOf } from './ascStorage'
-import { laneGraphOf } from '../laneGraph'
+import { laneGraphOf, padPlace } from '../laneGraph'
+import { isPlaceFree } from '../twinPositions'
 import { reserve } from '../reservations'
 import { ascIndexOf, type AscJob, type AscState, type SimState } from '../state'
 import {
@@ -175,7 +176,7 @@ function requestDispatch(ctx: EngineContext, job: AscJob, ascs: AscState[], idle
   const { state } = ctx
   const block = blockOf(ctx, job.blockId)
   const stall = isTruckJob(job) ? stallOf(ctx, job.stallId as string) : null
-  const pad = laneGraphOf(ctx.config).pads.find((p) => p.id === job.wtpPadId)
+  const pad = padPlace(laneGraphOf(ctx.config), job.wtpPadId)
   if (!pad && !stall && job.kind !== 'rehandle') throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const cell = job.yardSlotId ? parseYardSlotId(job.yardSlotId) : { bay: 1, row: 1, tier: 1 }
   const span = boxSpan(state.containers[job.containerId].size)
@@ -237,8 +238,7 @@ export function resolveDispatch(ctx: EngineContext, jobId: string, ascId: string
     }
   } else if (job.kind === 'retrieve') {
     // the reply may be late (keep-running latency): the pad or the stack may have changed meanwhile
-    const pad = state.wtpPads[job.wtpPadId]
-    if (!isRetrievable(state, job) || pad.containerId !== null || pad.claimedBy !== null) {
+    if (!isRetrievable(state, job) || !isPlaceFree(state.wtpPads, job.wtpPadId)) {
       const again = freePadFor(ctx, job)
       if (!isRetrievable(state, job) || !again) {
         // e.g. a rehandle target claimed on top of the box at the same instant: without this the idle ASCs would never look at the block again
