@@ -79,7 +79,9 @@ import { assertValidScenario } from '../scenario/validate'
 // (`twinPositions.ts`). Invariant `position.no-overlap`. Event-log hashes and goldens with twin lifts change.
 // 0.79.0: the first holding spur stands 18.5 m west of the westmost block's centre line (`HOLDING_BLOCK_GAP_M`) instead of
 // 8 m west of the first stall, so holding bays clear the ASC rail and its fence. Only scenarios with holding positions change.
-export const ENGINE_VERSION = '0.79.0'
+// 0.80.0: a truck reversing into its stall gives the inbound road back once its cab is past the road edge, not when it has
+// stopped, 1.5 m further in. Truck start times change: event-log hashes and the landside goldens change.
+export const ENGINE_VERSION = '0.80.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

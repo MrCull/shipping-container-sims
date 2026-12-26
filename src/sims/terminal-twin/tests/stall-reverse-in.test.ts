@@ -17,6 +17,8 @@ import {
   type EngineEvent,
   type EventOf,
   positionAt,
+  ROAD_HALF_WIDTH_M,
+  TRUCK_FRONT_M,
   type MotionSegment,
   transferStallLayout,
 } from '../engine'
@@ -94,14 +96,13 @@ describe('transfer stalls fit between the ASC legs', () => {
 
 describe('a parked truck stays off the terminal road', () => {
   it('fits inside its painted bay, and the bay ends before the road edge, for stalls and holding positions', () => {
-    /** Half the width of the drawn road (landsideRenderer.ts). */
-    const roadHalfW = 3.5
     const cabFront = truckMeta.dimensions.lengthM - 6.55 // the chassis starts 6.55 m behind the box centre (truck.py REAR_X)
+    expect(TRUCK_FRONT_M).toBeCloseTo(cabFront, 1)
     expect(TRUCK_BAY.frontM).toBeGreaterThan(cabFront)
     expect(TRUCK_BAY.rearM).toBeGreaterThan(6.55)
     for (const name of [FIXTURE, 'truck-holding-overflow'] as const) {
       const g = buildLandsideGraph(fixtures[name])
-      for (const bay of [...g.stalls, ...g.holding]) expect(g.gate.roadInZ - roadHalfW - (bay.z + TRUCK_BAY.frontM)).toBeGreaterThanOrEqual(0.5)
+      for (const bay of [...g.stalls, ...g.holding]) expect(g.gate.roadInZ - ROAD_HALF_WIDTH_M - (bay.z + TRUCK_BAY.frontM)).toBeGreaterThanOrEqual(0.5)
     }
   })
 })
@@ -141,7 +142,7 @@ describe('a truck reverses into its stall and drives out forwards', () => {
     expect(atStall.t).toBeCloseTo(back[1].t1, 6)
   })
 
-  it('holds the junction, the road out to the set-up point and its own stall from the junction until it is in, and no neighbouring stall', () => {
+  it('holds the road out to the set-up point from its junction until its cab is off the road, its own stall until it is in, and no neighbouring stall', () => {
     const [assigned] = ofType(events, 'TruckStallAssigned')
     const [reversing] = ofType(events, 'TruckReversingIntoStall')
     const [atStall] = ofType(events, 'TruckAtStall')
@@ -164,10 +165,23 @@ describe('a truck reverses into its stall and drives out forwards', () => {
     }
     const reachJunction = hi
     expect(reachJunction).toBeLessThan(last.t1)
+    // when the cab front passes the road edge on the way down the spur
+    const down = drives(atStall.payload.segments).at(-1) as MotionSegment
+    const cabOffRoadZ = graph.gate.roadInZ - ROAD_HALF_WIDTH_M - TRUCK_FRONT_M
+    lo = down.t0
+    hi = down.t1
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2
+      if (positionAt(down, mid) <= cabOffRoadZ) hi = mid
+      else lo = mid
+    }
+    const cabOffRoad = hi
+    expect(cabOffRoad).toBeLessThan(atStall.t - 1)
     for (const zone of held) {
-      // one unbroken window from the junction until the truck is in
+      // one unbroken window from the junction: the stall until the truck is in, the road until the cab is off it and no longer
+      const until = zone === stallId ? atStall.t : cabOffRoad
       const windows = assigned.payload.reservations.filter((r) => r.zone === zone)
-      expect(windows.some((r) => r.from <= reachJunction + 1e-6 && r.to >= atStall.t - 1e-6), zone).toBe(true)
+      expect(windows.some((r) => r.from <= reachJunction + 1e-6 && Math.abs(r.to - until) < 1e-3), zone).toBe(true)
     }
     expect(held.size).toBeGreaterThanOrEqual(5)
     for (const s of graph.stalls) if (s.id !== stallId) expect(assigned.payload.reservations.some((r) => r.zone === s.id), s.id).toBe(false)

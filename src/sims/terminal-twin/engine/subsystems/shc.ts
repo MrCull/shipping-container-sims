@@ -168,7 +168,7 @@ export class TripBuilder<M extends string = PlannedType> {
 
   /**
    * Hold `zone` over the path-distance interval `[s0, s1]` of the trip (plus the clearance either side), on top of the
-   * visits the drives record: the reverse into a transfer stall (#455) holds the road from its junction until it is in.
+   * visits the drives record: the reverse into a transfer stall (#455) holds the road from its junction until its cab is off it.
    */
   hold(zone: string, s0: number, s1: number): void {
     this.visits.push({ zone, s0, s1 })

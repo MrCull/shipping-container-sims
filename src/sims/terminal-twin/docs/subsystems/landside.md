@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.79.0.
+Checked against ENGINE_VERSION 0.80.0.
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -155,9 +155,10 @@ routing-to-exit`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
   spur) the truck drives east past its junction to the set-up point and raises `TruckReversingIntoStall` there (the
   start of the manoeuvre; no status change). It pauses `alignPauseS`, then backs in at `reverseSpeedMps` (accel and
   decel of `drive`): west along the road to the junction, then down the spur, both legs marked `reverse`. From reaching
-  its junction until it is in, it holds the junction intersection, every inbound road section and intersection out to
-  the set-up point and its own stall zone (`TripBuilder.hold`), never a neighbouring stall (their trucks stand clear of
-  the road). Trucks behind it on the inbound road wait for those zones. Instant mode: the pause and the legs take no
+  its junction it holds the junction intersection and every inbound road section and intersection out to the set-up point
+  until its cab is past the road edge (`ROAD_HALF_WIDTH_M` 3.5 + `TRUCK_FRONT_M` 9.5 into the spur, since 0.80.0; until it
+  had stopped before), and its own stall zone until it is in (`TripBuilder.hold`), never a neighbouring stall (their trucks
+  stand clear of the road). On the peak day this hold caps the whole landside: see the levers below. Trucks behind it on the inbound road wait for those zones. Instant mode: the pause and the legs take no
   time, the events keep their order. No new KPI: turn time, internal drive time and road use take the extra time
   (about 22 s of internal drive per truck at the defaults). Invariant `landside.stall-reverse-in`: every drive leg
   ending at a stall node is marked reverse and none starting at one is.
@@ -318,6 +319,11 @@ gate and stalls: [browser-host.md](../browser-host.md), [rendering-3d.md](../ren
   `pre-retrieval` cuts stall service; outbound road sectioning (`OUT_ROAD_SECTION_M`) sets the exit rate (one long
   zone held 96 s per truck took turnaround from 1,350 s to 780 s once cut). See
   [terminal-throughput.md](../optimising/terminal-throughput.md).
+- **The inbound road caps the peak day.** Every truck, in or out, uses the one inbound road, and a truck reversing in
+  shuts it. A trip starts only when its whole way is clear, so trucks wait at the kiosk (about 40 s each) and hold their
+  gate lane meanwhile: the gate passes about 115 trucks/h of the 216/h booked in the first two hours, with free stalls
+  and holding positions unused. Each second of road hold therefore moves mean turnaround by minutes:
+  [throughput-and-speed-report.md](../reports/throughput-and-speed-report.md).
 - **Run speed:** `eligiblePickups` / `hasEligiblePickups` scan every yard slot on each arrival; `roadDistance` is
   cached per graph; `roomReader` memoises `legalCells` per decision; `stallLegal` for picks runs `rehandleRoomFor`
   over every admitted pick of the block.
