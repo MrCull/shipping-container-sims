@@ -15,15 +15,13 @@ export const RENDER_BUDGET_FILE = 'src/sims/terminal-twin/tests/browser/renderBu
 export const RENDER_BUDGET_TOLERANCE = 0.02
 
 export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', RenderCounts> = {
-  // Measured 26 Dec 2026 on engine 0.80.0 (smoke build, software WebGL, main plus shadow pass). Since the ground wear (#476):
-  // start 852 to 845 calls and 1,299,620 to 1,160,040 triangles, overview 362 to 358 calls, yard close-up 151 to 134 calls and
-  // 705,990 to 656,786 triangles. Lighter near containers (440 to 188 triangles each, #485), and other boxes and trucks in view
-  // on the newer engine (#482, #486), and new lettering (#489). What the overview pays for: coast, town and port (#474, about 86k) and the parked
-  // trailers (#476, about 38k).
-  // Start 1,160,040 to 1,211,116 triangles (#490): the rebuilt shuttle carriers, 14,500 / 3,600 / 800 triangles per LOD.
-  start: { calls: 845, triangles: 1_211_116 },
-  overview: { calls: 358, triangles: 519_192 },
+  // Measured 26 Dec 2026 on engine 0.80.0 (smoke build, software WebGL, main plus shadow pass). Against main the same day: overview 358
+  // to 374 calls and 528,116 to 540,612 triangles, start 860 to 867 calls and 1,222,648 to 1,227,060, yard close-up 670,568 to
+  // 655,838. The parked lorries are vehicles with wheels, glass and shadows instead of boxes in the port's mesh, and they and the
+  // empty trailers are drawn in clusters: one call each in view, plain shapes from far off, none where the camera does not look.
+  start: { calls: 867, triangles: 1_227_060 },
+  overview: { calls: 374, triangles: 540_612 },
   // Yard close-up 134 to 142 calls and 656,786 to 670,568 triangles (#491): the sun stands lower, so shadows are longer and
   // more objects cast one into view. The boxes themselves cost the same.
-  'yard-closeup': { calls: 142, triangles: 670_568 },
+  'yard-closeup': { calls: 142, triangles: 655_838 },
 }

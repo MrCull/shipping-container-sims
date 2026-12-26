@@ -77,10 +77,12 @@ describe('landside lot', () => {
     for (const [i, a] of lot.trailers.entries()) for (const b of lot.trailers.slice(i + 1)) expect(Math.abs(a.x - b.x) > 2.6 || Math.abs(a.z - b.z) > 13).toBe(true)
   })
 
-  it('costs three draw calls and frees all it makes', () => {
+  it('costs two draw calls and one per cluster of trailers, and frees all it makes', () => {
     const made: { dispose(): void }[] = []
     const group = buildLandsideLot(lot, (thing) => (made.push(thing), thing))
+    const trailers = group.getObjectByName('parkedTrailers')!
     expect(group.children).toHaveLength(3)
+    expect(trailers.children.length).toBeLessThanOrEqual(5)
     group.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.isMesh) for (const part of [m.geometry, m.material as THREE.Material]) expect(made.includes(part)).toBe(true)
