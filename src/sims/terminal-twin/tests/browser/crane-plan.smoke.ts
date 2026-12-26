@@ -19,7 +19,7 @@ function collectErrors(page: Page): string[] {
   return errors
 }
 
-test('crane plan: the Crane plan view opens beside its key, drags and resizes, and a package click opens its bay', { tag: '@vessel' }, async ({ page }) => {
+test('crane plan: the Crane plan view opens beside its key, drags and resizes, and a package click opens its bay, which grows with the window', { tag: '@vessel' }, async ({ page }) => {
   test.slow()
   const errors = collectErrors(page)
   await page.setViewportSize({ width: 1500, height: 960 })
@@ -79,6 +79,16 @@ test('crane plan: the Crane plan view opens beside its key, drags and resizes, a
   await page.locator('[data-testid^=tt-crane-plan-pkg-]').first().click()
   await expect(page.getByTestId('tt-bay-mode')).toHaveAttribute('data-mode', 'bays')
   await expect(page.getByTestId('tt-bay-heading')).toContainText(/bay \d\d/i)
+
+  // a bigger window draws the bay bigger
+  const cell = page.getByTestId('tt-bay-cell').first()
+  const small = (await cell.boundingBox())!
+  const corner = (await page.getByTestId('tt-bay-resize').boundingBox())!
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(corner.x + 180, corner.y + 120, { steps: 5 })
+  await page.mouse.up()
+  await expect.poll(async () => (await cell.boundingBox())!.width).toBeGreaterThan(small.width * 1.2)
 
   expect(errors).toEqual([])
 })

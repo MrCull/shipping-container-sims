@@ -371,7 +371,8 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
   a hold stack as tall as the boxes the shown plan moves there (`StripEntry.deck`, `hold`; one scale per ship), the part
   still to move in the plan's colour, the rest grey, and the crane with an active package (`StripEntry.cranes`) over it.
 - Paired panels (#127): the component draws `view.panels`: `fore` (even-1, left) and `aft` (even+1, right) odd bays
-  around a 40 ft bay. A 40 is the fore cell plus a paler aft `continuation` (named in the key). Cells grow with the panel (CSS `--cell`). Selectors
+  around a 40 ft bay. A 40 is the fore cell plus a paler aft `continuation` (named in the key). Cells (CSS `--cell`)
+  fit the width up to 26 px; once the user has resized the panel (`.sized`) they fill its width and height. Selectors
   `tt-bay-panel-fore|aft`, `data-continuation`, `data-rob`; exclude `[data-continuation]` when counting.
 - Axes use maritime numbers (`vesselBayNumber`, `vesselRowNumber`, `vesselTierNumber`, port first); hover shows slot
   notation and POL, POD, ISO type, line, direction, weight, weight class. Strip lists bays bow first; it opens on the
