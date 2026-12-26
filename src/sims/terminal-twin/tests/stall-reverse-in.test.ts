@@ -22,6 +22,8 @@ import {
 } from '../engine'
 import { makeConfigSave, parseSaveFile, planLoad } from '../persistence/saves'
 import ascMeta from '../assets/models/asc/asc.meta.json'
+import truckMeta from '../assets/models/trucks/truck-cab-high.meta.json'
+import { TRUCK_BAY } from '../modules/equipmentDims'
 import { fixtures } from '../scenario/fixtures'
 import { SCALE_LIMITS } from '../scenario/limits'
 import type { ScenarioConfig, StallReverseConfig } from '../scenario/types'
@@ -86,6 +88,20 @@ describe('transfer stalls fit between the ASC legs', () => {
       const xs = transferStallLayout(block).map((s) => s.x - block.x)
       for (const x of xs) expect(legFace - (Math.abs(x) + truckHalfW)).toBeGreaterThanOrEqual(1)
       for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1] - 2 * truckHalfW).toBeGreaterThanOrEqual(1)
+    }
+  })
+})
+
+describe('a parked truck stays off the terminal road', () => {
+  it('fits inside its painted bay, and the bay ends before the road edge, for stalls and holding positions', () => {
+    /** Half the width of the drawn road (landsideRenderer.ts). */
+    const roadHalfW = 3.5
+    const cabFront = truckMeta.dimensions.lengthM - 6.55 // the chassis starts 6.55 m behind the box centre (truck.py REAR_X)
+    expect(TRUCK_BAY.frontM).toBeGreaterThan(cabFront)
+    expect(TRUCK_BAY.rearM).toBeGreaterThan(6.55)
+    for (const name of [FIXTURE, 'truck-holding-overflow'] as const) {
+      const g = buildLandsideGraph(fixtures[name])
+      for (const bay of [...g.stalls, ...g.holding]) expect(g.gate.roadInZ - roadHalfW - (bay.z + TRUCK_BAY.frontM)).toBeGreaterThanOrEqual(0.5)
     }
   })
 })

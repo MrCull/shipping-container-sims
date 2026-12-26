@@ -3,7 +3,7 @@
   "seed": 12,
   "status": "ended",
   "endReason": "simDurationS >= 7200",
-  "eventLogHash": "13c92bec3ace45",
+  "eventLogHash": "1c0ec1fa4d9ba6",
   "kpis": {
     "simTimeS": 7200,
     "eventsProcessed": 1938,
@@ -388,38 +388,38 @@
       "gateQueue": 0,
       "gateQueueMax": 2,
       "turnTimeS": {
-        "mean": 318.956,
-        "max": 1223.476
+        "mean": 321.743,
+        "max": 1224.655
       },
       "gateWaitS": {
-        "mean": 7.059,
-        "max": 135.474
+        "mean": 7.246,
+        "max": 137.724
       },
       "stallAllocWaitS": {
-        "mean": 44.551,
-        "max": 243.103
+        "mean": 45.107,
+        "max": 245.353
       },
       "stallWaitS": {
-        "mean": 57.086,
-        "max": 995.892
+        "mean": 56.092,
+        "max": 993.642
       },
       "gateProcessingS": {
         "mean": 45,
         "max": 45
       },
       "internalDriveS": {
-        "mean": 51.282,
-        "max": 51.788
+        "mean": 53.532,
+        "max": 54.038
       },
       "totalTurnaroundS": {
-        "mean": 413.773,
-        "max": 1314.607
+        "mean": 416.688,
+        "max": 1315.786
       },
       "road": {
-        "meanTrucks": 0.563,
+        "meanTrucks": 0.58,
         "maxTrucks": 4
       },
-      "serviceS": 142.766,
+      "serviceS": 141.744,
       "transactions": {
         "dropExport": 9,
         "pickImport": 8,
@@ -444,20 +444,20 @@
       "IMPORT": {
         "count": 13,
         "departed": 13,
-        "meanS": 2418.213,
-        "maxS": 3337.402
+        "meanS": 2420.116,
+        "maxS": 3339.652
       },
       "EXPORT": {
         "count": 18,
         "departed": 0,
-        "meanS": 4510.537,
+        "meanS": 4509.037,
         "maxS": 7200
       },
       "STORAGE": {
         "count": 15,
         "departed": 2,
-        "meanS": 3512.828,
-        "maxS": 6900.054
+        "meanS": 3511.628,
+        "maxS": 6897.804
       }
     },
     "workPackages": {
