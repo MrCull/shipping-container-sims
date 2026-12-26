@@ -61,7 +61,7 @@ test('colour by: the menu recolours the 3D boxes and the bay viewer', { tag: '@v
   await page.evaluate(() => window.__tt!.select('V001'))
   await page.getByTestId('tt-open-bay-viewer').click()
   await expect(page.getByTestId('tt-bay-viewer')).toBeVisible()
-  await expect(page.getByTestId('tt-bay-colour-mode')).toContainText('Weight class')
+  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('weight')
   const cells = page.locator('[data-testid=tt-bay-cell]:not([data-continuation])[data-key]:not([data-key=""])')
   await expect(cells.first()).toBeVisible()
   const keys = new Set(await cells.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key)))
@@ -76,14 +76,14 @@ test('colour by: the menu recolours the 3D boxes and the bay viewer', { tag: '@v
 
   // changing the mode in the menu recolours the viewer: POD cells carry ports
   await setMode(page, 'pod')
-  await expect(page.getByTestId('tt-bay-colour-mode')).toContainText('POD')
+  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('pod')
   await expect.poll(async () => (await cells.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key))).some((k) => /^[A-Z]{5}$/.test(k ?? ''))).toBe(true)
   await page.evaluate(() => window.__tt!.renderOnce()) // render is off: draw the frame the screenshot keeps
   await page.screenshot({ path: '.screenshots/colour-by.png' })
 
   // default again: the bay viewer shows the state of each cell
   await setMode(page, 'default')
-  await expect(page.getByTestId('tt-bay-colour-mode')).toContainText('State')
+  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('default')
   expect(errors).toEqual([])
 })
 

@@ -256,6 +256,11 @@ export interface StripEntry {
   state: 'rob' | 'empty' | 'idle' | 'active' | 'complete'
   done: number
   total: number
+  /** The same boxes split at the hatch covers (the ship profile stacks one over the other). */
+  deck: MovesCount
+  hold: MovesCount
+  /** Cranes working a package in this bay now. */
+  cranes: string[]
 }
 
 export interface PackageRow {
@@ -352,20 +357,25 @@ export function stripOf(raw: BayViewData, plan?: BayPlan): StripEntry[] {
   // A ROB bay (rob-bays arrival stow) holds ROB and none of this call's slots; a layered bay (#447) holds ROB under its own work.
   const workedBays = new Set(raw.slots.map((s) => s.bay))
   const robBays = new Set(data.robBoxes.map((b) => b.bay).filter((b) => !workedBays.has(b)))
-  const total = new Map<number, number>()
-  const done = new Map<number, number>()
+  const split = new Map(bayOrder(data.sizeClass).map((bay) => [bay, { deck: { done: 0, total: 0 }, hold: { done: 0, total: 0 } }]))
   for (const s of data.slots) {
     const st = slotStatus(s, slotBox(data, s), plan)
-    if (st === 'empty') continue
-    total.set(s.bay, (total.get(s.bay) ?? 0) + 1)
-    if (st === 'done') done.set(s.bay, (done.get(s.bay) ?? 0) + 1)
+    const at = split.get(s.bay)
+    if (st === 'empty' || !at) continue
+    const part = s.tier >= spec.holdTiers ? at.deck : at.hold
+    part.total++
+    if (st === 'done') part.done++
   }
-  return bayOrder(data.sizeClass).map((bay) => {
-    const t = total.get(bay) ?? 0
-    const d = done.get(bay) ?? 0
+  const cranes = new Map<number, Set<string>>()
+  for (const p of data.packages) {
+    if (p.vesselId === data.vesselId && p.status === 'active') cranes.set(p.bay, (cranes.get(p.bay) ?? new Set()).add(p.stsId))
+  }
+  return [...split].map(([bay, { deck, hold }]) => {
+    const t = deck.total + hold.total
+    const d = deck.done + hold.done
     const rob = robBays.has(bay)
     const state: StripEntry['state'] = rob && t === 0 ? 'rob' : t === 0 ? 'empty' : d === 0 ? 'idle' : d === t ? 'complete' : 'active'
-    return { bay, number: vesselBayNumber(bay, spec.bays, null), rob, state, done: d, total: t }
+    return { bay, number: vesselBayNumber(bay, spec.bays, null), rob, state, done: d, total: t, deck, hold, cranes: [...(cranes.get(bay) ?? [])].sort() }
   })
 }
 

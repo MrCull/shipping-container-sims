@@ -82,6 +82,9 @@ export interface CranePlanModel {
   t1: number
   nowS: number
   conflictS: number
+  /** When the last package ends: as it stands now (actual or predicted), and as first planned. */
+  finishS: number
+  plannedFinishS: number
 }
 
 export const CRANE_COLOURS = 8
@@ -188,5 +191,7 @@ export function buildCranePlanModel(view: CranePlanView, sizeClass: VesselSizeCl
     t1,
     nowS: displayS,
     conflictS: conflicts.reduce((n, w) => n + (w.toS - w.fromS), 0),
+    finishS: Math.max(t0, ...bars.map((b) => b.toS)),
+    plannedFinishS: Math.max(t0, ...bars.map((b) => b.details.plannedEndS)),
   }
 }

@@ -146,6 +146,13 @@ describe('Discharge plan | Load plan (view-model)', () => {
       expect(buildBayView(data, bay, { colourMode: 'status', plan: 'discharge' }).packages.every((p) => p.kind !== 'load')).toBe(true)
     }
     const total = (plan: BayPlan): number => stripOf(data, plan).reduce((n, e) => n + e.total, 0)
+    // the ship profile: each bay split at the hatch covers, and the cranes with an active package over it
+    for (const e of stripOf(data, 'discharge')) {
+      expect({ done: e.deck.done + e.hold.done, total: e.deck.total + e.hold.total }).toEqual({ done: e.done, total: e.total })
+    }
+    const active = data.packages.filter((p) => p.vesselId === 'V001' && p.status === 'active')
+    expect(active.length).toBeGreaterThan(0)
+    for (const p of active) expect(stripOf(data, 'load').find((e) => e.bay === p.bay)!.cranes).toContain(p.stsId)
     const cells = (plan: BayPlan, s: CellStatus[]): number => cellsOf(data, plan).filter((c) => s.includes(c.status)).length
     expect(total('load')).toBe(cells('load', ['planned-load', 'in-progress', 'done']))
     expect(total('discharge')).toBe(cells('discharge', ['planned-discharge', 'in-progress', 'done']))
