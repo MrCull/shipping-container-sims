@@ -61,14 +61,12 @@ export const TTI_GROUND = {
   northQuayStartZ: 175,
   /** Width of the sea channel north of the quay (m). */
   seaChannelM: 200,
-  /** The shared apron (`sceneRenderer.addGround`) ends this far north of the terminal (m): the grey ground ends here, the green starts. */
+  /** The grey ground north of the channel ends this far north of the terminal (m); the coast and the green land start there. */
   greenStartM: 600,
   /** The grey tarmac south of the terminal runs this far past the apron (m). */
   southTarmacM: 2400,
   /** Same grey as the shared apron. */
   tarmacColour: '#9a9c9a',
-  greenColour: '#5f7a45',
-  hillColour: '#4a6339',
 }
 
 /**
@@ -113,9 +111,9 @@ export const ROCK = {
  * the quay line (z) and y = 0 at the terminal apron; the shore and anchorage stand in the water (y = -2.5).
  */
 export const SURROUNDINGS = {
-  assets: ['scenery-shore', 'scenery-anchorage', 'scenery-tanks', 'scenery-landside', 'scenery-town'] as const,
+  assets: ['scenery-shore', 'scenery-anchorage', 'scenery-tanks', 'scenery-landside'] as const,
   maxTriangles: 8000,
-  maxDrawCalls: 5,
+  maxDrawCalls: 4,
   /** [V] Gibraltar and La Linea share the Rock's bearing and distance; the shore asset is centred on the Rock. */
   shore: { x: ROCK.offsetSouthM, y: -2.5, z: -ROCK.distanceM },
   /** [A] the anchorage: a handful of ships in the bay, clear of the berth approach (1.5 km out and more). */
@@ -125,11 +123,10 @@ export const SURROUNDINGS = {
   /**
    * [V] the Isla Verde road and rail run along the landside, parallel to the quay, beyond the gate and parking. Spec #134,
    * ticket #146: z = 690 puts the road clear of a 12-truck gate queue (the queue ends at z = 646); its carriageway, centred
-   * 10 m nearer the quay than this origin, is the access road the trucks drive (`TTI_ACCESS_ROAD`).
+   * 10 m nearer the quay than this origin, is the access road the trucks drive (`TTI_ACCESS_ROAD`). The compressed GLB stores heights in
+   * steps of 0.37 m, which puts its road surface at -0.015: y lifts it 0.145 m clear of the apron.
    */
-  landside: { x: 0, y: 0, z: 690 },
-  /** [A] Algeciras rises inland beyond the apron (which ends at z = 900). */
-  town: { x: 0, y: -1.2, z: 1000 },
+  landside: { x: 0, y: 0.16, z: 690 },
 }
 
 /**
@@ -141,9 +138,3 @@ export const SURROUNDINGS = {
 export const TTI_ACCESS_ROAD_Z = SURROUNDINGS.landside.z - 10
 /** [A] The trucks enter the access road this far south of the quay's south end (m): well inside the fog, outside the terminal. */
 export const TTI_ACCESS_ROAD_RUNUP_M = 100
-
-/**
- * Ticket #192 (#172): height of the sea channel plane in scene y (m). It lies over the apron and next to the road end,
- * and the road, rails and yard markings sit at 0.04 m, so the plane is 0.04 m above that to never share their depth.
- */
-export const TTI_SEA_CHANNEL_Y = 0.08

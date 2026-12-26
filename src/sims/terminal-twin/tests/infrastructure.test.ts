@@ -77,11 +77,11 @@ describe('infrastructure assets', () => {
     expect(meta('gate-lane').provenance.some((p: { fact: string }) => /camera/.test(p.fact))).toBe(true)
   })
 
-  it('has the quay furniture, yard infrastructure, three buildings and three backdrop meshes the ticket lists', () => {
+  it('has the quay furniture, yard infrastructure, three buildings and two backdrop meshes the ticket lists', () => {
     for (const n of ['quay-bollard', 'quay-fender', 'quay-rail', 'quay-edge']) expect(meta(n).kind).toBe('quay')
     for (const n of ['yard-mast', 'yard-fence', 'yard-asc-rail', 'yard-markings']) expect(meta(n).kind).toBe('yard')
     expect(INFRA_ASSET_NAMES.filter((n) => n.startsWith('building-'))).toHaveLength(3)
-    for (const n of ['backdrop-rock', 'backdrop-hills', 'backdrop-coast']) expect(meta(n).kind).toBe('backdrop')
+    for (const n of ['backdrop-rock', 'backdrop-coast']) expect(meta(n).kind).toBe('backdrop')
     expect(meta('backdrop-rock').dimensions.heightM).toBe(426)
     expect(meta('yard-markings').dimensions.widthM).toBe(3.2)
   })
@@ -242,11 +242,11 @@ describe('instancing and draw calls', () => {
 
 describe('backdrop scope', () => {
   it('replaces the procedural backdrop with the GLB meshes for the TTI presets only', () => {
-    expect(backdropModelAssets(sceneryFor(TTI_PRESET_NAME)).slice(0, 3)).toEqual(['backdrop-rock', 'backdrop-hills', 'backdrop-coast']) // the surroundings follow (surroundings.test.ts)
+    expect(backdropModelAssets(sceneryFor(TTI_PRESET_NAME)).slice(0, 2)).toEqual(['backdrop-rock', 'backdrop-coast']) // the surroundings follow (surroundings.test.ts)
     expect(backdropModelAssets(sceneryFor('Small automated'))).toEqual([])
     const assets: InfraAssets = {
       material: new THREE.MeshStandardMaterial(),
-      geometries: { 'backdrop-rock': new THREE.BoxGeometry(1, 1, 1), 'backdrop-hills': new THREE.BoxGeometry(1, 1, 1), 'backdrop-coast': new THREE.BoxGeometry(1, 1, 1) },
+      geometries: { 'backdrop-rock': new THREE.BoxGeometry(1, 1, 1), 'backdrop-coast': new THREE.BoxGeometry(1, 1, 1) },
     }
     for (const name of Object.keys(presets)) {
       const b = buildBackdrop(sceneryFor(name), 1000)

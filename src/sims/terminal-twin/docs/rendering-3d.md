@@ -639,7 +639,7 @@ top is clipped over every open bay (needed so a crane never works under a solid 
 
 - 23 GLBs in `assets/models/infrastructure/` on one shared atlas: gate (`gate-lane` 3.5 m, `gate-lane-oog` 8 m,
   `gate-island` 1.2 m, `gate-office`), quay (edge, rail, bollard, fender), yard (ASC rail, fence, markings, mast),
-  buildings (control, substation, workshop), backdrop (rock, hills, coast) and five TTI `scenery-*`.
+  buildings (control, substation, workshop), backdrop (rock, coast) and four TTI `scenery-*`.
 - Lane widths match the engine's `GATE_LANE_W_M`, `GATE_OOG_LANE_W_M`, `GATE_ISLAND_W_M` (`engine/landsideGraph.ts`), so
   models and truck paths agree. The barrier boom is baked raised (closed on the unused OOG lane); trucks do not trigger it.
 - `modules/infrastructureLayout.ts` (pure: `gatePlacements`, `quayPlacements`, `yardPlacements`, `buildingPlacements`,
@@ -754,16 +754,25 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - `modules/backdrop.ts#sceneryFor(name)` asks the terminal registry (`terminals/index.ts#terminalForScenario`); a
   scenario no terminal owns gets `GENERIC_SCENERY` (coastline, headland, `fogFarM` 9 000 m). Generic modules never compare
   preset names (`tests/terminals.test.ts` fails if one imports a TTI preset-name constant).
-- `buildBackdrop` adds a hinterland plane, then calls the scenery's `build(ctx)`. Parts are flat-shaded Lambert meshes
+- `buildBackdrop` adds a hinterland plane (unless the scenery has `ownLand`), then calls the scenery's `build(ctx)`. Parts are flat-shaded Lambert meshes
   that neither cast nor receive shadows (the channel's water receives them). `Backdrop.useModels` swaps the parts named in `modelParts` for GLB geometry
   once infrastructure has loaded (`atmosphere().scene.backdrop.models`).
 - TTI (`terminals/tti-algeciras/scenery.ts#TTI_SCENERY`, `fogFarM` 24 000 so the Rock reads as haze): the Rock at true
   scale (`ROCK`: 5.2 km x 1.2 km x 426 m, centre 9.2 km east and 600 m south of the quay middle; the GLB
-  `build_backdrop_rock` repeats the profile: change both together), hills, coast, the 550 m North Quay (bare slab), the
-  ground layout `TTI_GROUND` (#147: grey tarmac south, sea channel 200 m north of the North Quay, then green land and
-  mountains), and the five surroundings `SURROUNDINGS` (#123): `shore`, `anchorage` (nine ships 1.5 km out and more),
-  `tanks`, `landside` (Isla Verde road, rail, freight train, warehouses), `town`. Each is one mesh, a stand-in until its
-  GLB loads. The tanks and town show from landward views only.
+  `build_backdrop_rock` repeats the profile: change both together), the far coast, the 550 m North Quay (bare slab), and the
+  four GLB surroundings `SURROUNDINGS` (#123): `shore`, `anchorage` (nine ships 1.5 km out and more), `tanks`, `landside`
+  (Isla Verde road, rail, freight train). Each is one mesh, a stand-in until its GLB loads. The tanks show from landward views only.
+- The rest of TTI's surroundings is built in code, once per page (`surroundings()` in `scenery.ts`), after the bay map and aerial:
+  - `landscape.ts`: `hills`, one smooth height field (`landHeight`) with the beach and the coast that curves round the bay
+    (`COAST`), town ground, hills and mountains. The bay is water: a ship at anchor may stand anywhere the height is below
+    the sea (`tests/tti-landscape.test.ts` checks all nine). Keep the slope through the waterline even over more than one
+    grid square and not flatter than about 0.04, or the shoreline turns into teeth from afar (depth precision).
+  - `townscape.ts`: `town` (street blocks in 1.7 km chunks, so only those in view are drawn), `port` (sheds, truck park),
+    `fields` (scrub plots) and `trees` (two instanced meshes). Plots and sheds keep off the engine's roads (tested).
+  - Buildings are painted boxes (`modules/meshPainter.ts`); `modules/facadeMaterial.ts` draws windows and cladding ribs in
+    the shader and lights some windows after dark.
+- Built ground (`TTI_GROUND`, #147): the shared apron stops at the North Quay (`apronNorthM`), then the 200 m sea channel at
+  the sea's level with walls round it (`basinWalls`), then `northGround`; grey tarmac runs south.
 - Water, land and the far plane were enlarged for the scenery: water plane 40 000 x 12 000 m, camera far 14 000 m.
 
 ### Scenery road at the north land edge (#172, #192)
@@ -775,8 +784,8 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   (TTI: `{ landside }`) cuts the loaded geometry in `useModels` (`clipGeometryToX` in `backdrop.ts`, using
   `modules/meshClip.ts#clipMeshToHalfSpace`, the same pure clip as the hatch opening). The loader cache's geometry is not touched.
 - No asset is rebuilt: `build_scenery_landside` still bakes the full road, so no budget moves and the clip stays a no-op on a cut asset.
-- The `seaChannel` plane sits at `TTI_SEA_CHANNEL_Y` (0.08 m), not 0.04 m, so it never shares a depth with road, rails
-  and yard markings (all at 0.04 m). From above, clipped and unclipped roads look alike; the geometry test is the proof.
+- `SURROUNDINGS.landside.y` is 0.16 m: the compressed GLB stores heights in steps of 0.37 m, which puts the road surface at
+  -0.015 m in its own frame. After regenerating it, check that the road still lies above the apron.
 - Proof: `tests/scenery-road.test.ts`, `tests/tti-road.test.ts`; screenshot command in terminal-twin-AGENTS.md "How to prove a change works".
 
 ## Sound
@@ -860,7 +869,7 @@ pauses, hides all UI, `cameraTo('STS104', 380)`, and captures 1200x630 to `asset
 | Quality, perf | `quality`, `fps-chip`, `perf-structures` | `terminal-twin-perf`, `terminal-twin-volume-fps`, `terminal-twin-fps-chip.prod` |
 | STS, SHC, ASC, truck | `sts-asset`, `shc-asset`, `shc-pose`, `shc-fleet-number`, `asc-asset`, `asc-rig`, `truck-asset`, `truck-pose`, `spreader-mode` | `sts-asset`, `shc-model`, `asc-model`, `truck-model`, `spreader-spawn` |
 | Hulls, hatches | `vessel-hulls`, `vessel-liveries`, `hatch-scene`, `hull-profile` | `vessel-hulls`, `terminal-twin-hatch` |
-| Infrastructure, scenery | `infrastructure`, `backdrop`, `surroundings`, `scenery-road`, `tti-road`, `terminals` | `infrastructure` |
+| Infrastructure, scenery | `infrastructure`, `backdrop`, `surroundings`, `scenery-road`, `tti-road`, `tti-landscape`, `terminals` | `infrastructure` |
 | Atmosphere, sound | `atmosphere`, `cues`, `sound-player`, `sound-mixer`, `positional-sound`, `sound-synth`, `gantry-beacons`, `gantry-motion`, `sound-sources`, `sound-shot-tracker`, `daylight-and-mute` | `terminal-twin-atmosphere`, `advanced-sounds` |
 
 Screenshots: `pnpm run screenshot --path /sim/terminal-twin ...` (commands in terminal-twin-AGENTS.md). Headless runs use

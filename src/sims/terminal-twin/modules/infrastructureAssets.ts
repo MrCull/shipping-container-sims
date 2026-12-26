@@ -33,13 +33,11 @@ export const INFRA_ASSET_NAMES = [
   'building-workshop',
   'building-substation',
   'backdrop-rock',
-  'backdrop-hills',
   'backdrop-coast',
   'scenery-shore',
   'scenery-anchorage',
   'scenery-tanks',
   'scenery-landside',
-  'scenery-town',
 ] as const
 export type InfraAssetName = (typeof INFRA_ASSET_NAMES)[number]
 
@@ -60,13 +58,11 @@ export const INFRA_ASSET_URLS: Record<InfraAssetName, string> = {
   'building-workshop': new URL('../assets/models/infrastructure/building-workshop.glb', import.meta.url).href,
   'building-substation': new URL('../assets/models/infrastructure/building-substation.glb', import.meta.url).href,
   'backdrop-rock': new URL('../assets/models/infrastructure/backdrop-rock.glb', import.meta.url).href,
-  'backdrop-hills': new URL('../assets/models/infrastructure/backdrop-hills.glb', import.meta.url).href,
   'backdrop-coast': new URL('../assets/models/infrastructure/backdrop-coast.glb', import.meta.url).href,
   'scenery-shore': new URL('../assets/models/infrastructure/scenery-shore.glb', import.meta.url).href,
   'scenery-anchorage': new URL('../assets/models/infrastructure/scenery-anchorage.glb', import.meta.url).href,
   'scenery-tanks': new URL('../assets/models/infrastructure/scenery-tanks.glb', import.meta.url).href,
   'scenery-landside': new URL('../assets/models/infrastructure/scenery-landside.glb', import.meta.url).href,
-  'scenery-town': new URL('../assets/models/infrastructure/scenery-town.glb', import.meta.url).href,
 }
 
 /** Sidecar facts the layout and renderer need (read from the sidecars, not hard-coded). */

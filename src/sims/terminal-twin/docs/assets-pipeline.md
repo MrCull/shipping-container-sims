@@ -141,9 +141,9 @@ Budgets and current counts (from `tt:assets:check`, triangles / draw calls):
 | `gate` / `building` | 5 000 / 8 | | | 600 KB / 1 MB | 88 to 340 triangles |
 | `quay` / `yard` | 1 200 / 2, 1 500 / 3 | | | 150 / 200 KB | 24 to 284 triangles |
 | `scenery` | 5 000 / 1 | | | 250 KB | 618 to 2 380 / 1 |
-| `backdrop` | 4 000 / 1 | | | 400 KB | rock 2 880 / 1, hills 590, coast 472 |
+| `backdrop` | 4 000 / 1 | | | 400 KB | rock 2 880 / 1, coast 472 |
 
-Group `tti-surroundings`: the five `scenery-*` assets, 8 000 triangles and 5 draw calls in all (currently about 6 070 / 5).
+Group `tti-surroundings`: the four `scenery-*` assets, 8 000 triangles and 4 draw calls in all.
 It must equal `SURROUNDINGS` in `terminals/tti-algeciras/constants.ts` (`tests/surroundings.test.ts`). Library: 53
 assets, 5.83 MB. Draw calls in a budget are primitives in the GLB; the renderer may instance or merge them (see rendering-3d).
 
@@ -267,7 +267,7 @@ Same `hero-equipment` group (#276), `tt_assets/hero_truck.py`: `assets/models/he
 | `asc` | `asc.py`, `asc_meta.py` | `asc.glb`, one 1024 atlas | Span 25.4 m, 8 rows, 40 t [V]; the rest [A] (tune constants at the top of `asc.py`). Zig-zag stairs, sign band with unit number, `TTI ALGECIRAS`, `ZPMC`, `40 t`. 4 `beaconMounts` at 4.5 m. Sidecar `stack`: 8 rows at 2.9 m pitch, `designTiers` 5, `underBridgeM` 20.0. |
 | `trucks` | `truck.py`, `truck_meta.py` | `truck-cab-high|mid|day`, `truck-chassis`, `truck-livery-atlas.webp` (8 liveries, 2048x1024) | Proportions [A]. 4x2 cab-over plus gooseneck tri-axle chassis, about 16 m x 2.55 m. Maker wordmarks only (Volvo, Scania, DAF, MAN, Mercedes-Benz), no haulier names. Attach points `pin_40_*` (11.985 x 2.259 m), `pin_20_mid_*`, seats `load_40`, `load_20_front` (3.0675 m ahead), `load_20_rear`, `load_20_twin_a|b`. `fifth_wheel` is an empty with no position in the sidecar. |
 | `vessels` | `vessels.py`, `vessel_liveries.py` | five hull GLBs, `vessel-livery-atlas.json` (container tile order plus generic) | Sized from `--vessel-classes` (the engine's `VESSEL_CLASSES` and bay-plan pitches, `scenario/vesselClasses.ts`): change the class table, then `--only vessels`. Required nodes `hull`, `hatch_covers`, `lashing_bridges`, `bay_grid`. `HATCH_GAP` 1.4 and `COAMING_M` 1.7 are mirrored in `modules/hullHatchOpening.ts`. The accommodation block (`build_superstructure`) and the sidecar `airDraftM` are mirrored in `VesselClassSpec.superstructure` (#302, cross-checked in `tests/vessel-hulls.test.ts`): change one, change both. Occlusion is baked into vertex colours (`blender.py#bake_occlusion`). Colours and marks [A]. |
-| `infrastructure` | `infrastructure.py`, `infrastructure_meta.py` | 23 GLBs on one `infra-atlas.json`, root > `LOD0` > meshes, no further LODs | Gate, quay, yard, building, backdrop and scenery kinds. `build_backdrop_rock` repeats `ROCK` from `terminals/tti-algeciras/constants.ts` (change both). `build_scenery_*` (seeded, flat swatches of the shared atlas only, so the atlas and every other GLB stay byte-identical) build the five `scenery-*` GLBs, each one merged mesh. `scenery-landside` still bakes the road past the north land edge; the renderer clips it (#172). |
+| `infrastructure` | `infrastructure.py`, `infrastructure_meta.py` | 21 GLBs on one `infra-atlas.json`, root > `LOD0` > meshes, no further LODs | Gate, quay, yard, building, backdrop and scenery kinds. `build_backdrop_rock` repeats `ROCK` from `terminals/tti-algeciras/constants.ts` (change both). `build_scenery_*` (seeded, flat swatches of the shared atlas only, so the atlas and every other GLB stay byte-identical) build the four `scenery-*` GLBs, each one merged mesh; the land, town and port sheds are built in code instead ([rendering-3d.md](rendering-3d.md), Backdrop and terminal scenery). `scenery-landside` still bakes the road past the north land edge; the renderer clips it (#172). |
 
 Terminal-specific scenery is described in the terminal's folder (`terminals/<id>/`); its GLBs stay in the
 `infrastructure` group.
