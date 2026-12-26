@@ -525,20 +525,20 @@
     }
   },
   "materials": {
-    "shc_atlas": "palette + hazard stripes + KALMAR and TTI ALGECIRAS wordmarks",
+    "shc_atlas": "palette + hazard stripes + KALMAR and TTI ALGECIRAS wordmarks, with a roughness / metalness map and an emissive map per swatch; contact shading in COLOR_0",
     "shc_plate": "fleet-number plates (LOD0 and LOD1)"
   },
   "lods": {
     "LOD0": {
-      "triangles": 9856,
+      "triangles": 13726,
       "material": "shc_atlas"
     },
     "LOD1": {
-      "triangles": 2154,
+      "triangles": 3470,
       "material": "shc_atlas"
     },
     "LOD2": {
-      "triangles": 358,
+      "triangles": 746,
       "material": "shc_atlas"
     }
   },
@@ -573,6 +573,11 @@
       "source": "ISO 1161 / ISO 668"
     },
     {
+      "fact": "cab with a leaning front screen, tinted glass, roof work lights and beacons",
+      "tag": "A",
+      "source": "styled after the CC0 straddle-carrier v1 model (tevy.dev); modelled anew, no geometry or textures copied"
+    },
+    {
       "fact": "all-wheel steering at +-35 degrees (rear opposite to front)",
       "tag": "A"
     },
@@ -581,7 +586,7 @@
       "tag": "A"
     },
     {
-      "fact": "tyre tread as 52-segment lugs, weld seams as flat strips, wordmarks as text, no logo artwork",
+      "fact": "tyre tread grooves as flat strips, wordmarks as text, no logo artwork",
       "tag": "M",
       "reason": "triangle budget; no logo artwork"
     }

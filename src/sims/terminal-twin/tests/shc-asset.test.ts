@@ -26,7 +26,7 @@ describe('SHC model asset', () => {
     expect(Object.keys(shc?.lods ?? {}).sort()).toEqual(['LOD0', 'LOD1', 'LOD2'])
   })
 
-  it('stays near its triangle targets (LOD0 ~12k, LOD1 ~3k, LOD2 ~400)', () => {
+  it('stays near its triangle targets (LOD0 ~14k, LOD1 ~3.5k, LOD2 ~750)', () => {
     const lods = checkAssetLibrary().assets.find((a) => a.name === 'shc')!.lods
     expect(lods.LOD0.triangles).toBeGreaterThan(9000)
     expect(lods.LOD1.triangles).toBeGreaterThan(2000)

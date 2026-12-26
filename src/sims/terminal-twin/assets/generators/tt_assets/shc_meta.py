@@ -3,7 +3,7 @@ import bpy
 
 from .shc import (
     ATLAS, ATTACH_Z, AXLE_Z, CELL, CORNERS, FRAME_HALF_LEN, HOIST_TRAVEL, LEG_X, LEG_Y, PLATE_ATLAS, PLATE_COLS, PLATE_COUNT,
-    PLATE_FIRST, PLATE_ROWS, PLATE_TILE_H, PLATE_TILE_W, REGIONS, SPREADER_FLOAT, SWATCHES, SWATCH_ORDER, TOP_UNDER, TWIST_DEG,
+    PLATE_FIRST, PLATE_ROWS, PLATE_TILE_H, PLATE_TILE_W, REGIONS, SPREADER_FLOAT, SWATCHES, SWATCH_COLS, SWATCH_ORDER, TOP_UNDER, TWIST_DEG,
     TYRE_GAP, TYRE_R, TYRE_W,
 )
 
@@ -62,11 +62,11 @@ def render_atlas(path, fonts_dir, samples=16):
     c = _canvas_class()(fonts_dir)
     c.rect(0, 0, ATLAS, ATLAS, '#808080')
     for i, name in enumerate(SWATCH_ORDER):
-        x, y = (i % 4) * CELL, (i // 4) * CELL
+        x, y = (i % SWATCH_COLS) * CELL, (i // SWATCH_COLS) * CELL
         c.rect(x, y, x + CELL, y + CELL, SWATCHES[name])
     x0, y0, x1, y1 = REGIONS['hazard']
     c.rect(x0, y0, x1, y1, SWATCHES['red'])
-    pitch, width, h = 64, 28, y1 - y0
+    pitch, width, h = 64, 32, y1 - y0   # four square cells of two 45 degree stripes each
     for i in range(-3, 9):
         sx = x0 + i * pitch
         c.poly([(sx, y1), (sx + width, y1), (sx + width + h, y0), (sx + h, y0)], SWATCHES['white'])
@@ -171,7 +171,7 @@ def sidecar(info):
                          'first': PLATE_FIRST, 'count': PLATE_COUNT, 'cols': PLATE_COLS, 'rows': PLATE_ROWS,
                          'tileSizeUv': [PLATE_TILE_W / PLATE_ATLAS, PLATE_TILE_H / PLATE_ATLAS], 'material': 'shc_plate',
                          'uvConvention': 'TEXCOORD_0 of material shc_plate is authored for tile 0 (SHC 01); add (index % cols, floor(index / cols)) * tileSizeUv, index = number - first'}},
-        'materials': {'shc_atlas': 'palette + hazard stripes + KALMAR and TTI ALGECIRAS wordmarks', 'shc_plate': 'fleet-number plates (LOD0 and LOD1)'},
+        'materials': {'shc_atlas': 'palette + hazard stripes + KALMAR and TTI ALGECIRAS wordmarks, with a roughness / metalness map and an emissive map per swatch; contact shading in COLOR_0', 'shc_plate': 'fleet-number plates (LOD0 and LOD1)'},
         'lods': {f'LOD{i}': {'triangles': info['triangles'][f'LOD{i}'], 'material': 'shc_atlas'} for i in range(3)},
         'provenance': [
             {'fact': 'red Kalmar shuttle carrier of TTI Algeciras: tall red box-section legs, open tunnel, deep chassis sills, one large single tyre on a white rim per leg, four steered corners', 'tag': 'P',
@@ -184,8 +184,10 @@ def sidecar(info):
             {'fact': 'clear height 6.4 m (one box over a stacked box), clear width about 4.0 m between tyres', 'tag': 'A'},
             {'fact': '40 ft spreader with end beams, telescopic tubes and four twist-locks at the ISO 1161 casting centres', 'tag': 'V',
              'source': 'ISO 1161 / ISO 668'},
+            {'fact': 'cab with a leaning front screen, tinted glass, roof work lights and beacons', 'tag': 'A',
+             'source': 'styled after the CC0 straddle-carrier v1 model (tevy.dev); modelled anew, no geometry or textures copied'},
             {'fact': 'all-wheel steering at +-35 degrees (rear opposite to front)', 'tag': 'A'},
             {'fact': 'fleet numbers SHC 01 to SHC 120 follow the sim SHC ids (SHC01...)', 'tag': 'A'},
-            {'fact': 'tyre tread as 52-segment lugs, weld seams as flat strips, wordmarks as text, no logo artwork', 'tag': 'M', 'reason': 'triangle budget; no logo artwork'},
+            {'fact': 'tyre tread grooves as flat strips, wordmarks as text, no logo artwork', 'tag': 'M', 'reason': 'triangle budget; no logo artwork'},
         ],
     }

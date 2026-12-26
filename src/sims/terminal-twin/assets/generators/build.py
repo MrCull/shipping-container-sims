@@ -204,9 +204,9 @@ def build_hero_equipment(out_dir, previews=True, samples=32):
     SM.render_atlas(atlas_png, FONTS)
     SM.render_plate_atlas(plate_png, FONTS)
     B.reset_scene()
-    root, info = HSHC.build(B.load_image(atlas_png, name='shc-atlas'), B.load_image(plate_png, name='shc-plates'))
+    root, info = HSHC.build(B.load_image(atlas_png, name='shc-atlas'), B.load_image(plate_png, name='shc-plates'), *shc_surface_maps(tmp))
     print(f'[hero-equipment] {info["name"]}: {info["triangles"]} tris, {info["meshes"]} meshes', flush=True)
-    B.export_glb(root, os.path.join(out_dir, f'{info["name"]}.glb'))
+    B.export_glb(root, os.path.join(out_dir, f'{info["name"]}.glb'), vertex_color='ACTIVE')
     write_json(os.path.join(out_dir, f'{info["name"]}.meta.json'), HSHC.sidecar(info))
     if previews:
         cam, _ = B.setup_preview_stage(ground_size=120.0)
@@ -250,6 +250,13 @@ def strip_lod_suffix(path):
         f.write(out)
 
 
+def shc_surface_maps(tmp):
+    """The SHC atlas' roughness / metalness and emissive maps, written to `tmp` and loaded into the scene."""
+    rough, emissive = os.path.join(tmp, 'shc-surface.png'), os.path.join(tmp, 'shc-emissive.png')
+    S.write_surface_maps(rough, emissive)
+    return B.load_image(rough, non_color=True, name='shc-surface'), B.load_image(emissive, name='shc-emissive')
+
+
 def build_shc(out_dir, previews=True, samples=48):
     os.makedirs(out_dir, exist_ok=True)
     preview_dir = os.path.join(out_dir, 'previews')
@@ -265,11 +272,11 @@ def build_shc(out_dir, previews=True, samples=48):
     B.reset_scene()
     atlas = B.load_image(atlas_png, name='shc-atlas')
     plates = B.load_image(plate_png, name='shc-plates')
-    root, info = S.build_shc(atlas, plates)
+    root, info = S.build_shc(atlas, plates, *shc_surface_maps(tmp))
     info['height'] = 9.7
     print(f'[shc] LOD0 {info["triangles"]["LOD0"]} tris, LOD1 {info["triangles"]["LOD1"]}, LOD2 {info["triangles"]["LOD2"]}', flush=True)
     glb = os.path.join(out_dir, 'shc.glb')
-    B.export_glb(root, glb)
+    B.export_glb(root, glb, vertex_color='ACTIVE')
     strip_lod_suffix(glb)
     write_json(os.path.join(out_dir, 'shc.meta.json'), SM.sidecar(info))
     if not previews:

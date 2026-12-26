@@ -7,7 +7,7 @@ step strips the `@LODn` suffix that keeps Blender's object names unique):
       frame                 static: legs, gantry, sills, bracing, engine/hoist assembly,
                             cab, ladder, rails, stripes, branding plates
       steer_fl|fr|rl|rr     steering knuckle + fork, pivot on the vertical steer axis
-        wheel_fl|...        dual tyres, pivot on the axle (rolls about glTF +Z)
+        wheel_fl|...        one large tyre, pivot on the axle (rolls about glTF +Z)
       hoist                 lifting frame, pivot at the container attach plane (rest = raised)
         spreader            telescopic 40 ft spreader (LOD2: none; a small float travel)
           twistlock_fl|...  four corner twist-locks (LOD0 only)
@@ -21,7 +21,7 @@ import math
 
 import bpy
 
-from .blender import empty, textured_material
+from .blender import bake_occlusion, empty, textured_material
 from .parts import Atlas, Part as _Part
 
 # ---- dimensions (m) --------------------------------------------------------
@@ -47,9 +47,20 @@ SWATCHES = {
     'red': '#c1121a', 'red_dark': '#8d0d13', 'steel': '#8b9198', 'dark': '#2b2e33', 'rubber': '#18181a',
     'glass': '#7fa6bb', 'white': '#f1f1ef', 'yellow': '#f2b705', 'orange': '#e8641b', 'grey': '#b9bdc2',
     'black': '#0d0d0e', 'amber': '#ffb43a', 'lens_red': '#d11818', 'zinc': '#a8adb3', 'seat': '#3a3d44', 'rope': '#4a4d52',
+    'tint': '#2b3c45', 'lamp': '#f4f1e6', 'beacon': '#ff9a1f', 'screen': '#16384a', 'vest': '#e6e13a', 'skin': '#b98a6c', 'grating': '#6d7378',
 }
-ATLAS_SPEC = Atlas(ATLAS, CELL, SWATCHES, {})
-SWATCH_ORDER = list(SWATCHES)  # 4 columns x 4 rows of 128 px cells from the top-left (rows 0-3 = 4 x 4)
+SWATCH_COLS = 8                # 8 columns of 128 px cells from the top-left, above the regions
+ATLAS_SPEC = Atlas(ATLAS, CELL, SWATCHES, {}, SWATCH_COLS)
+SWATCH_ORDER = list(SWATCHES)
+# Surface per swatch: (roughness, metalness). Everything else, wide regions included, is `SURFACE_DEFAULT` (gloss paint).
+SURFACE_DEFAULT = (0.42, 0.0)
+SURFACE = {
+    'steel': (0.45, 0.7), 'zinc': (0.5, 0.75), 'grating': (0.7, 0.5), 'dark': (0.6, 0.1), 'rubber': (0.93, 0.0), 'black': (0.9, 0.0),
+    'glass': (0.06, 0.0), 'tint': (0.06, 0.0), 'lamp': (0.12, 0.0), 'beacon': (0.2, 0.0), 'amber': (0.2, 0.0), 'lens_red': (0.2, 0.0),
+    'screen': (0.15, 0.0), 'seat': (0.85, 0.0), 'rope': (0.6, 0.4), 'vest': (0.9, 0.0), 'skin': (0.7, 0.0), 'grey': (0.6, 0.0),
+}
+# Lit lenses: the emitted colour per swatch (kept low, so they read as lamps by day and do not glare at night).
+EMISSIVE = {'lamp': '#c9c2ae', 'beacon': '#c86a10', 'amber': '#7a4a08', 'lens_red': '#7a0808', 'screen': '#1d4c63'}
 # Wide regions (pixel rect x0, y0, x1, y1; origin top-left) below the swatch grid.
 REGIONS = {
     'hazard': (0, 512, 512, 640),       # white diagonal stripes on red
@@ -88,41 +99,49 @@ class Part(_Part):
 
 
 # ---- parts -----------------------------------------------------------------
-def tyre_profile(detail):
-    """Tyre cross-section (rho, offset along the axle) from one sidewall over the tread to the other.
-    Each point's swatch colours the edge that leaves it. A white rim disc inside the sidewall, as on the TTI SHCs."""
+RIM_R = 0.5                      # rim lip radius: a wide earthmover tyre with a deep sidewall
+WHEEL_NUTS = 10
+
+
+def tyre(p, segs, rows):
+    """The smooth tyre body: sidewall, shoulder and tread band. `rows` picks how finely the section is drawn."""
+    w, r = TYRE_W / 2, TYRE_R
+    half = [(RIM_R, w - 0.05), (RIM_R + 0.05, w - 0.01), (0.7, w), (r - 0.1, w - 0.02), (r - 0.025, w - 0.09), (r, w - 0.17)]
+    if rows < 2:
+        half = [half[0], half[2], half[4], half[5]]
+    p.lathe((0, 0, 0), 'y', [(rho, -h) for rho, h in half] + [(rho, h) for rho, h in reversed(half)], segs, 'rubber', (0.2, -1))
+
+
+def rim(p, sgn, segs, nuts):
+    """One dished white wheel face with its hub; `nuts` wheel nuts."""
     w = TYRE_W / 2
-    r = TYRE_R
-    if detail == 0:
-        return [(0.2, -w, 'a-', 'steel'), (0.34, -w, 'a-', 'white'), (0.66, -w, 'a-', 'rubber'), (r - 0.14, -w, 'r', 'rubber'),
-                (r - 0.03, -w * 0.9, 'r', 'rubber'), (r, -w * 0.7, 'r', 'rubber'), (r, -w * 0.12, 'r', 'black'), (r - 0.025, 0.0, 'r', 'black'),
-                (r, w * 0.12, 'r', 'rubber'), (r, w * 0.7, 'r', 'rubber'), (r - 0.03, w * 0.9, 'a+', 'rubber'),
-                (r - 0.14, w, 'a+', 'rubber'), (0.66, w, 'a+', 'white'), (0.34, w, 'a+', 'steel'), (0.2, w, 'a+', 'steel')]
-    return [(0.2, -w, 'a-', 'white'), (0.66, -w, 'a-', 'rubber'), (r - 0.1, -w, 'r', 'rubber'), (r, -w * 0.7, 'r', 'rubber'),
-            (r, w * 0.7, 'a+', 'rubber'), (r - 0.1, w, 'a+', 'rubber'), (0.66, w, 'a+', 'white'), (0.2, w, 'a+', 'white')]
+    face = 'a+' if sgn > 0 else 'a-'
+    p.lathe((0, 0, 0), 'y', [(RIM_R + 0.01, sgn * (w - 0.055)), (RIM_R - 0.02, sgn * (w - 0.035)), (RIM_R - 0.05, sgn * (w - 0.06)),
+                             (RIM_R - 0.08, sgn * (w - 0.17)), (0.26, sgn * (w - 0.2)), (0.19, sgn * (w - 0.12))], segs, 'white', (0.3, sgn))
+    p.revolve((0, 0, 0), 'y', [(0.19, sgn * (w - 0.14), 'r', 'steel'), (0.17, sgn * (w - 0.02), face, 'steel'), (0.0, sgn * (w - 0.02), face, 'steel')], 12, lambda k, e: 'steel')
+    for i in range(nuts):
+        a = i * 2 * math.pi / nuts
+        c = (0.32 * math.cos(a), sgn * (w - 0.165), 0.32 * math.sin(a))
+        p.cbox(c, (0.05, 0.05, 0.05), 'zinc', ('+x', '-x', '+z', '-z', '+y' if sgn > 0 else '-y'))
 
 
 def wheel_mesh(detail):
-    """One large single tyre on a white rim, centred on the axle origin (rolls about Blender Y)."""
+    """One large single tyre on a dished white rim, centred on the axle origin (rolls about Blender Y)."""
     p = Part()
-    segs = {0: 52, 1: 28, 2: 8}[detail]
-    prof = tyre_profile(detail)
-
-    def sw(k, e):
-        if detail == 0 and e in (4, 5, 8, 9) and k % 2 == 0:  # tread lugs: alternate blocks read darker
-            return 'black'
-        return prof[e][3]
-
-    p.revolve((0, 0, 0), 'y', prof, segs, sw)
+    tyre(p, {0: 36, 1: 20}[detail], 2 - detail)
     if detail == 0:
-        w = TYRE_W / 2
-        # hub: a dark axle cap on each face, ringed by wheel nuts
-        for sgn in (-1, 1):
-            p.revolve((0, 0, 0), 'y', [(0.17, sgn * w, 'r', 'dark'), (0.17, sgn * (w + 0.03), 'a+' if sgn > 0 else 'a-', 'dark'), (0.0, sgn * (w + 0.03), 'a+', 'dark')], 10, lambda k, e: 'dark')
-            for i in range(8):
-                a = i * math.pi / 4
-                x, z = 0.28 * math.cos(a), 0.28 * math.sin(a)
-                p.box((x - 0.035, sgn * w - (0.0 if sgn > 0 else 0.03), z - 0.035), (x + 0.035, sgn * w + (0.03 if sgn > 0 else 0.0), z + 0.035), 'dark', ('+x', '-x', '+z', '-z', '+y' if sgn > 0 else '-y'))
+        w, r = TYRE_W / 2, TYRE_R
+        for i in range(24):          # tread: dark grooves across each half of the band, staggered
+            for side in (-1, 1):
+                a = (i + (0.5 if side > 0 else 0.0)) * 2 * math.pi / 24
+                c, s_ = math.cos(a), math.sin(a)
+                ca, sa = 0.035 * -s_, 0.035 * c
+                q = 1.004 * r
+                y0, y1 = side * 0.02, side * (w - 0.15)
+                p.m.quad([(q * c - ca, y0, q * s_ - sa), (q * c + ca, y0, q * s_ + sa), (q * c + ca, y1, q * s_ + sa), (q * c - ca, y1, q * s_ - sa)],
+                         [ATLAS_SPEC.swatch_uv('black')] * 4, outward=(c, 0, s_))
+    for sgn in (-1, 1):
+        rim(p, sgn, 28 if detail == 0 else 14, 8 if detail == 0 else 0)
     return p
 
 
@@ -130,14 +149,19 @@ def steer_mesh(detail):
     """Steering knuckle and fork around the single wheel; origin on the steer axis at axle height."""
     p = Part()
     fork_y = TYRE_W / 2 + 0.07
-    for sy in (-1, 1):
-        p.box((-0.3, sy * fork_y - 0.07, -0.3), (0.3, sy * fork_y + 0.07, 1.76 - AXLE_Z), 'red')
-    p.box((-0.5, -fork_y - 0.12, 1.75 - AXLE_Z), (0.5, fork_y + 0.12, 2.2 - AXLE_Z), 'red')
+    top = 1.76 - AXLE_Z
+    for sy in (-1, 1):   # tapered fork legs, narrow at the axle so the wheel face shows
+        p.prism([(-0.34, top), (-0.34, top - 0.25), (-0.17, 0.1), (-0.17, -0.12), (-0.09, -0.2), (0.09, -0.2), (0.17, -0.12), (0.17, 0.1), (0.34, top - 0.25), (0.34, top)],
+                sy * fork_y - 0.06, sy * fork_y + 0.06, 'red')
     if detail == 0:
-        p.box((-0.34, -0.52, 1.5 - AXLE_Z), (0.34, 0.52, 1.78 - AXLE_Z), 'steel')  # turntable ring
-        # steering link and cylinder
-        p.beam((0.1, -fork_y, 1.1 - AXLE_Z), (0.1, fork_y, 1.1 - AXLE_Z), 0.14, 0.14, 'zinc')
-        p.beam((0.5, 0.2, 1.7 - AXLE_Z), (0.5, 0.2, 0.2 - AXLE_Z), 0.1, 0.1, 'zinc')
+        p.soft_box((-0.5, -fork_y - 0.12, 1.75 - AXLE_Z), (0.5, fork_y + 0.12, 2.12 - AXLE_Z), 'red', 0.05)
+        p.revolve((0, 0, 2.1 - AXLE_Z), 'z', [(0.42, 0.0, 'r', 'steel'), (0.42, 0.11, 'a+', 'steel'), (0.3, 0.11, 'a+', 'steel')], 20, lambda k, e: 'steel')   # slewing ring
+        for sy in (-1, 1):       # axle caps on the fork
+            face = 'a+' if sy > 0 else 'a-'
+            p.revolve((0, 0, 0), 'y', [(0.12, sy * (fork_y + 0.05), 'r', 'dark'), (0.12, sy * (fork_y + 0.1), face, 'dark'), (0.0, sy * (fork_y + 0.1), face, 'dark')], 10, lambda k, e: 'dark')
+        p.beam((-0.45, -fork_y + 0.1, 1.68 - AXLE_Z), (-0.45, fork_y - 0.1, 1.68 - AXLE_Z), 0.1, 0.1, 'zinc')   # steering cylinder
+    else:
+        p.box((-0.5, -fork_y - 0.12, 1.75 - AXLE_Z), (0.5, fork_y + 0.12, 2.2 - AXLE_Z), 'red')
     return p
 
 
@@ -148,6 +172,82 @@ PANEL_H = 0.85
 # Cab block (x0, x1, y0, y1, floor z): elevated, offset to the +Y side at the front, overhanging the front leg.
 CAB = (2.1, 4.5, 0.9, 3.25, TOP_OVER + 0.1)
 CAB_H = 1.95
+CAB_RAKE = 0.3                   # the front screen leans out by this much from floor to roof
+EDGE = 0.06                      # chamfer of the welded box sections
+
+
+def cab_shell(p, detail, glass=None):
+    """The operator's cab: white skirt and roof, dark posts, tinted glazing, the front screen leaning out over the box.
+    `glass`: a separate Part for see-through panes (hero body); without it the panes are opaque tinted glass."""
+    x0, x1, y0, y1, z0 = CAB
+    ch = CAB_H
+    sides = (  # name, floor corners, head corners, outward, skirt height, panes
+        ('front', (x1 - CAB_RAKE, y0), (x1 - CAB_RAKE, y1), (x1, y0), (x1, y1), (1, 0, 0), 0.2, 2),
+        ('rear', (x0, y1), (x0, y0), (x0, y1), (x0, y0), (-1, 0, 0), 0.7, 1),
+        ('left', (x1 - CAB_RAKE, y1), (x0, y1), (x1, y1), (x0, y1), (0, 1, 0), 0.5, 2),
+        ('right', (x0, y0), (x1 - CAB_RAKE, y0), (x0, y0), (x1, y0), (0, -1, 0), 0.5, 2),
+    )
+
+    def at(side, u, z, off=0.0):
+        """A point of a side: u across (0..1), z above the floor, `off` outward."""
+        _, a0, b0, a1, b1, n, _, _ = side
+        t = z / ch
+        a = [a0[i] + (a1[i] - a0[i]) * t for i in (0, 1)]
+        b = [b0[i] + (b1[i] - b0[i]) * t for i in (0, 1)]
+        return (a[0] + (b[0] - a[0]) * u + n[0] * off, a[1] + (b[1] - a[1]) * u + n[1] * off, z0 + z)
+
+    def pane(part, side, u0, u1, za, zb, swatch, off=0.0):
+        uv = ATLAS_SPEC.swatch_uv(swatch)
+        part.m.quad([at(side, u0, za, off), at(side, u1, za, off), at(side, u1, zb, off), at(side, u0, zb, off)], [uv] * 4, outward=side[5])
+    for side in sides:
+        skirt, panes = side[6], side[7]
+        pane(p, side, 0, 1, 0, skirt, 'white', 0.02)
+        pane(glass or p, side, 0, 1, skirt, ch, 'tint', -0.01)
+        if detail < 2:
+            pane(p, side, 0, 1, ch - 0.14, ch, 'dark', 0.02)            # header over the glass
+        if detail == 0:
+            p.beam(at(side, 0, 0), at(side, 0, ch), 0.1, 0.1, 'dark')   # corner post
+            p.beam(at(side, 0, skirt), at(side, 1, skirt), 0.06, 0.06, 'dark')
+            for k in range(1, panes):
+                p.beam(at(side, k / panes, skirt), at(side, k / panes, ch), 0.05, 0.05, 'dark')
+    if detail == 2:
+        p.box((x0 - 0.12, y0 - 0.12, z0 + ch), (x1 + 0.12, y1 + 0.12, z0 + ch + 0.14), 'white')
+        return
+    if detail == 1:
+        p.box((x0 - 0.15, y0 - 0.15, z0 + ch), (x1 + 0.15, y1 + 0.15, z0 + ch + 0.12), 'white')
+        return
+    p.soft_box((x0 - 0.15, y0 - 0.15, z0 + ch), (x1 + 0.15, y1 + 0.15, z0 + ch + 0.16), 'white', 0.05)
+    p.soft_box((x0 - 0.05, y0 - 0.05, z0 - 0.2), (x1 - CAB_RAKE + 0.1, y1 + 0.05, z0), 'dark', 0.03)                     # floor pan
+    left = sides[2]
+    p.beam(at(left, 0.56, 0.75, 0.08), at(left, 0.56, 1.25, 0.08), 0.035, 0.035, 'zinc')                                 # door handle
+    p.soft_box((x0 + 0.25, y0 + 0.35, z0 + ch + 0.16), (x0 + 1.15, y1 - 0.35, z0 + ch + 0.36), 'grey', 0.04)             # air-conditioning unit
+    for k in range(4):                                                                                                    # work lights along the front of the roof
+        y = y0 + 0.2 + k * (y1 - y0 - 0.4) / 3
+        p.box((x1 - 0.08, y - 0.13, z0 + ch + 0.17), (x1 + 0.08, y + 0.13, z0 + ch + 0.33), 'dark')
+        p.lens((x1 + 0.085, y, z0 + ch + 0.25), (0.01, 0.21, 0.12), 'lamp', 'x', 1)
+    for y, s in ((y1, 1), (y0, -1)):                                                                                      # mirrors on arms
+        p.beam((x1 + 0.02, y, z0 + ch - 0.12), (x1 + 0.3, y + s * 0.34, z0 + ch - 0.25), 0.04, 0.04, 'dark')
+        p.soft_box((x1 + 0.28, y + s * 0.24, z0 + ch - 0.75), (x1 + 0.36, y + s * 0.46, z0 + ch - 0.25), 'dark', 0.02)
+    beacon(p, x0 + 0.1, y1 - 0.15, z0 + ch + 0.16)
+
+
+def beacon(p, x, y, z):
+    """An amber warning beacon on a dark base."""
+    p.revolve((x, y, z), 'z', [(0.1, 0.0, 'r', 'dark'), (0.1, 0.06, 'a+', 'dark'), (0.0, 0.06, 'a+', 'dark')], 10, lambda k, e: 'dark')
+    p.lathe((x, y, z), 'z', [(0.085, 0.05), (0.08, 0.17), (0.05, 0.22), (0.005, 0.235)], 12, 'beacon', (1, 0))
+
+
+def floodlight(p, x, y, z, sx, sy):
+    """A work light under a beam end, tipped down and out along X (sx)."""
+    p.beam((x, y, z), (x, y, z - 0.12), 0.05, 0.05, 'dark')
+    a, b = (x - sx * 0.08, y, z - 0.18), (x + sx * 0.1, y, z - 0.25)
+    p.beam(a, b, 0.3, 0.2, 'dark')
+    c = (x + sx * 0.105, y, z - 0.252)
+    n = (sx * 0.93, 0, -0.36)
+    u = (0.36, 0, sx * 0.93)
+    uv = ATLAS_SPEC.swatch_uv('lamp')
+    p.m.quad([tuple(c[i] + n[i] * 0.004 + (0, dy, 0)[i] + u[i] * dz for i in range(3)) for dy, dz in ((-0.12, -0.075), (0.12, -0.075), (0.12, 0.075), (-0.12, 0.075))],
+             [uv] * 4, outward=n)
 
 
 def _side_decal(p, sy, xc, zc, w, h, region):
@@ -162,12 +262,16 @@ def frame_decals(p):
     for _, sx, sy in CORNERS:
         cx, cy = sx * LEG_X, sy * LEG_Y
         z0 = SILL_Z1 + 0.05
-        p.plate((cx + sy * LW, cy + sy * LW, z0), (-sy, 0, 0), (0, 0, 1), LEG_W, 1.4, 'hazard', normal=(0, sy, 0))
-        p.plate((cx + sx * LW, cy - sx * LW, z0), (0, sx, 0), (0, 0, 1), LEG_W, 1.4, 'hazard', normal=(sx, 0, 0))
+        half = LW - EDGE         # the flat of the face, inside the rounded edges; square cells keep the stripes at 45 degrees
+        for k in range(2):
+            z = z0 + k * 2 * half
+            p.plate((cx + sy * half, cy + sy * LW, z), (-sy, 0, 0), (0, 0, 1), 2 * half, 2 * half, 'hazard', normal=(0, sy, 0), cell=(k, 4))
+            p.plate((cx + sx * LW, cy - sx * half, z), (0, sx, 0), (0, 0, 1), 2 * half, 2 * half, 'hazard', normal=(sx, 0, 0), cell=(k, 4))
     for sx in (-1, 1):  # hazard end plates on the chassis sills (end faces)
         for sy in (-1, 1):
             xe = sx * FRAME_HALF_LEN
-            p.plate((xe, sy * LEG_Y - sx * sy * LW, SILL_Z0), (0, sx * sy, 0), (0, 0, 1), LEG_W, SILL_Z1 - SILL_Z0, 'hazard', normal=(sx, 0, 0))
+            w, h = LW - EDGE, SILL_Z1 - SILL_Z0 - 2 * EDGE
+            p.plate((xe, sy * LEG_Y - sx * w, SILL_Z0 + EDGE), (0, sx, 0), (0, 0, 1), 2 * w, h, 'hazard', normal=(sx, 0, 0), cell=(0 if sy > 0 else 1, 4))
     for sy in (-1, 1):  # sill wordmarks: KALMAR to the rear, TTI ALGECIRAS amidships
         zc = (SILL_Z0 + SILL_Z1) / 2
         _side_decal(p, sy, -2.35, zc, 2.4, 0.3, 'wordmark')
@@ -193,147 +297,170 @@ def plates_mesh():
     return p
 
 
-def frame_mesh(detail):
-    """The static welded gantry: everything that does not move."""
+def frame_mesh(detail, glass=None):
+    """The static welded gantry: everything that does not move. `glass` receives the cab's panes (see `cab_shell`)."""
     p = Part()
     LW = LEG_W / 2
+
+    def section(lo, hi, swatch, segs=1, r=EDGE, ends=True):
+        """A welded box section: rounded edges near the camera, a plain box at LOD1."""
+        if detail == 0:
+            p.soft_box(lo, hi, swatch, r, segs, ends)
+        else:
+            p.box(lo, hi, swatch)
     for _, sx, sy in CORNERS:
         cx, cy = sx * LEG_X, sy * LEG_Y
-        # tall red box-section leg with a base flange and collars
-        p.box((cx - LW, cy - LW, SILL_Z1), (cx + LW, cy + LW, TOP_UNDER), 'red')
+        section((cx - LW, cy - LW, SILL_Z1), (cx + LW, cy + LW, TOP_UNDER), 'red', 5, ends=False)
         if detail == 0:
-            for z in (SILL_Z1 + 1.6, TOP_UNDER - 0.7):
-                p.box((cx - LW - 0.03, cy - LW - 0.03, z), (cx + LW + 0.03, cy + LW + 0.03, z + 0.08), 'red_dark')
-            # hoist guide rail on the inner face
+            p.soft_box((cx - LW - 0.04, cy - LW - 0.04, TOP_UNDER - 0.16), (cx + LW + 0.04, cy + LW + 0.04, TOP_UNDER - 0.06), 'red', 0.03)   # head flange
             iy = -sy
-            p.box((cx - 0.1, cy + iy * (LW + 0.03) - 0.04, 4.0), (cx + 0.1, cy + iy * (LW + 0.03) + 0.04, TOP_UNDER), 'steel')
-            # hydraulic hose down the inner face of the legs
-            p.beam((cx - sx * 0.2, cy + iy * (LW + 0.06), TOP_UNDER - 0.6), (cx - sx * 0.2, cy + iy * (LW + 0.06), SILL_Z1 + 0.2), 0.06, 0.06, 'dark')
-    # chassis sills on both sides: a deep red beam over the wheels, longer than the leg base
+            p.box((cx - 0.1, cy + iy * (LW + 0.03) - 0.04, 4.0), (cx + 0.1, cy + iy * (LW + 0.03) + 0.04, TOP_UNDER), 'steel')   # hoist guide rail
+            for dx in (0.2, 0.27):    # hydraulic lines down the inner face
+                p.beam((cx - sx * dx, cy + iy * (LW + 0.04), TOP_UNDER - 0.2), (cx - sx * dx, cy + iy * (LW + 0.04), SILL_Z1 + 0.1), 0.04, 0.04, 'black')
     for sy in (-1, 1):
-        p.box((-FRAME_HALF_LEN, sy * LEG_Y - LW, SILL_Z0), (FRAME_HALF_LEN, sy * LEG_Y + LW, SILL_Z1), 'red')
-        if detail == 0:
-            for x in (-1.2, 1.2):   # service hatch lips in the outer face
-                yo = sy * (LEG_Y + LW)
-                p.box((x - 0.35, min(yo, yo + sy * 0.03), SILL_Z0 + 0.12), (x + 0.35, max(yo, yo + sy * 0.03), SILL_Z0 + 0.3), 'red_dark', ('+y', '-y'))
-    # top beams: two sides, two ends
-    for sy in (-1, 1):
-        p.box((-FRAME_HALF_LEN, sy * LEG_Y - LW, TOP_UNDER), (FRAME_HALF_LEN, sy * LEG_Y + LW, TOP_OVER), 'red')
+        # chassis sills: a deep red beam over the wheels, longer than the leg base
+        section((-FRAME_HALF_LEN, sy * LEG_Y - LW, SILL_Z0), (FRAME_HALF_LEN, sy * LEG_Y + LW, SILL_Z1), 'red', 8)
+        # top side beams
+        section((-FRAME_HALF_LEN, sy * LEG_Y - LW, TOP_UNDER), (FRAME_HALF_LEN, sy * LEG_Y + LW, TOP_OVER), 'red', 8)
     for sx in (-1, 1):
-        p.box((sx * LEG_X - LW, -LEG_Y + LW, TOP_UNDER), (sx * LEG_X + LW, LEG_Y - LW, TOP_OVER), 'red')
-    # bridge for the engine and hoist machinery across the middle
-    p.box((-1.6, -LEG_Y + LW, TOP_OVER - 0.5), (1.6, LEG_Y - LW, TOP_OVER), 'red_dark')
-    # X bracing in the side frames, between the sill and the top beam
-    for sy in (-1, 1):
-        if detail < 2:
-            p.beam((-LEG_X + LW, sy * LEG_Y, SILL_Z1), (LEG_X - LW, sy * LEG_Y, TOP_UNDER), 0.28, 0.28, 'red_dark')
-            p.beam((LEG_X - LW, sy * LEG_Y, SILL_Z1), (-LEG_X + LW, sy * LEG_Y, TOP_UNDER), 0.28, 0.28, 'red_dark')
+        section((sx * LEG_X - LW, -LEG_Y + LW, TOP_UNDER), (sx * LEG_X + LW, LEG_Y - LW, TOP_OVER), 'red', 4, ends=False)
+    p.box((-1.6, -LEG_Y + LW, TOP_OVER - 0.5), (1.6, LEG_Y - LW, TOP_OVER), 'red_dark')   # bridge for the engine and hoist machinery
+    for sy in (-1, 1):   # X bracing in the side frames, between the sill and the top beam
+        for s in (-1, 1):
+            p.beam((-s * (LEG_X - LW), sy * LEG_Y, SILL_Z1), (s * (LEG_X - LW), sy * LEG_Y, TOP_UNDER), 0.24, 0.24, 'red')
+        if detail == 0:
+            p.soft_box((-0.35, sy * LEG_Y - 0.14, (SILL_Z1 + TOP_UNDER) / 2 - 0.3), (0.35, sy * LEG_Y + 0.14, (SILL_Z1 + TOP_UNDER) / 2 + 0.3), 'red', 0.04)   # brace node
     # livery panel: a red box standing on the front end beam, over the -Y half
-    p.box((PANEL_X0, PANEL_Y0, TOP_OVER), (PANEL_X1, PANEL_Y1, TOP_OVER + PANEL_H), 'red')
+    section((PANEL_X0, PANEL_Y0, TOP_OVER), (PANEL_X1, PANEL_Y1, TOP_OVER + PANEL_H), 'red')
     frame_decals(p)
+    cab_shell(p, detail, glass)
+    e = TOP_OVER
     if detail == 0:
-        p.box((PANEL_X0 - 0.03, PANEL_Y0 - 0.03, TOP_OVER + PANEL_H), (PANEL_X1 + 0.03, PANEL_Y1 + 0.03, TOP_OVER + PANEL_H + 0.06), 'red_dark')  # panel cap
-        # gussets at the leg heads, weld seams along the top beams
-        for _, sx, sy in CORNERS:
+        for _, sx, sy in CORNERS:   # triangular gusset plates at the leg heads
             cx, cy = sx * LEG_X, sy * LEG_Y
-            p.beam((cx, cy - sy * LW, TOP_UNDER - 1.0), (cx, cy - sy * (LW + 0.7), TOP_UNDER), 0.12, 0.12, 'red_dark')
-            p.beam((cx - sx * LW, cy, TOP_UNDER - 1.0), (cx - sx * (LW + 0.7), cy, TOP_UNDER), 0.12, 0.12, 'red_dark')
-        for sy in (-1, 1):
-            for x in range(-4, 5):
-                p.box((x * 0.9 - 0.025, sy * (LEG_Y + LW + 0.01), TOP_UNDER + 0.05), (x * 0.9 + 0.025, sy * (LEG_Y + LW + 0.03), TOP_OVER - 0.05), 'red_dark', ('+y', '-y'))
-        # engine / hoist assembly above the tunnel (rear)
-        e = TOP_OVER
-        p.box((-3.7, -1.6, e), (0.5, 1.6, e + 1.25), 'red')                         # engine housing
-        p.box((-3.78, -1.68, e + 1.25), (0.58, 1.68, e + 1.34), 'red_dark')        # roof lip
-        for i in range(14):                                                        # louvres, both sides
-            x = -3.4 + i * 0.26
-            for sy in (-1, 1):
-                p.box((x, sy * 1.6, e + 0.3), (x + 0.14, sy * 1.66, e + 1.0), 'dark', ('+y', '-y', '+z'))
-        p.box((-3.7, -1.2, e + 1.34), (-2.6, 0.0, e + 1.7), 'dark')               # air intake
-        p.revolve((-3.1, 0.9, e + 1.34), 'z', [(0.17, 0.0, 'r', 'dark'), (0.17, 1.4, 'a+', 'dark'), (0.0, 1.4, 'a+', 'dark')], 10, lambda k, e_: 'dark')  # exhaust stack
-        p.revolve((-3.1, 0.9, e + 2.74), 'z', [(0.22, 0.0, 'r', 'steel'), (0.22, 0.08, 'a+', 'steel'), (0.0, 0.08, 'a+', 'steel')], 10, lambda k, e_: 'steel')  # rain cap
-        p.box((0.7, -1.3, e), (2.5, 1.3, e + 0.9), 'red_dark')                      # hoist gearbox/winch housing
-        p.revolve((1.6, 0.0, e + 0.55), 'y', [(0.42, -1.1, 'r', 'steel'), (0.42, 1.1, 'a+', 'steel'), (0.0, 1.1, 'a+', 'steel')], 14, lambda k, e_: 'steel')
-        p.cbox((2.55, 0, e + 0.45), (0.1, 2.0, 0.6), 'dark', ('+x',))              # sheave guard
-        for sy in (-1, 1):
-            p.revolve((2.0, sy * 0.6, e + 0.2), 'y', [(0.3, -0.07, 'r', 'zinc'), (0.3, 0.07, 'a+', 'zinc'), (0.0, 0.07, 'a+', 'zinc')], 12, lambda k, e_: 'zinc')
-        # walkway and black handrails along both top beams
-        for sy in (-1, 1):
-            p.box((-FRAME_HALF_LEN, min(sy * (LEG_Y + LW), sy * (LEG_Y + LW + 0.55)), TOP_OVER - 0.08), (FRAME_HALF_LEN, max(sy * (LEG_Y + LW), sy * (LEG_Y + LW + 0.55)), TOP_OVER), 'zinc')
-            yr = sy * (LEG_Y + LW + 0.55)
-            for i in range(9):
-                x = -FRAME_HALF_LEN + 0.1 + i * 1.0
-                p.box((x - 0.03, yr - 0.03, TOP_OVER), (x + 0.03, yr + 0.03, TOP_OVER + 1.05), 'dark')
-            for z in (TOP_OVER + 0.5, TOP_OVER + 1.05):
-                p.box((-FRAME_HALF_LEN, yr - 0.025, z - 0.025), (FRAME_HALF_LEN, yr + 0.025, z + 0.025), 'dark')
-        # cab: white, elevated, glazed, on the +Y side at the front, overhanging the front leg
-        cx0, cx1, cy0, cy1, cz0 = CAB
-        ch = CAB_H
-        p.box((cx0 - 0.05, cy0 - 0.05, cz0 - 0.2), (cx1 + 0.05, cy1 + 0.05, cz0), 'steel')       # floor / support
-        for x, y in ((cx0, cy0), (cx0, cy1), (cx1, cy0), (cx1, cy1)):
-            p.box((x - 0.05, y - 0.05, cz0), (x + 0.05, y + 0.05, cz0 + ch), 'dark')              # pillars
-        gl = (cz0 + 0.55, cz0 + ch - 0.05)
-        p.box((cx1 - 0.02, cy0 + 0.05, gl[0]), (cx1 + 0.02, cy1 - 0.05, gl[1]), 'glass', ('+x',))
-        p.box((cx0 - 0.02, cy0 + 0.05, gl[0]), (cx0 + 0.02, cy1 - 0.05, gl[1]), 'glass', ('-x',))
-        p.box((cx0 + 0.05, cy1 - 0.02, gl[0]), (cx1 - 0.05, cy1 + 0.02, gl[1]), 'glass', ('+y',))
-        p.box((cx0 + 0.05, cy0 - 0.02, gl[0]), (cx1 - 0.05, cy0 + 0.02, gl[1]), 'glass', ('-y',))
-        p.box((cx0 - 0.04, cy0 - 0.04, cz0), (cx1 + 0.04, cy1 + 0.04, cz0 + 0.55), 'white', ('+x', '-x', '+y', '-y'))  # lower panels
-        p.box((cx0 - 0.15, cy0 - 0.15, cz0 + ch), (cx1 + 0.15, cy1 + 0.15, cz0 + ch + 0.12), 'white')                    # roof
-        p.box((cx0 + 0.3, cy0 + 0.25, cz0 + ch + 0.12), (cx0 + 1.0, cy1 - 0.25, cz0 + ch + 0.25), 'zinc')               # air-conditioning unit
-        p.cbox((cx0 + 0.7, (cy0 + cy1) / 2, cz0 + 0.45), (0.5, 0.5, 0.9), 'seat')                                         # seat
-        p.cbox((cx1 - 0.55, (cy0 + cy1) / 2, cz0 + 0.55), (0.45, 1.0, 0.5), 'dark')                                       # console
-        p.beam((cx1 + 0.1, cy1 - 0.2, cz0 + ch - 0.2), (cx1 + 0.35, cy1 + 0.35, cz0 + ch - 0.4), 0.05, 0.05, 'zinc')     # mirror arm
-        p.box((cx1 + 0.3, cy1 + 0.3, cz0 + ch - 0.7), (cx1 + 0.38, cy1 + 0.48, cz0 + ch - 0.3), 'dark')                  # mirror
-        p.revolve((cx0 + 0.6, cy1 - 0.4, cz0 + ch + 0.25), 'z', [(0.09, 0.0, 'r', 'orange'), (0.09, 0.18, 'a+', 'orange'), (0.0, 0.18, 'a+', 'orange')], 8, lambda k, e_: 'orange')
-        for i in range(3):                                                                                                # work lights on the cab roof
-            p.box((cx1 - 0.35, cy0 + 0.35 + i * 0.5, cz0 + ch + 0.12), (cx1 - 0.15, cy0 + 0.6 + i * 0.5, cz0 + ch + 0.3), 'white')
-        # caged cab ladder on the front +Y leg: black stiles, zinc rungs, cage hoops
-        lx, ly = LEG_X + 0.15, LEG_Y + LW + 0.12
-        for dx in (-0.22, 0.22):
-            p.box((lx + dx - 0.025, ly - 0.025, 2.0), (lx + dx + 0.025, ly + 0.025, TOP_OVER + 0.1), 'dark')
-        for i in range(21):
-            z = 2.2 + i * 0.25
-            p.box((lx - 0.22, ly - 0.02, z - 0.02), (lx + 0.22, ly + 0.02, z + 0.02), 'zinc')
-        for z in (4.4, 5.2, 6.0, 6.8):
-            for dx in (-0.4, 0.4):
-                p.box((lx + dx - 0.02, ly - 0.02, z), (lx + dx + 0.02, ly + 0.5, z + 0.02), 'dark')
-            p.box((lx - 0.42, ly + 0.48, z), (lx + 0.42, ly + 0.52, z + 0.02), 'dark')
-        p.box((lx - 0.4, ly - 0.45, TOP_OVER - 0.05), (lx + 0.4, ly + 0.15, TOP_OVER + 0.03), 'zinc')   # landing at the ladder head
-        # service ladder on the rear -Y leg, black stiles
-        lx2, ly2 = -LEG_X, -(LEG_Y + LW + 0.12)
-        for dx in (-0.22, 0.22):
-            p.box((lx2 + dx - 0.025, ly2 - 0.025, 2.0), (lx2 + dx + 0.025, ly2 + 0.025, TOP_OVER + 0.1), 'dark')
-        for i in range(21):
-            z = 2.2 + i * 0.25
-            p.box((lx2 - 0.22, ly2 - 0.02, z - 0.02), (lx2 + 0.22, ly2 + 0.02, z + 0.02), 'zinc')
-        # grab handles on the legs
-        for _, sx, sy in CORNERS:
-            p.beam((sx * LEG_X - 0.2, sy * (LEG_Y + LW + 0.08), 4.9), (sx * LEG_X + 0.2, sy * (LEG_Y + LW + 0.08), 4.9), 0.04, 0.04, 'dark')
+            xi = cx - sx * LW
+            p.prism([(xi, TOP_UNDER), (xi - sx * 0.6, TOP_UNDER), (xi, TOP_UNDER - 0.8)], cy - 0.2, cy + 0.2, 'red')
+        engine_deck(p)
+        walkways(p)
+        ladders(p)
         # fuel tank, battery box and hydraulic reservoir on the -Y side, above the sill
-        p.box((-1.6, -LEG_Y - LW - 0.85, 3.3), (0.6, -LEG_Y - LW, 4.4), 'red_dark')
-        p.box((-1.5, -LEG_Y - LW - 0.9, 3.6), (-1.35, -LEG_Y - LW - 0.85, 4.2), 'steel')
-        p.box((1.0, -LEG_Y - LW - 0.5, 3.4), (2.2, -LEG_Y - LW, 4.2), 'dark')
-        # lights: amber at the front, red at the rear, on the end beams and sills
+        yo = -LEG_Y - LW
+        p.soft_box((-1.6, yo - 0.85, 3.3), (0.6, yo + 0.05, 4.4), 'red', 0.08)
+        for x in (-1.1, 0.1):
+            p.box((x - 0.05, yo - 0.87, 3.28), (x + 0.05, yo, 4.42), 'dark', ('-y', '+z', '-z', '+x', '-x'))   # tank straps
+        p.revolve((-0.5, yo - 0.45, 4.4), 'z', [(0.1, 0.0, 'r', 'dark'), (0.1, 0.09, 'a+', 'dark'), (0.0, 0.09, 'a+', 'dark')], 10, lambda k, e_: 'dark')   # filler cap
+        p.soft_box((1.0, yo - 0.5, 3.4), (2.2, yo + 0.05, 4.2), 'dark', 0.04)
+        p.box((1.55, yo - 0.52, 3.72), (1.65, yo - 0.5, 3.88), 'zinc', ('-y', '+z', '-z', '+x', '-x'))
+        # lights: amber at the front, red at the rear, work lights under the top beam ends, beacons at two corners
         for sy in (-1, 1):
             p.lens((LEG_X + LW + 0.01, sy * 1.5, TOP_UNDER + 0.4), (0.03, 0.4, 0.2), 'amber', 'x', 1)
             p.lens((-LEG_X - LW - 0.01, sy * 1.5, TOP_UNDER + 0.4), (0.03, 0.4, 0.2), 'lens_red', 'x', -1)
-            p.lens((FRAME_HALF_LEN + 0.01, sy * LEG_Y, SILL_Z1 - 0.15), (0.03, 0.3, 0.14), 'amber', 'x', 1)
-        p.box((FRAME_HALF_LEN - 0.1, -LEG_Y - LW, TOP_UNDER - 0.35), (FRAME_HALF_LEN + 0.05, LEG_Y + LW, TOP_UNDER), 'dark')  # front bumper rail
-        p.box((-FRAME_HALF_LEN - 0.05, -LEG_Y - LW, TOP_UNDER - 0.35), (-FRAME_HALF_LEN + 0.1, LEG_Y + LW, TOP_UNDER), 'dark')
+            for sx in (-1, 1):
+                floodlight(p, sx * (FRAME_HALF_LEN + 0.1), sy * (LEG_Y - 0.1), TOP_UNDER - 0.3, sx, sy)
+        beacon(p, -FRAME_HALF_LEN + 0.2, LEG_Y + 0.1, e)
+        beacon(p, -FRAME_HALF_LEN + 0.2, -LEG_Y - 0.1, e)
+        for sx in (-1, 1):       # bumper rails across both ends
+            p.soft_box((sx * FRAME_HALF_LEN - (0.1 if sx > 0 else 0.05), -LEG_Y - LW, TOP_UNDER - 0.35), (sx * FRAME_HALF_LEN + (0.05 if sx > 0 else 0.1), LEG_Y + LW, TOP_UNDER), 'dark', 0.03)
+            xf = sx * (FRAME_HALF_LEN + 0.05)
+            for i in range(0, 12, 2):   # warning bands
+                y0 = -LEG_Y - LW + 0.04 + i * (2 * (LEG_Y + LW) - 0.08) / 12
+                p.box((xf, y0, TOP_UNDER - 0.31), (xf + sx * 0.006, y0 + (2 * (LEG_Y + LW) - 0.08) / 12, TOP_UNDER - 0.04), 'yellow', ('+x' if sx > 0 else '-x',))
     else:
-        # LOD1 details that survive: cab, engine block, rails as boxes
-        e = TOP_OVER
-        p.box((-3.7, -1.6, e), (0.5, 1.6, e + 1.3), 'red')
-        p.box((0.7, -1.3, e), (2.5, 1.3, e + 0.9), 'red_dark')
-        cx0, cx1, cy0, cy1, cz0 = CAB
-        p.box((cx0, cy0, cz0), (cx1, cy1, cz0 + CAB_H), 'glass')
-        p.box((cx0, cy0, cz0), (cx1, cy1, cz0 + 0.55), 'white', ('+x', '-x', '+y', '-y'))
-        p.box((cx0 - 0.15, cy0 - 0.15, cz0 + CAB_H), (cx1 + 0.15, cy1 + 0.15, cz0 + CAB_H + 0.12), 'white')
+        # LOD1 details that survive: engine block, stack, rails and tank as boxes
+        p.box((-3.7, -1.6, e), (0.5, 1.6, e + 1.34), 'red')
         for sy in (-1, 1):
-            yr = sy * (LEG_Y + LW + 0.55)
-            p.box((-FRAME_HALF_LEN, yr - 0.03, TOP_OVER + 0.9), (FRAME_HALF_LEN, yr + 0.03, TOP_OVER + 1.05), 'dark')
-        p.box((-1.6, -LEG_Y - LW - 0.85, 3.3), (0.6, -LEG_Y - LW, 4.4), 'red_dark')
+            p.box((-3.3, sy * 1.6, e + 0.3), (-0.4, sy * 1.62, e + 1.05), 'dark', ('+y' if sy > 0 else '-y',))
+        p.box((0.7, -1.3, e), (2.5, 1.3, e + 0.9), 'red_dark')
+        p.box((-3.26, 0.74, e + 1.3), (-2.94, 1.06, e + 2.7), 'dark')
+        for sy in (-1, 1):
+            y0, yr = sy * (LEG_Y + LW), sy * (LEG_Y + LW + 0.55)
+            p.box((-FRAME_HALF_LEN, y0, e - 0.08), (FRAME_HALF_LEN, yr, e), 'grating')
+            for z in (0.5, 1.05):
+                p.box((-FRAME_HALF_LEN, yr - 0.025, e + z - 0.05), (FRAME_HALF_LEN, yr + 0.025, e + z), 'dark', ('+y', '-y', '+z'))
+            for i in range(5):
+                x = -FRAME_HALF_LEN + 0.1 + i * 2.0
+                p.box((x - 0.03, yr - 0.03, e), (x + 0.03, yr + 0.03, e + 1.05), 'dark', ('+x', '-x', '+y', '-y'))
+        p.box((-1.6, -LEG_Y - LW - 0.85, 3.3), (0.6, -LEG_Y - LW, 4.4), 'red')
+        for sx in (-1, 1):
+            p.box((sx * FRAME_HALF_LEN - 0.05, -LEG_Y - LW, TOP_UNDER - 0.35), (sx * FRAME_HALF_LEN + 0.05, LEG_Y + LW, TOP_UNDER), 'dark')
     return p
+
+
+def engine_deck(p):
+    """Engine housing, radiator fan, exhaust, intake and the hoist winch above the tunnel."""
+    e = TOP_OVER
+    p.soft_box((-3.7, -1.6, e - 0.02), (0.5, 1.6, e + 1.25), 'red', 0.07)
+    p.soft_box((-3.76, -1.66, e + 1.25), (0.56, 1.66, e + 1.34), 'red_dark', 0.03)
+    for sy in (-1, 1):
+        f = '+y' if sy > 0 else '-y'
+        for x0, x1 in ((-3.45, -2.15), (-2.0, -0.7)):   # two louvred doors a side
+            p.box((x0, sy * 1.6, e + 0.18), (x1, sy * 1.615, e + 1.12), 'black', (f,))
+            for k in range(7):                          # slats lean out at the foot
+                z = e + 0.24 + k * 0.125
+                uv = ATLAS_SPEC.swatch_uv('red')
+                p.m.quad([(x0 + 0.05, sy * 1.655, z), (x1 - 0.05, sy * 1.655, z), (x1 - 0.05, sy * 1.612, z + 0.1), (x0 + 0.05, sy * 1.612, z + 0.1)], [uv] * 4, outward=(0, sy, 0.3))
+        p.box((-0.55, sy * 1.6, e + 0.18), (0.3, sy * 1.62, e + 1.12), 'red_dark', (f, '+x', '-x', '+z'))   # service door
+        p.box((0.12, sy * 1.62, e + 0.6), (0.2, sy * 1.65, e + 0.76), 'zinc', (f, '+x', '-x', '+z', '-z'))
+    # radiator fan in the roof
+    p.revolve((-1.0, 0.0, e + 1.34), 'z', [(0.62, 0.0, 'r', 'dark'), (0.62, 0.12, 'a+', 'dark'), (0.54, 0.12, 'ri', 'dark'), (0.54, 0.02, 'a+', 'black'), (0.0, 0.02, 'a+', 'black')], 20,
+              lambda k, i: 'black' if i >= 3 else 'dark')
+    for k in range(3):
+        a = k * math.pi / 3
+        c, s_ = 0.56 * math.cos(a), 0.56 * math.sin(a)
+        p.beam((-1.0 - c, -s_, e + 1.44), (-1.0 + c, s_, e + 1.44), 0.03, 0.03, 'zinc')
+    p.soft_box((-3.6, -1.2, e + 1.32), (-2.6, 0.0, e + 1.7), 'dark', 0.05)     # air intake
+    # silencer, stack and rain cap
+    p.lathe((-3.1, 0.9, e + 1.34), 'z', [(0.22, 0.0), (0.24, 0.06), (0.24, 0.66), (0.15, 0.76), (0.12, 0.8), (0.12, 1.4)], 14, 'steel', (1, 0))
+    p.revolve((-3.1, 0.9, e + 2.74), 'z', [(0.17, 0.0, 'r', 'dark'), (0.17, 0.08, 'a+', 'dark'), (0.0, 0.08, 'a+', 'dark')], 12, lambda k, e_: 'dark')
+    # hoist winch: gearbox, rope drum between two cheeks, sheaves
+    p.soft_box((0.7, -1.3, e - 0.02), (1.35, 1.3, e + 0.9), 'red_dark', 0.05)
+    p.revolve((1.95, 0.0, e + 0.5), 'y', [(0.36, -1.05, 'r', 'rope'), (0.36, 1.05, 'a+', 'rope')], 18, lambda k, e_: 'rope')
+    for sy in (-1, 1):
+        p.revolve((1.95, sy * 1.08, e + 0.5), 'y', [(0.0, -0.04, 'a-', 'red'), (0.46, -0.04, 'r', 'red'), (0.46, 0.04, 'a+', 'red'), (0.0, 0.04, 'a+', 'red')], 18, lambda k, e_: 'red')
+        p.box((1.7, sy * 1.2 - 0.06, e), (2.2, sy * 1.2 + 0.06, e + 0.55), 'red_dark')
+
+
+def walkways(p):
+    """Grating walkways with kick plates and black handrails along both top beams."""
+    LW = LEG_W / 2
+    e = TOP_OVER
+    for sy in (-1, 1):
+        y0, yr = sy * (LEG_Y + LW), sy * (LEG_Y + LW + 0.55)
+        p.box((-FRAME_HALF_LEN, y0, e - 0.06), (FRAME_HALF_LEN, yr, e), 'grating')
+        p.box((-FRAME_HALF_LEN, yr - 0.015, e - 0.08), (FRAME_HALF_LEN, yr + 0.015, e + 0.12), 'zinc')   # kick plate
+        for i in range(9):
+            x = -FRAME_HALF_LEN + 0.1 + i * 0.9875
+            p.box((x - 0.022, yr - 0.022, e), (x + 0.022, yr + 0.022, e + 1.05), 'dark', ('+x', '-x', '+y', '-y'))
+            if i % 2 == 0:
+                p.beam((x, y0, e - 0.42), (x, yr, e - 0.06), 0.05, 0.05, 'red')     # bracket
+        for z in (e + 0.55, e + 1.05):
+            p.box((-FRAME_HALF_LEN, yr - 0.025, z - 0.025), (FRAME_HALF_LEN, yr + 0.025, z + 0.025), 'dark')
+        for x in (-FRAME_HALF_LEN + 0.03,):   # end rail
+            for z in (e + 0.55, e + 1.05):
+                p.box((x - 0.022, y0, z - 0.022), (x + 0.022, yr, z + 0.022), 'dark')
+
+
+def ladders(p):
+    """Caged cab ladder on the front +Y leg and a plain service ladder on the rear -Y leg."""
+    LW = LEG_W / 2
+    for lx, sy, cage in ((LEG_X + 0.15, 1, True), (-LEG_X, -1, False)):
+        ly = sy * (LEG_Y + LW + 0.14)
+        for dx in (-0.22, 0.22):
+            p.box((lx + dx - 0.025, ly - 0.025, 1.9), (lx + dx + 0.025, ly + 0.025, TOP_OVER + (0.05 if cage else 1.0)), 'dark', ('+x', '-x', '+y', '-y'))
+            for z in (3.6, 5.8):
+                p.box((lx + dx - 0.02, sy * (LEG_Y + LW), z), (lx + dx + 0.02, ly, z + 0.05), 'dark', ('+x', '-x', '+z', '-z'))   # stand-offs
+        for i in range(19):
+            z = 2.05 + i * 0.28
+            p.box((lx - 0.22, ly - 0.016, z - 0.016), (lx + 0.22, ly + 0.016, z + 0.016), 'zinc', ('+y', '-y', '+z', '-z'))
+        if not cage:
+            continue
+        hoop = [(-0.22, 0.0), (-0.38, 0.22), (-0.27, 0.46), (0.0, 0.54), (0.27, 0.46), (0.38, 0.22), (0.22, 0.0)]
+        for z in (4.3, 5.1, 5.9, 6.7):
+            for (xa, ya), (xb, yb) in zip(hoop, hoop[1:]):
+                p.beam((lx + xa, ly + ya, z), (lx + xb, ly + yb, z), 0.02, 0.05, 'dark')
+        for x, y in hoop[1:-1]:
+            p.box((lx + x - 0.015, ly + y - 0.01, 4.3), (lx + x + 0.015, ly + y + 0.01, 6.75), 'dark', ('+x', '-x', '+y', '-y'))
+        p.box((lx - 0.4, ly - 0.45, TOP_OVER - 0.05), (lx + 0.4, ly + 0.15, TOP_OVER + 0.03), 'grating')   # landing at the ladder head
 
 
 def hoist_mesh(detail):
@@ -341,7 +468,8 @@ def hoist_mesh(detail):
     p = Part()
     z0 = 0.5  # frame bottom above the attach plane
     for sy in (-1, 1):
-        p.box((-3.0, sy * 1.8 - 0.14, z0), (3.0, sy * 1.8 + 0.14, z0 + 0.45), 'red')
+        lo, hi = (-3.0, sy * 1.8 - 0.14, z0), (3.0, sy * 1.8 + 0.14, z0 + 0.45)
+        p.soft_box(lo, hi, 'red', 0.03, 3) if detail == 0 else p.box(lo, hi, 'red')
     for sx in (-1, 1):
         p.box((sx * 1.5 - 0.2, -1.8, z0), (sx * 1.5 + 0.2, 1.8, z0 + 0.4), 'red')
     if detail == 0:
@@ -388,24 +516,96 @@ def twistlock_mesh():
 
 
 def lod2_mesh():
-    """About 400 triangles: the silhouette in boxes."""
+    """The far silhouette in boxes, with the parts that carry the colours: white rims, glazed cab, dark rails and louvres."""
     p = Part()
     LW = LEG_W / 2
+    w = TYRE_W / 2
     for _, sx, sy in CORNERS:
-        p.box((sx * LEG_X - LW, sy * LEG_Y - LW, 0.0), (sx * LEG_X + LW, sy * LEG_Y + LW, TOP_UNDER), 'red', ('+x', '-x', '+y', '-y'))
-        p.revolve((sx * LEG_X, sy * LEG_Y, AXLE_Z), 'y', [(0.0, -TYRE_W / 2, 'a-', 'rubber'), (TYRE_R, -TYRE_W / 2, 'r', 'rubber'), (TYRE_R, TYRE_W / 2, 'a+', 'rubber'), (0.0, TYRE_W / 2, 'a+', 'rubber')], 14, lambda k, e: 'rubber')
+        cx, cy = sx * LEG_X, sy * LEG_Y
+        p.box((cx - LW, cy - LW, SILL_Z1), (cx + LW, cy + LW, TOP_UNDER), 'red', ('+x', '-x', '+y', '-y'))
+        for f in (-1, 1):   # fork
+            p.box((cx - 0.22, cy + f * (w + 0.07) - 0.06, AXLE_Z - 0.15), (cx + 0.22, cy + f * (w + 0.07) + 0.06, SILL_Z0), 'red', ('+x', '-x', '+y', '-y'))
+        p.box((cx - 0.5, cy - w - 0.12, 1.85), (cx + 0.5, cy + w + 0.12, SILL_Z0), 'red', ('+x', '-x', '+y', '-y'))
+        prof = [(0.0, -w, 'a-', 'white'), (RIM_R, -w, 'a-', 'rubber'), (TYRE_R, -w, 'r', 'rubber'), (TYRE_R, w, 'a+', 'rubber'), (RIM_R, w, 'a+', 'white'), (0.0, w, 'a+', 'white')]
+        p.revolve((cx, cy, AXLE_Z), 'y', prof, 12, lambda k, e: prof[e][3])
     for sy in (-1, 1):
         p.box((-FRAME_HALF_LEN, sy * LEG_Y - LW, TOP_UNDER), (FRAME_HALF_LEN, sy * LEG_Y + LW, TOP_OVER), 'red')
-        p.box((-FRAME_HALF_LEN, sy * LEG_Y - LW, SILL_Z0), (FRAME_HALF_LEN, sy * LEG_Y + LW, SILL_Z1), 'red', ('+y', '-y', '+z', '+x', '-x'))
+        p.box((-FRAME_HALF_LEN, sy * LEG_Y - LW, SILL_Z0), (FRAME_HALF_LEN, sy * LEG_Y + LW, SILL_Z1), 'red')
+        yr = sy * (LEG_Y + LW + 0.55)
+        p.box((-FRAME_HALF_LEN, sy * (LEG_Y + LW), TOP_OVER - 0.08), (FRAME_HALF_LEN, yr, TOP_OVER), 'grating', ('+z', '-z', '+y', '-y'))
+        p.box((-FRAME_HALF_LEN, yr - 0.03, TOP_OVER + 0.93), (FRAME_HALF_LEN, yr + 0.03, TOP_OVER + 1.05), 'dark', ('+y', '-y', '+z'))
+        for s in (-1, 1):
+            p.beam((-s * (LEG_X - LW), sy * LEG_Y, SILL_Z1), (s * (LEG_X - LW), sy * LEG_Y, TOP_UNDER), 0.24, 0.24, 'red')
+        p.box((-3.3, sy * 1.6, TOP_OVER + 0.3), (-0.4, sy * 1.63, TOP_OVER + 1.05), 'dark', ('+y' if sy > 0 else '-y',))
     for sx in (-1, 1):
         p.box((sx * LEG_X - LW, -LEG_Y + LW, TOP_UNDER), (sx * LEG_X + LW, LEG_Y - LW, TOP_OVER), 'red', ('+x', '-x', '+z', '-z'))
-    p.box((-3.7, -1.6, TOP_OVER), (0.5, 1.6, TOP_OVER + 1.3), 'red')
-    p.box((2.1, 0.9, TOP_OVER + 0.1), (4.5, 3.25, TOP_OVER + 2.05), 'glass')
-    p.box((PANEL_X0, PANEL_Y0, TOP_OVER), (PANEL_X1, PANEL_Y1, TOP_OVER + PANEL_H), 'red', ('+x', '+z', '+y', '-y'))
+    p.box((-3.7, -1.6, TOP_OVER), (0.5, 1.6, TOP_OVER + 1.34), 'red')
+    p.box((0.7, -1.3, TOP_OVER), (2.5, 1.3, TOP_OVER + 0.9), 'red_dark')
+    p.box((-3.26, 0.74, TOP_OVER + 1.34), (-2.94, 1.06, TOP_OVER + 2.8), 'dark', ('+x', '-x', '+y', '-y'))
+    p.box((-1.6, -LEG_Y - LW - 0.85, 3.3), (0.6, -LEG_Y - LW, 4.4), 'red', ('+x', '-x', '-y', '+z', '-z'))
+    cab_shell(p, 2)
+    p.box((PANEL_X0, PANEL_Y0, TOP_OVER), (PANEL_X1, PANEL_Y1, TOP_OVER + PANEL_H), 'red', ('+x', '-x', '+z', '+y', '-y'))
     return p
 
 
 # ---- the asset ---------------------------------------------------------------
+def write_surface_maps(rough_path, emissive_path, size=256):
+    """The atlas' surface maps, one flat cell per swatch: G = roughness, B = metalness (`SURFACE`); emitted colour (`EMISSIVE`)."""
+    cell = CELL * size // ATLAS
+
+    def write(path, base, cells):
+        img = bpy.data.images.new('surface-map', size, size)
+        img.colorspace_settings.name = 'Non-Color'
+        px = list(base + (1.0,)) * (size * size)
+        for name, colour in cells.items():
+            i = SWATCH_ORDER.index(name)
+            cx, cy = (i % SWATCH_COLS) * cell, (i // SWATCH_COLS) * cell
+            for y in range(cy, cy + cell):
+                o = ((size - 1 - y) * size + cx) * 4
+                px[o:o + cell * 4] = list(colour + (1.0,)) * cell
+        img.pixels = px
+        img.filepath_raw = path
+        img.file_format = 'PNG'
+        img.save()
+        bpy.data.images.remove(img)
+    write(rough_path, (1.0,) + SURFACE_DEFAULT, {n: (1.0,) + v for n, v in SURFACE.items()})
+    write(emissive_path, (0.0, 0.0, 0.0), {n: tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)) for n, h in EMISSIVE.items()})
+
+
+def atlas_material(atlas_image, rough_image, emissive_image):
+    """`shc_atlas`: the swatch atlas with a roughness / metalness and an emissive map on the same UVs."""
+    mat = textured_material('shc_atlas', atlas_image)
+    nt = mat.node_tree
+    bsdf = nt.nodes['Principled BSDF']
+    uv = next(n for n in nt.nodes if n.type == 'UVMAP')
+
+    def image_node(image):
+        tex = nt.nodes.new('ShaderNodeTexImage')
+        tex.image = image
+        tex.extension = 'EXTEND'
+        nt.links.new(uv.outputs['UV'], tex.inputs['Vector'])
+        return tex
+    split = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(image_node(rough_image).outputs['Color'], split.inputs['Color'])
+    nt.links.new(split.outputs['Green'], bsdf.inputs['Roughness'])
+    nt.links.new(split.outputs['Blue'], bsdf.inputs['Metallic'])
+    nt.links.new(image_node(emissive_image).outputs['Color'], bsdf.inputs['Emission Color'])
+    bsdf.inputs['Emission Strength'].default_value = 1.0
+    return mat
+
+
+AO = {'reach': 3.0, 'rays': 24, 'strength': 0.62, 'sky': 0.6}   # soft contact shading only: no dirt
+
+
+def shade_together(parts):
+    """Bakes contact shading into the vertex colours of `parts` [(Part, origin)] as they stand together."""
+    for part, o in parts:
+        part.m.shift(tuple(-c for c in o))
+    bake_occlusion([part.m for part, _ in parts], **AO)
+    for part, o in parts:
+        part.m.shift(o)
+
+
 def _obj(part, name, material, parent, location=(0, 0, 0)):
     obj = part.m.to_object(name, material, parent)
     obj.location = location
@@ -421,6 +621,8 @@ def build_lod(root, level, material, plate_material):
 
     def add(part, name, parent, loc=(0, 0, 0)):
         nonlocal tris
+        if part.m.shade is None:   # moving parts are shaded on their own
+            shade_together([(part, (0, 0, 0))])
         tris += part.triangles
         parts[name] = part.triangles
         if name == 'frame':
@@ -440,14 +642,17 @@ def build_lod(root, level, material, plate_material):
         return lod, tris, parts
 
     detail = level
-    add(frame_mesh(detail), 'frame', lod)
+    frame = frame_mesh(detail)
+    steers = {name: steer_mesh(detail) for name, _, _ in CORNERS}
+    shade_together([(frame, (0, 0, 0))] + [(steers[name], (sx * LEG_X, sy * LEG_Y, AXLE_Z)) for name, sx, sy in CORNERS])
+    add(frame, 'frame', lod)
     plates = plates_mesh()  # fleet-number plates: own material so the renderer can show each SHC's number
     tris += plates.triangles
     parts['plates'] = plates.triangles
     _obj(plates, 'plates' + suffix, plate_material, lod)
     for name, sx, sy in CORNERS:
         pivot = (sx * LEG_X, sy * LEG_Y, AXLE_Z)
-        steer = add(steer_mesh(detail), f'steer_{name}', lod, pivot)
+        steer = add(steers[name], f'steer_{name}', lod, pivot)
         add(wheel_mesh(detail), f'wheel_{name}', steer, (0, 0, 0))
     hoist = add(hoist_mesh(detail), 'hoist', lod, (0, 0, ATTACH_Z))
     spreader = add(spreader_mesh(detail), 'spreader', hoist, (0, 0, 0))
@@ -457,8 +662,8 @@ def build_lod(root, level, material, plate_material):
     return lod, tris, parts
 
 
-def build_shc(atlas_image, plate_image):
-    material = textured_material('shc_atlas', atlas_image, roughness=0.6, metallic=0.1)
+def build_shc(atlas_image, plate_image, rough_image, emissive_image):
+    material = atlas_material(atlas_image, rough_image, emissive_image)
     plate_material = textured_material('shc_plate', plate_image, roughness=0.5, metallic=0.1)
     root = empty('shc')
     triangles = {}
