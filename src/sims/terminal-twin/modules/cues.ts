@@ -6,31 +6,31 @@
  */
 import type { EventSummary } from '../worker/protocol'
 
-export type CueKind = 'landed' | 'horn' | 'complete'
+/** `departed` makes no sound: it only carries the departure banner. */
+export type CueKind = 'landed' | 'horn' | 'departed' | 'complete'
 export interface Cue {
   t: number
   kind: CueKind
-  /** horn: a big ship (deeper horn). */
-  large?: boolean
   vesselId?: string
+  /** horn: the ship is casting off (departure wash), not arriving. */
+  leaving?: boolean
   /** A banner goes with this cue. */
   banner?: 'departure' | 'complete'
 }
 
-/** Vessel size lookup for the horn pitch. */
-export type VesselIsLarge = (vesselId: string) => boolean
-
 /** The cue an event makes, or null. */
-export function cueFor(e: EventSummary, isLarge: VesselIsLarge): Cue | null {
+export function cueFor(e: EventSummary): Cue | null {
   const vesselId = e.subjects.vessels?.[0]
   switch (e.type) {
     case 'StsGrounded':
     case 'StsLoaded':
       return { t: e.t, kind: 'landed' }
     case 'VesselArrived':
-      return { t: e.t, kind: 'horn', vesselId, large: vesselId ? isLarge(vesselId) : false }
+      return { t: e.t, kind: 'horn', vesselId }
+    case 'VesselWorkComplete': // she casts off now and is out in the bay by `VesselDeparted`
+      return { t: e.t, kind: 'horn', vesselId, leaving: true }
     case 'VesselDeparted':
-      return { t: e.t, kind: 'horn', vesselId, large: vesselId ? isLarge(vesselId) : false, banner: 'departure' }
+      return { t: e.t, kind: 'departed', vesselId, banner: 'departure' }
     case 'ScenarioEnded':
       return { t: e.t, kind: 'complete', banner: 'complete' }
     default:
@@ -44,16 +44,10 @@ export class CuePlanner {
   private pending: Cue[] = []
   private seen = new Set<number>()
 
-  constructor(private isLarge: VesselIsLarge = () => false) {}
-
-  setVesselSize(isLarge: VesselIsLarge): void {
-    this.isLarge = isLarge
-  }
-
   ingest(events: readonly EventSummary[]): void {
     for (const e of events) {
       if (this.seen.has(e.id)) continue
-      const cue = cueFor(e, this.isLarge)
+      const cue = cueFor(e)
       if (!cue) continue
       this.seen.add(e.id)
       this.pending.push(cue)
