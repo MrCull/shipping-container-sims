@@ -215,15 +215,15 @@
     "shc": {
       "lods": {
         "LOD0": {
-          "maxTriangles": 12000,
+          "maxTriangles": 14500,
           "maxDrawCalls": 16
         },
         "LOD1": {
-          "maxTriangles": 3000,
+          "maxTriangles": 3600,
           "maxDrawCalls": 12
         },
         "LOD2": {
-          "maxTriangles": 400,
+          "maxTriangles": 800,
           "maxDrawCalls": 3
         }
       },

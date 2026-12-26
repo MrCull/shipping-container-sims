@@ -512,7 +512,7 @@ Rig node names come from the sidecar; the rules are in [assets-pipeline.md](asse
 |---|---|---|---|---|
 | Container | `ContainerInstancer` | LOD0 within profile `lod0DistanceM`, capped | x1.15 | no (own profile fields) |
 | STS | `modules/stsAssets.ts#loadStsTemplate`, `StsModel` | 250 / 900 (sidecar `lods.*.maxDistanceM`) to crane centre | x1.15 (`STS_LOD_HYSTERESIS`) | yes |
-| SHC | `modules/shcAssets.ts#loadShcModel`, `ShcRig` | 110 / 380 (`SHC_LOD_DISTANCES`) | x1.15 | yes |
+| SHC | `modules/shcAssets.ts#loadShcModel`, `ShcRig` | 70 / 380 (`SHC_LOD_DISTANCES`) | x1.15 | yes |
 | ASC | `modules/ascAssets.ts#loadAscModel`, `AscRig` | 90 / 300 (`ASC_LOD_DISTANCES`, from the sidecar) | x1.15 | yes |
 | Truck | `modules/truckAssets.ts#loadTruckModels`, `TruckRig` | 60 / 200 (`TRUCK_LOD_DISTANCES`) | x1.15 | no |
 | Vessel hull | `modules/vesselAssets.ts#loadHullModel`, `VesselHulls` | 300 / 1100 to the hull's bounding box (`modules/vesselRenderer.ts#DEFAULT_VESSEL_LOD`) | x1.1 | no |

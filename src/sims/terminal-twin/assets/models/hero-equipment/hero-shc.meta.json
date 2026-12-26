@@ -5,18 +5,18 @@
   "generator": "src/sims/terminal-twin/assets/generators/build.py --only hero-equipment",
   "units": "m",
   "dimensions": {
-    "lengthM": 9.13,
-    "widthM": 7.38,
+    "lengthM": 9.196,
+    "widthM": 7.33,
     "heightM": 10.02,
     "boundsMin": [
-      -4.25,
+      -4.3362,
       0.0,
-      -3.73
+      -3.71
     ],
     "boundsMax": [
-      4.88,
+      4.86,
       10.02,
-      3.65
+      3.62
     ],
     "tag": "A",
     "source": "shc.glb LOD0 without the spreader subtree (same origin, axes and extents; tests/hero-shc-asset.test.ts compares them)"
@@ -42,6 +42,7 @@
     ],
     "materials": {
       "shc_atlas": "the shc.glb atlas",
+      "shc_glass": "alpha-blended cab glass",
       "shc_plate": "fleet-number plates; the renderer offsets the UVs per SHC as for shc.glb"
     }
   },
@@ -56,7 +57,13 @@
       "name": "frame",
       "parent": "LOD0",
       "role": "mesh",
-      "description": "shc.py frame plus leg stiffeners, leg-head sprockets, cab glazing bars, wipers, mirrors and roof handrail, bumper warning bands"
+      "description": "shc.py frame plus leg-head sprockets, flange bolts, access plates, cab interior with the operator, wipers, roof handrail, cable conduits"
+    },
+    {
+      "name": "glass",
+      "parent": "LOD0",
+      "role": "mesh",
+      "description": "see-through tinted cab panes in material shc_glass"
     },
     {
       "name": "plates",
@@ -318,8 +325,8 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 18092,
-      "meshes": 11
+      "triangles": 28980,
+      "meshes": 12
     }
   },
   "provenance": [
@@ -329,7 +336,7 @@
       "source": "tt_assets/shc.py"
     },
     {
-      "fact": "chevron tread lugs, sidewall band, rim nuts, leg stiffeners, sprockets and chains, glazing bars, wipers, mirrors, handrails, warning bands",
+      "fact": "chevron tread lugs, sidewall ribs, rim nuts, sprockets and chains, bolts, cab interior and operator, wipers, handrails, conduits",
       "tag": "A",
       "source": "generic shuttle carrier detail; no manufacturer drawing"
     }

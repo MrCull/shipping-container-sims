@@ -12,18 +12,19 @@ from .blender import MeshBuilder
 
 
 class Atlas:
-    """A square atlas: a grid of flat swatch cells (4 per row) from the top-left, then named wide regions."""
+    """A square atlas: a grid of flat swatch cells (`cols` per row) from the top-left, then named wide regions."""
 
-    def __init__(self, size, cell, swatches, regions):
+    def __init__(self, size, cell, swatches, regions, cols=4):
         self.size = size
         self.cell = cell
+        self.cols = cols
         self.swatches = swatches
         self.order = list(swatches)
         self.regions = regions
 
     def swatch_uv(self, name):
         i = self.order.index(name)
-        cx, cy = (i % 4) * self.cell + self.cell / 2, (i // 4) * self.cell + self.cell / 2
+        cx, cy = (i % self.cols) * self.cell + self.cell / 2, (i // self.cols) * self.cell + self.cell / 2
         return (cx / self.size, 1 - cy / self.size)
 
     def region_uv(self, name):
@@ -48,6 +49,69 @@ class Part:
 
     def cbox(self, c, size, swatch, faces=('+x', '-x', '+y', '-y', '+z', '-z')):
         self.box(tuple(c[i] - size[i] / 2 for i in range(3)), tuple(c[i] + size[i] / 2 for i in range(3)), swatch, faces)
+
+    def soft_box(self, lo, hi, swatch, r=0.05, segs=1, ends=True):
+        """A box with chamfered edges (r, m), swept along its longest side in `segs` steps (extra vertices for baked shading).
+        `ends=False` leaves out both ends (they stand inside another part)."""
+        lo, hi = tuple(min(a, b) for a, b in zip(lo, hi)), tuple(max(a, b) for a, b in zip(lo, hi))
+        size = [b - a for a, b in zip(lo, hi)]
+        ax = size.index(max(size))
+        u, v = [i for i in range(3) if i != ax]
+        centre = [(a + b) / 2 for a, b in zip(lo, hi)]
+        uv = self.atlas.swatch_uv(swatch)
+
+        def ring(t, d):
+            """The chamfered section at `t` along the axis, pulled in by `d`."""
+            u0, u1, v0, v1 = lo[u] + d, hi[u] - d, lo[v] + d, hi[v] - d
+            out = []
+            for a, b in ((u0 + r, v0), (u1 - r, v0), (u1, v0 + r), (u1, v1 - r), (u1 - r, v1), (u0 + r, v1), (u0, v1 - r), (u0, v0 + r)):
+                q = [0.0, 0.0, 0.0]
+                q[ax], q[u], q[v] = t, a, b
+                out.append(tuple(q))
+            return out
+
+        def join(a, b, end=0):
+            for i in range(8):
+                j = (i + 1) % 8
+                pts = [a[i], a[j], b[j], b[i]]
+                out = [sum(q[k] for q in pts) / 4 - centre[k] for k in range(3)]
+                out[ax] = end * max(abs(c) for c in out) if end else 0.0
+                self.m.quad(pts, [uv] * 4, outward=out)
+        t0, t1 = (lo[ax] + r, hi[ax] - r) if ends else (lo[ax], hi[ax])
+        rings = [ring(t0 + (t1 - t0) * k / segs, 0.0) for k in range(segs + 1)]
+        for a, b in zip(rings, rings[1:]):
+            join(a, b)
+        if ends:
+            for t, body, sign in ((lo[ax], rings[0], -1), (hi[ax], rings[-1], 1)):
+                cap = ring(t, r * 0.98)
+                join(body, cap, sign)
+                out = [0, 0, 0]
+                out[ax] = sign
+                self.m.ngon(cap, [uv] * 8, outward=out)
+
+    def prism(self, poly, y0, y1, swatch):
+        """A convex polygon [(x, z)...] extruded along Y."""
+        uv = self.atlas.swatch_uv(swatch)
+        cx, cz = sum(q[0] for q in poly) / len(poly), sum(q[1] for q in poly) / len(poly)
+        for i, (xa, za) in enumerate(poly):
+            xb, zb = poly[(i + 1) % len(poly)]
+            self.m.quad([(xa, y0, za), (xb, y0, zb), (xb, y1, zb), (xa, y1, za)], [uv] * 4, outward=((xa + xb) / 2 - cx, 0, (za + zb) / 2 - cz))
+        for y, s in ((min(y0, y1), -1), (max(y0, y1), 1)):
+            self.m.ngon([(x, y, z) for x, z in poly], [uv] * len(poly), outward=(0, s, 0))
+
+    def lathe(self, centre, axis, profile, segs, swatch, outward):
+        """A smooth-shaded surface of revolution about `axis` ('y'|'z'). `profile`: [(rho, h)...], rho > 0; `outward`: the
+        (radial, axial) direction the first band faces."""
+        cx, cy, cz = centre
+        uv = self.atlas.swatch_uv(swatch)
+
+        def pt(rho, h, a):
+            c, s = rho * math.cos(a), rho * math.sin(a)
+            return (cx + c, cy + h, cz + s) if axis == 'y' else (cx + c, cy + s, cz + h)
+        rings = [[pt(rho, h, 2 * math.pi * k / segs) for rho, h in profile] for k in range(segs + 1)]
+        a, b, c = (mathutils.Vector(q) for q in (rings[0][0], rings[1][0], rings[1][1]))
+        want = mathutils.Vector((outward[0], outward[1], 0) if axis == 'y' else (outward[0], 0, outward[1]))
+        self.m.grid(rings, lambda q: uv, flip=(b - a).cross(c - a).dot(want) < 0)
 
     def beam(self, p0, p1, w, h, swatch):
         """Prism of section w x h between two points (h is measured in the plane containing world Z)."""
