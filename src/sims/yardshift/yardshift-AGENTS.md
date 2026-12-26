@@ -524,7 +524,7 @@ keeps the behaviours (lift and rim, ghosts, slot outlines, stack labels, arrow b
   is `playing` with no pause but `animation` or `ready`; the intro, pause menu, level picker, a hidden tab and the end of the
   shift pause it. Unmount stops it and releases the element; the menu music stops when the home page unmounts. A
   blocked autoplay retries on the next pointer or key press.
-- **Sound on entry (owner round 5):** the home page starts muted by default (AGENTS.md, "Volume and mute");
+- **Sound on entry (owner round 5):** the home page starts muted by default (`docs/agents/app-shell.md`, "Volume and mute");
   entering Yardshift unmutes for the visit: `useYardMusic` takes `holdSoundMuted(false)` from the audio store and
   releases it on unmount. The stored mute and the sliders are not written, so leaving restores the stored mute; a
   mute or unmute the player chooses inside Yardshift ends the hold and is kept (`useYardMusic.test.ts`).
