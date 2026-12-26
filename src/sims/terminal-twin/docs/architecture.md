@@ -1,6 +1,6 @@
 # Architecture: layers, folders, data flow, determinism
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.80.0.
 
 Read this when you need to know where code belongs, what may import what, how a scenario becomes pixels on screen,
 or what you must not break to keep runs reproducible. It is the map; the loop itself is in
@@ -46,8 +46,9 @@ terminal-twin/
 ├── engine/                  Headless engine (see below)
 ├── scenario/                Scenario config types, builder, presets, fixtures, bay plan, container factory, validation
 ├── worker/                  Engine Web Worker: engine.worker.ts (entry), engineHost.ts (serves requests), protocol.ts
-├── store/                   Pinia: twinStore.ts (UI facade over the run), perfStore.ts (quality level, frame stats)
-├── composables/             useTwinScene.ts (Three.js view, render loop), useTwinShortcuts.ts, useSetupDraft.ts
+├── store/                   Pinia: twinStore.ts (UI facade over the run), perfStore.ts (quality level, frame stats), hudStore.ts, themeStore.ts
+├── composables/             useTwinScene.ts (Three.js view, render loop), useTwinShortcuts.ts, useSetupDraft.ts, useHudMenu.ts,
+│                            useFloatingPanel.ts, useFrameBenchmark.ts
 ├── components/              Vue UI: top bar, KPI strip, dashboard, bay viewer, colour-by, final report; debug/, modals/, setup/, ui/
 ├── modules/                 Main-thread TS: controller, SceneModel, renderers, rigs, assets, quality, sound, dashboard models, inspector, i18n glue
 ├── persistence/             saves.ts (formats, migrations, planLoad), saveStore.ts (IndexedDB)
@@ -55,8 +56,9 @@ terminal-twin/
 ├── i18n/                    messages.ts (catalogue), format.ts, display.ts, dateInput.ts (no Vue)
 ├── dev/                     devApi.ts (window.__tt), AssetViewer.vue + assetViewerScene.ts (?viewer=<asset>|yard)
 ├── cli/                     Node-only tt:* commands; assets/ (tt:assets*), sounds/ (tt:sounds*)
+├── experiments/             Committed experiment files for tt:experiment
 ├── perf/                    baseline.json: engine benchmark baseline for tt:bench
-├── assets/                  budgets.json, generators/ (Blender bpy), models/<group>/ (GLB + sidecars), sounds/, home-card.png
+├── assets/                  budgets.json, generators/ (Blender bpy), models/<group>/ (GLB + sidecars), sounds/, home-card.jpg
 └── tests/                   Vitest suites (Node); tests/browser/*.smoke.ts (Playwright); tests/fixtures/ (save fixtures)
 ```
 
@@ -66,7 +68,7 @@ terminal-twin/
 engine/
 ├── index.ts            Public API barrel (the only import path for code outside engine/ and scenario/)
 ├── simulation.ts       createSimulation / restoreSimulation, step loop, commit, snapshot/restore, why, subscribe, ENGINE_VERSION
-├── events.ts           Event envelope + EventPayloads catalogue (100 event types)
+├── events.ts           Event envelope + EventPayloads catalogue (104 event types)
 ├── eventQueue.ts       Binary min-heap over a plain array, ordered (t, id)
 ├── context.ts          EngineContext, Reactor, ReactorMap
 ├── handlers.ts         HandlerSet re-exports + defaultHandlers
@@ -85,6 +87,8 @@ engine/
 ├── vesselSlotIndex.ts  Derived slots-per-vessel lookup
 ├── vesselOccupancy.ts  Derived occupied-cell map per vessel (stowage invariants)
 ├── hatch.ts            Hatch covers, pure: settings, panel creation, laydown geometry and lane-graph check
+├── twinPositions.ts    The two 20 ft halves of an STS ground lane or WTP pad (pure)
+├── loadStowage.ts      Load stowage KPIs: how well a load plan is grouped (reads only)
 ├── vesselOrdering.ts   Order of boxes inside a package (pod-weight, as-today), stow sequence
 ├── appointments.ts     Truck appointment windows and booking plan (pure)
 ├── prefill.ts          Pre-filled yard plan and placer (pure part of the pre-run phase)
@@ -97,6 +101,8 @@ engine/
 ├── logging.ts          Structured log records, per-subsystem verbosity, EVENT_LOG_META
 ├── runDiff.ts          diffEventLogs, jsonDifferences
 ├── stsProductivity.ts  Crane time buckets from an event log (tt:sts, tt:profile)
+├── stsRailClasses.ts   Rail-wait classes from an event log
+├── cranePlan/          Crane plan per vessel: build, validate, estimate times, predict conflicts
 ├── boxWaits.ts         Per-box waits from an event log (tt:profile)
 ├── decisions/          types.ts (request/reply catalogue, contract versions), strategies.ts (registry),
 │                       runtime.ts (dispatch, async, timeouts, KPIs), latency.ts (injector, own RNG stream),
@@ -106,6 +112,8 @@ engine/
     ├── workPackages.ts Package creation, release decision, start/complete
     ├── hatch.ts        Lashing release, hatch moves, laydown, securing
     ├── quay.ts         STS discharge and load cycles, ground-position waits, predictedGroundings
+    ├── stsMotion.ts    STS motion planning shared by quay, hatch moves and booms
+    ├── boom.ts         STS booms (boom subsystem mode `real` only)
     ├── rail.ts         Shared STS rail: reservations, waits, step-aside
     ├── loadPrep.ts     Export load preparation: load orders, pad staging ahead
     ├── shc.ts          SHC jobs, pull dispatch, whole-trip planning, queue areas, parking, pre-dispatch

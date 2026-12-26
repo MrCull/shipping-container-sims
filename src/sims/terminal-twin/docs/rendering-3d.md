@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.78.0.
+Checked against ENGINE_VERSION 0.80.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -854,10 +854,11 @@ Proof: `tests/daylight-and-mute.test.ts`.
 
 ## Home card
 
-`pnpm run tt:card` (`scripts/tt-home-card.mjs`) drives `scripts/screenshot.mjs` (headless Chromium, software WebGL, no
-server needed): loads `TTI Algeciras baseline` with seed 7 starting 10:00 local, runs `TT_CARD_HOURS` (default 1) hours,
-pauses, hides all UI, `cameraTo('STS104', 380)`, and captures 1200x630 to `assets/home-card.png`
-(`definition.ts` `cardImage`). Re-run and commit whenever visuals change. Do not edit sim source while it runs (Vite hot reload kills the capture).
+`pnpm run tt:card` (`scripts/tt-menu-art.mjs --only home`) renders the home page cover, which is also the page's share
+image: `TTI Algeciras, peak day` at 17:00 (seed 7), at High, without UI or vessel labels, to `assets/home-card.jpg`
+(1200x630, `definition.ts` `cardImage`). The tile's text covers the bottom half, so the view keeps the ship and cranes
+high with water below. Re-run and commit whenever visuals change. Do not edit sim source while it runs (Vite hot reload
+kills the capture).
 
 ## Start screen pictures
 

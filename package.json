@@ -20,7 +20,7 @@
     "test:watch": "vitest",
     "test:sim": "node scripts/test-sim.mjs",
     "test:related": "bash scripts/test-related.sh",
-    "tt:card": "node scripts/tt-home-card.mjs",
+    "tt:card": "node scripts/tt-menu-art.mjs --only home",
     "tt:menu-art": "node scripts/tt-menu-art.mjs",
     "ys:solve": "tsx src/sims/yardshift/cli/solve.ts",
     "tt:run": "tsx src/sims/terminal-twin/cli/run.ts",
