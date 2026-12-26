@@ -11,7 +11,8 @@
 import * as THREE from 'three'
 import { loadGltf } from './containerAssets'
 import { heroBodyMount, heroSpreaderMount, type HeroMount } from './heroEquipmentMount'
-import { spreaderLengthM, spreaderLengthRatio, type SpreaderMode } from './spreaderMode'
+import { spreaderLengthM, type SpreaderMode, type SpreaderShape } from './spreaderMode'
+import { castsSpreaderShadow, SpreaderTelescope } from './spreaderTelescope'
 import meta from '../assets/models/shc/shc.meta.json'
 
 /** GLTFLoader renames duplicate node names (`wheel_fl_1`); the file's own name is kept in `userData.name`. */
@@ -75,8 +76,8 @@ export interface ShcRigPose {
   attachY: number
   /** True while a box hangs from the spreader. */
   carrying: boolean
-  /** Spreader length for the load (#142); omitted = 40 ft. */
-  spreader?: SpreaderMode
+  /** Spreader length this frame (#142); omitted = 40 ft. */
+  spreader?: SpreaderShape
 }
 
 /** What the rig was last told (dev API / smoke tests). */
@@ -86,7 +87,7 @@ export interface ShcRigState {
   wheelRollRad: number
   hoistM: number
   carrying: boolean
-  /** Spreader mode and its twist-lock pattern length (m) as last drawn (#142). */
+  /** Spreader mode (while it slides: the one it slides to) and its twist-lock pattern length (m) as last drawn (#142). */
   spreaderMode: SpreaderMode
   spreaderLengthM: number
 }
@@ -131,9 +132,7 @@ export class ShcRig {
   private readonly hoist: THREE.Object3D[] = []
   private readonly hoistRestY: number[] = []
   private readonly twistlocks: THREE.Object3D[] = []
-  /** Spreader meshes and each twist-lock's rest X: the spreader's long axis is X (along the carrier). */
-  private readonly spreaderGeo: { o: THREE.Object3D; pos: number; scale: number }[] = []
-  private readonly lockRestX: number[] = []
+  private readonly telescope = new SpreaderTelescope('x')
   private readonly plates: THREE.Material[] = []
   /** Where the hero spreader goes (#273): the LOD0 `spreader` node and its rest pose. */
   readonly heroMount: HeroMount | null
@@ -157,7 +156,7 @@ export class ShcRig {
       lod.traverse((o) => {
         const mesh = o as THREE.Mesh
         if (mesh.isMesh) {
-          mesh.castShadow = n !== 'LOD2'
+          mesh.castShadow = n !== 'LOD2' && castsSpreaderShadow(nodeName(o))
           if (!Array.isArray(mesh.material) && mesh.material.name === SHC_PLATE) {
             mesh.material = shcPlateMaterial(mesh.material as THREE.MeshStandardMaterial, fleetNumber)
             this.plates.push(mesh.material)
@@ -172,11 +171,8 @@ export class ShcRig {
         if (name === 'hoist') {
           this.hoist.push(o)
           this.hoistRestY.push(o.position.y)
-        } else if (name === 'spreader_geo') this.spreaderGeo.push({ o, pos: o.position.x, scale: o.scale.x })
-        else if (name.startsWith('twistlock_')) {
-          this.twistlocks.push(o)
-          this.lockRestX.push(o.position.x)
-        }
+        } else if (name.startsWith('twistlock_')) this.twistlocks.push(o)
+        this.telescope.add(o, name, n)
       })
       this.root.add(lod)
     }
@@ -214,16 +210,9 @@ export class ShcRig {
     const hoistM = Math.min(SHC_RIG.hoistMaxM, Math.max(SHC_RIG.hoistMinM, p.attachY - SHC_RIG.attachRestY))
     this.hoist.forEach((n, i) => (n.position.y = this.hoistRestY[i] + hoistM))
     for (const n of this.twistlocks) n.rotation.y = p.carrying ? SHC_RIG.twistLockedRad : 0
-    // Telescope to the load (#142): the spreader body and the lock pattern shorten along the carrier for a 20.
-    const mode = p.spreader ?? '40'
-    const ratio = spreaderLengthRatio(mode)
-    // the mesh node carries the meshopt dequantisation offset and scale, so scale both about the spreader centre
-    for (const g of this.spreaderGeo) {
-      g.o.scale.x = g.scale * ratio
-      g.o.position.x = g.pos * ratio
-    }
-    this.twistlocks.forEach((n, i) => (n.position.x = this.lockRestX[i] * ratio))
-    this.state = { lod: this.lod, steerRad: p.steerRad, wheelRollRad: roll, hoistM, carrying: p.carrying, spreaderMode: mode, spreaderLengthM: spreaderLengthM(mode) }
+    const lengthM = p.spreader?.lengthM ?? spreaderLengthM('40')
+    this.telescope.setLength(lengthM)
+    this.state = { lod: this.lod, steerRad: p.steerRad, wheelRollRad: roll, hoistM, carrying: p.carrying, spreaderMode: p.spreader?.mode ?? '40', spreaderLengthM: lengthM }
   }
 
   /** Frees this SHC's own plate materials (geometry and the atlas material are shared). */

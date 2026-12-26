@@ -14,6 +14,7 @@
  * each clone gets a patched copy that shifts them to its own tile.
  */
 import * as THREE from 'three'
+import { spreaderExtension, type SpreaderMode, type SpreaderShape } from './spreaderMode'
 import meta from '../assets/models/sts/sts-malaccamax.meta.json'
 import sppMeta from '../assets/models/sts/sts-super-post-panamax.meta.json'
 import { DEFAULT_STS_CRANE_CLASS, type StsCraneClass } from '../scenario/types'
@@ -39,7 +40,6 @@ export const STS_CLASS_ASSETS: Record<StsCraneClass, { url: string; meta: StsMet
 }
 
 
-export type SpreaderMode = keyof typeof meta.spreaderModes
 export type StsLod = 0 | 1 | 2
 
 /** [A] Hysteresis on the LOD switch distances (a crane keeps its finer LOD out to ×1.15). */
@@ -52,7 +52,7 @@ export interface StsRigPose {
   trolleyZ: number
   /** Spreader underside height above the rail. */
   hoistY: number
-  spreader: SpreaderMode
+  spreader: SpreaderShape
   /** Twist-locks turned (carrying a box). */
   locked: boolean
   /** Boom angle (degrees above horizontal, #298; the scene model's `boomAngleDeg`, which knows the configured working angle). Absent = horizontal (the rig's rest, 0). */
@@ -62,6 +62,7 @@ export interface StsRigPose {
 /** What one crane looks like right now (dev API). */
 export interface StsRenderState {
   lod: StsLod
+  /** While the spreader slides: the mode it slides to. */
   spreaderMode: SpreaderMode
   carrying: number
   /** World positions in the drawn LOD. */
@@ -159,8 +160,12 @@ export class StsModel {
     rig.set('trolley', p.trolleyZ - STS_WATER_RAIL_Z, false)
     rig.set('hoist', p.hoistY, false)
     rig.set('boom', p.boomDeg ?? 0, false)
-    this.spreaderMode = p.spreader
-    for (const [node, value] of Object.entries(meta.spreaderModes[this.spreaderMode])) rig.set(node, value)
+    this.spreaderMode = p.spreader.mode
+    // between the sidecar's modes: the telescopes by the length, the twin-20 centre locks by how far they are down
+    const { '20': short, '40': long, 'twin-20': twin } = meta.spreaderModes
+    const extension = spreaderExtension(p.spreader.lengthM)
+    for (const node of ['spreader_tele_fore', 'spreader_tele_aft'] as const) rig.set(node, short[node] + (long[node] - short[node]) * extension)
+    rig.set('twin_locks', long.twin_locks + (twin.twin_locks - long.twin_locks) * p.spreader.twin)
     const lock = p.locked ? 90 : 0
     for (const node of rig.nodes) if (node.startsWith('twistlock_')) rig.set(node, lock)
     rig.applyStretch()

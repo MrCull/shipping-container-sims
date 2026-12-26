@@ -13,7 +13,8 @@ import * as THREE from 'three'
 import { loadGltf } from './containerAssets'
 import { ASC_MODEL, ascRigValues, ascScaleY } from './ascRig'
 import { heroSpreaderMount, type HeroMount } from './heroEquipmentMount'
-import { spreaderLengthM, spreaderLengthRatio, type SpreaderMode } from './spreaderMode'
+import { spreaderLengthM, type SpreaderMode, type SpreaderShape } from './spreaderMode'
+import { castsSpreaderShadow, SpreaderTelescope } from './spreaderTelescope'
 import meta from '../assets/models/asc/asc.meta.json'
 
 /** GLTFLoader renames duplicate node names (`hoist_1`); the file's own name is kept in `userData.name`. */
@@ -37,8 +38,8 @@ export interface AscRigPose {
   carrying: boolean
   /** Number of tiers the block was configured with (decides the vertical stretch). */
   tiers: number
-  /** Spreader length for the load (#142); omitted = 40 ft. */
-  spreader?: SpreaderMode
+  /** Spreader length this frame (#142); omitted = 40 ft. */
+  spreader?: SpreaderShape
 }
 
 /** What the rig was last told (dev API / smoke tests). */
@@ -50,7 +51,7 @@ export interface AscRigState {
   ropeScale: number
   scaleY: number
   carrying: boolean
-  /** Spreader mode and its twist-lock pattern length (m) as last drawn (#142). */
+  /** Spreader mode (while it slides: the one it slides to) and its twist-lock pattern length (m) as last drawn (#142). */
   spreaderMode: SpreaderMode
   spreaderLengthM: number
 }
@@ -99,9 +100,7 @@ export class AscRig {
   private readonly hoist: Rest[] = []
   private readonly ropes: THREE.Object3D[] = []
   private readonly twistlocks: THREE.Object3D[] = []
-  /** Spreader meshes and each twist-lock's rest Z: the spreader's long axis is Z (along the rails). */
-  private readonly spreaderGeo: { o: THREE.Object3D; pos: number; scale: number }[] = []
-  private readonly lockRestZ: number[] = []
+  private readonly telescope = new SpreaderTelescope('z')
   /** Where the hero spreader goes (#273): the LOD0 `spreader` node and its rest pose. */
   readonly heroMount: HeroMount | null
   private lod: 0 | 1 | 2 = 0
@@ -116,18 +115,15 @@ export class AscRig {
       this.lods.push(lod)
       lod.traverse((o) => {
         const mesh = o as THREE.Mesh
-        if (mesh.isMesh) mesh.castShadow = n !== 'LOD2'
+        if (mesh.isMesh) mesh.castShadow = n !== 'LOD2' && castsSpreaderShadow(nodeName(o))
         const name = nodeName(o)
         const rest = { o, x: o.position.x, y: o.position.y, z: o.position.z }
         if (name === 'gantry') this.gantry.push(rest)
         else if (name === 'trolley') this.trolley.push(rest)
         else if (name === 'hoist') this.hoist.push(rest)
         else if (name === 'ropes') this.ropes.push(o)
-        else if (name === 'spreader_geo') this.spreaderGeo.push({ o, pos: o.position.z, scale: o.scale.z })
-        else if (name.startsWith('twistlock_')) {
-          this.twistlocks.push(o)
-          this.lockRestZ.push(o.position.z)
-        }
+        else if (name.startsWith('twistlock_')) this.twistlocks.push(o)
+        this.telescope.add(o, name, n)
       })
       this.root.add(lod)
     }
@@ -162,16 +158,9 @@ export class AscRig {
     for (const r of this.hoist) r.o.position.y = r.y + v.hoistM
     for (const o of this.ropes) o.scale.y = v.ropeScale
     for (const o of this.twistlocks) o.rotation.y = v.twistRad
-    // Telescope to the load (#142): the spreader body and the lock pattern shorten along the rails for a 20.
-    const mode = p.spreader ?? '40'
-    const ratio = spreaderLengthRatio(mode)
-    // the mesh node carries the meshopt dequantisation offset and scale, so scale both about the spreader centre
-    for (const g of this.spreaderGeo) {
-      g.o.scale.z = g.scale * ratio
-      g.o.position.z = g.pos * ratio
-    }
-    this.twistlocks.forEach((o, i) => (o.position.z = this.lockRestZ[i] * ratio))
-    this.state = { lod: this.lod, gantryZ: v.gantryZ, trolleyX: v.trolleyX, hoistM: v.hoistM, ropeScale: v.ropeScale, scaleY, carrying: p.carrying, spreaderMode: mode, spreaderLengthM: spreaderLengthM(mode) }
+    const lengthM = p.spreader?.lengthM ?? spreaderLengthM('40')
+    this.telescope.setLength(lengthM)
+    this.state = { lod: this.lod, gantryZ: v.gantryZ, trolleyX: v.trolleyX, hoistM: v.hoistM, ropeScale: v.ropeScale, scaleY, carrying: p.carrying, spreaderMode: p.spreader?.mode ?? '40', spreaderLengthM: lengthM }
   }
 
   get rigState(): AscRigState {

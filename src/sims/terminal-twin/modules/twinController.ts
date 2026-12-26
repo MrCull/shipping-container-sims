@@ -51,7 +51,7 @@ export interface PlaybackOptions {
 
 /**
  * Cuts a delta into slices of at most `maxItems` items that, applied in order, give the same model as applying it whole.
- * Order: new containers, entities, motion, custody, reservations, hatch (each field's own order is kept, and the fields only
+ * Order: new containers, entities, next lifts, motion, custody, reservations, hatch (each field's own order is kept, and the fields only
  * depend on the ones before them). The first slice carries the delta's events, counts and breakpoint; none is empty.
  */
 export function sliceDelta(delta: Delta, maxItems: number): Delta[] {
@@ -74,6 +74,7 @@ export function sliceDelta(delta: Delta, maxItems: number): Delta[] {
   }
   add(delta.newContainers, () => 1, (d, x) => (d.newContainers ??= []).push(x))
   add(delta.entities, () => 1, (d, x) => d.entities.push(x))
+  add(delta.nextLifts, () => 1, (d, x) => (d.nextLifts ??= []).push(x))
   add(delta.motion, (p) => Math.max(1, p.segments.length), (d, x) => d.motion.push(x))
   add(delta.custody, () => 1, (d, x) => d.custody.push(x))
   add(delta.reservations, () => 1, (d, x) => d.reservations.push(x))

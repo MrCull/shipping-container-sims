@@ -67,7 +67,7 @@
       ]
     },
     "hero-equipment": {
-      "$comment": "#273. One hero spreader GLB per source rig (hero-spreader-sts|asc|shc), loaded on demand, never at page load; LOD0 is the only level and is the source rig's `spreader` frame. One material; one mesh (draw call) per moving rig node, because meshes of rig nodes cannot be merged: main frame 1 + twist-locks 4 (ASC, SHC), or main frame, 2 telescopes, twin-lock unit and 8 twist-locks (STS, 12). The spec's 4 draw calls would need the twist-locks baked into the frame (no rotation); see docs/assets-pipeline.md. The three assets and the caps per quality level: heroEquipmentCaps.",
+      "$comment": "#273. One hero spreader GLB per source rig (hero-spreader-sts|asc|shc), loaded on demand, never at page load; LOD0 is the only level and is the source rig's `spreader` frame. One material; one mesh (draw call) per moving rig node, because meshes of rig nodes cannot be merged: main frame, 2 telescopes and 4 twist-locks (ASC, SHC, 7), or main frame, 2 telescopes, twin-lock unit and 8 twist-locks (STS, 12). The spec's 4 draw calls would need the twist-locks baked into the frame (no rotation); see docs/assets-pipeline.md. The three assets and the caps per quality level: heroEquipmentCaps.",
       "lods": {
         "LOD0": {
           "maxTriangles": 8000,
@@ -190,7 +190,7 @@
       "lods": {
         "LOD0": {
           "maxTriangles": 15000,
-          "maxDrawCalls": 10
+          "maxDrawCalls": 11
         },
         "LOD1": {
           "maxTriangles": 4000,
@@ -209,14 +209,16 @@
         "gantry",
         "trolley",
         "hoist",
-        "spreader"
+        "spreader",
+        "spreader_tele_fore",
+        "spreader_tele_aft"
       ]
     },
     "shc": {
       "lods": {
         "LOD0": {
           "maxTriangles": 14500,
-          "maxDrawCalls": 16
+          "maxDrawCalls": 18
         },
         "LOD1": {
           "maxTriangles": 3600,
@@ -243,6 +245,8 @@
         "wheel_fr",
         "wheel_rl",
         "wheel_rr",
+        "spreader_tele_fore",
+        "spreader_tele_aft",
         "twistlock_fl",
         "twistlock_fr",
         "twistlock_rl",

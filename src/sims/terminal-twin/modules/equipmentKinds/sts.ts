@@ -5,8 +5,8 @@ import { DEFAULT_STS_BOOM } from '../../scenario/types'
 import type { EntityExtras, EntityView, Fact } from '../entityInspector'
 import { STS, stsBoundsYZ } from '../equipmentDims'
 import { stsBeaconOffsets } from '../gantryBeacons'
-import { spreaderModeFor } from '../spreaderMode'
-import { loadStsTemplate, STS_CLASS_ASSETS, StsModel, type SpreaderMode } from '../stsAssets'
+import { SpreaderMotion } from '../spreaderMode'
+import { loadStsTemplate, STS_CLASS_ASSETS, StsModel } from '../stsAssets'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 import { offerHeroEquipmentAtLod0 } from '../heroEquipmentMount'
 
@@ -23,7 +23,7 @@ class StsRenderer implements KindRenderer {
   readonly wantsContainerOwners = true
   private sts = new Map<string, StsParts>()
   private stsModels = new Map<string, StsModel>()
-  private lastSpreader = new Map<string, SpreaderMode>()
+  private spreaders = new SpreaderMotion({ canTwin: true })
 
   constructor(private host: KindRendererHost) {
     const { config } = host.model
@@ -106,10 +106,9 @@ class StsRenderer implements KindRenderer {
     for (const [id, m] of this.stsModels) {
       const pose = model.stsPose(id, t)
       const l = frame.loads.get(`sts:${id}`)
-      const mode: SpreaderMode = spreaderModeFor(l, { canTwin: true, previous: this.lastSpreader.get(id) })
-      this.lastSpreader.set(id, mode)
+      const spreader = this.spreaders.at(id, t, l, model.nextLift(id, t))
       m.carrying = l?.count ?? 0
-      m.setPose({ gantryX: pose.gantryX, trolleyZ: pose.trolleyZ, hoistY: pose.hoistY, spreader: mode, locked: !!l, boomDeg: model.boomAngleDeg(id, t) })
+      m.setPose({ gantryX: pose.gantryX, trolleyZ: pose.trolleyZ, hoistY: pose.hoistY, spreader, locked: !!l, boomDeg: model.boomAngleDeg(id, t) })
       offerHeroEquipmentAtLod0(frame, id, 'sts', m.updateLod(cameraPosition, frame.lodScale), m.heroMount)
     }
     for (const [id, parts] of this.sts) {
