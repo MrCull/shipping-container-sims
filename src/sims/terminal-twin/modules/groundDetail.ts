@@ -1,12 +1,13 @@
 /**
  * Breaks up the large flat ground colours in the material's own shader, from the world position: no extra draw call and
  * no geometry. `concrete` gets stains, grain and the joints of 7.5 m slabs (faded out where they would be thinner than a
- * pixel, so they never shimmer), `grass` gets broad light and dark patches, `country` gets fields, scrub and dark tree clumps.
+ * pixel, so they never shimmer), `grass` gets broad light and dark patches, `asphalt` gets faded areas and grain, `country`
+ * gets fields, scrub and dark tree clumps.
  */
 import type * as THREE from 'three'
 import { surfaceTextures } from './surfaceTextures'
 
-export type GroundKind = 'concrete' | 'grass' | 'country'
+export type GroundKind = 'concrete' | 'grass' | 'asphalt' | 'country'
 
 const DETAIL: Record<GroundKind, string> = {
   concrete: /* glsl */ `
@@ -24,6 +25,8 @@ const DETAIL: Record<GroundKind, string> = {
   float broad = texture2D(groundNoise, (vGround.xz + vGround.y * vec2(3.1, 2.3)) / 2600.0).r;
   float patches = texture2D(groundNoise, (vGround.zx + vGround.y * vec2(1.7, 2.9)) / 610.0).r;
   diffuseColor.rgb *= mix(vec3(0.62, 0.62, 0.66), vec3(1.35, 1.02, 1.0), smoothstep(0.3, 0.7, 0.6 * broad + 0.4 * patches));`,
+  asphalt: /* glsl */ `
+  diffuseColor.rgb *= 0.55 + 0.45 * texture2D(groundNoise, vGround.xz / 97.0).r + 0.30 * texture2D(groundNoise, vGround.zx / 14.0).r + 0.18 * texture2D(groundNoise, vGround.xz / 1.7).r;`,
   country: /* glsl */ `
   vec2 country = vGround.xz + vGround.y * vec2(1.9, 1.3);
   float field = texture2D(groundNoise, country / 1150.0).r;

@@ -1,6 +1,6 @@
 # Optimising browser frame rate
 
-Checked against ENGINE_VERSION 0.75.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when the 3D view is slow, before you change posing, instancing, LODs, quality profiles or shadows, and when
 you write a smoke test that looks at frames. The pipeline itself is described in [../rendering-3d.md](../rendering-3d.md);
@@ -176,6 +176,7 @@ Recorded numbers section below. The laptop run is #262.
 | Idle drawing | `modules/drawSchedule.ts` | paused and still: 4 draws a second | battery and fan noise, not fps |
 | Render resolution | `resolutionScale` (0.65 / 0.85 / 1, cap 2 x DPR) | fill-rate only | no help when main-thread bound |
 | Sky, water, ground | `modules/skyDome.ts`, `water.ts`, `groundDetail.ts` | per-pixel cost only, one extra draw call (the sky) | the same on every level; `resolutionScale` scales it; no GPU cost found on the Arc 130V laptop (see Recorded numbers, #471), Iris Xe not measured |
+| Ground wear, landside lot | `modules/groundWear.ts`, `landsideLot.ts` | 4 draw calls (plus the trailers in the shadow pass), about 16k triangles of parked trailers, twice that when they cast shadows | the same on every level; `FILL` and `MAX_LENGTH_M` in `landsideLot.ts` are the levers |
 | Night glow | `nightLights` | glow points drawn | 2 draw calls in all |
 | Pose cost | `SceneModel.containerPose`, `yardPoses`, `wantsContainerOwners`, colour budget | the real limit today | see "What has been tried" |
 
@@ -305,6 +306,9 @@ triangles (covered by `sts-asset.test.ts` caps), a 1080p window, a production bu
   - `cpuMs` is 0.3 ms (8 %) higher on average and higher in 18 of 20 stages: inside the 10 % noise band, but consistent. Draw calls rise by at most 4 and triangles by at most 0.6 %.
   - One run each, both at the 60 Hz vsync cap, so any extra GPU cost is hidden. Check on the Iris Xe laptop.
 
+- **Ground wear and the landside lot on the same laptop, 2026-12-26 UTC, ENGINE_VERSION 0.75.0.** Production builds of main (f5fc516) and the change, in headless Chrome on the real GPU at 1600x900, dpr 1. Files: `docs/benchmarks/terminal-twin-benchmark-20261226-headless-arc-130v-main.json` and `-ground.json` (both name commit f5fc516: the change was not committed yet).
+  60 fps in every stage of both (lowest 59.6). Mean GPU time over the 20 stages 4.89 to 5.37 ms, CPU 3.57 to 3.89 ms. The dearest is `yard-high`, 6.5 to 8.1 ms GPU. Measured with a first, larger lot (300 trailers and a car park); the change ships with 120 trailers, so it costs less.
+  A first run of main read 6.6 ms GPU and 6.3 ms CPU because the laptop was busy with something else: when CPU times differ between two builds with the same engine code, repeat the run before comparing GPU times.
 - **Sky, moving water, ground detail and thriftier shadows (#471) on the same laptop, 2026-12-25 23:24 and 23:29 UTC, ENGINE_VERSION 0.75.0.** Local production builds of main (15aea33) and the PR head (175adb0), run back to back in the same pane at 1280x622 CSS px and dpr 1.5, on mains power, sound muted, `bench-preflight.sh` clean. Files: `docs/benchmarks/terminal-twin-benchmark-20261225T232405Z-pane-arc-130v-main.json` and `docs/benchmarks/terminal-twin-benchmark-20261225T232959Z-pane-arc-130v-pr471.json`.
   - Main holds 60 fps in all 20 stages, the PR in 19. Yard High dipped to 48.5 fps on the PR (p99 33.7 ms, longest 66.6 ms) with normal CPU and GPU times; three 6 s repeats per build all held 60 fps, so it is recorded as a one-off.
   - GPU time per frame (mean of the stage medians) 7.4 ms on main, 7.1 ms on the PR; `cpuMs` 3.9 ms on both. Close-up High GPU 12.1 then 11.6 ms, Overview High 7.3 then 6.9 ms; x3600 achieved x2,828 then x2,813.

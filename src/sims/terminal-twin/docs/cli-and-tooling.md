@@ -29,7 +29,7 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:assets` | `cli/assets/build.ts` | Regenerate GLB assets with Blender `bpy` |
 | `tt:assets:check` | `cli/assets/check.ts` -> `cli/assets/budgetCheck.ts#runBudgetCli` | Asset budget check (CI) |
 | `tt:assets:shots` | `cli/assets/screenshots.ts` | Screenshot every asset per LOD in the dev asset viewer |
-| `tt:looks` | `cli/looks.ts` | The same nine views of the TTI baseline (day, dusk, night) for a before and an after |
+| `tt:looks` | `cli/looks.ts` | The same ten views of the TTI baseline (day, dusk, night) for a before and an after |
 | `tt:frame-report` | `cli/frameReport.ts` | Read one in-app benchmark file, or compare two |
 | `tt:sounds`, `tt:sounds:check` | `cli/sounds/build.ts` (+ `cli/sounds/synth.ts`) | Write or check the synthesized WAV files (CI) |
 | `tt:card` | `scripts/tt-home-card.mjs` | Regenerate the home card PNG |
