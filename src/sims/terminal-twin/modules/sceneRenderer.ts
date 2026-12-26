@@ -43,6 +43,8 @@ import { AtmosphereRig, type AtmosphereState } from './atmosphereRig'
 import { setContactShadows } from './contactShadow'
 import type { Lighting } from './atmosphere'
 import { withGroundDetail } from './groundDetail'
+import { buildGroundWear } from './groundWear'
+import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
 import { createWaterMaterial } from './water'
 import { backdropModelAssets, buildBackdrop, sceneryFor, type Backdrop, type BackdropKind } from './backdrop'
@@ -213,6 +215,7 @@ export class SceneRenderer {
     this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water)
     this.scene.add(this.backdrop.group)
     this.addYard()
+    this.addWearAndLot()
     this.beacons = new GantryBeacons(this.scene, (thing) => this.track(thing))
     const host: KindRendererHost = { scene: this.scene, model, track: (thing) => this.track(thing), isDisposed: () => this.disposed, beacons: this.beacons }
     for (const def of EQUIPMENT_KINDS) this.renderers.push({ def, renderer: def.createRenderer(host) })
@@ -393,6 +396,17 @@ export class SceneRenderer {
       this.scene.add(m)
       this.infraPlaceholders.push(m)
     }
+  }
+
+  /** Wear where the machines drive (`groundWear.ts`) and the parked trailers and cars of the bare landside (`landsideLot.ts`). */
+  private addWearAndLot(): void {
+    const { graph, landside, blockList: blocks, config } = this.model
+    const wear = buildGroundWear({ graph, landside, blocks, quayLengthM: config.quay.lengthM })
+    this.track(wear.geometry)
+    this.track(wear.material)
+    this.scene.add(wear)
+    const lot = landside && lotLayout(landside)
+    if (lot) this.scene.add(buildLandsideLot(lot, (thing) => this.track(thing)))
   }
 
   /** Lane-graph overlay: every one-way edge with a chevron at its midpoint, plus node markers. */
