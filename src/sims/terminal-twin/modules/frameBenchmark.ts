@@ -116,6 +116,11 @@ export interface StageResult {
   /** Main-thread ms per frame spent posing (mean of the panel's moving average), and posing plus render submit. */
   poseMs: number
   cpuMs: number
+  /**
+   * GPU ms per drawn frame. Compare the mean: the shadow map is drawn every second frame, so the times alternate and the
+   * median can sit on either side. Null where the browser has no GPU timer; missing in files recorded before 2026-12-26.
+   */
+  gpuMs?: { mean: number; p50: number; p95: number } | null
   drawCalls: { mean: number; max: number }
   triangles: { mean: number; max: number }
   boxesPosed: { mean: number; max: number }
@@ -144,10 +149,11 @@ const round = (x: number, digits = 2): number => {
 }
 
 /** Turns one stage's samples into its result. Frame time is the gap between consecutive samples. */
-export function summariseStage(plan: BenchmarkStagePlan, samples: FrameSample[], simEnded = false): StageResult {
+export function summariseStage(plan: BenchmarkStagePlan, samples: FrameSample[], simEnded = false, gpuTimes: number[] | null = null): StageResult {
   const gaps: number[] = []
   for (let i = 1; i < samples.length; i++) gaps.push(samples[i].at - samples[i - 1].at)
   const sorted = [...gaps].sort((a, b) => a - b)
+  const gpu = [...(gpuTimes ?? [])].sort((a, b) => a - b)
   const wallMs = samples.length > 1 ? samples[samples.length - 1].at - samples[0].at : 0
   const simStart = samples[0]?.simTime ?? 0
   const simEnd = samples[samples.length - 1]?.simTime ?? 0
@@ -164,6 +170,7 @@ export function summariseStage(plan: BenchmarkStagePlan, samples: FrameSample[],
     frameMs: { p50: round(percentile(sorted, 50)), p95: round(percentile(sorted, 95)), p99: round(percentile(sorted, 99)), longest: round(max(gaps)) },
     poseMs: round(mean(col((s) => s.poseMs))),
     cpuMs: round(mean(col((s) => s.cpuMs))),
+    gpuMs: gpu.length > 0 ? { mean: round(mean(gpu)), p50: round(percentile(gpu, 50)), p95: round(percentile(gpu, 95)) } : null,
     drawCalls: stat(col((s) => s.calls)),
     triangles: stat(col((s) => s.triangles)),
     boxesPosed: stat(col((s) => s.boxesPosed)),
