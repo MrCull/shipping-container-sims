@@ -20,7 +20,8 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // 705,990 to 656,786 triangles. Lighter near containers (440 to 188 triangles each, #485), and other boxes and trucks in view
   // on the newer engine (#482, #486), and new lettering (#489). What the overview pays for: coast, town and port (#474, about 86k) and the parked
   // trailers (#476, about 38k).
-  start: { calls: 845, triangles: 1_160_040 },
+  // Start 1,160,040 to 1,211,116 triangles (#490): the rebuilt shuttle carriers, 14,500 / 3,600 / 800 triangles per LOD.
+  start: { calls: 845, triangles: 1_211_116 },
   overview: { calls: 358, triangles: 519_192 },
   'yard-closeup': { calls: 134, triangles: 656_786 },
 }
