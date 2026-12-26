@@ -9,6 +9,7 @@ import BayViewer from './components/BayViewer.vue'
 import DepartureBanner from './components/DepartureBanner.vue'
 import EventFeedPanel from './components/debug/EventFeedPanel.vue'
 import InspectorPanel from './components/debug/InspectorPanel.vue'
+import PerfReadout from './components/PerfReadout.vue'
 import OverlayToggles from './components/OverlayToggles.vue'
 import TopBar from './components/TopBar.vue'
 import SetupDialog from './components/modals/SetupDialog.vue'
@@ -102,6 +103,7 @@ onBeforeUnmount(() => {
       data-testid="tt-scene"
     >
       <KpiStrip v-if="store.hasScenario" />
+      <PerfReadout v-if="store.hasScenario && !webglFailed" />
       <DepartureBanner v-if="store.hasScenario" />
       <p
         v-if="quietNote"
@@ -153,7 +155,7 @@ onBeforeUnmount(() => {
       <DashboardHost v-if="store.dashboardOpen && store.hasScenario" />
     </div>
     <ShortcutHelp v-if="store.helpOpen && store.phase === 'running'" />
-    <SavesDialog v-if="store.savesOpen && store.phase === 'running'" />
+    <SavesDialog v-if="store.savesOpen && (store.phase === 'running' || !store.hasScenario)" />
     <SetupDialog v-if="store.phase === 'setup'" />
   </div>
 </template>
@@ -170,7 +172,7 @@ onBeforeUnmount(() => {
   max-width: 100vw;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 52px);
+  min-height: 0;
   font-family: var(--tt-font);
   background: var(--tt-bg);
 }
@@ -206,8 +208,6 @@ onBeforeUnmount(() => {
   border-radius: var(--tt-radius);
   border: 1px solid var(--tt-border);
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   box-shadow: var(--tt-shadow);
   color: var(--tt-text);
   font-size: var(--tt-text-md);
@@ -243,8 +243,6 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   border: 1px solid var(--tt-border);
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text-muted);
   font-size: 0.82rem;
   pointer-events: none;
@@ -260,8 +258,6 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   border: 1px solid var(--tt-border);
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text);
   font-size: 0.82rem;
   animation: tt-toast-in 0.15s ease-out;

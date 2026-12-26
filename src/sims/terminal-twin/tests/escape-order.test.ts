@@ -13,6 +13,7 @@ const closed: EscapeState = {
   dashboardOpen: false,
   colourByOpen: false,
   runToOpen: false,
+  hudMenuOpen: false,
   helpOpen: false,
   bayViewerOpen: false,
   inspectorOpen: false,
@@ -25,6 +26,7 @@ const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
   dashboard: 'dashboardOpen',
   colourBy: 'colourByOpen',
   runTo: 'runToOpen',
+  hudMenu: 'hudMenuOpen',
   help: 'helpOpen',
   bayViewer: 'bayViewerOpen',
   inspector: 'inspectorOpen',
@@ -58,6 +60,10 @@ describe('escapeTarget', () => {
     expect(escapeTarget({ ...closed, phase: 'setup', loading: true })).toBeNull()
   })
 
+  it('closes the saves opened from the start screen, before any run', () => {
+    expect(escapeTarget({ ...closed, phase: 'setup', hasScenario: false, savesOpen: true })).toBe('saves')
+  })
+
   it('ignores the run-view layers while the setup dialog is the one on screen', () => {
     const behindSetup = { ...closed, phase: 'setup' as const, savesOpen: true, inspectorOpen: true, selected: true }
     expect(escapeTarget(behindSetup)).toBe('setup')
@@ -86,12 +92,13 @@ describe('escapeTarget', () => {
       dashboardOpen: true,
       colourByOpen: true,
       runToOpen: true,
+      hudMenuOpen: true,
       helpOpen: true,
       bayViewerOpen: true,
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['saves', 'dashboard', 'colourBy', 'runTo', 'help', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['saves', 'dashboard', 'colourBy', 'runTo', 'hudMenu', 'help', 'bayViewer', 'inspector', 'selection'])
   })
 
   it('puts the popups before help and the bay viewer, and both before the inspector', () => {

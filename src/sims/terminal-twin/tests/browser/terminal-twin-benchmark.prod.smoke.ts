@@ -22,6 +22,7 @@ test('the Benchmark button runs the tour in a production build and downloads a c
   expect(await page.evaluate(() => typeof (window as { __tt?: unknown }).__tt)).toBe('undefined')
 
   const downloading = page.waitForEvent('download', { timeout: 200_000 })
+  await page.getByTestId('tt-fps-chip').click() // the performance panel holds the button
   await page.getByTestId('tt-benchmark-start').click()
   await expect(page.getByTestId('tt-benchmark-progress')).toBeVisible()
   const download = await downloading

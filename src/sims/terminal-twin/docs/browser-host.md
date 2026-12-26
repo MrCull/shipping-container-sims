@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.71.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -158,11 +158,11 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 - One `setInterval` at `KPI_POLL_MS` 1000: `kpiHeadline` when the event count changed, `dashboard` while open, and
   rewind points. When the run has ended it also fetches `kpis` and `kpiSeries` once and opens the dashboard on its
   report tab (once per run).
-- Components: `TopBar.vue` (clock, speeds, Step, Run to…, Reset, New Scenario, Save/Load, Dashboard, `?`, settings
-  region: Daylight, Sound, Quality, Stats, ROB display), `KpiStrip.vue`, `OverlayToggles.vue` (overlay toggles, view
+- Components: `TopBar.vue` (clock, speeds, Step, Run to…, Reset, New Scenario, Save/Load, Dashboard, `?`, and the
+  Display menu with the settings: Daylight, theme, Quality, Stats, ROB display), `KpiStrip.vue`, `OverlayToggles.vue` (overlays menu, view
   buttons, Follow next truck, `ColourByMenu.vue`), `debug/EventFeedPanel.vue`, `debug/InspectorPanel.vue`,
   `BayViewer.vue`, `FinalReport.vue`, `DashboardHost.vue` -> `DashboardTab.vue`, `DepartureBanner.vue`,
-  `FpsChip.vue` (teleported into the shared header slot), `PerfPanel.vue`, `LocaleDateTimeInput.vue`,
+  `FpsChip.vue` (teleported into the shared header slot), `PerfPanel.vue` (Quality, Stats), `PerfReadout.vue` (figures and Benchmark), `LocaleDateTimeInput.vue`,
   `modals/SetupDialog.vue`, `modals/SavesDialog.vue`, `modals/ShortcutHelp.vue`, `setup/*` (one section component per
   part plus `*Validation.ts`), `ui/TtIcon.vue`.
 - Composables: `useTwinScene` (renderer, camera, OrbitControls min 8 m max 3500 m, the frame loop, pointer picking),
@@ -171,18 +171,25 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 - Frame loop (`useTwinScene.loop`): `controller.tick` -> `store.sync` -> rebuild on a new model -> (skip if busy)
   overlays, `setColourBy`, `applyCameraKeys`, follow, lighting (per sim minute) -> `view.update(displayTime, ...)` ->
   positional sound -> render -> quality meter. `perf().stats.poseMs` and `cpuMs` are smoothed per-frame costs; `boxesPosed` and `instanceBytes` (#246) are the last frame's counts (boxes posed, container instance-buffer bytes handed to the GPU upload), also in the performance readout.
-  **One-click benchmark (#254):** the Benchmark button in `PerfPanel.vue` (works in production, no `__tt`) runs `composables/useFrameBenchmark.ts` over the plan in `modules/frameBenchmark.ts` through `store.startScenario`, `store.runTo`, `perf.setSetting`, `store.setSpeed` and the `TwinView` (`viewPreset`, `cameraTo`, `cameraPose`, `setCameraPose`), samples every animation frame and downloads one JSON; progress is `perf.benchmark`. How to run and read it: [optimising/frame-rate.md](optimising/frame-rate.md).
+  **One-click benchmark (#254):** the Benchmark button in `PerfReadout.vue` (works in production, no `__tt`) runs `composables/useFrameBenchmark.ts` over the plan in `modules/frameBenchmark.ts` through `store.startScenario`, `store.runTo`, `perf.setSetting`, `store.setSpeed` and the `TwinView` (`viewPreset`, `cameraTo`, `cameraPose`, `setCameraPose`), samples every animation frame and downloads one JSON; progress is `perf.benchmark`. How to run and read it: [optimising/frame-rate.md](optimising/frame-rate.md).
 
 ## Setup dialog and start screen
 
+- Start screen: before the first run `SetupDialog.vue` shows `setup/StartHome.vue` (`tt-home`), edge to edge: title, a
+  radio card per preset (`tt-preset-card`), the size of the run as edited (`tt-home-facts`), Start
+  (`tt-setup-start-button`), and buttons for the settings (`tt-home-settings`), the test benches (`tt-home-benches`,
+  the settings on that list) and the saves (`tt-home-saves`, the saves dialog with only its load half). Behind it is a
+  still of the chosen scenario (`modules/menuArt.ts`), so the menu costs no 3D work. The settings' Back
+  (`tt-setup-back`) returns with the edits kept (`tt-home-edited` says so); a chosen bench shows as `tt-home-bench`; a
+  problem shows as `tt-home-problem` and disables or redirects Start to its tab. Over a run ("New scenario") the
+  settings open alone, with Cancel. `skin.css` (`body:has(.tt-home)`) lays the page header on the picture.
 - Layout (#161): about 90vw (`width: min(90vw, 1440px, 100%)`), height capped to the sim area; only the tab body
   (`tt-setup-body`) scrolls. Tabs (`role=tab`, `tt-setup-tab-<scenario|vessels|yard|advanced>`, Left/Right arrows;
   panels `v-show` so drafts persist): Scenario (picker and detail), Vessels (`SetupVesselsSection`), Yard and equipment
-  (layout, STS, landside, SHC, yard, modes), Advanced (`tt-advanced`: seed and start in `SetupSeedStart.vue`, end
+  (layout, STS, landside, SHC, yard, vessel planning, modes), Advanced (`tt-advanced`: seed and start in `SetupSeedStart.vue`, end
   conditions, display, decisions in `DecisionSettings.vue`). Footer `tt-setup-footer`: plain name
   (`tt-setup-footer-name`, `data-scenario`), Cancel (with a scenario loaded), Start (`tt-setup-start-button`,
-  `type=submit`, Enter submits). The hero (`assets/home-card.png`, `tt-setup-hero`) shows only above 820 px tall and
-  760 px wide.
+  `type=submit`, Enter submits).
 - Validation on tabs: `modules/setupTabs.ts` (`CHECK_KEY_TABS`, `tabOfCheckKey`, `setupIssues`, `tabsWithIssues`)
   puts every problem on the tab holding its field: live list `tt-setup-issues-<tab>`, tab marked (red, alert icon,
   `data-has-error`, aria-label "(needs fixing)"), footer `tt-setup-footer-fix`, engine start error `tt-setup-error`.
@@ -198,7 +205,7 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 - Plain names only (#156): no technical id is visible text anywhere. Copy lives with the definition (fixtures:
   `fixtureCopy`; presets: `preset.<x>.*` keys via `TerminalPresetInfo.copy`). A fresh load selects
   `DEFAULT_SCENARIO_NAME` (TTI baseline) with its own seed and opens on Scenarios. Smoke specs that press Start on a
-  fresh load and need a fixture call `pickScenario` first; `openSetupTab(scope, tab)` / `openAdvanced`
+  fresh load and need a fixture call `pickScenario` first; `openSettings(scope)`, `openSetupTab(scope, tab)` / `openAdvanced`
   (`tests/browser/scenarioPicker.ts`) before editing a field (fields in hidden tabs cannot be filled).
 - Start = `store.startScenario({ name, seed, startDateTime, overrides, shc, yard, endConditions })`. Start date
   default Monday 08:00 of the current week, local (`modules/time.ts#defaultStartDate`). The End conditions fieldset
@@ -207,8 +214,8 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 ## Skin and landing page
 
 - Tokens: `skin.css` (imported unscoped by `TerminalTwin.vue`) defines every colour, font, radius and shadow as
-  `--tt-*` on `.terminal-twin` and `.tt-skin` (the FPS chip carries it in the shared header). Dark "control room" glass:
-  dark translucent panels (`--tt-panel` + `--tt-blur`), cool white text, hairline borders (`--tt-hairline`), one
+  `--tt-*` on `.terminal-twin` and `.tt-skin` (the FPS chip carries it in the shared header). Dark "control room" look:
+  dark, nearly opaque panels (`--tt-panel`), cool white text, hairline borders (`--tt-hairline`), one
   signal-blue accent `--tt-accent` (dark text on it: `--tt-on-accent`), `--tt-warn` and `--tt-danger` only for
   warnings and alerts, Inter (`--tt-font`, `--tt-font-mono`). Control surfaces: `--tt-control` (a button at rest),
   `--tt-surface-sunken` (inputs, segmented-control wells), `--tt-surface-raised` (cards). Global `--color-*` tokens are
@@ -216,7 +223,7 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 - Themes: light is the default; `store/themeStore.ts` (`theme`, `toggle()`, localStorage `terminal-twin.theme`) puts
   `data-tt-theme` on `<html>` while the sim is mounted (`TerminalTwin.vue`; removed on unmount), and the
   `/* @theme light */` block of `skin.css` overrides the colour tokens under `html[data-tt-theme='light']`. Toggles:
-  `tt-theme-toggle` (top bar settings) and `tt-setup-theme-toggle` (setup dialog rail). A new colour token needs a
+  `tt-theme-toggle` (top bar settings) and `tt-setup-theme-toggle` (start screen, setup dialog rail). A new colour token needs a
   value in both blocks; `tests/skin.test.ts` runs the WCAG checks on both. Anything drawn outside CSS must follow
   the theme itself: charts take it as a parameter (`chartPalette(theme)`), `vesselCountdownLabels.ts` re-reads its
   tokens when the attribute changes.
@@ -227,6 +234,10 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
   and tabs, a column) beside the open tab on a wide screen and stacks below 900 px; its sections are cards.
   Icons: `components/ui/TtIcon.vue` (outline, 24 grid). `AudioControls.vue` (teleported to body) reads `--audio-popover-*`, set by
   `skin.css` on `body:has(.terminal-twin)`.
+- No `backdrop-filter`: blurring the moving 3D view behind a panel costs GPU time on every frame. The panels are opaque enough to
+  read without it.
+- The shared page header (`SimPage`, outside the skin's scope) takes the skin's colours through the `body:has(.terminal-twin) .sim-header`
+  rules of `skin.css`, and from 721 px wide it merges into the top bar while a run is open (`body:has(.tt-topbar)`).
 - Rules (`tests/skin.test.ts`): components never write hex or `rgb()`, a literal `font-family`, or a global
   `--color-*`/`--font-*` in styles; they use `--tt-*`. WCAG AA 4.5:1 for text, accent, warn, danger and success on the
   panel over black, white and sea-blue backdrops. `SURFACE` (dashboard palette) equals `--tt-chart-surface`;
@@ -239,19 +250,25 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 ## HUD layout
 
 `.scene` in `TerminalTwin.vue` is a grid (`auto | 1fr | auto` columns and rows, `flex: 1 1 0px`). Regions
-(`modules/hudLayout.ts#HUD_REGIONS`, each root carries `data-hud-region`): `topBar`, `settings` (inside TopBar),
-`kpiStrip` (centre top, wraps), `leftPanel` (events), `rightPanel` (inspector), `overlayBar` (centre bottom).
+(`modules/hudLayout.ts#HUD_REGIONS`, each root carries `data-hud-region`): `topBar`, `settings` (in TopBar's Display menu),
+`kpiStrip` (centre top, one slim row), `leftPanel` (events), `rightPanel` (inspector), `overlayBar` (centre bottom).
 `overlappingRegions(__tt.hudLayout())` must be empty: `terminal-twin-hud.smoke.ts` checks every preset at 1280x720 and
 1920x1080, panels open or closed. Add new HUD elements as a grid cell or inside a region, never `position: absolute`
 over one. Active toggles show a check mark (state by shape, not colour alone). The bay viewer is a popup (top left
 under the KPI strip), not a region.
+
+Each bar is one row, so the 3D view keeps most of a small laptop window (the smoke spec requires over 75 % at 1366x650). What is
+needed less often sits in one of three menus (`store/hudStore.ts` `menu`, one open at a time; `composables/useHudMenu.ts`; Esc,
+H or a click outside closes): `display` (`tt-display-menu`, the settings), `speeds` (`tt-speed-menu`, all speeds; the bar shows
+`QUICK_SPEEDS`) and `overlays` (`tt-overlays-menu`, with a count of those on). `PerfReadout.vue` floats under the bar while the
+figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu with `tests/browser/hudMenus.ts#openHudMenu`.
 
 ## KPI strip, final report, dashboard
 
 - KPI strip (`KpiStrip.vue`, `modules/kpiStrip.ts`): items moves, vessels, gross, net, shcBusy, shcEmpty, asc, yard,
   dwell; count-up (ease-out 600 ms, skipped with reduced motion), pulse on `crossedThreshold` ([A] thresholds).
   Fixed width: counts no decimals, rates and percentages exactly one (`Formatter.fixed`), tabular figures and a
-  per-item `minWidthCh`. It shows the engine's state (up to the look-ahead ahead while playing).
+  per-item `minWidthCh`. The secondary items (`SECONDARY_KPIS`: net, shcEmpty) show after More (`tt-kpi-more`, remembered). It shows the engine's state (up to the look-ahead ahead while playing).
 - Final report (`FinalReport.vue`): docked panel when the display reaches the end; reason (`modules/endReason.ts`),
   highlights (`modules/highlights.ts`), headline, cranes, vessels, TOS handler table, export buttons (worker `export`,
   file names from `exportFileName`). Closable and reopenable. KPI content: [kpis-and-reports.md](kpis-and-reports.md).
@@ -371,7 +388,7 @@ refresh, engine time, not display time); model: `modules/cranePlanView.ts` (test
 ## Colour by and the ROB display
 
 - `ColourByMenu.vue` (in the overlay bar): dropdown `tt-colour-by-select`, legend `tt-colour-by-legend`; closes on a pick
-  and on a pointer-down outside. ROB display in the top bar: `tt-rob-display`, `tt-rob-show`, `tt-rob-grey` (default),
+  and on a pointer-down outside. ROB display in the Display menu: `tt-rob-display`, `tt-rob-show`, `tt-rob-grey` (default),
   `tt-rob-hide`. Both remembered in localStorage (`modules/colourBySettings.ts`, key `terminal-twin.colourBy`,
   `{ mode, robDisplay }`; old `hideRob: true` reads as hide; every access guarded). `sceneState().colour` reports them.
 - `modules/colourBy.ts` (pure): modes `default` (line livery), `line pod weight iso length special flow dwell

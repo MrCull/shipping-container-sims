@@ -6,8 +6,16 @@ type Scope = Page | Locator
 /** The setup dialog's tabs (#161); each panel carries `data-setup-tab` with the same id. */
 export type SetupTabId = 'scenario' | 'vessels' | 'yard' | 'advanced'
 
+/** Opens the settings from the start screen (`tt-home`), where the sim opens before the first run; nothing to do once they show. */
+export async function openSettings(scope: Scope): Promise<void> {
+  const settings = scope.getByTestId('tt-home-settings')
+  await settings.or(scope.getByTestId('tt-setup-body')).first().waitFor()
+  if (await settings.isVisible()) await settings.click()
+}
+
 /** Opens a tab of the setup dialog: Scenario (picker), Vessels, Yard and equipment, or Advanced. Only the open tab's fields are visible. */
 export async function openSetupTab(scope: Scope, tab: SetupTabId): Promise<void> {
+  await openSettings(scope)
   const button = scope.getByTestId(`tt-setup-tab-${tab}`)
   if ((await button.getAttribute('aria-selected')) !== 'true') await button.click()
 }

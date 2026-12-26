@@ -63,7 +63,7 @@ async function applyInterval(): Promise<void> {
       data-testid="tt-saves-dialog"
     >
       <h2 id="tt-saves-title">
-        {{ t('saves.title') }}
+        {{ store.hasScenario ? t('saves.title') : t('saves.titleLoad') }}
       </h2>
 
       <p
@@ -104,7 +104,10 @@ async function applyInterval(): Promise<void> {
         </div>
       </div>
 
-      <label class="field">
+      <label
+        v-if="store.hasScenario"
+        class="field"
+      >
         <span>{{ t('saves.nameLabel') }}</span>
         <input
           v-model="name"
@@ -115,6 +118,7 @@ async function applyInterval(): Promise<void> {
       </label>
       <div class="row">
         <button
+          v-if="store.hasScenario"
           type="button"
           class="btn primary"
           data-testid="tt-save-config"
@@ -125,6 +129,7 @@ async function applyInterval(): Promise<void> {
           {{ t('saves.saveConfig') }}
         </button>
         <button
+          v-if="store.hasScenario"
           type="button"
           class="btn primary"
           data-testid="tt-save-snapshot"
@@ -135,6 +140,7 @@ async function applyInterval(): Promise<void> {
           {{ t('saves.saveSnapshot') }}
         </button>
         <button
+          v-if="store.hasScenario"
           type="button"
           class="btn"
           data-testid="tt-export-config"
@@ -143,6 +149,7 @@ async function applyInterval(): Promise<void> {
           {{ t('saves.exportConfig') }}
         </button>
         <button
+          v-if="store.hasScenario"
           type="button"
           class="btn"
           data-testid="tt-export-snapshot"
@@ -226,44 +233,46 @@ async function applyInterval(): Promise<void> {
         </ul>
       </template>
 
-      <h3>{{ t('rewind.title') }}</h3>
-      <label class="field inline">
-        <span>{{ t('rewind.intervalLabel') }}</span>
-        <input
-          v-model.number="interval"
-          type="number"
-          min="1"
-          step="1"
-          data-testid="tt-rewind-interval"
-          @change="applyInterval"
+      <template v-if="store.hasScenario">
+        <h3>{{ t('rewind.title') }}</h3>
+        <label class="field inline">
+          <span>{{ t('rewind.intervalLabel') }}</span>
+          <input
+            v-model.number="interval"
+            type="number"
+            min="1"
+            step="1"
+            data-testid="tt-rewind-interval"
+            @change="applyInterval"
+          >
+        </label>
+        <p class="note">
+          {{ t('rewind.intervalNote') }}
+        </p>
+        <p
+          v-if="store.rewindPoints.length === 0"
+          class="note"
         >
-      </label>
-      <p class="note">
-        {{ t('rewind.intervalNote') }}
-      </p>
-      <p
-        v-if="store.rewindPoints.length === 0"
-        class="note"
-      >
-        {{ t('rewind.empty') }}
-      </p>
-      <div
-        v-else
-        class="points"
-        data-testid="tt-rewind-points"
-      >
-        <button
-          v-for="(p, i) in store.rewindPoints"
-          :key="p.t"
-          type="button"
-          class="btn"
-          data-testid="tt-rewind-point"
-          :disabled="store.busy"
-          @click="jump(i)"
+          {{ t('rewind.empty') }}
+        </p>
+        <div
+          v-else
+          class="points"
+          data-testid="tt-rewind-points"
         >
-          {{ t('rewind.jump', { time: pointTime(p.t) }) }}
-        </button>
-      </div>
+          <button
+            v-for="(p, i) in store.rewindPoints"
+            :key="p.t"
+            type="button"
+            class="btn"
+            data-testid="tt-rewind-point"
+            :disabled="store.busy"
+            @click="jump(i)"
+          >
+            {{ t('rewind.jump', { time: pointTime(p.t) }) }}
+          </button>
+        </div>
+      </template>
 
       <div class="row end">
         <button
@@ -283,14 +292,12 @@ async function applyInterval(): Promise<void> {
 .backdrop {
   position: absolute;
   inset: 0;
-  z-index: 40;
+  z-index: 70; /* over the start screen, which opens it too */
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 1rem;
   background: var(--tt-scrim);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
   animation: tt-fade 0.16s var(--tt-ease);
 }
 

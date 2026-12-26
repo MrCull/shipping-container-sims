@@ -3,7 +3,7 @@
   "seed": 8,
   "status": "ended",
   "endReason": "simDurationS >= 6500",
-  "eventLogHash": "17059857a05049",
+  "eventLogHash": "05a49d9cb3f41a",
   "kpis": {
     "simTimeS": 6500,
     "eventsProcessed": 504,
@@ -341,7 +341,7 @@
         "B01-ASC2": {
           "jobs": 6,
           "gantryM": 741.2,
-          "trolleyM": 68.35,
+          "trolleyM": 73.85,
           "hoistM": 68.304,
           "padWaitS": 0,
           "railWaitS": 12.973,
@@ -357,8 +357,8 @@
       "gateQueue": 0,
       "gateQueueMax": 1,
       "turnTimeS": {
-        "mean": 143.163,
-        "max": 155.315
+        "mean": 142.865,
+        "max": 155.017
       },
       "gateWaitS": {
         "mean": 0,
@@ -381,8 +381,8 @@
         "max": 51.226
       },
       "totalTurnaroundS": {
-        "mean": 219.293,
-        "max": 231.445
+        "mean": 218.995,
+        "max": 231.148
       },
       "road": {
         "meanTrucks": 0.106,

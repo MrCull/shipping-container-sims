@@ -3,7 +3,7 @@
   "seed": 8,
   "status": "ended",
   "endReason": "simDurationS >= 9000",
-  "eventLogHash": "0b859910542728",
+  "eventLogHash": "0d58096e2e02de",
   "kpis": {
     "simTimeS": 9000,
     "eventsProcessed": 1032,
@@ -351,11 +351,11 @@
         "B01-ASC2": {
           "jobs": 12,
           "gantryM": 988.5,
-          "trolleyM": 99.85,
+          "trolleyM": 94.35,
           "hoistM": 414.624,
           "padWaitS": 0,
           "railWaitS": 17.245,
-          "busyS": 1216.035,
+          "busyS": 1214.035,
           "yields": 0
         }
       }
@@ -367,38 +367,38 @@
       "gateQueue": 0,
       "gateQueueMax": 8,
       "turnTimeS": {
-        "mean": 462.974,
-        "max": 679.954
+        "mean": 461.809,
+        "max": 678.42
       },
       "gateWaitS": {
-        "mean": 315.32,
-        "max": 732.691
+        "mean": 315.147,
+        "max": 732.406
       },
       "stallAllocWaitS": {
-        "mean": 155.243,
-        "max": 317.759
+        "mean": 154.688,
+        "max": 316.044
       },
       "stallWaitS": {
-        "mean": 69.107,
-        "max": 116.801
+        "mean": 68.518,
+        "max": 116.639
       },
       "gateProcessingS": {
         "mean": 30,
         "max": 30
       },
       "internalDriveS": {
-        "mean": 65.617,
-        "max": 69.856
+        "mean": 65.539,
+        "max": 69.698
       },
       "totalTurnaroundS": {
-        "mean": 826.292,
-        "max": 1378.353
+        "mean": 824.952,
+        "max": 1376.228
       },
       "road": {
         "meanTrucks": 0.143,
         "maxTrucks": 4
       },
-      "serviceS": 177.626,
+      "serviceS": 176.837,
       "transactions": {
         "dropExport": 2,
         "pickImport": 3,
@@ -417,29 +417,29 @@
         "inUse": 0,
         "maxInUse": 2,
         "waitS": {
-          "mean": 165.535,
-          "max": 290.156
+          "mean": 164.842,
+          "max": 288.44
         },
-        "utilisationPct": 10.765
+        "utilisationPct": 10.745
       }
     },
     "dwell": {
       "IMPORT": {
         "count": 15,
         "departed": 6,
-        "meanS": 5965.99,
+        "meanS": 5965.457,
         "maxS": 8860.693
       },
       "EXPORT": {
         "count": 8,
         "departed": 0,
-        "meanS": 7221.366,
+        "meanS": 7222.116,
         "maxS": 9000
       },
       "STORAGE": {
         "count": 3,
         "departed": 0,
-        "meanS": 6442.501,
+        "meanS": 6443.501,
         "maxS": 8732.351
       }
     },

@@ -8,6 +8,7 @@ import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { openTwin, type OpenTwinOptions } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 function watch(page: Page): string[] {
   const errors: string[] = []
@@ -38,6 +39,7 @@ test('overlay shows live fps, draw calls and triangles and can be toggled; quali
   expect(stats.triangles).toBeGreaterThan(1000)
   expect(Number(((await page.getByTestId('tt-perf-calls').textContent()) ?? '').replace(/\D/g, ''))).toBeGreaterThan(0)
   expect(Number(((await page.getByTestId('tt-perf-triangles').textContent()) ?? '').replace(/\D/g, ''))).toBeGreaterThan(1000)
+  await openHudMenu(page, 'display')
   await page.getByTestId('tt-perf-toggle').click()
   await expect(page.getByTestId('tt-perf-overlay')).toHaveCount(0)
   expect(errors).toEqual([])
@@ -47,6 +49,7 @@ test('fixed quality levels change what is drawn: Low draws less than High', { ta
   const errors = watch(page)
   await open(page, 'tracer-1sts-10-boxes')
   const measure = async (level: 'low' | 'high') => {
+    await openHudMenu(page, 'display')
     await page.getByTestId(`tt-quality-${level}`).click()
     const frames = await page.evaluate(() => window.__tt!.scene()!.frames)
     await page.waitForFunction((f) => window.__tt!.scene()!.frames > f + 4, frames)
@@ -128,8 +131,9 @@ test('TTI preset at overview zoom: instanced containers are culled and the draw 
   expect(scene.render.calls).toBeLessThan(450)
   // Main + shadow pass. 1.56M before the far tier (#249): yard fences, ASC rails and masts (about 680k) drew at full detail at
   // any distance; their 12-triangle stand-ins bring the overview to about 382k (the frame-rate guide's 400k budget). The
-  // geometry is deterministic, so this is a real budget, not a frame-rate check.
-  expect(scene.render.triangles).toBeLessThan(420_000)
+  // geometry is deterministic, so this is a real budget, not a frame-rate check. Raised from 420k for the TTI surroundings (coast,
+  // town, port, trees: about 85k plain triangles outside the shadow pass; `renderBudget.budget.ts` has the figures).
+  expect(scene.render.triangles).toBeLessThan(510_000)
   // zoomed in on one crane, nearly all of the 10,000+ stacked boxes are outside the frustum and are not drawn
   await page.evaluate(() => window.__tt!.cameraTo('STS104', 60))
   const f2 = await page.evaluate(() => window.__tt!.scene()!.frames)

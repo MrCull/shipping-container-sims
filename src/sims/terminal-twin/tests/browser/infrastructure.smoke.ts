@@ -57,7 +57,7 @@ test('the backdrop meshes replace the procedural backdrop for the TTI preset onl
   expect(errors).toEqual([])
 })
 
-test('the TTI surroundings draw as five scenery meshes inside the stated budget; a generic preset has none', { tag: '@yard' }, async ({ page }) => {
+test('the TTI surroundings draw as four scenery meshes inside the stated budget; a generic preset has none', { tag: '@yard' }, async ({ page }) => {
   const { errors } = watch(page)
   await open(page, 'truck-gate-queue')
   const generic = await page.evaluate(() => window.__tt!.atmosphere().scene?.backdrop)

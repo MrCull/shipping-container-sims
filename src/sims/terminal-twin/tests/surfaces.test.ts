@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ambientIntensity } from '../modules/atmosphere'
 import { buildBackdrop, sceneryFor } from '../modules/backdrop'
+import { createFacadeMaterial } from '../modules/facadeMaterial'
 import { withGroundDetail } from '../modules/groundDetail'
 import { createSkyDome, createSkyUniforms, setDisplayColour } from '../modules/skyDome'
 import { noisePixels, surfaceTextures, wavePixels } from '../modules/surfaceTextures'
@@ -64,7 +65,7 @@ describe('light', () => {
 })
 
 describe('ground detail', () => {
-  it.each(['concrete', 'grass'] as const)('hooks %s into the lit materials of this three.js version', (kind) => {
+  it.each(['concrete', 'grass', 'country'] as const)('hooks %s into the lit materials of this three.js version', (kind) => {
     for (const [material, lib] of [[new THREE.MeshLambertMaterial(), THREE.ShaderLib.lambert], [new THREE.MeshStandardMaterial(), THREE.ShaderLib.standard]] as const) {
       const patched = withGroundDetail(material, kind)
       const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: lib.vertexShader, fragmentShader: lib.fragmentShader }
@@ -74,5 +75,18 @@ describe('ground detail', () => {
       expect(shader.fragmentShader).toContain('texture2D(groundNoise')
       expect(patched.customProgramCacheKey()).toBe(`ground-${kind}`)
     }
+  })
+})
+
+describe('painted buildings', () => {
+  it('hook windows into the lit material of this three.js version and share the daylight', () => {
+    const daylight = { value: 1 }
+    const material = createFacadeMaterial(daylight)
+    const shader = { uniforms: {} as Record<string, { value: unknown }>, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader }
+    material.onBeforeCompile(shader as never, null as never)
+    expect(shader.uniforms.facadeDaylight).toBe(daylight)
+    expect(shader.vertexShader).toContain('vFacade = facade;')
+    expect(shader.fragmentShader).toContain('vec2 pane =')
+    expect(shader.fragmentShader).toContain('totalEmissiveRadiance +=')
   })
 })

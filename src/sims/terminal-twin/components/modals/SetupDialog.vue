@@ -5,12 +5,14 @@ import { t, type MessageKey } from '../../i18n/messages'
 import { useTwinStore } from '../../store/twinStore'
 import { useThemeStore } from '../../store/themeStore'
 import { endConditionsFromFields } from '../../modules/endConditions'
+import { menuArt } from '../../modules/menuArt'
 import { scenarioDisplayName } from '../../modules/scenarioPicker'
 import { SETUP_TABS, setupIssues, tabOfCheckKey, tabsWithIssues, type SetupTab } from '../../modules/setupTabs'
 import ScenarioPicker from '../setup/ScenarioPicker.vue'
 import ScenarioDetail from '../setup/ScenarioDetail.vue'
 import SetupSeedStart from '../setup/SetupSeedStart.vue'
 import SetupLayoutSection from '../setup/SetupLayoutSection.vue'
+import StartHome from '../setup/StartHome.vue'
 import SetupVesselsSection from '../setup/SetupVesselsSection.vue'
 import SetupDisplaySection from '../setup/SetupDisplaySection.vue'
 import SetupStsSection from '../setup/SetupStsSection.vue'
@@ -25,10 +27,12 @@ import { validateLayout } from '../setup/layoutValidation'
 import { validateSts } from '../setup/stsValidation'
 import { validateShc } from '../setup/shcValidation'
 import { validateYard } from '../setup/yardValidation'
-import { computed, nextTick, ref } from 'vue'
-import heroImage from '../../assets/home-card.png?url'
+import { computed, nextTick, ref, watch } from 'vue'
 
 /**
+ * Before the first run this is the start screen (`../setup/StartHome.vue`), and the settings open from it; over a run it
+ * is the settings alone.
+ *
  * Shell of the setup dialog: owns the draft (`useSetupDraft`) and composes one component per section into four tabs
  * (#161): Scenario (picker and detail), Vessels, Yard and equipment, Advanced. On a wide screen the title and the
  * tabs are a rail down the left side and the open tab fills the rest; on a narrow one they stack. Only the tab body
@@ -41,6 +45,10 @@ const themes = useThemeStore()
 const d = provideSetupDraft()
 const form = ref<HTMLFormElement | null>(null)
 const tab = ref<SetupTab>('scenario')
+/** The start screen is showing, not the settings: never over a run. */
+const home = ref(!store.hasScenario)
+/** The picker list the settings open on: the test benches from the start screen's own button, else the choice's list. */
+const openBenches = ref(false)
 /** The tab holding the input the browser rejected (min, max, required) on the last Start, until every input is valid again. */
 const invalidInputTab = ref<SetupTab | null>(null)
 
@@ -75,6 +83,18 @@ const marked = computed(() => tabsWithIssues(issues.value, invalidInputTab.value
 const markedLabels = computed(() => marked.value.map((id) => t(TAB_LABELS[id])).join(', '))
 const selectedName = computed(() => scenarioDisplayName(d.name))
 
+/** The chosen scenario as it stood when it was picked, to tell on the start screen that the settings changed it. */
+const draftKey = (): string => JSON.stringify(d.edits)
+const pristine = ref(draftKey())
+watch(() => d.name, () => void (pristine.value = draftKey()), { flush: 'post' })
+const edited = computed(() => d.endEdited || draftKey() !== pristine.value)
+
+function openSettings(benches: boolean): void {
+  tab.value = 'scenario'
+  openBenches.value = benches
+  home.value = false
+}
+
 const issuesOn = (id: SetupTab) => issues.value.filter((i) => i.tab === id)
 const warningsOn = (id: SetupTab) => warnings.value.filter((w) => w.tab === id)
 
@@ -91,26 +111,35 @@ function recheckInputs(): void {
 }
 
 /**
- * Start (also Enter in a field). The form is `novalidate` because the browser cannot show its message on an input in
- * a hidden tab: the first rejected input's tab opens and the browser reports it there. Else the first problem's tab
- * opens, where the problem is listed.
+ * True when the browser rejects an input (min, max, required): its tab opens and the browser reports it there. The form
+ * is `novalidate` because the browser cannot show its message on an input in a hidden tab.
  */
-async function submit(): Promise<void> {
+async function reportRejectedInput(): Promise<boolean> {
   const bad = form.value?.querySelector<HTMLInputElement | HTMLSelectElement>(INVALID_INPUT)
-  if (bad) {
-    invalidInputTab.value = tabOf(bad)
-    if (invalidInputTab.value) tab.value = invalidInputTab.value
-    // a rejected input may sit in a closed <details> (the per-block rows): open it so the message can show
-    for (let el = bad.closest('details'); el; el = el.parentElement?.closest('details') ?? null) el.open = true
-    await nextTick()
-    bad.reportValidity()
-    return
-  }
+  if (!bad) return false
+  invalidInputTab.value = tabOf(bad)
+  if (invalidInputTab.value) tab.value = invalidInputTab.value
+  // a rejected input may sit in a closed <details> (the per-block rows): open it so the message can show
+  for (let el = bad.closest('details'); el; el = el.parentElement?.closest('details') ?? null) el.open = true
+  await nextTick()
+  bad.reportValidity()
+  return true
+}
+
+/** Back to the start screen, with the edits kept; a rejected input is fixed here first, as the start screen cannot show it. */
+async function goHome(): Promise<void> {
+  if (!(await reportRejectedInput())) home.value = true
+}
+
+/** Start (also Enter in a field): a rejected input first, else the first problem's tab opens, where it is listed. */
+async function submit(): Promise<void> {
+  if (await reportRejectedInput()) return
   invalidInputTab.value = null
   const first = issues.value[0]
   const startAt = d.startDate
   if (first || !startAt) {
     tab.value = first?.tab ?? 'advanced'
+    home.value = false
     return
   }
   const end = d.endEdited ? endConditionsFromFields(d.endFields, d.vessels.length) : null
@@ -141,9 +170,27 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
 <template>
   <div
     class="backdrop"
-    :class="{ first: !store.hasScenario }"
+    :class="{ 'tt-home': !store.hasScenario, open: home }"
+    :style="store.hasScenario ? undefined : { '--art': `url(${menuArt(d.name).full})` }"
   >
     <form
+      v-if="home"
+      class="start-screen"
+      role="dialog"
+      :aria-label="t('home.label')"
+      novalidate
+      @submit.prevent="submit"
+    >
+      <StartHome
+        :edited="edited"
+        :to-fix="markedLabels"
+        @settings="openSettings(false)"
+        @benches="openSettings(true)"
+        @saves="store.openSaves()"
+      />
+    </form>
+    <form
+      v-else
       ref="form"
       class="dialog"
       role="dialog"
@@ -156,17 +203,8 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
     >
       <header
         class="hero"
-        :class="{ compact: store.hasScenario }"
         data-testid="tt-setup-hero"
       >
-        <img
-          v-if="!store.hasScenario"
-          class="hero-img"
-          :src="heroImage"
-          :alt="t('setup.heroAlt')"
-          width="1200"
-          height="630"
-        >
         <div class="hero-text">
           <p class="kicker">
             <span class="mark"><TtIcon name="logo" /></span>
@@ -266,7 +304,10 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
             </li>
           </ul>
 
-          <ScenarioPicker v-if="id === 'scenario'">
+          <ScenarioPicker
+            v-if="id === 'scenario'"
+            :benches="openBenches"
+          >
             <ScenarioDetail />
           </ScenarioPicker>
 
@@ -377,6 +418,15 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
             {{ t('setup.cancel') }}
           </button>
           <button
+            v-else
+            type="button"
+            class="btn"
+            data-testid="tt-setup-back"
+            @click="goHome()"
+          >
+            {{ t('setup.back') }}
+          </button>
+          <button
             type="submit"
             class="start"
             data-testid="tt-setup-start-button"
@@ -403,16 +453,26 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
   justify-content: center;
   padding: 1.25rem;
   background: var(--tt-scrim);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
 }
 
-/* First visit: nothing is running behind the dialog, so the terminal picture fills the screen under the scrim. */
-.backdrop.first {
+/* Before the first run the chosen scenario's picture is behind the settings, and the page header lies on it (skin.css). */
+.backdrop.tt-home {
+  padding-top: 3.8rem;
   background:
     linear-gradient(var(--tt-scrim), var(--tt-scrim)),
-    url('../../assets/home-card.png') center / cover no-repeat,
+    var(--art) 70% 40% / cover no-repeat,
     var(--tt-bg);
+}
+
+/* The start screen draws its own picture, edge to edge. */
+.backdrop.open {
+  padding: 0;
+  background: var(--tt-bg);
+}
+
+.start-screen {
+  position: absolute;
+  inset: 0;
 }
 
 /* A rail (title, tabs) beside the open tab. Capped to the sim area: the dialog itself never scrolls (ticket 161). */
@@ -443,26 +503,12 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
   border-right: 1px solid var(--tt-border);
 }
 
-.hero-img {
-  display: block;
-  width: 100%;
-  height: 8.5rem;
-  object-fit: cover;
-  object-position: 32% 40%;
-  -webkit-mask-image: linear-gradient(to bottom, black 35%, transparent);
-  mask-image: linear-gradient(to bottom, black 35%, transparent);
-}
-
 .hero-text {
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
   padding: 1.4rem 1.4rem 1rem;
-}
-
-.hero:not(.compact) .hero-text {
-  margin-top: -2.2rem;
 }
 
 .kicker {
@@ -768,21 +814,14 @@ h2 {
   color: var(--tt-warn);
 }
 
-/* Short screens: no picture, so the rail keeps room for the tabs. */
-@media (max-height: 760px) {
-  .hero-img {
-    display: none;
-  }
-
-  .hero:not(.compact) .hero-text {
-    margin-top: 0;
-  }
-}
-
 /* Narrow screens and phones: title, a row of tabs, the tab body and the footer, stacked. */
 @media (max-width: 900px) {
   .backdrop {
     padding: 0.6rem;
+  }
+
+  .backdrop.tt-home:not(.open) {
+    padding-top: 3.8rem;
   }
 
   .dialog {
@@ -820,13 +859,8 @@ h2 {
     display: none;
   }
 
-  .hero-img,
   .intro {
     display: none;
-  }
-
-  .hero:not(.compact) .hero-text {
-    margin-top: 0;
   }
 
   .hero-text {

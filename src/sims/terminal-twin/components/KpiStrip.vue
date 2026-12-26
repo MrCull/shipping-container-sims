@@ -2,7 +2,7 @@
 import TtIcon from './ui/TtIcon.vue'
 import { computed, onBeforeUnmount, reactive, watch } from 'vue'
 import { useTwinStore } from '../store/twinStore'
-import { crossedThreshold, prefersReducedMotion, stripItems, tween, type StripItemId } from '../modules/kpiStrip'
+import { crossedThreshold, prefersReducedMotion, SECONDARY_KPIS, stripItems, tween, type StripItemId } from '../modules/kpiStrip'
 import { t } from '../i18n/messages'
 import { useHudStore } from '../store/hudStore'
 
@@ -12,6 +12,9 @@ const PULSE_MS = 900
 const store = useTwinStore()
 const hud = useHudStore()
 const items = computed(() => (store.kpi ? stripItems(store.kpi.headline) : []))
+/** What the strip shows: the main figures, or all of them once expanded. */
+const visible = computed(() => (hud.allKpis ? items.value : items.value.filter((i) => !SECONDARY_KPIS.includes(i.id))))
+const hasMore = computed(() => items.value.some((i) => SECONDARY_KPIS.includes(i.id)))
 
 /** Displayed (animated) value and pulse flag per item. */
 const shown = reactive<Partial<Record<StripItemId, number>>>({})
@@ -96,7 +99,7 @@ onBeforeUnmount(() => {
     :aria-label="t('kpi.strip')"
   >
     <li
-      v-for="item in items"
+      v-for="item in visible"
       :key="item.id"
       class="kpi"
       :class="{ pulse: pulsing[item.id] }"
@@ -111,6 +114,16 @@ onBeforeUnmount(() => {
       >{{ shown[item.id] === undefined ? t('unit.none') : item.format(store.fmt, shown[item.id] as number) }}</span>
     </li>
     <li class="kpi-collapse">
+      <button
+        v-if="hasMore"
+        type="button"
+        class="hud-pill"
+        data-testid="tt-kpi-more"
+        :aria-expanded="hud.allKpis"
+        @click="hud.allKpis = !hud.allKpis"
+      >
+        {{ hud.allKpis ? t('hud.fewerKpis') : t('hud.moreKpis') }}
+      </button>
       <button
         type="button"
         class="hud-pill"
@@ -138,31 +151,33 @@ onBeforeUnmount(() => {
 }
 
 .kpi-collapse {
+  display: flex;
   align-self: center;
-  padding: 0 0.4rem;
+  padding: 0 0.2rem;
   pointer-events: auto;
 }
 
 .kpi-collapse .hud-pill {
+  min-width: 0;
+  min-height: 1.6rem;
+  padding: 0 0.45rem;
   border-color: transparent;
   background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
-/* One glass strip of figures, a hairline between them. */
+/* One slim row of figures, a hairline between them. */
 .kpi-strip {
   /* Grid cell between the side panels; wraps onto more rows rather than overflowing. */
   grid-column: 2;
   grid-row: 1;
-  justify-self: start;
+  justify-self: center;
   position: relative;
   z-index: 4;
   display: flex;
   flex-wrap: wrap;
   min-width: 0;
   max-width: calc(100% - 1.6rem);
-  margin: 0.7rem 0.8rem 0;
+  margin: 0.5rem 0.8rem 0;
   padding: 0;
   overflow: hidden;
   list-style: none;
@@ -170,8 +185,6 @@ onBeforeUnmount(() => {
   border: 1px solid var(--tt-border);
   border-radius: var(--tt-radius);
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   box-shadow: var(--tt-shadow);
   font-family: var(--tt-font);
   color: var(--tt-text);
@@ -179,27 +192,24 @@ onBeforeUnmount(() => {
 
 .kpi {
   display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 5.6rem;
-  padding: 0.5rem 0.85rem 0.55rem;
+  align-items: baseline;
+  gap: 0.4rem;
+  padding: 0.32rem 0.65rem;
   box-shadow: inset -1px 0 0 var(--tt-hairline);
 }
 
 .label {
-  font-size: 0.64rem;
-  font-weight: 600;
-  letter-spacing: 0.07em;
-  text-transform: uppercase;
+  font-size: 0.72rem;
+  font-weight: 500;
   white-space: nowrap;
-  color: var(--tt-text-faint);
+  color: var(--tt-text-muted);
 }
 
 .value {
   font-family: var(--tt-font-mono);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  font-size: 1.05rem;
+  font-size: 0.86rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1.15;

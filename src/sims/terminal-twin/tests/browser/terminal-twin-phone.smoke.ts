@@ -9,6 +9,7 @@ import { expect, test } from './twinTest'
 import * as THREE from 'three'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { openTwin } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 const FIXTURE = 'landside-morning-peak'
 
@@ -70,17 +71,21 @@ test('phone: the view fits the screen, HUD collapses, pinch zooms about the fing
   // Narrow screen, nothing stored: every HUD group starts collapsed; each expands on tap; H toggles all.
   await expect(page.getByTestId('tt-kpi-expand')).toBeVisible()
   await expect(page.getByTestId('tt-overlays-expand')).toBeVisible()
-  await expect(page.getByTestId('tt-settings')).toBeHidden()
+  await expect(page.getByTestId('tt-display-menu')).toBeHidden()
   await page.getByTestId('tt-kpi-expand').click()
   await expect(page.getByTestId('tt-kpi-strip')).toBeVisible()
   await page.getByTestId('tt-kpi-collapse').click()
   await expect(page.getByTestId('tt-kpi-expand')).toBeVisible()
   await page.getByTestId('tt-topbar-toggle').click()
-  await expect(page.getByTestId('tt-settings')).toBeVisible()
+  await openHudMenu(page, 'display')
+  const menu = (await page.getByTestId('tt-settings').boundingBox())!
+  expect(menu.x).toBeGreaterThanOrEqual(0)
+  expect(menu.x + menu.width).toBeLessThanOrEqual(390)
   await page.keyboard.press('h') // not all collapsed: collapse all
+  await expect(page.getByTestId('tt-display-menu')).toBeHidden()
   await expect(page.getByTestId('tt-settings')).toBeHidden()
   await page.keyboard.press('h') // all collapsed: restore all
-  await expect(page.getByTestId('tt-settings')).toBeVisible()
+  await expect(page.getByTestId('tt-display-menu')).toBeVisible()
   await expect(page.getByTestId('tt-kpi-strip')).toBeVisible()
   await expect(page.getByTestId('tt-overlays-collapse')).toBeVisible()
   await page.keyboard.press('h')

@@ -22,6 +22,8 @@ import { SceneModel } from './sceneModel'
 
 /** Speed steps (× real time). Pause is separate. */
 export const SPEEDS = [1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600] as const
+/** The speeds always on the top bar; the others are in its speed menu. */
+export const QUICK_SPEEDS: readonly number[] = [1, 10, 60, 300, 600, 3600]
 
 /** The speed every run start (load, reset, restore) returns to (#157). A rewind keeps the current speed. */
 export const DEFAULT_SPEED = 10

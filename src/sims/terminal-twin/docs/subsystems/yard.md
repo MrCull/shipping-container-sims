@@ -1,6 +1,6 @@
 # Yard: ASC blocks, allocation, rehandles and yard starts
 
-Checked against ENGINE_VERSION 0.75.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you change how boxes are stacked, retrieved or dug out of an ASC block, touch ASC dispatch or the
 twin-ASC rail, tune a yard strategy (`yardAllocation`, `rehandleTarget`, `ascDispatch`, `emptyAllocation`), work on
@@ -48,7 +48,7 @@ A block lies perpendicular to the quay, centred on its X. Z grows landside.
 | `TIER_PITCH_M` | 2.896 [A] | high-cube height: basis of the travel clearance only, not a tier grid |
 | `FIRST_BAY_GAP_M` | 8 | WTP strip to bay 1 |
 | `DEFAULT_BLOCK_BAYS` / `DEFAULT_BLOCK_TIERS` | 20 / 5 | `BlockConfig.bays` / `tiers` |
-| `DEFAULT_WTP_PADS` / `DEFAULT_TRANSFER_STALLS` | 5 / 5 | at most 5 fit the span at the 5.5 m pitch (`STALL_PITCH_M`) |
+| `DEFAULT_WTP_PADS` / `DEFAULT_TRANSFER_STALLS` | 5 / 5 | at most 5 fit the span: pads at 5.5 m (`padPitchM`), stalls at 4.5 m (`STALL_PITCH_M`), so the ASC legs clear the trucks in the outer stalls |
 | `REEFER_MAX_TIERS` | 4 | reefers stack at most this high |
 | `travelHoistM(block)` | tiers x 2.896 + 0.6 | spreader travel height (a clearance: all high cubes) |
 

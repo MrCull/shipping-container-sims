@@ -360,8 +360,6 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
   border-radius: 10px;
   border: 1px solid var(--tt-success);
   background: var(--tt-panel-strong);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text);
   font-family: var(--tt-font);
   font-size: 0.85rem;

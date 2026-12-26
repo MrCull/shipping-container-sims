@@ -16,12 +16,20 @@ let pinia: Pinia
 let wrapper: VueWrapper | null = null
 let startScenario: ReturnType<typeof vi.fn>
 
-function mountDialog(): VueWrapper {
+/** The start screen, as before the first run. */
+function mountHome(): VueWrapper {
   const store = useTwinStore()
   startScenario = vi.fn(() => Promise.resolve())
   store.startScenario = startScenario as unknown as typeof store.startScenario
   wrapper = mount(SetupDialog, { global: { plugins: [pinia] }, attachTo: document.body })
   return wrapper
+}
+
+/** The settings, opened from the start screen. */
+async function mountDialog(): Promise<VueWrapper> {
+  const w = mountHome()
+  await w.get('[data-testid=tt-home-settings]').trigger('click')
+  return w
 }
 
 const tabButton = (w: VueWrapper, id: string) => w.get(`[data-testid=tt-setup-tab-${id}]`)
@@ -52,7 +60,7 @@ afterEach(() => {
 
 describe('setup dialog', () => {
   it('shows four tabs, Scenario open first, and a tab click opens its panel', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     const tabs = w.findAll('[data-testid^=tt-setup-tab-]')
     expect(tabs.map((t) => t.text())).toEqual(['Scenario', 'Vessels', 'Yard and equipment', 'Advanced'])
     expect(tabButton(w, 'scenario').attributes('aria-selected')).toBe('true')
@@ -71,7 +79,7 @@ describe('setup dialog', () => {
   })
 
   it('Start is enabled for the default scenario and sends it to the store', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     expect(w.get('[data-testid=tt-setup-start-button]').attributes('disabled')).toBeUndefined()
     const req = await start(w)
     expect(req.name).toBe('TTI Algeciras baseline')
@@ -79,7 +87,7 @@ describe('setup dialog', () => {
   })
 
   it('the scenario picker lists scenarios and test benches; a picked bench is what Start sends', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     expect(Number(w.get('[data-testid=tt-count-scenarios]').text())).toBeGreaterThan(0)
     expect(Number(w.get('[data-testid=tt-count-benches]').text())).toBeGreaterThan(10)
     await w.get('[data-testid=tt-tab-benches]').trigger('click')
@@ -89,7 +97,7 @@ describe('setup dialog', () => {
   })
 
   it('a yard problem is listed on its tab, marks the tab, and Start does not start', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     await openTab(w, 'yard')
     expect(w.get('[data-testid=tt-yard-readout]').text()).toContain('Capacity')
     await w.get('[data-testid=tt-yard-target]').setValue('150')
@@ -101,7 +109,7 @@ describe('setup dialog', () => {
   })
 
   it('ASCs per block: one per block goes with Start', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     await openTab(w, 'yard')
     expect(input(w, 'tt-yard-ascs-2').checked).toBe(true)
     await w.get('[data-testid=tt-yard-ascs-1]').setValue(true)
@@ -109,7 +117,7 @@ describe('setup dialog', () => {
   })
 
   it('strict checks is off by default; checking it sets the store and is remembered', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     await openTab(w, 'advanced')
     expect(input(w, 'tt-strict-checks').checked).toBe(false)
     await w.get('[data-testid=tt-strict-checks]').setValue(true)
@@ -118,13 +126,13 @@ describe('setup dialog', () => {
     wrapper = null
     pinia = createPinia()
     setActivePinia(pinia)
-    const again = mountDialog()
+    const again = await mountDialog()
     await openTab(again, 'advanced')
     expect(input(again, 'tt-strict-checks').checked).toBe(true)
   })
 
   it('subsystem modes default to real; the chosen modes go with Start', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     await openTab(w, 'yard')
     expect(input(w, 'tt-mode-quay-real').checked).toBe(true)
     await w.get('[data-testid=tt-mode-quay-instant]').setValue(true)
@@ -135,7 +143,7 @@ describe('setup dialog', () => {
   })
 
   it('the yard starts pre-filled at 60 % by default; the empty start goes with Start', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     await openTab(w, 'yard')
     expect(input(w, 'tt-yard-start-prefilled').checked).toBe(true)
     expect(input(w, 'tt-yard-target').value).toBe('60')
@@ -144,11 +152,79 @@ describe('setup dialog', () => {
   })
 
   it('the warm-up start shows its length field and goes with Start', async () => {
-    const w = mountDialog()
+    const w = await mountDialog()
     await openTab(w, 'yard')
     expect(w.find('[data-testid=tt-yard-warmup]').exists()).toBe(false)
     await w.get('[data-testid=tt-yard-start-warmup]').setValue(true)
     await w.get('[data-testid=tt-yard-warmup]').setValue('1')
     expect((await start(w)).yard).toMatchObject({ start: { mode: 'warmup' } })
+  })
+})
+
+describe('start screen', () => {
+  const card = (w: VueWrapper, id: string) => w.get(`[data-testid=tt-preset-card][data-scenario="${id}"] input`)
+
+  it('shows a card per scenario with the default chosen, and Start runs it', async () => {
+    const w = mountHome()
+    expect(w.findAll('[data-testid=tt-preset-card]')).toHaveLength(3)
+    expect((card(w, 'TTI Algeciras baseline').element as HTMLInputElement).checked).toBe(true)
+    expect(w.find('[data-testid=tt-setup-body]').exists()).toBe(false)
+    expect((await start(w)).name).toBe('TTI Algeciras baseline')
+  })
+
+  it('choosing a card changes the facts, the picture and what Start sends', async () => {
+    const w = mountHome()
+    const facts = w.get('[data-testid=tt-home-facts]').text()
+    const picture = w.get('.art img').attributes('src')
+    await card(w, 'Small automated').setValue()
+    expect(w.get('[data-testid=tt-home-facts]').text()).not.toBe(facts)
+    expect(w.findAll('.art img').map((i) => i.attributes('src'))).not.toEqual([picture])
+    expect((await start(w)).name).toBe('Small automated')
+  })
+
+  it('keeps an edit on the way back, says so, and forgets it when another scenario is chosen', async () => {
+    const w = await mountDialog()
+    await openTab(w, 'yard')
+    await w.get('input[name=stsCount]').setValue(7)
+    await w.get('[data-testid=tt-setup-back]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid=tt-home-edited]').exists()).toBe(true)
+    await card(w, 'Small automated').setValue()
+    expect(w.find('[data-testid=tt-home-edited]').exists()).toBe(false)
+    await card(w, 'TTI Algeciras baseline').setValue()
+    expect(w.find('[data-testid=tt-home-edited]').exists()).toBe(false)
+  })
+
+  it('Test benches opens on the benches, and the chosen one shows on the way back', async () => {
+    const w = mountHome()
+    await w.get('[data-testid=tt-home-benches]').trigger('click')
+    await w.get('[data-testid=tt-fixture-row][data-scenario=landside-morning-peak]').trigger('click')
+    await w.get('[data-testid=tt-setup-back]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid=tt-home-bench]').text()).toContain('Test bench:')
+    expect((await start(w)).name).toBe('landside-morning-peak')
+  })
+
+  it('names the tab to fix when a setting is wrong, and submitting opens it', async () => {
+    const w = await mountDialog()
+    await openTab(w, 'yard')
+    await w.get('[data-testid=tt-yard-target]').setValue('150')
+    // the browser-side range check is not what this covers
+    w.get('[data-testid=tt-yard-target]').element.removeAttribute('max')
+    await w.get('[data-testid=tt-setup-back]').trigger('click')
+    await flushPromises()
+    expect(w.get('[data-testid=tt-home-problem]').text()).toContain('Yard and equipment')
+    await w.get('form').trigger('submit')
+    await flushPromises()
+    expect(startScenario).not.toHaveBeenCalled()
+    expect(tabButton(w, 'yard').attributes('aria-selected')).toBe('true')
+  })
+
+  it('over a run it is the settings alone', () => {
+    useTwinStore().hasScenario = true
+    const w = mountHome()
+    expect(w.find('[data-testid=tt-home]').exists()).toBe(false)
+    expect(w.find('[data-testid=tt-setup-body]').exists()).toBe(true)
+    expect(w.find('[data-testid=tt-setup-back]').exists()).toBe(false)
   })
 })

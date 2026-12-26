@@ -69,11 +69,13 @@ import { assertValidScenario } from '../scenario/validate'
 // inbound road (`landside.stallReverse`), event `TruckReversingIntoStall`, invariant `landside.stall-reverse-in`; a
 // pick's rehandle-room check also counts the drops of trucks holding a stall of the block. Event-log hashes and the
 // landside goldens change.
-// 0.76.0: a twin lift is set down end to end in one ground lane, both boxes at once (two `StsGrounded` at one time, on
+// 0.76.0: transfer stalls 4.5 m apart instead of 5.5 m (`STALL_PITCH_M`), so the ASC legs clear the trucks in the outer
+// stalls. Truck routes and ASC trolley moves to the stalls change length: event-log hashes and the landside goldens change.
+// 0.77.0: a twin lift is set down end to end in one ground lane, both boxes at once (two `StsGrounded` at one time, on
 // `<sts>-GP<n>f` and `<sts>-GP<n>a`), after one ground-position decision; it was one lane per box. The aft box of a pair
 // is offered to SHCs once one is on its way for the fore box; an SHC with `twinCarry` can take both
 // (`twinPositions.ts`). Invariant `position.no-overlap`. Event-log hashes and goldens with twin lifts change.
-export const ENGINE_VERSION = '0.76.0'
+export const ENGINE_VERSION = '0.77.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
