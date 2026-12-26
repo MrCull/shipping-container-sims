@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fail when sim code sets an audio level outside the shared gain helpers (AGENTS.md "Volume and mute", #392). Every
+// Fail when sim code sets an audio level outside the shared gain helpers (docs/agents/app-shell.md "Volume and mute", #392). Every
 // sim sound plays at its own gain times its channel's gain: `gainFor(soundGain, channel)` for a one-shot sound or a
 // Web Audio gain node, `followMasterGain(element, soundGain, channel)` for an element that keeps playing, both from
 // `src/stores/audio.ts` (`scaleGain(soundGain, gain)` for a pure module handed the channel gain as a getter).
@@ -74,7 +74,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   }
   const bad = files.flatMap((f) => findViolations(readFileSync(f, 'utf8')).map((v) => `${f}:${v.line} ${why[v.rule]}: ${v.text}`))
   if (bad.length) {
-    console.error(`Sim audio outside the shared gain helpers (AGENTS.md "Volume and mute"; see the header of scripts/check-sim-audio-gain.mjs):\n${bad.join('\n')}`)
+    console.error(`Sim audio outside the shared gain helpers (docs/agents/app-shell.md "Volume and mute"; see the header of scripts/check-sim-audio-gain.mjs):\n${bad.join('\n')}`)
     process.exit(1)
   }
 }

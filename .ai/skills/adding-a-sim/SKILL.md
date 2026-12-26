@@ -151,7 +151,7 @@ The landing page will automatically move the card from "Coming Soon" to "Ready t
 
 ### 6. Audio integration
 
-Every sound names its channel and plays through the shared audio store, so the master, music and effects sliders and mute-all change it live: AGENTS.md, **Volume and mute** (`gainFor` for one-shot sounds and Web Audio gain nodes, `followMasterGain` for music and narration). Add no flags to the audio store. `AudioControls.vue` is rendered in the sim header by `SimPage.vue`, so a sim needs no audio UI of its own.
+Every sound names its channel and plays through the shared audio store, so the master, music and effects sliders and mute-all change it live: `docs/agents/app-shell.md`, **Volume and mute** (`gainFor` for one-shot sounds and Web Audio gain nodes, `followMasterGain` for music and narration). Add no flags to the audio store. `AudioControls.vue` is rendered in the sim header by `SimPage.vue`, so a sim needs no audio UI of its own.
 
 ## Conventions
 
