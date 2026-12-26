@@ -3,12 +3,14 @@
  * `<git common dir>/bg-heavy.lock`, its holder named in `bg-heavy.holder`. Node has no flock call, so a `flock` child
  * locks a descriptor this process passes it: the lock belongs to the shared open file description and stays held
  * after the child exits, until `release()` closes the descriptor (or this process dies, which frees it too).
+ * Without a `flock` binary (Git Bash on Windows) it takes bg.sh's fallback instead: the directory `bg-heavy.d`, made
+ * atomically, holding the owner's native pid; a dead owner counts as free.
  */
 import { execFileSync, spawn } from 'node:child_process'
-import { closeSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 
 export interface HeavyLock {
-  /** False when the lock was skipped (`BG_HEAVY_HELD=1`) or no `flock` exists on this machine. */
+  /** False when the lock was skipped (`BG_HEAVY_HELD=1`) or this is not a git checkout. */
   taken: boolean
   release(): void
 }
@@ -43,6 +45,58 @@ function flockChild(fd: number, nonBlocking: boolean): Promise<number | null> {
   })
 }
 
+function readTrimmed(path: string): string {
+  try {
+    return readFileSync(path, 'utf8').trim()
+  } catch {
+    return ''
+  }
+}
+
+const waitMessage = (base: string) => `waiting for heavy lock held by ${readTrimmed(`${base}.holder`) || 'unknown'}`
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM' // running, but another user's
+  }
+}
+
+/** The lock without `flock`, the same directory as the mkdir branch of `scripts/bg.sh`. */
+async function acquireDirLock(base: string, options: HeavyLockOptions): Promise<HeavyLock> {
+  const dir = `${base}.d`
+  let said = false
+  for (;;) {
+    try {
+      mkdirSync(dir)
+      break
+    } catch (error) {
+      // EPERM: Windows, while the last holder's directory is still being deleted.
+      if (!['EEXIST', 'EPERM'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+    }
+    const owner = Number(readTrimmed(`${dir}/pid`))
+    if (owner && !isAlive(owner)) {
+      rmSync(dir, { recursive: true, force: true })
+      continue
+    }
+    if (!said) options.onWait?.(waitMessage(base))
+    said = true
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  writeFileSync(`${dir}/pid`, `${process.pid}\n`)
+  writeFileSync(`${base}.holder`, `${options.holder}\n`)
+  let held = true
+  return {
+    taken: true,
+    release() {
+      if (held) rmSync(dir, { recursive: true, force: true })
+      held = false
+    },
+  }
+}
+
 const NOT_TAKEN: HeavyLock = { taken: false, release: () => {} }
 
 export async function acquireHeavyLock(options: HeavyLockOptions): Promise<HeavyLock> {
@@ -55,16 +109,10 @@ export async function acquireHeavyLock(options: HeavyLockOptions): Promise<Heavy
   const code = await flockChild(fd, true)
   if (code === null) {
     closeSync(fd)
-    return NOT_TAKEN // no flock binary (Git Bash on Windows): run unlocked
+    return acquireDirLock(base, options)
   }
   if (code !== 0) {
-    let current = 'unknown'
-    try {
-      current = readFileSync(`${base}.holder`, 'utf8').trim() || 'unknown'
-    } catch {
-      /* no holder file */
-    }
-    options.onWait?.(`waiting for heavy lock held by ${current}`)
+    options.onWait?.(waitMessage(base))
     await flockChild(fd, false)
   }
   writeFileSync(`${base}.holder`, `${options.holder}\n`)
