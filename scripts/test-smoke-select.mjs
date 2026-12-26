@@ -11,7 +11,7 @@ const names = (r) => r.groups.map((g) => g.group)
 
 test('labels only: each smoke:<group> label, with the label as the reason', () => {
   const r = pick(['smoke:camera', 'smoke:yard', 'bug'], ['src/sims/terminal-twin/modules/unmappedThing.ts'])
-  assert.deepEqual(names(r), ['home-wall', 'camera', 'yard'])
+  assert.deepEqual(names(r), ['home-wall', 'camera', 'yard', 'weight'])
   assert.match(r.groups.find((g) => g.group === 'camera').reasons.join(), /label smoke:camera/)
 })
 
@@ -29,7 +29,7 @@ test('paths only: the map assigns groups, with the path as the reason', () => {
 
 test('union of labels and paths', () => {
   const r = pick(['smoke:setup'], ['src/sims/terminal-twin/modules/bayViewerLayout.ts'])
-  assert.deepEqual(names(r), ['home-wall', 'setup', 'vessel'])
+  assert.deepEqual(names(r), ['home-wall', 'setup', 'vessel', 'weight'])
 })
 
 test('the plain smoke label runs every group', () => {
@@ -78,7 +78,7 @@ test('docs next to shared src/ code do not turn a sim-only change into core', ()
 })
 
 test('the pinch-gesture module maps to camera, which holds the phone pinch spec', () => {
-  assert.deepEqual(names(pick([], ['src/sims/terminal-twin/modules/pinchGesture.ts'])), ['home-wall', 'camera'])
+  assert.deepEqual(names(pick([], ['src/sims/terminal-twin/modules/pinchGesture.ts'])), ['home-wall', 'camera', 'weight'])
 })
 
 test('a changed smoke spec selects its own group; a shared spec helper selects all', () => {
@@ -104,7 +104,7 @@ test('Terminal Twin map lines are scoped to its folder: another sim whose file n
 })
 
 test('the same names inside Terminal Twin still select their groups', () => {
-  assert.deepEqual(names(pick([], ['src/sims/terminal-twin/modules/boomArm.ts'])), ['home-wall', 'equipment'])
+  assert.deepEqual(names(pick([], ['src/sims/terminal-twin/modules/boomArm.ts'])), ['home-wall', 'equipment', 'weight'])
   assert.deepEqual(names(pick([], ['src/sims/terminal-twin/TerminalTwin.vue'])), ['home-wall', 'shell'])
 })
 
@@ -120,12 +120,12 @@ test('a change outside the sim folders under src/ keeps core', () => {
   assert.deepEqual(names(pick([], ['src/stores/audio.ts'])), ['core', 'shell'])
 })
 
-test('smoke:<group> labels do not bring core back on a sim-only change; smoke:core, the smoke label or a map line naming core do', () => {
+test('smoke:<group> labels do not bring core back on a sim-only change; smoke:core, the smoke label do', () => {
   const sim = ['src/sims/stowage-master/modules/scoring.ts']
   assert.deepEqual(names(pick(['smoke:camera'], sim)), ['home-wall', 'camera'])
   assert.deepEqual(names(pick(['smoke:core', 'smoke:camera'], sim)), ['core', 'camera'])
   assert.deepEqual(names(pick(['smoke'], sim)), GROUPS)
-  assert.deepEqual(names(pick([], ['src/sims/terminal-twin/tests/browser/renderBudget.ts'])), ['core'])
+  assert.deepEqual(names(pick([], ['src/sims/terminal-twin/tests/browser/renderBudget.ts'])), ['home-wall', 'weight'])
 })
 
 test('every map line is scoped to a folder or is a shared src/ path outside src/sims/', () => {
@@ -144,4 +144,12 @@ test('a Lock & Load file named like a Terminal Twin area selects only its own gr
     'src/sims/lock-and-load/composables/useCamera.ts',
   ]
   for (const f of files) assert.deepEqual(names(pick([], [f])), ['home-wall', 'lock-and-load'], f)
+})
+
+test('a model change alone counts triangles, and each model folder brings its own area', () => {
+  const of = (path) => names(pick([], [`src/sims/terminal-twin/assets/models/${path}`]))
+  assert.deepEqual(of('shc/shc.glb'), ['home-wall', 'equipment', 'weight', 'engine'])
+  assert.deepEqual(of('containers/container-40.glb'), ['home-wall', 'yard', 'weight'])
+  assert.deepEqual(of('trucks/truck.glb'), ['home-wall', 'camera', 'equipment', 'weight', 'engine'])
+  assert.deepEqual(of('hero-equipment/hero-shc.glb'), ['home-wall', 'equipment', 'weight'])
 })

@@ -2,8 +2,9 @@
 // group (on one test, or across the tests of one file). A group is a Playwright tag, in the details argument
 // (`test('title', { tag: '@camera' }, ...)`) or the title (`test('title @core', ...)`); other tags (`@load`,
 // `@baseline`) are not groups and are not counted. Groups: scripts/smoke-groups.mjs; path map: scripts/smoke-select.mjs.
+// Also fails when scripts/smoke-map.txt names a `models/<name>` folder that does not exist: such a line selects nothing.
 // Test: node --test scripts/test-check-smoke-groups.mjs
-import { readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { GROUPS } from './smoke-groups.mjs'
@@ -61,6 +62,22 @@ export function smokeSpecs(root, dir = 'src') {
   return out
 }
 
+/**
+ * The `models/<name>` patterns of the smoke map that match no folder, as "line: pattern". `folders(scope)` lists the
+ * folder names under `assets/models/` of the `[scope]` a line stands under.
+ */
+export function deadModelFolders(mapText, folders) {
+  let scope = ''
+  return mapText.split(/\r?\n/).flatMap((line, i) => {
+    if (/^\s*#/.test(line)) return []
+    const section = /^\[(.*)\]$/.exec(line.trim())
+    if (section) scope = section[1]
+    return [...line.matchAll(/(?<!assets\/)models\/([\w-]+)(\/?)/g)]
+      .filter(([, name, slash]) => !folders(scope).some((d) => (slash ? d === name : d.startsWith(name))))
+      .map(([pattern]) => `${i + 1}: ${pattern}`)
+  })
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
   const specs = smokeSpecs(root)
@@ -68,6 +85,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (problems.length) {
     console.error(`check-smoke-groups: every smoke spec needs exactly one group tag (${GROUPS.map((g) => '@' + g).join(' ')}):`)
     for (const p of problems) console.error(`  ${p}`)
+    process.exit(1)
+  }
+  const dead = deadModelFolders(readFileSync(join(root, 'scripts/smoke-map.txt'), 'utf8'), (scope) => {
+    const dir = join(root, scope, 'assets/models')
+    return existsSync(dir) ? readdirSync(dir) : []
+  })
+  if (dead.length) {
+    console.error('check-smoke-groups: scripts/smoke-map.txt names model folders that do not exist:')
+    for (const d of dead) console.error(`  line ${d}`)
     process.exit(1)
   }
   console.log(`check-smoke-groups: ${specs.length} smoke specs, one group each.`)

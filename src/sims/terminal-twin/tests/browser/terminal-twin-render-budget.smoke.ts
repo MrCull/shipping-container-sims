@@ -10,7 +10,7 @@
  * guard runs on the smoke build instead (the default server for `dev`, locally and in CI, #323, #344): a production
  * bundle with the dev API kept, so the renderer code it measures is the one users get. The opt-in Vite dev server
  * (`SMOKE_SERVER=dev`) gives the same counts. Run alone with `pnpm run test:smoke --project=dev terminal-twin-render-budget`.
- * Belongs to the core smoke set (`@core`): it runs on every PR that changes `src/`.
+ * Its own smoke group (`@weight`): it runs on every PR that can change what is drawn (`scripts/smoke-map.txt`).
  * `RENDER_BUDGET_UPDATE=1` writes the measured counts into the budget file with a reason placeholder and passes; replace
  * the placeholder with what got heavier or lighter and why (a unit test fails while it is there).
  */
@@ -36,7 +36,7 @@ const POSES: Record<keyof typeof RENDER_BUDGETS, CameraPose> = {
   'yard-closeup': { target: { x: 125, y: 3, z: 222.75 }, distance: 10, azimuth: 0.46365, polar: 0.72973 },
 }
 
-test('TTI baseline on High at fixed cameras stays within the rendering budget @core', async ({ page }) => {
+test('TTI baseline on High at fixed cameras stays within the rendering budget @weight', async ({ page }) => {
   test.setTimeout(300_000)
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`))

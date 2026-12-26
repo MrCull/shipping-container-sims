@@ -117,7 +117,8 @@ and `composables/useFrameBenchmark.ts` (runner). It reads quality, camera and pl
 in temporary worktrees, runs them one at a time under the heavy lock in a windowless Chrome at 1600x900, prints the comparison and
 writes each JSON to `docs/benchmarks/`. `--passes 2` runs A B B A, which shows the noise; one pass is enough to see whether a build holds
 60 fps. It fails when the browser has no real GPU. On Windows it asks for full speed for its browser, which
-otherwise can land on the efficiency cores. Run nothing else meanwhile. Compare its numbers only with other windowless runs: the canvas differs from a pane or a window.
+otherwise can land on the efficiency cores. Run nothing else meanwhile. It also times
+a fixed piece of work every two seconds: when over 10 % of those take more than twice the fastest, it calls the run VOID and records nothing. Compare its numbers only with other windowless runs: the canvas differs from a pane or a window.
 
 How to run it by hand:
 
@@ -324,6 +325,10 @@ triangles (covered by `sts-asset.test.ts` caps), a 1080p window, a production bu
 
 - **Current main, the reference for the next windowless run: 2026-12-26 02:56 UTC, ENGINE_VERSION 0.79.0, commit 53db38d (#482 and #485 together).** `tt:frame-bench origin/main`: headless Chrome on the same Intel Arc 130V laptop, canvas 1600x854 at dpr 1, one pass. File: `docs/benchmarks/terminal-twin-benchmark-20261226T025621Z-headless-intel-arc-130v-gpu-8gb-53db38d.json`.
   - 60 fps in all 20 stages (longest frame 17.4 ms). Mean GPU 7.23 ms, `cpuMs` 3.63 ms. Overview High GPU 7.1 ms, p99 16.9 ms; Close-up High 11.6 ms, the dearest stage, p99 16.9 ms. x3600 achieved x2,813.
+- **Main with #496, the repeat of the faster stages: 2026-12-26 13:59 UTC, ENGINE_VERSION 0.80.0, commit 2aa8495 (no app change since b310fef).** Same machine, browser and canvas, one pass, the first with the speed check. File: `docs/benchmarks/terminal-twin-benchmark-20261226T135911Z-headless-intel-arc-130v-gpu-8gb-2aa8495.json`.
+  - 58.8 to 60 fps in all 20 stages. Mean GPU 9.36 ms, `cpuMs` 6.12 ms. The four stages above x60: 59.4 to 59.9 fps, `cpuMs` 7.32 ms, x3600 achieved x2,357.
+  - The fixed work took 2.0 ms (median), and about 7.5 ms in short spells in the first 40 s: slow in 10 %, just inside the limit. GPU time also ran above the 12:42 run of the same app code (7.71 ms), so differences of about 2 ms between single passes are noise on this laptop.
+  - Open question: `cpuMs` at x600, x1200 and x3600 is 4.3, 4.6 and 4.7 ms on the #490 branch, 5.4, 6.0 and 6.2 on the #491 branch, and 7.5 to 8.4 in both usable runs of main since. #491 keeps a map of the stack heights up to date as boxes move (`stackShade.ts`), which costs most when the sim runs fast. Not measured on its own yet.
 - **Main with #486 to #493 at full speed: 2026-12-26 12:42 UTC, ENGINE_VERSION 0.80.0, commit b310fef.** Same machine, browser and canvas, one pass, with `cli/fullSpeed.ts`. File: `docs/benchmarks/terminal-twin-benchmark-20261226T124209Z-headless-intel-arc-130v-gpu-8gb-b310fef.json`.
   - The 16 stages at x60: 59.8 to 60 fps, `cpuMs` 2.8 to 4.6 ms (53db38d: 2.5 to 4.6). Mean over all 20 stages: GPU 7.71 ms, `cpuMs` 4.55 ms. Overview High GPU 5.8 ms, Close-up High 10.0 ms with one 50 ms frame.
   - The four faster stages ran at 58.8 to 59.8 fps with `cpuMs` 6.4 to 8.4 ms (53db38d: 4.1 to 4.7), and x3600 achieved x2,091 against x2,813. Other commands ran on the laptop at about that time, so repeat those stages before calling it a slowdown.
@@ -351,7 +356,7 @@ on the reference laptop. Fill them in here.
   and assertions are ratios: `simPerWallSecond`, `advancedFraction`. Never assert an absolute frame count or fps, and
   never sample a fixed number of frames: CI runs software WebGL on a loaded 2-core runner.
 - Budget assertions use deterministic quantities (draw calls, triangles, culled counts), e.g. `terminal-twin-perf.smoke.ts`:
-  TTI overview under 450 draw calls and 2M triangles, over 80% culled near one crane.
+  TTI overview under 450 draw calls, over 80% culled near one crane. Triangles have one limit, in `renderBudget.budget.ts`.
 - Specs that need a real frame rate are tagged `@load` in the title. CI runs `pnpm run test:smoke --grep-invert @load`;
   run `@load` specs locally on real hardware. Current `@load` specs: Auto steps down and recovers
   (`terminal-twin-perf.smoke.ts`, uses `setFrameLoad` and `setAutoThresholds`), x3600 sustains 600 sim s per wall s
