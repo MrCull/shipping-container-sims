@@ -21,7 +21,9 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // 840 to 850 calls (start), 351 to 355 (overview) and 129 to 132 (yard close-up), triangles +0.1 to +1 %; one moment alone
   // swings between about 780 and 910 calls at start on either engine.
   // What the overview pays for: coast, town and port (#474, about 86k triangles) and the parked trailers (#476, about 38k).
-  start: { calls: 879, triangles: 1_232_990 },
-  overview: { calls: 360, triangles: 528_372 },
-  'yard-closeup': { calls: 150, triangles: 692_656 },
+  // Then the parked lorries became vehicles with wheels, glass and shadows (#502): overview 360 to 362 calls and 528,372 to 531,812
+  // triangles; start and yard close-up 18,240 triangles lighter, as parked vehicles out of view are not drawn.
+  start: { calls: 878, triangles: 1_214_750 },
+  overview: { calls: 362, triangles: 531_812 },
+  'yard-closeup': { calls: 149, triangles: 674_416 },
 }

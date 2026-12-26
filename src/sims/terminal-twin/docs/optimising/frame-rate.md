@@ -1,6 +1,6 @@
 # Optimising browser frame rate
 
-Checked against ENGINE_VERSION 0.80.0.
+Checked against ENGINE_VERSION 0.81.0.
 
 Read this when the 3D view is slow, before you change posing, instancing, LODs, quality profiles or shadows, and when
 you write a smoke test that looks at frames. The pipeline itself is described in [../rendering-3d.md](../rendering-3d.md);
@@ -183,7 +183,7 @@ Recorded numbers section below. The laptop run is #262.
 | Idle drawing | `modules/drawSchedule.ts` | paused and still: 4 draws a second | battery and fan noise, not fps |
 | Render resolution | `resolutionScale` (0.65 / 0.85 / 1, cap 2 x DPR) | fill-rate only | no help when main-thread bound |
 | Sky, water, ground | `modules/skyDome.ts`, `water.ts`, `groundDetail.ts` | per-pixel cost only, one extra draw call (the sky) | the same on every level; `resolutionScale` scales it; no GPU cost found on the Arc 130V laptop (see Recorded numbers, #471), Iris Xe not measured |
-| Ground wear, landside lot | `modules/groundWear.ts`, `landsideLot.ts` | 4 draw calls (plus the trailers in the shadow pass), about 16k triangles of parked trailers, twice that when they cast shadows | the same on every level; `FILL` and `MAX_LENGTH_M` in `landsideLot.ts` are the levers |
+| Ground wear, landside lot, parked lorries | `modules/groundWear.ts`, `landsideLot.ts`, `parkedTrucks.ts`, `parkedVehicles.ts` | 3 draw calls, and up to 3 each for the trailers and the lorries, shadows included; against plain boxes the TTI overview costs 2 calls and 0.7 % triangles more, a view over the lorry park 1 to 4 % (26 Dec 2026) | the same on every level; `NEAR_M` in `parkedVehicles.ts`, `FILL` and `MAX_LENGTH_M` in `landsideLot.ts` are the levers |
 | Night glow | `nightLights` | glow points drawn | 2 draw calls in all |
 | Pose cost | `SceneModel.containerPose`, `yardPoses`, `wantsContainerOwners`, colour budget | the real limit today | see "What has been tried" |
 

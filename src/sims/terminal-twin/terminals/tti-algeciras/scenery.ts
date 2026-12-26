@@ -22,12 +22,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { jaggedRidge, ridge } from '../../modules/backdropGeometry'
 import { withGroundDetail } from '../../modules/groundDetail'
 import { createFacadeMaterial } from '../../modules/facadeMaterial'
+import { buildParkedTrucks } from '../../modules/parkedTrucks'
 import { buildTrees, type TreeSpot } from '../../modules/trees'
 import { QUAY_ABOVE_WATER_M } from '../../scenario/vesselClasses'
 import type { SceneryContext, TerminalScenery } from '../types'
 import { NORTH_QUAY_LENGTH_M, ROCK, SURROUNDINGS, TTI_GROUND, TTI_ROAD_NORTH_END_X } from './constants'
 import { landGeometry } from './landscape'
-import { basinGeometry, portGeometry, townGeometry } from './townscape'
+import { basinGeometry, PLOT_Y, portGeometry, townGeometry } from './townscape'
 
 /** Built once per page: a reset builds a new scene, and `dispose` only frees the GPU's copy of a geometry. */
 let built: { land: THREE.BufferGeometry; town: ReturnType<typeof townGeometry>; port: ReturnType<typeof portGeometry> } | null = null
@@ -35,7 +36,7 @@ const surroundings = () => (built ??= { land: landGeometry(), town: townGeometry
 
 export const TTI_SCENERY: TerminalScenery = {
   kind: 'tti',
-  parts: ['coast', 'rock', 'hills', 'northQuay', 'shore', 'anchorage', 'tanks', 'landside', 'port', 'fields', 'town', 'trees', 'tarmacSouth', 'northGround', 'seaChannel', 'basinWalls'],
+  parts: ['coast', 'rock', 'hills', 'northQuay', 'shore', 'anchorage', 'tanks', 'landside', 'port', 'parkedTrucks', 'fields', 'town', 'trees', 'tarmacSouth', 'northGround', 'seaChannel', 'basinWalls'],
   modelParts: {
     rock: 'backdrop-rock',
     coast: 'backdrop-coast',
@@ -80,7 +81,9 @@ export const TTI_SCENERY: TerminalScenery = {
     townGroup.name = 'town'
     for (const chunk of town.chunks) townGroup.add(new THREE.Mesh(track(chunk), facade))
     ctx.group.add(townGroup)
-    ctx.add('port', port.geometry, facade, 0, 0, 0)
+    // the lorries cast shadows on the truck park
+    ctx.add('port', port.geometry, facade, 0, 0, 0).receiveShadow = true
+    ctx.group.add(buildParkedTrucks(port.trucks, PLOT_Y, track))
     // over the concrete it lies on, also from kilometres away
     const field = withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetUnits: -4 })), 'country')
     ctx.add('fields', port.fields, field, 0, 0, 0)
