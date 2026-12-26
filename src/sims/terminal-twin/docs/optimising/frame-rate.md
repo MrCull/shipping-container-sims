@@ -157,6 +157,8 @@ Recorded numbers section below. The laptop run is #262.
   2020 (Core i5-1135G7 or Apple M1 class), integrated GPU (Intel Iris Xe or similar), 16 GB, Chrome, 1080p window, engine in its worker.
 - Budget that follows: at most about 300 draw calls and 400k triangles (main plus shadow pass), and under about 8 ms of
   main-thread posing per frame.
+  The TTI overview is over it on High since the surroundings were built (about 465k to 482k triangles, 85k of them the coast,
+  town and trees, all outside the shadow pass); not yet measured on a real GPU.
 - Auto holds a median frame time of about 22 ms (45 fps) with few slow frames by shedding in a fixed ladder (hero cap, hero
   marking resolution, hero off, shadows and resolution, then Medium and Low), but only when quality is what costs the time (see below).
 

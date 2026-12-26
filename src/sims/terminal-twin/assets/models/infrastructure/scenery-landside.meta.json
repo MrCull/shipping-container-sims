@@ -6,8 +6,8 @@
   "units": "m",
   "dimensions": {
     "lengthM": 6000,
-    "widthM": 190,
-    "heightM": 20,
+    "widthM": 56,
+    "heightM": 4.2,
     "tag": "A",
     "reason": "a road and a two-track rail line beside the terminal, as in the reference aerial"
   },
@@ -22,13 +22,13 @@
       "name": "LOD0",
       "parent": "scenery-landside",
       "role": "lod",
-      "description": "Isla Verde road and rail along the landside with a freight train and warehouses (origin at ground level on the road line, x = the terminal's middle)"
+      "description": "Isla Verde road and rail along the landside with a freight train (origin at ground level on the road line, x = the terminal's middle)"
     },
     {
       "name": "landside",
       "parent": "LOD0",
       "role": "mesh",
-      "description": "embankment with road, rail, a freight train and warehouses"
+      "description": "embankment with road, rail and a freight train"
     }
   ],
   "travelLimits": {},
@@ -41,7 +41,7 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 738,
+      "triangles": 472,
       "material": "infra_atlas"
     }
   },
@@ -52,7 +52,7 @@
       "source": "reference aerial of the terminal"
     },
     {
-      "fact": "road 30 m with verge, two tracks at standard gauge, warehouse sizes seeded",
+      "fact": "road 30 m with verge, two tracks at standard gauge",
       "tag": "A",
       "reason": "silhouette only"
     },

@@ -15,7 +15,8 @@ import { buildBackdrop, sceneryFor } from '../modules/backdrop'
 import { clipMeshToHalfSpace, type HullMeshData } from '../modules/meshClip'
 import type { InfraAssets } from '../modules/infrastructureAssets'
 import { presets } from '../scenario/presets'
-import { TTI_GROUND, TTI_PRESET_NAME, TTI_ROAD_NORTH_END_X, TTI_SEA_CHANNEL_Y } from '../terminals/tti-algeciras/constants'
+import { QUAY_ABOVE_WATER_M } from '../scenario/vesselClasses'
+import { TTI_GROUND, TTI_PRESET_NAME, TTI_ROAD_NORTH_END_X } from '../terminals/tti-algeciras/constants'
 
 /** Every triangle corner of a mesh's positions, as a flat array (non-indexed or indexed). */
 function xsOf(mesh: HullMeshData): number[] {
@@ -77,11 +78,16 @@ describe('TTI scenery road and the north land edge', () => {
     expect(graph.nodes['ls:AJ'].x).toBeGreaterThan(TTI_ROAD_NORTH_END_X)
   })
 
-  it('#192: the sea channel plane is not at the 0.04 m height of the road, rails and markings (no z-fight)', () => {
+  it('the sea channel lies at the level of the sea, with walls down to it on both banks and at its inland end', () => {
     const b = buildBackdrop(sceneryFor(TTI_PRESET_NAME), config.quay.lengthM)
     const sea = b.group.getObjectByName('seaChannel') as THREE.Mesh
-    expect(sea.position.y).toBe(TTI_SEA_CHANNEL_Y)
-    expect(Math.abs(sea.position.y - 0.04)).toBeGreaterThanOrEqual(0.03)
+    expect(sea.position.y).toBe(-QUAY_ABOVE_WATER_M)
+    const walls = new THREE.Box3().setFromObject(b.group.getObjectByName('basinWalls')!)
+    expect(walls.min.y).toBeLessThan(sea.position.y)
+    expect(walls.max.x).toBeGreaterThanOrEqual(-TTI_GROUND.northQuayEdgeM)
+    expect(walls.min.x).toBeLessThanOrEqual(-TTI_GROUND.northQuayEdgeM - TTI_GROUND.seaChannelM)
+    // the terminal's apron ends at the quay: it no longer lies under the water
+    expect(sceneryFor(TTI_PRESET_NAME).apronNorthM).toBe(TTI_GROUND.northQuayEdgeM)
     b.dispose()
   })
 
