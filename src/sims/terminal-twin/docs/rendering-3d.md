@@ -574,6 +574,7 @@ length as drawn.
 (`modules/spreaderTelescope.ts`): at LOD0 `spreader_tele_fore|aft` slide in from 40 ft, the rest pose, with their
 twist-locks, and the tubes disappear into the fixed housing (`spreader_geo`). LOD1 and LOD2 have the spreader in one mesh, which is squeezed
 along its length (scale and position, since meshopt put the dequantisation transform there): two draw calls fewer per machine.
+Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two sliding ends in the draw-call budget.
 
 ### SHC
 

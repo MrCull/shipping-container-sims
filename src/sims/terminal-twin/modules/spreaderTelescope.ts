@@ -7,6 +7,9 @@
 import type * as THREE from 'three'
 import { CASTING_SPACING_M, spreaderLengthRatio } from './spreaderMode'
 
+/** A twist-lock is a few centimetres of steel under the end beam: its shadow is never seen, and each would cost a draw call. */
+export const castsSpreaderShadow = (meshName: string): boolean => !meshName.startsWith('twistlock_')
+
 export class SpreaderTelescope {
   private readonly ends: { o: THREE.Object3D; rest: number }[] = []
   private readonly whole: { o: THREE.Object3D; pos: number; scale: number }[] = []

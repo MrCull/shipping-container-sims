@@ -12,7 +12,7 @@ import * as THREE from 'three'
 import { loadGltf } from './containerAssets'
 import { heroBodyMount, heroSpreaderMount, type HeroMount } from './heroEquipmentMount'
 import { spreaderLengthM, type SpreaderMode, type SpreaderShape } from './spreaderMode'
-import { SpreaderTelescope } from './spreaderTelescope'
+import { castsSpreaderShadow, SpreaderTelescope } from './spreaderTelescope'
 import meta from '../assets/models/shc/shc.meta.json'
 
 /** GLTFLoader renames duplicate node names (`wheel_fl_1`); the file's own name is kept in `userData.name`. */
@@ -156,7 +156,7 @@ export class ShcRig {
       lod.traverse((o) => {
         const mesh = o as THREE.Mesh
         if (mesh.isMesh) {
-          mesh.castShadow = n !== 'LOD2'
+          mesh.castShadow = n !== 'LOD2' && castsSpreaderShadow(nodeName(o))
           if (!Array.isArray(mesh.material) && mesh.material.name === SHC_PLATE) {
             mesh.material = shcPlateMaterial(mesh.material as THREE.MeshStandardMaterial, fleetNumber)
             this.plates.push(mesh.material)

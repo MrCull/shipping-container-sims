@@ -14,7 +14,7 @@ import { loadGltf } from './containerAssets'
 import { ASC_MODEL, ascRigValues, ascScaleY } from './ascRig'
 import { heroSpreaderMount, type HeroMount } from './heroEquipmentMount'
 import { spreaderLengthM, type SpreaderMode, type SpreaderShape } from './spreaderMode'
-import { SpreaderTelescope } from './spreaderTelescope'
+import { castsSpreaderShadow, SpreaderTelescope } from './spreaderTelescope'
 import meta from '../assets/models/asc/asc.meta.json'
 
 /** GLTFLoader renames duplicate node names (`hoist_1`); the file's own name is kept in `userData.name`. */
@@ -115,7 +115,7 @@ export class AscRig {
       this.lods.push(lod)
       lod.traverse((o) => {
         const mesh = o as THREE.Mesh
-        if (mesh.isMesh) mesh.castShadow = n !== 'LOD2'
+        if (mesh.isMesh) mesh.castShadow = n !== 'LOD2' && castsSpreaderShadow(nodeName(o))
         const name = nodeName(o)
         const rest = { o, x: o.position.x, y: o.position.y, z: o.position.z }
         if (name === 'gantry') this.gantry.push(rest)

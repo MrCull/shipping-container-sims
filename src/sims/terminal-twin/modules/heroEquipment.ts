@@ -40,6 +40,7 @@ import { loadHeroEquipment, type HeroEquipmentKind } from './heroEquipmentAssets
 import { HERO_EQUIPMENT_HYSTERESIS, selectHeroEquipment, type HeroEquipmentCandidate } from './heroEquipmentSelection'
 import { CameraGate, HERO_FADE_MS, runPrep, type PrepItem } from './heroPrep'
 import { gltfNodeName as nodeName, type HeroEquipmentOffer } from './heroEquipmentMount'
+import { castsSpreaderShadow } from './spreaderTelescope'
 import type { HeroCapField, QualityProfile } from './quality'
 
 /** A failed load is asked for again this long (ms) after the failure, while the spreader stays chosen. */
@@ -389,7 +390,7 @@ export class HeroEquipmentLevel {
     root.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (mesh.isMesh) {
-        mesh.castShadow = true
+        mesh.castShadow = castsSpreaderShadow(nodeName(o))
         const shared = materials && !Array.isArray(mesh.material) ? materials.get(mesh.material.name) : undefined
         if (shared) mesh.material = shared
         heroMeshes.push(mesh)
