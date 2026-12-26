@@ -34,7 +34,8 @@ import { spreadFactor } from '../rng'
 import type { EngineContext, ReactorMap } from '../context'
 import type { EventOf, ShcPhasePayload } from '../events'
 import { cornerSpeedCap, planSegment, positionAt, travelTime, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
-import { edgeBetween, laneAccess, laneGraphOf, laneZonesAt, pathLength, shortestPath, type LaneGraph, type PathGraph, type QueueArea } from '../laneGraph'
+import { edgeBetween, laneAccess, laneGraphOf, laneRoute, laneZonesAt, pathLength, shortestPath, type PathGraph, type QueueArea } from '../laneGraph'
+import { crossingOpen } from '../craneClearance'
 import { earliestStart, mergeWindows, reserve, type WindowSpec } from '../reservations'
 import { canTwinCarry, halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M } from '../twinPositions'
 import { HALF_OFFSET_M } from '../../scenario/vesselClasses'
@@ -65,23 +66,6 @@ const STATUS_AFTER: Record<PlannedType, ShcStatus> = {
   ShcCleared: 'available',
   ShcParked: 'parked',
   ShcQueued: 'queuing-for-work',
-}
-
-/** Where an SHC is at `t` (plan view), from its current trip's motion; at rest it is at its node. */
-export function shcPositionAt(graph: LaneGraph, shc: ShcState, t: number): { x: number; z: number } {
-  const node = graph.nodes[shc.nodeId]
-  const axis = (a: 'x' | 'z', rest: number): number => {
-    let last: MotionSegment | null = null
-    let first: MotionSegment | null = null
-    for (const s of shc.motion) {
-      if (s.axis !== a) continue
-      first ??= s
-      if (s.t0 <= t) last = s
-    }
-    if (last) return positionAt(last, t)
-    return first ? first.from : rest
-  }
-  return { x: axis('x', node.x), z: axis('z', node.z) }
 }
 
 function kinematics(ctx: EngineContext): ShcKinematics {
@@ -319,8 +303,9 @@ export function waypoints(graph: PathGraph & { nodes: Record<string, { zone: str
   }))
 }
 
-function route(graph: LaneGraph, from: string, to: string): string[] {
-  const path = shortestPath(graph, from, to)
+/** The route of a trip planned now: clear of every crane's legs (`craneClearance.ts`). */
+function route(ctx: EngineContext, from: string, to: string): string[] {
+  const path = laneRoute(laneGraphOf(ctx.config), from, to, crossingOpen(ctx.state, ctx.config))
   if (!path) throw new Error(`No lane-graph route ${from} → ${to}`)
   return path
 }
@@ -416,7 +401,7 @@ function goPark(ctx: EngineContext, shc: ShcState): void {
   const instant = ctx.state.subsystems.shc === 'instant'
   const k = kinematics(ctx)
   const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], instant, cornerOf(ctx))
-  const path = route(graph, shc.nodeId, target)
+  const path = route(ctx, shc.nodeId, target)
   trip.driveThrough(waypoints(graph, path).slice(1), scaled(k.driveEmpty, driverFactor(ctx, shc.id)))
   trip.mark('ShcParked')
   const windows = trip.windows()
@@ -530,7 +515,7 @@ function goQueue(ctx: EngineContext, shc: ShcState, spot: string, predicted?: Sh
   const instant = ctx.state.subsystems.shc === 'instant'
   const k = kinematics(ctx)
   const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], instant, cornerOf(ctx))
-  const path = route(graph, shc.nodeId, spot)
+  const path = route(ctx, shc.nodeId, spot)
   trip.driveThrough(waypoints(graph, path).slice(1), scaled(k.driveEmpty, driverFactor(ctx, shc.id)))
   trip.mark('ShcQueued')
   const windows = trip.windows()
@@ -688,6 +673,7 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
   const { state } = ctx
   const graph = laneGraphOf(ctx.config)
   const here = graph.nodes[shc.nodeId]
+  const open = crossingOpen(state, ctx.config)
   shc.status = 'waiting-for-dispatch'
   const jobs = openJobsOf(state)
     .sort((a, b) => a.readyAt - b.readyAt || (a.id < b.id ? -1 : 1))
@@ -705,11 +691,11 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
           z: pad.z,
           kind: 'load' as const,
           padId: pad.id,
-          distanceM: Math.round(pathLength(graph, route(graph, shc.nodeId, graph.padNode[pad.id])) * 1000) / 1000,
+          distanceM: Math.round(pathLength(graph, route(ctx, shc.nodeId, graph.padNode[pad.id])) * 1000) / 1000,
         }
       }
       const lane = state.groundPositions[j.groundPositionId].lane
-      const entry = graph.nodes[laneAccess(graph, lane, j.x).walk[0]]
+      const entry = graph.nodes[laneAccess(graph, lane, j.x, open).walk[0]]
       const aft = twinCarryPartner(ctx, shc, j)
       return {
         jobId: j.id,
@@ -719,7 +705,7 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
         readyAt: j.readyAt,
         x: j.x,
         z: graph.laneZ[lane],
-        distanceM: Math.round((pathLength(graph, route(graph, shc.nodeId, entry.id)) + (j.x - entry.x)) * 1000) / 1000,
+        distanceM: Math.round((pathLength(graph, route(ctx, shc.nodeId, entry.id)) + (j.x - entry.x)) * 1000) / 1000,
         ...(aft ? { twin: { jobId: aft.id, containerId: aft.containerId } } : {}),
       }
     })
@@ -896,7 +882,7 @@ function pickupOf(ctx: EngineContext, shc: ShcState, job: ShcJob): Pickup {
   if (notBefore === Infinity) throw new Error(`${shc.id}: box ${job.containerId} (${job.id}) stands behind another box in its lane that no SHC is fetching`)
   const pairX = half === null ? job.x : job.x + (half === 'fore' ? -HALF_OFFSET_M : HALF_OFFSET_M)
   const x = shc.twinJobId ? pairX : job.x
-  const { walk, before } = laneAccess(graph, laneIndex, x)
+  const { walk, before } = laneAccess(graph, laneIndex, x, crossingOpen(state, ctx.config))
   const lane = waypoints(graph, walk)
   return {
     lane,
@@ -914,7 +900,7 @@ function driveToPickup(ctx: EngineContext, shc: ShcState, trip: TripBuilder, pic
   const { lane, before, point } = pickup
   trip.mark('ShcRoutingEmpty')
   trip.driveThrough(
-    [...waypoints(graph, route(graph, shc.nodeId, lane[0].nodeId)).slice(1), ...lane.slice(1, before + 1), point],
+    [...waypoints(graph, route(ctx, shc.nodeId, lane[0].nodeId)).slice(1), ...lane.slice(1, before + 1), point],
     scaled(k.driveEmpty, f),
     'ShcPositioningAtPickup',
   )
@@ -964,7 +950,7 @@ function assignJob(ctx: EngineContext, shc: ShcState, jobId: string, padId: stri
   const cNode = graph.padClearNode[pad.id]
   // The box lies on its STS lane: enter at the spine before it, leave at the spine after it.
   const pickup = pickupOf(ctx, shc, job)
-  const toPad = route(graph, pickup.lane[pickup.lane.length - 1].nodeId, pNode)
+  const toPad = route(ctx, pickup.lane[pickup.lane.length - 1].nodeId, pNode)
   const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], instant, cornerOf(ctx))
   const emptyM = driveToPickup(ctx, shc, trip, pickup, toPad, f, 'ShcPositioningAtDropoff')
   const loadedM = trip.s - emptyM
@@ -1049,7 +1035,7 @@ function assignQueuedJob(ctx: EngineContext, shc: ShcState, job: ShcJob, spot: s
   job.shcId = shc.id
   shc.jobId = job.id
   const pickup = pickupOf(ctx, shc, job)
-  const toSpot = route(graph, pickup.lane[pickup.lane.length - 1].nodeId, spot)
+  const toSpot = route(ctx, pickup.lane[pickup.lane.length - 1].nodeId, spot)
   const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], state.subsystems.shc === 'instant', cornerOf(ctx))
   const emptyM = driveToPickup(ctx, shc, trip, pickup, toSpot, driverFactor(ctx, shc.id))
   const loadedM = trip.s - emptyM
@@ -1075,7 +1061,7 @@ function resumeFromQueue(ctx: EngineContext, shc: ShcState, job: ShcJob, padId: 
   const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], instant, cornerOf(ctx))
   trip.lift = k.liftHeightM
   trip.mark('ShcRoutingLoaded')
-  trip.driveThrough(waypoints(graph, route(graph, shc.nodeId, pNode)).slice(1), loaded, 'ShcPositioningAtDropoff')
+  trip.driveThrough(waypoints(graph, route(ctx, shc.nodeId, pNode)).slice(1), loaded, 'ShcPositioningAtDropoff')
   const loadedM = trip.s
   trip.mark('ShcLowering')
   trip.liftTo(0, k.lift)
@@ -1106,7 +1092,7 @@ function assignLoadJob(ctx: EngineContext, shc: ShcState, job: ShcJob): void {
   const instant = state.subsystems.shc === 'instant'
   const padId = job.wtpPadId as string
   const pNode = graph.padNode[padId]
-  const { walk, before } = laneAccess(graph, state.groundPositions[job.groundPositionId].lane, job.x)
+  const { walk, before } = laneAccess(graph, state.groundPositions[job.groundPositionId].lane, job.x, crossingOpen(state, ctx.config))
   const lane = waypoints(graph, walk)
   const dropPoint: Waypoint = {
     nodeId: walk[before],
@@ -1117,7 +1103,7 @@ function assignLoadJob(ctx: EngineContext, shc: ShcState, job: ShcJob): void {
   }
   const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], instant, cornerOf(ctx))
   trip.mark('ShcRoutingEmpty')
-  trip.driveThrough(waypoints(graph, route(graph, shc.nodeId, pNode)).slice(1), empty, 'ShcPositioningAtPickup')
+  trip.driveThrough(waypoints(graph, route(ctx, shc.nodeId, pNode)).slice(1), empty, 'ShcPositioningAtPickup')
   trip.mark('ShcLocking')
   trip.dwell(k.lockS)
   trip.mark('ShcPickedAtWtp')
@@ -1125,7 +1111,7 @@ function assignLoadJob(ctx: EngineContext, shc: ShcState, job: ShcJob): void {
   trip.mark('ShcRoutingLoaded')
   const emptyM = trip.s
   trip.driveThrough(
-    [...waypoints(graph, route(graph, pNode, walk[0])).slice(1), ...lane.slice(1, before + 1), dropPoint],
+    [...waypoints(graph, route(ctx, pNode, walk[0])).slice(1), ...lane.slice(1, before + 1), dropPoint],
     loaded,
     'ShcPositioningAtDropoff',
   )

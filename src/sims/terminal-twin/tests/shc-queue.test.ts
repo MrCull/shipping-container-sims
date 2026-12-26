@@ -153,7 +153,8 @@ describe('chained-nearest dispatch', () => {
     }
     expect(parkingReturns(oldest)).toBeGreaterThan(0)
     expect(parkingReturns(chained)).toBeLessThan(parkingReturns(oldest))
-    expect(chained.kpiReport().horizontal?.boxesToWtp).toBe(oldest.kpiReport().horizontal?.boxesToWtp)
+    // The run ends with the vessel, while the last boxes are still on their way to a pad.
+    for (const sim of [chained, oldest]) expect(sim.kpiReport().movesCompleted).toBe(24)
   })
 
   it('oldest-job and nearest-job stay selectable and keep idle SHCs parking', () => {

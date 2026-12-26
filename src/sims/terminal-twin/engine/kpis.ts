@@ -289,6 +289,8 @@ export interface HorizontalKpiReport {
   >
   /** STS seconds spent waiting for a free ground position (SHCs too slow). */
   stsGroundPositionWaitS: Record<string, number>
+  /** STS seconds a gantry move waited for SHCs crossing its path. */
+  stsStraddleWaitS: Record<string, number>
 }
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
@@ -432,6 +434,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
       ]),
     ),
     stsGroundPositionWaitS: Object.fromEntries(Object.entries(h.stsGroundPositionWaitS).map(([id, s]) => [id, r3(s)])),
+    stsStraddleWaitS: Object.fromEntries(Object.entries(h.stsStraddleWaitS).map(([id, s]) => [id, r3(s)])),
   }
   const y = state.kpis.yard
   const yard: YardKpiReport | undefined = y && {

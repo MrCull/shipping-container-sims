@@ -980,6 +980,8 @@ export interface HorizontalKpiCounters {
   perShc: Record<string, { jobs: number; emptyDistanceM: number; loadedDistanceM: number; reservationWaitS: number; parkingReturns: number; queueArrivals: number; /** Trips that carried two 20 ft boxes; absent = none. */ twinCarries?: number }>
   /** STS seconds spent waiting for a free ground position. */
   stsGroundPositionWaitS: Record<string, number>
+  /** STS seconds a gantry move waited for straddles crossing its path. */
+  stsStraddleWaitS: Record<string, number>
 }
 
 export interface BerthState {
@@ -1423,7 +1425,7 @@ export function createInitialState(
         )
     }
     const graph = laneGraphOf(config)
-    const horizontal: HorizontalKpiCounters = { boxesToWtp: 0, perShc: {}, stsGroundPositionWaitS: {} }
+    const horizontal: HorizontalKpiCounters = { boxesToWtp: 0, perShc: {}, stsGroundPositionWaitS: {}, stsStraddleWaitS: {} }
     for (const shc of config.shcs ?? []) {
       state.shcs[shc.id] = {
         id: shc.id,
@@ -1436,7 +1438,7 @@ export function createInitialState(
       }
       horizontal.perShc[shc.id] = { jobs: 0, emptyDistanceM: 0, loadedDistanceM: 0, reservationWaitS: 0, parkingReturns: 0, queueArrivals: 0 }
     }
-    for (const s of config.sts) horizontal.stsGroundPositionWaitS[s.id] = 0
+    for (const s of config.sts) horizontal.stsGroundPositionWaitS[s.id] = horizontal.stsStraddleWaitS[s.id] = 0
     const twinPads = config.shcs?.some((s) => s.twinCarry) === true
     for (const p of graph.pads)
       for (const place of twinPads ? [p.id, halfPlaceId(p.id, 'aft'), halfPlaceId(p.id, 'fore')] : [p.id])

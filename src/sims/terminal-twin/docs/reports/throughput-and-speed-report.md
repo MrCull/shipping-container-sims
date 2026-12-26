@@ -414,3 +414,36 @@ At moves scale 1 (seed 1, first 4 h) 0.80.0 gives 57.4 min against 59.5 min.
 
 - Trucks passing a reversing truck: in a what-if where the reverse does not hold the road at all, turnaround in the first 4 h falls to 29.5 min (seeds 1, 2, 3 and 99). The road is drawn 7 m wide, two lanes, but the engine drives it as one. This is an upper bound: a real reverse still sweeps both lanes for part of the time.
 - The teardrop loop as two zones: about 1.7 min less, but a truck coming out of the loop would swing across one going in.
+
+## Step: straddles keep clear of the cranes' legs (ENGINE_VERSION 0.80.0 to 0.81.0)
+
+**Question.** Shuttle carriers drove straight through the legs and bogies of standing cranes. What does keeping them clear (`engine/craneClearance.ts`) cost in driving time and throughput?
+
+**Method.** The TTI presets on both engines with the same seeds, differences paired by seed with 95 % confidence intervals: "TTI Algeciras baseline", 12 h, seeds 1 to 8; "TTI Algeciras, peak day", 12 h, seeds 1 to 4. Contacts are counted once a second between the drawn SHC body and each crane bogie as plan rectangles, one per SHC, crane and rail while it lasts.
+
+| Contacts between SHCs and bogies | 0.80.0 | 0.81.0 |
+|---|---|---|
+| Baseline, 6 h, seed 2026 | 747 | 0 |
+| Baseline, 6 h, seed 1 | 863 | 0 |
+| Baseline, 6 h, seed 2 | 897 | 0 |
+| Peak day, 3 h, seed 1 | 615 | 0 |
+
+| KPI | Baseline 0.80.0 | 0.81.0 | Difference | Peak day 0.80.0 | 0.81.0 | Difference |
+|---|---|---|---|---|---|---|
+| Driving time per SHC job | 131.8 s | 141.8 s | +10.0 +/- 1.8 s | 132.3 s | 137.6 s | +5.3 +/- 3.2 s |
+| Loaded distance per job | 251 m | 302 m | +51 +/- 6 m | 241 m | 273 m | +31 +/- 7 m |
+| Empty distance per job | 350 m | 400 m | +49 +/- 7 m | 363 m | 402 m | +39 +/- 20 m |
+| SHC reservation wait per job | 6.3 s | 4.1 s | -2.2 +/- 0.4 s | 7.9 s | 4.2 s | -3.7 +/- 0.9 s |
+| Moves in 12 h | 1,350 | 1,354 | +4 +/- 15 | 1,901 | 1,914 | +13 +/- 52 |
+| Gross moves per hour per STS | 22.76 | 22.72 | -0.04 +/- 0.49 | 22.19 | 22.37 | +0.18 +/- 0.72 |
+| Truck turnaround | 14.05 min | 13.88 min | -0.17 +/- 0.39 min | 36.63 min | 36.62 min | -0.01 +/- 0.89 min |
+| STS wait for a ground position, all cranes | 7.51 h | 7.59 h | +0.08 +/- 0.75 h | 22.06 h | 22.53 h | +0.47 +/- 1.91 h |
+| STS wait for straddles to cross, all cranes | | 0.39 h | +0.39 +/- 0.07 h | | 0.25 h | +0.25 +/- 0.09 h |
+
+The baseline to its end (seed 2026, four vessels, 4,624 moves both times) takes 37.9 h against 37.7 h; one seed, so not a measured slowdown. No invariant violations in any run.
+
+**Outcome.** Each job drives about 70 to 100 m further, and throughput, crane rate and truck times do not change measurably. The SHCs also wait less for each other's zones; why was not measured.
+
+**Side effect.** `paired-dual-cycle` pairs jobs within `PAIRING_RADIUS_M` (150 m) of route, and routes out of a lane are now longer, so it finds fewer pairs: in `shc-paired-dual-cycle` over 2,400 s it still changes seeds 2 and 3 but no longer seed 1. The TTI presets use `chained-nearest` and are not affected. The default is unchanged.
+
+**Not built.** Crossing between a crane's own landside legs. It might win back part of the extra distance; whether an SHC can turn into the lane there without touching a bogie was not tried.

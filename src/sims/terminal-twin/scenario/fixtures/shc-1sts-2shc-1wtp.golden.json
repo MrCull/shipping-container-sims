@@ -3,7 +3,7 @@
   "seed": 42,
   "status": "ended",
   "endReason": "simDurationS >= 1800",
-  "eventLogHash": "1190202ec65063",
+  "eventLogHash": "0f2bd04164449c",
   "kpis": {
     "simTimeS": 1800,
     "eventsProcessed": 404,
@@ -14,7 +14,7 @@
         "moves": 10,
         "cycles": 10,
         "twinLifts": 0,
-        "grossMovesPerHour": 25.056,
+        "grossMovesPerHour": 23.288,
         "railWaitS": 0
       }
     },
@@ -25,8 +25,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 60,
-        "departedAtS": 1575.608,
-        "turnaroundS": 1515.608,
+        "departedAtS": 1684.69,
+        "turnaroundS": 1624.69,
         "sts": [
           "STS01"
         ]
@@ -40,7 +40,7 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 1515.608,
+        "total": 1624.69,
         "vessels": 1
       }
     },
@@ -199,16 +199,16 @@
         "SHC01": {
           "jobs": 10,
           "emptyDistanceM": 2583.5,
-          "loadedDistanceM": 1316.5,
+          "loadedDistanceM": 1816.5,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 778.509,
+            "parked": 700.829,
             "moving-to-collect": 211.132,
             "queuing-to-collect": 0,
-            "collecting": 343.713,
+            "collecting": 345.35,
             "moving-to-deliver": 35,
             "queuing-to-deliver": 0,
-            "delivering": 431.646
+            "delivering": 507.689
           },
           "handovers": 20,
           "parkingReturns": 10,
@@ -235,6 +235,9 @@
       },
       "stsGroundPositionWaitS": {
         "STS01": 0
+      },
+      "stsStraddleWaitS": {
+        "STS01": 109.082
       }
     },
     "yard": {
@@ -278,7 +281,7 @@
       "IMPORT": {
         "count": 10,
         "departed": 0,
-        "meanS": 1039.033,
+        "meanS": 988.686,
         "maxS": 1666.054
       }
     },
@@ -286,8 +289,8 @@
       "released": 10,
       "started": 10,
       "completed": 10,
-      "leadTimeMeanS": 245.924,
-      "leadTimeMaxS": 302.857,
+      "leadTimeMeanS": 264.072,
+      "leadTimeMaxS": 340.121,
       "boxesLoaded": 0
     },
     "ordering": {

@@ -3,7 +3,7 @@
   "seed": 5,
   "status": "ended",
   "endReason": "simDurationS >= 3600",
-  "eventLogHash": "160f73bb647461",
+  "eventLogHash": "01b2a2998b9f14",
   "kpis": {
     "simTimeS": 3600,
     "eventsProcessed": 326,
@@ -14,7 +14,7 @@
         "moves": 12,
         "cycles": 6,
         "twinLifts": 6,
-        "grossMovesPerHour": 45.337,
+        "grossMovesPerHour": 40.763,
         "railWaitS": 0
       }
     },
@@ -25,8 +25,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 60,
-        "departedAtS": 1092.42,
-        "turnaroundS": 1032.42,
+        "departedAtS": 1199.35,
+        "turnaroundS": 1139.35,
         "sts": [
           "STS01"
         ]
@@ -40,7 +40,7 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 1032.42,
+        "total": 1139.35,
         "vessels": 1
       }
     },
@@ -198,17 +198,17 @@
       "shcs": {
         "SHC01": {
           "jobs": 12,
-          "emptyDistanceM": 1753.5,
-          "loadedDistanceM": 666.5,
+          "emptyDistanceM": 1748,
+          "loadedDistanceM": 972,
           "reservationWaitS": 0,
           "stateS": {
-            "parked": 2979.115,
-            "moving-to-collect": 145.504,
+            "parked": 2935.006,
+            "moving-to-collect": 144.841,
             "queuing-to-collect": 0,
-            "collecting": 211.878,
+            "collecting": 212.694,
             "moving-to-deliver": 21,
             "queuing-to-deliver": 0,
-            "delivering": 242.502
+            "delivering": 286.458
           },
           "handovers": 24,
           "parkingReturns": 6,
@@ -236,6 +236,9 @@
       },
       "stsGroundPositionWaitS": {
         "STS01": 0
+      },
+      "stsStraddleWaitS": {
+        "STS01": 106.93
       }
     },
     "yard": {
@@ -268,8 +271,8 @@
       "ascs": {
         "B01-ASC1": {
           "jobs": 12,
-          "gantryM": 461.484,
-          "trolleyM": 67.55,
+          "gantryM": 474.884,
+          "trolleyM": 56.45,
           "hoistM": 445.824,
           "padWaitS": 0
         }
@@ -279,7 +282,7 @@
       "IMPORT": {
         "count": 12,
         "departed": 0,
-        "meanS": 3065.743,
+        "meanS": 3007.782,
         "maxS": 3463.029
       }
     },
@@ -287,8 +290,8 @@
       "released": 6,
       "started": 6,
       "completed": 6,
-      "leadTimeMeanS": 246.55,
-      "leadTimeMaxS": 333.029,
+      "leadTimeMeanS": 275.808,
+      "leadTimeMaxS": 403.315,
       "boxesLoaded": 0
     },
     "ordering": {

@@ -81,7 +81,7 @@ import { assertValidScenario } from '../scenario/validate'
 // 8 m west of the first stall, so holding bays clear the ASC rail and its fence. Only scenarios with holding positions change.
 // 0.80.0: a truck reversing into its stall gives the inbound road back once its cab is past the road edge, not when it has
 // stopped, 1.5 m further in. Truck start times change: event-log hashes and the landside goldens change.
-export const ENGINE_VERSION = '0.80.0'
+export const ENGINE_VERSION = '0.81.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

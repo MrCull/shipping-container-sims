@@ -80,7 +80,8 @@ test('ASC close-up: hero spreaders within the High cap, none requested before, n
   const w = watch(page)
   await open(page, 'yard-no-mixed-length')
   await page.waitForFunction(() => window.__tt!.scene()?.ascAssets === 'loaded' && window.__tt!.scene()?.containerAssets === 'loaded')
-  await page.evaluate(() => window.__tt!.runTo(300))
+  // no SHC by the block at this time: one within hero range would load its own close-up model as well
+  await page.evaluate(() => window.__tt!.runTo(330))
   await page.evaluate(() => window.__tt!.pause())
   await page.evaluate(() => window.__tt!.viewPreset('overview'))
   await page.waitForTimeout(1500)
