@@ -6,7 +6,8 @@
  *   node scripts/merge-pr.mjs <number> [--dry-run]
  *
  * Refuses unless the PR is open, not a draft, free of conflicts and green: the lint/test and browser smoke jobs must have
- * passed, and nothing else may have failed but the Azure preview deploy. Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
+ * passed, and nothing else may have failed but the Azure preview deploy. Also refuses a PR that was tested against an older
+ * engine than main now has (`staleReason`). Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
  */
 import { spawnSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -52,18 +53,35 @@ export function refusal(pr, checks) {
   if (!['clean', 'unstable', 'has_hooks'].includes(pr.mergeable_state)) {
     return `GitHub says ${pr.mergeable_state} (dirty: a conflict, blocked: a required check or review is missing)`
   }
+  const red = notGreen(checks)
+  return red.length ? `not green: ${red.join(', ')}` : null
+}
+
+/** The jobs that stop a merge, each as "name (conclusion)". */
+export function notGreen(checks) {
   const newest = new Map()
   for (const c of checks) if (!newest.has(c.name) || c.id > newest.get(c.name).id) newest.set(c.name, c)
-  const notGreen = GATES.filter((name) => newest.get(name)?.conclusion !== 'success')
+  const red = GATES.filter((name) => newest.get(name)?.conclusion !== 'success')
   for (const c of newest.values()) {
     if (GATES.includes(c.name) || OPTIONAL.includes(c.name)) continue
-    if (!['success', 'skipped', 'neutral', 'cancelled'].includes(c.conclusion)) notGreen.push(c.name)
+    if (!['success', 'skipped', 'neutral', 'cancelled'].includes(c.conclusion)) red.push(c.name)
   }
-  return notGreen.length ? `not green: ${notGreen.map((n) => `${n} (${newest.get(n)?.conclusion ?? newest.get(n)?.status ?? 'no run'})`).join(', ')}` : null
+  return red.map((n) => `${n} (${newest.get(n)?.conclusion ?? newest.get(n)?.status ?? 'no run'})`)
+}
+
+/**
+ * Why a green PR must be synced with main first, or null: main changed the engine of a sim this PR also changes, after
+ * the PR's last sync. Its checks then ran against the old engine, and main went red twice that way (#474, #485: a guide the
+ * PR changed named the old ENGINE_VERSION). Both lists hold paths changed since the PR and main parted.
+ */
+export function staleReason(prFiles, mainFiles) {
+  const sims = new Set(mainFiles.map((f) => /^src\/sims\/([^/]+)\/engine\//.exec(f)?.[1]).filter(Boolean))
+  const sim = [...sims].find((id) => prFiles.some((f) => f.startsWith(`src/sims/${id}/`)))
+  return sim ? `main has a newer ${sim} engine than this PR was tested with: run scripts/sync-main.sh on its branch, push, and wait for CI` : null
 }
 
 /** REST through `gh api`: `gh pr` uses GraphQL, which cloud sessions refuse. gh fills in {owner} and {repo}. */
-function api(path, { method = 'GET', body } = {}) {
+export function api(path, { method = 'GET', body } = {}) {
   const args = ['api', '-X', method, `repos/{owner}/{repo}/${path}`, ...(body ? ['--input', '-'] : [])]
   const r = spawnSync('gh', args, { encoding: 'utf8', input: body && JSON.stringify(body), maxBuffer: 1 << 26 })
   if (r.error) throw r.error
@@ -72,7 +90,7 @@ function api(path, { method = 'GET', body } = {}) {
 }
 
 /** Every page of a list; `pick` takes the array out of a page. */
-function pages(path, pick = (page) => page) {
+export function pages(path, pick = (page) => page) {
   const out = []
   for (let page = 1; ; page++) {
     const items = pick(api(`${path}?per_page=100&page=${page}`))
@@ -82,12 +100,18 @@ function pages(path, pick = (page) => page) {
 }
 
 /** The PR, asked again while GitHub is still working out whether it merges (`unknown`). */
-async function pullRequest(number) {
+export async function pullRequest(number) {
   for (let left = 5; ; left--) {
     const pr = api(`pulls/${number}`)
     if (pr.state !== 'open' || pr.mergeable_state !== 'unknown' || left === 0) return pr
     await sleep(3000)
   }
+}
+
+/** The paths changed on each side since the PR and main parted. */
+function changedSince(pr) {
+  const files = (range) => (api(`compare/${range}`).files ?? []).map((f) => f.filename)
+  return [files(`${pr.base.sha}...${pr.head.sha}`), files(`${pr.head.sha}...${pr.base.ref}`)]
 }
 
 async function main(argv) {
@@ -100,7 +124,7 @@ async function main(argv) {
   const commits = pages(`pulls/${number}/commits`).map(({ commit }) => splitMessage(commit.message))
   const { subject, body } = squashMessage({ number: pr.number, title: pr.title, commits })
   console.log(`${subject}\n\n${body}\n`)
-  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs))
+  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)) ?? staleReason(...changedSince(pr))
   if (why) {
     console.error(`merge-pr: refused: #${number}: ${why}`)
     return 1
