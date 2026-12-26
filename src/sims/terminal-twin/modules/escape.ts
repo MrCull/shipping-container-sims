@@ -25,6 +25,8 @@ export interface EscapeState {
 
 /** The thing one Esc press closes, or null when nothing is open. */
 export function escapeTarget(s: EscapeState): EscapeTarget | null {
+  // the start screen opens the saves over itself
+  if (s.savesOpen && !s.hasScenario) return 'saves'
   if (s.phase === 'setup') return s.hasScenario && !s.loading ? 'setup' : null
   if (s.savesOpen) return 'saves'
   if (s.dashboardOpen && s.hasScenario) return 'dashboard'

@@ -60,6 +60,10 @@ describe('escapeTarget', () => {
     expect(escapeTarget({ ...closed, phase: 'setup', loading: true })).toBeNull()
   })
 
+  it('closes the saves opened from the start screen, before any run', () => {
+    expect(escapeTarget({ ...closed, phase: 'setup', hasScenario: false, savesOpen: true })).toBe('saves')
+  })
+
   it('ignores the run-view layers while the setup dialog is the one on screen', () => {
     const behindSetup = { ...closed, phase: 'setup' as const, savesOpen: true, inspectorOpen: true, selected: true }
     expect(escapeTarget(behindSetup)).toBe('setup')

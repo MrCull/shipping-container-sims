@@ -119,6 +119,22 @@ const en = {
   'clock.elapsed': 'T+{hms}',
   'clock.elapsedDays': 'T+{days}d {hms}',
 
+  // Start screen
+  'home.label': 'Terminal Twin, new scenario',
+  'home.title': 'Terminal Twin',
+  'home.pitch': 'Watch an automated container port at work, from the ship to the truck, at any speed.',
+  'home.choose': 'Choose a scenario',
+  'home.bench': 'Test bench: {name}',
+  'home.fact.vessels': 'Ships',
+  'home.fact.sts': 'Quay cranes',
+  'home.fact.blocks': 'Yard blocks',
+  'home.fact.hours': 'Simulated hours',
+  'home.edited': 'Starts with your changes to the settings.',
+  'home.more': 'More',
+  'home.settings': 'Settings',
+  'home.benches': 'Test benches',
+  'home.saves': 'Load a run',
+
   // Setup dialog
   'setup.title': 'New scenario',
   'setup.intro': 'Choose what to run, then press Start. The other tabs hold the vessels, the yard and equipment, and the seed and start date. The same seed always gives the same run.',
@@ -151,7 +167,6 @@ const en = {
   'setup.section.hasError': '{tab} (needs fixing)',
   'setup.footer.selected': 'Selected',
   'setup.footer.fix': 'To fix before Start: {tabs}',
-  'setup.heroAlt': 'Aerial render of the Algeciras terminal: blue ship-to-shore cranes along the quay and automated stacking blocks behind it.',
   'setup.heroKicker': 'Terminal operations digital twin',
   'setup.chip.blocks': 'Yard blocks: {value}',
   'setup.chip.vessels': 'Vessels: {value}',
@@ -298,6 +313,7 @@ const en = {
   'setup.errorSeed': 'The seed must be a whole number ≥ 0',
   'setup.cancel': 'Cancel',
   'setup.starting': 'Starting…',
+  'setup.back': 'Back',
   'setup.startButton': 'Start',
 
   // Setup: quay, cranes and the vessel table (TT-09)
@@ -1102,6 +1118,7 @@ const en = {
   'topbar.saves': 'Save / Load',
   'topbar.savesHint': 'Save, load, export and import runs; jump back to a rewind point',
   'saves.title': 'Save, load and rewind',
+  'saves.titleLoad': 'Load a saved run',
   'saves.close': 'Close',
   'saves.storageUnavailable': 'Browser storage is unavailable (private mode or blocked site data). Saving to the browser is off; exporting and importing files still works.',
   'saves.failed': 'Save failed: {error}',

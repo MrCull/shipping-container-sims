@@ -155,7 +155,7 @@ onBeforeUnmount(() => {
       <DashboardHost v-if="store.dashboardOpen && store.hasScenario" />
     </div>
     <ShortcutHelp v-if="store.helpOpen && store.phase === 'running'" />
-    <SavesDialog v-if="store.savesOpen && store.phase === 'running'" />
+    <SavesDialog v-if="store.savesOpen && (store.phase === 'running' || !store.hasScenario)" />
     <SetupDialog v-if="store.phase === 'setup'" />
   </div>
 </template>

@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.75.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -33,6 +33,7 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:frame-report` | `cli/frameReport.ts` | Read one in-app benchmark file, or compare two |
 | `tt:sounds`, `tt:sounds:check` | `cli/sounds/build.ts` (+ `cli/sounds/synth.ts`) | Write or check the synthesized WAV files (CI) |
 | `tt:card` | `scripts/tt-home-card.mjs` | Regenerate the home card PNG |
+| `tt:menu-art` | `scripts/tt-menu-art.mjs` | Regenerate the start screen pictures |
 
 Support files: `cli/handlerSets.ts` (named `--handlers` sets), `cli/snapshotFile.ts` (streamed JSON for huge
 snapshots), `cli/assets/glb.ts` (GLB JSON-chunk reader for the budget check).
@@ -343,6 +344,9 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
 - `tt:card`: drives `scripts/screenshot.mjs` at 1200x630: loads `TTI Algeciras baseline` (seed 7, 10:00 start), runs
   `TT_CARD_HOURS` (default 1) sim hours, hides the UI, `cameraTo('STS104', 380)`, writes
   `src/sims/terminal-twin/assets/home-card.png` (committed). Re-run when visuals change.
+- `tt:menu-art`: renders each preset in its own view and hour (`SHOTS` in the script) and writes
+  `src/sims/terminal-twin/assets/menu/<id>.webp` (1920x1080) and `<id>-card.webp` (480x270), committed. `--only <id>`
+  for one, `--draft` for a fast small try into `.screenshots/`. Software WebGL: several minutes for the TTI presets.
 
 ## Repo scripts relevant to the sim
 

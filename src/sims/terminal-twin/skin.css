@@ -290,6 +290,44 @@ body:has(.terminal-twin) .top-right-controls .audio-btn:hover {
   }
 }
 
+/* The start screen runs edge to edge: the page header lies on its picture, and its title is the one that shows. */
+body:has(.tt-home) .sim-header {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 60;
+  background: none;
+  border: 0;
+  pointer-events: none;
+}
+
+body:has(.tt-home) .sim-header .back-btn {
+  height: 2.2rem;
+  background: var(--tt-panel);
+  border-color: var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+  color: var(--tt-text);
+  font-family: var(--tt-font);
+  font-size: var(--tt-text-xs);
+  font-weight: 600;
+  pointer-events: auto;
+}
+
+body:has(.tt-home) .sim-header .sim-name {
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+body:has(.tt-home) .top-right-controls .audio-btn {
+  background: var(--tt-panel);
+  border-color: var(--tt-border);
+}
+
+/* No run, no frame rate. */
+body:has(.tt-home) .top-right-controls .header-slot {
+  display: none;
+}
+
 /* Outline icons (TtIcon.vue) */
 .tt-icon {
   width: 1.1em;
