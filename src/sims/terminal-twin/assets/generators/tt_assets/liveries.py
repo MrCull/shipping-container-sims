@@ -1,4 +1,4 @@
-"""Container livery atlas: one tile per shipping line, plus the corrugation normal map.
+"""Container livery atlas: one tile per shipping line.
 
 Each tile holds the regions a container face samples (pixel rects, origin at
 the tile's top-left):
@@ -44,8 +44,8 @@ REGIONS = {
 METAL = '#b4b9bf'
 
 # Far-field atlas (#256): same tile layout rendered at FAR_ATLAS_W x FAR_ATLAS_H, drawn with an enlarged wordmark and a coarse rib
-# shading, blended in by the renderer beyond about 65 to 100 m. Pitches: far 1.2 m (about 10 ribs on a 40 ft side), LOD0
-# geometry 0.56 m, hero and real 0.25 m.
+# shading, blended in by the renderer beyond about 65 to 100 m. The far ribs are
+# faint and 1.2 m apart (about 10 on a 40 ft side): the renderer draws the real 0.25 m ones until they are too fine to see.
 FAR_ATLAS_W = 1024
 FAR_ATLAS_H = FAR_ATLAS_W * ATLAS_H // ATLAS_W   # 1536
 FAR_RIB_PITCH_M = 1.2
@@ -140,7 +140,8 @@ def atlas_manifest():
         'genericIndex': GENERIC_INDEX,
         'liveries': [
             {'index': i, 'line': l['line'], 'ownerPrefix': l['owner'], 'body': l['body'], 'text': l['text'],
-             'wordmark': l['wordmark'], 'typeface': l['font'].replace('.ttf', ''), 'tag': 'A'}
+             'wordmark': l['wordmark'], 'typeface': l['font'].replace('.ttf', ''),
+             'spacing': l['spacing'], 'shear': l['shear'], 'accent': l.get('accent'), 'tag': 'A'}
             for i, l in enumerate(ATLAS_TILES)
         ],
         'leasing': [
@@ -227,8 +228,8 @@ def _draw_far_sides(canvas, r, liv):
         for k in range(count):
             # valley band (darkest) with a lighter slope on each flank, then the rib top left as body colour
             vx = x0 + pitch * (k + 0.5)
-            canvas.rect(vx - pitch * 0.30, y0, vx + pitch * 0.30, y1, shade(body, 0.90))
-            canvas.rect(vx - pitch * 0.17, y0, vx + pitch * 0.17, y1, shade(body, 0.72))
+            canvas.rect(vx - pitch * 0.30, y0, vx + pitch * 0.30, y1, shade(body, 0.97))
+            canvas.rect(vx - pitch * 0.17, y0, vx + pitch * 0.17, y1, shade(body, 0.90))
         # The wordmark sits on a flat panel of body colour so the ribs never cut through the letters.
         pw, ph = w * (0.94 if name == 'side40' else 0.92), h * 0.74
         canvas.rect((x0 + x1) / 2 - pw / 2, (y0 + y1) / 2 - ph / 2, (x0 + x1) / 2 + pw / 2, (y0 + y1) / 2 + ph / 2, body)
@@ -318,33 +319,8 @@ def render_atlas(path, fonts_dir, samples=16, far=False):
     bpy.ops.render.render(write_still=True)
 
 
-# Corrugation profile over one pitch (u in [0, 1)): valley, slope, rib top, slope, valley.
-# Shared with the LOD0 geometry so LOD1's normal map lines up with LOD0's ribs.
+# Corrugation profile over one pitch (u in [0, 1)): valley, slope, rib top, slope, valley. Used by the hero faces, and by
+# the renderer's shader for every other level (modules/boxPaint.ts, checked by tests/generator-constants.test.ts).
 RIB_BASE_HALF = 0.30   # fraction of the pitch
 RIB_TOP_HALF = 0.175
 RIB_DEPTH_M = 0.038
-
-
-def write_corrugation_normal_map(path, pitch_m, width=128, height=4):
-    """Tangent-space normal map of the side-wall corrugation (tiles along u)."""
-    import math
-    slope_w = (RIB_BASE_HALF - RIB_TOP_HALF) * pitch_m
-    a = math.atan2(RIB_DEPTH_M, slope_w)
-    sx, cz = math.sin(a), math.cos(a)
-    row = []
-    for i in range(width):
-        u = (i + 0.5) / width
-        d = abs(u - 0.5)
-        if RIB_TOP_HALF < d < RIB_BASE_HALF:
-            nx = -sx if u < 0.5 else sx   # rising flank faces -u, falling flank +u
-            n = (nx, 0.0, cz)
-        else:
-            n = (0.0, 0.0, 1.0)
-        row.append((n[0] * 0.5 + 0.5, n[1] * 0.5 + 0.5, n[2] * 0.5 + 0.5, 1.0))
-    img = bpy.data.images.new('corrugation-normal', width, height, alpha=False, float_buffer=False)
-    img.colorspace_settings.name = 'Non-Color'
-    pixels = [c for _ in range(height) for px in row for c in px]
-    img.pixels.foreach_set(pixels)
-    img.filepath_raw = path
-    img.file_format = 'PNG'
-    img.save()

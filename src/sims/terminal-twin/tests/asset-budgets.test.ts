@@ -130,7 +130,7 @@ describe('asset budget check', () => {
     )
     for (const a of report.assets.filter((x) => x.kind === 'container')) {
       expect(a.lods.LOD1.triangles).toBe(12)
-      expect(a.lods.LOD0.triangles).toBeGreaterThan(200)
+      expect(a.lods.LOD0.triangles).toBeGreaterThan(150)
     }
   })
 

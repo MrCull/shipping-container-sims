@@ -76,7 +76,6 @@ def build_containers(out_dir, previews=True, samples=48):
     os.makedirs(tmp, exist_ok=True)
 
     atlas_png = os.path.join(tmp, 'livery-atlas.png')
-    normal_png = os.path.join(tmp, 'corrugation-normal.png')
     print('[containers] rendering livery atlas', flush=True)
     LV.render_atlas(atlas_png, FONTS)
     print('[containers] rendering far-field livery atlas', flush=True)
@@ -93,13 +92,11 @@ def build_containers(out_dir, previews=True, samples=48):
         img.save_render(os.path.join(preview_dir, 'livery-atlas.webp'), scene=scene)
 
     B.reset_scene()
-    LV.write_corrugation_normal_map(normal_png, C.TARGET_PITCH_M)
 
     for size in C.SIZES:
         B.reset_scene()
         atlas = B.load_image(atlas_png, name='livery-atlas')
-        normal = B.load_image(normal_png, non_color=True, name='corrugation-normal')
-        root, info = C.build_container(size, atlas, normal)
+        root, info = C.build_container(size, atlas)
         name = info['name']
         print(f'[containers] {name}: LOD0 {info["triangles"]["LOD0"]} tris, LOD1 {info["triangles"]["LOD1"]} tris', flush=True)
         B.export_glb(root, os.path.join(out_dir, f'{name}.glb'))

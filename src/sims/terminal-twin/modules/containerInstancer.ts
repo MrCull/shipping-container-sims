@@ -4,14 +4,14 @@
  * Until the GLBs have loaded it draws procedural placeholder boxes (one
  * InstancedMesh per size, coloured by livery). Once `setAssets` is called it
  * draws one InstancedMesh per size × LOD:
- *   - LOD0 (~300-440 triangles) for at most `lod0Cap` boxes nearest the camera
+ *   - LOD0 (about 190 triangles) for at most `lod0Cap` boxes nearest the camera
  *     and within `lod0DistanceM` (with hysteresis so boxes do not flicker
  *     between LODs at the threshold);
  *   - Close-up markings (#119, #143) on top of either LOD: the visible faces of boxes within `closeupDistanceM`
  *     (`exposedFaces.ts`: a stacked yard box hides what its neighbours touch) are drawn as decals from a texture
  *     atlas, nearest first up to `closeupFaceBudget` faces (`containerCloseups.ts`). The plain instanced box is
  *     the fallback for every face without one;
- *   - LOD1 (12 triangles, normal-mapped corrugation at the same pitch) for the rest.
+ *   - LOD1 (12 triangles) for the rest. The corrugation and weathering of every level are the shader's (`boxPaint.ts`).
  * Each instance carries a `liveryIndex` attribute (atlas tile = shipping line). A box pushed with a `tint` (colour
  * by, #130) takes the generic tile and an instance colour that turns its grey body into the tint, flat in the close-up
  * and the placeholder; no tint (-1) keeps the livery.

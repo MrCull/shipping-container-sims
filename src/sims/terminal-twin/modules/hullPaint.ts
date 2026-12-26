@@ -41,7 +41,8 @@ export function noisePixels(size = NOISE_SIZE): Uint8Array<ArrayBuffer> {
 }
 
 let noise: THREE.DataTexture | null = null
-function noiseTexture(): THREE.DataTexture {
+/** The noise as a repeating texture, one per page (also the containers', `boxPaint.ts`). */
+export function paintNoiseTexture(): THREE.DataTexture {
   if (noise) return noise
   noise = new THREE.DataTexture(noisePixels(), NOISE_SIZE, NOISE_SIZE)
   noise.wrapS = noise.wrapT = THREE.RepeatWrapping
@@ -72,7 +73,7 @@ export function paintHull(material: THREE.MeshStandardMaterial, layout: HullPain
   const anyOf = (rects: number[][]) => `min( 1.0, ${rects.map((r) => `hullIn( uv, ${rect(r)} )`).join(' + ')} )`
   material.onBeforeCompile = (shader, renderer) => {
     livery.call(material, shader, renderer)
-    shader.uniforms.hullNoise = { value: noiseTexture() }
+    shader.uniforms.hullNoise = { value: paintNoiseTexture() }
     shader.uniforms.hullShape = { value: new THREE.Vector2(deckY, seed) }
     shader.vertexShader = shader.vertexShader
       .replace(

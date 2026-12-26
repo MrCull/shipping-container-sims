@@ -2,11 +2,11 @@
 
 Hierarchy (glTF names):
   container-<size>          root, origin = bottom centre (ground contact)
-    LOD0                    detailed (~300-440 triangles)
-      body                  frame, castings, corrugated side walls, roof, front wall
+    LOD0                    detailed (about 190 triangles)
+      body                  frame, castings, side panels, roof, front wall
       door_left             door leaf + 2 locking bars + handles; pivot at its hinge
       door_right
-    LOD1                    12-triangle box, normal-mapped corrugation (TEXCOORD_1)
+    LOD1                    12-triangle box
 
 Blender axes: X = length (front end -X, door end +X), Y = width, Z = up.
 glTF axes:    X = length (doors at +X), Y = up, Z = width.
@@ -14,7 +14,7 @@ glTF axes:    X = length (doors at +X), Y = up, Z = width.
 import math
 
 from .blender import MeshBuilder, empty, textured_material
-from .liveries import RIB_BASE_HALF, RIB_DEPTH_M, RIB_TOP_HALF, region_uv_point, region_uv_rect
+from .liveries import region_uv_point, region_uv_rect
 
 # [V] ISO 668 external dimensions (m).
 SIZES = {
@@ -25,15 +25,11 @@ SIZES = {
 
 # [V] ISO 1161 corner casting envelope (m).
 CAST_L, CAST_W, CAST_H = 0.178, 0.162, 0.118
-# [M] Geometric corrugation pitch: about twice the real ~0.28 m pitch, to stay
-# within the ~400-triangle LOD0 budget. LOD1's normal map uses the same pitch.
-TARGET_PITCH_M = 0.56
 DOOR_SWING_DEG = 270  # [P] doors open 270 degrees and rest against the side walls.
 
 BOTTOM_RAIL_TOP = 0.16
 TOP_RAIL_DEPTH = 0.10
-WALL_INSET = 0.05         # side-wall valley plane, inset from the outer envelope
-RIB_OUTSET = WALL_INSET - RIB_DEPTH_M
+WALL_INSET = 0.03         # side-wall panel, inset from the outer envelope (between a rib's crest and its valley)
 EDGE = 0.006              # rails sit just inside the castings' outer faces
 POST_INSET = 0.008
 DOOR_PLANE = 0.03         # door leaves' outer face, inset from the door-end envelope
@@ -42,13 +38,6 @@ HINGE_INSET = 0.01
 # seam, the outer one just past the middle, so the box number sits between the bars and beside the outer one (reference
 # photographs). The hero door (hero_containers.py) and the door markings (containerTextures.ts DOOR_BAR_*) use the same.
 DOOR_BAR_FRACS = (0.17, 0.55)
-
-
-def corrugation(length):
-    """Number of ribs and the actual pitch on a side wall between the corner posts."""
-    span = length - 2 * CAST_L
-    n = max(1, round(span / TARGET_PITCH_M))
-    return n, span / n, -length / 2 + CAST_L
 
 
 def _side_uv(size_key, L, H, side_sign):
@@ -135,21 +124,13 @@ def build_body(size_key):
     ix = hl - 0.06
     pts = [(ix, -fy, zb), (ix, fy, zb), (ix, fy, zt), (ix, -fy, zt)]
     m.quad(pts, dark(), outward=(1, 0, 0))
-    # Corrugated long sides: a valley plane plus trapezoid ribs (3 quads each).
-    n, pitch, x_start = corrugation(L)
+    # Long sides: flat panels, a little inside the rails. The renderer's shader corrugates them (modules/boxPaint.ts).
+    xe = hl - CAST_L
     for sy in (-1, 1):
         uv = _side_uv(size_key, L, H, sy)
-        yv = sy * (hw - WALL_INSET)
-        yr = sy * (hw - RIB_OUTSET)
-        out = (0, sy, 0)
-        pts = [(x_start, yv, zb), (-x_start, yv, zb), (-x_start, yv, zt), (x_start, yv, zt)]
-        m.quad(pts, [uv(p) for p in pts], outward=out)
-        for i in range(n):
-            xc = x_start + (i + 0.5) * pitch
-            xb0, xt0, xt1, xb1 = xc - RIB_BASE_HALF * pitch, xc - RIB_TOP_HALF * pitch, xc + RIB_TOP_HALF * pitch, xc + RIB_BASE_HALF * pitch
-            for (xa, ya), (xb, yb) in (((xb0, yv), (xt0, yr)), ((xt0, yr), (xt1, yr)), ((xt1, yr), (xb1, yv))):
-                pts = [(xa, ya, zb), (xb, yb, zb), (xb, yb, zt), (xa, ya, zt)]
-                m.quad(pts, [uv(p) for p in pts], outward=out)
+        y = sy * (hw - WALL_INSET)
+        pts = [(-xe, y, zb), (xe, y, zb), (xe, y, zt), (-xe, y, zt)]
+        m.quad(pts, [uv(p) for p in pts], outward=(0, sy, 0))
     return m
 
 
@@ -191,11 +172,9 @@ def build_lod1(size_key):
     d = SIZES[size_key]
     L, W, H = d['length'], d['width'], d['height']
     hl, hw = L / 2, W / 2
-    m = MeshBuilder(uv_layers=2)
-    _, pitch, x_start = corrugation(L)
+    m = MeshBuilder()
     side_uv = {1: _side_uv(size_key, L, H, 1), -1: _side_uv(size_key, L, H, -1)}
     door_uv, front_uv = _end_uv('door', W, H, 1), _end_uv('front', W, H, -1)
-    flat_u1 = 0.5  # middle of a rib top: flat normal
 
     def uv0(face, pts):
         if face == '+y':
@@ -208,25 +187,16 @@ def build_lod1(size_key):
             return [front_uv(p) for p in pts]
         return [region_uv_point('solid')] * 4
 
-    def uv1(face, pts):
-        # Same u direction as uv0 (the -Y side reads along +X, the +Y side along -X),
-        # in pitches from the first rib's start, so rib centres sit at u = k + 0.5.
-        if face == '-y':
-            return [((p[0] - x_start) / pitch, p[2]) for p in pts]
-        if face == '+y':
-            return [((-x_start - p[0]) / pitch, p[2]) for p in pts]
-        return [(flat_u1, 0.5)] * 4
-
-    m.box_faces((-hl, -hw, 0), (hl, hw, H), ['+x', '-x', '+y', '-y', '+z', '-z'], uv0, uv1)
+    m.box_faces((-hl, -hw, 0), (hl, hw, H), ['+x', '-x', '+y', '-y', '+z', '-z'], uv0)
     return m
 
 
-def build_container(size_key, atlas_image, normal_image):
+def build_container(size_key, atlas_image):
     """Builds the asset hierarchy; returns (root, info)."""
     d = SIZES[size_key]
     name = f'container-{size_key.lower()}'
     lod0_mat = textured_material('container_lod0', atlas_image, roughness=0.55)
-    lod1_mat = textured_material('container_lod1', atlas_image, roughness=0.55, normal_image=normal_image)
+    lod1_mat = textured_material('container_lod1', atlas_image, roughness=0.55)
     root = empty(name)
     lod0 = empty('LOD0', root)
     body = build_body(size_key)
@@ -239,12 +209,11 @@ def build_container(size_key, atlas_image, normal_image):
         doors[node] = (builder, pivot)
     lod1 = build_lod1(size_key)
     lod1.to_object('LOD1', lod1_mat, root)
-    n, pitch, _ = corrugation(d['length'])
     tris = {
         'LOD0': body.triangles + sum(b.triangles for b, _ in doors.values()),
         'LOD1': lod1.triangles,
     }
-    return root, {'name': name, 'dims': d, 'pivots': {k: v[1] for k, v in doors.items()}, 'ribs': n, 'pitch': pitch, 'triangles': tris}
+    return root, {'name': name, 'dims': d, 'pivots': {k: v[1] for k, v in doors.items()}, 'triangles': tris}
 
 
 def _gl(p):
@@ -284,12 +253,12 @@ def sidecar(size_key, info):
         },
         'nodes': [
             {'name': 'LOD0', 'parent': info['name'], 'role': 'lod', 'description': 'detailed; renderer uses it for the nearest few hundred boxes'},
-            {'name': 'body', 'parent': 'LOD0', 'role': 'mesh', 'description': 'frame, corner castings, corrugated sides, roof, front wall'},
+            {'name': 'body', 'parent': 'LOD0', 'role': 'mesh', 'description': 'frame, corner castings, side panels, roof, front wall'},
             {'name': 'door_left', 'parent': 'LOD0', 'role': 'rig', 'pivot': _gl(pl), 'axis': '+Y',
              'description': 'door leaf hinged at +Z (glTF) side; positive rotation opens it'},
             {'name': 'door_right', 'parent': 'LOD0', 'role': 'rig', 'pivot': _gl(pr), 'axis': '+Y',
              'description': 'door leaf hinged at -Z (glTF) side; negative rotation opens it'},
-            {'name': 'LOD1', 'parent': info['name'], 'role': 'lod', 'description': '12-triangle box with normal-mapped corrugation (TEXCOORD_1)'},
+            {'name': 'LOD1', 'parent': info['name'], 'role': 'lod', 'description': '12-triangle box'},
         ],
         'travelLimits': {
             'door_left': {'type': 'rotation', 'axis': '+Y', 'minDeg': 0, 'maxDeg': DOOR_SWING_DEG, 'rest': 0, 'tag': 'P'},
@@ -304,17 +273,15 @@ def sidecar(size_key, info):
         'liveries': {
             'atlas': 'livery-atlas.json',
             'uv': 'TEXCOORD_0 is authored for atlas tile 0 (HMM); offset by the tile of the instance\'s livery index',
-            'corrugationNormalMap': {'texCoord': 1, 'pitchM': round(info['pitch'], 4), 'ribs': info['ribs']},
+            'corrugation': 'drawn by the renderer (modules/boxPaint.ts) at the hero faces\' 0.25 m pitch; not in this file',
         },
         'provenance': [
             {'fact': f'external dimensions {round(L * 1000)} x {round(W * 1000)} x {round(H * 1000)} mm', 'tag': 'V', 'source': 'ISO 668'},
             {'fact': 'corner casting envelope 178 x 162 x 118 mm at the eight corners', 'tag': 'V', 'source': 'ISO 1161'},
             {'fact': 'twist-lock / stacking points at the corner-casting centres', 'tag': 'V', 'source': 'ISO 1161 (aperture centres approximated)'},
             {'fact': 'two door leaves with two vertical locking bars each, opening 270 degrees', 'tag': 'P', 'source': 'reference photographs (not committed)'},
-            {'fact': f'side-wall corrugation pitch {round(info["pitch"], 3)} m and depth {RIB_DEPTH_M} m', 'tag': 'M',
-             'reason': 'real pitch is about 0.28 m; doubled to fit the ~400-triangle LOD0 budget. LOD1 normal map uses the same pitch so LODs match'},
             {'fact': 'rail, post and door-plane insets', 'tag': 'A'},
-            {'fact': 'front end wall and roof drawn flat (no corrugation)', 'tag': 'M', 'reason': 'triangle budget'},
+            {'fact': 'walls, roof and door leaves modelled flat', 'tag': 'M', 'reason': 'the renderer\'s shader draws the corrugation at its real pitch, for no triangles'},
             {'fact': 'livery colours and wordmarks', 'tag': 'A', 'source': 'livery-atlas.json'},
         ],
     }

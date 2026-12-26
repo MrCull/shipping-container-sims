@@ -28,3 +28,19 @@ export const TEXTURE_LAYOUT = {
 
 /** Metres per corrugation ridge (the shared normal map is authored for it). */
 export const CORRUGATION_PITCH_M = 0.25
+
+/**
+ * Generator constants the corrugation profile is rebuilt from (containers.py, hero_containers.py, liveries.py).
+ * `tests/generator-constants.test.ts` reads the generators and fails when a copy here has drifted.
+ */
+export const HERO_GENERATOR_CONSTANTS = {
+  castLengthM: 0.178,
+  castWidthM: 0.162,
+  ribDepthM: 0.038,
+  heroPitchM: 0.25,
+  doorBands: 4,
+  railBottomM: 0.16,
+  railTopM: 0.1,
+  /** The deepest hero surface inside the box frame (the door leaves' valley): `HERO_DEPTH_BIAS_M` must exceed it. */
+  doorValleyInsetM: 0.075,
+} as const

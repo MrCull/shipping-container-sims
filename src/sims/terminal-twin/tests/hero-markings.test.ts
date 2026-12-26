@@ -109,7 +109,7 @@ function setup(boxes: number, paintCostMs = 0, tick = 0) {
   const closeupPaints: { source: CloseupSource; jobs: PaintJob[] }[] = []
   const hero = new HeroLevel(async () => stubParts(), () => (clock.t += tick), backend)
   hero.setLimits({ boxes })
-  const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: (source, _s, jobs) => closeupPaints.push({ source, jobs }) }, () => null)
+  const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: (source, _s, jobs) => closeupPaints.push({ source, jobs }) })
   const inst = new ContainerInstancer({ '40': 80 }, {}, closeups)
   inst.setHero(hero)
   inst.setAssets(assets())

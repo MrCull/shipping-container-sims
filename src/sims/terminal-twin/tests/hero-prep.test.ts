@@ -123,7 +123,7 @@ function setup(boxes: number) {
   const clock = { t: 1000 }
   const hero = new HeroLevel(async () => stubParts(), () => clock.t)
   hero.setLimits({ boxes })
-  const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} }, () => null)
+  const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} })
   const inst = new ContainerInstancer({ '40': 80 }, {}, closeups)
   inst.setHero(hero)
   inst.setAssets(assets())
@@ -250,7 +250,7 @@ describe('hero level arrival through the instancer', () => {
     let calls = 0
     const hero = new HeroLevel(async () => stubParts(), () => ((calls += 1), (clock.t += 0.4))) // every clock read costs 0.4 ms
     hero.setLimits({ boxes: 32 })
-    const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} }, () => null)
+    const closeups = new ContainerCloseups({ createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} })
     const inst = new ContainerInstancer({ '40': 80 }, {}, closeups)
     inst.setHero(hero)
     inst.setAssets(assets())

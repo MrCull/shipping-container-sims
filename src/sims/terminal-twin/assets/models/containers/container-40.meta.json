@@ -31,7 +31,7 @@
       "name": "body",
       "parent": "LOD0",
       "role": "mesh",
-      "description": "frame, corner castings, corrugated sides, roof, front wall"
+      "description": "frame, corner castings, side panels, roof, front wall"
     },
     {
       "name": "door_left",
@@ -61,7 +61,7 @@
       "name": "LOD1",
       "parent": "container-40",
       "role": "lod",
-      "description": "12-triangle box with normal-mapped corrugation (TEXCOORD_1)"
+      "description": "12-triangle box"
     }
   ],
   "travelLimits": {
@@ -168,7 +168,7 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 440,
+      "triangles": 188,
       "material": "container_lod0"
     },
     "LOD1": {
@@ -179,11 +179,7 @@
   "liveries": {
     "atlas": "livery-atlas.json",
     "uv": "TEXCOORD_0 is authored for atlas tile 0 (HMM); offset by the tile of the instance's livery index",
-    "corrugationNormalMap": {
-      "texCoord": 1,
-      "pitchM": 0.5636,
-      "ribs": 21
-    }
+    "corrugation": "drawn by the renderer (modules/boxPaint.ts) at the hero faces' 0.25 m pitch; not in this file"
   },
   "provenance": [
     {
@@ -207,18 +203,13 @@
       "source": "reference photographs (not committed)"
     },
     {
-      "fact": "side-wall corrugation pitch 0.564 m and depth 0.038 m",
-      "tag": "M",
-      "reason": "real pitch is about 0.28 m; doubled to fit the ~400-triangle LOD0 budget. LOD1 normal map uses the same pitch so LODs match"
-    },
-    {
       "fact": "rail, post and door-plane insets",
       "tag": "A"
     },
     {
-      "fact": "front end wall and roof drawn flat (no corrugation)",
+      "fact": "walls, roof and door leaves modelled flat",
       "tag": "M",
-      "reason": "triangle budget"
+      "reason": "the renderer's shader draws the corrugation at its real pitch, for no triangles"
     },
     {
       "fact": "livery colours and wordmarks",

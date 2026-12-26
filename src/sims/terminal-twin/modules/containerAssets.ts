@@ -17,6 +17,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { ContainerSize } from '../scenario/types'
 import atlas from '../assets/models/containers/livery-atlas.json'
 import { patchContactShadow } from './contactShadow'
+import { paintBox, withBoxSize } from './boxPaint'
+import { loadWordmarkFonts } from './wordmark'
 import { TONE_BRIGHTNESS_RANGE, TONE_HALF, TONE_RADIX, TONE_SATURATION_RANGE, TONE_SCALE, TONE_ZERO } from './boxLivery'
 
 export const CONTAINER_ASSET_URLS: Record<ContainerSize, string> = {
@@ -99,8 +101,15 @@ export function bakeLod(root: THREE.Object3D, node: THREE.Object3D): THREE.Buffe
   return merged
 }
 
-/** Camera distances (m) between which a box's atlas blends from the near to the far atlas (#256). */
+/**
+ * Camera distances (m) between which boxes go from the near to the far atlas (#256). Each box changes over at its own
+ * distance in that range (by its livery and tone), within `FAR_ATLAS_BOX_BLEND_M`: the far wordmark is larger, so a box
+ * that showed both for long read as double lettering.
+ */
 export const FAR_ATLAS_BLEND_M: readonly [number, number] = [65, 100]
+
+/** Distance (m) over which one box fades from one atlas to the other. */
+export const FAR_ATLAS_BOX_BLEND_M = 3
 
 export const FAR_ATLAS_URL = new URL('../assets/models/containers/livery-atlas-far.webp', import.meta.url).href
 
@@ -160,14 +169,26 @@ export function liveryMaterial<T extends THREE.MeshStandardMaterial>(
     if (farMap) {
       shader.uniforms.farMap = { value: farMap }
       shader.uniforms.farRange = { value: new THREE.Vector2(FAR_ATLAS_BLEND_M[0], FAR_ATLAS_BLEND_M[1]) }
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform vec2 farRange;\nvarying float vFarMix;')
+        .replace(
+          '#include <uv_vertex>',
+          `#include <uv_vertex>
+  vec4 farBox = vec4( 0.0, 0.0, 0.0, 1.0 );
+#ifdef USE_INSTANCING
+  farBox = instanceMatrix * farBox;
+#endif
+  float farAt = mix( farRange.x, farRange.y - ${FAR_ATLAS_BOX_BLEND_M.toFixed(1)}, fract( sin( liveryIndex * 47.31 + 1.7 ) * 917.3 ) );
+  vFarMix = smoothstep( farAt, farAt + ${FAR_ATLAS_BOX_BLEND_M.toFixed(1)}, length( ( modelViewMatrix * farBox ).xyz ) );`,
+        )
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D farMap;\nuniform vec2 farRange;')
+        .replace('#include <common>', '#include <common>\nuniform sampler2D farMap;\nvarying float vFarMix;')
         .replace(
           '#include <map_fragment>',
           `#ifdef USE_MAP
   vec4 sampledDiffuseColor = texture2D( map, vMapUv );
   vec4 farDiffuseColor = texture2D( farMap, vMapUv );
-  sampledDiffuseColor = mix( sampledDiffuseColor, farDiffuseColor, smoothstep( farRange.x, farRange.y, length( vViewPosition ) ) );
+  sampledDiffuseColor = mix( sampledDiffuseColor, farDiffuseColor, vFarMix );
   diffuseColor *= sampledDiffuseColor;
 #endif`,
         )
@@ -218,13 +239,15 @@ export function loadContainerAssets(): Promise<ContainerAssets> {
         const root = gltf.scene.children[0] ?? gltf.scene
         const lod0 = findByName(root, 'LOD0')
         const lod1 = findByName(root, 'LOD1')
-        sizes[size] = { lod0: bakeLod(root, lod0), lod1: bakeLod(root, lod1) }
+        sizes[size] = { lod0: withBoxSize(bakeLod(root, lod0), size), lod1: withBoxSize(bakeLod(root, lod1), size) }
         lod0Src ??= materialOf(lod0)
         lod1Src ??= materialOf(lod1)
       }
-      const farAtlas = await loadFarAtlas()
+      const [farAtlas] = await Promise.all([loadFarAtlas(), loadWordmarkFonts()]) // the close-up lettering is painted once, so its fonts come first
       const lod0Material = liveryMaterial(lod0Src!, atlas, true, farAtlas)
       const lod1Material = liveryMaterial(lod1Src!, atlas, true, farAtlas)
+      paintBox(lod0Material, 'body')
+      paintBox(lod1Material, 'block')
       // One atlas texture for every size and LOD (each GLB embeds the same image).
       lod1Material.map = lod0Material.map
       for (const m of [lod0Material, lod1Material]) if (m.map) m.map.anisotropy = 4

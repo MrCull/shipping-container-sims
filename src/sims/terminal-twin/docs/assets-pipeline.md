@@ -1,6 +1,6 @@
 # Asset pipeline
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when you add or change a GLB model, a livery or atlas, a sidecar, an asset budget, or a synthesized sound;
 when `tt:assets:check` or `tt:sounds:check` fails in CI; or when you need the dev asset viewer. How the renderer uses
@@ -126,7 +126,7 @@ Budgets and current counts (from `tt:assets:check`, triangles / draw calls):
 
 | Kind | Budget LOD0 | Budget LOD1 | Budget LOD2 | File max | Current |
 |---|---|---|---|---|---|
-| `container` | 450 / 3 | 12 / 1 | | 400 KB | 20 ft 308 / 3, 12 / 1; 40 and 40HC 440 / 3, 12 / 1; about 135 KB each (mostly the 2048 livery atlas) |
+| `container` | 450 / 3 | 12 / 1 | | 400 KB | 188 / 3, 12 / 1 at every size; about 135 KB each (mostly the 2048 livery atlas) |
 | `hero-container` | 520 / 3 (per face, LOD0 only) | | | 60 KB | 82 to 458 triangles, 2 to 3 draw calls; 20 to 29 KB per face (see Hero container faces) |
 | `hero-equipment` | 8 000 / 12 (per spreader, LOD0 only) | | | 300 KB | STS 2 408 / 12, ASC 2 512 / 5, SHC 2 584 / 5; 59 to 63 KB (see Hero spreaders) |
 | `hero-shc` | 30 000 / 12 (LOD0 only) | | | 1.2 MB | 18 092 / 11; about 300 KB (see Hero SHC body) |
@@ -177,8 +177,8 @@ assets, 5.83 MB. Draw calls in a budget are primitives in the GLB; the renderer 
   two ropes, LOD2 one rod per side and the rope node as an empty only. `build.py#pose_sts` applies the same aim for the
   previews (`raised` preview: boom at 80 degrees).
 - **Provenance tags** (TTI reference pack): `V` verified, `P` photo-supported, `A` approximated, `M` intentional
-  modification (with a `reason`). Anything newly assumed is `A`. Example: container corrugation pitch is `M`, 0.56 m
-  instead of about 0.28 m, to fit the triangle budget.
+  modification (with a `reason`). Anything newly assumed is `A`. Example: container walls modelled flat are `M`, because
+  the shader draws their corrugation.
 - **Rig sliders** in the asset viewer are generated from `travelLimits`, so a new asset gets them for free.
 
 ## Reference photos
@@ -191,10 +191,10 @@ photos into asset directories.
 ## Containers and liveries
 
 - **Geometry** (`tt_assets/containers.py`): ISO 668 sizes `20`, `40`, `40HC` [V], ISO 1161 corner castings [V];
-  corrugated sides (valley plane plus trapezoid ribs), frame rails, corner posts, front wall, two door leaves with two
+  flat side panels (the renderer's shader corrugates them, `modules/boxPaint.ts`), frame rails, corner posts, front wall, two door leaves with two
   locking bars and handles each, hinged at the outer corners (270 deg swing [P]). Attach points: 4 top twist-lock and 4
   bottom stacking points.
-- **LOD1** is a 12-triangle box with a normal map on TEXCOORD_1 (128x4, repeat) of the same rib profile and pitch as LOD0.
+- **LOD1** is a 12-triangle box; its corrugation is the same shader's.
 - **Liveries** (`tt_assets/liveries.py`): `LIVERIES` order = atlas index = per-instance livery index. Lines and owner
   prefixes match `LINE_OWNER_PREFIX` (`scenario/lines.ts`, re-exported by `scenario/builder.ts`); the last entry is the
   generic grey. 11 line tiles: HMM, MSC, Maersk, CMA CGM, Hapag-Lloyd, ONE, Evergreen, COSCO, ZIM, Yang Ming, generic.
@@ -209,8 +209,11 @@ photos into asset directories.
   saturation at 0.65 and value at 0.85, keeps a wordmark contrast of at least 3:1, and checks the generator, the atlas
   json and the placeholder colour (`liveryBodyColour`) agree. Retune a colour there and regenerate the `containers` group.
 - **Far-field atlas** (#256): `liveryMaterial` blends `livery-atlas-far.webp` (1024x1536 WebP rendered by `liveries.py#render_atlas(far=True)`,
-  same tile layout, so the same UVs; enlarged wordmark, coarse 1.2 m rib shading, no owner code) over the embedded near atlas
+  same tile layout, so the same UVs; enlarged wordmark, faint 1.2 m rib shading, no owner code) over the embedded near atlas
   between 65 and 100 m. It is not embedded in the GLBs, so the GLB bytes are unchanged; `livery-atlas.json` has a `far` entry.
+- **Wordmark fonts:** the close-up and hero lettering (`modules/wordmark.ts`) sets a line's name as the atlas does (`typeface`,
+  `spacing`, `shear`, `accent` in `livery-atlas.json`) with the subset fonts in `assets/fonts/`. A new wordmark needs its letters
+  added there (command in the module header).
 - `livery-atlas.json` (committed beside the GLBs) is the renderer's lookup; TEXCOORD_0 is authored for tile 0 (HMM) and
   the renderer offsets per instance (`modules/containerAssets.ts`).
 - **Adding a line:** append it to `LIVERIES` before the generic entry, add its prefix to `LINE_OWNER_PREFIX`, regenerate.

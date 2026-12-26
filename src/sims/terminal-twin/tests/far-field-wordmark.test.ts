@@ -17,14 +17,14 @@ describe('far-field wordmark atlas (#256)', () => {
     const [start, end] = FAR_ATLAS_BLEND_M
     expect(start).toBeGreaterThanOrEqual(60)
     expect(end).toBeLessThanOrEqual(110)
-    expect(end - start).toBeGreaterThanOrEqual(20) // a wide blend is what keeps the switch from popping
+    expect(end - start).toBeGreaterThanOrEqual(20) // boxes change over one by one across this range, not all at once
     const far = new THREE.Texture()
     const mat = liveryMaterial(new THREE.MeshStandardMaterial({ map: new THREE.Texture() }), LIVERY_ATLAS, true, far)
     const s = compile(mat)
     expect(s.uniforms.farMap.value).toBe(far)
     expect(s.uniforms.farRange.value).toEqual(new THREE.Vector2(start, end))
     expect(s.fragmentShader).toContain('texture2D( farMap, vMapUv )')
-    expect(s.fragmentShader).toContain('vViewPosition')
+    expect(s.vertexShader).toContain('vFarMix = smoothstep(') // one value per box: never two wordmarks across one side
     expect(s.fragmentShader).not.toContain('#include <map_fragment>')
     // Same UV, same livery attribute: only the texture changes.
     expect(s.vertexShader.match(/attribute /g)?.length).toBe(1)

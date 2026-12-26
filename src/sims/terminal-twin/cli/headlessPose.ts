@@ -71,7 +71,7 @@ function installCanvasStub(): void {
 export function makeHeadlessRenderer(model: SceneModel): SceneRenderer {
   const backend: AtlasBackend = { createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} }
   installCanvasStub()
-  const renderer = new SceneRenderer(model, { closeups: new ContainerCloseups(backend, () => null) })
+  const renderer = new SceneRenderer(model, { closeups: new ContainerCloseups(backend) })
   renderer.useContainerAssets(stubAssets())
   return renderer
 }

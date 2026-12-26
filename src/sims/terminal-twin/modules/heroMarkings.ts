@@ -16,10 +16,11 @@ import * as THREE from 'three'
 import type { ContainerSize } from '../scenario/types'
 import type { CloseupSource, AtlasPage } from './containerCloseups'
 import { FACE_QUAT, faceFrame } from './containerCloseups'
-import type { Region } from './closeupGeometry'
+import { HERO_GENERATOR_CONSTANTS, type Region } from './closeupGeometry'
 import type { Face } from './exposedFaces'
 import type { HeroMarkStep } from './markStep'
 
+export { HERO_GENERATOR_CONSTANTS }
 export type { HeroMarkStep }
 export type MarkKind = 'side' | 'end'
 
@@ -47,21 +48,6 @@ export function pageSize(kind: MarkKind, step: HeroMarkStep): { w: number; h: nu
  */
 export const heroMarkInsetM = (face: Face): number => (face === 'door' ? 0.035 : 0.01)
 
-/**
- * Generator constants the corrugation profile is rebuilt from (containers.py, hero_containers.py, liveries.py).
- * `tests/generator-constants.test.ts` reads the generators and fails when a copy here has drifted.
- */
-export const HERO_GENERATOR_CONSTANTS = {
-  castLengthM: 0.178,
-  castWidthM: 0.162,
-  ribDepthM: 0.038,
-  heroPitchM: 0.25,
-  doorBands: 4,
-  railBottomM: 0.16,
-  railTopM: 0.1,
-  /** The deepest hero surface inside the box frame (the door leaves' valley): `HERO_DEPTH_BIAS_M` must exceed it. */
-  doorValleyInsetM: 0.075,
-} as const
 const { castLengthM: CAST_L_M, castWidthM: CAST_W_M, ribDepthM: RIB_DEPTH_M, heroPitchM: HERO_PITCH_M, doorBands: DOOR_BANDS, railBottomM: RAIL_BOTTOM_M, railTopM: RAIL_TOP_M } = HERO_GENERATOR_CONSTANTS
 
 /**

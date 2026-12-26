@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -83,7 +83,16 @@ history behind the display time (display time never goes back). Ingest details: 
 - **Placeholders first.** One `InstancedMesh` per size in the livery body colour, so the scene is usable at once.
   `modules/containerAssets.ts#loadContainerAssets` (cached per page, shared with the asset viewer) then swaps in 6
   InstancedMeshes: 3 sizes x LOD0/LOD1. LOD0 is the body and closed doors merged into one geometry; LOD1 is a 12-triangle
-  box with a normal-mapped corrugation at the same pitch, so switching LOD does not pop.
+  box. Both are flat: the shader draws their corrugation, so switching LOD does not pop.
+- **Steel (`modules/boxPaint.ts`).** `paintBox(material, level)` patches the materials of every level (`body` LOD0, `block`
+  LOD1, `stowed` ROB boxes, `face` close-up decals, `hero` hero faces) with the same fragment code, from the box-local
+  position: corrugation at the hero generator's 0.25 m pitch on walls, front, roof and door bands (normal and valley shade,
+  box-filtered over the pixel, so far ribs melt instead of making a moire), then light weathering: chalked paint, dirt and
+  rust runs, rust on the frame, roof dust, a repainted patch. The weathering is seeded by the box's `liveryIndex` value
+  (`CloseupSource.code` hands it to the close-up and hero faces), so a box looks the same at every distance; a colour-by
+  tint has code 0 and gets corrugation only, so it matches the legend. No draw call, no triangle, no per-instance byte on the
+  instanced boxes; beyond about 0.3 m of box per pixel the fine weathering is skipped (one noise read instead of three). Keep it
+  light: the owner asked for less dirt on 2026-11-12. Tests: `tests/box-paint.test.ts`.
 - **Capacity.** Per size, the scenario's container count. With landside trucks, every size gets
   `min(2500, ceil(daily truck profile * 0.5) + scripted trucks + 60)` extra for boxes trucks create during the run
   (`SceneRenderer` constructor). Instances beyond capacity are not drawn.
@@ -130,8 +139,7 @@ Above the close-up level, within `HERO_DISTANCE_M` (15 m, hysteresis 1.15) of th
 `heroBoxes x 3` faces (`selectFaces` with hysteresis); the frustum test is the instancer's cull, and there is no line-of-sight
 test against other stacks or equipment. Each chosen face is one instance of its `hero-<size>-<kind>` model (the -Z side is the
 side model turned 180 degrees), instanced per (size, kind, part): draw calls are bounded by the kinds in use. The white paint
-takes livery or tint from the instance colour; wear (rust, scuffs) comes from the box's `wearFor` seed (per-instance detail map
-offset and amount), so a box looks the same at every zoom and after a rewind. The plain box and the close-up decals stay under
+takes livery or tint from the instance colour; wear is the shared weathering of `boxPaint.ts`, by the box's code (`wearFor`'s seed only offsets the detail maps), so a box looks the same at every zoom and after a rewind. The plain box and the close-up decals stay under
 and over it (polygon offset -1 against the decals' -2; hero markings replace the close-up decal on a full hero face, #260). Models are fetched the first time a face of
 that size and kind is chosen (`heroAssets.ts`, the only non-dev file that names `models/hero`); until they arrive the close-up
 level shows, and `onReady` marks the close-up pass dirty so a still camera redraws. Low draws none and requests none.
@@ -351,8 +359,8 @@ software canvas (`containerTextures.ts`, 40 boxes); a phone's GPU-backed canvas 
 | Marking tiles, page packing | end pages used 1536 x 1536 of 2048 x 2048 (44 % unused), side pages 1920 of 2048 rows | | done: pages are exactly their tiles (`HERO_MARK_PAGE_TILES`, WebGL 2 takes any size): end pages 40 % smaller, side pages 6 % | none |
 | Lettering paint | | 1.7 to 3 ms a box | | |
 | Chipped paint | | was 8.2 ms a box (70 % of a face's paint: thousands of rectangles and a full-tile erase); now one pattern fill over the lettering's boxes only, about 0.7 ms | done | lighter look (owner asked for it toned down) |
-| Wear: speckle, rust streaks, dents (canvas) | | 0.7 to 1 ms a box; speckle 0.2 | done: fewer, fainter specks, streaks at half strength, dents much lighter | owner asked for it |
-| Wear: rust and grime (hero shader) | 2 texture reads a fragment | small | done: half strength | owner asked for it |
+| Wear: speckle, rust streaks, dents (canvas) | | was 0.7 to 1 ms a box | done: gone, `boxPaint.ts` weathers every level | |
+| Wear: rust and grime (`boxPaint.ts`) | 3 noise reads a fragment | small | light on purpose | owner asked for it |
 | Depth bias, corrugation-lit lettering | a few shader instructions | negligible | none needed | |
 
 A full hero face paint went from 11.6 ms to 4.7 ms with the chip change. The biggest remaining lever is memory: the sharp
@@ -422,8 +430,8 @@ Markings are drawn per visible face, not per box, on every quality level (#158).
   instanced box, which keeps its LOD and is the fallback for every hidden or unchosen face.
 - The tile is opaque, so it covers the LOD0 door's bar geometry: a door tile paints the furniture itself
   (`drawDoorHardware`: corner posts, gaskets, band joins, four locking bars with guides, cam keepers and handles, hinges), and
-  a door instance (negative `sizeM.x`) gets `DOOR_BANDS` horizontal bands from the normal map instead of the walls' vertical
-  ribs. So the middle distance matches the hero door nearer and the LOD0 door further out. `DOOR_SILL_M`, `DOOR_HEADER_M` and
+  a door instance (its face code in `boxFace.w`) gets `DOOR_BANDS` horizontal bands from `boxPaint.ts` instead of the walls'
+  vertical ribs. So the middle distance matches the hero door nearer and the LOD0 door further out. `DOOR_SILL_M`, `DOOR_HEADER_M` and
   `DOOR_BANDS` are checked against the generators (`tests/generator-constants.test.ts`).
 - Atlas (`modules/containerTextures.ts`): pages per face kind (long side 512x96 tiles, roof 512x64, end 192x192),
   created on demand. `paintContainer` paints a box whole into a scratch canvas (`TEXTURE_LAYOUT`, 1024x512) and the face
@@ -433,31 +441,26 @@ Markings are drawn per visible face, not per box, on every quality level (#158).
 - Content (`modules/containerMarkings.ts#describeMarkings`, pure): door end (owner prefix, serial, check digit from the
   id's 11th character, computed with `iso6346CheckDigit` only for an id without one; ISO type; weight plate from
   `plateFor(isoType)`; CSC plate; SUPER HEAVY when heavy; bolt seal when laden), side text (box number, line name in the
-  livery's text colour, no logo), wear (`wearFor(id)`: fade, rust, dents, seeded from the id). Roofs carry no text (#170).
+  livery's text colour, no logo), how chipped the lettering is (`wearFor(id)`). The name is set
+  as in the atlas (`modules/wordmark.ts`), so it does not change on the way in. Roofs carry no text (#170).
   Plate tare is `tareKgOf`, equal to the stored tare. The 45G1 row is the reference photo; other max gross and capacity
   values, and the 22U1, 42U1, 22P1, 42P1, 22T1 rows, are [A]. An ISO type with no row gets no plate: a plate never
   shows another type's numbers. `SceneModel.containerDetail` carries `laden`, `isoType`, `heavy` (weight class HEAVY).
-- The close-up corrugation (`modules/closeupGeometry.ts#CORRUGATION_PITCH_M`, 0.25 m, the real rib pitch) differs from
-  the LOD0 GLB rib (0.56 m, an [M] for the triangle budget). Kept as is.
 
 ### Far-field wordmark atlas (#256)
 
 Beyond about 80 m the near atlas fades to body colour (letters about 0.93 m tall are under a pixel). A second atlas,
 `assets/models/containers/livery-atlas-far.webp` (1024 px, same 2x6 tile layout, so the same UVs and the same per-instance
 `liveryIndex`), draws the side wordmark at about 94 % of the side width and 74 % of its height on a flat body-colour panel,
-with coarse rib shading above and below it, and no owner code. `liveryMaterial(..., farMap)` blends the two in the
-fragment shader: `mix(near, far, smoothstep(65, 100, length(vViewPosition)))` (`FAR_ATLAS_BLEND_M`). The blend is per
-pixel over 35 m, so there is no pop and no hysteresis; it applies to LOD0 and LOD1 alike and costs no draw call, no
+with faint rib shading above and below it, and no owner code. `liveryMaterial(..., farMap)` blends the two in the
+fragment shader: each box changes over within 3 m (`FAR_ATLAS_BOX_BLEND_M`) at its own distance between 65 and 100 m
+(`FAR_ATLAS_BLEND_M`, spread by its `liveryIndex`), so the yard does not pop at once and no side shows two wordmarks of different
+size, as a per-pixel blend over the whole range did. There is no hysteresis; it applies to LOD0 and LOD1 alike and costs no draw call, no
 instance byte and no triangle. It costs one more texture sample per box fragment (frame time: check on the laptop, #262).
 If the far atlas fails to load the near atlas shows at every distance.
 
-Rib pitch, three levels (do not unify them):
-
-| Level | Pitch | Where |
-|---|---|---|
-| Far atlas | 1.2 m (about 10 ribs on a 40 ft side), baked shading | beyond about 80 m, survives the mip chain |
-| LOD0 geometry and LOD1 normal map | 0.56 m, an [M] for the triangle budget | up to 140 m |
-| Close-up decals and hero faces | 0.25 m, the real pitch | within about 35 m and 15 m |
+Rib pitch: 0.25 m, the real one, at every level (geometry on hero faces, `boxPaint.ts` elsewhere, faded by pixel size). The far
+atlas also carries a faint baked 1.2 m rib shading, which survives the mip chain where the real ribs no longer do.
 
 ### Far-field legibility (#170, measured; fixed by #256)
 

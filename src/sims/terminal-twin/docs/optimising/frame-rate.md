@@ -1,6 +1,6 @@
 # Optimising browser frame rate
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when the 3D view is slow, before you change posing, instancing, LODs, quality profiles or shadows, and when
 you write a smoke test that looks at frames. The pipeline itself is described in [../rendering-3d.md](../rendering-3d.md);
@@ -167,7 +167,7 @@ Recorded numbers section below. The laptop run is #262.
 | Lever | Where | Effect | Notes |
 |---|---|---|---|
 | Per-instance culling | `ContainerInstancer.end(camera, frustum)` | culled boxes are not written | zoomed on one crane, over 80% of boxes are culled; posing skips the moving ones out of view (#257), the others are already only visited on a custody change |
-| Container LOD | `QUALITY_PROFILES.*.lod0DistanceM`, `lod0Cap`, `DEFAULT_LOD_OPTIONS` | LOD0 440 triangles vs LOD1 12 | at overview every box is LOD1 already |
+| Container LOD | `QUALITY_PROFILES.*.lod0DistanceM`, `lod0Cap`, `DEFAULT_LOD_OPTIONS` | LOD0 about 190 triangles vs LOD1 12 | at overview every box is LOD1 already |
 | Close-up faces | `closeupDistanceM`, `closeupFaceBudget` | one draw call per atlas page, none when far | budget caps canvas painting too |
 | Equipment LOD | `lodScale` (STS, SHC, ASC), `*_LOD_DISTANCES`, `DEFAULT_VESSEL_LOD` | e.g. STS LOD0 31 690 vs LOD2 490 triangles | trucks and hulls ignore `lodScale` |
 | Far tier | `modules/farTier.ts`, `InfrastructureScene.update` | fences, ASC rails and masts beyond 220 to 350 m draw as 12-triangle boxes: TTI overview 1.56M to 382k triangles, 282 draw calls both | per instance, hysteresis; headless counts only (#249) |

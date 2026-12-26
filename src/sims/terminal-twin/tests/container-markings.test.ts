@@ -168,11 +168,6 @@ describe('wear', () => {
       seen.add(JSON.stringify(w))
       expect(w.fade).toBeGreaterThanOrEqual(0)
       expect(w.fade).toBeLessThanOrEqual(1)
-      for (const s of w.rustStreaks) {
-        expect(s.x).toBeGreaterThanOrEqual(0)
-        expect(s.x).toBeLessThanOrEqual(1)
-      }
-      for (const d of w.dents) expect(d.r).toBeGreaterThan(0)
     }
     expect(seen.size).toBeGreaterThan(30)
   })
@@ -210,6 +205,9 @@ function recordingContext(): { ctx: CanvasRenderingContext2D; texts: { s: string
     scale: (sx: number, sy: number) => {
       m = [m[0] * sx, m[1] * sx, m[2] * sy, m[3] * sy, m[4], m[5]]
     },
+    transform: (a: number, b: number, c: number, d: number, e: number, f: number) => {
+      m = [m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d, m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]]
+    },
     beginPath: () => undefined,
     rect: () => undefined,
     clip: () => undefined,
@@ -237,7 +235,7 @@ describe('painted box', () => {
       const r = TEXTURE_LAYOUT.roof
       const onRoof = texts.filter((t) => t.x >= r.x && t.x <= r.x + r.w && t.y >= r.y && t.y <= r.y + r.h)
       expect(onRoof).toEqual([])
-      expect(texts.some((t) => t.s === 'MSC' && t.y < r.y)).toBe(true)
+      expect(texts.filter((t) => t.y < r.y).map((t) => t.s).join('')).toContain('MSC') // the wordmark is set letter by letter
     }
   })
 })
