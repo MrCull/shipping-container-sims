@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import TtIcon from './ui/TtIcon.vue'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import type { ExportKind } from '../engine'
 import { useTwinStore } from '../store/twinStore'
 import { describeEndReason } from '../modules/endReason'
 import { highlightText } from '../modules/highlights'
 import { stripItems } from '../modules/kpiStrip'
 import { t } from '../i18n/messages'
+import { useFloatingPanel } from '../composables/useFloatingPanel'
 
 /** `embedded`: shown inside the dashboard's report tab (no docking, no close button). */
 const props = defineProps<{ embedded?: boolean }>()
 const store = useTwinStore()
+
+/** Over the scene the report can be dragged by its header. */
+const panelEl = ref<HTMLElement | null>(null)
+const float = useFloatingPanel(panelEl, 'tt.report.panel')
 const report = computed(() => store.finalReport)
 const fmt = computed(() => store.fmt)
 const info = computed(() => store.info)
@@ -122,13 +127,24 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
   <component
     :is="props.embedded ? 'section' : 'aside'"
     v-else-if="props.embedded || store.runEnded"
+    ref="panelEl"
+    :style="props.embedded ? undefined : float.style.value"
     class="report"
     :class="{ shifted: store.inspectorOpen && !props.embedded, embedded: props.embedded }"
     role="region"
     :aria-label="t('report.region')"
     data-testid="tt-final-report"
   >
-    <header>
+    <header
+      :title="props.embedded ? undefined : t('panel.move')"
+      data-testid="tt-report-head"
+      v-on="props.embedded ? {} : float.handle"
+    >
+      <TtIcon
+        v-if="!props.embedded"
+        class="grip"
+        name="grip"
+      />
       <h2>{{ t('report.title') }}</h2>
       <button
         v-if="!props.embedded"
@@ -354,6 +370,8 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
   right: 5rem;
   bottom: 0.8rem;
   z-index: 7;
+  box-sizing: border-box;
+  max-height: calc(100% - 1.4rem);
   width: min(26rem, calc(100% - 1.6rem));
   overflow-y: auto;
   padding: 0.8rem 0.9rem;
@@ -371,7 +389,25 @@ header {
   justify-content: space-between;
 }
 
+.report:not(.embedded) header {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.report:not(.embedded) header:active {
+  cursor: grabbing;
+}
+
+.grip {
+  margin: 0 0.3rem 0 -0.3rem;
+  color: var(--tt-text-faint);
+  font-size: 1.1rem;
+  stroke-width: 3;
+}
+
 h2 {
+  flex: 1;
   font-size: 1.1rem;
 }
 
@@ -385,6 +421,7 @@ h3 {
 
 .report.embedded {
   position: static;
+  max-height: none;
   width: auto;
   max-width: 60rem;
   margin: 0 auto;

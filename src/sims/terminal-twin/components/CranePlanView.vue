@@ -10,6 +10,7 @@
  */
 import { computed, nextTick, ref, watch } from 'vue'
 import { buildCranePlanModel, type PlanBar } from '../modules/cranePlanView'
+import { stripOf } from '../modules/bayView'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 
@@ -41,12 +42,39 @@ const scale = computed(() => {
 })
 const heightPx = computed(() => (model.value ? Math.ceil((model.value.t1 - model.value.t0) * scale.value) : 0))
 /** Left edge and width in columns: CSS shares the width of the chart between them. */
-const colX = (col: number, insetPx = 0): string => `calc(var(--gutter) + ${col} * var(--col) + ${insetPx}px)`
-const colW = (cols: number, insetPx = 0): string => `calc(${cols} * var(--col) - ${2 * insetPx}px)`
+const colX = (col: number, inset = '0px'): string => `calc(var(--gutter) + ${col} * var(--col) + ${inset})`
+const colW = (cols: number, inset = '0px'): string => `calc(${cols} * var(--col) - 2 * ${inset})`
+
+/** Each crane's part: boxes done and left over its bays (both plans), and when its last package ends. */
+const parts = computed(() => {
+  const m = model.value
+  const data = store.bayViewData
+  if (!m || !data) return []
+  const strips = [...stripOf(data, 'discharge'), ...stripOf(data, 'load')]
+  return m.bands.map((b) => {
+    const mine = strips.filter((e) => b.bayNumbers.includes(e.number))
+    const total = mine.reduce((n, e) => n + e.total, 0)
+    const left = total - mine.reduce((n, e) => n + e.done, 0)
+    const own = m.bars.filter((x) => x.stsId === b.stsId)
+    const time = clockText(Math.max(...own.map((x) => x.toS)))
+    const finished = own.every((x) => x.actual && x.status === 'complete' && x.toS <= m.nowS)
+    return {
+      ...b,
+      done: total > 0 ? `${Math.round((100 * (total - left)) / total)}%` : '0%',
+      text: finished ? t('cranePlan.key.finished', { time }) : t('cranePlan.key.toGo', { n: store.fmt.number(left, 0), time }),
+    }
+  })
+})
 const y = (s: number): number => (s - (model.value?.t0 ?? 0)) * scale.value
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 const dur = (s: number): string => store.fmt.duration(s)
 const at = (s: number): { day: string; time: string } => store.fmt.shortClock(store.choice.startDateTime, s)
+
+/** The time of day, with the weekday when it is not today's. */
+function clockText(s: number): string {
+  const c = at(s)
+  return c.day === at(model.value?.nowS ?? 0).day ? c.time : `${c.day} ${c.time}`
+}
 
 /** Hour labels: the time of day, the weekday where a new day starts; none under the now label. */
 const ticks = computed(() => {
@@ -64,10 +92,9 @@ const facts = computed(() => {
   const m = model.value
   if (!m) return []
   const late = Math.round((m.finishS - m.plannedFinishS) / 60)
-  const finish = at(m.finishS)
   const finished = m.bars.every((b) => b.actual && b.toS <= m.nowS && b.status === 'complete')
   return [
-    { id: 'finish', label: t(finished ? 'cranePlan.fact.finished' : 'cranePlan.fact.finish'), value: finish.day === at(m.nowS).day ? finish.time : `${finish.day} ${finish.time}`, title: `${finish.day} ${finish.time}` },
+    { id: 'finish', label: t(finished ? 'cranePlan.fact.finished' : 'cranePlan.fact.finish'), value: clockText(m.finishS), title: `${at(m.finishS).day} ${at(m.finishS).time}` },
     {
       id: 'late',
       label: t(late > 0 ? 'cranePlan.fact.late' : late < 0 ? 'cranePlan.fact.early' : 'cranePlan.fact.onPlan'),
@@ -216,7 +243,7 @@ function bayRangeText(nums: number[]): string {
                   type="button"
                   class="band-head"
                   :class="[`tt-crane-${b.colour}`, { dim: dim(b.stsId), pinned: pinnedSts === b.stsId }]"
-                  :style="{ left: colX(b.colFrom, 2), width: colW(b.colTo - b.colFrom + 1, 2) }"
+                  :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colTo - b.colFrom + 1, 'var(--gap)') }"
                   :title="t('cranePlan.chipTip', { sts: b.stsId })"
                   @mouseenter="hoverSts = b.stsId"
                   @mouseleave="hoverSts = null"
@@ -266,7 +293,7 @@ function bayRangeText(nums: number[]): string {
                   class="band"
                   :class="[`tt-crane-${b.colour}`, { lit: lit === b.stsId }]"
                   :data-testid="`tt-crane-plan-band-${b.stsId}`"
-                  :style="{ left: colX(b.colFrom, 2), width: colW(b.colTo - b.colFrom + 1, 2) }"
+                  :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colTo - b.colFrom + 1, 'var(--gap)') }"
                 />
                 <div
                   v-for="c in model.conflicts"
@@ -290,8 +317,8 @@ function bayRangeText(nums: number[]): string {
                     class="ghost"
                     :class="{ dim: dim(b.stsId), on: hovered?.id === b.id }"
                     :style="{
-                      left: colX(b.col, 3),
-                      width: colW(1, 3),
+                      left: colX(b.col, '(var(--pad) - 1px)'),
+                      width: colW(1, '(var(--pad) - 1px)'),
                       top: `${y(b.ghost.fromS)}px`,
                       height: `${Math.max(3, (b.ghost.toS - b.ghost.fromS) * scale)}px`,
                     }"
@@ -306,8 +333,8 @@ function bayRangeText(nums: number[]): string {
                     :data-sts="b.stsId"
                     :aria-label="`${barName(b)}, ${b.stsId}. ${t('cranePlan.tip.open')}`"
                     :style="{
-                      left: colX(b.col, 5),
-                      width: colW(1, 5),
+                      left: colX(b.col, 'var(--pad)'),
+                      width: colW(1, 'var(--pad)'),
                       top: `${y(b.fromS)}px`,
                       height: `${Math.max(3, (b.toS - b.fromS) * scale - 1)}px`,
                     }"
@@ -350,7 +377,7 @@ function bayRangeText(nums: number[]): string {
             <h3>{{ t('cranePlan.key.cranes') }}</h3>
             <ul>
               <li
-                v-for="b in model.bands"
+                v-for="b in parts"
                 :key="b.stsId"
               >
                 <button
@@ -366,6 +393,11 @@ function bayRangeText(nums: number[]): string {
                   <span class="dot" />
                   <span class="chip-sts">{{ b.stsId }}</span>
                   <span class="chip-bays">{{ t('cranePlan.key.baysOf', { bays: bayRangeText(b.bayNumbers) }) }}</span>
+                  <span class="chip-text">{{ b.text }}</span>
+                  <span
+                    class="chip-bar"
+                    :style="{ '--done': b.done }"
+                  />
                 </button>
               </li>
             </ul>
@@ -502,13 +534,16 @@ function bayRangeText(nums: number[]): string {
   }
 
   .key {
-    flex: 0 0 10.5rem;
+    flex: 0 0 12rem;
   }
 }
 
 .chart {
   --gutter: 5.2rem;
-  --col: max(2.6rem, calc((100cqw - var(--gutter)) / var(--n)));
+  /* the whole ship fits: a ULCV's 24 bays too, with slimmer bars */
+  --col: max(1.3rem, calc((100cqw - var(--gutter)) / var(--n)));
+  --pad: clamp(1px, calc(var(--col) * 0.1 - 1px), 5px);
+  --gap: clamp(1px, calc(var(--col) * 0.05), 2px);
   position: relative;
   width: calc(var(--gutter) + var(--n) * var(--col));
 }
@@ -613,7 +648,7 @@ function bayRangeText(nums: number[]): string {
   color: var(--tt-text);
   cursor: pointer;
   font: inherit;
-  font-size: var(--tt-text-xs);
+  font-size: min(var(--tt-text-xs), calc(var(--col) * 0.44));
   font-weight: 600;
   line-height: 1;
 }
@@ -628,7 +663,7 @@ function bayRangeText(nums: number[]): string {
 }
 
 .bar.actual {
-  background: color-mix(in srgb, var(--kind) 72%, var(--tt-surface));
+  background: color-mix(in srgb, var(--kind) 85%, var(--tt-surface));
 }
 
 .bar.status-active.actual {
@@ -646,6 +681,7 @@ function bayRangeText(nums: number[]): string {
 }
 
 .moves {
+  margin: 0 -3px; /* three digits on a slim bar */
   font-variant-numeric: tabular-nums;
 }
 
@@ -759,18 +795,32 @@ function bayRangeText(nums: number[]): string {
 }
 
 .crane-chip {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto 1fr;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.1rem 0.5rem;
   width: 100%;
-  padding: 0.3rem 0.4rem;
-  margin-left: -0.4rem;
+  padding: 0.35rem 0.4rem 0.45rem;
   background: none;
   border: none;
   border-radius: var(--tt-radius-sm);
   color: var(--tt-text);
   font: inherit;
   text-align: left;
+}
+
+.chip-text {
+  grid-column: 2 / -1;
+  color: var(--tt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chip-bar {
+  grid-column: 2 / -1;
+  height: 4px;
+  margin-top: 0.15rem;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--tt-crane) var(--done), var(--tt-border) var(--done));
 }
 
 .crane-chip:hover {

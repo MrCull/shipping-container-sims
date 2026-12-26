@@ -225,6 +225,7 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
   z-index: 1;
   align-items: center;
   gap: 0.25rem;
+  padding: 0 0.2rem;
   background: var(--tt-panel-strong);
   color: var(--tt-text);
   font-size: var(--tt-text-xs);

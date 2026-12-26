@@ -184,6 +184,23 @@ describe('bay viewer', () => {
     expect(w.get('[data-testid=tt-bay-plan]').attributes('data-plan')).toBe('load')
   })
 
+  it('follows a crane along the ship until another bay is picked', async () => {
+    const store = await boot({ eventType: 'StsPicked' })
+    const w = await openViewer()
+    const follow = () => w.get('[data-testid=tt-bay-follow]')
+    await follow().trigger('click')
+    expect(follow().attributes('aria-pressed')).toBe('true')
+    const sts = /STS\d+/.exec(follow().text())![0]
+    const first = store.bayViewerBay
+    for (let i = 0; i < 60 && store.bayViewerBay === first; i++) await runUntil({ time: store.displayTime + 300 })
+    expect(store.bayViewerBay).not.toBe(first)
+    expect(w.get('[data-testid=tt-bay-strip] [aria-current=true]').text()).toContain(sts)
+    await w.get('[data-testid^=tt-bay-strip-][data-state=rob]').trigger('click')
+    const picked = store.bayViewerBay
+    await runUntil({ time: store.displayTime + 60 })
+    expect(store.bayViewerBay).toBe(picked)
+  })
+
   it('cells go to done and the package list completes as the run proceeds; the close button closes it', async () => {
     const store = await boot({ eventType: 'StsPicked' })
     const w = await openViewer()

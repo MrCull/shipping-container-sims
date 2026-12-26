@@ -9,6 +9,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { remainingByPlan } from '../../modules/bayView'
 import type { EngineResponse } from '../../modules/engineClient'
 import { createEngineHost } from '../../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
@@ -79,6 +80,14 @@ describe('crane plan view', () => {
     expect(w.get('[data-testid=tt-crane-plan-fact-finish]').text()).toMatch(/expected finish.*\d{1,2}[:.]\d\d/)
     expect(w.get('[data-testid=tt-crane-plan-fact-late]').attributes('title')).toMatch(/^First planned to finish/)
     expect(w.get('[data-testid=tt-crane-plan-fact-conflicts] dd').text()).toBe(String(w.findAll('[data-testid=tt-crane-plan-conflict]').length))
+  })
+
+  it('gives each crane its boxes to go, adding up to the whole call', async () => {
+    const w = await openCranePlan()
+    const left = w.findAll('[data-testid^=tt-crane-plan-key-crane-]').map((c) => Number(/(\d+) to go/.exec(c.get('.chip-text').text())?.[1] ?? 0))
+    expect(left).toHaveLength(4)
+    const remaining = remainingByPlan(useTwinStore().bayViewData!)
+    expect(left.reduce((a, b) => a + b, 0)).toBe(remaining.discharge + remaining.load)
   })
 
   it('hovering a package shows its bay, crane and times', async () => {

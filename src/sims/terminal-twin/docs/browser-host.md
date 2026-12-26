@@ -376,8 +376,12 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
 - Axes use maritime numbers (`vesselBayNumber`, `vesselRowNumber`, `vesselTierNumber`, port first); hover shows slot
   notation and POL, POD, ISO type, line, direction, weight, weight class. Strip lists bays bow first; it opens on the
   first bay with work (`defaultBay`). Packages show crane, state and done of planned (hatch steps have no count).
-- The panel floats in both views: drag the header, resize from the corner handle (`composables/useFloatingPanel.ts`,
-  clamped to the scene, geometry kept in `localStorage` under `tt.cranePlan.panel`, guarded).
+- The panel floats in both views (`composables/useFloatingPanel.ts`): drag the header (it may hang over the sides and the
+  bottom, its header stays in reach), resize from the corner handle, double-click the header to put it back. A drag leaves
+  the size to the content, a resize fixes it. Kept in `localStorage` under `tt.bayViewer.panel`, guarded. The final report
+  over the scene drags the same way (`tt.report.panel`).
+- Follow (`tt-bay-follow`): the bay on show stays the one the crane works, until another bay or vessel is picked.
+- The Colour by list (`tt-bay-colour-mode`) is the overlay bar's setting: it colours the 3D view too.
 - Limits: a snapshot from before spec #106 shows boxes without properties.
 
 ### Crane plan view (#288)
@@ -390,7 +394,9 @@ expected finish, how far that is from the first plan, the predicted conflicts an
 `plannedFinishS`). Each crane heads its bays and has a stable colour (`craneColour`: the number in its id modulo 8, as
 the `.tt-crane-0..7` classes of `skin.css`, shared with the ship profile). Hovering a crane (head, bar or key entry)
 highlights all its packages; a click pins that and selects the crane in the 3D view (`store.select`). Hovering a bar shows
-its times and brings its ghost to the front. The columns share the chart's width, the chart scrolls under its header and
+its times and brings its ghost to the front. The key gives each crane's
+boxes to go (its bays of the strip, both plans) and expected end. The columns share the chart's width, slim enough for a
+whole ULCV in the default panel; the chart scrolls under its header and
 opens at the now line. The key sits right of the chart when the content is at least 600 px wide (a container query), else
 under it. Time ticks fall on whole hours of the run when at most 14 fit (`timeTicks`) and read as the time of day; bars
 show their move count when tall enough. The Discharge | Load cards belong to Bays and are

@@ -6,7 +6,7 @@
  * draws it. Two cards, Discharge plan and Load plan (#162), show each plan's progress and pick the one drawn (the store
  * keeps the choice for the run). Refreshes once a second while open (never per frame).
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import CranePlanView from './CranePlanView.vue'
 import ShipStrip from './ShipStrip.vue'
 import TtIcon from './ui/TtIcon.vue'
@@ -16,6 +16,7 @@ import { craneColour } from '../modules/cranePlanView'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 import { colourKeyLabel } from '../modules/colourLabels'
+import { COLOUR_BY_MODES, type ColourBy } from '../modules/colourBy'
 
 const store = useTwinStore()
 
@@ -25,7 +26,7 @@ let timer: ReturnType<typeof setInterval> | null = null
 
 /** The panel floats: drag the header, resize from the corner, remembered for the session (#288). */
 const viewerEl = ref<HTMLElement | null>(null)
-const float = useFloatingPanel(viewerEl, 'tt.cranePlan.panel')
+const float = useFloatingPanel(viewerEl, 'tt.bayViewer.panel')
 
 const vesselName = computed(() => store.config?.vessels.find((v) => v.id === store.bayViewerVesselId)?.name ?? store.bayViewerVesselId ?? '')
 
@@ -60,6 +61,26 @@ const bayCrane = computed(() => {
   const ids = new Set(view.value?.packages.map((p) => p.stsId))
   return ids.size === 1 ? [...ids][0] : null
 })
+
+/** Follow a crane: the bay on show is the one it works, as it moves along the ship, until another bay or vessel is picked. */
+const followed = ref<string | null>(null)
+const followable = computed(() => followed.value ?? bayCrane.value)
+const bayOf = (sts: string): number | undefined => view.value?.strip.find((e) => e.cranes.includes(sts))?.bay
+watch([followed, () => (followed.value === null ? undefined : bayOf(followed.value))], ([sts, bay]) => {
+  if (sts !== null && bay !== undefined) store.setBayViewerBay(bay)
+})
+watch(
+  () => store.bayViewerBay,
+  (bay) => {
+    const at = followed.value === null ? undefined : bayOf(followed.value)
+    if (at !== undefined && at !== bay) followed.value = null
+  },
+)
+watch(
+  () => store.bayViewerVesselId,
+  () => (followed.value = null),
+)
+
 function tierText([from, to]: [number, number]): string {
   return from === to ? t('bayViewer.pkgTier', { tier: pad2(from) }) : t('bayViewer.pkgTiers', { from: pad2(from), to: pad2(to) })
 }
@@ -150,11 +171,13 @@ onBeforeUnmount(() => {
     <header
       class="head"
       data-testid="tt-bay-head"
-      @pointerdown="float.startDrag"
-      @pointermove="float.moveDrag"
-      @pointerup="float.endDrag"
-      @pointercancel="float.endDrag"
+      :title="t('panel.move')"
+      v-on="float.handle"
     >
+      <TtIcon
+        class="grip"
+        name="grip"
+      />
       <h2 data-testid="tt-bay-heading">
         {{ view ? vesselName : t('bayViewer.title') }}
         <span
@@ -369,23 +392,42 @@ onBeforeUnmount(() => {
               {{ t('bayViewer.legendContinuation') }}
             </li>
           </ul>
-          <p
-            class="mode-note"
-            data-testid="tt-bay-colour-mode"
+          <label
+            class="colour-by"
             :title="t('bayViewer.colourFromMenu')"
           >
-            {{ t('bayViewer.colourBy') }}: {{ stateMode ? t('bayViewer.mode.status') : t(`colourBy.mode.${store.colourBy}` as MessageKey) }}
-          </p>
+            {{ t('bayViewer.colourBy') }}
+            <select
+              data-testid="tt-bay-colour-mode"
+              :value="store.colourBy"
+              @change="store.setColourBy(($event.target as HTMLSelectElement).value as ColourBy)"
+            >
+              <option
+                v-for="m in COLOUR_BY_MODES"
+                :key="m"
+                :value="m"
+              >
+                {{ m === 'default' ? t('bayViewer.mode.status') : t(`colourBy.mode.${m}` as MessageKey) }}
+              </option>
+            </select>
+          </label>
         </div>
 
         <aside class="side">
           <h3>
             {{ t('bayViewer.packages') }}
-            <span
-              v-if="bayCrane"
+            <button
+              v-if="followable"
+              type="button"
               class="crane"
-              :class="`tt-crane-${craneColour(bayCrane)}`"
-            >{{ bayCrane }}</span>
+              :class="`tt-crane-${craneColour(followable)}`"
+              data-testid="tt-bay-follow"
+              :aria-pressed="followed !== null"
+              :title="t('bayViewer.followTip', { sts: followable })"
+              @click="followed = followed === null ? followable : null"
+            >
+              {{ t(followed === null ? 'bayViewer.follow' : 'bayViewer.following', { sts: followable }) }}
+            </button>
           </h3>
           <p
             v-if="view.packages.length === 0"
@@ -476,7 +518,7 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  width: min(54rem, calc(100% - 1.8rem));
+  width: min(58rem, calc(100% - 1.8rem));
   max-width: calc(100% - 0.4rem);
   max-height: calc(100% - 12rem); /* clear of the overlay bar at the bottom, also after a small drag */
   overflow: hidden;
@@ -495,9 +537,24 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.75rem;
   padding: 0.85rem 1rem 0.75rem 1.15rem;
-  cursor: move;
+  cursor: grab;
   touch-action: none;
   user-select: none;
+}
+
+.head:active {
+  cursor: grabbing;
+}
+
+.grip {
+  margin: 0 -0.45rem 0 -0.4rem;
+  color: var(--tt-text-faint);
+  font-size: 1.15rem;
+  stroke-width: 3;
+}
+
+.head:hover .grip {
+  color: var(--tt-text);
 }
 
 h2 {
@@ -657,7 +714,7 @@ h2 {
 
 .body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 14.5rem;
+  grid-template-columns: minmax(0, 1fr) 15.5rem;
   gap: 1.4rem;
   align-items: start;
 }
@@ -703,7 +760,7 @@ h3 {
 
 .section {
   /* as large as the two cross-sections side by side allow, up to a comfortable size */
-  --cell: clamp(7px, calc((50cqw - 0.5rem - var(--gutter) - 14px) / var(--cols) - 2px), 28px);
+  --cell: clamp(7px, calc((50cqw - 0.5rem - var(--gutter) - 14px) / var(--cols) - 2px), 26px);
   position: relative;
   width: max-content;
   padding: 4px 6px;
@@ -885,9 +942,21 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-.mode-note {
-  margin-top: 0.4rem;
+.colour-by {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.7rem;
   color: var(--tt-text-muted);
+}
+
+.colour-by select {
+  padding: 0.25rem 0.5rem;
+  background: var(--tt-surface-raised);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+  color: var(--tt-text);
+  font: inherit;
 }
 
 .crane {
@@ -895,7 +964,23 @@ h3 {
   align-items: center;
   gap: 0.35rem;
   margin-left: auto;
-  font-size: var(--tt-text-sm);
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+  background: none;
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+  color: var(--tt-text);
+  font: inherit;
+  font-size: var(--tt-text-xs);
+}
+
+.crane:hover {
+  border-color: var(--tt-border-strong);
+}
+
+.crane[aria-pressed='true'] {
+  background: var(--tt-accent-soft);
+  border-color: var(--tt-accent);
 }
 
 .crane::before {
