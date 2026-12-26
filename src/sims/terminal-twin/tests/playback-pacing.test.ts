@@ -128,7 +128,7 @@ describe('applying a delta over several frames', () => {
     const delta = reply.delta
     const slices = sliceDelta(delta, 7)
     const widest = Math.max(1, ...delta.motion.map((p) => p.segments.length))
-    const items = (d: Delta) => (d.newContainers?.length ?? 0) + d.entities.length + d.motion.reduce((n, p) => n + Math.max(1, p.segments.length), 0) + d.custody.length + d.reservations.length + (d.hatch?.length ?? 0)
+    const items = (d: Delta) => (d.newContainers?.length ?? 0) + d.entities.length + d.motion.reduce((n, p) => n + Math.max(1, p.segments.length), 0) + d.custody.length + d.reservations.length + (d.hatch?.length ?? 0) + (d.nextLifts?.length ?? 0)
     expect(slices.length).toBeGreaterThan(3)
     for (const s of slices) expect(items(s)).toBeLessThanOrEqual(7 + widest)
     const whole = new SceneModel(config, config.seed)
