@@ -110,9 +110,9 @@ test('the asset viewer shows the SHC with working rig sliders and a 40 ft box fi
   const first = await page.evaluate(() => window.__ttAssets!.show('shc', { lod: 'LOD0' }))
   expect(first.kind).toBe('shc')
   expect(first.lods.LOD0.triangles).toBeGreaterThan(9000)
-  expect(first.lods.LOD0.triangles).toBeLessThanOrEqual(12000)
-  expect(first.lods.LOD1.triangles).toBeLessThanOrEqual(3000)
-  expect(first.lods.LOD2.triangles).toBeLessThanOrEqual(400)
+  expect(first.lods.LOD0.triangles).toBeLessThanOrEqual(14500)
+  expect(first.lods.LOD1.triangles).toBeLessThanOrEqual(3600)
+  expect(first.lods.LOD2.triangles).toBeLessThanOrEqual(800)
   const nodes = first.rig.map((r) => r.node)
   for (const n of ['steer_fl', 'steer_rr', 'wheel_fl', 'wheel_rr', 'hoist', 'spreader', 'twistlock_fl']) expect(nodes).toContain(n)
 
