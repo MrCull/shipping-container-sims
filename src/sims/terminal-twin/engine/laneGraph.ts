@@ -29,6 +29,7 @@
  * section between two lane nodes (`L<j>@<x>`; the STS reserves the sections it
  * sets a box down in), and each WTP pad with its spur.
  */
+import type { CrossingOpen } from './craneClearance'
 import type { ApronLayout, ScenarioConfig } from '../scenario/types'
 import { HALF_OFFSET_M } from '../scenario/vesselClasses'
 import { parsePlaceId } from './twinPositions'
@@ -53,6 +54,8 @@ export const DEFAULT_APRON_LAYOUT: ApronLayout = {
 const UP_SPINE_OFFSET_M = 5
 /** STS lanes start this far before the quay and end this far past it (m). */
 const LANE_MARGIN_M = 15
+/** One more station (`D-1`, `U-1`) this far west of the first: a way in past a crane at the very start of the quay. */
+const WEST_STATION_OFFSET_M = 10
 
 export type LaneNodeKind = 'apron' | 'laneDown' | 'laneUp' | 'padClear' | 'wtpPad' | 'parking' | 'parkingAisle' | 'queue'
 
@@ -205,11 +208,13 @@ export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
 
   // Stations along the quay.
   const stations: number[] = []
-  if (lanes > 0)
+  if (lanes > 0) {
+    stations.push(-LANE_MARGIN_M - WEST_STATION_OFFSET_M)
     for (let x = -LANE_MARGIN_M; ; x += layout.stationSpacingM) {
       stations.push(r3(x))
       if (x >= config.quay.lengthM + LANE_MARGIN_M) break
     }
+  }
 
   // Apron X positions: spines, pads, the parking aisle.
   const xs = new Set<number>()
@@ -219,7 +224,8 @@ export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
   }
   for (const p of graph.pads) xs.add(p.x)
   const shcs = config.shcs ?? []
-  const westmost = Math.min(...xs, Infinity)
+  // The parking area keeps its distance from the regular stations; the extra one lies between them and the aisle.
+  const westmost = Math.min(...[...xs].filter((x) => stations.length === 0 || x >= -LANE_MARGIN_M), Infinity)
   // #160: one aisle into a parking area that grows landside (+Z) with the fleet, two spots per row (east side first).
   const aisleX = r3((Number.isFinite(westmost) ? westmost : 0) - layout.parkingAisleOffsetM)
   const parkingRowZ = (row: number) => r3(layout.parkingZ + row * layout.parkingPitchM)
@@ -269,7 +275,8 @@ export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
   }
 
   // STS lanes and spines.
-  stations.forEach((x, k) => {
+  stations.forEach((x, i) => {
+    const k = i - 1
     for (let j = 0; j < lanes; j++) {
       node(`D${k}:${j + 1}`, x, graph.laneZ[j], 'laneDown', `D${k}:${j + 1}`)
       node(`U${k}:${j + 1}`, x + UP_SPINE_OFFSET_M, graph.laneZ[j], 'laneUp', `U${k}:${j + 1}`)
@@ -345,22 +352,57 @@ export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
 
 /**
  * How an SHC reaches a box at `x` on STS lane `lane` (0-based): enter at the
- * last down spine before it, drive +X, leave at the first up spine after it.
+ * last open down spine before it, drive +X, leave at the first open up spine after it
+ * (`open`: crossings no crane stands in, `craneClearance.ts`).
  * `walk` = lane nodes from entry to exit; the box lies between `walk[before]`
  * and `walk[before + 1]`.
  */
-export function laneAccess(graph: LaneGraph, lane: number, x: number): { walk: string[]; before: number } {
+export function laneAccess(graph: LaneGraph, lane: number, x: number, open: CrossingOpen = () => true): { walk: string[]; before: number } {
   const list = graph.laneNodes[lane]
   if (!list || list.length === 0) throw new Error(`No STS lane ${lane + 1} in the lane graph`)
   const at = (id: string) => graph.nodes[id].x
   let entry = 0
-  for (let i = 0; i < list.length; i += 2) if (at(list[i]) <= x - 1) entry = i
+  for (let i = 0; i < list.length; i += 2) if (at(list[i]) <= x - 1 && open(at(list[i]), graph.laneZ[lane])) entry = i
   let exit = list.length - 1
-  for (let i = list.length - 1; i >= 1; i -= 2) if (at(list[i]) >= x + 1) exit = i
+  for (let i = list.length - 1; i >= 1; i -= 2) if (at(list[i]) >= x + 1 && open(at(list[i]), graph.laneZ[lane])) exit = i
   const walk = list.slice(entry, exit + 1)
   let before = 0
   for (let i = 0; i < walk.length - 1; i++) if (at(walk[i]) <= x) before = i
   return { walk, before }
+}
+
+/**
+ * Shortest route `from` → `to` that crosses the crane rails at open crossings only. An SHC in a lane drives on to the
+ * first open up spine; one bound for a lane goes in at the spine it was given. Null if unreachable.
+ */
+export function laneRoute(graph: LaneGraph, from: string, to: string, open: CrossingOpen): string[] | null {
+  if (from === to) return [from]
+  const { nodes } = graph
+  const J = graph.laneZ.length - 1
+  const at = (id: string): { lane: number; i: number } => {
+    const lane = graph.laneZ.indexOf(nodes[id].z)
+    return { lane, i: graph.laneNodes[lane].indexOf(id) }
+  }
+  const out: string[] = []
+  let start = from
+  if (nodes[from].kind === 'laneUp' || nodes[from].kind === 'laneDown') {
+    const { lane, i } = at(from)
+    const list = graph.laneNodes[lane]
+    let exit = i
+    while (exit < list.length - 1 && !(nodes[list[exit]].kind === 'laneUp' && open(nodes[list[exit]].x, nodes[from].z))) exit++
+    out.push(...list.slice(i, exit + 1))
+    for (let j = lane + 1; j <= J; j++) out.push(graph.laneNodes[j][exit])
+    start = apronId('W', nodes[list[exit]].x)
+  }
+  const tail: string[] = []
+  let end = to
+  if (nodes[to].kind === 'laneDown') {
+    const { lane, i } = at(to)
+    for (let j = J; j >= lane; j--) tail.push(graph.laneNodes[j][i])
+    end = apronId('W', nodes[to].x)
+  }
+  const middle = shortestPath(graph, start, end)
+  return middle && [...out, ...middle, ...tail]
 }
 
 /** Where a box stands on a WTP pad: the pad, or one half of it (`<pad>a` waterside, `<pad>f` landside). `zone` is the pad's conflict zone. */

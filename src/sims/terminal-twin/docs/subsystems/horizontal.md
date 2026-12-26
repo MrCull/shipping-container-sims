@@ -1,6 +1,6 @@
 # Horizontal transport: SHCs, lane graph, reservations, pads and queues
 
-Checked against ENGINE_VERSION 0.78.0.
+Checked against ENGINE_VERSION 0.81.0.
 
 Read this when you change or tune how shuttle carriers (SHCs) move boxes between the STS ground positions and the WTP
 pads: jobs and dispatch strategies, the waterside lane graph and routing, conflict-zone reservations, pad selection,
@@ -13,6 +13,7 @@ side and load preparation are [yard.md](yard.md). Terms: [GLOSSARY.md](../../../
 |---|---|
 | `engine/subsystems/shc.ts` | Jobs, dispatch, trip planning (`TripBuilder`), queue areas, pre-dispatch, pairing, phase reactors |
 | `engine/laneGraph.ts` | Pure waterside graph (`buildLaneGraph`, cached `laneGraphOf`), `laneAccess`, `laneZonesAt`, Dijkstra `shortestPath` |
+| `engine/craneClearance.ts` | Which rail crossings are clear of the cranes (`crossingOpen`), and when a crane may gantry (`gantryClearAt`) |
 | `engine/reservations.ts` | Time windows on conflict zones: `earliestStart`, `reserve`, `mergeWindows`, overlap checks |
 | `engine/shcStates.ts` | `ShcStatus` to the seven operational states (`shcOperationalState`) |
 | `engine/kinematics.ts` | Axis profiles, `cornerSpeedCap`, `travelTime` |
@@ -47,6 +48,7 @@ along X or Z (`buildLaneGraph` throws otherwise). Z grows landside; X along the 
 
 ```
 Z 8 + 3j   STS lane j (one-way +X), nodes D<k>:<j> at x_k and U<k>:<j> at x_k + 5, x_k = -15 + 25 k to quay + 15
+           (and one more station, k = -1, at x = -25: the way in past a crane at the start of the quay)
            down spine  AW@x_k -> D<k>:J -> ... -> D<k>:1        (enter a lane)
            up spine    U<k>:1 -> ... -> U<k>:J -> AW@(x_k + 5)    (leave a lane)
 Z 40       westbound apron (-X)  AW@x     } crossovers both ways at every apron X: a loop
@@ -77,9 +79,27 @@ edges). Pad clear positions, parking spots, aisle nodes and queue spots are not 
 
 **Pathfinding**: `shortestPath(graph, from, to)` is Dijkstra with a binary heap, ties by node id, memoised per graph in
 an unbounded `Map` keyed `from>to` (also used by the landside road graph). `pathLength` sums Manhattan legs.
-`laneAccess(graph, lane, x)`: enter at the last down spine at least 1 m before x, leave at the first up spine at least
-1 m after it; `walk` = lane nodes in between, the box lies between `walk[before]` and `walk[before + 1]`.
+`laneAccess(graph, lane, x, open)`: enter at the last open down spine at least 1 m before x, leave at the first open up spine
+at least 1 m after it (**Keeping clear of the cranes** below); `walk` = lane nodes in between, the box lies between `walk[before]` and `walk[before + 1]`.
 `laneZonesAt(graph, lane, x, half)`: lane nodes and sections within `half` of x (the STS set-down footprint).
+
+## Keeping clear of the cranes (`engine/craneClearance.ts`, since 0.81.0)
+
+The lanes run under the cranes between their legs; the spines cross the landside rail, where the legs and bogies stand. A
+crossing is **open** when it is at least `craneClearHalfM` along the rail from the whole rail range `[railLo, railHi]` of every
+crane: `stsMinSpacingM / 2` (half a crane over its buffers) + 3 m [A], + 6 m [A] for the waterside lane, where a turning SHC's
+nose reaches over the waterside bogies.
+
+- **SHC trips** use open crossings only. `laneAccess` picks the nearest open spines either side of the box, `laneRoute` leaves a
+  lane at the first open up spine ahead (an SHC that rested under a crane after a load drop) and never cuts through a lane.
+  The gap between a crane's own landside legs is not used.
+- **Cranes** that take a new rail range start the gantry part of the move at `gantryClearAt`: when every SHC trip planned before
+  has driven over the crossings in the range. The range is held meanwhile, so later trips avoid it and the wait is bounded.
+  KPI `stsStraddleWaitS` per STS. Not in quay mode `instant`.
+- There is always a way in and out: the lanes start and end more than a crane's length past the quay.
+- Invariant `shc.clear-of-cranes`; `tests/crane-clearance.test.ts` also checks the drawn bodies second by second.
+- Cost on the TTI baseline: about 100 m and 10 s more driving per job, same throughput
+  ([../reports/throughput-and-speed-report.md](../reports/throughput-and-speed-report.md)).
 
 ## Jobs
 
@@ -284,7 +304,7 @@ from the phase events (`kpiReport`, CLI `Horizontal:` block); `tests/shc-states.
 
 `kpiReport().horizontal` (only with SHCs): `boxesToWtp`; per SHC `jobs`, `emptyDistanceM` (empty legs, the reverse
 out of a pad, and parking/queue drives), `loadedDistanceM`, `reservationWaitS`, `parkingReturns`, `queueArrivals`;
-`stsGroundPositionWaitS` per STS. Collector KPIs: `shc.empty-travel-ratio`, `shc.empty-distance-m`,
+`stsGroundPositionWaitS` and `stsStraddleWaitS` per STS. Collector KPIs: `shc.empty-travel-ratio`, `shc.empty-distance-m`,
 `shc.loaded-distance-m`, `shc.handovers`, state shares, `shc.cycle-time-s`. Details:
 [../kpis-and-reports.md](../kpis-and-reports.md).
 

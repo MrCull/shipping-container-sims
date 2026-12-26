@@ -16,6 +16,8 @@
  *   whose targets lie on each other's side can never wait for each other forever.
  */
 import type { EngineContext } from '../context'
+import { gantryClearAt } from '../craneClearance'
+import { laneGraphOf } from '../laneGraph'
 import { planSegment, positionAt } from '../kinematics'
 import type { SimState, StsState } from '../state'
 import type { ScenarioConfig } from '../../scenario/types'
@@ -74,16 +76,27 @@ export function releaseRail(sts: StsState): void {
   sts.railHi = sts.gantryX
 }
 
+/** Count `waitS` seconds a crane held its gantry move for straddles crossing its path. */
+export function countStraddleWait(ctx: EngineContext, sts: StsState, waitS: number): void {
+  const waits = ctx.state.kpis.horizontal?.stsStraddleWaitS
+  if (waits && waitS > 0) waits[sts.id] = (waits[sts.id] ?? 0) + waitS
+}
+
+/** When the crane may start to gantry in the rail range it has just reserved. */
+export const gantryStart = (ctx: EngineContext, sts: StsState): number => gantryClearAt(ctx.state, ctx.config, laneGraphOf(ctx.config), sts)
+
 /**
  * Start a planned reposition (StsRepositionStarted reactor): gantry to `toX`,
  * holding `[from, to]` of the rail until StsRepositionCompleted. Trusts the
  * caller's reservation; a bad one surfaces as an `sts.rail-order` violation.
  */
 export function startReposition(ctx: EngineContext, sts: StsState, toX: number): void {
-  const seg = planSegment(sts.id, 'gantry', sts.gantryX, toX, ctx.state.now, ctx.config.kinematics.sts.gantry)
-  if (ctx.state.subsystems.quay === 'instant') seg.t1 = seg.t0 // quay mode instant: no travel time
   sts.railLo = Math.min(sts.gantryX, toX)
   sts.railHi = Math.max(sts.gantryX, toX)
+  const start = gantryStart(ctx, sts)
+  countStraddleWait(ctx, sts, start - ctx.state.now)
+  const seg = planSegment(sts.id, 'gantry', sts.gantryX, toX, start, ctx.config.kinematics.sts.gantry)
+  if (ctx.state.subsystems.quay === 'instant') seg.t1 = seg.t0 // quay mode instant: no travel time
   sts.gantryX = toX
   sts.motion = [seg]
   sts.status = 'repositioning'

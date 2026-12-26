@@ -20,6 +20,7 @@ function scaled(p: AxisProfile, f: number): AxisProfile {
 /**
  * Plan sequential axis moves starting at `t0`; updates the crane's axis
  * positions and live `motion`. Returns the segments and the end time.
+ * A gantry move starts no earlier than `gantryFrom` (straddles still crossing its path, `craneClearance.ts`).
  */
 export function planSequence(
   sts: StsState,
@@ -27,7 +28,9 @@ export function planSequence(
   f: number,
   moves: StsMove[],
   instant = false,
-): { segments: MotionSegment[]; end: number } {
+  gantryFrom = -Infinity,
+): { segments: MotionSegment[]; end: number; gantryWaitS: number } {
+  let gantryWaitS = 0
   const segments: MotionSegment[] = []
   let t = t0
   for (const m of moves) {
@@ -46,6 +49,10 @@ export function planSequence(
     }
     const key = m.axis === 'gantry' ? 'gantryX' : m.axis === 'trolley' ? 'trolleyZ' : 'hoistY'
     if (sts[key] === m.to) continue
+    if (m.axis === 'gantry' && gantryFrom > t) {
+      gantryWaitS += gantryFrom - t
+      t = gantryFrom
+    }
     const seg = planSegment(sts.id, m.axis, sts[key], m.to, t, scaled(m.profile, f))
     if (instant) seg.t1 = seg.t0 // quay mode instant: the move happens at once
     segments.push(seg)
@@ -53,5 +60,5 @@ export function planSequence(
     t = seg.t1
   }
   sts.motion = segments
-  return { segments, end: t }
+  return { segments, end: t, gantryWaitS }
 }

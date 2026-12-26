@@ -35,7 +35,7 @@ import {
   tierBaseY,
   vesselClass,
 } from '../../scenario/vesselClasses'
-import { releaseRail, reserveRail, startReposition, wakeRail } from './rail'
+import { countStraddleWait, gantryStart, releaseRail, reserveRail, startReposition, wakeRail } from './rail'
 import type { PredictedReady } from '../predictions'
 import { cranePackageIds } from '../cranePlan/plan'
 import { stsCycleGeometry, stsNominalCycle } from '../cycleTime'
@@ -364,8 +364,9 @@ export const quayReactors: ReactorMap = {
     // With SHCs the lane section under the box is a conflict zone: the pick starts once the SHC that put
     // the box down has driven out of it, and holds it until the box is lifted clear.
     let begin = e.t
+    const gantryFrom = gantryStart(ctx, sts)
     if (state.subsystems.shc !== 'off') {
-      const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx))
+      const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx), gantryFrom - e.t)
       const lift = isInstant(ctx)
         ? 0
         : planSegment(sts.id, 'hoist', height, stsSafeHoist(config, sts.id), 0, k.hoistLoaded).t1 * (1 + config.moveVariationPct / 100)
@@ -377,7 +378,8 @@ export const quayReactors: ReactorMap = {
       begin = earliestStart(state, windows, e.t)
       reserve(state, sts.id, windows, begin)
     }
-    const { segments, end } = planSequence(sts, begin, f, moves, isInstant(ctx))
+    const { segments, end, gantryWaitS } = planSequence(sts, begin, f, moves, isInstant(ctx), gantryFrom)
+    countStraddleWait(ctx, sts, gantryWaitS)
     ctx.schedule('StsLoadPicked', end + k.lockS, { equipment: [sts.id], containers: [box.id] }, {
       stsId: sts.id,
       containerId: box.id,
@@ -489,12 +491,13 @@ export const quayReactors: ReactorMap = {
     const slot = state.vesselSlots[box.custody.id]
     const tallest = Math.max(...ids.map((id) => CONTAINER_HEIGHT_M[state.containers[id].size]))
     const k = stsKinematics(ctx)
-    const { segments, end } = planSequence(sts, e.t, variation(ctx, sts.id), passSuperstructure(ctx, sts, [
+    const { segments, end, gantryWaitS } = planSequence(sts, e.t, variation(ctx, sts.id), passSuperstructure(ctx, sts, [
       { axis: 'hoist', to: stsSafeHoist(config, sts.id), profile: k.hoistEmpty },
       { axis: 'gantry', to: targetX, profile: k.gantry },
       { axis: 'trolley', to: slotZ(spec, slot.row), profile: k.trolley },
       { axis: 'hoist', to: tierBaseY(spec, slot.tier) + tallest, profile: k.hoistEmpty },
-    ]), isInstant(ctx))
+    ]), isInstant(ctx), gantryStart(ctx, sts))
+    countStraddleWait(ctx, sts, gantryWaitS)
     const twin = ids[1] ? { containerId: ids[1], from: { ...state.containers[ids[1]].custody } } : undefined
     ctx.schedule('StsPicked', end + k.lockS, { equipment: [sts.id], containers: ids, vessels: [vessel.id] }, {
       stsId: sts.id,

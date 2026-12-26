@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.78.0.
+Checked against ENGINE_VERSION 0.81.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -275,7 +275,9 @@ that crane's lanes (`resumeStsWaitingForGroundPosition`), or after the back-off 
 ## STS rail (`engine/subsystems/rail.ts`)
 
 Cranes never pass. Each crane holds `[railLo, railHi]` covering every gantry X of its current motion; neighbours stay
-`stsMinSpacingM` (27 m) apart. Rail order = `railIndex` (config order).
+`stsMinSpacingM` (27 m) apart. Rail order = `railIndex` (config order). With the span reserved, the gantry part of a move starts at
+`gantryStart`: once the SHCs already planned across that stretch are over it (since 0.81.0,
+[horizontal.md](horizontal.md), Keeping clear of the cranes).
 
 1. `reserveRail(state, config, sts, targetX, alsoX?)`: span = current X to target (and `alsoX` for a hatch move that
    visits the laydown). Returns null and sets the span, or the blocking neighbour id, or `'quay-end'`.

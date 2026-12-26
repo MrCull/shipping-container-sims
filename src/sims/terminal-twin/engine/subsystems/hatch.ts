@@ -29,7 +29,7 @@ import {
 import { hatchPanelId, hatchPanelOfRow, vesselClass } from '../../scenario/vesselClasses'
 import { continueWork, stsKinematics, variation, wakeQuayRail } from './quay'
 import { isInstant, planSequence } from './stsMotion'
-import { inRailReach, railReach, releaseRail, reserveRail } from './rail'
+import { countStraddleWait, gantryStart, inRailReach, railReach, releaseRail, reserveRail } from './rail'
 
 /** Hatch covers apply when enabled in the scenario and the quay subsystem runs. */
 export const hatchActive = (ctx: EngineContext): boolean => hatchEnabled(ctx.config) && ctx.state.subsystems.quay !== 'off'
@@ -308,7 +308,8 @@ export const hatchReactors: ReactorMap = {
     kpi.firstMoveStartS ??= e.t
     sts.status = 'moving-to-pick'
     const k = stsKinematics(ctx)
-    const { segments, end } = planSequence(sts, e.t, variation(ctx, sts.id), leg1, isInstant(ctx))
+    const { segments, end, gantryWaitS } = planSequence(sts, e.t, variation(ctx, sts.id), leg1, isInstant(ctx), gantryStart(ctx, sts))
+    countStraddleWait(ctx, sts, gantryWaitS)
     ctx.schedule('HatchLifted', end + k.lockS + job.padS, { equipment: [sts.id, panel.id], vessels: [panel.vesselId] }, {
       stsId: sts.id,
       vesselId: panel.vesselId,
@@ -353,7 +354,9 @@ export const hatchReactors: ReactorMap = {
     const { leg2 } = legs(ctx, sts, panel, job.op, job.siteId as string)
     const k = stsKinematics(ctx)
     sts.status = 'carrying'
-    const { segments, end } = planSequence(sts, e.t, variation(ctx, sts.id), leg2, isInstant(ctx))
+    // the reservation covers both legs, but a straddle planned before it may still have to cross in this one
+    const { segments, end, gantryWaitS } = planSequence(sts, e.t, variation(ctx, sts.id), leg2, isInstant(ctx), gantryStart(ctx, sts))
+    countStraddleWait(ctx, sts, gantryWaitS)
     const at = end + k.unlockS + job.padS
     if (job.op === 'remove') {
       const level = stackCount(ctx, job.siteId as string)

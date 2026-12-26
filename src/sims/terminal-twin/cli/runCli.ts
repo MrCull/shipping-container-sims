@@ -288,6 +288,8 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
       )
     for (const [id, w] of Object.entries(hz.stsGroundPositionWaitS))
       lines.push(`  ${id.padEnd(15)} waited ${w} s for a free ground position`)
+    for (const [id, w] of Object.entries(hz.stsStraddleWaitS))
+      if (w > 0) lines.push(`  ${id.padEnd(15)} waited ${w} s to gantry while SHCs crossed its path`)
   }
   const h = headline
   const num = (x: number | null, unit = '') => (x === null ? '–' : `${x}${unit}`)

@@ -42,7 +42,7 @@ import { ascPoseAt } from './subsystems/asc'
 import { ascHoistAt } from './subsystems/ascReservations'
 import { blockedByOlderClaim, isRetrievable, isTruckJob } from './subsystems/ascStorage'
 import { gantryPositionAt, inRailReach, railOrder, railReach } from './subsystems/rail'
-import { shcPositionAt } from './subsystems/shc'
+import { craneClearHalfM, railCrossings, shcPositionAt } from './craneClearance'
 import { truckPositionAt, truckReadyForPick } from './subsystems/landside'
 import { ASC_MIN_SEPARATION_M, blockSpecs, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
 import type { ScenarioConfig } from '../scenario/types'
@@ -953,6 +953,36 @@ export const INVARIANTS: Invariant[] = [
         )
       }
       return messages ?? []
+    },
+  },
+  {
+    id: 'shc.clear-of-cranes',
+    reads: ['equipment'],
+    description:
+      'An SHC never crosses the crane rails where a crane stands or gantries: at every planned crossing still to come, every ' +
+      'crane is clear of it along the rail (`craneClearance.ts`).',
+    check(state, config, scope) {
+      if (state.subsystems.shc === 'off' || state.subsystems.quay === 'instant') return []
+      const messages: string[] = []
+      const graph = laneGraphOf(config)
+      const cranes = Object.values(state.sts)
+      const named = (id: string): boolean => !scope || scope.equipment.has(id)
+      const craneNamed = cranes.some((s) => named(s.id))
+      for (const shc of Object.values(state.shcs)) {
+        if (!craneNamed && !named(shc.id)) continue
+        for (const c of railCrossings(graph, shc, state.now)) {
+          const half = craneClearHalfM(config, c.laneZ)
+          for (const s of cranes) {
+            if (!named(shc.id) && !named(s.id)) continue
+            // the stretch of rail the crane covers while the SHC crosses
+            const a = gantryPositionAt(s, Math.max(c.from, state.now))
+            const b = gantryPositionAt(s, c.to)
+            if (c.x > Math.min(a, b) - half + 1e-6 && c.x < Math.max(a, b) + half - 1e-6)
+              messages.push(`${shc.id} crosses the rail at X ${c.x.toFixed(1)} m into ${s.id} (${a.toFixed(1)} to ${b.toFixed(1)} m), ${c.from.toFixed(1)} to ${c.to.toFixed(1)} s`)
+          }
+        }
+      }
+      return messages
     },
   },
   {
