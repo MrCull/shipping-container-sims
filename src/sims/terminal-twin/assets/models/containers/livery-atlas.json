@@ -162,7 +162,7 @@
       "ownerPrefix": "",
       "body": "#8a4a3a",
       "text": "#ffffff",
-      "wordmark": "",
+      "wordmark": "TRITON",
       "typeface": "Archivo-ExtraBold",
       "spacing": 1.0,
       "shear": 0.0,
@@ -175,7 +175,7 @@
       "ownerPrefix": "",
       "body": "#5e2a2a",
       "text": "#ffffff",
-      "wordmark": "",
+      "wordmark": "TEXTAINER",
       "typeface": "Archivo-ExtraBold",
       "spacing": 1.0,
       "shear": 0.0,
@@ -188,7 +188,7 @@
       "ownerPrefix": "",
       "body": "#6b4a38",
       "text": "#ffffff",
-      "wordmark": "",
+      "wordmark": "CAI",
       "typeface": "Archivo-ExtraBold",
       "spacing": 1.0,
       "shear": 0.0,
@@ -201,7 +201,7 @@
       "ownerPrefix": "",
       "body": "#3d5675",
       "text": "#ffffff",
-      "wordmark": "",
+      "wordmark": "FLORENS",
       "typeface": "Archivo-ExtraBold",
       "spacing": 1.0,
       "shear": 0.0,
@@ -214,7 +214,7 @@
       "ownerPrefix": "",
       "body": "#4a6a55",
       "text": "#ffffff",
-      "wordmark": "",
+      "wordmark": "BEACON",
       "typeface": "Archivo-ExtraBold",
       "spacing": 1.0,
       "shear": 0.0,
@@ -329,18 +329,51 @@
       325
     ]
   },
-  "far": {
-    "file": "livery-atlas-far.webp",
-    "size": [
-      1024,
-      1536
+  "wordmarkFit": {
+    "line": {
+      "long": 0.76,
+      "short": 0.84,
+      "height": 0.5,
+      "centreY": 0.55,
+      "left": null
+    },
+    "lessor": {
+      "long": 0.32,
+      "short": 0.5,
+      "height": 0.24,
+      "centreY": 0.3,
+      "left": 0.05
+    }
+  },
+  "standIns": {
+    "side40": [
+      862,
+      14,
+      972,
+      66
     ],
-    "ribPitchM": 1.2,
-    "note": "same tile layout and UVs as the near atlas; the renderer blends it in by camera distance"
+    "side20": [
+      176,
+      234,
+      230,
+      259
+    ],
+    "door": [
+      306,
+      241,
+      347,
+      261
+    ],
+    "front": [
+      388,
+      240,
+      425,
+      253
+    ]
   },
   "provenance": [
     {
-      "fact": "line wordmarks are the brand name set in an open-licence typeface close to the brand typeface, in brand colours",
+      "fact": "line and lessor wordmarks are the brand name set in an open-licence typeface close to the brand typeface, in brand colours",
       "tag": "A"
     },
     {

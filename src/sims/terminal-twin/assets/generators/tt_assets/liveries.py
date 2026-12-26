@@ -2,10 +2,10 @@
 
 Each tile holds the regions a container face samples (pixel rects, origin at
 the tile's top-left):
-  side40  long side of a 40 ft box (wordmark + owner code)
+  side40  long side of a 40 ft box (wordmark, number, type code)
   side20  long side of a 20 ft box
-  door    door end (seam, locking bars, owner code, small wordmark)
-  front   front end wall (owner code)
+  door    door end (seam, locking bars, number, plates)
+  front   front end wall (number)
   solid   flat body colour (frame, rails, roof)
   dark    shaded body colour (corner castings, interior)
   metal   galvanised grey (locking bars, handles)
@@ -43,13 +43,30 @@ REGIONS = {
 
 METAL = '#b4b9bf'
 
-# Far-field atlas (#256): same tile layout rendered at FAR_ATLAS_W x FAR_ATLAS_H, drawn with an enlarged wordmark and a coarse rib
-# shading, blended in by the renderer beyond about 65 to 100 m. The far ribs are
-# faint and 1.2 m apart (about 10 on a 40 ft side): the renderer draws the real 0.25 m ones until they are too fine to see.
-FAR_ATLAS_W = 1024
-FAR_ATLAS_H = FAR_ATLAS_W * ATLAS_H // ATLAS_W   # 1536
-FAR_RIB_PITCH_M = 1.2
-SIDE_LENGTH_M = {'side40': 12.19, 'side20': 6.06}
+# A wordmark as large as its box allows, per kind of owner: the share of the side it may fill (`long` a 40 ft and `short`
+# a 20 ft side's width, `height`), its centre from the top, and for a lessor its left edge (None = centred). The renderer
+# sets the close-up and hero lettering from the same numbers (livery-atlas.json `wordmarkFit`, modules/wordmark.ts), so a
+# name never changes size as the camera moves.
+WORDMARK_FIT = {
+    'line': {'long': 0.76, 'short': 0.84, 'height': 0.50, 'centreY': 0.55, 'left': None},
+    'lessor': {'long': 0.32, 'short': 0.50, 'height': 0.24, 'centreY': 0.30, 'left': 0.05},
+}
+SIDE_M = {'side40': (12.192, 2.591), 'side20': (6.058, 2.591)}
+END_M = (2.438, 2.591)
+# The number on the atlas is a stand-in, the size and place of the real one the close-up prints (`drawSideMarks`,
+# `drawDoorMarks`, `drawFrontMarks` in modules/containerTextures.ts): from where the atlas shows it is too small to read.
+STAND_IN_SERIAL = '417302 5'
+STAND_IN_OWNER = 'TCNU'
+# Where a stand-in number is, in tile pixels: the renderer paints these out on a box near enough to read them, for a side
+# that never gets its real number (half hidden by a neighbour, or past the close-up budget).
+STAND_IN_RECTS = {
+    'side40': (862, 14, 972, 66),
+    'side20': (176, 234, 230, 259),
+    'door': (306, 241, 347, 261),
+    'front': (388, 240, 425, 253),
+}
+LEAF_M = 1.064                                # half the door opening (containers.py `fy`)
+DOOR_BAR_FRACS = (0.17, 0.55)                 # as containers.py, so a painted bar lies under the modelled one
 
 # Order = atlas tile index = the renderer's per-instance livery index.
 # Lines and owner prefixes match scenario/builder.ts LINE_OWNER_PREFIX.
@@ -81,20 +98,20 @@ LIVERIES = [
 ]
 GENERIC_INDEX = len(LIVERIES) - 1
 
-# Leasing and old-stock variants (#360): generic lessor boxes with no line wordmark and no fixed owner code (the real
-# number comes from the box id in the close-up). The renderer (modules/boxLivery.ts) draws about half the yard in these,
+# Leasing and old-stock variants (#360): lessor boxes, most with the leasing company's name small at the top left, no line
+# wordmark and no fixed owner code (the real number comes from the box id in the close-up). The renderer (modules/boxLivery.ts) draws about half the yard in these,
 # picked by a hash of the box id with `weight`: real yards are rust, oxblood and brown dominated. Tiles follow LIVERIES
 # in the atlas, so LIVERIES (and the vessel atlas that mirrors it) keep their indices and GENERIC_INDEX.
 LEASING_LIVERIES = [
-    {'leasing': 'rust', 'weight': 4, 'line': None, 'owner': '', 'body': '#8a4a3a', 'text': '#ffffff', 'wordmark': '',
+    {'leasing': 'rust', 'weight': 4, 'line': None, 'owner': '', 'body': '#8a4a3a', 'text': '#ffffff', 'wordmark': 'TRITON',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'oxblood', 'weight': 3, 'line': None, 'owner': '', 'body': '#5e2a2a', 'text': '#ffffff', 'wordmark': '',
+    {'leasing': 'oxblood', 'weight': 3, 'line': None, 'owner': '', 'body': '#5e2a2a', 'text': '#ffffff', 'wordmark': 'TEXTAINER',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'brown', 'weight': 3, 'line': None, 'owner': '', 'body': '#6b4a38', 'text': '#ffffff', 'wordmark': '',
+    {'leasing': 'brown', 'weight': 3, 'line': None, 'owner': '', 'body': '#6b4a38', 'text': '#ffffff', 'wordmark': 'CAI',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'dull blue', 'weight': 1, 'line': None, 'owner': '', 'body': '#3d5675', 'text': '#ffffff', 'wordmark': '',
+    {'leasing': 'dull blue', 'weight': 1, 'line': None, 'owner': '', 'body': '#3d5675', 'text': '#ffffff', 'wordmark': 'FLORENS',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'faded green', 'weight': 1, 'line': None, 'owner': '', 'body': '#4a6a55', 'text': '#ffffff', 'wordmark': '',
+    {'leasing': 'faded green', 'weight': 1, 'line': None, 'owner': '', 'body': '#4a6a55', 'text': '#ffffff', 'wordmark': 'BEACON',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
     {'leasing': 'grey', 'weight': 1, 'line': None, 'owner': '', 'body': '#8d9296', 'text': '#1d1d1b', 'wordmark': '',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
@@ -148,14 +165,10 @@ def atlas_manifest():
             {'index': len(LIVERIES) + i, 'name': l['leasing'], 'weight': l['weight']} for i, l in enumerate(LEASING_LIVERIES)
         ],
         'regions': {k: list(v) for k, v in REGIONS.items()},
-        'far': {
-            'file': 'livery-atlas-far.webp',
-            'size': [FAR_ATLAS_W, FAR_ATLAS_H],
-            'ribPitchM': FAR_RIB_PITCH_M,
-            'note': 'same tile layout and UVs as the near atlas; the renderer blends it in by camera distance',
-        },
+        'wordmarkFit': WORDMARK_FIT,
+        'standIns': {k: list(v) for k, v in STAND_IN_RECTS.items()},
         'provenance': [
-            {'fact': 'line wordmarks are the brand name set in an open-licence typeface close to the brand typeface, in brand colours', 'tag': 'A'},
+            {'fact': 'line and lessor wordmarks are the brand name set in an open-licence typeface close to the brand typeface, in brand colours', 'tag': 'A'},
             {'fact': 'livery body colours are approximations of each line\'s container colour', 'tag': 'A'},
             {'fact': 'owner prefixes (BIC codes) as used by scenario/builder.ts', 'tag': 'A'},
             {'fact': 'no official logo artwork is included; draw it into the same regions to replace a wordmark', 'tag': 'M'},
@@ -189,7 +202,8 @@ class _Canvas:
         obj = bpy.data.objects.new('rect', mesh)
         bpy.context.scene.collection.objects.link(obj)
 
-    def text(self, body, font_file, colour, cx, cy, max_w, max_h, spacing=1.0, shear=0.0):
+    def text(self, body, font_file, colour, cx, cy, max_w, max_h, spacing=1.0, shear=0.0, align='centre', stretch=False):
+        """Text no larger than max_w x max_h about cx, cy (cx is the left or right edge with `align`); `stretch` fills both."""
         if not body:
             return
         if font_file not in self.fonts:
@@ -208,86 +222,77 @@ class _Canvas:
         bpy.context.view_layer.update()
         w, h = obj.dimensions.x, obj.dimensions.y
         scale = min(max_w / w, max_h / h)
-        obj.scale = (scale, scale, 1)
+        obj.scale = (max_w / w, max_h / h, 1) if stretch else (scale, scale, 1)
         obj.location = (0, 0, self._next_z())
         bpy.context.view_layer.update()
         xs = [(obj.matrix_world @ mathutils.Vector(c)).x for c in obj.bound_box]
         ys = [(obj.matrix_world @ mathutils.Vector(c)).y for c in obj.bound_box]
-        obj.location.x = cx - (min(xs) + max(xs)) / 2
+        obj.location.x = cx - {'centre': (min(xs) + max(xs)) / 2, 'left': min(xs), 'right': max(xs)}[align]
         obj.location.y = -cy - (min(ys) + max(ys)) / 2
 
 
-def _draw_far_sides(canvas, r, liv):
-    """Long sides of the far atlas: coarse rib shading, then a wordmark that fills most of the side."""
-    body, text = liv['body'], liv['text']
-    for name in ('side40', 'side20'):
-        x0, y0, x1, y1 = r(name)
-        w, h = x1 - x0, y1 - y0
-        count = max(1, round(SIDE_LENGTH_M[name] / FAR_RIB_PITCH_M))
-        pitch = w / count
-        for k in range(count):
-            # valley band (darkest) with a lighter slope on each flank, then the rib top left as body colour
-            vx = x0 + pitch * (k + 0.5)
-            canvas.rect(vx - pitch * 0.30, y0, vx + pitch * 0.30, y1, shade(body, 0.97))
-            canvas.rect(vx - pitch * 0.17, y0, vx + pitch * 0.17, y1, shade(body, 0.90))
-        # The wordmark sits on a flat panel of body colour so the ribs never cut through the letters.
-        pw, ph = w * (0.94 if name == 'side40' else 0.92), h * 0.74
-        canvas.rect((x0 + x1) / 2 - pw / 2, (y0 + y1) / 2 - ph / 2, (x0 + x1) / 2 + pw / 2, (y0 + y1) / 2 + ph / 2, body)
-        canvas.text(liv['wordmark'], liv['font'], text, (x0 + x1) / 2, (y0 + y1) / 2,
-                    pw * 0.94, ph * 0.86, liv['spacing'], liv['shear'])
-        if liv.get('accent'):
-            canvas.rect(x0 + w * 0.2, y1 - h * 0.1, x1 - w * 0.2, y1 - h * 0.06, liv['accent'])
-
-
-def _draw_tile(canvas, index, liv, far=False):
+def _draw_tile(canvas, index, liv):
     ox, oy = tile_origin(index)
     body, text = liv['body'], liv['text']
+    number = f"{liv['owner'] or STAND_IN_OWNER} {STAND_IN_SERIAL}"
+    small = 'Archivo-ExtraBold.ttf'
 
     def r(name):
         x0, y0, x1, y1 = REGIONS[name]
         return ox + x0, oy + y0, ox + x1, oy + y1
 
     canvas.rect(ox, oy, ox + TILE_W, oy + TILE_H, body)
-    # Long sides: big wordmark, owner code top right (as painted on real boxes).
-    for name in () if far else ('side40', 'side20'):
+    # Long sides: the wordmark, and the number and type code top right.
+    fit = WORDMARK_FIT['lessor' if 'leasing' in liv else 'line']
+    for name, (length, height) in SIDE_M.items():
         x0, y0, x1, y1 = r(name)
         w, h = x1 - x0, y1 - y0
-        canvas.text(liv['wordmark'], liv['font'], text, (x0 + x1) / 2, (y0 + y1) / 2 + h * 0.02,
-                    w * (0.62 if name == 'side40' else 0.78), h * 0.36, liv['spacing'], liv['shear'])
+        mx, my = w / length, h / height        # pixels per metre
+        left = fit['left']
+        canvas.text(liv['wordmark'], liv['font'], text, x0 + w * (0.5 if left is None else left), y0 + h * fit['centreY'],
+                    w * fit['long' if name == 'side40' else 'short'], h * fit['height'], liv['spacing'], liv['shear'],
+                    align='centre' if left is None else 'left')
         if liv.get('accent'):
-            canvas.rect(x0 + w * 0.2, y0 + h * 0.74, x1 - w * 0.2, y0 + h * 0.77, liv['accent'])
-        canvas.text(liv['owner'], 'Archivo-ExtraBold.ttf', text, x1 - w * 0.08, y0 + h * 0.1, w * 0.1, h * 0.07)
-    if far:
-        _draw_far_sides(canvas, r, liv)
-    # Door end: two leaves, centre seam, four locking bars, owner code + small wordmark.
+            canvas.rect(x0 + w * 0.2, y0 + h * 0.84, x1 - w * 0.2, y0 + h * 0.87, liv['accent'])
+        canvas.text(number, small, text, x1 - 0.5 * mx, y0 + h * 0.12, 1.19 * mx, 0.143 * my, align='right', stretch=True)
+        canvas.text('42G1' if name == 'side40' else '22G1', small, text, x1 - 0.5 * mx, y0 + h * 0.12 + 0.22 * my, 0.39 * mx, 0.143 * my,
+                    align='right', stretch=True)
+    # Door end: two leaves, centre seam, four locking bars, number, type code and weight plate on the right leaf, approval plate on the left.
     x0, y0, x1, y1 = r('door')
     w, h = x1 - x0, y1 - y0
+    mx, my = w / END_M[0], h / END_M[1]
+    xc = (x0 + x1) / 2
     canvas.rect(x0, y0, x1, y1, shade(body, 0.94))
-    canvas.rect((x0 + x1) / 2 - 0.6, y0, (x0 + x1) / 2 + 0.6, y1, shade(body, 0.55))
-    for fx in (0.14, 0.38, 0.62, 0.86):
-        bx = x0 + w * fx
-        canvas.rect(bx - 1.0, y0 + h * 0.04, bx + 1.0, y1 - h * 0.04, METAL)
-    canvas.text(liv['owner'], 'Archivo-ExtraBold.ttf', text, x0 + w * 0.75, y0 + h * 0.12, w * 0.3, h * 0.06)
-    canvas.text(liv['wordmark'], liv['font'], text, x0 + w * 0.25, y0 + h * 0.16, w * 0.32, h * 0.1, liv['spacing'], liv['shear'])
-    # Front end wall: owner code.
+    canvas.rect(xc - 0.6, y0, xc + 0.6, y1, shade(body, 0.55))
+    canvas.text(number, small, text, xc + 1.02 * mx, y0 + 0.4 * my, 0.78 * mx, 0.082 * my, align='right', stretch=True)
+    canvas.text('42G1', small, text, xc + 1.02 * mx, y0 + 0.58 * my, 0.27 * mx, 0.082 * my, align='right', stretch=True)
+    for k in range(4):
+        canvas.text('30,480 KGS', small, text, xc + 1.02 * mx, y0 + (0.8 + 0.19 * k) * my, 0.36 * mx, 0.05 * my, align='right', stretch=True)
+        canvas.text('MAX GROSS', small, text, xc + 0.22 * mx, y0 + (0.8 + 0.19 * k) * my, 0.3 * mx, 0.045 * my, align='left', stretch=True)
+    canvas.rect(xc - 0.94 * mx, y0 + 1.6 * my, xc - 0.74 * mx, y0 + 1.75 * my, '#8f9396')
+    for frac in DOOR_BAR_FRACS:
+        for side in (-1, 1):
+            bx = xc + side * frac * LEAF_M * mx
+            canvas.rect(bx - 1.0, y0 + h * 0.04, bx + 1.0, y1 - h * 0.04, METAL)
+    # Front end wall: the number.
     x0, y0, x1, y1 = r('front')
     w, h = x1 - x0, y1 - y0
+    mx, my = w / END_M[0], h / END_M[1]
     canvas.rect(x0, y0, x1, y1, shade(body, 0.97))
-    canvas.text(liv['owner'], 'Archivo-ExtraBold.ttf', text, x0 + w * 0.5, y0 + h * 0.12, w * 0.4, h * 0.07)
+    canvas.text(number, small, text, (x0 + x1) / 2, y0 + 0.36 * my, 0.78 * mx, 0.093 * my, stretch=True)
     canvas.rect(*r('solid'), body)
     canvas.rect(*r('dark'), shade(body, 0.45))
     canvas.rect(*r('metal'), METAL)
 
 
-def render_atlas(path, fonts_dir, samples=16, far=False):
-    """Renders the livery atlas (Cycles, emission only, orthographic). `far` renders the far-field atlas as a lossy
-    WebP at FAR_ATLAS_W x FAR_ATLAS_H (same layout, so the renderer reuses the UVs); otherwise the 2048 x 3072 PNG."""
+def render_atlas(path, fonts_dir, samples=16):
+    """Renders the 2048 x 3072 livery atlas as a PNG (Cycles, emission only, orthographic)."""
     from .blender import reset_scene
     scene = reset_scene()
     canvas = _Canvas(fonts_dir)
     canvas.rect(0, 0, ATLAS_W, ATLAS_H, '#808080')
     for i, liv in enumerate(ATLAS_TILES):
-        _draw_tile(canvas, i, liv, far=far)
+        _draw_tile(canvas, i, liv)
     cam = bpy.data.objects.new('atlas-camera', bpy.data.cameras.new('atlas-camera'))
     cam.data.type = 'ORTHO'
     cam.data.ortho_scale = max(ATLAS_W, ATLAS_H)  # sensor fit AUTO: the scale spans the longer side
@@ -300,21 +305,16 @@ def render_atlas(path, fonts_dir, samples=16, far=False):
     world.use_nodes = True
     world.node_tree.nodes['Background'].inputs[0].default_value = hex_to_linear('#000000')
     scene.world = world
-    scene.render.resolution_x = FAR_ATLAS_W if far else ATLAS_W
-    scene.render.resolution_y = FAR_ATLAS_H if far else ATLAS_H
+    scene.render.resolution_x = ATLAS_W
+    scene.render.resolution_y = ATLAS_H
     scene.render.resolution_percentage = 100
     scene.cycles.samples = samples
     scene.cycles.max_bounces = 0
     scene.cycles.filter_width = 1.2
-    if far:
-        scene.render.image_settings.file_format = 'WEBP'
-        scene.render.image_settings.quality = 90
-        scene.render.image_settings.color_mode = 'RGB'
-    else:
-        scene.render.image_settings.file_format = 'PNG'
-        scene.render.image_settings.color_mode = 'RGB'
-        scene.render.image_settings.color_depth = '8'
-        scene.render.image_settings.compression = 90
+    scene.render.image_settings.file_format = 'PNG'
+    scene.render.image_settings.color_mode = 'RGB'
+    scene.render.image_settings.color_depth = '8'
+    scene.render.image_settings.compression = 90
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
 

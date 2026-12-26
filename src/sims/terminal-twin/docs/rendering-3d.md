@@ -88,7 +88,8 @@ history behind the display time (display time never goes back). Ingest details: 
   LOD1, `stowed` ROB boxes, `face` close-up decals, `hero` hero faces) with the same fragment code, from the box-local
   position: corrugation at the hero generator's 0.25 m pitch on walls, front, roof and door bands (normal and valley shade,
   box-filtered over the pixel, so far ribs melt instead of making a moire), then light weathering: chalked paint, dirt and
-  rust runs, rust on the frame, roof dust, a repainted patch. The weathering is seeded by the box's `liveryIndex` value
+  rust runs, rust on the frame, roof roof dust, a repainted patch, dented sheets that
+  catch the light unevenly, and the black and yellow height warning at the top corners of a high cube. The weathering is seeded by the box's `liveryIndex` value
   (`CloseupSource.code` hands it to the close-up and hero faces), so a box looks the same at every distance; a colour-by
   tint has code 0 and gets corrugation only, so it matches the legend. No draw call, no triangle, no per-instance byte on the
   instanced boxes; beyond about 0.3 m of box per pixel the fine weathering is skipped (one noise read instead of three). Keep it
@@ -106,7 +107,7 @@ history behind the display time (display time never goes back). Ingest details: 
   rest in their line's tile; unknown lines keep the generic grey. The choice hashes the box id only (`boxUnit(id, salt)`
   in `modules/boxHash.ts`, reusable for other stable per-box choices), so a box looks the same every frame and reload.
   Render-only: the engine line and every Colour by mode are unchanged, and the close-up markings of a leasing box carry
-  no wordmark. The tiles themselves: [assets-pipeline.md](assets-pipeline.md), **Containers and liveries**. Tests:
+  its lessor's name, if the tile has one, never the line's. The tiles themselves: [assets-pipeline.md](assets-pipeline.md), **Containers and liveries**. Tests:
   `tests/box-livery.test.ts`.
 - **Per-box tone (#361):** in the default colour mode each box gets a small, stable brightness (within 12 %) and
   saturation (within 15 %) shift, `boxTone(id)` in `modules/boxLivery.ts` (hashes the id, 15 steps each). It rides in the
@@ -149,6 +150,8 @@ level shows, and `onReady` marks the close-up pass dirty so a still camera redra
   depth only (`HERO_DEPTH_BIAS_GLSL` after `project_vertex`; nothing moves on screen). The LOD0 box under a hero face has its
   own coarser ribs and flat door leaves at about the same depth, and without the bias they show through the hero valleys and
   the recessed door panels (a flat door with the LOD0 texture between the hero bars).
+- **Decal strips.** The bias is exact at a vertex and drifts across a large quad seen at a slant, by more than the 2 mm between a
+  decal and the rib crests, so a decal is cut into `MARK_SEGMENTS` strips; as one quad it lost whole letters into the ribs.
 - **Door end.** A door leaf is corrugated in 4 horizontal bands (`DOOR_BANDS`), with its two locking bars at 0.17 and 0.55
   of the leaf width from the centre seam (`DOOR_BAR_FRACS` in `containers.py`, used by the LOD0 doors and the hero door, so a
   bar does not move when the hero face fades in). `drawDoorMarks` lays the markings out around the bars
@@ -421,7 +424,7 @@ Markings are drawn per visible face, not per box, on every quality level (#158).
 
 - Boxes within `closeupDistanceM` are offered to `modules/containerCloseups.ts#ContainerCloseups` with their exposed faces.
   `modules/exposedFaces.ts#exposedFaces`: `'yard'` (via `neighboursOf(box, others)`) hides a stacked box's underside and every face a neighbour touches
-  (a box on top, the next bay at either end, the next row at either side, within 0.9 m); `'free'` (vessel, truck,
+  (a box on top, the next bay at either end, boxes along at least 85 % of a side in the next row, within 0.9 m); `'free'` (vessel, truck,
   spreader boxes) shows all six. Face names in the box frame: `top`, `bottom`, `door` (+X), `front` (-X), `sideP` (+Z), `sideN` (-Z).
   The `yard` flag comes from `ContainerPose.yard` (yardSlot custody only); neighbours come from a 14 m grid (`GRID_CELL_M`) of yard boxes in reach.
 - Faces turned away from the camera are dropped; the rest compete for `closeupFaceBudget`, nearest first, with
@@ -440,35 +443,29 @@ Markings are drawn per visible face, not per box, on every quality level (#158).
   use (20 to 32 tiles per 1024 px page), none when the camera is far. Painting sits behind `AtlasBackend` so Vitest stubs it.
 - Content (`modules/containerMarkings.ts#describeMarkings`, pure): door end (owner prefix, serial, check digit from the
   id's 11th character, computed with `iso6346CheckDigit` only for an id without one; ISO type; weight plate from
-  `plateFor(isoType)`; CSC plate; SUPER HEAVY when heavy; bolt seal when laden), side text (box number, line name in the
+  `plateFor(isoType)`; CSC plate; SUPER HEAVY when heavy; bolt seal when laden), side text (box number, type code, line or lessor name in the
   livery's text colour, no logo), how chipped the lettering is (`wearFor(id)`). The name is set
   as in the atlas (`modules/wordmark.ts`), so it does not change on the way in. Roofs carry no text (#170).
   Plate tare is `tareKgOf`, equal to the stored tare. The 45G1 row is the reference photo; other max gross and capacity
   values, and the 22U1, 42U1, 22P1, 42P1, 22T1 rows, are [A]. An ISO type with no row gets no plate: a plate never
   shows another type's numbers. `SceneModel.containerDetail` carries `laden`, `isoType`, `heavy` (weight class HEAVY).
 
-### Far-field wordmark atlas (#256)
+### One livery atlas at every distance
 
-Beyond about 80 m the near atlas fades to body colour (letters about 0.93 m tall are under a pixel). A second atlas,
-`assets/models/containers/livery-atlas-far.webp` (1024 px, same 2x6 tile layout, so the same UVs and the same per-instance
-`liveryIndex`), draws the side wordmark at about 94 % of the side width and 74 % of its height on a flat body-colour panel,
-with faint rib shading above and below it, and no owner code. `liveryMaterial(..., farMap)` blends the two in the
-fragment shader: each box changes over within 3 m (`FAR_ATLAS_BOX_BLEND_M`) at its own distance between 65 and 100 m
-(`FAR_ATLAS_BLEND_M`, spread by its `liveryIndex`), so the yard does not pop at once and no side shows two wordmarks of different
-size, as a per-pixel blend over the whole range did. There is no hysteresis; it applies to LOD0 and LOD1 alike and costs no draw call, no
-instance byte and no triangle. It costs one more texture sample per box fragment (frame time: check on the laptop, #262).
-If the far atlas fails to load the near atlas shows at every distance.
+Every level sets a name at the same size and place (`wordmarkFit` in `livery-atlas.json`, [assets-pipeline.md](assets-pipeline.md)), so
+the camera can move without a name growing, doubling or tinting its box. From #256 to 0.78.0 a second atlas with a larger wordmark
+took over beyond 65 to 100 m; it is gone, with its texture sample.
 
-Rib pitch: 0.25 m, the real one, at every level (geometry on hero faces, `boxPaint.ts` elsewhere, faded by pixel size). The far
-atlas also carries a faint baked 1.2 m rib shading, which survives the mip chain where the real ribs no longer do.
+- **Sampling.** A box far off reads small mips, whose texels reach into the neighbouring livery's tile. `liveryMaterial(..., box)`
+  holds the sample point one pixel footprint inside the box's own tile (`vLiveryOrigin`, flat, so an edge pixel cannot land in the next tile).
+- **Stand-in numbers.** The atlas prints one stand-in number per livery (`standIns`). Within the close-up reach (`closeupReachUniform`) the shader
+  paints it out, so a face with no close-up tile (half hidden by a lower neighbour, past the budget) shows no number rather than a wrong one.
+- **Tone.** `boxTone` falls on lettering and paint alike, on the instanced box and on the close-up canvases (`SceneRenderer`'s markings source).
+- **Checking it.** Photograph one box from the same direction at 9 to 260 m and compare the mean colour of a side: the paint should hold
+  within a few levels of 255. Tests: `tests/livery-lettering.test.ts`.
 
-### Far-field legibility (#170, measured; fixed by #256)
-
-On the TTI baseline (04:00, 1280x720, software WebGL, camera 150 m from block B01) a side wordmark (letters about 0.93 m
-tall in the 2048 atlas) reads up to about 80 to 100 m on Low and High alike and fades to the body colour beyond. LOD
-is not the cause: LOD0 and LOD1 sample the same atlas. Anisotropy 4 to 16 and a 2.5x LOD1 normal scale changed nothing;
-removing the LOD1 normal map changed nothing either (the 0.56 m ribs are about 3 px at 150 m). The Yard view preset
-(about 493 m) is sub-pixel for both. Options: a larger wordmark in the atlas (needs `tt:assets`, so bpy) or a far-LOD design decision.
+Rib pitch: 0.25 m, the real one, at every level (geometry on hero faces, `boxPaint.ts` elsewhere, faded by pixel size). From the Yard
+view preset (about 493 m) a box is a few pixels long and a name reads as a pale band.
 
 ## Equipment kinds registry
 

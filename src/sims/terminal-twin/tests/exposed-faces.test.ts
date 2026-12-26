@@ -71,6 +71,13 @@ describe('exposed faces of a yard box', () => {
     expect(sides(visibleFaceList(faces(b, [box(0, 2)])))).toHaveLength(1)
   })
 
+  it('shows a side that a single 20 ft neighbour covers by half, and hides it behind two', () => {
+    const b = box(1, 1)
+    const short = (z: number): PlacedBox => ({ ...box(0, 1), z, length: 6.058 })
+    expect(sides(visibleFaceList(faces(b, [short(-3.07)])))).toHaveLength(2)
+    expect(sides(visibleFaceList(faces(b, [short(-3.07), short(3.07)])))).toHaveLength(1)
+  })
+
   it('hides an end that touches the next bay', () => {
     const b = box(1, 1, 1)
     expect(ends(visibleFaceList(faces(b, [box(1, 1, 2)])))).toHaveLength(1)

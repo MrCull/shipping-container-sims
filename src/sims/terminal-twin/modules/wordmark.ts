@@ -25,18 +25,17 @@ export async function loadWordmarkFonts(): Promise<void> {
   )
 }
 
-/** Share of a long side the wordmark fills at most (`_draw_tile` in liveries.py): width on a 40 ft and a 20 ft box, height, and its centre from the top. */
-const FIT = { long: 0.62, short: 0.78, height: 0.36, centreY: 0.52 }
 /** Glyphs are laid out at this size (px) and scaled: browsers round the metrics of the sub-pixel sizes a face in metres needs. */
 const LAYOUT_PX = 100
 
 /**
- * Draws the wordmark of `line` on a long side of `L` x `H` metres (y down). Returns its box in metres, or null when there
+ * Draws the wordmark of `line` (a shipping line, or the lessor name of a leasing tile) on a long side of `L` x `H` metres (y down). Returns its box in metres, or null when there
  * is nothing to draw.
  */
 export function drawWordmark(ctx: CanvasRenderingContext2D, line: string, L: number, H: number, ink: string): { x: number; y: number; w: number; h: number } | null {
   if (!line) return null
-  const livery = atlas.liveries.find((l) => l.line === line)
+  const livery = atlas.liveries.find((l) => (l.line ?? l.wordmark) === line)
+  const fit = livery && !livery.line ? atlas.wordmarkFit.lessor : atlas.wordmarkFit.line
   const word = livery?.wordmark || line
   const spacing = livery?.spacing ?? 1
   const shear = livery?.shear ?? 0
@@ -57,17 +56,17 @@ export function drawWordmark(ctx: CanvasRenderingContext2D, line: string, L: num
   }
   const height = ascent + descent
   const width = x + shear * height
-  const scale = Math.min((L * (L > 8 ? FIT.long : FIT.short)) / width, (H * FIT.height) / height)
+  const scale = Math.min((L * (L > 8 ? fit.long : fit.short)) / width, (H * fit.height) / height)
   const w = width * scale
   const h = height * scale
-  const box = { x: (L - w) / 2, y: H * FIT.centreY - h / 2, w, h }
+  const box = { x: fit.left === null ? (L - w) / 2 : L * fit.left, y: H * fit.centreY - h / 2, w, h }
   ctx.translate(box.x, box.y + ascent * scale)
   ctx.transform(scale, 0, -shear * scale, scale, shear * descent * scale, 0)
   for (let i = 0; i < word.length; i++) ctx.fillText(word[i], at[i], 0)
   ctx.restore()
   if (livery?.accent) {
     ctx.fillStyle = livery.accent
-    ctx.fillRect(L * 0.2, H * 0.74, L * 0.6, H * 0.03)
+    ctx.fillRect(L * 0.2, H * 0.84, L * 0.6, H * 0.03)
   }
   return box
 }

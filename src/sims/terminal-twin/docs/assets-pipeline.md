@@ -1,6 +1,6 @@
 # Asset pipeline
 
-Checked against ENGINE_VERSION 0.78.0.
+Checked against ENGINE_VERSION 0.80.0.
 
 Read this when you add or change a GLB model, a livery or atlas, a sidecar, an asset budget, or a synthesized sound;
 when `tt:assets:check` or `tt:sounds:check` fails in CI; or when you need the dev asset viewer. How the renderer uses
@@ -199,7 +199,7 @@ photos into asset directories.
   prefixes match `LINE_OWNER_PREFIX` (`scenario/lines.ts`, re-exported by `scenario/builder.ts`); the last entry is the
   generic grey. 11 line tiles: HMM, MSC, Maersk, CMA CGM, Hapag-Lloyd, ONE, Evergreen, COSCO, ZIM, Yang Ming, generic.
   Then 7 leasing and old-stock tiles (#360, `LEASING_LIVERIES`): rust, oxblood, brown, dull blue, faded green, grey,
-  off-white, no wordmark and no owner code, each with a pick `weight`; `livery-atlas.json` lists them under `leasing`.
+  off-white, no owner code, each with a pick `weight`; the first five carry a leasing company's name small at the top left; `livery-atlas.json` lists them under `leasing`.
   Which tile a box draws (the leasing share, the id hash) and its per-box tone are render-time choices:
   [rendering-3d.md](rendering-3d.md), **Default-mode livery** and **Per-box tone**.
   Atlas 2048x3072 with 2x9 tiles (18, full; grown in height so a tile stays 1024x341.33 px and the regions are unchanged);
@@ -208,9 +208,11 @@ photos into asset directories.
   Body colours are muted and weathered (#359), not fresh brand colours: `tests/generator-constants.test.ts` caps HSV
   saturation at 0.65 and value at 0.85, keeps a wordmark contrast of at least 3:1, and checks the generator, the atlas
   json and the placeholder colour (`liveryBodyColour`) agree. Retune a colour there and regenerate the `containers` group.
-- **Far-field atlas** (#256): `liveryMaterial` blends `livery-atlas-far.webp` (1024x1536 WebP rendered by `liveries.py#render_atlas(far=True)`,
-  same tile layout, so the same UVs; enlarged wordmark, faint 1.2 m rib shading, no owner code) over the embedded near atlas
-  between 65 and 100 m. It is not embedded in the GLBs, so the GLB bytes are unchanged; `livery-atlas.json` has a `far` entry.
+- **One lettering at every distance:** `WORDMARK_FIT` (`liveries.py`, written to `livery-atlas.json` as `wordmarkFit`) sets how
+  much of a side a name fills and where it stands, for the atlas and for the close-up and hero lettering (`modules/wordmark.ts`)
+  alike. Do not give a distance its own size: a far atlas with a larger wordmark (#256, removed) showed two names over each
+  other as the camera moved, and its extra white lettering changed a box's colour. The number, type code and door plates on the
+  atlas are stand-ins at the size and place `containerTextures.ts` prints the real ones, so only the digits change up close.
 - **Wordmark fonts:** the close-up and hero lettering (`modules/wordmark.ts`) sets a line's name as the atlas does (`typeface`,
   `spacing`, `shear`, `accent` in `livery-atlas.json`) with the subset fonts in `assets/fonts/`. A new wordmark needs its letters
   added there (command in the module header).

@@ -79,6 +79,12 @@ export const HERO_DEPTH_BIAS_GLSL = `{
   gl_Position.z = heroNear.z / heroNear.w * gl_Position.w;
 }`
 
+/**
+ * A decal is cut into this many strips along the face (two rows each). The depth bias above is exact at a vertex only: over one large quad seen
+ * at a slant it drifts by more than the 2 mm between the decal and the rib crests, and whole letters sank into the ribs.
+ */
+export const MARK_SEGMENTS = 24
+
 /** The marking kind of a face (roofs and the bottom print nothing). */
 export const markKindOf = (face: Face): MarkKind | null => (face === 'sideP' || face === 'sideN' ? 'side' : face === 'door' || face === 'front' ? 'end' : null)
 
@@ -286,7 +292,7 @@ export class HeroMarkings {
     const atlas = this.backend.createPage(ps.w, ps.h)
     const cols = HERO_MARK_PAGE_TILES[kind].cols
     const cap = tilesPerPage(kind)
-    const geo = (this.quad ??= new THREE.PlaneGeometry(1, 1)).clone()
+    const geo = (this.quad ??= new THREE.PlaneGeometry(1, 1, MARK_SEGMENTS, 2)).clone()
     const uvRect = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)
     const fade = new THREE.InstancedBufferAttribute(new Float32Array(cap).fill(1), 1)
     uvRect.setUsage(THREE.DynamicDrawUsage)
