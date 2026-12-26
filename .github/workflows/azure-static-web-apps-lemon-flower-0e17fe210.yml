@@ -5,6 +5,8 @@ on:
     branches:
       - main
   # Pull requests deploy to a temporary preview environment (URL in the run summary); closing the PR removes it.
+  # Not for a PR with a merge conflict: GitHub starts no `pull_request` run for one, so its preview stays (tooling.md, PR previews).
+  # `pull_request_target` would run, but GitHub blocks it by default in public repositories: every run here failed at start-up.
   pull_request:
     types: [opened, synchronize, reopened, closed]
     branches:

@@ -5,10 +5,11 @@
  *
  *   node scripts/merge-pr.mjs <number> [--dry-run]
  *
- * Refuses unless the PR is open, not a draft and GitHub calls it CLEAN (mergeable, required checks passed), and merges
- * only the head commit it checked. REST only (`gh api`): Claude cloud sessions refuse GraphQL, so `gh pr` fails there. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
+ * Refuses unless the PR is open, not a draft, free of conflicts and green: the lint/test and browser smoke jobs must have
+ * passed, and nothing else may have failed but the Azure preview deploy. Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
  */
 import { spawnSync } from 'node:child_process'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 
 /** The squash message: the PR title with its number, then each commit's text (merges of main left out) without `Co-authored-by`, session links once at the end. */
@@ -29,53 +30,64 @@ export function squashMessage({ number, title, commits }) {
   return { subject: `${title} (#${number})`, body: [...parts, [...sessions].join('\n')].filter(Boolean).join('\n\n') }
 }
 
-/** Why the PR must not be merged now, or null. */
-export function refusal({ state, isDraft, mergeStateStatus }) {
-  if (state !== 'OPEN') return `it is ${state.toLowerCase()}`
-  if (isDraft) return 'it is a draft'
-  if (mergeStateStatus !== 'CLEAN') return `GitHub says ${mergeStateStatus}, not CLEAN (checks running or failed, or a conflict)`
-  return null
+/** A REST commit message in the shape `squashMessage` reads. */
+export function splitMessage(message) {
+  const [messageHeadline, ...rest] = message.split(/\r?\n/)
+  return { messageHeadline, messageBody: rest.join('\n').trim() }
 }
 
-/** A REST pull request and its commits in the shape `squashMessage` and `refusal` read. */
-export function fromRest(pr, commits) {
-  return {
-    number: pr.number,
-    title: pr.title,
-    state: pr.merged ? 'MERGED' : pr.state.toUpperCase(),
-    isDraft: pr.draft,
-    mergeStateStatus: pr.mergeable_state.toUpperCase(),
-    headRefOid: pr.head.sha,
-    commits: commits.map(({ commit: { message } }) => {
-      const [messageHeadline, ...rest] = message.split(/\r?\n/)
-      return { messageHeadline, messageBody: rest.join('\n').trim() }
-    }),
+/** The jobs every merge needs green, whatever branch protection requires. */
+export const GATES = ['Lint, build and test', 'Browser smoke tests (Terminal Twin)']
+/** Jobs that may fail or still run: the Azure preview, refused when the app is out of preview slots. */
+export const OPTIONAL = ['Build and Deploy Job']
+
+/**
+ * Why the PR must not be merged now, or null. `pr` is REST's pull request, `checks` the check runs of its head commit.
+ * A name can appear once per run: the newest counts. A cancelled job is passed over (a newer run replaced it), except a gate.
+ */
+export function refusal(pr, checks) {
+  if (pr.state !== 'open') return `it is ${pr.merged ? 'merged' : pr.state}`
+  if (pr.draft) return 'it is a draft'
+  // `unstable` is mergeable with a check that is not green; the checks below say whether that one matters.
+  if (!['clean', 'unstable', 'has_hooks'].includes(pr.mergeable_state)) {
+    return `GitHub says ${pr.mergeable_state} (dirty: a conflict, blocked: a required check or review is missing)`
   }
+  const newest = new Map()
+  for (const c of checks) if (!newest.has(c.name) || c.id > newest.get(c.name).id) newest.set(c.name, c)
+  const notGreen = GATES.filter((name) => newest.get(name)?.conclusion !== 'success')
+  for (const c of newest.values()) {
+    if (GATES.includes(c.name) || OPTIONAL.includes(c.name)) continue
+    if (!['success', 'skipped', 'neutral', 'cancelled'].includes(c.conclusion)) notGreen.push(c.name)
+  }
+  return notGreen.length ? `not green: ${notGreen.map((n) => `${n} (${newest.get(n)?.conclusion ?? newest.get(n)?.status ?? 'no run'})`).join(', ')}` : null
 }
 
-function gh(args, input) {
-  const r = spawnSync('gh', args, { encoding: 'utf8', input, maxBuffer: 1 << 26 })
+/** REST through `gh api`: `gh pr` uses GraphQL, which cloud sessions refuse. gh fills in {owner} and {repo}. */
+function api(path, { method = 'GET', body } = {}) {
+  const args = ['api', '-X', method, `repos/{owner}/{repo}/${path}`, ...(body ? ['--input', '-'] : [])]
+  const r = spawnSync('gh', args, { encoding: 'utf8', input: body && JSON.stringify(body), maxBuffer: 1 << 26 })
   if (r.error) throw r.error
-  if (r.status !== 0) throw new Error(r.stderr.trim() || `gh ${args[0]} ${args[1]} failed`)
-  return r.stdout
+  if (r.status !== 0) throw new Error(r.stderr.trim() || `gh api ${path} failed`)
+  return JSON.parse(r.stdout)
 }
 
-const api = (path, args = [], input) => JSON.parse(gh(['api', `repos/{owner}/{repo}/${path}`, ...args], input))
+/** Every page of a list; `pick` takes the array out of a page. */
+function pages(path, pick = (page) => page) {
+  const out = []
+  for (let page = 1; ; page++) {
+    const items = pick(api(`${path}?per_page=100&page=${page}`))
+    out.push(...items)
+    if (items.length < 100) return out
+  }
+}
 
-/** The PR, asked again while GitHub is still working out whether it can be merged (`unknown`). */
-async function readPr(number) {
-  let pr = api(`pulls/${number}`)
-  for (let i = 0; i < 5 && pr.state === 'open' && pr.mergeable_state === 'unknown'; i++) {
-    await new Promise((r) => setTimeout(r, 2000))
-    pr = api(`pulls/${number}`)
+/** The PR, asked again while GitHub is still working out whether it merges (`unknown`). */
+async function pullRequest(number) {
+  for (let left = 5; ; left--) {
+    const pr = api(`pulls/${number}`)
+    if (pr.state !== 'open' || pr.mergeable_state !== 'unknown' || left === 0) return pr
+    await sleep(3000)
   }
-  const commits = []
-  for (let page = 1; commits.length < pr.commits; page++) {
-    const more = api(`pulls/${number}/commits?per_page=100&page=${page}`)
-    if (more.length === 0) throw new Error(`GitHub lists only ${commits.length} of ${pr.commits} commits`)
-    commits.push(...more)
-  }
-  return fromRest(pr, commits)
 }
 
 async function main(argv) {
@@ -84,19 +96,22 @@ async function main(argv) {
     console.error('Usage: node scripts/merge-pr.mjs <number> [--dry-run]')
     return 2
   }
-  const pr = await readPr(number)
-  const { subject, body } = squashMessage(pr)
+  const pr = await pullRequest(number)
+  const commits = pages(`pulls/${number}/commits`).map(({ commit }) => splitMessage(commit.message))
+  const { subject, body } = squashMessage({ number: pr.number, title: pr.title, commits })
   console.log(`${subject}\n\n${body}\n`)
-  const why = refusal(pr)
+  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs))
   if (why) {
     console.error(`merge-pr: refused: #${number}: ${why}`)
     return 1
   }
   if (argv.includes('--dry-run')) return 0
-  const merge = { merge_method: 'squash', sha: pr.headRefOid, commit_title: subject, commit_message: body }
-  const { sha } = api(`pulls/${number}/merge`, ['-X', 'PUT', '--input', '-'], JSON.stringify(merge))
-  console.log(`Merged as ${sha}.`)
-  const { message } = api(`commits/${sha}`).commit
+  const merged = api(`pulls/${number}/merge`, {
+    method: 'PUT',
+    body: { merge_method: 'squash', sha: pr.head.sha, commit_title: subject, commit_message: body },
+  })
+  console.log(`Merged as ${merged.sha}.`)
+  const { message } = api(`commits/${merged.sha}`).commit
   if (/^co-authored-by:/im.test(message)) console.warn('merge-pr: GitHub added a Co-authored-by trailer anyway; tell the owner.')
   return 0
 }

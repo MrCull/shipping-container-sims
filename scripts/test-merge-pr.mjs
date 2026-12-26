@@ -1,7 +1,7 @@
 // Tests scripts/merge-pr.mjs: node --test scripts/test-merge-pr.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { fromRest, refusal, squashMessage } from './merge-pr.mjs'
+import { GATES, refusal, splitMessage, squashMessage } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -22,20 +22,43 @@ test('leaves merges of main out of the message', () => {
   assert.equal(body, 'Why.')
 })
 
-test('merges only an open, ready, clean PR', () => {
-  const ok = { state: 'OPEN', isDraft: false, mergeStateStatus: 'CLEAN' }
-  assert.equal(refusal(ok), null)
-  assert.match(refusal({ ...ok, state: 'MERGED' }), /merged/)
-  assert.match(refusal({ ...ok, isDraft: true }), /draft/)
-  assert.match(refusal({ ...ok, mergeStateStatus: 'UNSTABLE' }), /UNSTABLE/)
+test('splits a REST commit message into headline and body', () => {
+  assert.deepEqual(splitMessage(`One\r\n\r\nWhy.\n\n${session}`), { messageHeadline: 'One', messageBody: `Why.\n\n${session}` })
+  assert.deepEqual(splitMessage('One'), { messageHeadline: 'One', messageBody: '' })
 })
 
-test('reads the REST shape: headline and body split, merged told from closed', () => {
-  const rest = { number: 7, title: 'T', state: 'open', merged: false, draft: false, mergeable_state: 'clean', head: { sha: 'abc' } }
-  const pr = fromRest(rest, [{ commit: { message: `One\n\nWhy.\n\n${session}` } }])
-  assert.equal(refusal(pr), null)
-  assert.equal(pr.headRefOid, 'abc')
-  assert.deepEqual(squashMessage(pr), { subject: 'T (#7)', body: `Why.\n\n${session}` })
-  assert.match(refusal(fromRest({ ...rest, state: 'closed', merged: true }, [])), /merged/)
-  assert.match(refusal(fromRest({ ...rest, mergeable_state: 'unknown' }, [])), /UNKNOWN/)
+const pr = { state: 'open', draft: false, merged: false, mergeable_state: 'clean' }
+let id = 0
+const check = (name, conclusion = 'success') => ({ id: ++id, name, conclusion, status: conclusion ? 'completed' : 'in_progress' })
+const green = () => GATES.map((name) => check(name))
+
+test('merges an open, ready, green PR', () => {
+  assert.equal(refusal(pr, green()), null)
+  assert.match(refusal({ ...pr, state: 'closed', merged: true }, green()), /merged/)
+  assert.match(refusal({ ...pr, draft: true }, green()), /draft/)
+  for (const s of ['dirty', 'blocked', 'behind', 'unknown']) assert.match(refusal({ ...pr, mergeable_state: s }, green()), new RegExp(s))
+})
+
+test('a red or running Azure preview does not block a merge; any other red or running job does', () => {
+  const unstable = { ...pr, mergeable_state: 'unstable' }
+  assert.equal(refusal(unstable, [...green(), check('Build and Deploy Job', 'failure')]), null)
+  assert.equal(refusal(unstable, [...green(), check('Build and Deploy Job', null)]), null)
+  assert.match(refusal(unstable, [...green(), check('Something else', 'failure')]), /Something else \(failure\)/)
+  assert.match(refusal(unstable, [...green(), check('Something else', null)]), /Something else \(in_progress\)/)
+})
+
+test('both gates must have passed, even when GitHub calls the PR clean', () => {
+  for (const gate of GATES) {
+    const others = GATES.filter((g) => g !== gate).map((g) => check(g))
+    assert.match(refusal(pr, others), /no run/)
+    for (const c of ['failure', 'cancelled', null]) assert.ok(refusal(pr, [...others, check(gate, c)]).includes(gate))
+  }
+})
+
+test('the newest run of a job counts, whatever the order, and replaced runs are passed over', () => {
+  const old = GATES.map((name) => check(name, 'cancelled'))
+  const stray = check('Browser smoke tests (shard)', 'cancelled')
+  assert.equal(refusal(pr, [...green(), ...old, stray]), null)
+  const passed = green()
+  assert.match(refusal(pr, [check(GATES[1], 'failure'), ...passed]), /failure/)
 })
