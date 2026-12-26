@@ -41,15 +41,15 @@ describe('ASC model asset', () => {
       expect(names.filter((x) => x === n).length, n).toBe(3)
     }
     expect(names.filter((x) => x === 'ropes').length).toBe(2) // LOD0 and LOD1
-    for (const n of ['twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr']) expect(names, n).toContain(n)
+    for (const n of ['spreader_tele_fore', 'spreader_tele_aft', 'twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr']) expect(names, n).toContain(n)
   })
 
   it('keeps rig nodes exact: they are empties at their pivots, with the meshes in `_geo` children (compression puts its transform on mesh nodes)', () => {
     const json = readGlbJson(join(DIR, 'asc.glb'))
-    const rig = new Set(['gantry', 'trolley', 'ropes', 'hoist', 'spreader', 'twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr'])
+    const rig = new Set(['gantry', 'trolley', 'ropes', 'hoist', 'spreader', 'spreader_tele_fore', 'spreader_tele_aft', 'twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr'])
     const nodes = (json.nodes ?? []) as { name?: string; mesh?: number; scale?: number[]; translation?: number[] }[]
     const rigNodes = nodes.filter((n) => rig.has(n.name ?? ''))
-    expect(rigNodes.length).toBe(9 + 5 + 4)
+    expect(rigNodes.length).toBe(11 + 5 + 4)
     for (const n of rigNodes) {
       expect(n.mesh, n.name).toBeUndefined()
       expect(n.scale, n.name).toBeUndefined()
@@ -57,7 +57,7 @@ describe('ASC model asset', () => {
     // Pivots are exact: the trolley sits at the top of the bridge rails, the hoist 4.2 m below it (plane at 18 m).
     expect(nodes.find((n) => n.name === 'trolley')!.translation).toEqual([0, expect.closeTo(22.2, 5), 0])
     expect(nodes.find((n) => n.name === 'hoist')!.translation).toEqual([0, expect.closeTo(-4.2, 5), 0])
-    expect(nodes.filter((n) => n.name?.endsWith('_geo') && n.mesh !== undefined).length).toBe(9 + 5 + 3) // LOD0, LOD1, LOD2 (its spreader has no mesh)
+    expect(nodes.filter((n) => n.name?.endsWith('_geo') && n.mesh !== undefined).length).toBe(11 + 5 + 3) // LOD0, LOD1, LOD2 (its spreader has no mesh)
   })
 
   it('records travel limits with pivots at the mechanical axes, and the container attach point', () => {

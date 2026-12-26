@@ -6,7 +6,8 @@ rig's `spreader` node frame (same origin, axes and size as `sts.py#spreader_part
 The rig nodes below it keep the source names and pivots, so the rig code that turns twist-locks and slides telescopes
 can drive them:
 
-  hero-spreader-asc | -shc > LOD0 > spreader_geo, twistlock_fl|fr|rl|rr > twistlock_*_geo
+  hero-spreader-asc | -shc > LOD0 > spreader_geo,
+                                    spreader_tele_fore|aft > *_geo, twistlock_fl|fr (fore), twistlock_rl|rr (aft) > *_geo
   hero-spreader-sts        > LOD0 > spreader_geo,
                                     spreader_tele_fore|aft > *_geo, twistlock_{fore|aft}_{land|sea} > *_geo
                                     twin_locks > twin_locks_geo, twistlock_twin_{aft|fore}_{land|sea} > *_geo
@@ -36,9 +37,10 @@ PALETTE = {
 SWATCH_PX = 8
 ALL = ('+x', '-x', '+y', '-y', '+z', '-z')
 SHC_LOCK_U, SHC_LOCK_V = 6.0, 1.138   # shc.py#build_lod twist-lock pivots
-FIXED_HALF_LEN = 6.0                  # end beam centres of the ASC and SHC spreaders (40 ft)
+TELE_HALF_LEN = A.SPREADER_HALF_Y     # end beam centres of the ASC and SHC spreaders at 40 ft, their rest pose
+HOUSING_HALF, TUBE = A.SPREADER_HOUSING_HALF, A.SPREADER_TUBE   # as the source rigs (shc.py has the same values)
 # Extra extents the source spreaders have: ASC side bumpers and end lamps (asc.py#spreader_mesh).
-FIXED = {
+TELE = {
     'asc': {'paint': 'yellow', 'lock_u': A.TWIST_Y, 'lock_v': A.TWIST_X, 'bumper_v': 1.46, 'lamp_u': 6.35},
     'shc': {'paint': 'red', 'lock_u': SHC_LOCK_U, 'lock_v': SHC_LOCK_V, 'bumper_v': None, 'lamp_u': None},
 }
@@ -166,39 +168,21 @@ def _flipper(b, su, sv, u_edge, v_corner, base, top, ext, paint):
     b.cyl((su * (u_edge - 0.3), sv * (v_corner - 0.14), base), 0.035, (top - base) * 0.6, 'w', 'zinc', 6)
 
 
-def _fixed_body(b, kind):
-    """ASC and SHC: a fixed-length 40 ft frame, as their source spreaders."""
-    k = FIXED[kind]
-    paint, hl = k['paint'], FIXED_HALF_LEN
-    for su in (-1, 1):
-        b.box((su * hl - 0.3, -1.4, 0.04), (su * hl + 0.3, 1.4, 0.5), paint)                      # end beam
-        _stripes(b, su, hl + 0.3, 1.4, 0.08, 0.46, paint)
-        for sv in (-1, 1):
-            b.box((su * hl - 0.32, sv * 1.1, 0.0), (su * hl + 0.32, sv * 1.42, 0.06), 'dark')     # corner guide shoe
-            b.box((su * (hl + 0.3), sv * 1.16, 0.06), (su * (hl + 0.32), sv * 1.42, 0.22), 'dark')  # corner guide lip
-            _lock_housing(b, su * k['lock_u'], sv * k['lock_v'], 0.12, 0.11, -0.012, 0.07)
-            b.box((su * k['lock_u'] - 0.16, sv * k['lock_v'] - 0.14, 0.5), (su * k['lock_u'] + 0.16, sv * k['lock_v'] + 0.14, 0.58), 'dark')  # lock actuator cover
-            _flipper(b, su, sv, hl + 0.3, 1.4, 0.5, 0.95, 0.0, paint)
-            b.box((su * (hl - 0.9) - 0.03, sv * 0.3, 0.5), (su * (hl - 0.9) + 0.03, sv * 1.3, 0.56), 'steel')  # beam stiffener
-        if k['bumper_v']:
-            b.box((su * hl - 0.2, -k['bumper_v'], 0.1), (su * hl + 0.2, k['bumper_v'], 0.2), 'black')
-        if k['lamp_u']:
-            b.box((su * (hl + 0.3), -0.35, 0.1), (su * k['lamp_u'], 0.35, 0.4), 'amber')
-    b.box((-3.2, -0.9, 0.2), (3.2, 0.9, 0.7), paint)                                              # main beam (telescopic housing)
+def _tele_body(b, kind):
+    """ASC and SHC: the fixed middle of the spreader. The ends slide on their own nodes (`_tele_end`)."""
+    paint, hh = TELE[kind]['paint'], HOUSING_HALF
+    b.box((-hh, -0.9, 0.2), (hh, 0.9, 0.7), paint)                                                # main beam (telescopic housing)
     for sv in (-1, 1):
         for i in range(7):                                                                        # lightening holes and ribs
-            x = -2.7 + i * 0.9
-            b.box((x - 0.2, sv * 0.9, 0.32), (x + 0.2, sv * 0.906, 0.58), 'dark')
+            x = -2.16 + i * 0.72
+            b.box((x - 0.17, sv * 0.9, 0.32), (x + 0.17, sv * 0.906, 0.58), 'dark')
             if i < 6:
-                b.box((x + 0.43, sv * 0.9, 0.22), (x + 0.47, sv * 0.93, 0.68), paint)
-        b.box((-FIXED_HALF_LEN, sv * 0.5 - 0.12, 0.28), (FIXED_HALF_LEN, sv * 0.5 + 0.12, 0.52), 'steel')  # telescopic inner beam
+                b.box((x + 0.34, sv * 0.9, 0.22), (x + 0.38, sv * 0.93, 0.68), paint)
         for su in (-1, 1):
-            b.box((su * 3.2 - 0.06, sv * 0.5 - 0.16, 0.24), (su * 3.2 + 0.06, sv * 0.5 + 0.16, 0.56), 'dark')   # beam collar
-            b.cyl((su * 3.34, sv * 0.5 - 0.14, 0.57), 0.05, 0.28, 'v', 'zinc', 10)                # guide roller, top
-            b.cyl((su * 3.34, sv * 0.5 + sv * 0.17, 0.3), 0.05, 0.2, 'w', 'zinc', 10)             # guide roller, side
-            b.box((su * 4.5 - 0.15, sv * 0.5 - 0.125, 0.275), (su * 4.5 + 0.15, sv * 0.5 + 0.125, 0.525), 'black')  # wear pad
-            b.cyl((su * 3.26 if su > 0 else -5.7, sv * 0.5, 0.545), 0.025, 2.44, 'u', 'dark', 6)   # hydraulic hose to the end beam
-        b.cyl((-3.1, sv * 0.75, 0.725), 0.025, 6.2, 'u', 'dark', 6)                               # hydraulic hose on the housing
+            b.box((su * hh - 0.06, sv * 0.5 - 0.16, 0.24), (su * hh + 0.06, sv * 0.5 + 0.16, 0.56), 'dark')   # beam collar
+            b.cyl((su * (hh - 0.08), sv * 0.5 - 0.14, 0.73), 0.05, 0.28, 'v', 'zinc', 10)         # guide roller, top
+            b.cyl((su * (hh - 0.08), sv * 0.93, 0.3), 0.05, 0.2, 'w', 'zinc', 10)                 # guide roller, side
+        b.cyl((-hh + 0.15, sv * 0.75, 0.725), 0.025, 2 * hh - 0.3, 'u', 'dark', 6)                # hydraulic hose on the housing
     # Headblock: base plate, four rope sheaves in brackets.
     b.box((-0.7, -0.55, 0.7), (0.7, 0.55, 0.84), 'dark')
     for su in (-1, 1):
@@ -207,11 +191,33 @@ def _fixed_body(b, kind):
             for off in (-0.07, 0.05):
                 b.box((su * 0.4 - 0.05, sv * 0.3 + off, 0.84), (su * 0.4 + 0.05, sv * 0.3 + off + 0.02, 0.92), paint)
     # Cable festoon: loops hanging from a carrier rail, and the hydraulic power pack with its motor.
-    b.box((0.9, -0.03, 0.86), (3.1, 0.03, 0.9), 'steel')
-    for i in range(7):
+    b.box((0.9, -0.03, 0.86), (2.3, 0.03, 0.9), 'steel')
+    for i in range(5):
         b.box((0.95 + i * 0.3, -0.2, 0.7), (0.99 + i * 0.3, 0.2, 0.86), 'dark')
-    b.box((-2.2, -0.45, 0.7), (-1.1, 0.45, 0.96), 'white')
-    b.cyl((-3.05, 0.0, 0.83), 0.12, 0.8, 'u', 'steel', 10)
+    b.box((-1.9, -0.45, 0.7), (-0.9, 0.45, 0.96), 'white')
+    b.cyl((-2.4, 0.0, 0.83), 0.12, 0.5, 'u', 'steel', 10)
+
+
+def _tele_end(b, kind, su):
+    """ASC and SHC: what slides at the `su` end, drawn extended (40 ft): end beam, corner fittings and inner beams."""
+    k = TELE[kind]
+    paint, hl = k['paint'], TELE_HALF_LEN
+    b.box((su * hl - 0.3, -1.4, 0.04), (su * hl + 0.3, 1.4, 0.5), paint)                          # end beam
+    _stripes(b, su, hl + 0.3, 1.4, 0.08, 0.46, paint)
+    for sv in (-1, 1):
+        b.box((su * hl - 0.32, sv * 1.1, 0.0), (su * hl + 0.32, sv * 1.42, 0.06), 'dark')         # corner guide shoe
+        b.box((su * (hl + 0.3), sv * 1.16, 0.06), (su * (hl + 0.32), sv * 1.42, 0.22), 'dark')    # corner guide lip
+        _lock_housing(b, su * k['lock_u'], sv * k['lock_v'], 0.12, 0.11, -0.012, 0.07)
+        b.box((su * k['lock_u'] - 0.16, sv * k['lock_v'] - 0.14, 0.5), (su * k['lock_u'] + 0.16, sv * k['lock_v'] + 0.14, 0.58), 'dark')  # lock actuator cover
+        _flipper(b, su, sv, hl + 0.3, 1.4, 0.5, 0.95, 0.0, paint)
+        b.box((su * (hl - 0.22) - 0.03, sv * 0.3, 0.5), (su * (hl - 0.22) + 0.03, sv * 0.95, 0.56), 'steel')   # beam stiffener
+        b.box((su * (hl - TUBE), sv * 0.5 - 0.12, 0.28), (su * hl, sv * 0.5 + 0.12, 0.52), 'steel')            # telescopic inner beam
+        b.box((su * 4.5 - 0.15, sv * 0.5 - 0.125, 0.275), (su * 4.5 + 0.15, sv * 0.5 + 0.125, 0.525), 'black')  # wear pad
+        b.cyl((su * (hl - 3.6) if su > 0 else -(hl - 0.3), sv * 0.5, 0.545), 0.025, 3.3, 'u', 'dark', 6)       # hydraulic hose to the end beam
+    if k['bumper_v']:
+        b.box((su * hl - 0.2, -k['bumper_v'], 0.1), (su * hl + 0.2, k['bumper_v'], 0.2), 'black')
+    if k['lamp_u']:
+        b.box((su * (hl + 0.3), -0.35, 0.1), (su * k['lamp_u'], 0.35, 0.4), 'amber')
 
 
 def _lock_housing(b, u, v, half_u, half_v, w0, w1):
@@ -289,9 +295,11 @@ def _rig(kind):
     """[(node, parent, canonical pivot in the LOD0 frame, build function or None, description, role)] in creation order."""
     out = [('spreader_geo', 'LOD0', (0, 0, 0), None, 'main frame: beams, headblock or its seat, hoses, festoon, fixed fittings', 'mesh')]
     if kind != 'sts':
-        k = FIXED[kind]
+        k = TELE[kind]
+        for side, su in (('fore', 1), ('aft', -1)):
+            out.append((f'spreader_tele_{side}', 'LOD0', (su * TELE_HALF_LEN, 0, 0), lambda b, su=su: _tele_end(b, kind, su), f'{side} end beam, inner beams, flippers (40 ft at rest)', 'rig'))
         for name, su, sv in (('fl', 1, 1), ('fr', 1, -1), ('rl', -1, 1), ('rr', -1, -1)):
-            out.append((f'twistlock_{name}', 'LOD0', (su * k['lock_u'], sv * k['lock_v'], 0.0), _fixed_lock, 'twist-lock; 90 degrees = locked', 'rig'))
+            out.append((f'twistlock_{name}', 'spreader_tele_fore' if su > 0 else 'spreader_tele_aft', (su * k['lock_u'], sv * k['lock_v'], 0.0), _fixed_lock, 'twist-lock; 90 degrees = locked', 'rig'))
         return out
     for side, sx in (('fore', 1), ('aft', -1)):
         out.append((f'spreader_tele_{side}', 'LOD0', (sx * STS.TELE_X, 0, 0), lambda b, sx=sx: _sts_tele(b, sx), f'{side} telescope end beam, inner beams, flippers (20 ft at rest)', 'rig'))
@@ -325,7 +333,7 @@ def build_spreader(kind, material):
     for node, parent, pivot, build, description, role in _rig(kind):
         b = _Builder(swap)
         if role == 'mesh':
-            (_sts_body if kind == 'sts' else lambda bb: _fixed_body(bb, kind))(b)
+            (_sts_body if kind == 'sts' else lambda bb: _tele_body(bb, kind))(b)
             mesh(node, lod0, b, (0, 0, 0), description)
             continue
         parent_obj, parent_pivot = objects[parent]
@@ -358,6 +366,9 @@ def sidecar(info):
         limits['spreader_tele_fore'] = {'type': 'translation', 'axis': '+X', 'minM': 0, 'maxM': stroke, 'rest': 0, 'tag': 'V'}
         limits['spreader_tele_aft'] = {'type': 'translation', 'axis': '-X', 'minM': 0, 'maxM': stroke, 'rest': 0, 'tag': 'V'}
         limits['twin_locks'] = {'type': 'translation', 'axis': '-Y', 'minM': 0, 'maxM': STS.TWIN_DROP, 'rest': 0, 'tag': 'A'}
+    else:
+        for side, inwards in (('fore', '+Z' if kind == 'asc' else '-X'), ('aft', '-Z' if kind == 'asc' else '+X')):
+            limits[f'spreader_tele_{side}'] = {'type': 'translation', 'axis': inwards, 'minM': 0, 'maxM': round(A.SPREADER_STROKE, 4), 'rest': 0, 'tag': 'V', 'note': 'inwards: 0 = 40 ft, maxM = 20 ft'}
     return {
         'asset': name,
         'kind': 'hero-equipment',

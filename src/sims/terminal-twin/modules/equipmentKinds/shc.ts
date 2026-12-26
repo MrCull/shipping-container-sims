@@ -5,7 +5,7 @@ import type { EntityView } from '../entityInspector'
 import { SHC } from '../equipmentDims'
 import { CONTAINER_DIMS } from '../sceneModel'
 import { loadShcModel, ShcRig, SHC_RIG } from '../shcAssets'
-import { spreaderLengthRatio, spreaderModeFor, type SpreaderMode } from '../spreaderMode'
+import { SpreaderMotion, spreaderLengthRatio } from '../spreaderMode'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 import { offerHeroEquipmentAtLod0 } from '../heroEquipmentMount'
 
@@ -17,7 +17,7 @@ const EMPTY_SPREADER_DOWN_Y = CONTAINER_DIMS['40'].height
 class ShcRenderer implements KindRenderer {
   /** Custody loads decide each carrier's spreader mode (#142). */
   readonly wantsContainerOwners = true
-  private lastSpreader = new Map<string, SpreaderMode>()
+  private spreaders = new SpreaderMotion({ canTwin: true })
   private shcs = new Map<string, { group: THREE.Group; spreader: THREE.Mesh; rig?: ShcRig }>()
   private hoistEase = new Map<string, { t: number; y: number }>()
 
@@ -80,9 +80,8 @@ class ShcRenderer implements KindRenderer {
     const { t, cameraPosition } = frame
     for (const [id, parts] of this.shcs) {
       const pose = model.shcPose(id, t)
-      // A single 20 ft takes the short spreader, telescoped before the lift and kept after; a twin carry the long one.
-      const spreader = spreaderModeFor(frame.loads.get(`shc:${id}`), { canTwin: true, previous: this.lastSpreader.get(id) })
-      this.lastSpreader.set(id, spreader)
+      // A single 20 ft takes the short spreader, a twin carry the long one. Empty, it slides to the length of its next lift on the way there.
+      const spreader = this.spreaders.at(id, t, frame.loads.get(`shc:${id}`), model.nextLift(id, t))
       if (frame.live && pose.travelling) frame.sounds.push({ id, machine: 'shc', x: pose.x, y: 3, z: pose.z, motion: 'driving' })
       if (frame.live && model.isReversing(id, t)) frame.sounds.push({ id, machine: 'shc', x: pose.x, y: 3, z: pose.z, motion: 'reversing' })
       if (parts.rig) {
@@ -106,7 +105,7 @@ class ShcRenderer implements KindRenderer {
       parts.group.rotation.y = pose.heading === 'z' ? Math.PI / 2 : 0
       // the spreader sits on top of the (possible) box: box bottom = lift
       parts.spreader.position.y = pose.lift + CONTAINER_DIMS['40'].height + 0.2
-      parts.spreader.scale.x = spreaderLengthRatio(spreader)
+      parts.spreader.scale.x = spreaderLengthRatio(spreader.lengthM)
     }
   }
 

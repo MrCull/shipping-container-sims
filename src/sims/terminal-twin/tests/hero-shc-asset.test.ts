@@ -78,7 +78,7 @@ describe('hero SHC body', () => {
     const meta = JSON.parse(readFileSync(join(DIR, 'hero-shc.meta.json'), 'utf8'))
     expect(meta.kind).toBe('hero-shc')
     expect(meta.heroEquipment.sourceAsset).toBe('shc')
-    expect(meta.heroEquipment.leftOut).toEqual(['spreader', 'twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr'])
+    expect(meta.heroEquipment.leftOut).toEqual(['spreader', 'spreader_tele_fore', 'spreader_tele_aft', 'twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr'])
   })
 
   it('passes the budget check as the hero-shc kind, inside 30 000 triangles, 12 draw calls and 1.2 MB, with more detail than shc.glb LOD0', () => {

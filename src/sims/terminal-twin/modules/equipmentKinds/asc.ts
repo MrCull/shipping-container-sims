@@ -7,7 +7,7 @@ import type { EntityView } from '../entityInspector'
 import { ASC, ascHeightM } from '../equipmentDims'
 import { ascBeaconOffsets } from '../gantryBeacons'
 import { CONTAINER_DIMS } from '../sceneModel'
-import { spreaderLengthRatio, spreaderModeFor, type SpreaderMode } from '../spreaderMode'
+import { SpreaderMotion, spreaderLengthRatio } from '../spreaderMode'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 import { offerHeroEquipmentAtLod0 } from '../heroEquipmentMount'
 
@@ -26,7 +26,7 @@ class AscRenderer implements KindRenderer {
   /** Custody loads decide each crane's spreader mode (#142). */
   readonly wantsContainerOwners = true
   private ascs = new Map<string, AscParts>()
-  private lastSpreader = new Map<string, SpreaderMode>()
+  private spreaders = new SpreaderMotion({ canTwin: false })
 
   constructor(private host: KindRendererHost) {
     for (const id of host.model.ascIds) {
@@ -97,9 +97,8 @@ class AscRenderer implements KindRenderer {
       if (motion) frame.sounds.push({ machine: 'asc', id, motion, x: pose.x, y: pose.hoistY + HC_HEIGHT_M, z: pose.z })
       const lx = pose.x - parts.blockX
       const boxHeight = frame.carried.get(id)
-      // An ASC carries one box at a time (no twin-20): 20 ft takes the short spreader, telescoped before the lift and kept after.
-      const spreader = spreaderModeFor(frame.loads.get(`asc:${id}`), { canTwin: false, previous: this.lastSpreader.get(id) })
-      this.lastSpreader.set(id, spreader)
+      // An ASC carries one box at a time (no twin-20). Empty, it slides to the length of its next lift on the way there.
+      const spreader = this.spreaders.at(id, t, frame.loads.get(`asc:${id}`), model.nextLift(id, t))
       if (parts.rig) {
         parts.rig.chooseLod(Math.hypot(cameraPosition.x - pose.x, cameraPosition.y - 12, cameraPosition.z - pose.z) / frame.lodScale)
         // Twist-lock plane: the top of the carried box; empty, where the top of a high-cube box would be.
@@ -119,7 +118,7 @@ class AscRenderer implements KindRenderer {
       parts.trolley.position.x = lx
       const spreaderY = pose.hoistY + CONTAINER_DIMS['40HC'].height + 0.2
       parts.spreader.position.set(lx, spreaderY, 0)
-      parts.spreader.scale.x = spreaderLengthRatio(spreader)
+      parts.spreader.scale.x = spreaderLengthRatio(spreader.lengthM)
       const ropeLen = Math.max(0.1, parts.height - spreaderY)
       parts.ropes.scale.y = ropeLen
       parts.ropes.position.set(lx, parts.height - ropeLen / 2, 0)

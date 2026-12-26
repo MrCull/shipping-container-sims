@@ -267,8 +267,8 @@ is owned by the scene renderer, which sets the caps from the quality profile (`s
   direction). When the fade-in ends the shared materials are put back on both, the copies are disposed, and the rig
   meshes are hidden (`visible = false`; the rig code never sets
   visibility on them). The STS headblock is the rig's `hoist` node and stays.
-- **Motion.** The rig code holds its own nodes and keeps moving them (twistlock turn, STS telescopes and twin unit, the 20 ft
-  squeeze of the ASC and SHC spreader body and lock pattern). Every frame each hero node with a rig node of the same name
+- **Motion.** The rig code holds its own nodes and keeps moving them (twistlock turn, spreader telescopes, the STS
+  twin unit). Every frame each hero node with a rig node of the same name
   gets `matrix = rigNow x rigRest^-1 x heroRest` (`matrixAutoUpdate` off), so it shows the rig's motion from rest whatever
   the rig does, also where the two files' mesh nodes carry different dequantisation transforms.
 - **Release: the same fade backwards (review of #275).** Not chosen any more (farther away, rig left LOD0, cap 0): the
@@ -287,13 +287,13 @@ is owned by the scene renderer, which sets the caps from the quality profile (`s
 
   `__tt.scene().heroSpreaders` lists each attached one (`id`, `kind`, `fading`, `rigHidden`) with the world bounds of the
   hero model and of the rig spreader meshes it replaces (each rig mesh by its own geometry), so a test can check place,
-  length (also the 20 ft squeeze) and twistlock plane without a screenshot. `__tt.scene().heroShcBodies` (#275) lists the
+  length (also at 20 ft) and twistlock plane without a screenshot. `__tt.scene().heroShcBodies` (#275) lists the
   attached hero SHC bodies the same way (kind `shc-body`; `rig` is the bounds of the LOD0 body meshes it replaces), and
   `__tt.scene().heroTrucks` (#276) the hero trucks (kind `truck-<shape>`; `rig` is the bounds of the truck's LOD0 meshes).
 
 Tests: `tests/hero-equipment-level.test.ts` (fake rigs and loader), `tests/hero-equipment-selection.test.ts`. Smoke:
 `tests/browser/hero-equipment.smoke.ts` (ASC close-up within the cap, no file requested before, none on Low or at the
-`equipment-hero-off` rung; STS in place; SHC and ASC squeezed to 20 ft; the hero SHC body (#275) attached 18 m from an
+`equipment-hero-off` rung; STS in place; SHC and ASC at 20 ft; the hero SHC body (#275) attached 18 m from an
 SHC on High and gone on Low, `hero-shc.glb` not requested before; the hero truck (#276) attached 12 m from a truck with
 a box at its stall on High, chassis and cab spanning the LOD0 bounds, the box drawn within 1 cm of where it was on Low,
 no `hero-truck-*` file requested before, gone on Low; fails on any console or page error, which covers a
@@ -560,10 +560,21 @@ Rig node names come from the sidecar; the rules are in [assets-pipeline.md](asse
 ### Spreader mode rule (#142)
 
 `modules/spreaderMode.ts#spreaderModeFor` (pure) is shared by STS, ASC and SHC: a single 20 is `20`, other single boxes
-`40`, two boxes `twin-20` only with `canTwin` (STS), empty keeps the last mode. ASC and SHC GLBs have no telescope
-nodes, so their rigs scale `spreader_geo` along X (scale and position, since meshopt put the dequantisation transform
-there) and move the `twistlock_*` nodes by the ratio of `CASTING_SPACING_M` (short 5.853 m over long 11.985 m).
-A true telescoping mesh needs a generator change.
+`40`, two boxes `twin-20` only with `canTwin` (STS, SHC).
+
+**When it slides.** `SpreaderMotion.at(id, t, load, nextLift)`: a spreader holding a box has that box's length; an empty
+one slides to the length of its next lift at `TELESCOPE_MPS` (0.45 m/s of sim time, both ends together: about 14 s from
+20 ft to 40 ft), counted from the moment the lift was given, so jumps and fast playback draw the same thing. The next
+lift is `SceneModel.nextLift(id, t)`, from the host's `nextLifts` (`AscJobAssigned`, `ShcJobAssigned`, `StsMoveStarted`,
+`StsLoadStarted`; `StsHatchStarted` counts as a 40). Over the fixtures a crane has at least 16 s from there to the pick, so the slide
+ends before the spreader is on the box (`tests/spreader-mode.test.ts` checks one mixed run). The mode in the rig state is the one it slides to; `spreaderLengthM` is the
+length as drawn.
+
+**What moves.** STS: the telescopes and twin unit of the sidecar's `spreaderModes`, in between by the length. ASC and SHC
+(`modules/spreaderTelescope.ts`): at LOD0 `spreader_tele_fore|aft` slide in from 40 ft, the rest pose, with their
+twist-locks, and the tubes disappear into the fixed housing (`spreader_geo`). LOD1 and LOD2 have the spreader in one mesh, which is squeezed
+along its length (scale and position, since meshopt put the dequantisation transform there): two draw calls fewer per machine.
+Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two sliding ends in the draw-call budget.
 
 ### SHC
 

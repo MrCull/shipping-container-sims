@@ -289,7 +289,7 @@ def sidecar(info):
         'heroEquipment': {
             'kind': 'shc-body', 'sourceAsset': 'shc', 'replaces': 'LOD0',
             'attach': "add LOD0 under the SHC's root beside its own LOD0 (identity transform) and drive the rig nodes with the same values as LOD0's nodes of the same name; the spreader stays LOD0's (or the #273 hero spreader) and is not in this file",
-            'leftOut': ['spreader', 'twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr'],
+            'leftOut': ['spreader', 'spreader_tele_fore', 'spreader_tele_aft', 'twistlock_fl', 'twistlock_fr', 'twistlock_rl', 'twistlock_rr'],
             'materials': {'shc_atlas': 'the shc.glb atlas', 'shc_glass': 'alpha-blended cab glass', 'shc_plate': 'fleet-number plates; the renderer offsets the UVs per SHC as for shc.glb'},
         },
         'nodes': nodes,
