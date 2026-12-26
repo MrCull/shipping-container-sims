@@ -7,6 +7,8 @@
  */
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import * as THREE from 'three'
+import { useFilmTone } from '../modules/filmTone'
+import { useSteadyShadowEdges } from '../modules/sunShadow'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { applyPinchStep } from '../modules/pinchGesture'
 import { ORBIT_MIN_DISTANCE_M, sceneCamera } from '../modules/sceneCamera'
@@ -400,7 +402,8 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
         renderer.shadowMap.enabled = true
         renderer.shadowMap.type = THREE.PCFShadowMap
         renderer.shadowMap.autoUpdate = false // drawn when due, see draw()
-        renderer.toneMapping = THREE.ACESFilmicToneMapping
+        useFilmTone(renderer)
+        useSteadyShadowEdges()
         renderer.outputColorSpace = THREE.SRGBColorSpace
         el.appendChild(renderer.domElement)
         renderer.domElement.classList.add('tt-canvas')

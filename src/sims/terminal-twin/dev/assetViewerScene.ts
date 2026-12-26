@@ -5,6 +5,8 @@
  * using the same ContainerInstancer as the twin.
  */
 import * as THREE from 'three'
+import { useFilmTone } from '../modules/filmTone'
+import { useSteadyShadowEdges } from '../modules/sunShadow'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { ContainerSize } from '../scenario/types'
 import { LIVERY_ATLAS, liveryMaterial, loadContainerAssets, loadGltf } from '../modules/containerAssets'
@@ -144,7 +146,8 @@ export class AssetViewerScene {
     this.settings = settings
     this.renderer = new THREE.WebGLRenderer({ antialias: true })
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio * settings.resolutionScale, 2))
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping
+    useFilmTone(this.renderer)
+    useSteadyShadowEdges()
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.shadowMap.enabled = settings.shadows
     this.frames = new ViewerFrames(settings.draw, () => this.draw())

@@ -5,6 +5,7 @@
  * `pyftsubset <font>.ttf --text=<letters> --flavor=woff2 --layout-features=kern` (`tests/box-paint.test.ts` checks a font exists per typeface).
  */
 import atlas from '../assets/models/containers/livery-atlas.json'
+import { CONTAINER_DIMS } from './sceneModel'
 
 const FONT_URLS: Record<string, string> = {
   'Archivo-ExtraBold': new URL('../assets/fonts/Archivo-ExtraBold.woff2', import.meta.url).href,
@@ -32,8 +33,11 @@ const LAYOUT_PX = 100
  * Draws the wordmark of `line` (a shipping line, or the lessor name of a leasing tile) on a long side of `L` x `H` metres (y down). Returns its box in metres, or null when there
  * is nothing to draw.
  */
-export function drawWordmark(ctx: CanvasRenderingContext2D, line: string, L: number, H: number, ink: string): { x: number; y: number; w: number; h: number } | null {
+export function drawWordmark(ctx: CanvasRenderingContext2D, line: string, L: number, height: number, ink: string): { x: number; y: number; w: number; h: number } | null {
   if (!line) return null
+  // the atlas has one side per length and a high cube stretches it, so the name is laid out on the standard side and stretched alike
+  const H = CONTAINER_DIMS['40'].height
+  const stretch = height / H
   const livery = atlas.liveries.find((l) => (l.line ?? l.wordmark) === line)
   const fit = livery && !livery.line ? atlas.wordmarkFit.lessor : atlas.wordmarkFit.line
   const word = livery?.wordmark || line
@@ -54,19 +58,20 @@ export function drawWordmark(ctx: CanvasRenderingContext2D, line: string, L: num
     const pair = i + 1 < word.length ? (ctx.measureText?.(word.slice(i, i + 2))?.width ?? 0) - (ctx.measureText?.(word[i + 1])?.width ?? 0) : (ctx.measureText?.(word[i])?.width ?? 0)
     x += (pair || LAYOUT_PX * 0.7) * (i + 1 < word.length ? spacing : 1)
   }
-  const height = ascent + descent
-  const width = x + shear * height
-  const scale = Math.min((L * (L > 8 ? fit.long : fit.short)) / width, (H * fit.height) / height)
+  const glyphs = ascent + descent
+  const width = x + shear * glyphs
+  const scale = Math.min((L * (L > 8 ? fit.long : fit.short)) / width, (H * fit.height) / glyphs)
   const w = width * scale
-  const h = height * scale
+  const h = glyphs * scale
   const box = { x: fit.left === null ? (L - w) / 2 : L * fit.left, y: H * fit.centreY - h / 2, w, h }
+  ctx.scale(1, stretch)
   ctx.translate(box.x, box.y + ascent * scale)
   ctx.transform(scale, 0, -shear * scale, scale, shear * descent * scale, 0)
   for (let i = 0; i < word.length; i++) ctx.fillText(word[i], at[i], 0)
   ctx.restore()
   if (livery?.accent) {
     ctx.fillStyle = livery.accent
-    ctx.fillRect(L * 0.2, H * 0.84, L * 0.6, H * 0.03)
+    ctx.fillRect(L * 0.2, height * 0.84, L * 0.6, height * 0.03)
   }
-  return box
+  return { ...box, y: box.y * stretch, h: box.h * stretch }
 }

@@ -252,7 +252,7 @@ function drawDoorHardware(ctx: CanvasRenderingContext2D, W: number, H: number): 
     const bottom = zb - 0.05
     ctx.fillStyle = 'rgba(0,0,0,0.32)'
     ctx.fillRect(x - 0.006, top, 0.04, bottom - top)
-    ctx.fillStyle = '#a7abae'
+    ctx.fillStyle = '#c3c7c9'
     ctx.fillRect(x - 0.018, top, 0.036, bottom - top)
     ctx.fillStyle = 'rgba(255,255,255,0.35)'
     ctx.fillRect(x - 0.016, top, 0.009, bottom - top)
@@ -338,6 +338,18 @@ function drawDoorMarks(ctx: CanvasRenderingContext2D, door: ContainerMarkings['d
   ctx.fill()
   text(ctx, 'CORTEN STEEL', lc, H * 0.82 - 0.01, 0.028, '#222', '600', 'center')
   text(ctx, 'CONTAINER', lc, H * 0.82 + 0.015, 0.028, '#222', '600', 'center')
+  if (H > 2.8) {
+    // the height caution of a high cube
+    const y = H * 0.3
+    ctx.fillStyle = '#f0b51c'
+    ctx.fillRect(lc - 0.15, y - 0.13, 0.3, 0.27)
+    ctx.strokeStyle = '#1a1a1a'
+    ctx.lineWidth = 0.01
+    ctx.strokeRect(lc - 0.135, y - 0.115, 0.27, 0.24)
+    text(ctx, 'CAUTION', lc, y - 0.045, 0.055, '#1a1a1a', '700', 'center')
+    text(ctx, '9\'6"', lc, y + 0.03, 0.065, '#1a1a1a', '700', 'center')
+    text(ctx, 'HIGH', lc, y + 0.095, 0.055, '#1a1a1a', '700', 'center')
+  }
   if (door.superHeavy) {
     const cx = lc
     const cy = H * 0.5

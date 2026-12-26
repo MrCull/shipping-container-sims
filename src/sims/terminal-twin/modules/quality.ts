@@ -64,13 +64,15 @@ export interface QualityProfile {
   environmentReflections: boolean
   /** Soft darkening where boxes meet each other and the ground (#248), in the container shader. */
   contactShadows: boolean
+  /** Shade between the stacks (`stackShade.ts`): the sky the boxes around hide. */
+  stackShade: boolean
   /** Antialiasing is chosen at renderer creation, so it is not part of a live profile. */
 }
 
 export const QUALITY_PROFILES: Readonly<Record<QualityLevel, QualityProfile>> = {
-  low: { shadows: false, shadowMapSize: 512, lod0DistanceM: 40, lod0Cap: 60, closeupDistanceM: 18, closeupFaceBudget: 48, heroBoxes: 0, heroStillBoxes: 0, heroEquipment: 0, heroShc: 0, heroTrucks: 0, lodScale: 0.4, resolutionScale: 0.65, nightLights: 24, environmentReflections: true, contactShadows: false },
-  medium: { shadows: true, shadowMapSize: 1024, lod0DistanceM: 90, lod0Cap: 180, closeupDistanceM: 25, closeupFaceBudget: 120, heroBoxes: 12, heroStillBoxes: 0, heroEquipment: 1, heroShc: 0, heroTrucks: 1, lodScale: 0.7, resolutionScale: 0.85, nightLights: 120, environmentReflections: true, contactShadows: true },
-  high: { shadows: true, shadowMapSize: 2048, lod0DistanceM: 140, lod0Cap: 300, closeupDistanceM: 35, closeupFaceBudget: 400, heroBoxes: 32, heroStillBoxes: 0, heroEquipment: 3, heroShc: 1, heroTrucks: 2, lodScale: 1, resolutionScale: 1, nightLights: 400, environmentReflections: true, contactShadows: true },
+  low: { shadows: false, shadowMapSize: 512, lod0DistanceM: 40, lod0Cap: 60, closeupDistanceM: 18, closeupFaceBudget: 48, heroBoxes: 0, heroStillBoxes: 0, heroEquipment: 0, heroShc: 0, heroTrucks: 0, lodScale: 0.4, resolutionScale: 0.65, nightLights: 24, environmentReflections: true, contactShadows: false, stackShade: false },
+  medium: { shadows: true, shadowMapSize: 1024, lod0DistanceM: 90, lod0Cap: 180, closeupDistanceM: 25, closeupFaceBudget: 120, heroBoxes: 12, heroStillBoxes: 0, heroEquipment: 1, heroShc: 0, heroTrucks: 1, lodScale: 0.7, resolutionScale: 0.85, nightLights: 120, environmentReflections: true, contactShadows: true, stackShade: true },
+  high: { shadows: true, shadowMapSize: 2048, lod0DistanceM: 140, lod0Cap: 300, closeupDistanceM: 35, closeupFaceBudget: 400, heroBoxes: 32, heroStillBoxes: 0, heroEquipment: 3, heroShc: 1, heroTrucks: 2, lodScale: 1, resolutionScale: 1, nightLights: 400, environmentReflections: true, contactShadows: true, stackShade: true },
 }
 
 export const profileFor = (level: QualityLevel): QualityProfile => QUALITY_PROFILES[level]
