@@ -68,14 +68,17 @@ export function heroMarkProfile(face: Face, widthM: number, heightM: number): [n
 }
 
 /**
- * A hero face and its decal are drawn this much nearer the camera in depth only (view-space metres; nothing moves on
- * screen). The plain LOD0 box under a hero face has its own, coarser ribs and door leaves at about the same depth, which
- * would otherwise poke through the hero valleys and the recessed door panels (up to 7.5 cm inside the box frame).
+ * A hero face and its decal are drawn in depth only (nothing moves on screen) as if they stood this much farther out of the
+ * box, along the face's own normal. The plain LOD0 box under a hero face has its walls and door leaves at about the same
+ * depth, which would otherwise show through the hero valleys and the recessed door panels (up to 7.5 cm inside the box
+ * frame). Along the normal, not towards the camera: seen at a slant, the line of sight runs a long way between the two.
  */
-export const HERO_DEPTH_BIAS_M = 0.1
-/** Goes right after `#include <project_vertex>` in a hero vertex shader. */
-export const HERO_DEPTH_BIAS_GLSL = `{
-  vec4 heroNear = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ${HERO_DEPTH_BIAS_M.toFixed(2)}, 0.0));
+export const HERO_DEPTH_BIAS_M = 0.09
+/** Goes right after `#include <project_vertex>` in a hero vertex shader; `normal` is the face's outward normal in its own frame. */
+export const heroDepthBias = (normal: readonly [number, number, number]): string => `{
+  vec3 heroOut = normalize(normalMatrix * mat3(instanceMatrix) * vec3(${normal.map((v) => v.toFixed(1)).join(', ')}));
+  float heroAway = min(dot(heroOut, mvPosition.xyz), -0.2); // how far the camera stands out of the face (negative)
+  vec4 heroNear = projectionMatrix * vec4(mvPosition.xyz * max(0.5, 1.0 + ${HERO_DEPTH_BIAS_M.toFixed(2)} / heroAway), 1.0);
   gl_Position.z = heroNear.z / heroNear.w * gl_Position.w;
 }`
 
@@ -318,7 +321,7 @@ export class HeroMarkings {
         .replace('#include <common>', '#include <common>\n' + FADE_VERTEX + '\n' + PROFILE_VERTEX_DECL)
         .replace('#include <uv_vertex>', '#include <uv_vertex>\nvHeroFade = heroFade;\n#ifdef USE_MAP\n  vMapUv = uv * uvRect.zw + uvRect.xy;\n#endif')
         .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>' + PROFILE_VERTEX)
-        .replace('#include <project_vertex>', '#include <project_vertex>\n' + HERO_DEPTH_BIAS_GLSL)
+        .replace('#include <project_vertex>', '#include <project_vertex>\n' + heroDepthBias([0, 0, 1]))
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vHeroFade;\n' + PROFILE_FRAGMENT_DECL)
         .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vHeroFade;')

@@ -20,6 +20,7 @@
  * Nothing here is reactive.
  */
 import * as THREE from 'three'
+import type { StackMap, StandingBox } from './stackShade'
 import type { ContainerSize } from '../scenario/types'
 import { closeupReachUniform, liveryBodyColour, LIVERY_ATLAS, type ContainerAssets } from './containerAssets'
 import { tonedColour, toneFraction, type BoxTone } from './boxLivery'
@@ -113,6 +114,12 @@ function uploadBytes(attribute: THREE.BufferAttribute): number {
   let elements = 0
   for (const r of ranges) elements += r.count
   return elements * attribute.array.BYTES_PER_ELEMENT
+}
+
+/** Size of a box on the ground along x and z. */
+function footprint(size: ContainerSize, yaw: number): { sizeX: number; sizeZ: number } {
+  const { length, width } = CONTAINER_DIMS[size]
+  return Math.abs(Math.cos(yaw)) > 0.7 ? { sizeX: length, sizeZ: width } : { sizeX: width, sizeZ: length }
 }
 
 export class ContainerInstancer {
@@ -210,6 +217,7 @@ export class ContainerInstancer {
     mesh.castShadow = true
     mesh.receiveShadow = true
     mesh.frustumCulled = false
+    mesh.renderOrder = tag === 'lod1' ? -1 : -2 // near boxes, far boxes, then the ground and the rest: what a box hides is not shaded first
     this.group.add(mesh)
     this.disposables.push(mesh)
     return mesh
@@ -309,6 +317,7 @@ export class ContainerInstancer {
         this.n = key + 1
       }
     }
+    this.standAt(key, yard ? { x: cx, z: cz, top: y + CONTAINER_DIMS[size].height, ...footprint(size, yaw) } : null)
     this.sizes[key] = size
     this.xs[key] = cx
     this.ys[key] = y
@@ -333,6 +342,7 @@ export class ContainerInstancer {
     if (!this.has[key]) return
     this.has[key] = false
     this.count--
+    this.standAt(key, null)
     this.passNeeded = true
     if (this.reachKeys.delete(key)) this.closeupDirty = true
   }
@@ -482,10 +492,32 @@ export class ContainerInstancer {
         instanceBytes += uploadBytes(a)
       }
     })
+    this.stackMap?.update(this.standing)
     if (this.recording) this.recordAll()
     this.lastStats = { drawn: this.count, posed: this.posed, lod0: this.lastLod0, lod1: this.count - this.lastLod0, closeup: this.closeups.count, closeupFaces: this.closeups.faces, heroFaces: this.closeups.heroFaces, heroPrepared: this.closeups.heroPrepared, heroMarks: this.closeups.heroMarkStats(), heroCost: this.closeups.heroCost(), culled: this.lastCulled, instanceBytes, assets: this.lods ? 'loaded' : 'placeholder' }
     this.posed = 0
     return this.lastStats
+  }
+
+  private stackMap: StackMap | null = null
+  /** The boxes standing in the yard, for the shade between the stacks. */
+  private readonly standing = new Map<number, StandingBox>()
+
+  /** Keeps `map` up to date with the boxes standing in the yard (`stackShade.ts`). */
+  setStackMap(map: StackMap): void {
+    this.stackMap = map
+    for (const box of this.standing.values()) map.touch(box)
+  }
+
+  private standAt(key: number, box: StandingBox | null): void {
+    const was = this.standing.get(key)
+    if (!was && !box) return
+    if (was && box && was.x === box.x && was.z === box.z && was.top === box.top && was.sizeX === box.sizeX) return
+    if (was) this.stackMap?.touch(was)
+    if (box) {
+      this.standing.set(key, box)
+      this.stackMap?.touch(box)
+    } else this.standing.delete(key)
   }
 
   /** Cull, choose LODs and (re)slot every present box. */

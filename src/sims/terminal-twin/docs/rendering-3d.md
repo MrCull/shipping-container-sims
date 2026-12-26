@@ -17,7 +17,7 @@ Nothing Three.js-related is ever put in Vue reactivity (no `ref` around meshes, 
 
 | Setting | Value |
 |---|---|
-| Renderer | `WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })`, PCF shadow map, ACES filmic tone mapping, sRGB output |
+| Renderer | `WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })`, PCF shadow map, film tone mapping (`modules/filmTone.ts`: the AgX curve with contrast and saturation put back), sRGB output |
 | Pixel ratio | `min(devicePixelRatio * profile.resolutionScale, 2)` |
 | Camera | Perspective, fov 45, near 1 m, far 14 000 m (the backdrop needs it) |
 | Controls | damping 0.08, `minDistance` 8 m, `maxDistance` 3 500 m, `maxPolarAngle` PI / 2.05 |
@@ -87,13 +87,24 @@ history behind the display time (display time never goes back). Ingest details: 
 - **Steel (`modules/boxPaint.ts`).** `paintBox(material, level)` patches the materials of every level (`body` LOD0, `block`
   LOD1, `stowed` ROB boxes, `face` close-up decals, `hero` hero faces) with the same fragment code, from the box-local
   position: corrugation at the hero generator's 0.25 m pitch on walls, front, roof and door bands (normal and valley shade,
-  box-filtered over the pixel, so far ribs melt instead of making a moire), then light weathering: chalked paint, dirt and
-  rust runs, rust on the frame, roof roof dust, a repainted patch, dented sheets that
-  catch the light unevenly, and the black and yellow height warning at the top corners of a high cube. The weathering is seeded by the box's `liveryIndex` value
+  box-filtered over the pixel, so far ribs melt instead of making a moire; each rib also shades the valley beside it from the sun,
+  `RIB_SHADOWS`), then weathering. How hard a life a box had (`wear`) and how long it stood in the sun (`fade`) are two separate
+  hashes of its code: about half the boxes are in good order, a third are worn, one in eight is in a bad way. Roofs are their own
+  surface (paler, with grime and streaks); rust starts at the castings, rails and posts and reaches the panels only on bad boxes;
+  chips, runs, scratches and grime come from the wear map (`wearMapTexture`, [assets-pipeline.md](assets-pipeline.md)), read at
+  8 m and at 2 m. Also a repainted patch, dented sheets that catch the light unevenly, and the black and yellow height warning at
+  the top corners of a high cube. The weathering is seeded by the box's `liveryIndex` value
   (`CloseupSource.code` hands it to the close-up and hero faces), so a box looks the same at every distance; a colour-by
   tint has code 0 and gets corrugation only, so it matches the legend. No draw call, no triangle, no per-instance byte on the
-  instanced boxes; beyond about 0.3 m of box per pixel the fine weathering is skipped (one noise read instead of three). Keep it
-  light: the owner asked for less dirt on 2026-11-12. Tests: `tests/box-paint.test.ts`.
+  instanced boxes; beyond about 0.3 m of box per pixel the wear map is not read (one noise read instead of three reads). Do not
+  dirty every box: the owner asked for less dirt on 2026-11-12, and for wear that differs from box to box on 2026-12-26. Tests: `tests/box-paint.test.ts`.
+- **Shade between the stacks (`modules/stackShade.ts`, `tests/stack-shade.test.ts`).** `StackMap` is a small map of the yard
+  from above (0.6 m cells: height of the stack, share of the sky its top sees), worked out on the CPU for the cells round a yard
+  box that came or went (spread over frames, about 0.7 ms each on a laptop; the whole map, about 0.3 s, after a load or a jump). `patchStackShade` takes the hidden share from the
+  sky light and reflections of boxes and paved ground: one texture read for a roof or the ground, three for a wall, no render
+  pass. `QualityProfile.stackShade`: off on Low. A box in the air is above its cell and stays lit.
+- **Draw order.** Near boxes, far boxes, the rest, the apron, the sea (`renderOrder` in `ContainerInstancer.instanced` and
+  `SceneRenderer.addGround`): what a box hides is not shaded first. Keep the costly large surfaces last.
 - **Capacity.** Per size, the scenario's container count. With landside trucks, every size gets
   `min(2500, ceil(daily truck profile * 0.5) + scripted trucks + 60)` extra for boxes trucks create during the run
   (`SceneRenderer` constructor). Instances beyond capacity are not drawn.
@@ -146,10 +157,11 @@ that size and kind is chosen (`heroAssets.ts`, the only non-dev file that names 
 level shows, and `onReady` marks the close-up pass dirty so a still camera redraws. Low draws none and requests none.
 `stats.heroFaces` (also `__tt.perf().stats`) counts faces drawn.
 
-- **Depth bias.** A hero face and its marking decal are drawn `HERO_DEPTH_BIAS_M` (0.1 m, view space) nearer the camera in
-  depth only (`HERO_DEPTH_BIAS_GLSL` after `project_vertex`; nothing moves on screen). The LOD0 box under a hero face has its
-  own coarser ribs and flat door leaves at about the same depth, and without the bias they show through the hero valleys and
-  the recessed door panels (a flat door with the LOD0 texture between the hero bars).
+- **Depth bias.** A hero face and its marking decal are drawn as if moved `HERO_DEPTH_BIAS_M` (0.09 m) out along the face's
+  normal, in depth only (`heroDepthBias(normal)` after `project_vertex`; nothing moves on screen). The LOD0 box under a hero face
+  has flat panels at about the same depth, and without the bias they show through the hero valleys and the recessed door panels.
+  Along the normal, not towards the camera: seen at a slant, a bias towards the camera is too small to clear the valley, and the
+  plain box's lettering showed as a second edge beside the hero letters.
 - **Decal strips.** The bias is exact at a vertex and drifts across a large quad seen at a slant, by more than the 2 mm between a
   decal and the rib crests, so a decal is cut into `MARK_SEGMENTS` strips; as one quad it lost whole letters into the ribs.
 - **Door end.** A door leaf is corrugated in 4 horizontal bands (`DOOR_BANDS`), with its two locking bars at 0.17 and 0.55
@@ -690,6 +702,7 @@ top is clipped over every open bay (needed so a crane never works under a solid 
 | `resolutionScale` | 0.65 | 0.85 | 1 | pixel ratio |
 | `nightLights` | 24 | 120 | 400 | mast glow points drawn at night |
 | `environmentReflections` | on | on | on | `AtmosphereRig.setQuality`: `scene.environment` is the sky environment or null (#248) |
+| `stackShade` | off | on | on | `SceneRenderer.setQuality`: shade between the stacks (`stackShade.ts`) |
 | `contactShadows` | off | on | on | `SceneRenderer.setQuality` sets the shared contact-shadow uniform to 0 or 0.5 (#248) |
 
 Antialiasing is chosen at renderer creation and is not part of a live profile.
@@ -722,14 +735,15 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - `modules/atmosphere.ts` (pure): `hourOfDay(startIso, t)` is the local hour (same zone as the clock display).
   `lightingFor(hour, lockDaylight)`: sun between `SUNRISE_H` 6.5 and `SUNSET_H` 19.5, modes `day` / `dusk` / `night`.
   The daylight lock squeezes 24 h into the daylight window: the sun still travels, night never falls.
-  `ambientIntensity(daylight)` = 0.55 + 1.35 (1 - daylight): low by day, so the sun (3.6, warm) models the shapes; 1.9 at night, with brighter night colours, so
+  `ambientIntensity(daylight)` = 0.15 + 1.75 (1 - daylight): low by day, so the sun (8.4, warm) models the shapes and gaps go dark; 1.9 at night, with brighter night colours, so
   boxes, trucks and cranes stay distinguishable.
 - `modules/atmosphereRig.ts#AtmosphereRig` (owned by `SceneRenderer`): hemisphere light, sun, sky and fog colours.
   The sun casts only when both the time of day and the quality allow it.
 - **Shadow map (`modules/sunShadow.ts`, `tests/sun-shadow.test.ts`):** it covers the ground in view (`shadowBoxFor`: half side from
   80 to 1 100 m, within the terminal and its aprons), deep enough for a raised STS boom at a low sun (#301). The box moves in steps of
   1/16 of the map, whole texels, so edges do not crawl. Bias is set in metres for the size of the box (`aimSunShadow`): container
-  corrugation shows acne without it. `renderer.shadowMap.autoUpdate` is off; `ShadowSchedule` draws the map at once when the box, the
+  corrugation shows acne without it. `useSteadyShadowEdges` replaces three.js's five noisy taps by four fixed ones, so an edge is
+  smooth instead of grainy (`tests/film-look.test.ts` checks that the replaced shader text still exists). `renderer.shadowMap.autoUpdate` is off; `ShadowSchedule` draws the map at once when the box, the
   sun or the quality changes, every `SHADOW_EVERY_FRAMES` (2) frames while the sim plays or the camera moves, and not at all when
   everything is still. `renderOnce()` always draws it, so its counts include the shadow pass and stay repeatable; the
   performance readout shows the last drawn frame, with or without.
@@ -739,8 +753,8 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   without tone mapping: the horizon equals the fog colour, which three.js blends in display space, so there is no seam. Waves
   and clouds move by real time and stand still while paused (`SceneRenderer.advanceSurface`). No reflection pass, no download: the noise and
   wave textures are made in code (`modules/surfaceTextures.ts`).
-- **Ground (`modules/groundDetail.ts`):** `withGroundDetail(material, 'concrete' | 'grass' | 'asphalt')` patches a lit material's shader with stains,
-  7.5 m slab joints or grass patches from the world position. No draw calls.
+- **Ground (`modules/groundDetail.ts`):** `withGroundDetail(material, 'concrete' | 'grass' | 'asphalt')` patches a lit material's shader with stains
+  (concrete: a dark, tyre-stained yard), 7.5 m slab joints or grass patches from the world position. No draw calls.
 - **Ground wear (`modules/groundWear.ts`):** tyre tracks along every edge of both lane graphs, turning arcs at the truck stalls, oil where
   vehicles stand, repaired asphalt and slot drains, all from `wearPieces` (pure, seeded). One mesh, one draw call: near-black quads at
   y = 0.09 with the alpha worked out in the shader, so they darken lit ground by the same share by day and by night. No wear on the
@@ -752,7 +766,7 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   same overlays, colours and selection, hero detail settled) the view is drawn four times a second instead of every frame,
   shadows included, so an asset that finishes loading still appears. The frame update runs on; Auto ignores idle frames.
 - **Sky reflections and contact shadows (#248):** `modules/skyEnvironment.ts` (pure, `tests/skyEnvironment.test.ts`)
-  holds the sky colours per lighting mode, `environmentIntensity(daylight)` (0.12 at night to 0.6 by day) and
+  holds the sky colours per lighting mode, `environmentIntensity(daylight)` (0.12 at night to 0.45 by day) and
   `EnvironmentCache`. `AtmosphereRig.attachRenderer` (called by `useTwinScene` after `setQuality`; headless hosts never call it, so
   they get no reflections) bakes a procedural sky dome (gradient plus a sun patch) into a PMREM texture, once per
   lighting mode on first use and cached (`environmentBuilds` in `atmosphere()` is at most 3, never per frame). Only

@@ -29,7 +29,7 @@ import { patchContactShadow } from './contactShadow'
 import { FACE_CODE, paintBox, withBoxSize } from './boxPaint'
 import { loadHeroFace, type HeroFaceLoader, type HeroPart } from './heroAssets'
 import { canvasHeroMarkBackend } from './containerTextures'
-import { HERO_DEPTH_BIAS_GLSL, HeroMarkings, markKindOf, type HeroMarkBackend, type HeroMarkStep } from './heroMarkings'
+import { heroDepthBias, HeroMarkings, markKindOf, type HeroMarkBackend, type HeroMarkStep } from './heroMarkings'
 import { CameraGate, fadeAlpha, HERO_STILL_SETTLE_MS, HERO_STILL_SPEED_MPS, runPrep, type PrepItem } from './heroPrep'
 import { facingCandidates, HERO_DISTANCE_M, HERO_HYSTERESIS, heroFaceOf, heroKindOf, selectHeroFaces, type HeroKind, type HeroLimits } from './heroFaceSelection'
 
@@ -76,8 +76,11 @@ const FADE_DISCARD = `if (vHeroFade < 0.999) {
   if (heroDither >= vHeroFade) discard;
 }`
 
+/** Outward normal of a hero model in its own frame. */
+const OUTWARD: Record<HeroKind, readonly [number, number, number]> = { side: [0, 0, 1], front: [-1, 0, 0], door: [1, 0, 0], roof: [0, 1, 0] }
+
 /** Patches the paint for per-instance wear and the shared contact darkening (detail maps repeat in world metres). */
-function patchPaint(material: THREE.MeshStandardMaterial): void {
+function patchPaint(material: THREE.MeshStandardMaterial, kind: HeroKind): void {
   material.normalScale.multiplyScalar(DETAIL_RELIEF)
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -97,7 +100,7 @@ vec2 heroUv = vec2(position.x + position.z, position.y + 0.37 * (position.x - po
   vMetalnessMapUv = heroUv;
 #endif`,
       )
-      .replace('#include <project_vertex>', '#include <project_vertex>\n' + HERO_DEPTH_BIAS_GLSL)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n' + heroDepthBias(OUTWARD[kind]))
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\n' + FADE_FRAGMENT_DECL)
       .replace(
@@ -107,17 +110,17 @@ ${FADE_DISCARD}`,
       )
     patchContactShadow(shader)
   }
-  material.customProgramCacheKey = () => 'tt-hero-paint'
+  material.customProgramCacheKey = () => `tt-hero-paint-${kind}`
   paintBox(material, 'hero')
 }
 
-function patchFixed(material: THREE.MeshStandardMaterial): void {
+function patchFixed(material: THREE.MeshStandardMaterial, kind: HeroKind): void {
   material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + FADE_VERTEX_DECL).replace('#include <uv_vertex>', '#include <uv_vertex>\nvHeroFade = heroFade;').replace('#include <project_vertex>', '#include <project_vertex>\n' + HERO_DEPTH_BIAS_GLSL)
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\n' + FADE_VERTEX_DECL).replace('#include <uv_vertex>', '#include <uv_vertex>\nvHeroFade = heroFade;').replace('#include <project_vertex>', '#include <project_vertex>\n' + heroDepthBias(OUTWARD[kind]))
     shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\n' + FADE_FRAGMENT_DECL).replace('#include <color_fragment>', '#include <color_fragment>\n' + FADE_DISCARD)
     patchContactShadow(shader)
   }
-  material.customProgramCacheKey = () => 'tt-hero-fixed'
+  material.customProgramCacheKey = () => `tt-hero-fixed-${kind}`
 }
 
 export class HeroLevel {
@@ -384,16 +387,16 @@ export class HeroLevel {
   private build(size: ContainerSize, kind: HeroKind): void {
     const k = `${size}-${kind}`
     const e = this.entries.get(k)
-    if (e?.state === 'loaded') this.entries.set(k, { state: 'ready', parts: e.raw.map((p) => this.buildPart(k, p, size)) })
+    if (e?.state === 'loaded') this.entries.set(k, { state: 'ready', parts: e.raw.map((p) => this.buildPart(k, p, size, kind)) })
   }
 
-  private buildPart(name: string, part: HeroPart, size: ContainerSize): Part {
+  private buildPart(name: string, part: HeroPart, size: ContainerSize, kind: HeroKind): Part {
     const material = part.material.clone()
     material.polygonOffset = true
     material.polygonOffsetFactor = -1
     material.polygonOffsetUnits = -1
-    if (part.tinted) patchPaint(material)
-    else patchFixed(material)
+    if (part.tinted) patchPaint(material, kind)
+    else patchFixed(material, kind)
     let wear: THREE.InstancedBufferAttribute | null = null
     if (part.tinted) {
       wear = new THREE.InstancedBufferAttribute(new Float32Array(HERO_CAPACITY * 4), 4)

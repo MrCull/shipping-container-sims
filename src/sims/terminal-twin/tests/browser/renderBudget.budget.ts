@@ -23,5 +23,7 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // Start 1,160,040 to 1,211,116 triangles (#490): the rebuilt shuttle carriers, 14,500 / 3,600 / 800 triangles per LOD.
   start: { calls: 845, triangles: 1_211_116 },
   overview: { calls: 358, triangles: 519_192 },
-  'yard-closeup': { calls: 134, triangles: 656_786 },
+  // Yard close-up 134 to 142 calls and 656,786 to 670,568 triangles (#491): the sun stands lower, so shadows are longer and
+  // more objects cast one into view. The boxes themselves cost the same.
+  'yard-closeup': { calls: 142, triangles: 670_568 },
 }

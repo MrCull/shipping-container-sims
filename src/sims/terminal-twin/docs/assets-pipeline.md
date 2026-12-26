@@ -205,9 +205,12 @@ photos into asset directories.
   Atlas 2048x3072 with 2x9 tiles (18, full; grown in height so a tile stays 1024x341.33 px and the regions are unchanged);
   regions per tile `side40`, `side20`, `door`, `front`, `solid`, `dark`, `metal`.
   Wordmarks are the brand name in brand colours in an open-licence typeface close to the brand's [A], no logos.
-  Body colours are muted and weathered (#359), not fresh brand colours: `tests/generator-constants.test.ts` caps HSV
-  saturation at 0.65 and value at 0.85, keeps a wordmark contrast of at least 3:1, and checks the generator, the atlas
+  Body colours are close to the real paint; `boxPaint.ts` fades and dirties them box by box, so do not mute them here as well.
+  `tests/generator-constants.test.ts` caps HSV saturation at 0.85 and value at 0.85, keeps a wordmark contrast of at least 3:1, and checks the generator, the atlas
   json and the placeholder colour (`liveryBodyColour`) agree. Retune a colour there and regenerate the `containers` group.
+- **Wear map** (`tt_assets/wear_map.py`, `assets/textures/container-wear.webp`, 1024 px, tileable): four greys of old paint for
+  `boxPaint.ts` (R chips and rust, G runs, B scratches, A grime), made from seeded noise. The script runs on its own, not in `tt:assets` (command in its header). No photograph
+  goes into it, so it carries no third-party licence.
 - **One lettering at every distance:** `WORDMARK_FIT` (`liveries.py`, written to `livery-atlas.json` as `wordmarkFit`) sets how
   much of a side a name fills and where it stands, for the atlas and for the close-up and hero lettering (`modules/wordmark.ts`)
   alike. Do not give a distance its own size: a far atlas with a larger wordmark (#256, removed) showed two names over each
