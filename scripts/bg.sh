@@ -23,6 +23,13 @@ job_pids() {
     grep -qszxF "BG_JOB=$1" "$f" 2>/dev/null && echo "$p"
   done
 }
+# The mkdir lock holds a native pid, so Node (cli/heavyLock.ts) and Git Bash can each check the other's owner: Git Bash
+# has its own pid numbers, and its kill -0 cannot see a Windows pid.
+native_pid() { cat "/proc/$$/winpid" 2>/dev/null || echo $$; }
+native_alive() {
+  if [ -e "/proc/$$/winpid" ]; then MSYS_NO_PATHCONV=1 tasklist /NH /FO CSV /FI "PID eq $1" 2>/dev/null | grep -q "\"$1\""
+  else kill -0 "$1" 2>/dev/null; fi
+}
 # reap <id> <child pid>: TERM every process of the job, KILL what is left after 5 s.
 reap() {
   local id=$1 pids i
@@ -66,11 +73,11 @@ case "$cmd" in
         d="$lock.d"; said=""
         until mkdir "$d" 2>/dev/null; do
           p=$(cat "$d/pid" 2>/dev/null)
-          if [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null; then rm -rf "$d"; continue; fi
+          if [ -n "$p" ] && ! native_alive "$p"; then rm -rf "$d"; continue; fi
           [ -n "$said" ] || echo "bg: waiting for heavy lock held by $(cat "$lock.holder" 2>/dev/null || echo unknown)" >> "$log"
           said=1; sleep 1
         done
-        echo $$ > "$d/pid"
+        native_pid > "$d/pid"
       fi
       echo "log $log" > "$lock.holder"
       export BG_HEAVY_HELD=1
