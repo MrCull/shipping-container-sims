@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -29,7 +29,7 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:assets` | `cli/assets/build.ts` | Regenerate GLB assets with Blender `bpy` |
 | `tt:assets:check` | `cli/assets/check.ts` -> `cli/assets/budgetCheck.ts#runBudgetCli` | Asset budget check (CI) |
 | `tt:assets:shots` | `cli/assets/screenshots.ts` | Screenshot every asset per LOD in the dev asset viewer |
-| `tt:looks` | `cli/looks.ts` | The same ten views of the TTI baseline (day, dusk, night) for a before and an after |
+| `tt:looks` | `cli/looks.ts` | The same ten views of the TTI baseline (day, dusk, night), or your own cameras, for a before and an after, and the two side by side |
 | `tt:frame-report` | `cli/frameReport.ts` | Read one in-app benchmark file, or compare two |
 | `tt:sounds`, `tt:sounds:check` | `cli/sounds/build.ts` (+ `cli/sounds/synth.ts`) | Write or check the synthesized WAV files (CI) |
 | `tt:card` | `scripts/tt-home-card.mjs` | Regenerate the home card PNG |
@@ -333,10 +333,17 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
 - `tt:assets:shots [--base <url>] [--out <dir>] [--no-yard]`: starts Vite on a free port unless `--base`, opens
   `/sim/terminal-twin?viewer=yard`, and through `window.__ttAssets` screenshots each asset at LOD0, LOD1, LOD2 (when
   present) into `.screenshots/assets/` (git-ignored) plus `yard.png` (18,000 instanced boxes). Exit 1 on page errors.
-- `tt:looks <label> [--only a,b] [--base <dev server url>] [--software]`: loads the TTI baseline on High, hides the HUD and writes
-  `.screenshots/looks/<label>/<view>.jpg` (git-ignored) from fixed cameras at fixed sim times (`LOOKS`). Run it on main and on the
+- `tt:looks <label> [--only a,b] [--view ...] [--scenario <preset>] [--base <dev server url>] [--software]`: loads the TTI baseline on High, hides the HUD and writes
+  `.screenshots/looks/<label>/<view>.jpg` (git-ignored) from fixed cameras at fixed sim times (`looksPlan.ts#LOOKS`). Run it on main and on the
   branch. Uses the machine's GPU through Playwright's Chromium, else an installed Chrome or Edge; `--software` for cloud sessions.
   Dusk and night go through `__tt.lockDaylight(false)`. Looks only, never frame rate. Exit 1 on page errors, 2 usage.
+  - Your own camera: `--view bow=150,8,-10,90,1.15,1.42@14:dark`, repeatable. The six numbers are target x, y, z, distance,
+    azimuth and polar, as `__tt.cameraPose()` prints them once you have found the angle in the app; `@14` is sim hours after
+    08:00 (default 3) and `:dark` lets night fall. Only your views are taken unless `--only` adds fixed ones. `--scenario`
+    takes another preset with your views.
+  - Side by side: `tt:looks --compare before after` writes `.screenshots/looks/before-vs-after/<view>.jpg`, both pictures
+    labelled, for every view the two runs share. Each side is a label or a folder (another worktree's
+    `.screenshots/looks/before`). Parsing and pairing: `cli/looksPlan.ts`, `tests/looks-plan.test.ts`.
 - `tt:sounds` writes the 6 WAVs of `cli/sounds/synth.ts#SYNTHS` (twistlock, landing-thud,
   reverse-beeper, truck-engine, air-brake, harbour-ambience; 16-bit mono PCM at `SAMPLE_RATE` 22050, no randomness)
   to `assets/sounds/`. `tt:sounds:check` (`--check`) regenerates in memory: `Sounds are up to date.` (exit 0) or the
