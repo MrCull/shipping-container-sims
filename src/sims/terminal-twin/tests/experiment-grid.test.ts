@@ -130,6 +130,8 @@ describe('experiment overrides change KPIs (seam B, real executor)', () => {
     const report = runExperiment(
       experiment({
         horizonS: 2400,
+        // Seed 1 has no pair to make within the radius in this window since the SHCs drive round the cranes (0.81.0).
+        seeds: [2],
         configs: [
           { name: 'A' },
           { name: 'one-shc', patch: { shcs: [{ id: 'SHC01' }] } },

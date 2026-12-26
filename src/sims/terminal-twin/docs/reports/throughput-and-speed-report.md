@@ -442,6 +442,8 @@ At moves scale 1 (seed 1, first 4 h) 0.80.0 gives 57.4 min against 59.5 min.
 
 The baseline to its end (seed 2026, four vessels, 4,624 moves both times) takes 37.9 h against 37.7 h; one seed, so not a measured slowdown. No invariant violations in any run.
 
-**Outcome.** Each job drives about 70 to 100 m further, and throughput, crane rate and truck times do not change measurably: the SHCs have slack, and fewer trips meet in the same crossing.
+**Outcome.** Each job drives about 70 to 100 m further, and throughput, crane rate and truck times do not change measurably. The SHCs also wait less for each other's zones; why was not measured.
 
-**Not built.** Crossing between a crane's own landside legs. The gap is wide enough for a straight drive but not for the turn into the lane; it would win back part of the extra distance.
+**Side effect.** `paired-dual-cycle` pairs jobs within `PAIRING_RADIUS_M` (150 m) of route, and routes out of a lane are now longer, so it finds fewer pairs: in `shc-paired-dual-cycle` over 2,400 s it still changes seeds 2 and 3 but no longer seed 1. The TTI presets use `chained-nearest` and are not affected. The default is unchanged.
+
+**Not built.** Crossing between a crane's own landside legs. It might win back part of the extra distance; whether an SHC can turn into the lane there without touching a bogie was not tried.

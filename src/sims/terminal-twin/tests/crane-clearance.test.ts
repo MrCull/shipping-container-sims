@@ -104,11 +104,9 @@ describe('shuttle carriers and crane legs', () => {
   it('a crane waits to gantry until the SHC already planned across its path is over, and the invariant sees one that did not', () => {
     const sim = createSimulation(config)
     // Stop where an SHC has a crossing still ahead of it.
-    let state: SimState
-    do {
-      sim.step()
-      state = sim.snapshot().state
-    } while (!Object.values(state.shcs).some((s) => railCrossings(graph, s, state.now).length > 0))
+    do sim.step()
+    while (!sim.query.shcs().some((shc) => railCrossings(graph, shc, sim.query.now()).length > 0))
+    const { state } = sim.snapshot()
     const crossing = Object.values(state.shcs).flatMap((s) => railCrossings(graph, s, state.now))[0]
     const crane = Object.values(state.sts)[0]
     const rule = (s: SimState): string[] => checkInvariants(s, config).filter((v) => v.invariant === 'shc.clear-of-cranes').map((v) => v.message)
@@ -126,14 +124,22 @@ describe('shuttle carriers and crane legs', () => {
   it('a crane carrying a hatch cover waits for an SHC planned before it took the rail, though it stood still until then', () => {
     const cfg = fixtures['hatch-cover-cycle']
     const lanes = laneGraphOf(cfg)
-    const sim = createSimulation(cfg)
-    const crane = (): SimState['sts'][string] => sim.snapshot().state.sts.STS01
-    // Stop just before a lift whose laydown lies along the rail: `before` is the last snapshot ahead of it.
-    let before = sim.snapshot()
+    // The first lift whose laydown lies along the rail, by step number; `sim` then stops one step ahead of it.
+    const scout = createSimulation(cfg)
+    const carriesAlongRail = (): boolean => {
+      const { carryingPanel, motion } = scout.query.sts('STS01')
+      return Boolean(carryingPanel) && motion.some((m) => m.axis === 'gantry' && m.from !== m.to)
+    }
+    let steps = 0
     do {
-      before = sim.snapshot()
-      sim.step()
-    } while (!(crane().carryingPanel && !before.state.sts.STS01.carryingPanel && crane().motion.some((m) => m.axis === 'gantry' && m.from !== m.to)))
+      scout.step()
+      steps++
+    } while (!carriesAlongRail())
+    const sim = createSimulation(cfg)
+    for (let i = 1; i < steps; i++) sim.step()
+    const before = sim.snapshot()
+    sim.step()
+    const crane = () => sim.query.sts('STS01')
     const undisturbed = crane().motion.find((m) => m.axis === 'gantry')!
 
     const shc = Object.values(before.state.shcs)[0]
