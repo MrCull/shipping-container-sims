@@ -4,10 +4,11 @@ on:
   push:
     branches:
       - main
-  # Pull requests deploy to a temporary preview environment (URL in the run summary); preview-cleanup.yml removes it
-  # when the PR closes.
+  # Pull requests deploy to a temporary preview environment (URL in the run summary); closing the PR removes it.
+  # Not for a PR with a merge conflict: GitHub starts no `pull_request` run for one, so its preview stays (tooling.md, PR previews).
+  # `pull_request_target` would run, but GitHub blocks it by default in public repositories: every run here failed at start-up.
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, closed]
     branches:
       - main
     # Docs-only changes have nothing new to preview.
@@ -26,6 +27,7 @@ permissions:
 
 jobs:
   build_and_deploy_job:
+    if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.action != 'closed')
     runs-on: ubuntu-latest
     name: Build and Deploy Job
     steps:
@@ -58,3 +60,15 @@ jobs:
       - name: Preview URL
         if: github.event_name == 'pull_request'
         run: 'echo "Preview: ${{ steps.builddeploy.outputs.static_web_app_url }}" | tee -a "$GITHUB_STEP_SUMMARY"'
+
+  close_pull_request_job:
+    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    name: Close Pull Request Job
+    steps:
+      - name: Close Pull Request
+        id: closepullrequest
+        uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_LEMON_FLOWER_0E17FE210 }}
+          action: "close"
