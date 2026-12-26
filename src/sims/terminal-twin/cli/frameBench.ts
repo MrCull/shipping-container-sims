@@ -9,7 +9,7 @@
  *
  * A ref is a commit, a branch or `pr/<number>`. Each is built for production in its own temporary worktree, which is removed
  * at the end. One run takes about 4 minutes, plus a minute per build. Runs one at a time under the machine-wide heavy lock,
- * in a windowless Chrome at 1600x900 (nothing on the screen can cover it). Use mains power and leave the machine alone.
+ * in a windowless Chrome at 1600x900 (nothing on the screen can cover it), kept off a laptop's efficiency cores (`fullSpeed.ts`). Use mains power and leave the machine alone.
  * Results go to `docs/benchmarks/`: commit them with a line in `docs/optimising/frame-rate.md`, Recorded numbers.
  * Exit 1 when a run failed or the browser had no real GPU, 2 on a usage error.
  */
@@ -22,6 +22,7 @@ import type { BenchmarkReport } from '../modules/frameBenchmark'
 import { launch, startVite } from './browser'
 import { isSoftware, resultName, runOrder } from './frameBenchPlan'
 import { formatFrameComparison, formatFrameReport, parseReport } from './frameReport'
+import { runBrowserAtFullSpeed } from './fullSpeed'
 import { acquireHeavyLock } from './heavyLock'
 
 const USAGE = 'Usage: pnpm run tt:frame-bench <commit|branch|pr/number>... [--passes n] [--quick] [--no-record]'
@@ -79,6 +80,7 @@ async function run(b: Build, quick: boolean): Promise<string> {
       const button = page.getByTestId('tt-benchmark-start')
       await page.getByTestId('tt-fps-chip').waitFor()
       if (!(await button.isVisible())) await page.getByTestId('tt-fps-chip').click()
+      runBrowserAtFullSpeed()
       const file = page.waitForEvent('download', { timeout: RUN_TIMEOUT_MS })
       await button.click()
       const chunks: Buffer[] = []
