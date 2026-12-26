@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.73.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -166,7 +166,7 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 | duplicate id, negative counts, transshipment-in > discharge, bad arrival, maxSts < 1 | `duplicateId counts tsIn arrival maxSts` | no |
 | boxes > `cellCapacity(spec)` (hull profile) | `setup.check.capacity` | no |
 | blocks > 40; blocks x 32 m > quay | `setup.check.blocks`; `setup.check.frontage` | yes |
-| per block: bays 1 to 80, tiers 1 to 6, pads 1 to 5, stalls 0 to 5 (25.4 m ASC span at 5.5 m pitch) | `setup.check.block` | yes |
+| per block: bays 1 to 80, tiers 1 to 6, pads 1 to 5, stalls 0 to 5 (25.4 m ASC span at 5.5 m pad and 4.5 m stall pitch) | `setup.check.block` | yes |
 | powered row outside 1 to `BLOCK_ROWS`; reefers with no powered rows | `poweredRows`; `reeferNoPower`, `reeferShare` | no |
 | yard reserve outside 0 to 0.5; release-ahead not integer 0 to 20 | `yardReserve`; `loadReleaseAhead` | yes |
 | SHC > 120; peak trucks/h > 600 | `shcCount`; `trucks` | yes |

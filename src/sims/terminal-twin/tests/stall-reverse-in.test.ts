@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  blockSpecs,
   buildLandsideGraph,
   DEFAULT_STALL_REVERSE,
   stallReverseOf,
@@ -17,9 +18,12 @@ import {
   type EventOf,
   positionAt,
   type MotionSegment,
+  transferStallLayout,
 } from '../engine'
 import { makeConfigSave, parseSaveFile, planLoad } from '../persistence/saves'
+import ascMeta from '../assets/models/asc/asc.meta.json'
 import { fixtures } from '../scenario/fixtures'
+import { SCALE_LIMITS } from '../scenario/limits'
 import type { ScenarioConfig, StallReverseConfig } from '../scenario/types'
 
 const FIXTURE = 'dual-truck-transaction'
@@ -69,6 +73,21 @@ describe('landside graph: a set-up point per stall', () => {
       }
     })
   }
+})
+
+describe('transfer stalls fit between the ASC legs', () => {
+  it('leaves at least 1 m between a truck in any stall, mirrors included, and the legs, and between neighbouring trucks', () => {
+    /** Half the truck width over the mirrors, and how far a leg reaches in from the rail centre line (generators truck.py, asc.py). */
+    const truckHalfW = 1.55
+    const legInward = 0.7
+    const legFace = ascMeta.dimensions.railGaugeM / 2 - legInward
+    for (let transferStalls = 1; transferStalls <= SCALE_LIMITS.stalls; transferStalls++) {
+      const block = { ...blockSpecs(fixtures[FIXTURE])[0], transferStalls }
+      const xs = transferStallLayout(block).map((s) => s.x - block.x)
+      for (const x of xs) expect(legFace - (Math.abs(x) + truckHalfW)).toBeGreaterThanOrEqual(1)
+      for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1] - 2 * truckHalfW).toBeGreaterThanOrEqual(1)
+    }
+  })
 })
 
 describe('a truck reverses into its stall and drives out forwards', () => {

@@ -12,7 +12,7 @@ export const SCALE_LIMITS = {
   shc: { min: 1, max: 120 },
   vessels: 60,
   trucksPerHour: 600,
-  /** WTP pads and transfer stalls must fit the 25.4 m ASC span at 5.5 m pitch. */
+  /** WTP pads (5.5 m pitch) and transfer stalls (4.5 m pitch) must fit the 25.4 m ASC span. */
   pads: 5,
   stalls: 5,
 } as const

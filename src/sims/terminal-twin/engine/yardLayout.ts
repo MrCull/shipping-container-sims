@@ -325,8 +325,12 @@ export function ascStartZ(block: BlockSpec, index: number): number {
   return index === 1 ? block.wtpZ : Math.max(block.firstBayZ + (block.bays - 1) * BAY_PITCH_M, block.wtpZ + ASC_MIN_SEPARATION_M + RAIL_SEGMENT_M + 1)
 }
 
-/** [A] Pitch of the transfer stalls across a block (m). */
-export const STALL_PITCH_M = 5.5
+/**
+ * [A] Pitch of the transfer stalls across a block (m). An ASC serving a truck stands over the stalls, so five of them must
+ * fit between its legs (about 12.0 m from the centre line at the inner face): at 4.5 m the outer trucks, mirrors included
+ * (1.55 m half width), clear the legs by about 1.5 m and each other by 1.4 m. At 5.5 m the legs went through them.
+ */
+export const STALL_PITCH_M = 4.5
 /** [A] Length of a transfer stall along Z (m): a 40 ft box on a chassis. */
 export const STALL_LENGTH_M = 13
 /** Z of the transfer stall centres: the box on the chassis stands within the rail margin past the last bay. */

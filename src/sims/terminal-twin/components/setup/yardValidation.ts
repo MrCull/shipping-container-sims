@@ -5,7 +5,7 @@ import { SCALE_LIMITS } from '../../scenario/limits'
 import { useTwinStore } from '../../store/twinStore'
 import type { SetupDraft } from '../../composables/useSetupDraft'
 
-/** Yard limits: blocks, 20 ft bays, tiers, and pads/stalls (which must fit the 25.4 m ASC span at 5.5 m pitch). */
+/** Yard limits: blocks, 20 ft bays, tiers, and pads/stalls (which must fit the 25.4 m ASC span at 5.5 m and 4.5 m pitch). */
 export const YARD_LIMITS = { blocks: SCALE_LIMITS.blocks.max, bays: SCALE_LIMITS.bays.max, tiers: SCALE_LIMITS.tiers.max, pads: SCALE_LIMITS.pads, stalls: SCALE_LIMITS.stalls }
 
 function yardValid(d: SetupDraft): boolean {
