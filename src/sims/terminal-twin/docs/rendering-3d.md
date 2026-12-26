@@ -849,6 +849,12 @@ server needed): loads `TTI Algeciras baseline` with seed 7 starting 10:00 local,
 pauses, hides all UI, `cameraTo('STS104', 380)`, and captures 1200x630 to `assets/home-card.png`
 (`definition.ts` `cardImage`). Re-run and commit whenever visuals change. Do not edit sim source while it runs (Vite hot reload kills the capture).
 
+## Start screen pictures
+
+`pnpm run tt:menu-art` (`scripts/tt-menu-art.mjs`) renders one view per preset at High, twice the size and scaled down,
+without UI or vessel labels, into `assets/menu/` (`modules/menuArt.ts` maps presets to them). The menu text covers the
+left third, so a view keeps its ship and cranes right of centre. Re-run and commit whenever visuals change.
+
 ## Benchmarks and dev API
 
 - **Engine benchmark** (`pnpm run tt:bench`, `cli/benchmark.ts#runBenchmark`, local only): measures the engine, not the

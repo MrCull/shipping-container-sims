@@ -5,7 +5,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
-import { openAdvanced, openSetupTab, pickScenario } from './scenarioPicker'
+import { openAdvanced, openSettings, openSetupTab, pickScenario } from './scenarioPicker'
 import { openTwin } from './openTwin'
 
 async function openDialog(page: Page) {
@@ -14,6 +14,7 @@ async function openDialog(page: Page) {
   // A fresh page opens the dialog itself; only reopen it when a scenario is already loaded.
   if (!(await dialog.isVisible())) await page.getByRole('button', { name: /new scenario/i }).click()
   await expect(dialog).toBeVisible()
+  await openSettings(dialog)
   return dialog
 }
 

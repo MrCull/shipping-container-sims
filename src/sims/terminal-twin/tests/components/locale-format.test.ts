@@ -33,7 +33,7 @@ async function summary(display: DisplaySettings): Promise<(id: string) => string
   store.startScenario = vi.fn(() => Promise.resolve()) as unknown as typeof store.startScenario
   store.setDisplay(display)
   wrapper = mount(SetupDialog, { global: { plugins: [pinia] }, attachTo: document.body })
-  await wrapper.get('[data-testid=tt-tab-benches]').trigger('click')
+  await wrapper.get('[data-testid=tt-home-benches]').trigger('click')
   await wrapper.get('[data-testid=tt-fixture-row][data-scenario=tracer-1sts-10-boxes]').trigger('click')
   await flushPromises()
   return (id) => wrapper!.get(`[data-testid=tt-summary-${id}]`).text()

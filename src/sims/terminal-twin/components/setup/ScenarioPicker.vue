@@ -11,6 +11,8 @@ import { pickerModel, pickerSectionOf, type PickerItem, type PickerSection } fro
  * screen the picker fills the Scenario tab and the list and the detail scroll on their own. Technical ids are never
  * shown (#156); rows carry them in `data-scenario`.
  */
+const props = defineProps<{ /** Open on the test benches, whatever is chosen. */ benches?: boolean }>()
+
 const d = useSetupDraft()
 
 const model = computed(() => pickerModel(d.catalogue))
@@ -30,6 +32,7 @@ function openTab(next: PickerSection): void {
   const id = remembered[next] ?? first?.id
   if (id) d.name = id
 }
+if (props.benches && tab.value !== 'benches') openTab('benches')
 </script>
 
 <template>
