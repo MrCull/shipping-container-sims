@@ -29,7 +29,7 @@ const SKY: Record<LightingMode, SkyColours> = {
 export const skyColours = (mode: LightingMode): SkyColours => SKY[mode]
 
 /** How strongly the environment lights the standard materials at a daylight level (0 to 1): full by day, a faint sheen at night. */
-export const environmentIntensity = (daylight: number): number => 0.12 + 0.48 * Math.min(1, Math.max(0, daylight))
+export const environmentIntensity = (daylight: number): number => 0.12 + 0.33 * Math.min(1, Math.max(0, daylight))
 
 /** One built environment per lighting mode. `builds` counts the real builds (asserted in tests and shown in the dev API). */
 export class EnvironmentCache<T> {

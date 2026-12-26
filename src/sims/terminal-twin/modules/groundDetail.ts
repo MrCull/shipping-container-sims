@@ -5,21 +5,28 @@
  * gets fields, scrub and dark tree clumps.
  */
 import type * as THREE from 'three'
+import { patchStackShade } from './stackShade'
 import { surfaceTextures } from './surfaceTextures'
 
 export type GroundKind = 'concrete' | 'grass' | 'asphalt' | 'country'
 
 const DETAIL: Record<GroundKind, string> = {
   concrete: /* glsl */ `
-  diffuseColor.rgb *= 0.58 + 0.34 * texture2D(groundNoise, vGround.xz / 170.0).r + 0.20 * texture2D(groundNoise, vGround.zx / 23.0).r + 0.10 * texture2D(groundNoise, vGround.xz / 3.1).r;
+  float broadStain = texture2D(groundNoise, vGround.xz / 90.0).r;
+  float stain = texture2D(groundNoise, vGround.zx / 13.0).r;
+  diffuseColor.rgb *= 0.58 + 0.34 * broadStain + 0.20 * stain + 0.10 * texture2D(groundNoise, vGround.xz / 3.1).r;
   vec2 slab = vGround.xz / 7.5;
   vec2 pixel = max(fwidth(slab), vec2(0.012));
   float coarse = max(pixel.x, pixel.y);
   vec2 toJoint = abs(fract(slab - 0.5) - 0.5);
   float joint = 1.0 - min(smoothstep(0.0, pixel.x * 1.3, toJoint.x), smoothstep(0.0, pixel.y * 1.3, toJoint.y));
   diffuseColor.rgb *= 1.0 - 0.22 * joint * min(1.0, 0.03 / coarse);
-  float tone = fract(sin(dot(floor(slab), vec2(12.99, 78.23))) * 4375.5) - 0.5;
-  diffuseColor.rgb *= 1.0 + 0.05 * tone * (1.0 - smoothstep(0.1, 0.6, coarse));`,
+  float slabHash = fract(sin(dot(floor(slab), vec2(12.99, 78.23))) * 4375.5);
+  float near = 1.0 - smoothstep(0.03, 0.16, coarse);
+  // years of tyres and oil: a dark yard with broad stains, and here and there a slab laid again
+  diffuseColor.rgb *= vec3(0.225, 0.240, 0.258) * (0.62 + 0.80 * broadStain);
+  diffuseColor.rgb *= 1.0 - 0.5 * smoothstep(0.50, 0.72, 0.6 * stain + 0.4 * broadStain);
+  diffuseColor.rgb *= 1.0 + near * (0.10 * (slabHash - 0.5) - 0.18 * step(0.88, slabHash) + 0.16 * step(slabHash, 0.06));`,
   // the height shifts the pattern, so a slope is not streaked from top to bottom
   grass: /* glsl */ `
   float broad = texture2D(groundNoise, (vGround.xz + vGround.y * vec2(3.1, 2.3)) / 2600.0).r;
@@ -46,6 +53,7 @@ export function withGroundDetail<T extends THREE.Material>(material: T, kind: Gr
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vGround;\nuniform sampler2D groundNoise;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n${DETAIL[kind]}`)
+    if (kind === 'concrete' || kind === 'asphalt') patchStackShade(shader) // the rest lies outside the terminal
   }
   material.customProgramCacheKey = () => `ground-${kind}`
   return material

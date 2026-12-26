@@ -33,6 +33,9 @@ describe('box paint shader', () => {
     expect(s.vertexShader).toContain('vBoxAxis = normalize(')
     expect(s.fragmentShader).toContain('diffuseColor.rgb = boxSteel( diffuseColor.rgb )')
     expect(s.fragmentShader).toContain('roughnessFactor = mix(')
+    expect(s.uniforms.boxWearMap.value).toBeInstanceOf(THREE.Texture)
+    expect(s.fragmentShader).toContain('reflectedLight.directDiffuse *= sunlit') // the ribs' own shadows
+    expect(s.fragmentShader).toContain('float stackOpen(')
     // a hero face has its corrugation as geometry, so only its dents tilt it; a modelled body has its own rails and castings
     expect(s.fragmentShader).toContain(level === 'hero' ? 'normal + boxDent * vBoxAxis' : 'normal + ( boxSlope + boxDent ) * vBoxAxis')
     expect(s.fragmentShader.includes('* boxFrame()')).toBe(!['body', 'hero'].includes(level))

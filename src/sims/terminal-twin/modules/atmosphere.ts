@@ -58,5 +58,5 @@ export function lightingFor(hour: number, lockDaylight: boolean): Lighting {
  * sides differ. The night colours are dim, so the night intensity is higher than the day's: boxes, trucks, the gate and equipment must stay distinguishable from the ground (V11-03).
  */
 export function ambientIntensity(daylight: number): number {
-  return 0.55 + 1.35 * (1 - daylight)
+  return 0.15 + 1.75 * (1 - daylight)
 }

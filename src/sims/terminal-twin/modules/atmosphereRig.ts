@@ -5,6 +5,7 @@
  * glow point too (a second draw call). Colours blend between day and night.
  */
 import * as THREE from 'three'
+import { setStackDaylight } from './stackShade'
 import { ambientIntensity, type Lighting } from './atmosphere'
 import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
@@ -15,6 +16,8 @@ import { aimSunShadow, shadowBoxFor, ShadowSchedule, type GroundBounds } from '.
 
 const DAY = { horizon: new THREE.Color('#ccdce8'), zenith: new THREE.Color('#3873bd'), hemiSky: new THREE.Color('#cfe2fa'), hemiGround: new THREE.Color('#5a5248'), sun: new THREE.Color('#ffedd2') }
 const NIGHT = { horizon: new THREE.Color('#0b1424'), zenith: new THREE.Color('#04070f'), hemiSky: new THREE.Color('#7088bd'), hemiGround: new THREE.Color('#454859'), sun: new THREE.Color('#8fa6d6') }
+/** Sunlight through a clear sky: warm against the blue light of the sky. */
+const LOW_SUN = new THREE.Color('#ffdcb0')
 const DUSK_SUN = new THREE.Color('#ffb070')
 const DUSK_HORIZON = new THREE.Color('#e3a47c')
 
@@ -215,7 +218,9 @@ export class AtmosphereRig {
     const warm = Math.max(0, 1 - Math.abs(l.sun.y - 40) / 90) * (l.mode === 'dusk' ? 1 : 0)
     this.sun.color.lerpColors(NIGHT.sun, DAY.sun, d).lerp(DUSK_SUN, warm * 0.6)
     // At night the "sun" is a dim moon: same light, no shadow pass.
-    this.sun.intensity = 1.2 + 2.4 * d
+    this.sun.intensity = 1.2 + 7.2 * d
+    this.sun.color.lerp(LOW_SUN, 0.5 * d)
+    setStackDaylight(d)
     this.sun.castShadow = l.shadows && this.shadowsAllowed
     const p = sunPosition(l)
     this.toSun.set(p.x, p.y, p.z).normalize()
@@ -311,7 +316,8 @@ export class AtmosphereRig {
 
 /** Where the sun stands for a lighting state, seen from the origin (never below 30 m, so it always shines down). */
 export function sunPosition(l: Lighting): { x: number; y: number; z: number } {
-  return { x: l.sun.x, y: Math.max(30, l.sun.y), z: l.sun.z }
+  // half as high as in midsummer: the sides of the boxes catch the sun and every stack throws a shadow
+  return { x: l.sun.x, y: 30 + 0.5 * Math.max(0, l.sun.y), z: l.sun.z }
 }
 
 const lightingDay: Lighting ={ mode: 'day', daylight: 1, sun: { x: 0, y: 300, z: 180 }, shadows: true, floodGlow: 0 }

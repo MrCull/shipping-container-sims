@@ -116,3 +116,16 @@ export class ShadowSchedule {
     this.box = ''
   }
 }
+
+/**
+ * three.js smooths a shadow's edge with five taps turned by a different angle in every pixel, which shows as grain along the
+ * edge (worst on a phone). Four fixed taps, each already averaging four texels in hardware, give a smooth edge for less work.
+ * Call before the first draw.
+ */
+export function useSteadyShadowEdges(): void {
+  const chunk = THREE.ShaderChunk.shadowmap_pars_fragment
+  const tap = (x: number, y: number): string => `texture( shadowMap, vec3( shadowCoord.xy + vec2( ${x.toFixed(2)}, ${y.toFixed(2)} ) * radius, shadowCoord.z ) )`
+  THREE.ShaderChunk.shadowmap_pars_fragment = chunk
+    .replace('float phi = interleavedGradientNoise( gl_FragCoord.xy ) * PI2;', '')
+    .replace(/shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample[\s\S]*?\) \* 0\.2;/, `shadow = 0.25 * ( ${[tap(0.35, 0.85), tap(-0.85, 0.35), tap(-0.35, -0.85), tap(0.85, -0.35)].join(' + ')} );`)
+}

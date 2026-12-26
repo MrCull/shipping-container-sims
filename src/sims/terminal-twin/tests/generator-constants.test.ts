@@ -56,7 +56,7 @@ describe('generator constants copied into the renderer', () => {
 })
 
 /** Muted weathered palette (#359): a real yard is oxidised and faded, so no livery body is a clean primary. */
-const LIVERY_MAX_SATURATION = 0.65 // HSV saturation
+const LIVERY_MAX_SATURATION = 0.85 // HSV saturation: the shader fades and dirties the paint, so the base is close to the real one
 const LIVERY_MAX_VALUE = 0.85 // HSV value: a little darker than a fresh paint chip
 const MIN_WORDMARK_CONTRAST = 3 // WCAG ratio for large text
 
@@ -84,7 +84,7 @@ describe('livery palette (#359)', () => {
     })
   })
 
-  it('every body is muted: under the saturation and value ceilings', () => {
+  it('no body is a pure colour: under the saturation and value ceilings', () => {
     for (const { line, body } of atlas.liveries) {
       const c = rgb(body)
       const max = Math.max(...c)
@@ -116,9 +116,9 @@ describe('leasing and old-stock tiles (#360)', () => {
 
   it('include rust, brown and off-white, weighted towards rust, oxblood and brown', () => {
     const body = (name: string) => atlas.liveries[atlas.leasing.find((l) => l.name === name)!.index].body
-    expect(body('rust')).toBe('#8a4a3a')
-    expect(body('brown')).toBe('#6b4a38')
-    expect(body('off-white')).toBe('#d6d3c9')
+    expect(body('rust')).toBe('#a34a34')
+    expect(body('brown')).toBe('#8e3f31')
+    expect(body('off-white')).toBe('#d8d5ca')
     const w = (name: string) => atlas.leasing.find((l) => l.name === name)!.weight
     for (const other of ['dull blue', 'faded green', 'grey', 'off-white']) {
       for (const heavy of ['rust', 'oxblood', 'brown']) expect(w(heavy)).toBeGreaterThan(w(other))

@@ -40,6 +40,7 @@ import { EQUIPMENT_KINDS, type EquipmentKindDef, type KindFrame, type KindRender
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { QUALITY_PROFILES, type QualityProfile } from './quality'
 import { AtmosphereRig, type AtmosphereState } from './atmosphereRig'
+import { StackMap, setStackShade, useStackMap } from './stackShade'
 import { setContactShadows } from './contactShadow'
 import type { Lighting } from './atmosphere'
 import { withGroundDetail } from './groundDetail'
@@ -195,6 +196,7 @@ export class SceneRenderer {
   private readonly shadowGround: GroundBounds
   private quality: QualityProfile = QUALITY_PROFILES.high
   private atmosphere: AtmosphereRig
+  private readonly stackMap: StackMap | null
   private backdrop: Backdrop
   private scenery: TerminalScenery
   private infrastructure: InfrastructureScene
@@ -249,6 +251,7 @@ export class SceneRenderer {
     }
     this.containers = new ContainerInstancer(capacity, {}, options.closeups)
     this.containers.setHero(this.hero)
+    this.stackMap = this.addStackMap()
     this.containers.setMarkingsSource((i) => {
       const id = model.containerIds[i]
       const d = model.containerDetail[id]
@@ -295,12 +298,29 @@ export class SceneRenderer {
     return thing
   }
 
+  /** The yard's stack heights, for the shade between them (`stackShade.ts`). */
+  private addStackMap(): StackMap | null {
+    const blocks = this.model.blockList
+    if (blocks.length === 0) return null
+    const map = this.track(
+      new StackMap({
+        minX: Math.min(...blocks.map((b) => b.x)) - ASC.span / 2,
+        maxX: Math.max(...blocks.map((b) => b.x)) + ASC.span / 2,
+        minZ: Math.min(...blocks.map((b) => b.wtpZ)),
+        maxZ: Math.max(...blocks.map((b) => b.firstBayZ + b.bays * YARD_BAY_PITCH_M)),
+      }),
+    )
+    this.containers.setStackMap(map)
+    return map
+  }
+
   private addGround(config: ScenarioConfig): void {
     const length = config.quay.lengthM
     const water = new THREE.Mesh(this.track(new THREE.PlaneGeometry(40000, 12000)), this.water)
     water.rotation.x = -Math.PI / 2
     water.position.set(length / 2, -QUAY_ABOVE_WATER_M, -6000)
     water.receiveShadow = true
+    water.renderOrder = 2 // the sea and the ground after what stands on them, so a hidden pixel of theirs is never shaded
     this.scene.add(water)
 
     const apronDepth = 900
@@ -311,6 +331,7 @@ export class SceneRenderer {
     )
     apron.position.set((length + 600 - northM) / 2, -1.5, apronDepth / 2)
     apron.receiveShadow = true
+    apron.renderOrder = 1
     this.scene.add(apron)
 
     const strip = (z: number, width: number, colour: string, y = 0.02, placeholder = false) => {
@@ -515,6 +536,7 @@ export class SceneRenderer {
     this.quality = profile
     this.atmosphere.setQuality(profile)
     setContactShadows(profile.contactShadows)
+    setStackShade(profile.stackShade)
     this.containers.setLodOptions({ lod0DistanceM: profile.lod0DistanceM, lod0Cap: profile.lod0Cap, closeupDistanceM: profile.closeupDistanceM, closeupFaceBudget: profile.closeupFaceBudget })
     this.hero.setLimits({ boxes: profile.heroBoxes, stillBoxes: profile.heroStillBoxes })
     this.heroEquipment.setCaps(profile)
@@ -541,6 +563,7 @@ export class SceneRenderer {
 
   /** Gives the atmosphere the GPU renderer for the sky reflections (#248); a headless host never calls it. */
   attachRenderer(renderer: THREE.WebGLRenderer): void {
+    useStackMap(this.stackMap)
     this.atmosphere.attachRenderer(renderer)
   }
 

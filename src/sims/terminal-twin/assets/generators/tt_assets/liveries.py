@@ -70,26 +70,27 @@ DOOR_BAR_FRACS = (0.17, 0.55)                 # as containers.py, so a painted b
 
 # Order = atlas tile index = the renderer's per-instance livery index.
 # Lines and owner prefixes match scenario/builder.ts LINE_OWNER_PREFIX.
-# Body colours are muted and weathered (#359): a real yard is oxidised and faded, so no body is a clean primary.
+# Body colours are paint as it stands in a yard: strong oranges, brick reds and blues, a little short of a clean primary
+# (matched by eye to photographs of real yards). Fading and dirt are the shader's work (modules/boxPaint.ts).
 # tests/generator-constants.test.ts holds the saturation and value ceilings and the wordmark contrast floor.
 LIVERIES = [
-    {'line': 'HMM', 'owner': 'HDMU', 'body': '#b8784a', 'text': '#ffffff', 'wordmark': 'HMM',
+    {'line': 'HMM', 'owner': 'HDMU', 'body': '#c4662c', 'text': '#ffffff', 'wordmark': 'HMM',
      'font': 'Montserrat-ExtraBold.ttf', 'spacing': 1.05, 'shear': 0.0},
-    {'line': 'MSC', 'owner': 'MSCU', 'body': '#c9bb98', 'text': '#1d1d1b', 'wordmark': 'MSC',
+    {'line': 'MSC', 'owner': 'MSCU', 'body': '#cbb36a', 'text': '#1d1d1b', 'wordmark': 'MSC',
      'font': 'LibreBaskerville-Bold.ttf', 'spacing': 1.0, 'shear': 0.18},
-    {'line': 'Maersk', 'owner': 'MAEU', 'body': '#5f8fa8', 'text': '#ffffff', 'wordmark': 'MAERSK',
+    {'line': 'Maersk', 'owner': 'MAEU', 'body': '#4f93b5', 'text': '#ffffff', 'wordmark': 'MAERSK',
      'font': 'Montserrat-SemiBold.ttf', 'spacing': 1.25, 'shear': 0.0},
-    {'line': 'CMA CGM', 'owner': 'CMAU', 'body': '#2c3f6b', 'text': '#ffffff', 'wordmark': 'CMA CGM',
+    {'line': 'CMA CGM', 'owner': 'CMAU', 'body': '#22407c', 'text': '#ffffff', 'wordmark': 'CMA CGM',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0, 'accent': '#a8333a'},
-    {'line': 'Hapag-Lloyd', 'owner': 'HLXU', 'body': '#b06f42', 'text': '#002b5c', 'wordmark': 'Hapag-Lloyd',
+    {'line': 'Hapag-Lloyd', 'owner': 'HLXU', 'body': '#cf6a26', 'text': '#002b5c', 'wordmark': 'Hapag-Lloyd',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'line': 'ONE', 'owner': 'ONEU', 'body': '#a8445f', 'text': '#ffffff', 'wordmark': 'ONE',
+    {'line': 'ONE', 'owner': 'ONEU', 'body': '#b83a66', 'text': '#ffffff', 'wordmark': 'ONE',
      'font': 'Montserrat-ExtraBold.ttf', 'spacing': 1.3, 'shear': 0.0},
-    {'line': 'Evergreen', 'owner': 'EGHU', 'body': '#2f6a4a', 'text': '#ffffff', 'wordmark': 'EVERGREEN',
+    {'line': 'Evergreen', 'owner': 'EGHU', 'body': '#237050', 'text': '#ffffff', 'wordmark': 'EVERGREEN',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.1, 'shear': 0.0},
-    {'line': 'COSCO', 'owner': 'CSNU', 'body': '#43618f', 'text': '#ffffff', 'wordmark': 'COSCO SHIPPING',
+    {'line': 'COSCO', 'owner': 'CSNU', 'body': '#2f62a3', 'text': '#ffffff', 'wordmark': 'COSCO SHIPPING',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'line': 'ZIM', 'owner': 'ZIMU', 'body': '#b5b8bc', 'text': '#1b2a6b', 'wordmark': 'ZIM',
+    {'line': 'ZIM', 'owner': 'ZIMU', 'body': '#c3c6c6', 'text': '#1b2a6b', 'wordmark': 'ZIM',
      'font': 'Montserrat-ExtraBold.ttf', 'spacing': 1.1, 'shear': 0.0},
     {'line': 'Yang Ming', 'owner': 'YMLU', 'body': '#bf9f45', 'text': '#1d1d1b', 'wordmark': 'YANG MING',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.05, 'shear': 0.0},
@@ -103,19 +104,19 @@ GENERIC_INDEX = len(LIVERIES) - 1
 # picked by a hash of the box id with `weight`: real yards are rust, oxblood and brown dominated. Tiles follow LIVERIES
 # in the atlas, so LIVERIES (and the vessel atlas that mirrors it) keep their indices and GENERIC_INDEX.
 LEASING_LIVERIES = [
-    {'leasing': 'rust', 'weight': 4, 'line': None, 'owner': '', 'body': '#8a4a3a', 'text': '#ffffff', 'wordmark': 'TRITON',
+    {'leasing': 'rust', 'weight': 4, 'line': None, 'owner': '', 'body': '#a34a34', 'text': '#ffffff', 'wordmark': 'TRITON',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'oxblood', 'weight': 3, 'line': None, 'owner': '', 'body': '#5e2a2a', 'text': '#ffffff', 'wordmark': 'TEXTAINER',
+    {'leasing': 'oxblood', 'weight': 3, 'line': None, 'owner': '', 'body': '#74292b', 'text': '#ffffff', 'wordmark': 'TEXTAINER',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'brown', 'weight': 3, 'line': None, 'owner': '', 'body': '#6b4a38', 'text': '#ffffff', 'wordmark': 'CAI',
+    {'leasing': 'brown', 'weight': 3, 'line': None, 'owner': '', 'body': '#8e3f31', 'text': '#ffffff', 'wordmark': 'CAI',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'dull blue', 'weight': 1, 'line': None, 'owner': '', 'body': '#3d5675', 'text': '#ffffff', 'wordmark': 'FLORENS',
+    {'leasing': 'dull blue', 'weight': 1, 'line': None, 'owner': '', 'body': '#2c568c', 'text': '#ffffff', 'wordmark': 'FLORENS',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'faded green', 'weight': 1, 'line': None, 'owner': '', 'body': '#4a6a55', 'text': '#ffffff', 'wordmark': 'BEACON',
+    {'leasing': 'faded green', 'weight': 1, 'line': None, 'owner': '', 'body': '#3f7d62', 'text': '#ffffff', 'wordmark': 'BEACON',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
     {'leasing': 'grey', 'weight': 1, 'line': None, 'owner': '', 'body': '#8d9296', 'text': '#1d1d1b', 'wordmark': '',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'off-white', 'weight': 1, 'line': None, 'owner': '', 'body': '#d6d3c9', 'text': '#1d1d1b', 'wordmark': '',
+    {'leasing': 'off-white', 'weight': 1, 'line': None, 'owner': '', 'body': '#d8d5ca', 'text': '#1d1d1b', 'wordmark': '',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
 ]
 ATLAS_TILES = LIVERIES + LEASING_LIVERIES
