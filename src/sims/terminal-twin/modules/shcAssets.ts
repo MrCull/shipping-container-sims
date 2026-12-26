@@ -34,7 +34,7 @@ export const SHC_RIG = {
 }
 
 /** [A] LOD switch distances (m) from the camera, with 15% hysteresis. */
-export const SHC_LOD_DISTANCES = { lod0: 110, lod1: 380, hysteresis: 1.15 }
+export const SHC_LOD_DISTANCES = { lod0: 70, lod1: 380, hysteresis: 1.15 }
 
 /** The fleet number in an SHC id (`SHC07` -> 7), or null when the id carries none. */
 export function shcFleetNumber(id: string): number | null {
