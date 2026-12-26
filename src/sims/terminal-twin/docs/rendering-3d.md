@@ -848,7 +848,7 @@ selects idle and driving. Play previews one sample at the shared effects level w
   `modules/soundMixer.ts#mixSources` (pure) returns at most `MAX_VOICES` 12 voices (loudest, ties by id); `diffVoices`
   gives start / stop / retune. `PositionalSound` (Web Audio, lazy, nothing created at gain 0) loops one buffer per voice
   through one master `GainNode`. The strongest audible rail warning repeats every three beacon flashes during travel.
-  `GullCalls` (`soundShots.ts`) adds an occasional quiet gull (a single cry or a long call) every 50 to 150 s of wall clock at any speed.
+  `GullCalls` (`soundShots.ts`) adds an occasional quiet gull every 50 to 150 s of wall clock at any speed.
   To check it, approach a moving crane from beyond its range and listen through two repeats, then pause.
   A saved sample list can exclude newer sounds. Select Terminal mix for a full listening test.
   Hoists play one directional run up to six seconds and fade on stop. Release follows a simultaneous impact by 160 ms.
@@ -871,7 +871,7 @@ selects idle and driving. Play previews one sample at the shared effects level w
 | `truckEngine` | visible trucks driving | 30 / 220 | 0.65 | yes |
 | `airBrake` | truck drive leg ends | 16 / 100 | 0.38 | no |
 | `harbourAmbience` | always (`HARBOUR_SOURCE`), not positional, counts toward 12 but never crowded out | all | 0.085 | yes |
-| `gullCall`, `gullCry` | an occasional gull (`GullCalls`), not positional | all | 0.18 | no |
+| `gullCall` | an occasional gull (`GullCalls`), not positional | all | 0.18 | no |
 
 Gain uses 3D camera distance d, with t = d / max. Below max it is level x (1 - 3t² + 2t³) / sqrt(1 + (d / ref)²), then zero.
 Recordings and edits: [truck credits](../../../../public/credits/terminal-twin-trucks.txt) and

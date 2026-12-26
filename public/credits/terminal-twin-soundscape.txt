@@ -62,13 +62,13 @@ https://creativecommons.org/licenses/by/3.0/
 Mono excerpt, 80 Hz low cut, 500 ms loop crossfade, loudness match and peak control.
 Soft water, distant hum and a faint bird at Beiliao fishing port in Penghu. Keep low under idle machinery.
 
-ship-horn-large.mp3 (hornLarge), ship-horn-small.mp3 (hornSmall)
+ship-horn.mp3 (hornLarge)
 From available-media/sound-samples/large-ship-three-horns-in-a-row.mp3 in this repository.
-One blast each, mono, band-limited, with its own echo tail. The small horn is the second blast at 1.5 times the speed.
+One blast, mono, band-limited, with its own echo tail. Every vessel uses it.
 
-gull-call.mp3 (gullCall), gull-cry.mp3 (gullCry)
+gull-call.mp3 (gullCall)
 From available-media/sound-samples/seagul-sound-17-seconds.mp3 in this repository.
-Mono excerpts, 900 Hz low cut, edge fades and a faint echo for distance.
+Mono excerpt, 900 Hz low cut, edge fades and a faint echo for distance.
 
 Vessel-approach.wav (approach)
 Vincent Duseigne, Breskens, Nederlands - Ferry leaving the harbour, CC BY 3.0, https://archive.org/details/aporee_42868_48871

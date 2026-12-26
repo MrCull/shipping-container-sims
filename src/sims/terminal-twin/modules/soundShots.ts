@@ -61,7 +61,7 @@ export class GullCalls {
       this.source = null
       return
     }
-    this.source ??= { id: 'gull', machine: 'gull', x: 0, y: 0, z: 0, motion: this.random() < 0.35 ? 'calling' : 'crying' }
+    this.source ??= { id: 'gull', machine: 'gull', x: 0, y: 0, z: 0, motion: 'calling' }
     out.push(this.source)
   }
 

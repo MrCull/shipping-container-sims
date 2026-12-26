@@ -19,15 +19,15 @@ describe('cues', () => {
   })
 
   it('maps arrival, casting off and the end of the scenario', () => {
-    const p = new CuePlanner((id) => id === 'BIG')
+    const p = new CuePlanner()
     p.ingest([ev('VesselArrived', 1, 'BIG'), ev('VesselArrived', 2, 'S'), ev('StsLoaded', 3), ev('VesselWorkComplete', 3.5, 'BIG'), ev('ScenarioEnded', 4), ev('StsPicked', 5)])
     const cues = p.drain(4, 1)
-    expect(cues.map((c) => [c.kind, c.large])).toEqual([
-      ['horn', true],
-      ['horn', false],
-      ['landed', undefined],
-      ['horn', true],
-      ['complete', undefined],
+    expect(cues.map((c) => c.kind)).toEqual([
+      'horn',
+      'horn',
+      'landed',
+      'horn',
+      'complete',
     ])
     expect(cues.map((c) => !!c.leaving)).toEqual([false, false, false, true, false])
     expect(cues[4].banner).toBe('complete')

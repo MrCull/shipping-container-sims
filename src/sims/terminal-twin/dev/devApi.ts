@@ -241,7 +241,7 @@ export interface TwinAtmosphereState {
   /** The shared master gain (volume, 0 while muted) that scales all playback. */
   soundGain: number
   /** Sounds played since the scenario started (none while muted). */
-  sound: { played: number; recent: { kind: string; large: boolean; simT: number }[] }
+  sound: { played: number; recent: { kind: string; simT: number }[] }
   /** Positional sound (#125): the voices playing now (key `<sound>:<machine id>`, gain before the master gain). */
   positional: { voices: { key: string; gain: number }[] }
   banner: { kind: string; vesselName: string } | null
