@@ -150,5 +150,5 @@ export function useFloatingPanel(el: Ref<HTMLElement | null>, key: string) {
   function onDoubleClick(e: MouseEvent): void {
     if (!(e.target as HTMLElement).closest('button, a, select, input')) reset()
   }
-  return { style, handle, startResize, moveResize, endResize, reset }
+  return { style, resized: computed(sized), handle, startResize, moveResize, endResize, reset }
 }

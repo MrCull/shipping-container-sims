@@ -85,8 +85,11 @@ function tierText([from, to]: [number, number]): string {
   return from === to ? t('bayViewer.pkgTier', { tier: pad2(from) }) : t('bayViewer.pkgTiers', { from: pad2(from), to: pad2(to) })
 }
 
-/** Row numbers of a wide ship do not fit over their small cells: every third one, counted from the centreline. */
-const showRowNo = (i: number, rows: number): boolean => rows <= 14 || (i - Math.floor(rows / 2)) % 3 === 0
+/** Row numbers of a wide ship do not fit over small cells: every third one stays, counted from the centreline (CSS shows the rest when there is room). */
+const spareRowNo = (i: number, rows: number): boolean => rows > 14 && (i - Math.floor(rows / 2)) % 3 !== 0
+
+/** Tiers of the bay, deck and hold: a resized panel shares its height between them. */
+const tierCount = computed(() => view.value?.sections.reduce((n, s) => n + s.tiers.length, 0) ?? 0)
 
 /** The package row under the pointer (#431): its cells are outlined, so a bay section's several load bands show apart. */
 const focusPackage = ref<string | null>(null)
@@ -162,6 +165,7 @@ onBeforeUnmount(() => {
   <section
     ref="viewerEl"
     class="bay-viewer"
+    :class="{ sized: float.resized.value }"
     :style="float.style.value"
     data-testid="tt-bay-viewer"
     role="dialog"
@@ -281,7 +285,10 @@ onBeforeUnmount(() => {
           >
             {{ t('bayViewer.robBay') }}
           </p>
-          <div class="panels">
+          <div
+            class="panels"
+            :style="{ '--tiers': tierCount }"
+          >
             <div
               v-for="panel in view.panels"
               :key="panel.half"
@@ -318,7 +325,8 @@ onBeforeUnmount(() => {
                       v-for="(n, i) in section.rowNumbers"
                       :key="i"
                       class="row-no"
-                    >{{ showRowNo(i, section.rowNumbers.length) ? pad2(n) : '' }}</span>
+                      :class="{ spare: spareRowNo(i, section.rowNumbers.length) }"
+                    >{{ pad2(n) }}</span>
                   </div>
                   <div
                     v-for="tier in section.tiers"
@@ -638,7 +646,7 @@ h2 {
   padding: 0.15rem 1.15rem 1.15rem;
   overflow: auto;
   scrollbar-width: thin;
-  container-type: inline-size;
+  container: bay-content / inline-size;
 }
 
 .content > * {
@@ -759,8 +767,8 @@ h3 {
 }
 
 .section {
-  /* as large as the two cross-sections side by side allow, up to a comfortable size */
-  --cell: clamp(7px, calc((50cqw - 0.5rem - var(--gutter) - 14px) / var(--cols) - 2px), 26px);
+  /* as large as the two cross-sections side by side allow, up to `--cell-max` */
+  --cell: clamp(7px, calc((50cqw - 0.5rem - var(--gutter) - 14px) / var(--cols) - 2px), var(--cell-max, 26px));
   position: relative;
   width: max-content;
   padding: 4px 6px;
@@ -789,7 +797,7 @@ h3 {
 .tier-no,
 .row-no {
   color: var(--tt-text-muted);
-  font-size: 0.65rem;
+  font-size: clamp(0.65rem, calc(var(--cell) * 0.34), 0.875rem);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -804,6 +812,16 @@ h3 {
   justify-content: center;
   min-width: 0;
   line-height: 1.2;
+}
+
+.row-no.spare {
+  visibility: hidden;
+}
+
+@container (min-width: 900px) {
+  .row-no.spare {
+    visibility: visible;
+  }
 }
 
 .hatch-line {
@@ -1110,19 +1128,54 @@ h3 {
   clip-path: circle(12px at 6px 6px);
 }
 
+/*
+ * Resized by the user: the cross-sections fill the panel, in width and height. The panels box takes the height left over
+ * and is a size container, so a cell can be cut from both; `--fixed` is what stands over and between the tiers. Below its
+ * least height the content scrolls. In one column (below) they fill the width alone.
+ */
+.sized .section {
+  --cell-max: 60px;
+}
+
+@container bay-content (min-width: 761px) {
+  .sized .body {
+    flex: 1 0 auto;
+    align-items: stretch;
+  }
+
+  .sized .plan {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .sized .panels {
+    --fixed: 4.8rem;
+    flex: 1;
+    grid-template-columns: max-content max-content;
+    justify-content: space-evenly;
+    min-height: calc(var(--fixed) + var(--tiers) * 18px);
+    container-type: size;
+  }
+
+  .sized .section {
+    --cell-max: max(16px, calc((100cqh - var(--fixed)) / var(--tiers) - 2px));
+  }
+}
+
 /* Too narrow for two cross-sections side by side: the aft half goes under the fore half. */
-@container (max-width: 400px) {
+@container (max-width: 480px) {
   .panels {
     grid-template-columns: 1fr;
+    justify-items: start;
   }
 
   .section {
-    --cell: clamp(7px, calc((100cqw - var(--gutter) - 14px) / var(--cols) - 2px), 28px);
+    --cell: clamp(7px, calc((100cqw - var(--gutter) - 14px) / var(--cols) - 2px), var(--cell-max, 28px));
   }
 }
 
 /* A narrow panel (a phone, or resized small): one column, the work packages under the bay. */
-@container (max-width: 620px) {
+@container (max-width: 760px) {
   .plan-card {
     grid-template-columns: 1fr;
   }
