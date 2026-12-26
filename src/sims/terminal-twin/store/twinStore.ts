@@ -71,7 +71,7 @@ export interface ScenarioChoice {
   /** Setup-dialog edits: quay length, STS count, vessel table. */
   overrides?: ScenarioOverrides
   /** SHC fleet overrides from the setup dialog (scenarios with SHCs only). */
-  shc?: { count: number; kinematics: ShcKinematics }
+  shc?: { count: number; kinematics: ShcKinematics; twinCarry?: boolean }
   /** Yard block and ASC overrides from the setup dialog (scenarios with yard blocks only). */
   yard?: YardSetup
   /** End conditions from the setup dialog (replace the scenario's own). */

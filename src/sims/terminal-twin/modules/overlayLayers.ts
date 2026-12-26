@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three'
 import { EQUIPMENT_KINDS, type EquipmentKind } from './equipmentKinds'
+import { parsePlaceId } from '../engine'
 import { entityBounds } from './picking'
 import type { OverlayState } from './overlays'
 import { declutterLabels, type LabelBox } from './labelDeclutter'
@@ -158,7 +159,7 @@ export class OverlayLayers {
       for (const id of model.containerIds) {
         const owner = model.custodyAt(id, t)
         if (!owner) continue
-        if (owner.kind === 'wtpPad') occupiedPads.add(owner.id)
+        if (owner.kind === 'wtpPad') occupiedPads.add(parsePlaceId(owner.id).placeId)
         else if (owner.kind === 'groundPosition') {
           const pose = model.containerPose(id, t)
           if (!pose) continue

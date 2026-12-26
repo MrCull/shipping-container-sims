@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.77.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in
@@ -29,6 +29,7 @@ below).
 | Id | Guards | reads | Scoped |
 |---|---|---|---|
 | `custody.single-owner` | every container is held by exactly one custody owner and that owner is the one the box records; also catches a double-occupied ground position or WTP pad (the second box displaces the first) | container | yes: touched custody owners (`custodyScoped`) |
+| `position.no-overlap` | boxes in one STS ground lane never overlap: the two 20s of a twin lift stand end to end on its halves (`x` apart by at least their lengths); a lane or WTP pad holds one box that takes it whole, or up to two on its halves, never both | container | no |
 | `reservation.no-overlap` | no two conflict-zone reservations overlap in time | reservation | yes: only reservations made since the last check (`overlappingNewReservations`; ids ascend, others only shrink) |
 | `claim.single-holder` | no container claimed by two SHCs; every claimed job names its SHC | equipment | no |
 | `shc.waiting-positions` | a waiting SHC stands only on a queue spot it holds or its parking spot (never a ground position, pad or active lane); a queue spot holds one SHC | equipment | no |

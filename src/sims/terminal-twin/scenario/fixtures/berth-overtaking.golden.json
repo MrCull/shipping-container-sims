@@ -3,10 +3,10 @@
   "seed": 11,
   "status": "ended",
   "endReason": "vesselsCompleted >= 3",
-  "eventLogHash": "09da396a8baf4c",
+  "eventLogHash": "161d9aede16ecf",
   "kpis": {
-    "simTimeS": 7240.391,
-    "eventsProcessed": 335,
+    "simTimeS": 7145.78,
+    "eventsProcessed": 327,
     "movesCompleted": 32,
     "vesselsCompleted": 3,
     "sts": {
@@ -14,14 +14,14 @@
         "moves": 24,
         "cycles": 21,
         "twinLifts": 3,
-        "grossMovesPerHour": 14.35,
+        "grossMovesPerHour": 14.579,
         "railWaitS": 0
       },
       "STS02": {
         "moves": 8,
         "cycles": 7,
         "twinLifts": 1,
-        "grossMovesPerHour": 23.869,
+        "grossMovesPerHour": 24.292,
         "railWaitS": 0
       }
     },
@@ -32,8 +32,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 600,
-        "departedAtS": 3247.914,
-        "turnaroundS": 2647.914,
+        "departedAtS": 3211.84,
+        "turnaroundS": 2611.84,
         "sts": [
           "STS01"
         ]
@@ -41,11 +41,11 @@
       "V002": {
         "sizeClass": "ulcv",
         "arrivedAtS": 600,
-        "anchorageWaitS": 2647.914,
+        "anchorageWaitS": 2611.84,
         "berthX": 0,
-        "berthedAtS": 3847.914,
-        "departedAtS": 7240.391,
-        "turnaroundS": 3392.477,
+        "berthedAtS": 3811.84,
+        "departedAtS": 7145.78,
+        "turnaroundS": 3333.94,
         "sts": [
           "STS01"
         ]
@@ -56,8 +56,8 @@
         "anchorageWaitS": 0,
         "berthX": 415,
         "berthedAtS": 1500,
-        "departedAtS": 3326.05,
-        "turnaroundS": 1826.05,
+        "departedAtS": 3305.014,
+        "turnaroundS": 1805.014,
         "sts": [
           "STS02"
         ]
@@ -66,21 +66,21 @@
     "quay": {
       "vesselsWaited": 1,
       "anchorageWaitS": {
-        "total": 2647.914,
-        "mean": 882.638,
-        "max": 2647.914
+        "total": 2611.84,
+        "mean": 870.613,
+        "max": 2611.84
       },
       "berthTimeS": {
-        "total": 7866.441,
+        "total": 7750.793,
         "vessels": 3
       }
     },
     "handlers": {
       "stsGroundPosition": {
         "handler": "strategy:lowest-free-lane",
-        "calls": 32,
-        "resolved": 32,
-        "ok": 32,
+        "calls": 28,
+        "resolved": 28,
+        "ok": 28,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -165,22 +165,22 @@
       "IMPORT": {
         "count": 30,
         "departed": 0,
-        "meanS": 4321.324,
-        "maxS": 6539.932
+        "meanS": 4255.365,
+        "maxS": 6445.321
       },
       "STORAGE": {
         "count": 2,
         "departed": 0,
-        "meanS": 1034.096,
-        "maxS": 1340.017
+        "meanS": 1025.096,
+        "maxS": 1324.267
       }
     },
     "workPackages": {
       "released": 28,
       "started": 28,
       "completed": 28,
-      "leadTimeMeanS": 373.328,
-      "leadTimeMaxS": 823.01,
+      "leadTimeMeanS": 366.031,
+      "leadTimeMaxS": 804.973,
       "boxesLoaded": 0
     },
     "ordering": {
@@ -227,7 +227,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 263,
+    "checks": 259,
     "violations": 0,
     "first": null
   },

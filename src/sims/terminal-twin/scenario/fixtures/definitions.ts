@@ -222,6 +222,29 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
   },
 
   /**
+   * Twin discharge onto the ground lanes with SHCs: the crane sets each pair down end to end in one lane, and SHCs with
+   * twin carry lift both boxes at once. Take `twinCarry` off an SHC and it fetches the boxes one at a time.
+   */
+  'twin-discharge-shc': {
+    group: 'shuttle',
+    name: 'Twin 20 ft lifts with shuttle carriers',
+    summary: 'The crane lands pairs of 20 ft boxes in one lane; carriers take both at once.',
+    description: 'One crane lifts 20 ft boxes in pairs and sets each pair down end to end in one lane. The two shuttle carriers can lift two 20 ft boxes at once, so one trip clears the lane. The stacking crane then takes the boxes off the transfer pad one at a time.',
+    watch: 'Each pair stands end to end in one lane, like one 40 ft box. Switch off twin carry in the setup and watch the carriers fetch the front box first and the one behind it after.',
+    build: () =>
+    new ScenarioBuilder('twin-discharge-shc', '1 STS lands twin-20 lifts in one lane → 2 twin-carry SHCs → 1 ASC')
+      .hatch({ enabled: false })
+      .seed(5)
+      .quay(400, { mooringS: 60, unmooringS: 60, twinLift: true })
+      .sts('STS01', { gantryX: 60, groundPositions: 3 })
+      .vesselCall('V001', { name: 'Twin Shuttle', sizeClass: 'feeder', discharge: 12, maxSts: 1, sizeMix: { '20': 1 } })
+      .shcs(2, {}, true)
+      .block('B01', { x: 40, bays: 8, tiers: 3, wtpPads: 3 })
+      .endWhen({ simDurationS: 3600 })
+      .build(),
+  },
+
+  /**
    * SHC queue areas and chained dispatch (TT-R12): 2 STS discharge 24 boxes with 4 SHCs to a block with
    * 1 WTP pad and a real ASC, so pads are scarce: SHCs carrying a box wait at the block queue area for a pad,
    * and with `chained-nearest` idle SHCs wait at the STS queue area instead of driving back to parking.

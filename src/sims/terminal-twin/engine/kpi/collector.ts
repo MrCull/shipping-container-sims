@@ -665,7 +665,7 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
       case 'ShcPicked':
       case 'ShcPickedAtWtp':
         shcState(e.payload.shcId, 'moving-to-deliver', e.t)
-        acc.add('shc.handovers', e.payload.shcId, h, 1)
+        acc.add('shc.handovers', e.payload.shcId, h, e.type === 'ShcPicked' && e.payload.twin ? 2 : 1) // counted per box
         shcTransition(e.payload.shcId, 'loaded', e.t)
         break
       case 'ShcDroppedAtGround':
@@ -673,7 +673,8 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         shcTransition(e.payload.shcId, 'empty', e.t)
         break
       case 'ShcDroppedAtWtp':
-        acc.add('shc.handovers', e.payload.shcId, h, 1)
+        acc.add('shc.handovers', e.payload.shcId, h, e.payload.twin ? 2 : 1)
+        if (e.payload.twin) wtpDropAt[e.payload.twin.containerId] = e.t
         shcTransition(e.payload.shcId, 'empty', e.t)
         wtpDropAt[e.payload.containerId] = e.t
         break
