@@ -12,7 +12,7 @@ import type { EndConditions, ScenarioConfig, ShcKinematics } from './types'
 export interface ScenarioEdits {
   overrides?: ScenarioOverrides
   /** SHC fleet (scenarios with SHCs only). */
-  shc?: { count: number; kinematics: ShcKinematics }
+  shc?: { count: number; kinematics: ShcKinematics; twinCarry?: boolean }
   /** Yard blocks and ASCs (scenarios with yard blocks only). */
   yard?: YardSetup
   endConditions?: EndConditions
@@ -21,7 +21,7 @@ export interface ScenarioEdits {
 export function composeScenario(base: ScenarioConfig, edits: ScenarioEdits = {}): ScenarioConfig {
   const withOverrides = applyOverrides(base, edits.overrides ?? {})
   let config = withOverrides
-  if (edits.shc && (base.shcs?.length ?? 0) > 0) config = withShcFleet(config, edits.shc.count, edits.shc.kinematics)
+  if (edits.shc && (base.shcs?.length ?? 0) > 0) config = withShcFleet(config, edits.shc.count, edits.shc.kinematics, edits.shc.twinCarry)
   if (edits.yard && (base.yard?.blocks.length ?? 0) > 0) config = withYard(config, edits.yard)
   if (edits.overrides?.derive) config = relayoutBlocks(config)
   if (edits.endConditions) config = { ...config, endConditions: { ...edits.endConditions } }

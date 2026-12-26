@@ -5,10 +5,12 @@
  *   StsMoveStarted → rail reserved for the gantry move to the next bay
  *     (or StsWaitingForRail until the neighbour is clear) → (gantry, trolley
  *     out, hoist down empty, lock) → StsPicked (one box, or two for twin-20)
- *   → DecisionRequested / DecisionResolved (stsGroundPosition, once per box;
+ *   → DecisionRequested / DecisionResolved (stsGroundPosition, once per lift;
  *     the STS waits holding the box(es) while a decision is pending)
  *   → (hoist up loaded, trolley to lane, hoist down, unlock) → StsGrounded
- *     [twin-20: → (hoist clear, trolley to the 2nd lane, down, unlock) → StsGrounded]
+ *     [twin-20: both boxes land together, end to end on the two halves of the lane:
+ *     StsGrounded fore, StsGrounded aft at the same time. Only where terminal and crane
+ *     support separate lanes (`twinInSeparateLanes`): one decision and one set-down per box]
  *   → (hoist up empty) → StsMoveStarted … → StsWorkComplete (its bays are done)
  *
  * Work order per crane (`workPackages.ts`): packages bay by bay (ascending), deck before hold,
@@ -44,6 +46,7 @@ import { boomHeld, checkBoomWaits, gantryBlockedBy, needsLowering, passSuperstru
 import { isInstant, planSequence } from './stsMotion'
 import { deckBoxChanged } from './hatch'
 import { laneGraphOf, laneZonesAt } from '../laneGraph'
+import { halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M, twinInSeparateLanes } from '../twinPositions'
 import { earliestStart, reserve } from '../reservations'
 
 /** [A] Container lengths (m), for the lane sections a set-down covers. */
@@ -173,20 +176,22 @@ const DEFAULT_STS_GROUND_RETRY_S = 30
 
 export function requestGroundPosition(ctx: EngineContext, sts: StsState, containerId: string, direction?: 'load'): void {
   const { state } = ctx
-  const reserved = new Map(sts.drops.map((d) => [d.groundPositionId, d.containerId]))
+  const reserved = new Map(sts.drops.map((d) => [parsePlaceId(d.groundPositionId).placeId, d.containerId]))
+  const twin = !direction && !twinInSeparateLanes(ctx.config, sts.id) ? sts.carrying.find((id) => id !== containerId) : undefined
   ctx.requestDecision(
     'stsGroundPosition',
     {
       stsId: sts.id,
       containerId,
+      ...(twin ? { twinContainerId: twin } : {}),
       ...(direction ? { direction } : {}),
       groundPositions: sts.groundPositionIds.map((id) => ({
         id,
         lane: state.groundPositions[id].lane,
-        occupiedBy: state.groundPositions[id].containerId ?? state.groundPositions[id].claimedBy ?? reserved.get(id) ?? null,
+        occupiedBy: placeOccupant(state.groundPositions, id) ?? state.groundPositions[id].claimedBy ?? reserved.get(id) ?? null,
       })),
     },
-    { equipment: [sts.id], containers: [containerId] },
+    { equipment: [sts.id], containers: twin ? [containerId, twin] : [containerId] },
   )
 }
 
@@ -196,8 +201,9 @@ function spreaderOffset(sts: StsState, containerId: string): number {
   return sts.carrying[0] === containerId ? -HALF_OFFSET_M : HALF_OFFSET_M
 }
 
-/** Carry the next box to its chosen ground position and set it down. */
-function planDrop(ctx: EngineContext, sts: StsState, t0: number, drop: StsDrop, liftFirst: number): void {
+/** Carry the box (or the two of a twin lift, `drops` in set-down order) to its chosen lane and set it down. */
+function planDrop(ctx: EngineContext, sts: StsState, t0: number, drops: StsDrop[], liftFirst: number): void {
+  const drop = drops[0]
   const { config, state } = ctx
   const k = stsKinematics(ctx)
   const box = state.containers[drop.containerId]
@@ -213,8 +219,9 @@ function planDrop(ctx: EngineContext, sts: StsState, t0: number, drop: StsDrop, 
   let start = t0
   if (state.subsystems.shc !== 'off') {
     const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx))
-    const x = sts.gantryX + spreaderOffset(sts, box.id)
-    const windows = laneZonesAt(laneGraphOf(config), gp.lane, x, CONTAINER_LENGTH_M[box.size] / 2).map((zone) => ({
+    const x = drops.length > 1 ? sts.gantryX : sts.gantryX + spreaderOffset(sts, box.id)
+    const lengthM = drops.length > 1 ? TWIN_FOOTPRINT_M : CONTAINER_LENGTH_M[box.size]
+    const windows = laneZonesAt(laneGraphOf(config), gp.lane, x, lengthM / 2).map((zone) => ({
       zone,
       from: 0,
       to: dry.end + k.unlockS,
@@ -223,13 +230,15 @@ function planDrop(ctx: EngineContext, sts: StsState, t0: number, drop: StsDrop, 
     reserve(state, sts.id, windows, start)
   }
   const { segments, end } = planSequence(sts, start, f, moves, isInstant(ctx))
-  drop.groundAt = end + k.unlockS
-  ctx.schedule('StsGrounded', end + k.unlockS, { equipment: [sts.id], containers: [box.id] }, {
-    stsId: sts.id,
-    containerId: box.id,
-    groundPositionId: gp.id,
-    x: sts.gantryX + spreaderOffset(sts, box.id),
-    segments,
+  drops.forEach((d, i) => {
+    d.groundAt = end + k.unlockS
+    ctx.schedule('StsGrounded', end + k.unlockS, { equipment: [sts.id], containers: [d.containerId] }, {
+      stsId: sts.id,
+      containerId: d.containerId,
+      groundPositionId: d.groundPositionId,
+      x: sts.gantryX + spreaderOffset(sts, d.containerId),
+      segments: i === 0 ? segments : [], // one motion: the first event carries it
+    })
   })
 }
 
@@ -279,12 +288,13 @@ export function predictedGroundings(ctx: Pick<EngineContext, 'state' | 'config'>
 }
 
 /**
- * A ground position of `stsId` was freed (an SHC picked its box). If the
- * STS is waiting for one, it ends the wait and asks again.
+ * A box left a ground position of `stsId` (an SHC picked it). If the STS is
+ * waiting for a lane and one is free now, it ends the wait and asks again.
  */
 export function resumeStsWaitingForGroundPosition(ctx: EngineContext, stsId: string): void {
   const sts = ctx.state.sts[stsId]
   if (sts.status !== 'waiting-for-ground-position') return
+  if (!sts.groundPositionIds.some((id) => isPlaceFree(ctx.state.groundPositions, id))) return
   const containerId = sts.carrying.find((id) => !sts.drops.some((d) => d.containerId === id))
   if (!containerId) return
   sts.status = 'waiting-for-decision'
@@ -397,6 +407,7 @@ export const quayReactors: ReactorMap = {
     const order = state.loadOrders[box.id]
     delete state.loadOrders[box.id]
     gp.containerId = null
+    delete gp.x
     sts.carrying = [box.id]
     ctx.transferCustody(box.id, { kind: 'sts', id: sts.id })
     releaseRail(sts)
@@ -560,8 +571,18 @@ export const quayReactors: ReactorMap = {
         })
       return
     }
-    if (!state.groundPositions[reply.groundPositionId])
+    if (!sts.groundPositionIds.includes(reply.groundPositionId))
       throw new Error(`stsGroundPosition handler returned unknown ground position ${reply.groundPositionId}`)
+    if (request.twinContainerId) {
+      // twin-20: one lane for both, fore box first (the one an SHC must take first is then the first in the job pool)
+      sts.drops = [
+        { containerId: request.twinContainerId, groundPositionId: halfPlaceId(reply.groundPositionId, 'fore') },
+        { containerId: box.id, groundPositionId: halfPlaceId(reply.groundPositionId, 'aft') },
+      ]
+      sts.status = 'carrying'
+      planDrop(ctx, sts, e.t, sts.drops, stsSafeHoist(config, sts.id))
+      return
+    }
     sts.drops.push({ containerId: box.id, groundPositionId: reply.groundPositionId })
     const next = sts.carrying.find((id) => !sts.drops.some((d) => d.containerId === id))
     if (next) {
@@ -569,7 +590,7 @@ export const quayReactors: ReactorMap = {
       return
     }
     sts.status = 'carrying'
-    planDrop(ctx, sts, e.t, sts.drops[0], stsSafeHoist(config, sts.id))
+    planDrop(ctx, sts, e.t, [sts.drops[0]], stsSafeHoist(config, sts.id))
   },
 
   StsGrounded: (e, ctx) => {
@@ -577,7 +598,9 @@ export const quayReactors: ReactorMap = {
     const sts = state.sts[e.payload.stsId]
     const box = state.containers[e.payload.containerId]
     // Trusts the handler's choice; the custody invariant catches a bad one.
-    state.groundPositions[e.payload.groundPositionId].containerId = box.id
+    const gp = state.groundPositions[e.payload.groundPositionId]
+    gp.containerId = box.id
+    gp.x = e.payload.x
     ctx.transferCustody(box.id, { kind: 'groundPosition', id: e.payload.groundPositionId })
     sts.drops = sts.drops.filter((d) => d.containerId !== box.id)
     state.kpis.movesCompleted++
@@ -586,8 +609,8 @@ export const quayReactors: ReactorMap = {
     kpi.lastMoveEndS = e.t
     const rest = sts.carrying.filter((id) => id !== box.id)
     if (rest.length > 0 && sts.drops.length > 0) {
-      // twin-20: the second box goes to its own ground position in the same cycle
-      planDrop(ctx, sts, e.t, sts.drops[0], CONTAINER_HEIGHT_M[box.size] + 1)
+      // separate lanes: the second box goes to its own lane in the same cycle; in one lane it lands now as well
+      if (sts.drops[0].groundAt === undefined) planDrop(ctx, sts, e.t, [sts.drops[0]], CONTAINER_HEIGHT_M[box.size] + 1)
       sts.carrying = rest
       return
     }

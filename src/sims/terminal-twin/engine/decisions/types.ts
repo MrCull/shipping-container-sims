@@ -24,12 +24,14 @@ import type { ContainerSize, TransitDirection, TruckTransactionKind } from '../.
 export interface GroundPositionRequest {
   stsId: string
   containerId: string
+  /** Twin lift: the fore box on the same spreader. Both go to the chosen lane, end to end (one decision for the pair). */
+  twinContainerId?: string
   /**
    * 'load' (TT-10): the box is an export box on its way to the crane (an ASC fetched it,
    * an SHC will deliver it); absent = a discharged box the crane is holding.
    */
   direction?: 'load'
-  /** The crane's ground positions in lane order, with current occupancy. */
+  /** The crane's ground positions in lane order, with current occupancy (a lane still holding one box of a pair is occupied). */
   groundPositions: { id: string; lane: number; occupiedBy: string | null }[]
 }
 
@@ -55,6 +57,8 @@ export interface ShcDispatchJob {
   kind?: 'load'
   /** Load jobs: the pad the box stands on (the reply's `wtpPadId` is ignored for them). */
   padId?: string
+  /** The aft box of the same twin discharge, which this SHC could lift together with this one. Only sent to an SHC with twin carry. */
+  twin?: { jobId: string; containerId: string }
   /** Lane-graph route length from the SHC to the box (m). */
   distanceM: number
 }
@@ -81,7 +85,7 @@ export interface ShcDispatchRequest {
    * position). Only sent under the `paired-dual-cycle` strategy (TT-R14), so other event logs are unchanged.
    */
   lastJobKind?: 'discharge' | 'load'
-  /** Open (unclaimed) jobs, oldest first. */
+  /** Open (unclaimed) jobs the SHC can reach, oldest first: an aft box is listed once an SHC is on its way for the fore box in front of it. */
   jobs: ShcDispatchJob[]
   wtpPads: ShcDispatchPad[]
 }
@@ -92,6 +96,8 @@ export interface ShcDispatchReply {
    * for its pad (V11-11); a load job carries its own pad.
    */
   jobId: string | null
+  /** For a job offered with `twin`: false takes only the named box and leaves the other for another trip. Default true. */
+  twinCarry?: boolean
 }
 
 // ── wtpPadSelection ────────────────────────────────────────────────────────
@@ -105,6 +111,8 @@ export interface WtpPadSelectionRequest {
   shcId: string
   jobId: string
   containerId: string
+  /** Twin carry: the second box, set down on the same pad. */
+  twinContainerId?: string
   stsId: string
   groundPositionId: string
   /** Where the box stands now (m): the crane's ground position. */

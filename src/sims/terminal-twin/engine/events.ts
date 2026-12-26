@@ -149,7 +149,10 @@ export interface EventPayloads {
     twin?: { containerId: string; from: CustodyRef }
     segments: MotionSegment[]
   }
-  /** Box released on an STS ground position: custody STS → ground position. */
+  /**
+   * Box released on an STS ground position: custody STS → ground position. The two boxes of a twin lift land together:
+   * two of these at one time, the fore box first, on the two halves of one lane.
+   */
   StsGrounded: {
     stsId: string
     containerId: string
@@ -183,15 +186,15 @@ export interface EventPayloads {
   ShcPositioningAtPickup: ShcPhasePayload
   ShcLocking: ShcPhasePayload
   /** Spreader locked: custody ground position → SHC; the ground position is free again. */
-  ShcPicked: ShcPhasePayload & { groundPositionId: string }
+  ShcPicked: ShcPhasePayload & { groundPositionId: string; /** Twin carry: the aft box, lifted together with this one. */ twin?: { jobId: string; containerId: string; groundPositionId: string } }
   ShcRoutingLoaded: ShcPhasePayload
   ShcPositioningAtDropoff: ShcPhasePayload
   ShcLowering: ShcPhasePayload
   ShcUnlocking: ShcPhasePayload
   /** Box released on the WTP pad: custody SHC → WTP pad. */
-  ShcDroppedAtWtp: ShcPhasePayload & { wtpPadId: string }
+  ShcDroppedAtWtp: ShcPhasePayload & { wtpPadId: string; /** Twin carry: the aft box, set down together with this one on the pad's other half. */ twin?: { jobId: string; containerId: string; wtpPadId: string } }
   /** The SHC reversed clear of the pad and is available. */
-  ShcCleared: ShcPhasePayload & { nodeId: string }
+  ShcCleared: ShcPhasePayload & { nodeId: string; twin?: { jobId: string; containerId: string } }
   /** An idle SHC heads for its parking spot. */
   ShcRoutingToParking: {
     shcId: string

@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -44,15 +44,15 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `schemaVersion` | `SCENARIO_SCHEMA_VERSION` = 1; migrated by `persistence/saves.ts#migrateScenarioConfig` |
 | `name`, `description`, `seed` | `name` is the technical id (fixture id or preset name); it goes into the event log and goldens, never shown in UI |
 | `startDateTime` | ISO time of sim t = 0. Builder default `2026-01-05T06:00:00Z`; presets `08:00Z`. Changes only the clock, not the run |
-| `quay` | `DEFAULT_QUAY`: lengthM 400, berthGapM 15, mooringS 1800, unmooringS 1200, stsMinSpacingM 27, twinLift true |
+| `quay` | `DEFAULT_QUAY`: lengthM 400, berthGapM 15, mooringS 1800, unmooringS 1200, stsMinSpacingM 27, twinLift true; `twinSeparateLanes?` (off: a twin lift lands in one lane) |
 | `layout` | `DEFAULT_LAYOUT`: stsGroundLaneZ0M 8, stsGroundLaneSpacingM 3, stsSafeHoistM 50, `stsGroundRetryS` (30) |
 | `kinematics` | `{ sts, shc?, asc? }`: `DEFAULT_STS_KINEMATICS`, `DEFAULT_SHC_KINEMATICS`, `DEFAULT_ASC_KINEMATICS` |
 | `moveVariationPct`, `driverVariabilityPct?` | +/- % random variation per STS move / per SHC trip |
-| `sts[]` | `{ id, gantryX, groundPositions, craneClass?, liftHeightM?, outreachM? }` in rail order. `craneClass` (#303): `malaccamax` (default) or `super-post-panamax`, which sets lift height, outreach, backreach and boom underside (`scenario/types.ts#STS_CRANE_CLASSES`; read through `engine/state.ts#stsLimits`). `liftHeightM` and `outreachM` override the class's values for one crane (spec #297 asks for them on each crane config; no preset sets them today). The TTI presets set STS101 to STS103 to Super Post-Panamax. |
+| `sts[]` | `{ id, gantryX, groundPositions, craneClass?, liftHeightM?, outreachM?, twinSeparateLanes? }` in rail order. `twinSeparateLanes` counts only with the quay's. `craneClass` (#303): `malaccamax` (default) or `super-post-panamax`, which sets lift height, outreach, backreach and boom underside (`scenario/types.ts#STS_CRANE_CLASSES`; read through `engine/state.ts#stsLimits`). `liftHeightM` and `outreachM` override the class's values for one crane (spec #297 asks for them on each crane config; no preset sets them today). The TTI presets set STS101 to STS103 to Super Post-Panamax. |
 | `vessels[]` | the vessel table (`VesselConfig`: id, sizeClass, arrivalS, discharge, load, transshipment, maxSts, empties, ...) |
 | `cargo` | lines weights, sizeMix, emptyShare, `reeferShare` (drawn by id hash, not an RNG stream) |
 | `endConditions` | `{ vesselsCompleted?, simDurationS?, moves? }`; first met ends the run; none set = all scheduled vessels |
-| `shcs?`, `yard?` | SHC fleet; blocks (+ `ascsPerBlock` 1 or 2, `reserveShare` 0 to `MAX_YARD_RESERVE` 0.5, `loadReleaseAhead` 0 to `MAX_LOAD_RELEASE_AHEAD` 20) |
+| `shcs?`, `yard?` | SHC fleet (`{ id, twinCarry? }`: may lift two 20s at once); blocks (+ `ascsPerBlock` 1 or 2, `reserveShare` 0 to `MAX_YARD_RESERVE` 0.5, `loadReleaseAhead` 0 to `MAX_LOAD_RELEASE_AHEAD` 20) |
 | `yardStart?` | `{ mode: 'prefilled' \| 'warmup' \| 'empty', targetPct (60), warmUpS (48 h), mix? }`; absent = legacy start (`scenario/exportYard.ts#planExportYard`) |
 | `measurementWarmUpS?` | measurement warm-up (s, #311) for any yard start: KPIs and end conditions count only after it; overrides a `warmup` start's `warmUpS`; 0 = none (`measurementWarmUpOf`) |
 | `apron?`, `queueAreas?` | lane-graph geometry overrides; SHC queue areas (see [subsystems/horizontal.md](subsystems/horizontal.md)) |
@@ -203,6 +203,7 @@ Fixtures without SHCs give each crane enough ground positions for all its boxes,
 | `crane-split-4sts` | quay | 4 STS on one call, rail order, crane split strategies |
 | `twin-20-lift` | quay | twin-20 lifts (pairs of 20 ft in one cycle) |
 | `shc-1sts-2shc-1wtp` | shuttle | 2 SHCs carry each box from the crane to a WTP pad |
+| `twin-discharge-shc` | shuttle | twin lifts landed end to end in one lane; 2 SHCs with twin carry take both boxes at once |
 | `shc-queue-chained` | shuttle | 4 SHCs, one pad, queue areas and chained nearest-job dispatch |
 | `shc-prepositioning` | shuttle | SHC pre-dispatch on the predicted ready time |
 | `shc-paired-dual-cycle` | shuttle | one crane discharges, one loads; SHCs pair the jobs |

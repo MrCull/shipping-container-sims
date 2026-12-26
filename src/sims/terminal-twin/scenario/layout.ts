@@ -30,7 +30,7 @@ export function deriveSts(config: ScenarioConfig, count: number, lengthM: number
   return Array.from({ length: count }, (_, i) => {
     const id = stsIdFor(config.sts[0]?.id, i)
     // #303: a crane keeps its class (and limits) when the crane list is re-derived.
-    const { craneClass, liftHeightM, outreachM } = config.sts.find((s) => s.id === id) ?? {}
+    const { craneClass, liftHeightM, outreachM, twinSeparateLanes } = config.sts.find((s) => s.id === id) ?? {}
     return {
       id,
       gantryX: Math.round((i + 0.5) * pitch * 10) / 10,
@@ -38,6 +38,7 @@ export function deriveSts(config: ScenarioConfig, count: number, lengthM: number
       ...(craneClass ? { craneClass } : {}),
       ...(liftHeightM !== undefined ? { liftHeightM } : {}),
       ...(outreachM !== undefined ? { outreachM } : {}),
+      ...(twinSeparateLanes ? { twinSeparateLanes } : {}),
     }
   })
 }

@@ -3,10 +3,10 @@
   "seed": 5,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "0c8c514192c1a2",
+  "eventLogHash": "19323e7d7011af",
   "kpis": {
-    "simTimeS": 535.353,
-    "eventsProcessed": 40,
+    "simTimeS": 509.779,
+    "eventsProcessed": 36,
     "movesCompleted": 4,
     "vesselsCompleted": 1,
     "sts": {
@@ -14,7 +14,7 @@
         "moves": 4,
         "cycles": 2,
         "twinLifts": 2,
-        "grossMovesPerHour": 36.382,
+        "grossMovesPerHour": 38.895,
         "railWaitS": 0
       }
     },
@@ -25,8 +25,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 60,
-        "departedAtS": 535.353,
-        "turnaroundS": 475.353,
+        "departedAtS": 509.779,
+        "turnaroundS": 449.779,
         "sts": [
           "STS01"
         ]
@@ -40,16 +40,16 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 475.353,
+        "total": 449.779,
         "vessels": 1
       }
     },
     "handlers": {
       "stsGroundPosition": {
         "handler": "strategy:lowest-free-lane",
-        "calls": 4,
-        "resolved": 4,
-        "ok": 4,
+        "calls": 2,
+        "resolved": 2,
+        "ok": 2,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -134,16 +134,16 @@
       "IMPORT": {
         "count": 4,
         "departed": 0,
-        "meanS": 295.732,
-        "maxS": 417.049
+        "meanS": 276.551,
+        "maxS": 391.475
       }
     },
     "workPackages": {
       "released": 2,
       "started": 2,
       "completed": 2,
-      "leadTimeMeanS": 85.609,
-      "leadTimeMaxS": 171.218,
+      "leadTimeMeanS": 79.591,
+      "leadTimeMaxS": 159.181,
       "boxesLoaded": 0
     },
     "ordering": {
@@ -176,7 +176,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 30,
+    "checks": 28,
     "violations": 0,
     "first": null
   },

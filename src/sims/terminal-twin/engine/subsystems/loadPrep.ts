@@ -24,6 +24,7 @@ import type { EngineContext, ReactorMap } from '../context'
 import type { AscJob, LoadOrder, SimState, StsState } from '../state'
 import { slotX, vesselClass } from '../../scenario/vesselClasses'
 import { laneGraphOf } from '../laneGraph'
+import { isPlaceFree } from '../twinPositions'
 import { maybeDispatchAsc } from './ascDispatch'
 import { requestGroundPosition } from './quay'
 import { maybeDispatch } from './shc'
@@ -122,7 +123,7 @@ function stageAhead(ctx: EngineContext, orders: LoadOrder[]): void {
     if (box.onwardVesselId && box.readyAt == null) return
     const blockId = box.custody.id.split(':')[0]
     // keep one pad of the block free for discharge boxes: staged loads only leave their pads after the discharge is done
-    const free = pads.filter((p) => p.blockId === blockId && state.wtpPads[p.id].containerId === null && state.wtpPads[p.id].claimedBy === null).length
+    const free = pads.filter((p) => p.blockId === blockId && isPlaceFree(state.wtpPads, p.id)).length
     // every retrieval not started yet will want a pad: one that nextPadRetrieval already gave a pad (wtpPadId set, the ASC
     // reply still null) has not claimed it, so it counts here too (#367: else boxes released ahead took every pad)
     const held = Object.values(state.ascJobs).filter((j) => j.kind === 'retrieve' && j.blockId === blockId && j.ascId === null).length
@@ -174,8 +175,8 @@ export const loadPrepReactors: ReactorMap = {
       return
     }
     const gp = state.groundPositions[reply.groundPositionId]
-    if (!gp || gp.stsId !== order.stsId) throw new Error(`stsGroundPosition handler returned ${reply.groundPositionId}, which is not a ground position of ${order.stsId}`)
-    if (gp.containerId !== null || gp.claimedBy !== null)
+    if (!gp || !state.sts[order.stsId].groundPositionIds.includes(gp.id)) throw new Error(`stsGroundPosition handler returned ${reply.groundPositionId}, which is not a ground position of ${order.stsId}`)
+    if (!isPlaceFree(state.groundPositions, gp.id))
       throw new Error(`stsGroundPosition handler returned ${gp.id} for export box ${order.containerId}, but it is taken`)
     gp.claimedBy = order.containerId
     order.stage = 'gp-claimed'

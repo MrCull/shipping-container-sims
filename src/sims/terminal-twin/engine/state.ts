@@ -13,6 +13,7 @@ import { createHatchPanels, hatchEnabled, hatchLaydownProblems } from './hatch'
 import { laneGraphOf, validateLaneLayout } from './laneGraph'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
 import type { Reservation } from './reservations'
+import { halfPlaceId } from './twinPositions'
 import { nextRandom, streamSeedState, type RngStreams } from './rng'
 import { ascStartZ, blockSpecs, PARK_UNTIL_S, railSegmentIds, travelHoistM } from './yardLayout'
 import { planCargo, POOL_VESSEL_ID, type SlotPurpose } from '../scenario/bayPlan'
@@ -216,6 +217,9 @@ export interface ShcState {
   nodeId: string
   carrying: string | null
   jobId: string | null
+  /** Twin carry: the aft box of the pair on the spreader (`carrying` is the fore one) and its job. Absent = one box or none. */
+  carryingTwin?: string
+  twinJobId?: string
   /** Kind of the last delivered job; set only under `paired-dual-cycle` (TT-R14). */
   lastJobKind?: 'discharge' | 'load'
   /** Current trip's motion (axes x, z, lift); the renderer interpolates from these. */
@@ -252,6 +256,7 @@ export interface ShcJob {
 export interface WtpPadState {
   id: string
   blockId: string
+  /** Two 20s set down together stand on the pad's half records (`<pad>a`, `<pad>f`, `twinPositions.ts`), not here. */
   containerId: string | null
   /** SHC (or, for a retrieved export box, ASC) that will drop a box here. */
   claimedBy: string | null
@@ -774,11 +779,18 @@ export interface HatchLaydownSite {
   panelIds: string[]
 }
 
+/**
+ * One place in an STS ground lane. Each lane has a whole-lane record (`<sts>-GP<n>`, a box that takes the lane alone)
+ * and, with twin lifts, one per half (`<sts>-GP<n>a`, `<sts>-GP<n>f`) for two 20s set down end to end
+ * (`twinPositions.ts`). `StsState.groundPositionIds` lists the lanes only.
+ */
 export interface GroundPositionState {
   id: string
   stsId: string
   lane: number
   containerId: string | null
+  /** Centre X of the box standing here (m); absent while there is none. */
+  x?: number
   /** Load flow: the export box that will be put down here (reserved before it arrives). */
   claimedBy: string | null
 }
@@ -965,7 +977,7 @@ export interface YardKpiCounters {
 
 export interface HorizontalKpiCounters {
   boxesToWtp: number
-  perShc: Record<string, { jobs: number; emptyDistanceM: number; loadedDistanceM: number; reservationWaitS: number; parkingReturns: number; queueArrivals: number }>
+  perShc: Record<string, { jobs: number; emptyDistanceM: number; loadedDistanceM: number; reservationWaitS: number; parkingReturns: number; queueArrivals: number; /** Trips that carried two 20 ft boxes; absent = none. */ twinCarries?: number }>
   /** STS seconds spent waiting for a free ground position. */
   stsGroundPositionWaitS: Record<string, number>
 }
@@ -1365,7 +1377,8 @@ export function createInitialState(
     for (let lane = 0; lane < s.groundPositions; lane++) {
       const id = groundPositionId(s.id, lane)
       gpIds.push(id)
-      state.groundPositions[id] = { id, stsId: s.id, lane, containerId: null, claimedBy: null }
+      const halves = config.quay.twinLift ? (['aft', 'fore'] as const).map((half) => halfPlaceId(id, half)) : []
+      for (const place of [id, ...halves]) state.groundPositions[place] = { id: place, stsId: s.id, lane, containerId: null, claimedBy: null }
     }
     state.sts[s.id] = {
       id: s.id,
@@ -1424,7 +1437,10 @@ export function createInitialState(
       horizontal.perShc[shc.id] = { jobs: 0, emptyDistanceM: 0, loadedDistanceM: 0, reservationWaitS: 0, parkingReturns: 0, queueArrivals: 0 }
     }
     for (const s of config.sts) horizontal.stsGroundPositionWaitS[s.id] = 0
-    for (const p of graph.pads) state.wtpPads[p.id] = { id: p.id, blockId: p.blockId, containerId: null, claimedBy: null }
+    const twinPads = config.shcs?.some((s) => s.twinCarry) === true
+    for (const p of graph.pads)
+      for (const place of twinPads ? [p.id, halfPlaceId(p.id, 'aft'), halfPlaceId(p.id, 'fore')] : [p.id])
+        state.wtpPads[place] = { id: place, blockId: p.blockId, containerId: null, claimedBy: null }
     const yard: YardKpiCounters = { boxesStacked: 0, rehandles: 0, productiveMoves: 0, perBlock: {}, rehandleFailures: 0, allocationFailures: 0, perAsc: {} }
     if (yardGroupingOn(config)) yard.grouping = { placements: 0, mixedStack: 0, orderBroken: 0, mixedBay: 0 }
     for (const b of blockSpecs(config)) {

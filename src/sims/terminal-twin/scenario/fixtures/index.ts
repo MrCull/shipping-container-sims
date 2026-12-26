@@ -34,6 +34,7 @@ import yardGrouped from './yard-grouped.json'
 import yardNoMixedLength from './yard-no-mixed-length.json'
 import vesselOrderingPodWeight from './vessel-ordering-pod-weight.json'
 import twin20Lift from './twin-20-lift.json'
+import twinDischargeShc from './twin-discharge-shc.json'
 import twoVesselsCompeteForBerth from './two-vessels-compete-for-berth.json'
 import berthOvertaking from './berth-overtaking.json'
 import boomBerthing from './boom-berthing.json'
@@ -49,6 +50,7 @@ export const fixtures: Record<string, ScenarioConfig> = {
   'vessel-ordering-pod-weight': vesselOrderingPodWeight as ScenarioConfig,
   'twin-20-lift': twin20Lift as ScenarioConfig,
   'shc-1sts-2shc-1wtp': shc1Sts2Shc1Wtp as ScenarioConfig,
+  'twin-discharge-shc': twinDischargeShc as ScenarioConfig,
   'shc-queue-chained': shcQueueChained as ScenarioConfig,
   'shc-prepositioning': shcPrepositioning as ScenarioConfig,
   'shc-paired-dual-cycle': shcPairedDualCycle as ScenarioConfig,
