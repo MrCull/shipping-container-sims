@@ -12,6 +12,7 @@ Package manager: **pnpm**. Stack, versions and scripts: `package.json`.
 
 - Before handing work back after code changes, run **`pnpm run verify`**: every check, lint and the build, then only the unit tests your changed paths need. PRs to `main` run the same in CI. `pnpm run verify <branch>` compares with an integration branch; `pnpm run verify:all` runs every unit test; `pnpm test:sim <id>` runs one sim; `pnpm run lint:fix` applies ESLint fixes.
 - Browser smoke tests (`pnpm run test:smoke`, Playwright) are not part of `verify`. Run only the groups a change needs: `node scripts/smoke-select.mjs --base <branch> --head HEAD --grep` prints the pattern. Every PR that changes `src/` carries `smoke:<group>` labels.
+- Open PRs, what is ready to merge and which ones collide: `node scripts/pr-status.mjs`. Run it before starting on an area others may be changing.
 - PR branch behind `main`: merge `main` in with `scripts/sync-main.sh`. It settles the `ENGINE_VERSION` and golden clashes that two Terminal Twin PRs always have.
 - pnpm hands a literal `--` to the script: write `pnpm run lint --fix`.
 - In a unit test, read engine state every event through `sim.query`, not `sim.snapshot()`, which clones the state and the whole event log.

@@ -40,14 +40,20 @@ describe('updateBudgetSource (RENDER_BUDGET_UPDATE=1)', () => {
     expect(out).not.toContain('calls: 805')
   })
 
-  it('adds a reason placeholder above the budgets, naming the old and new counts, for the author to replace', () => {
+  it('puts a reason placeholder naming the old and new counts in place of the last reason', () => {
     const out = updateBudgetSource(SOURCE, measured, '6 Dec 2026')
     const lines = out.split('\n')
     const todo = lines.findIndex((l) => l.includes(RENDER_BUDGET_TODO))
     expect(todo).toBe(lines.findIndex((l) => l.trimStart().startsWith('start:')) - 1)
     expect(lines[todo]).toContain('6 Dec 2026')
     expect(lines[todo]).toContain('start 805 to 820 calls')
-    expect(lines[1]).toContain('measured 21 Nov 2026 (#326).')
+    expect(todo).toBe(1)
+    expect(out).not.toContain('21 Nov 2026')
+  })
+
+  it('does the same with Windows line endings', () => {
+    const out = updateBudgetSource(SOURCE.replaceAll('\n', '\r\n'), measured, '6 Dec 2026')
+    expect(out.replaceAll('\r\n', '\n')).toBe(updateBudgetSource(SOURCE, measured, '6 Dec 2026'))
   })
 
   it('leaves the source unchanged when every count already matches', () => {

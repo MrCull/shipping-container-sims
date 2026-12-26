@@ -1,7 +1,7 @@
 // Tests scripts/merge-pr.mjs: node --test scripts/test-merge-pr.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GATES, refusal, splitMessage, squashMessage } from './merge-pr.mjs'
+import { GATES, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -61,4 +61,13 @@ test('the newest run of a job counts, whatever the order, and replaced runs are 
   assert.equal(refusal(pr, [...green(), ...old, stray]), null)
   const passed = green()
   assert.match(refusal(pr, [check(GATES[1], 'failure'), ...passed]), /failure/)
+})
+
+test('a PR of a sim whose engine moved on main is stale; other changes on main are not', () => {
+  const engine = 'src/sims/terminal-twin/engine/simulation.ts'
+  const doc = 'src/sims/terminal-twin/docs/rendering-3d.md'
+  assert.match(staleReason([doc], [engine]), /newer terminal-twin engine.*sync-main/)
+  assert.equal(staleReason([doc], ['src/sims/terminal-twin/modules/water.ts']), null)
+  assert.equal(staleReason(['src/sims/yardshift/engine/a.ts', 'scripts/a.mjs'], [engine]), null)
+  assert.equal(staleReason([doc], []), null)
 })
