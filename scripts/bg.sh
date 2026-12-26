@@ -50,6 +50,8 @@ case "$cmd" in
     shift; heavy=""
     if [ "${1:-}" = "--heavy" ]; then heavy=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)/bg-heavy; shift; fi
     log=${1:?log path}; shift
+    # `run pnpm test` without a log would write a file called pnpm and run `test`
+    command -v -- "$log" >/dev/null && { echo "bg: '$log' is a command, not a log path: scripts/bg.sh run [--heavy] <log> <command...>" >&2; exit 2; }
     [ $# -gt 0 ] || { echo "bg: no command" >&2; exit 2; }
     : > "$log"
     id="$(cd "$(dirname "$log")" && pwd)/$(basename "$log"):$$:$RANDOM$RANDOM"
