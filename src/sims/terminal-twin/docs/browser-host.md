@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.79.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -77,7 +77,8 @@ kpiSeries kpiHeadline dashboard summary invariants eventLog checkpoints`. `kpiHe
 - `reservations` (new ids only), `events` (`EventSummary`, capped at `EVENT_SUMMARY_CAP` 200), `eventCounts`,
   `breakpoint` (`BreakpointHit`).
 - Compaction for `run`, `rewind`, `restore` (`compactDelta`): latest plan per entity plus the latest earlier segment of
-  every axis that plan does not move (`compactMotion`), latest custody per box, latest hatch per panel, latest status
+  every axis that plan does not move, and the drive legs of the plan before a drive, which give a waiting truck its heading
+  (`compactMotion`), latest custody per box, latest hatch per panel, latest status
   per entity, only reservations still open.
 - `EngineInfo`: `now` (engine horizon), `status` (`ready | ended | failed`), `endT`, `endReason`, `eventsTotal`,
   `movesCompleted`, `vesselsCompleted`, `eventLogHash`, `firstError`. Before any load the host replies `NO_INFO`.

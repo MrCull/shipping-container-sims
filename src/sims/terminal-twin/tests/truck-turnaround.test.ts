@@ -81,7 +81,7 @@ describe('truck turnaround metrics on truck-holding-overflow (hand-computed)', (
   it('pins the headline numbers of the fixture (10 trucks, 30 s kiosk, 2 stalls, 2 holding positions)', () => {
     expect(k?.gateProcessingS).toEqual({ mean: 30, max: 30 })
     expect(k?.gateQueueMax).toBe(8)
-    expect(k?.road.maxTrucks).toBe(4)
+    expect(k?.road.maxTrucks).toBe(5)
     expect(k?.holding?.admittedToHolding).toBe(8)
   })
 

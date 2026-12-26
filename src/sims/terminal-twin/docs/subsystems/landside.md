@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.78.0.
+Checked against ENGINE_VERSION 0.79.0.
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -76,7 +76,8 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   into the terminal road at `ls:AJ` without stopping (`arrivalMotion`); a long queue backs up along the access road.
   Exits still despawn at the out lanes.
 - **Holding positions** (`holding.positions`): dead-end spurs `ls:H<n>` (zone `H<n>`) off the inbound road, all west
-  of every stall spur (`HOLDING_PITCH_M` 5.5), so every stall stays reachable on the one-way road. Without holding the
+  of every stall spur (`HOLDING_PITCH_M` 5.5, the first `HOLDING_BLOCK_GAP_M` 18.5 west of the westmost block's centre line,
+  clear of its ASC fence), so every stall stays reachable on the one-way road. Without holding the
   graph is unchanged.
 - **Transfer stalls** stand `STALL_PITCH_M` 4.5 m apart, centred across the block, so five of them fit between the legs of
   the ASC that serves them: the outer trucks, mirrors included, clear the legs by about 1.5 m (5.5 m before 0.76.0, where

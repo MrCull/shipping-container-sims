@@ -77,7 +77,9 @@ import { assertValidScenario } from '../scenario/validate'
 // `<sts>-GP<n>f` and `<sts>-GP<n>a`), after one ground-position decision; it was one lane per box. The aft box of a pair
 // is offered to SHCs once one is on its way for the fore box; an SHC with `twinCarry` can take both
 // (`twinPositions.ts`). Invariant `position.no-overlap`. Event-log hashes and goldens with twin lifts change.
-export const ENGINE_VERSION = '0.78.0'
+// 0.79.0: the first holding spur stands 18.5 m west of the westmost block's centre line (`HOLDING_BLOCK_GAP_M`) instead of
+// 8 m west of the first stall, so holding bays clear the ASC rail and its fence. Only scenarios with holding positions change.
+export const ENGINE_VERSION = '0.79.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

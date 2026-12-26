@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import {
+  blockSpecs,
   buildLandsideGraph,
   createSimulation,
   landsideGraphOf,
@@ -15,6 +16,7 @@ import {
   type Simulation,
 } from '../engine'
 import { fixtures } from '../scenario/fixtures'
+import { presets } from '../scenario/presets'
 import type { ScenarioConfig } from '../scenario/types'
 
 const FIXTURE = 'truck-holding-overflow'
@@ -50,6 +52,13 @@ describe('holding positions on the landside graph', () => {
     }
     const xs = graph.holding.map((h) => h.x)
     expect(new Set(xs).size).toBe(xs.length)
+  })
+
+  it('stands clear of the ASC rails and fences of every block, however few stalls the first block has', () => {
+    for (const config of [withHolding(6), presets['TTI Algeciras, peak day']()]) {
+      const fences = blockSpecs(config).flatMap((b) => [b.x - 15.1, b.x + 15.1])
+      for (const h of buildLandsideGraph(config).holding) for (const x of fences) expect(Math.abs(h.x - x) - 1.8).toBeGreaterThanOrEqual(1)
+    }
   })
 
   it('leaves the graph of a scenario without holding exactly as it was', () => {

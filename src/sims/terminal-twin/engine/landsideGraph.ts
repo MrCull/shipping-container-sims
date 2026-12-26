@@ -76,8 +76,11 @@ const DESPAWN_DZ = 60
 const GATE_WEST_GAP_M = 40
 /** [A] Pitch of the holding positions along the inbound road (m): wider than the stalls, no crane spans them. */
 export const HOLDING_PITCH_M = 5.5
-/** First holding spur this far west of the westmost stall spur, and the gate cluster keeps this clear of the last one (m). */
-const HOLDING_EAST_GAP_M = 8
+/**
+ * First holding spur this far west of the centre line of the westmost block (m): the fence beside the ASC rail stands
+ * 15.1 m out, so an 18.5 m spur leaves its 3.6 m wide bay 1.6 m clear. The gate cluster keeps clear of the last spur (m).
+ */
+const HOLDING_BLOCK_GAP_M = 18.5
 const HOLDING_WEST_CLEAR_M = 12
 /** The roads extend this far east of the last block (m). */
 const ROAD_EAST_GAP_M = 20
@@ -247,8 +250,10 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const minX = Math.min(...stalls.map((s) => s.x)) - 3
   const maxX = Math.max(...stalls.map((s) => s.x)) + 3
   const holdingCount = Math.max(0, Math.floor(config.landside?.holding?.positions ?? 0))
+  const firstStallX = Math.min(...stalls.map((s) => s.x))
+  const firstHoldingX = Math.min(...blocks.map((b) => b.x)) - HOLDING_BLOCK_GAP_M
   // holding spurs lie between the gate and the first stall spur: widen that gap only when holding is configured
-  const westGap = holdingCount > 0 ? Math.max(GATE_WEST_GAP_M, HOLDING_EAST_GAP_M + HOLDING_WEST_CLEAR_M + holdingCount * HOLDING_PITCH_M) : GATE_WEST_GAP_M
+  const westGap = holdingCount > 0 ? Math.max(GATE_WEST_GAP_M, firstStallX - firstHoldingX + HOLDING_WEST_CLEAR_M + holdingCount * HOLDING_PITCH_M) : GATE_WEST_GAP_M
   const clusterRight = minX - westGap
   // lane centres west to east: in lanes, the out-of-gauge lane, out lanes, an island between neighbours; the last lane ends the cluster
   const widths = [
@@ -281,8 +286,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   // a set-up node per stall (#455), also where it falls between or on other stalls' junctions
   for (const s of stalls) riXs.add(setupX(s.x))
   riXs.add(eastX)
-  const firstStallX = Math.min(...stalls.map((s) => s.x))
-  const holdingXs = Array.from({ length: holdingCount }, (_, k) => r3(firstStallX - HOLDING_EAST_GAP_M - k * HOLDING_PITCH_M))
+  const holdingXs = Array.from({ length: holdingCount }, (_, k) => r3(firstHoldingX - k * HOLDING_PITCH_M))
   for (const x of holdingXs) riXs.add(x)
   const roIds = new Set<number>()
   for (let j = 0; j < gate.outLanes; j++) roIds.add(outX(j))
