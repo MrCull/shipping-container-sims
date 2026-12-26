@@ -731,9 +731,9 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   vehicles stand, repaired asphalt and slot drains, all from `wearPieces` (pure, seeded). One mesh, one draw call: near-black quads at
   y = 0.09 with the alpha worked out in the shader, so they darken lit ground by the same share by day and by night. No wear on the
   access road (`ls:AS`), which belongs to the terminal's scenery.
-- **Landside lot (`modules/landsideLot.ts`):** [A] a trailer park, a car park and grass verges on the bare ground between the outbound road
-  and the access road (`lotLayout`, null where there is no room). Scenery only, empty chassis and cars: never put a container in it, a
-  viewer would take it for a box the simulation tracks. Five draw calls, each vehicle kind one `InstancedMesh`.
+- **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no
+  room). Scenery only: never put a container in it, a viewer would take it for a box the simulation tracks. Keep it a strip: the ground
+  beyond it belongs to the terminal's scenery. Three draw calls, the trailers one `InstancedMesh`.
 - **Idle drawing (`modules/drawSchedule.ts`, `tests/draw-schedule.test.ts`):** a second after the last change (sim paused, camera still,
   same overlays, colours and selection, hero detail settled) the view is drawn four times a second instead of every frame,
   shadows included, so an asset that finishes loading still appears. The frame update runs on; Auto ignores idle frames.

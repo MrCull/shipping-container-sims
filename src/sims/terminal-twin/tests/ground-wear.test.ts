@@ -3,7 +3,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { blockSpecs, landsideGraphOf, laneGraphOf } from '../engine'
 import { buildGroundWear, createWearMaterial, laneRuns, wearPieces, type WearPiece } from '../modules/groundWear'
-import { buildLandsideLot, lotLayout, MAX_CARS, MAX_TRAILERS, type Rect } from '../modules/landsideLot'
+import { buildLandsideLot, lotLayout } from '../modules/landsideLot'
 import { presets, TTI_PRESET_NAME } from '../scenario/presets'
 
 const config = presets[TTI_PRESET_NAME]()
@@ -54,32 +54,33 @@ describe('ground wear', () => {
 
 describe('landside lot', () => {
   const lot = lotLayout(landside)!
-  const inside = (r: Rect, x: number, z: number, margin: number) => x >= r.x0 + margin && x <= r.x1 - margin && z >= r.z0 + margin && z <= r.z1 - margin
 
   it('lies clear of every road and gate lane a truck drives', () => {
-    for (const area of [lot.trailerPark, lot.carPark!, ...lot.verges]) {
-      for (const e of landside.edges) {
-        const a = landside.nodes[e.from]
-        const b = landside.nodes[e.to]
-        const apart = Math.max(a.x, b.x) + 3.5 < area.x0 || Math.min(a.x, b.x) - 3.5 > area.x1 || Math.max(a.z, b.z) + 3.5 < area.z0 || Math.min(a.z, b.z) - 3.5 > area.z1
-        expect(apart, `${e.from} ${e.to}`).toBe(true)
-      }
+    const area = lot.trailerPark
+    for (const e of landside.edges) {
+      const a = landside.nodes[e.from]
+      const b = landside.nodes[e.to]
+      const apart = Math.max(a.x, b.x) + 3.5 < area.x0 || Math.min(a.x, b.x) - 3.5 > area.x1 || Math.max(a.z, b.z) + 3.5 < area.z0 || Math.min(a.z, b.z) - 3.5 > area.z1
+      expect(apart, `${e.from} ${e.to}`).toBe(true)
     }
   })
 
-  it('parks every vehicle on its own asphalt, apart from the next, within the caps', () => {
-    for (const [list, area, cap, gap] of [[lot.trailers, lot.trailerPark, MAX_TRAILERS, 2.6], [lot.cars, lot.carPark!, MAX_CARS, 1.9]] as const) {
-      expect(list.length).toBeGreaterThan(cap / 4)
-      expect(list.length).toBeLessThanOrEqual(cap)
-      for (const v of list) expect(inside(area, v.x, v.z, 1)).toBe(true)
-      for (const [i, a] of list.entries()) for (const b of list.slice(i + 1)) expect(Math.abs(a.x - b.x) > gap || Math.abs(a.z - b.z) > 4.5).toBe(true)
-    }
+  it('leaves the ground beyond its strip to the scenery', () => {
+    // the TTI scenery's truck park starts at z = 470
+    expect(lot.trailerPark.z1).toBeLessThan(470)
   })
 
-  it('costs five draw calls and frees all it makes', () => {
+  it('parks every trailer on its asphalt, apart from the next', () => {
+    const p = lot.trailerPark
+    expect(lot.trailers.length).toBeGreaterThan(60)
+    for (const v of lot.trailers) expect(v.x - 1.3 > p.x0 && v.x + 1.3 < p.x1 && v.z - 6.5 > p.z0 && v.z + 6.5 < p.z1).toBe(true)
+    for (const [i, a] of lot.trailers.entries()) for (const b of lot.trailers.slice(i + 1)) expect(Math.abs(a.x - b.x) > 2.6 || Math.abs(a.z - b.z) > 13).toBe(true)
+  })
+
+  it('costs three draw calls and frees all it makes', () => {
     const made: { dispose(): void }[] = []
     const group = buildLandsideLot(lot, (thing) => (made.push(thing), thing))
-    expect(group.children).toHaveLength(5)
+    expect(group.children).toHaveLength(3)
     group.traverse((o) => {
       const m = o as THREE.Mesh
       if (m.isMesh) for (const part of [m.geometry, m.material as THREE.Material]) expect(made.includes(part)).toBe(true)
@@ -88,6 +89,6 @@ describe('landside lot', () => {
   })
 
   it('is left out where there is no room', () => {
-    expect(lotLayout({ ...landside, access: { ...landside.access!, z: landside.gate.roadOutZ + 60 } })).toBeNull()
+    expect(lotLayout({ ...landside, access: { ...landside.access!, z: landside.gate.roadOutZ + 50 } })).toBeNull()
   })
 })

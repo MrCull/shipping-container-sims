@@ -46,12 +46,11 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // 1,230,639 triangles, overview 326 to 354 calls (cranes and boxes outside the old square now cast shadows), yard close-up
   // 478 to 147 calls and 783,423 to 613,905 triangles (only what is near the camera casts). Worth it: these counts include the
   // shadow pass, which now runs on every second frame while things move and not at all when still. The sky is one more call.
-  // Re-measured 26 Dec 2026 for the ground wear and the landside lot: start 890 to 893 calls and 1,230,639 to 1,267,875
-  // triangles, overview 354 to 363 calls and 396,441 to 475,845 triangles, yard close-up 147 to 150 calls and 613,905 to
-  // 651,141 triangles. The wear is one call; the lot is five, and its 240 parked trailers are nearly all of the triangles
-  // (counted twice in the overview, where they cast shadows). Worth it: they fill the bare 700 m slab between the yard and
-  // the access road, for about 0.5 ms of GPU time a frame on the Arc 130V laptop.
-  start: { calls: 893, triangles: 1_267_875 },
-  overview: { calls: 363, triangles: 475_845 },
-  'yard-closeup': { calls: 150, triangles: 651_141 },
+  // Re-measured 26 Dec 2026 for the ground wear and the parked trailers: start 890 to 893 calls and 1,230,639 to 1,252,275
+  // triangles, overview 354 to 360 calls and 396,441 to 434,035 triangles, yard close-up 147 to 150 calls and 613,905 to
+  // 635,541 triangles. The wear is one call; the strip is three, and its trailers are nearly all of the triangles (counted
+  // twice in the overview, where they cast shadows). Worth it: the lanes look driven and the landside looks used.
+  start: { calls: 893, triangles: 1_252_275 },
+  overview: { calls: 360, triangles: 434_035 },
+  'yard-closeup': { calls: 150, triangles: 635_541 },
 }
