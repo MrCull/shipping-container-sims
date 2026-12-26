@@ -15,58 +15,16 @@
  *
  * It judges looks only, never frame rate. Exit 1 on a page error, 2 on a usage error.
  */
-import { chromium, type Browser } from '@playwright/test'
-import { spawn } from 'node:child_process'
+import type { Browser } from '@playwright/test'
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
-import { createServer, type AddressInfo } from 'node:net'
 import { basename, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import type {} from '../dev/devApi' // window.__tt typing
+import { launch, startVite } from './browser'
 import { LOOKS, pairPictures, planLooks, UsageError, VIEW_FORMAT, type Look } from './looksPlan'
 
 /** Only the 3D canvas: the HUD changes for its own reasons. */
 const CANVAS_ONLY = 'body *{visibility:hidden!important} canvas.tt-canvas{visibility:visible!important;position:fixed!important;inset:0!important;z-index:99999}'
-
-async function startVite(): Promise<{ base: string; stop: () => void }> {
-  const port = await new Promise<number>((resolve, reject) => {
-    const srv = createServer()
-    srv.once('error', reject)
-    srv.listen(0, '127.0.0.1', () => {
-      const { port: free } = srv.address() as AddressInfo
-      srv.close(() => resolve(free))
-    })
-  })
-  const vite = spawn(process.execPath, [join('node_modules', 'vite', 'bin', 'vite.js'), '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore' })
-  const base = `http://127.0.0.1:${port}`
-  const stop = (): void => {
-    if (vite.exitCode === null) vite.kill('SIGTERM')
-  }
-  for (const deadline = Date.now() + 60_000; Date.now() < deadline; ) {
-    try {
-      if ((await fetch(base)).ok) return { base, stop }
-    } catch {
-      // not up yet
-    }
-    await new Promise((r) => setTimeout(r, 250))
-  }
-  stop()
-  throw new Error('Timed out waiting for the Vite dev server')
-}
-
-/** Playwright's Chromium, else an installed Chrome or Edge (a clean profile either way), else the cloud image's browser. */
-async function launch(software: boolean): Promise<Browser> {
-  const args = software ? [] : ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])]
-  // `channel` picks a full browser's headless mode: Playwright's default headless shell has software WebGL only
-  for (const channel of ['chromium', 'chrome', 'msedge']) {
-    try {
-      return await chromium.launch({ channel, args })
-    } catch (e) {
-      if (!/doesn't exist|is not found/.test((e as Error).message)) throw e
-    }
-  }
-  const executablePath = [process.env.CHROMIUM_PATH, '/opt/pw-browsers/chromium'].find((p) => p && existsSync(p))
-  return chromium.launch({ executablePath, args })
-}
 
 const LOOKS_DIR = join('.screenshots', 'looks')
 const BASELINE = 'TTI Algeciras baseline'
