@@ -73,7 +73,9 @@ import { assertValidScenario } from '../scenario/validate'
 // stalls. Truck routes and ASC trolley moves to the stalls change length: event-log hashes and the landside goldens change.
 // 0.77.0: the terminal road is 4.5 m further from the stalls (`ROAD_GAP_M`), so parked cabs stay off it. Truck routes
 // change length: event-log hashes and the landside goldens change.
-export const ENGINE_VERSION = '0.77.0'
+// 0.79.0: the first holding spur stands 18.5 m west of the westmost block's centre line (`HOLDING_BLOCK_GAP_M`) instead of
+// 8 m west of the first stall, so holding bays clear the ASC rail and its fence. Only scenarios with holding positions change.
+export const ENGINE_VERSION = '0.79.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

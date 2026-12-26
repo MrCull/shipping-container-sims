@@ -42,25 +42,31 @@ function latestBy<T>(items: T[], key: (item: T) => string): T[] {
   return [...map.values()]
 }
 
+const isDrive = (s: MotionPlan['segments'][number]) => s.axis === 'x' || s.axis === 'z'
+
 /**
  * Compact motion plans to the latest segment of each axis per entity. (The
  * latest plan alone may lack an axis, e.g. a hoist-only plan after a gantry
  * move, which would leave the scene at the crane's initial gantry position.)
+ * When the latest plan drives (x or z), all drive legs of the plan before it are kept too: the engine plans ahead, so
+ * at the end of a jump a truck may still stand where that plan left it, and its heading comes from those legs.
  */
 function compactMotion(plans: MotionPlan[]): MotionPlan[] {
   // Per entity: its latest plan whole (an SHC trip is one multi-segment plan that is still
   // being driven), plus the latest earlier segment of every axis that plan does not move.
-  const byEntity = new Map<string, { latest: MotionPlan['segments']; earlier: Map<string, MotionPlan['segments'][number]> }>()
+  const byEntity = new Map<string, { latest: MotionPlan['segments']; earlier: Map<string, MotionPlan['segments'][number]>; drives: MotionPlan['segments'] }>()
   for (const plan of plans) {
-    const entry = byEntity.get(plan.entityId) ?? { latest: [], earlier: new Map() }
+    const entry = byEntity.get(plan.entityId) ?? { latest: [], earlier: new Map(), drives: [] }
+    if (entry.latest.some(isDrive)) entry.drives = entry.latest.filter(isDrive)
     for (const seg of entry.latest) entry.earlier.set(seg.axis, seg)
     entry.latest = plan.segments
     byEntity.delete(plan.entityId)
     byEntity.set(plan.entityId, entry)
   }
-  return [...byEntity.entries()].map(([entityId, { latest, earlier }]) => {
+  return [...byEntity.entries()].map(([entityId, { latest, earlier, drives }]) => {
     const moved = new Set(latest.map((s) => s.axis))
-    const kept = [...earlier.values()].filter((s) => !moved.has(s.axis))
+    const before = latest.some(isDrive) ? drives : []
+    const kept = [...before, ...[...earlier.values()].filter((s) => !moved.has(s.axis) && !before.includes(s))]
     return { entityId, segments: [...kept, ...latest].sort((a, b) => a.t0 - b.t0) }
   })
 }
