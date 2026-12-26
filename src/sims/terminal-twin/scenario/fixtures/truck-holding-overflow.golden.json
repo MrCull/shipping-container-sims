@@ -3,10 +3,10 @@
   "seed": 8,
   "status": "ended",
   "endReason": "simDurationS >= 9000",
-  "eventLogHash": "0d58096e2e02de",
+  "eventLogHash": "08190ee66880d2",
   "kpis": {
     "simTimeS": 9000,
-    "eventsProcessed": 1032,
+    "eventsProcessed": 1030,
     "movesCompleted": 16,
     "vesselsCompleted": 1,
     "sts": {
@@ -128,7 +128,7 @@
         "errors": 0,
         "lateReplies": 0,
         "pending": 0,
-        "maxPending": 2,
+        "maxPending": 1,
         "simLatencyS": {
           "mean": 0,
           "max": 0
@@ -141,9 +141,9 @@
       },
       "ascDispatch": {
         "handler": "strategy:waterside-first",
-        "calls": 49,
-        "resolved": 49,
-        "ok": 49,
+        "calls": 48,
+        "resolved": 48,
+        "ok": 48,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -367,38 +367,38 @@
       "gateQueue": 0,
       "gateQueueMax": 8,
       "turnTimeS": {
-        "mean": 461.809,
-        "max": 678.42
+        "mean": 463.662,
+        "max": 679.598
       },
       "gateWaitS": {
-        "mean": 315.147,
-        "max": 732.406
+        "mean": 316.983,
+        "max": 736.841
       },
       "stallAllocWaitS": {
-        "mean": 154.688,
-        "max": 316.044
+        "mean": 154.913,
+        "max": 313.859
       },
       "stallWaitS": {
-        "mean": 68.518,
-        "max": 116.639
+        "mean": 65.289,
+        "max": 113.21
       },
       "gateProcessingS": {
         "mean": 30,
         "max": 30
       },
       "internalDriveS": {
-        "mean": 65.539,
-        "max": 69.698
+        "mean": 69.675,
+        "max": 74.306
       },
       "totalTurnaroundS": {
-        "mean": 824.952,
-        "max": 1376.228
+        "mean": 828.642,
+        "max": 1379.656
       },
       "road": {
-        "meanTrucks": 0.143,
+        "meanTrucks": 0.149,
         "maxTrucks": 4
       },
-      "serviceS": 176.837,
+      "serviceS": 173.608,
       "transactions": {
         "dropExport": 2,
         "pickImport": 3,
@@ -417,29 +417,29 @@
         "inUse": 0,
         "maxInUse": 2,
         "waitS": {
-          "mean": 164.842,
-          "max": 288.44
+          "mean": 163.522,
+          "max": 285.077
         },
-        "utilisationPct": 10.745
+        "utilisationPct": 10.758
       }
     },
     "dwell": {
       "IMPORT": {
         "count": 15,
         "departed": 6,
-        "meanS": 5965.457,
+        "meanS": 5966.357,
         "maxS": 8860.693
       },
       "EXPORT": {
         "count": 8,
         "departed": 0,
-        "meanS": 7222.116,
+        "meanS": 7220.991,
         "maxS": 9000
       },
       "STORAGE": {
         "count": 3,
         "departed": 0,
-        "meanS": 6443.501,
+        "meanS": 6442.001,
         "maxS": 8732.351
       }
     },
@@ -481,7 +481,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 880,
+    "checks": 879,
     "violations": 0,
     "first": null
   },

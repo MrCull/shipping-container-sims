@@ -3,10 +3,10 @@
   "seed": 21,
   "status": "ended",
   "endReason": "simDurationS >= 5400",
-  "eventLogHash": "177a301fe9284e",
+  "eventLogHash": "03ad29ca6930d9",
   "kpis": {
     "simTimeS": 5400,
-    "eventsProcessed": 2623,
+    "eventsProcessed": 2625,
     "movesCompleted": 24,
     "vesselsCompleted": 1,
     "sts": {
@@ -141,9 +141,9 @@
       },
       "ascDispatch": {
         "handler": "strategy:waterside-first",
-        "calls": 161,
-        "resolved": 161,
-        "ok": 161,
+        "calls": 162,
+        "resolved": 162,
+        "ok": 162,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -371,7 +371,7 @@
           "trolleyM": 295.05,
           "hoistM": 891.648,
           "padWaitS": 0,
-          "railWaitS": 123.037,
+          "railWaitS": 125.287,
           "busyS": 2423.973,
           "yields": 5
         },
@@ -412,21 +412,21 @@
       "trucksOut": 45,
       "trucksInside": 7,
       "gateQueue": 0,
-      "gateQueueMax": 1,
+      "gateQueueMax": 2,
       "turnTimeS": {
-        "mean": 564.279,
-        "max": 1695.412
+        "mean": 568.25,
+        "max": 1698.841
       },
       "gateWaitS": {
-        "mean": 4.331,
-        "max": 78.963
+        "mean": 4.547,
+        "max": 81.213
       },
       "stallAllocWaitS": {
-        "mean": 97.328,
-        "max": 493.846
+        "mean": 97.913,
+        "max": 496.096
       },
       "stallWaitS": {
-        "mean": 194.809,
+        "mean": 192.99,
         "max": 1391.949
       },
       "gateProcessingS": {
@@ -434,18 +434,18 @@
         "max": 40
       },
       "internalDriveS": {
-        "mean": 54.599,
-        "max": 58.576
+        "mean": 56.849,
+        "max": 60.826
       },
       "totalTurnaroundS": {
-        "mean": 652.771,
-        "max": 1781.543
+        "mean": 656.842,
+        "max": 1784.972
       },
       "road": {
-        "meanTrucks": 1.153,
+        "meanTrucks": 1.183,
         "maxTrucks": 3
       },
-      "serviceS": 362.449,
+      "serviceS": 360.599,
       "transactions": {
         "dropExport": 18,
         "pickImport": 11,
@@ -461,19 +461,19 @@
       "IMPORT": {
         "count": 21,
         "departed": 18,
-        "meanS": 2698.733,
+        "meanS": 2700.447,
         "maxS": 4602.727
       },
       "EXPORT": {
         "count": 30,
         "departed": 0,
-        "meanS": 3038.112,
+        "meanS": 3036.325,
         "maxS": 5400
       },
       "STORAGE": {
         "count": 10,
         "departed": 4,
-        "meanS": 2502.554,
+        "meanS": 2502.067,
         "maxS": 4463.041
       }
     },
@@ -515,7 +515,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 2218,
+    "checks": 2219,
     "violations": 0,
     "first": null
   },

@@ -63,6 +63,9 @@ export function ascHeightM(block: BlockSpec): number {
   return travelHoistM(block) + CONTAINER_DIMS['40HC'].height + 3
 }
 
+/** A truck bay as painted (transfer stall, holding position), from its centre (the box centre): the whole truck, rear bar to cab, stands inside. */
+export const TRUCK_BAY = { rearM: 6.8, frontM: 10 }
+
 /**
  * [A] Haulier truck with a 40 ft skeletal chassis (m). The origin is the centre of the box on the chassis; the cab is ahead
  * (+X in the truck's frame). Length from the trailer's rear to the cab front.
