@@ -37,8 +37,8 @@ export function entityBounds(model: SceneModel, id: string, time: number): Entit
   return null
 }
 
-/** Distance along the ray to the box, or null on a miss (slab test in the box's own frame). */
-function rayBox(ray: Ray, b: EntityBounds): number | null {
+/** Distance along the ray to the box less `margin` off its extents, or null on a miss (slab test in the box's own frame). */
+function rayBox(ray: Ray, b: EntityBounds, margin = 0): number | null {
   const cos = Math.cos(b.yaw)
   const sin = Math.sin(b.yaw)
   // World → box frame: translate, then rotate by -yaw about Y.
@@ -47,7 +47,7 @@ function rayBox(ray: Ray, b: EntityBounds): number | null {
   const [dx, dz] = local(ray.dir.x, ray.dir.z)
   const o = [ox, ray.origin.y - b.y, oz]
   const d = [dx, ray.dir.y, dz]
-  const half = [b.sx / 2, b.sy / 2, b.sz / 2]
+  const half = [(b.sx - margin) / 2, (b.sy - margin) / 2, (b.sz - margin) / 2]
   let near = 0
   let far = Infinity
   for (let i = 0; i < 3; i++) {
@@ -63,6 +63,21 @@ function rayBox(ray: Ray, b: EntityBounds): number | null {
     if (near > far) return null
   }
   return near
+}
+
+/**
+ * Distance along the ray (its `dir` a unit vector) to the nearest container face at `time`, or null. The faces are the
+ * real ones, without the picking margin; a box the ray starts inside does not count.
+ */
+export function containerSurface(model: SceneModel, time: number, ray: Ray): number | null {
+  let best: number | null = null
+  for (const id of model.containerIds) {
+    const b = entityBounds(model, id, time)
+    if (!b) continue
+    const dist = rayBox(ray, b, SELECT_MARGIN_M)
+    if (dist !== null && dist > 0 && (best === null || dist < best)) best = dist
+  }
+  return best
 }
 
 /** The id under the ray at `time`, or null. */

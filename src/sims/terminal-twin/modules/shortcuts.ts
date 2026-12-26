@@ -28,8 +28,12 @@ export interface ShortcutHelpRow {
   action: MessageKey
 }
 
-/** The help overlay rows, in display order. */
+/** The help overlay rows, in display order; the mouse rows are handled by `useTwinScene`. */
 export const SHORTCUT_HELP: readonly ShortcutHelpRow[] = [
+  { keys: 'shortcuts.key.mouseOrbit', action: 'shortcuts.mouseOrbit' },
+  { keys: 'shortcuts.key.mousePan', action: 'shortcuts.mousePan' },
+  { keys: 'shortcuts.key.mouseZoom', action: 'shortcuts.mouseZoom' },
+  { keys: 'shortcuts.key.mouseGoTo', action: 'shortcuts.mouseGoTo' },
   { keys: 'shortcuts.key.space', action: 'shortcuts.togglePause' },
   { keys: 'shortcuts.key.zero', action: 'shortcuts.pause' },
   { keys: 'shortcuts.key.period', action: 'shortcuts.step' },

@@ -9,8 +9,8 @@
  *    keeps its place on screen and the view direction is unchanged.
  * 2. Pan then moves camera and target together so the ground point first touched stays under the midpoint.
  *
- * Pure functions on plain vectors; `useTwinScene` wires them to pointer events and disables OrbitControls'
- * two-finger state (`touches.TWO`).
+ * Pure functions on plain vectors; `useTwinScene` uses `applyPinchStep` while the camera follows something, and otherwise
+ * zooms about the surface under the fingers (`surfaceCamera.ts`). OrbitControls' two-finger state is off (`touches.TWO`).
  */
 import * as THREE from 'three'
 

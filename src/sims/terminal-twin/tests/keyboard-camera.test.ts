@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cameraKeyFor, cameraMotion, SHORTCUT_HELP, shortcutFor, type CameraKey } from '../modules/shortcuts'
-import { stepCameraPose, type CameraLimits, type CameraPose } from '../modules/cameraKeys'
+import { PAN_MIN_DISTANCE_M, stepCameraPose, type CameraLimits, type CameraPose } from '../modules/cameraKeys'
 
 const key = (k: string, extra: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; target: EventTarget | null }> = {}) => ({
   key: k,
@@ -114,6 +114,17 @@ describe('stepCameraPose', () => {
     expect(Math.abs(far.target.z)).toBeCloseTo(Math.abs(near.target.z) * 10)
     const half = stepCameraPose(pose, { ...idle, forward: 1 }, 0.5, limits)
     expect(Math.abs(half.target.z)).toBeCloseTo(Math.abs(stepCameraPose(pose, { ...idle, forward: 1 }, 1, limits).target.z) / 2)
+  })
+
+  it('pans no faster diagonally than straight on', () => {
+    const next = stepCameraPose(pose, { ...idle, forward: 1, right: 1 }, 1, limits)
+    const straight = stepCameraPose(pose, { ...idle, forward: 1 }, 1, limits)
+    expect(Math.hypot(next.target.x, next.target.z)).toBeCloseTo(Math.abs(straight.target.z), 6)
+  })
+
+  it('keeps a walking pace close up', () => {
+    const z = (distance: number): number => stepCameraPose({ ...pose, distance }, { ...idle, forward: 1 }, 1, limits).target.z
+    expect(z(3)).toBeCloseTo(z(PAN_MIN_DISTANCE_M), 6)
   })
 
   it('orbits the azimuth and keeps the target and distance', () => {

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { groundPointUnder } from '../modules/pinchGesture'
 import { cameraAtPose, canvasPixelOf } from '../modules/sceneCamera'
-import { DOM_DELTA_LINE, DOM_DELTA_PAGE, DOM_DELTA_PIXEL, WHEEL_ANCHOR_RANGE, WheelZoom } from '../modules/wheelZoom'
+import { DOM_DELTA_LINE, DOM_DELTA_PAGE, DOM_DELTA_PIXEL, WHEEL_ANCHOR_RANGE, WHEEL_NOTCH_ZOOM, WheelZoom } from '../modules/wheelZoom'
 
 const WW = 1200
 const WH = 700
@@ -61,7 +61,7 @@ describe('WheelZoom', () => {
         expect(frames).toBeGreaterThan(2) // eased over several frames, not one jump
         expect(zoom.active).toBe(false)
         const r1 = camera.position.distanceTo(target)
-        expect(r1 / r0).toBeCloseTo(deltaY < 0 ? 0.95 ** 2 : 0.95 ** -2, 4)
+        expect(r1 / r0).toBeCloseTo(deltaY < 0 ? WHEEL_NOTCH_ZOOM ** 2 : WHEEL_NOTCH_ZOOM ** -2, 4)
       })
     }
   }
@@ -75,7 +75,7 @@ describe('WheelZoom', () => {
     settle(zoom, camera, target)
     expect(target.distanceTo(t0)).toBeLessThan(1e-6)
     const a = angles(camera, target)
-    expect(a.radius).toBeCloseTo(before.radius * 0.95, 4)
+    expect(a.radius).toBeCloseTo(before.radius * WHEEL_NOTCH_ZOOM, 4)
     expect(Math.abs(a.theta - before.theta)).toBeLessThan(1e-9)
     expect(Math.abs(a.phi - before.phi)).toBeLessThan(1e-9)
   })
@@ -99,7 +99,7 @@ describe('WheelZoom', () => {
     settle(zoom, camera, target)
     expect(target.distanceTo(t0)).toBeLessThan(1e-6) // the pivot did not swing towards the horizon
     const a = angles(camera, target)
-    expect(a.radius).toBeCloseTo(before.radius * 0.95, 4)
+    expect(a.radius).toBeCloseTo(before.radius * WHEEL_NOTCH_ZOOM, 4)
     expect(Math.abs(a.theta - before.theta)).toBeLessThan(1e-9)
   })
 
@@ -129,7 +129,7 @@ describe('WheelZoom', () => {
       const cursor = { x: 300, y: WH * 0.75 }
       const grabbed = wheelGround(camera, cursor.x, cursor.y)
       const zoom = new WheelZoom()
-      zoom.add(deltaY, DOM_DELTA_PIXEL, cursor) // one notch (5 %) is more than the room left: some step must cross
+      zoom.add(deltaY, DOM_DELTA_PIXEL, cursor) // one notch is more than the room left: some step must cross
       let crossed = false
       settle(zoom, camera, target, () => {
         const a = angles(camera, target)
@@ -147,7 +147,7 @@ describe('WheelZoom', () => {
     })
   }
 
-  it('zooms about 5% per mouse notch in pixel, line and page modes, and proportionally for a trackpad', () => {
+  it('zooms by the same factor per mouse notch in pixel, line and page modes, and proportionally for a trackpad', () => {
     const ratio = (deltaY: number, mode: number): number => {
       const { camera, target } = lowRig()
       const r0 = camera.position.distanceTo(target)
@@ -156,10 +156,10 @@ describe('WheelZoom', () => {
       settle(zoom, camera, target)
       return camera.position.distanceTo(target) / r0
     }
-    expect(ratio(-100, DOM_DELTA_PIXEL)).toBeCloseTo(0.95, 4)
-    expect(ratio(-3, DOM_DELTA_LINE)).toBeCloseTo(0.95, 4) // Firefox: three lines a notch
-    expect(ratio(-1, DOM_DELTA_PAGE)).toBeLessThan(0.95) // a page is at least a notch
-    expect(Math.log(ratio(-4, DOM_DELTA_PIXEL))).toBeCloseTo(Math.log(0.95) * 0.04, 6)
+    expect(ratio(-100, DOM_DELTA_PIXEL)).toBeCloseTo(WHEEL_NOTCH_ZOOM, 4)
+    expect(ratio(-3, DOM_DELTA_LINE)).toBeCloseTo(WHEEL_NOTCH_ZOOM, 4) // Firefox: three lines a notch
+    expect(ratio(-1, DOM_DELTA_PAGE)).toBeLessThan(WHEEL_NOTCH_ZOOM) // a page is at least a notch
+    expect(Math.log(ratio(-4, DOM_DELTA_PIXEL))).toBeCloseTo(Math.log(WHEEL_NOTCH_ZOOM) * 0.04, 6)
   })
 
   it('eases in by wall time: 30 fps reaches the same zoom as 60 fps after the same time', () => {
@@ -174,7 +174,7 @@ describe('WheelZoom', () => {
     for (const seconds of [0.1, 0.2]) {
       const at60 = after(1 / 60, seconds)
       expect(at60).toBeLessThan(1) // still easing in, part of the way there
-      expect(at60).toBeGreaterThan(0.95 ** 3)
+      expect(at60).toBeGreaterThan(WHEEL_NOTCH_ZOOM ** 3)
       expect(after(1 / 30, seconds)).toBeCloseTo(at60, 6)
     }
   })
@@ -189,7 +189,7 @@ describe('WheelZoom', () => {
     zoom.add(-100, DOM_DELTA_PIXEL, cursor)
     zoom.add(-100, DOM_DELTA_PIXEL, cursor)
     settle(zoom, camera, target)
-    expect(camera.position.distanceTo(target) / r0).toBeCloseTo(0.95 ** 3, 4)
+    expect(camera.position.distanceTo(target) / r0).toBeCloseTo(WHEEL_NOTCH_ZOOM ** 3, 4)
   })
 
   it('keeps the orbit target on the screen-centre ray at ground height after every step', () => {

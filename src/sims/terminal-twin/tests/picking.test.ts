@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../scenario/fixtures'
-import { SceneModel } from '../modules/sceneModel'
-import { entityBounds, pickEntity, type Ray } from '../modules/picking'
+import { CONTAINER_DIMS, SceneModel } from '../modules/sceneModel'
+import { containerSurface, entityBounds, pickEntity, type Ray } from '../modules/picking'
 import { createEngineHost } from '../worker/engineHost'
 import type { Delta, WorkerRequest } from '../worker/protocol'
 
@@ -28,6 +28,29 @@ async function modelAt(t: number): Promise<SceneModel> {
 }
 
 const down = (x: number, y: number, z: number): Ray => ({ origin: { x, y: y + 200, z }, dir: { x: 0, y: -1, z: 0 } })
+
+describe('containerSurface', () => {
+  it('is the real top face of the highest box under the ray, and nothing where no container is', async () => {
+    const t = 400
+    const model = await modelAt(t)
+    const id = model.containerIds.find((c) => entityBounds(model, c, t))!
+    const b = entityBounds(model, id, t)!
+    const from = 200
+    const tops = model.containerIds.flatMap((c) => {
+      const o = entityBounds(model, c, t)
+      return o && Math.hypot(o.x - b.x, o.z - b.z) < 0.5 ? [o.y + CONTAINER_DIMS[model.containerSize[c]].height / 2] : []
+    })
+    expect(containerSurface(model, t, { origin: { x: b.x, y: from, z: b.z }, dir: { x: 0, y: -1, z: 0 } })).toBeCloseTo(from - Math.max(...tops), 6)
+    expect(containerSurface(model, t, { origin: { x: -5000, y: 10, z: 5000 }, dir: { x: 0, y: -1, z: 0 } })).toBeNull()
+  })
+
+  it('does not count a box the ray starts inside', async () => {
+    const model = await modelAt(400)
+    const id = model.containerIds.find((c) => entityBounds(model, c, 400))!
+    const { x, y, z } = entityBounds(model, id, 400)!
+    expect(containerSurface(model, 400, { origin: { x, y, z }, dir: { x: 0, y: -1, z: 0 } }) ?? 1).toBeGreaterThan(0)
+  })
+})
 
 describe('pickEntity', () => {
   it('picks a container when the ray hits it, including ones lying across the lane (yaw)', async () => {
