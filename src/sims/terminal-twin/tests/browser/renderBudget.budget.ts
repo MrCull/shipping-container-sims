@@ -22,5 +22,7 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // trailers (#476, about 38k).
   start: { calls: 845, triangles: 1_160_040 },
   overview: { calls: 358, triangles: 519_192 },
-  'yard-closeup': { calls: 134, triangles: 656_786 },
+  // Yard close-up 134 to 142 calls and 656,786 to 670,568 triangles (#491): the sun stands lower, so shadows are longer and
+  // more objects cast one into view. The boxes themselves cost the same.
+  'yard-closeup': { calls: 142, triangles: 670_568 },
 }
