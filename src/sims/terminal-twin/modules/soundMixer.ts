@@ -22,14 +22,15 @@ export type SoundKind =
   | 'truckEngine'
   | 'airBrake'
   | 'harbourAmbience'
+  | 'gullCall'
 /**
  * What a machine is doing, as far as sound goes. `gantrying` = travelling along its rails, `working` = trolley or
  * hoist moving; `locking`, `unlocking`, `landing` and `braking` are short one-shot moments; `driving`/`reversing`
  * are vehicles under way.
  */
-export type MotionState = 'raising' | 'lowering' | 'idle' | 'working' | 'gantrying' | 'driving' | 'reversing' | 'locking' | 'unlocking' | 'landing' | 'braking'
-/** `harbour` is the scene's own ambience source: not a machine, not positional. */
-export type MachineKind = 'sts' | 'asc' | 'shc' | 'truck' | 'harbour' | 'reefer' | 'vessel'
+export type MotionState = 'raising' | 'lowering' | 'idle' | 'working' | 'gantrying' | 'driving' | 'reversing' | 'locking' | 'unlocking' | 'landing' | 'braking' | 'calling'
+/** `harbour` and `gull` are the scene's own ambience sources: not machines, not positional. */
+export type MachineKind = 'sts' | 'asc' | 'shc' | 'truck' | 'harbour' | 'reefer' | 'vessel' | 'gull'
 
 export interface SoundSource {
   /** Machine id (unique per scene). */
@@ -89,6 +90,7 @@ export const SOUND_PROFILES: Record<SoundKind, SoundProfile> = {
   truckEngine: { when: { truck: ['driving'] }, refDistanceM: 30, maxDistanceM: 220, level: 0.65, loop: true },
   airBrake: { when: { truck: ['braking'] }, refDistanceM: 16, maxDistanceM: 100, level: 0.38, loop: false },
   harbourAmbience: { when: { harbour: ['idle'] }, refDistanceM: 0, maxDistanceM: Infinity, level: 0.085, loop: true, positional: false },
+  gullCall: { when: { gull: ['calling'] }, refDistanceM: 0, maxDistanceM: Infinity, level: 0.18, loop: false, positional: false },
 }
 
 /** Voices playing at once, at most. */

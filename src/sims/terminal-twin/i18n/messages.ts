@@ -39,9 +39,9 @@ const en = {
   'sounds.twistlock': 'Spreader · lock',
   'sounds.landingThud': 'Container · yard impact',
   'sounds.harbourAmbience': 'Harbour ambience',
+  'sounds.gullCall': 'Seagull',
   'sounds.landed': 'Container · landed cue',
-  'sounds.hornSmall': 'Small vessel horn',
-  'sounds.hornLarge': 'Large vessel horn',
+  'sounds.hornLarge': 'Vessel horn',
   'sounds.complete': 'Scenario complete',
   // Root view
   'twin.webglUnavailable': '3D view unavailable: WebGL could not start in this browser. The simulation still runs.',

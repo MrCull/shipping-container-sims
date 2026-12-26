@@ -116,7 +116,7 @@ describe('sound mixer: the rest of the terminal (#129)', () => {
       expect(v[0].gain).toBeLessThanOrEqual(0.15)
       expect(v[0].gain).toBeGreaterThan(0.02)
     }
-    const others = (Object.keys(SOUND_PROFILES) as (keyof typeof SOUND_PROFILES)[]).filter((k) => k !== 'harbourAmbience').map((k) => SOUND_PROFILES[k].level)
+    const others = (Object.keys(SOUND_PROFILES) as (keyof typeof SOUND_PROFILES)[]).filter((k) => k !== 'harbourAmbience' && SOUND_PROFILES[k].positional !== false).map((k) => SOUND_PROFILES[k].level)
     expect(SOUND_PROFILES.harbourAmbience.level).toBeLessThan(Math.min(...others) / 2)
   })
 
