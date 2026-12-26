@@ -73,6 +73,10 @@ import { assertValidScenario } from '../scenario/validate'
 // stalls. Truck routes and ASC trolley moves to the stalls change length: event-log hashes and the landside goldens change.
 // 0.77.0: the terminal road is 4.5 m further from the stalls (`ROAD_GAP_M`), so parked cabs stay off it. Truck routes
 // change length: event-log hashes and the landside goldens change.
+// 0.78.0: a twin lift is set down end to end in one ground lane, both boxes at once (two `StsGrounded` at one time, on
+// `<sts>-GP<n>f` and `<sts>-GP<n>a`), after one ground-position decision; it was one lane per box. The aft box of a pair
+// is offered to SHCs once one is on its way for the fore box; an SHC with `twinCarry` can take both
+// (`twinPositions.ts`). Invariant `position.no-overlap`. Event-log hashes and goldens with twin lifts change.
 // 0.79.0: the first holding spur stands 18.5 m west of the westmost block's centre line (`HOLDING_BLOCK_GAP_M`) instead of
 // 8 m west of the first stall, so holding bays clear the ASC rail and its fence. Only scenarios with holding positions change.
 export const ENGINE_VERSION = '0.79.0'

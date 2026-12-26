@@ -80,8 +80,8 @@ class ShcRenderer implements KindRenderer {
     const { t, cameraPosition } = frame
     for (const [id, parts] of this.shcs) {
       const pose = model.shcPose(id, t)
-      // An SHC carries one box (no twin-20): 20 ft takes the short spreader, telescoped before the lift and kept after.
-      const spreader = spreaderModeFor(frame.loads.get(`shc:${id}`), { canTwin: false, previous: this.lastSpreader.get(id) })
+      // A single 20 ft takes the short spreader, telescoped before the lift and kept after; a twin carry the long one.
+      const spreader = spreaderModeFor(frame.loads.get(`shc:${id}`), { canTwin: true, previous: this.lastSpreader.get(id) })
       this.lastSpreader.set(id, spreader)
       if (frame.live && pose.travelling) frame.sounds.push({ id, machine: 'shc', x: pose.x, y: 3, z: pose.z, motion: 'driving' })
       if (frame.live && model.isReversing(id, t)) frame.sounds.push({ id, machine: 'shc', x: pose.x, y: 3, z: pose.z, motion: 'reversing' })
@@ -159,6 +159,7 @@ function shcView(shc: Readonly<ShcState>, job?: Readonly<ShcJob>, now?: number):
     { label: 'inspector.fact.status', value: shc.status },
     { label: 'inspector.fact.node', value: shc.nodeId },
     { label: 'inspector.fact.carrying', value: shc.carrying, link: shc.carrying !== null },
+    ...(shc.carryingTwin ? [{ label: 'inspector.fact.carryingTwin' as const, value: shc.carryingTwin, link: true }] : []),
   ]
   const working = shc.jobId !== null
   return {

@@ -30,6 +30,8 @@
  * sets a box down in), and each WTP pad with its spur.
  */
 import type { ApronLayout, ScenarioConfig } from '../scenario/types'
+import { HALF_OFFSET_M } from '../scenario/vesselClasses'
+import { parsePlaceId } from './twinPositions'
 
 export const DEFAULT_APRON_LAYOUT: ApronLayout = {
   westboundZ: 40,
@@ -359,6 +361,13 @@ export function laneAccess(graph: LaneGraph, lane: number, x: number): { walk: s
   let before = 0
   for (let i = 0; i < walk.length - 1; i++) if (at(walk[i]) <= x) before = i
   return { walk, before }
+}
+
+/** Where a box stands on a WTP pad: the pad, or one half of it (`<pad>a` waterside, `<pad>f` landside). `zone` is the pad's conflict zone. */
+export function padPlace(graph: LaneGraph, id: string): { id: string; zone: string; blockId: string; x: number; z: number } | null {
+  const { placeId, half } = parsePlaceId(id)
+  const pad = graph.pads.find((p) => p.id === placeId)
+  return pad ? { id, zone: pad.id, blockId: pad.blockId, x: pad.x, z: pad.z + (half === null ? 0 : half === 'aft' ? -HALF_OFFSET_M : HALF_OFFSET_M) } : null
 }
 
 /** Conflict zones (lane sections and lane nodes) of STS lane `lane` within `halfLength` of `x`. */

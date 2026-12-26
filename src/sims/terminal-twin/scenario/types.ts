@@ -84,6 +84,11 @@ export interface ShcKinematics {
 
 export interface ShcConfig {
   id: string
+  /**
+   * The spreader can lift two 20 ft boxes standing end to end in one go (twin carry). Default false: the SHC takes the
+   * boxes of a twin discharge one at a time. Independent of the crane's twin lift (`QuayConfig.twinLift`).
+   */
+  twinCarry?: boolean
 }
 
 /** ASC (automated stacking crane) kinematics: gantry along the block (Z), trolley across the rows (X), hoist (Y). */
@@ -275,6 +280,8 @@ export interface StsConfig {
   liftHeightM?: number
   /** Outreach from the waterside rail (m). Default: the class's. */
   outreachM?: number
+  /** The crane can release the two boxes of a twin lift separately, so in two lanes; needs `quay.twinSeparateLanes` too. */
+  twinSeparateLanes?: boolean
 }
 
 /** Vessel size classes, smallest first (dimensions in `VESSEL_CLASSES`, `vesselClasses.ts`). */
@@ -464,8 +471,16 @@ export interface QuayConfig {
   unmooringS: number
   /** Minimum distance between the gantry centres of two neighbouring STS (m). */
   stsMinSpacingM: number
-  /** STS lift two 20 ft boxes of the same vessel cell together (twin-20). */
+  /**
+   * STS lift two 20 ft boxes of the same vessel cell together (twin-20): end to end under one spreader, never side by
+   * side (that would be a tandem lift, which is not modelled). They are set down together, end to end in one lane.
+   */
   twinLift: boolean
+  /**
+   * The terminal allows a twin lift to be set down in two lanes, one box after the other. Default false. Only cranes
+   * with `StsConfig.twinSeparateLanes` do it; every other crane keeps to one lane.
+   */
+  twinSeparateLanes?: boolean
 }
 
 /** How discharge boxes are generated. */

@@ -17,6 +17,7 @@
  */
 import { boomAngleAt, type MotionSegment } from './kinematics'
 import { laneGraphOf } from './laneGraph'
+import { halfPlaceId, isPlaceFree, parsePlaceId } from './twinPositions'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
 import { overlappingNewReservations, overlappingReservations } from './reservations'
 import type { EngineEvent } from './events'
@@ -117,7 +118,7 @@ function custodyHolders(state: SimState): { owner: CustodyRef; containerId: stri
   for (const g of Object.values(state.groundPositions))
     if (g.containerId) holders.push({ owner: { kind: 'groundPosition', id: g.id }, containerId: g.containerId })
   for (const s of Object.values(state.shcs))
-    if (s.carrying) holders.push({ owner: { kind: 'shc', id: s.id }, containerId: s.carrying })
+    for (const c of [s.carrying, s.carryingTwin]) if (c) holders.push({ owner: { kind: 'shc', id: s.id }, containerId: c })
   for (const p of Object.values(state.wtpPads))
     if (p.containerId) holders.push({ owner: { kind: 'wtpPad', id: p.id }, containerId: p.containerId })
   for (const a of Object.values(state.ascs))
@@ -147,7 +148,7 @@ function heldAt(state: SimState, owner: CustodyRef): string[] {
     case 'vesselSlot': return one(state.vesselSlots[owner.id]?.containerId)
     case 'sts': return [...(state.sts[owner.id]?.carrying ?? [])]
     case 'groundPosition': return one(state.groundPositions[owner.id]?.containerId)
-    case 'shc': return one(state.shcs[owner.id]?.carrying)
+    case 'shc': return [...one(state.shcs[owner.id]?.carrying), ...one(state.shcs[owner.id]?.carryingTwin)]
     case 'wtpPad': return one(state.wtpPads[owner.id]?.containerId)
     case 'asc': return one(state.ascs[owner.id]?.carrying)
     case 'yardSlot': return one(state.yardSlots[owner.id]?.containerId)
@@ -495,6 +496,8 @@ function roadZonesOf(graph: LandsideGraphOf): RoadZone[] {
 
 /** Half-extent (m) of a WTP pad's lifting envelope across X and along Z. */
 const PAD_HALF_X_M = 1.6
+/** [A] ISO container outer lengths (m). */
+const BOX_LENGTH_M = { '20': 6.058, '40': 12.192, '40HC': 12.192 } as const
 const PAD_HALF_Z_M = 6.5
 
 /**
@@ -596,7 +599,7 @@ export function stuckYardBlocks(state: SimState, config: ScenarioConfig, now: nu
     if (ascs.length === 0 || ascs.some((a) => a.status !== 'idle')) continue
     if (open.some((j) => j.allocation === 'asked' || j.allocation === 'waiting' || j.dispatch === 'asked')) continue
     rehandleBoxes ??= new Set(Object.values(state.ascJobs).filter((r) => r.kind === 'rehandle').map((r) => r.containerId))
-    const freePads = laneGraphOf(config).pads.some((p) => p.blockId === blockId && state.wtpPads[p.id].containerId === null && state.wtpPads[p.id].claimedBy === null)
+    const freePads = laneGraphOf(config).pads.some((p) => p.blockId === blockId && isPlaceFree(state.wtpPads, p.id))
     if (open.some((j) => jobStartable(state, j, rehandleBoxes as ReadonlySet<string>, freePads))) continue
     const ids = new Set<string>(ascs.map((a) => a.id))
     for (const j of open) {
@@ -684,6 +687,36 @@ export const INVARIANTS: Invariant[] = [
 
   },
   {
+    id: 'position.no-overlap',
+    reads: ['container'],
+    description:
+      'Boxes in one STS ground lane never overlap: two 20s of a twin lift stand end to end on the lane\'s halves. ' +
+      'A ground lane or WTP pad holds one box that takes it whole, or up to two on its halves, never both.',
+    check(state) {
+      const messages: string[] = []
+      for (const [places, kind] of [[state.groundPositions, 'lane'], [state.wtpPads, 'pad']] as const)
+        for (const id in places) {
+          const box = places[id].containerId
+          if (!box) continue
+          const { placeId, half } = parsePlaceId(id)
+          if (half === null) continue
+          const whole = places[placeId].containerId
+          if (whole) messages.push(`${kind} ${placeId} holds ${whole} and, on ${id}, ${box}`)
+        }
+      for (const id in state.groundPositions) {
+        const aft = state.groundPositions[id]
+        if (!aft.containerId) continue
+        const { placeId, half } = parsePlaceId(id)
+        if (half !== 'aft') continue
+        const fore = state.groundPositions[halfPlaceId(placeId, 'fore')]
+        if (!fore.containerId || aft.x === undefined || fore.x === undefined) continue
+        const need = [aft.containerId, fore.containerId].reduce((sum, c) => sum + BOX_LENGTH_M[state.containers[c].size] / 2, 0)
+        if (fore.x - aft.x < need) messages.push(`${aft.containerId} and ${fore.containerId} overlap on ${placeId}: centres ${(fore.x - aft.x).toFixed(3)} m apart, ${need.toFixed(3)} m needed`)
+      }
+      return messages
+    },
+  },
+  {
     id: 'reservation.no-overlap',
     reads: ['reservation'],
     description: 'No two conflict-zone reservations overlap in time.',
@@ -705,14 +738,16 @@ export const INVARIANTS: Invariant[] = [
       const messages: string[] = []
       const claims = new Map<string, string[]>()
       for (const shc of Object.values(state.shcs)) {
-        if (!shc.jobId) continue
-        const job = state.shcJobs[shc.jobId]
-        if (!job) {
-          messages.push(`${shc.id} claims unknown job ${shc.jobId}`)
-          continue
+        for (const jobId of [shc.jobId, shc.twinJobId]) {
+          if (!jobId) continue
+          const job = state.shcJobs[jobId]
+          if (!job) {
+            messages.push(`${shc.id} claims unknown job ${jobId}`)
+            continue
+          }
+          if (job.shcId !== shc.id) messages.push(`${shc.id} claims job ${job.id}, which names ${job.shcId ?? 'no SHC'}`)
+          claims.set(job.containerId, [...(claims.get(job.containerId) ?? []), shc.id])
         }
-        if (job.shcId !== shc.id) messages.push(`${shc.id} claims job ${job.id}, which names ${job.shcId ?? 'no SHC'}`)
-        claims.set(job.containerId, [...(claims.get(job.containerId) ?? []), shc.id])
       }
       for (const [containerId, holders] of claims)
         if (holders.length > 1) messages.push(`container ${containerId} is claimed by ${holders.join(', ')}`)

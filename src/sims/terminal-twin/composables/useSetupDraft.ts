@@ -115,6 +115,10 @@ function createSetupDraft() {
     }
   })
   const shcCount = ref(0)
+  const shcTwinCarry = ref(false)
+  /** The scenario's own fleet lifts two 20s (every SHC); a mixed fleet keeps its mix unless the box is ticked. */
+  const baseTwinCarry = ref(false)
+  const fleetTwinCarry = (shcs: ScenarioConfig['shcs']): boolean => !!shcs?.length && shcs.every((s) => s.twinCarry === true)
   const shcK = ref<ShcKinematics>(copy(DEFAULT_SHC_KINEMATICS))
   function loadShcDefaults(): void {
     let base: ReturnType<typeof resolveScenario> | null
@@ -125,6 +129,8 @@ function createSetupDraft() {
     }
     const previous = store.choice.name === name.value ? store.choice.shc : undefined
     shcCount.value = previous?.count ?? base?.shcs?.length ?? 0
+    baseTwinCarry.value = fleetTwinCarry(base?.shcs)
+    shcTwinCarry.value = previous?.twinCarry ?? baseTwinCarry.value
     shcK.value = copy(previous?.kinematics ?? base?.kinematics.shc ?? DEFAULT_SHC_KINEMATICS)
   }
   loadShcDefaults()
@@ -220,7 +226,7 @@ function createSetupDraft() {
   /** Everything the dialog edits, in the shape the store starts the run with. */
   const edits = computed<ScenarioEdits>(() => ({
     overrides: copy(overrides.value),
-    shc: scenarioShcs.value > 0 ? { count: shcCount.value, kinematics: copy(shcK.value) } : undefined,
+    shc: scenarioShcs.value > 0 ? { count: shcCount.value, kinematics: copy(shcK.value), ...(shcTwinCarry.value || baseTwinCarry.value ? { twinCarry: shcTwinCarry.value } : {}) } : undefined,
     yard:
       scenarioBlocks.value > 0
         ? { blocks: copy(yardBlocks.value), asc: copy(ascK.value), ascsPerBlock: ascsPerBlock.value, start: yardStartConfig() }
@@ -256,7 +262,7 @@ function createSetupDraft() {
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
     stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, decisions, modes, arrivalStow, loadStowage,
     endFields, endEdited,
-    scenarioShcs, shcCount, shcK,
+    scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
     edits, draftConfig, check, imperial, speedFactor, accelFactor,
   })

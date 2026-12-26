@@ -1,6 +1,6 @@
 # Decision points (TOS seams)
 
-Checked against ENGINE_VERSION 0.63.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when you want to change how the terminal decides (which job, which pad, which slot, which crane, which lane),
 compare strategies, plug in an external TOS, inject TOS latency, or add a strategy or a decision point. It is the main
@@ -105,9 +105,9 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 
 | Decision point | When it is asked | Request (key fields) | Reply | Strategies | Strategy code | Asked from |
 |---|---|---|---|---|---|---|
-| `stsGroundPosition` | an STS holds a discharged box and needs a ground position; or (`direction: 'load'`) an export box is fetched and needs one | `stsId, containerId, direction?, groundPositions[{id, lane, occupiedBy}]` in lane order | `{ groundPositionId \| null }` (null: STS waits) | **`lowest-free-lane`** (default, nearest the quay); `highest-free-lane` | inline in `strategies.ts` | `engine/subsystems/quay.ts#requestGroundPosition`, `subsystems/loadPrep.ts` |
-| `shcDispatch` | a free SHC pulls its next job while open jobs exceed SHCs already asking (`engine/subsystems/shc.ts#maybeDispatch`) | `shcId, nodeId, x, z, lastJobKind?, jobs[{jobId, readyAt, x, z, kind?, padId?, distanceM}], wtpPads[]` | `{ jobId \| null }` (null: SHC parks) | **`oldest-job`** (default, FIFO by `readyAt`); `nearest-job`; `chained-nearest`; `paired-dual-cycle`; `predispatch` | inline | `engine/subsystems/shc.ts#requestDispatch` |
-| `wtpPadSelection` | dispatch picked a discharge job; the SHC holds it while asking (load jobs carry their pad and never ask) | `shcId, jobId, containerId, x, z, wtpPads[{id, blockId, occupiedBy, claimedBy}], blockLoad{fill, queued}` | `{ wtpPadId \| null }` (null: SHC releases the job and parks) | **`first-free`** (default); `nearest-box`; `balanced`; `last-free` | `engine/decisions/strategies.ts#balancedPad` | `engine/subsystems/shc.ts#requestPadSelection` |
+| `stsGroundPosition` | an STS holds a discharged box and needs a ground position; or (`direction: 'load'`) an export box is fetched and needs one | `stsId, containerId, twinContainerId?, direction?, groundPositions[{id, lane, occupiedBy}]` in lane order | `{ groundPositionId \| null }` (null: STS waits) | **`lowest-free-lane`** (default, nearest the quay); `highest-free-lane` | inline in `strategies.ts` | `engine/subsystems/quay.ts#requestGroundPosition`, `subsystems/loadPrep.ts` |
+| `shcDispatch` | a free SHC pulls its next job while open jobs exceed SHCs already asking (`engine/subsystems/shc.ts#maybeDispatch`) | `shcId, nodeId, x, z, lastJobKind?, jobs[{jobId, readyAt, x, z, kind?, padId?, twin?, distanceM}], wtpPads[]` | `{ jobId \| null, twinCarry? }` (null: SHC parks) | **`oldest-job`** (default, FIFO by `readyAt`); `nearest-job`; `chained-nearest`; `paired-dual-cycle`; `predispatch` | inline | `engine/subsystems/shc.ts#requestDispatch` |
+| `wtpPadSelection` | dispatch picked a discharge job; the SHC holds it while asking (load jobs carry their pad and never ask) | `shcId, jobId, containerId, twinContainerId?, x, z, wtpPads[{id, blockId, occupiedBy, claimedBy}], blockLoad{fill, queued}` | `{ wtpPadId \| null }` (null: SHC releases the job and parks) | **`first-free`** (default); `nearest-box`; `balanced`; `last-free` | `engine/decisions/strategies.ts#balancedPad` | `engine/subsystems/shc.ts#requestPadSelection` |
 | `yardAllocation` | a box stands on a WTP pad or a truck at a transfer stall and needs a slot in that block; also the pre-fill (pre-run) | `YardStacks` (per-stack heights) `+ containerId, size, full, line, vesselId, wtpPadId, stallId?, box?, stackTops?, sameGroupOnly?, stackOwnGroup?, random` | `{ slotId \| null }` (null: block full, box stays) | `random`; `nearest-wtp`; **`grouped`** (default) | `yardStrategies.ts`, `yardGrouping.ts` | `engine/subsystems/ascStorage.ts#requestAllocation`, `subsystems/prefill.ts` |
 | `ascDispatch` | a two-ASC block has an open job and an idle ASC (one request per block at a time); a one-ASC block asks only for an early pick (`pre-retrieval`) | `blockId, job{kind: wtp\|transfer\|retrieve\|rehandle, early?, padZ, slotZ}, candidates[{ascId, side, gantryZ, jobs, busyS, canServe, needsYield}], ascs[], minSeparationM` | `{ ascId \| null }` (null: left open, asked again when the block changes) | **`waterside-first`** (default); `pre-retrieval`; `balanced` | `ascStrategies.ts` | `engine/subsystems/ascDispatch.ts#maybeDispatchAsc` |
 | `berthAllocation` | a vessel arrives, and again when the quay frees: the head of the anchorage queue only, or with `quay.berthOvertaking` each waiting vessel in queue order, once per quay state | `vesselId, sizeClass, loaM, quayLengthM, berthGapM, occupied[{fromX, toX}], arrivedAtS`, and `minBerthX` / `maxBerthX` when the crane reach window is tighter than the quay (#365; both built-ins keep to it) | `{ berthX \| null }` (null: anchorage) | **`first-fit`** (default, lowest stern X); `best-fit` (least unused gap) | `quayStrategies.ts` | `subsystems/berth.ts` `tryAllocateBerth` |
@@ -122,6 +122,10 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 
 - **stsGroundPosition**: lowest lane is nearest the quay. A wrong reply (occupied position) breaks custody and is caught by
   `custody.single-owner` (the `broken-first-lane` set proves it).
+  Asked once per twin lift: the reply is one lane for `containerId` (aft) and `twinContainerId` (fore). Only with
+  separate lanes switched on (`quay.twinSeparateLanes` and the crane's) is it asked once per box.
+- **shcDispatch, twin carry**: `jobs[].twin` names the box this SHC can take along; `twinCarry: false` in the reply
+  leaves it for another trip. The built-in strategies never decline.
 - **shcDispatch**: all five sort the `jobs` list; four of them differ only in engine-side behaviour that the engine switches
   on by the configured strategy **name** (`engine/subsystems/shc.ts#isChained`, `#isPaired`, `#isPredispatch`):
   - `nearest-job`: nearest by lane-graph route length (`distanceM`), ties `readyAt` then id.

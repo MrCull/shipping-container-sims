@@ -18,6 +18,12 @@
  * parking spots and pad clear positions, which are not conflict zones.
  * Idle SHCs drive back to their parking spot.
  *
+ * Twin discharge: the two 20s of a twin lift stand end to end in one lane, each with its own job. An SHC with twin
+ * carry takes both in one trip (`twinJobId`, `carryingTwin`) and sets them down on the two halves of one pad; any
+ * other SHC takes one, and a second SHC (or trip) the other. Lanes are one-way and a carrier cannot drive a box
+ * through the box in front of it, so the aft box is offered only once an SHC is on its way for the fore box, and is
+ * picked after it (`foreBoxGoneAt`). The trips hold both halves' lane zones while one of them picks (`Pickup.hold`).
+ *
  * Export load jobs (TT-10) run the same trip backwards: pad → ShcPickedAtWtp → lane →
  * ShcDroppedAtGround (custody SHC → ground position) → ShcCleared at the lane exit.
  *
@@ -28,8 +34,10 @@ import { spreadFactor } from '../rng'
 import type { EngineContext, ReactorMap } from '../context'
 import type { EventOf, ShcPhasePayload } from '../events'
 import { cornerSpeedCap, planSegment, positionAt, travelTime, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
-import { edgeBetween, laneAccess, laneGraphOf, pathLength, shortestPath, type LaneGraph, type PathGraph, type QueueArea } from '../laneGraph'
+import { edgeBetween, laneAccess, laneGraphOf, laneZonesAt, pathLength, shortestPath, type LaneGraph, type PathGraph, type QueueArea } from '../laneGraph'
 import { earliestStart, mergeWindows, reserve, type WindowSpec } from '../reservations'
+import { canTwinCarry, halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M } from '../twinPositions'
+import { HALF_OFFSET_M } from '../../scenario/vesselClasses'
 import type { BlockLoad, ShcDispatchPad } from '../decisions/types'
 import { PREDISPATCH_MARGIN_PARAM, resolveStrategyParams } from '../decisions/strategies'
 import type { ShcJob, ShcPlannedEvent, ShcState, ShcStatus, SimState } from '../state'
@@ -358,15 +366,20 @@ function scheduleNext(ctx: EngineContext, shc: ShcState): void {
   }
   const job = shc.jobId ? ctx.state.shcJobs[shc.jobId] : null
   if (!job) throw new Error(`${shc.id}: ${next.type} without a job`)
+  const second = shc.twinJobId ? ctx.state.shcJobs[shc.twinJobId] : null
   const base: ShcPhasePayload = { shcId: shc.id, jobId: job.id, containerId: job.containerId, segments: next.segments }
-  const withBox = { ...subjects, containers: [job.containerId], jobs: [job.id] }
+  const withBox = { ...subjects, containers: [job.containerId, ...(second ? [second.containerId] : [])], jobs: [job.id, ...(second ? [second.id] : [])] }
+  const twin = second && { jobId: second.id, containerId: second.containerId }
   switch (next.type) {
     case 'ShcPicked':
-      ctx.schedule(next.type, next.at, withBox, { ...base, groundPositionId: job.groundPositionId })
+      ctx.schedule(next.type, next.at, withBox, { ...base, groundPositionId: job.groundPositionId, ...(twin && second ? { twin: { ...twin, groundPositionId: second.groundPositionId } } : {}) })
       break
-    case 'ShcDroppedAtWtp':
-      ctx.schedule(next.type, next.at, withBox, { ...base, wtpPadId: job.wtpPadId ?? '' })
+    case 'ShcDroppedAtWtp': {
+      const padId = job.wtpPadId ?? ''
+      if (twin) ctx.schedule(next.type, next.at, withBox, { ...base, wtpPadId: halfPlaceId(padId, 'fore'), twin: { ...twin, wtpPadId: halfPlaceId(padId, 'aft') } })
+      else ctx.schedule(next.type, next.at, withBox, { ...base, wtpPadId: padId })
       break
+    }
     case 'ShcPickedAtWtp':
       ctx.schedule(next.type, next.at, withBox, { ...base, wtpPadId: job.wtpPadId ?? '' })
       break
@@ -374,7 +387,7 @@ function scheduleNext(ctx: EngineContext, shc: ShcState): void {
       ctx.schedule(next.type, next.at, withBox, { ...base, groundPositionId: job.groundPositionId, x: job.x })
       break
     case 'ShcCleared':
-      ctx.schedule(next.type, next.at, withBox, { ...base, nodeId: shc.nodeId })
+      ctx.schedule(next.type, next.at, withBox, { ...base, nodeId: shc.nodeId, ...(twin ? { twin } : {}) })
       break
     default:
       ctx.schedule(next.type, next.at, withBox, base)
@@ -617,6 +630,43 @@ export function maybePredispatch(ctx: EngineContext): void {
   }
 }
 
+/** WTP pads with nothing on them and nothing on its way. */
+function freePadCount(ctx: EngineContext): number {
+  return laneGraphOf(ctx.config).pads.filter((p) => isPlaceFree(ctx.state.wtpPads, p.id)).length
+}
+
+// ── Twin discharge: two boxes end to end in one lane ────────────────────────
+
+/** The job of the box on the other half of the same lane, while that box still stands there; null for a box alone in its lane. */
+function laneMate(state: SimState, job: ShcJob): ShcJob | null {
+  if (job.kind === 'load') return null
+  const { placeId, half } = parsePlaceId(job.groundPositionId)
+  if (half === null) return null
+  const containerId = state.groundPositions[halfPlaceId(placeId, half === 'aft' ? 'fore' : 'aft')].containerId
+  return containerId === null ? null : (Object.values(state.shcJobs).find((j) => j.containerId === containerId) ?? null)
+}
+
+/** When the fore box in front of `job`'s box leaves the lane: 0 = nothing in front, Infinity = no SHC is on its way for it yet. */
+function foreBoxGoneAt(state: SimState, job: ShcJob): number {
+  if (parsePlaceId(job.groundPositionId).half !== 'aft') return 0
+  const fore = laneMate(state, job)
+  if (!fore) return 0
+  const pick = fore.shcId === null ? undefined : state.shcs[fore.shcId].plan.find((p) => p.type === 'ShcPicked')
+  return pick?.at ?? Infinity
+}
+
+/** Discharge and load jobs an SHC may be asked to take now. */
+function openJobsOf(state: SimState): ShcJob[] {
+  return Object.values(state.shcJobs).filter((j) => j.shcId === null && j.padWait === undefined && foreBoxGoneAt(state, j) < Infinity)
+}
+
+/** The aft job this SHC could take together with the fore box of `job`: it can lift two and the aft box is still open. */
+function twinCarryPartner(ctx: EngineContext, shc: ShcState, job: ShcJob): ShcJob | null {
+  if (!canTwinCarry(ctx.config, shc.id) || parsePlaceId(job.groundPositionId).half !== 'fore') return null
+  const aft = laneMate(ctx.state, job)
+  return aft && aft.shcId === null ? aft : null
+}
+
 /** Queued SHCs carrying a box ask `wtpPadSelection` again while a free pad is not already being asked for. */
 function serveQueues(ctx: EngineContext): void {
   const { state } = ctx
@@ -624,7 +674,7 @@ function serveQueues(ctx: EngineContext): void {
     .filter((s) => s.status === 'queuing-for-pad' && s.plan.length === 0 && state.shcJobs[s.jobId as string].padWait === undefined)
     .sort((a, b) => (a.id < b.id ? -1 : 1))
   if (waiting.length === 0) return
-  const freePads = Object.values(state.wtpPads).filter((p) => p.containerId === null && p.claimedBy === null).length
+  const freePads = freePadCount(ctx)
   let asking = Object.values(state.shcs).filter((s) => s.status === 'waiting-for-pad' && s.carrying).length
   for (const shc of waiting) {
     if (asking >= freePads) break
@@ -639,8 +689,7 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
   const graph = laneGraphOf(ctx.config)
   const here = graph.nodes[shc.nodeId]
   shc.status = 'waiting-for-dispatch'
-  const jobs = Object.values(state.shcJobs)
-    .filter((j) => j.shcId === null && j.padWait === undefined)
+  const jobs = openJobsOf(state)
     .sort((a, b) => a.readyAt - b.readyAt || (a.id < b.id ? -1 : 1))
     .map((j) => {
       if (j.kind === 'load') {
@@ -661,6 +710,7 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
       }
       const lane = state.groundPositions[j.groundPositionId].lane
       const entry = graph.nodes[laneAccess(graph, lane, j.x).walk[0]]
+      const aft = twinCarryPartner(ctx, shc, j)
       return {
         jobId: j.id,
         containerId: j.containerId,
@@ -670,6 +720,7 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
         x: j.x,
         z: graph.laneZ[lane],
         distanceM: Math.round((pathLength(graph, route(graph, shc.nodeId, entry.id)) + (j.x - entry.x)) * 1000) / 1000,
+        ...(aft ? { twin: { jobId: aft.id, containerId: aft.containerId } } : {}),
       }
     })
   ctx.requestDecision(
@@ -692,7 +743,8 @@ export const BLOCK_FREE_RESERVE = 0.1
 
 /**
  * Cells a block can still take for new discharge boxes (#165): its free cells less one per box already on a pad of
- * the block waiting for a slot (a 40 ft box takes two, so this undercounts a little) and less the reserve. A block at
+ * the block waiting for a slot or on its way to one (a 40 ft box takes two, so this undercounts a little) and less the
+ * reserve. A block at
  * or below 0 is offered no pad: its boxes would sit on the pad with no slot and no room to rehandle, and the quay
  * would starve (full-size calls on a 60 % pre-filled yard did this to the first block).
  */
@@ -702,6 +754,11 @@ export function blockRoom(state: SimState, blockId: string): number {
   let free = 0
   for (const h of y.heights) free += y.tiers - h
   for (const j of Object.values(state.ascJobs)) if (j.blockId === blockId && j.kind === undefined && (j.allocation === 'waiting' || j.allocation === 'asked' || j.allocation === 'full')) free--
+  // boxes an SHC is bringing (two of a twin carry): they have no yard job until they stand on the pad
+  for (const j of Object.values(state.shcJobs)) {
+    if (j.kind === 'load' || j.shcId === null || j.wtpPadId === null || state.wtpPads[j.wtpPadId].blockId !== blockId) continue
+    if (state.containers[j.containerId].custody.kind !== 'wtpPad') free -= state.shcs[j.shcId].twinJobId ? 2 : 1
+  }
   return free - BLOCK_FREE_RESERVE * y.heights.length * y.tiers
 }
 
@@ -728,7 +785,7 @@ function padOptions(ctx: EngineContext): ShcDispatchPad[] {
       blockId: p.blockId,
       x: p.x,
       z: p.z,
-      occupiedBy: state.wtpPads[p.id].containerId,
+      occupiedBy: placeOccupant(state.wtpPads, p.id),
       claimedBy: state.wtpPads[p.id].claimedBy ?? (room.get(p.blockId)! <= 0 ? 'block-full' : null),
     }
   })
@@ -770,12 +827,14 @@ function requestPadSelection(ctx: EngineContext, shc: ShcState, job: ShcJob): vo
   job.shcId = shc.id
   shc.jobId = job.id
   shc.status = 'waiting-for-pad'
+  const second = shc.twinJobId ? state.shcJobs[shc.twinJobId] : null
   ctx.requestDecision(
     'wtpPadSelection',
     {
       shcId: shc.id,
       jobId: job.id,
       containerId: job.containerId,
+      ...(second ? { twinContainerId: second.containerId } : {}),
       stsId: job.stsId,
       groundPositionId: job.groundPositionId,
       x: job.x,
@@ -798,10 +857,10 @@ export function maybeDispatch(ctx: EngineContext): void {
   refreshPadWaits(ctx)
   serveQueues(ctx)
   const shcs = Object.values(state.shcs)
-  const openJobs = Object.values(state.shcJobs).filter((j) => j.shcId === null && j.padWait === undefined)
+  const openJobs = openJobsOf(state)
   const open = openJobs.filter((j) => j.kind !== 'load').length
   const openLoad = openJobs.length - open
-  const freePads = Object.values(state.wtpPads).filter((p) => p.containerId === null && p.claimedBy === null).length
+  const freePads = freePadCount(ctx)
   const queueFree = freeBlockQueueSlots(ctx)
   let asking = shcs.filter((s) => s.status === 'waiting-for-dispatch').length
   const rank = (s: ShcState) => (s.status === 'available' ? 0 : s.status === 'queuing-for-work' ? 1 : 2)
@@ -814,6 +873,64 @@ export function maybeDispatch(ctx: EngineContext): void {
     asking++
   }
   maybePredispatch(ctx)
+}
+
+interface Pickup {
+  /** Lane nodes from entry to exit; the pick point lies between `lane[before]` and `lane[before + 1]`. */
+  lane: Waypoint[]
+  before: number
+  point: Waypoint
+  /** Lane zones to hold while picking: both halves of a lane that took a twin lift, so two SHCs never stand in it at once. */
+  hold: string[]
+  /** Earliest time the box may be lifted (an aft box follows the fore box in front of it). */
+  notBefore: number
+}
+
+/** Where and when `shc` lifts the box of a discharge job (or both boxes of a twin carry, midway between them). */
+function pickupOf(ctx: EngineContext, shc: ShcState, job: ShcJob): Pickup {
+  const { state } = ctx
+  const graph = laneGraphOf(ctx.config)
+  const laneIndex = state.groundPositions[job.groundPositionId].lane
+  const { half } = parsePlaceId(job.groundPositionId)
+  const notBefore = foreBoxGoneAt(state, job)
+  if (notBefore === Infinity) throw new Error(`${shc.id}: box ${job.containerId} (${job.id}) stands behind another box in its lane that no SHC is fetching`)
+  const pairX = half === null ? job.x : job.x + (half === 'fore' ? -HALF_OFFSET_M : HALF_OFFSET_M)
+  const x = shc.twinJobId ? pairX : job.x
+  const { walk, before } = laneAccess(graph, laneIndex, x)
+  const lane = waypoints(graph, walk)
+  return {
+    lane,
+    before,
+    point: { nodeId: walk[before], x, z: lane[before].z, zone: null, edgeZone: edgeBetween(graph, walk[before], walk[before + 1]).zone },
+    hold: half === null ? [] : laneZonesAt(graph, laneIndex, pairX, TWIN_FOOTPRINT_M / 2),
+    notBefore,
+  }
+}
+
+/** The start of every discharge trip: drive empty to the box, lock, lift, and drive on through the lane towards `then`. Returns the empty distance (m). */
+function driveToPickup(ctx: EngineContext, shc: ShcState, trip: TripBuilder, pickup: Pickup, then: string[], f: number, lastRunMark?: PlannedType): number {
+  const graph = laneGraphOf(ctx.config)
+  const k = kinematics(ctx)
+  const { lane, before, point } = pickup
+  trip.mark('ShcRoutingEmpty')
+  trip.driveThrough(
+    [...waypoints(graph, route(graph, shc.nodeId, lane[0].nodeId)).slice(1), ...lane.slice(1, before + 1), point],
+    scaled(k.driveEmpty, f),
+    'ShcPositioningAtPickup',
+  )
+  for (const zone of pickup.hold) trip.hold(zone, trip.s, trip.s)
+  trip.mark('ShcLocking')
+  trip.dwell(k.lockS)
+  trip.mark('ShcPicked')
+  trip.liftTo(k.liftHeightM, k.lift)
+  trip.mark('ShcRoutingLoaded')
+  const emptyM = trip.s
+  trip.driveThrough(
+    [{ ...lane[before + 1], edgeZone: point.edgeZone }, ...lane.slice(before + 2), ...waypoints(graph, then).slice(1)],
+    scaled(k.driveLoaded, f),
+    lastRunMark,
+  )
+  return emptyM
 }
 
 /** Plan a whole job trip for `shc` (origin → box → WTP pad → clear position). */
@@ -842,40 +959,14 @@ function assignJob(ctx: EngineContext, shc: ShcState, jobId: string, padId: stri
   const k = kinematics(ctx)
   const f = driverFactor(ctx, shc.id)
   const empty = scaled(k.driveEmpty, f)
-  const loaded = scaled(k.driveLoaded, f)
   const instant = state.subsystems.shc === 'instant'
   const pNode = graph.padNode[pad.id]
   const cNode = graph.padClearNode[pad.id]
-  // The box lies on its STS lane at job.x: enter at the spine before it, leave at the spine after it.
-  const { walk, before } = laneAccess(graph, state.groundPositions[job.groundPositionId].lane, job.x)
-  const toEntry = route(graph, shc.nodeId, walk[0])
-  const lane = waypoints(graph, walk)
-  const pickup: Waypoint = {
-    nodeId: walk[before],
-    x: job.x,
-    z: lane[before].z,
-    zone: null,
-    edgeZone: edgeBetween(graph, walk[before], walk[before + 1]).zone,
-  }
-  const toPad = route(graph, walk[walk.length - 1], pNode)
+  // The box lies on its STS lane: enter at the spine before it, leave at the spine after it.
+  const pickup = pickupOf(ctx, shc, job)
+  const toPad = route(graph, pickup.lane[pickup.lane.length - 1].nodeId, pNode)
   const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], instant, cornerOf(ctx))
-  trip.mark('ShcRoutingEmpty')
-  trip.driveThrough(
-    [...waypoints(graph, toEntry).slice(1), ...lane.slice(1, before + 1), pickup],
-    empty,
-    'ShcPositioningAtPickup',
-  )
-  trip.mark('ShcLocking')
-  trip.dwell(k.lockS)
-  trip.mark('ShcPicked')
-  trip.liftTo(k.liftHeightM, k.lift)
-  trip.mark('ShcRoutingLoaded')
-  const emptyM = trip.s
-  trip.driveThrough(
-    [{ ...lane[before + 1], edgeZone: pickup.edgeZone }, ...lane.slice(before + 2), ...waypoints(graph, toPad).slice(1)],
-    loaded,
-    'ShcPositioningAtDropoff',
-  )
+  const emptyM = driveToPickup(ctx, shc, trip, pickup, toPad, f, 'ShcPositioningAtDropoff')
   const loadedM = trip.s - emptyM
   trip.mark('ShcLowering')
   trip.liftTo(0, k.lift)
@@ -885,7 +976,7 @@ function assignJob(ctx: EngineContext, shc: ShcState, jobId: string, padId: stri
   trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty, undefined, { reverseRuns: Infinity })
   trip.mark('ShcCleared')
 
-  commitTrip(ctx, shc, job, trip, emptyM, loadedM, pad.id, cNode)
+  commitTrip(ctx, shc, job, trip, emptyM, loadedM, pad.id, cNode, { notBefore: pickup.notBefore })
 }
 
 /** Reserve the trip's zones, install it as the SHC's plan, count its distances and announce it. */
@@ -898,21 +989,26 @@ function commitTrip(
   loadedM: number,
   padId: string,
   endNode: string,
-  resumed = false,
+  /** `resumed`: the loaded leg from a queue spot. `notBefore`: earliest time of the pick (`foreBoxGoneAt`). */
+  { resumed = false, notBefore = 0 }: { resumed?: boolean; notBefore?: number } = {},
 ): void {
   const { state } = ctx
   const windows = trip.windows()
-  const start = earliestStart(state, windows, state.now)
+  const pickAt = trip.marks.find((m) => m.type === 'ShcPicked')?.at ?? 0
+  const start = earliestStart(state, windows, Math.max(state.now, notBefore - pickAt))
   const reservations = reserve(state, shc.id, windows, start)
   install(shc, trip, start)
   shc.nodeId = endNode
   const kpi = shcKpi(state, shc.id)
+  const second = shc.twinJobId ? state.shcJobs[shc.twinJobId] : null
+  const containers = second ? [job.containerId, second.containerId] : [job.containerId]
+  const jobs = second ? [job.id, second.id] : [job.id]
   if (resumed) {
     // The loaded leg from a queue spot (TT-R12): the job and its empty drive were counted when it was assigned.
     shc.status = 'queuing-for-pad'
     kpi.loadedDistanceM += loadedM
     kpi.reservationWaitS += start - state.now
-    ctx.schedule('ShcQueueDeparted', state.now, { equipment: [shc.id], containers: [job.containerId], jobs: [job.id] }, {
+    ctx.schedule('ShcQueueDeparted', state.now, { equipment: [shc.id], containers, jobs }, {
       shcId: shc.id,
       jobId: job.id,
       wtpPadId: padId,
@@ -924,11 +1020,12 @@ function commitTrip(
     return
   }
   shc.status = 'job-assigned'
-  kpi.jobs++
+  kpi.jobs += jobs.length
+  if (second) kpi.twinCarries = (kpi.twinCarries ?? 0) + 1
   kpi.emptyDistanceM += emptyM + (trip.s - emptyM - loadedM)
   kpi.loadedDistanceM += loadedM
   kpi.reservationWaitS += start - state.now
-  ctx.schedule('ShcJobAssigned', state.now, { equipment: [shc.id], containers: [job.containerId], jobs: [job.id] }, {
+  ctx.schedule('ShcJobAssigned', state.now, { equipment: [shc.id], containers, jobs }, {
     shcId: shc.id,
     jobId: job.id,
     containerId: job.containerId,
@@ -951,35 +1048,13 @@ function assignQueuedJob(ctx: EngineContext, shc: ShcState, job: ShcJob, spot: s
   state.queueClaims[spot] = shc.id
   job.shcId = shc.id
   shc.jobId = job.id
-  const k = kinematics(ctx)
-  const f = driverFactor(ctx, shc.id)
-  const empty = scaled(k.driveEmpty, f)
-  const loaded = scaled(k.driveLoaded, f)
-  const instant = state.subsystems.shc === 'instant'
-  const { walk, before } = laneAccess(graph, state.groundPositions[job.groundPositionId].lane, job.x)
-  const toEntry = route(graph, shc.nodeId, walk[0])
-  const lane = waypoints(graph, walk)
-  const pickup: Waypoint = {
-    nodeId: walk[before],
-    x: job.x,
-    z: lane[before].z,
-    zone: null,
-    edgeZone: edgeBetween(graph, walk[before], walk[before + 1]).zone,
-  }
-  const toSpot = route(graph, walk[walk.length - 1], spot)
-  const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], instant, cornerOf(ctx))
-  trip.mark('ShcRoutingEmpty')
-  trip.driveThrough([...waypoints(graph, toEntry).slice(1), ...lane.slice(1, before + 1), pickup], empty, 'ShcPositioningAtPickup')
-  trip.mark('ShcLocking')
-  trip.dwell(k.lockS)
-  trip.mark('ShcPicked')
-  trip.liftTo(k.liftHeightM, k.lift)
-  trip.mark('ShcRoutingLoaded')
-  const emptyM = trip.s
-  trip.driveThrough([{ ...lane[before + 1], edgeZone: pickup.edgeZone }, ...lane.slice(before + 2), ...waypoints(graph, toSpot).slice(1)], loaded)
+  const pickup = pickupOf(ctx, shc, job)
+  const toSpot = route(graph, pickup.lane[pickup.lane.length - 1].nodeId, spot)
+  const trip = new TripBuilder(graph, shc.id, waypoints(graph, [shc.nodeId])[0], state.subsystems.shc === 'instant', cornerOf(ctx))
+  const emptyM = driveToPickup(ctx, shc, trip, pickup, toSpot, driverFactor(ctx, shc.id))
   const loadedM = trip.s - emptyM
   trip.mark('ShcQueued')
-  commitTrip(ctx, shc, job, trip, emptyM, loadedM, '', spot)
+  commitTrip(ctx, shc, job, trip, emptyM, loadedM, '', spot, { notBefore: pickup.notBefore })
 }
 
 /** TT-R12: a queued SHC with a box got a free pad: plan the loaded drive from its queue spot, the drop and the reverse out. */
@@ -1009,7 +1084,7 @@ function resumeFromQueue(ctx: EngineContext, shc: ShcState, job: ShcJob, padId: 
   trip.mark('ShcDroppedAtWtp')
   trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty, undefined, { reverseRuns: Infinity })
   trip.mark('ShcCleared')
-  commitTrip(ctx, shc, job, trip, 0, loadedM, pad.id, cNode, true)
+  commitTrip(ctx, shc, job, trip, 0, loadedM, pad.id, cNode, { resumed: true })
 }
 
 /**
@@ -1065,6 +1140,13 @@ function assignLoadJob(ctx: EngineContext, shc: ShcState, job: ShcJob): void {
   commitTrip(ctx, shc, job, trip, emptyM, loadedM, padId, walk[walk.length - 1])
 }
 
+/** The SHC gives the second job of a twin carry back to the pool. */
+function dropTwinJob(state: SimState, shc: ShcState): void {
+  if (!shc.twinJobId) return
+  state.shcJobs[shc.twinJobId].shcId = null
+  delete shc.twinJobId
+}
+
 type PhaseReactor<K extends PlannedType> = (e: EventOf<K>, ctx: EngineContext) => void
 
 const phase = <K extends PlannedType>(extra?: (e: EventOf<K>, ctx: EngineContext, shc: ShcState) => void): PhaseReactor<K> =>
@@ -1084,11 +1166,14 @@ export const shcReactors: ReactorMap = {
       containerId: e.payload.containerId,
       groundPositionId: e.payload.groundPositionId,
       stsId: e.payload.stsId,
-      x: state.sts[e.payload.stsId].gantryX,
+      x: e.payload.x,
       readyAt: e.t,
       shcId: null,
       wtpPadId: null,
     }
+    // The fore box of a twin lift: the aft box lands at this same instant, and the pair is offered with it.
+    const { half } = parsePlaceId(e.payload.groundPositionId)
+    if (half === 'fore' && state.sts[e.payload.stsId].drops.length > 0) return
     maybeDispatch(ctx)
   },
 
@@ -1111,10 +1196,15 @@ export const shcReactors: ReactorMap = {
         if (shc.status === 'available') goIdle(ctx, shc)
         return
       }
+      const second = reply.twinCarry === false ? null : twinCarryPartner(ctx, shc, job)
+      if (second) {
+        second.shcId = shc.id
+        shc.twinJobId = second.id
+      }
       if (job.kind === 'load') {
         assignJob(ctx, shc, reply.jobId, '')
         maybeDispatch(ctx)
-      } else if (Object.values(ctx.state.wtpPads).some((p) => p.containerId === null && p.claimedBy === null)) {
+      } else if (freePadCount(ctx) > 0) {
         requestPadSelection(ctx, shc, job)
       } else {
         // No pad is free: take the box and wait with it at a block queue spot (TT-R12), or leave the job open.
@@ -1123,6 +1213,7 @@ export const shcReactors: ReactorMap = {
           assignQueuedJob(ctx, shc, job, spot)
           maybeDispatch(ctx)
         } else {
+          dropTwinJob(ctx.state, shc)
           shc.status = 'available'
           goIdle(ctx, shc)
         }
@@ -1146,12 +1237,12 @@ export const shcReactors: ReactorMap = {
         ctx.state.shcJobs[request.jobId].shcId = null
         ctx.state.shcJobs[request.jobId].padWait = padRoomKey(ctx)
         shc.jobId = null
+        dropTwinJob(ctx.state, shc)
         shc.status = 'available'
         goIdle(ctx, shc)
         return
       }
-      const pad = ctx.state.wtpPads[reply.wtpPadId]
-      if (pad && (pad.claimedBy !== null || pad.containerId !== null) && e.payload.handler.startsWith('strategy:')) {
+      if (ctx.state.wtpPads[reply.wtpPadId] && !isPlaceFree(ctx.state.wtpPads, reply.wtpPadId) && e.payload.handler.startsWith('strategy:')) {
         // Same race as for jobs: another SHC took the pad a built-in strategy chose from a request built before. Ask again.
         requestPadSelection(ctx, shc, ctx.state.shcJobs[request.jobId])
         return
@@ -1191,16 +1282,25 @@ export const shcReactors: ReactorMap = {
         throw new Error(`${e.payload.shcId}: box ${job.containerId} is not on ${pad.id} (found ${pad.containerId ?? 'nothing'})`)
       return
     }
-    const gp = ctx.state.groundPositions[job.groundPositionId]
-    if (gp.containerId !== job.containerId)
-      throw new Error(`${e.payload.shcId}: box ${job.containerId} is not on ${gp.id} (found ${gp.containerId ?? 'nothing'})`)
+    const { twinJobId } = ctx.state.shcs[e.payload.shcId]
+    for (const j of twinJobId ? [job, ctx.state.shcJobs[twinJobId]] : [job]) {
+      const gp = ctx.state.groundPositions[j.groundPositionId]
+      if (gp.containerId !== j.containerId)
+        throw new Error(`${e.payload.shcId}: box ${j.containerId} is not on ${gp.id} (found ${gp.containerId ?? 'nothing'})`)
+    }
   }),
   ShcPicked: phase((e, ctx, shc) => {
     const { state } = ctx
+    const { twin } = e.payload
     const gp = state.groundPositions[e.payload.groundPositionId]
-    gp.containerId = null
     shc.carrying = e.payload.containerId
-    ctx.transferCustody(e.payload.containerId, { kind: 'shc', id: shc.id })
+    if (twin) shc.carryingTwin = twin.containerId
+    for (const { containerId, groundPositionId } of twin ? [e.payload, twin] : [e.payload]) {
+      const place = state.groundPositions[groundPositionId]
+      place.containerId = null
+      delete place.x
+      ctx.transferCustody(containerId, { kind: 'shc', id: shc.id })
+    }
     resumeStsWaitingForGroundPosition(ctx, gp.stsId)
     pumpLoadPrep(ctx)
   }),
@@ -1221,6 +1321,7 @@ export const shcReactors: ReactorMap = {
     const { state } = ctx
     const gp = state.groundPositions[e.payload.groundPositionId]
     gp.containerId = e.payload.containerId
+    gp.x = e.payload.x
     if (gp.claimedBy === e.payload.containerId) gp.claimedBy = null
     shc.carrying = null
     ctx.transferCustody(e.payload.containerId, { kind: 'groundPosition', id: gp.id })
@@ -1234,18 +1335,26 @@ export const shcReactors: ReactorMap = {
   ShcUnlocking: phase(),
   ShcDroppedAtWtp: phase((e, ctx, shc) => {
     const { state } = ctx
-    const pad = state.wtpPads[e.payload.wtpPadId]
+    const { twin } = e.payload
     // Trusts the dispatch reply; the occupancy and custody invariants catch a bad one.
-    pad.containerId = e.payload.containerId
+    const pad = state.wtpPads[parsePlaceId(e.payload.wtpPadId).placeId]
     if (pad.claimedBy === shc.id) pad.claimedBy = null
     shc.carrying = null
-    ctx.transferCustody(e.payload.containerId, { kind: 'wtpPad', id: pad.id })
-    if (state.kpis.horizontal) state.kpis.horizontal.boxesToWtp++
+    delete shc.carryingTwin
+    for (const { containerId, wtpPadId } of twin ? [e.payload, twin] : [e.payload]) {
+      state.wtpPads[wtpPadId].containerId = containerId
+      ctx.transferCustody(containerId, { kind: 'wtpPad', id: wtpPadId })
+      if (state.kpis.horizontal) state.kpis.horizontal.boxesToWtp++
+    }
   }),
   ShcCleared: phase((e, ctx, shc) => {
     if (isPaired(ctx)) shc.lastJobKind = ctx.state.shcJobs[e.payload.jobId]?.kind === 'load' ? 'load' : 'discharge'
     delete ctx.state.shcJobs[e.payload.jobId]
     shc.jobId = null
+    if (e.payload.twin) {
+      delete ctx.state.shcJobs[e.payload.twin.jobId]
+      delete shc.twinJobId
+    }
     maybeDispatch(ctx)
     if (shc.status === 'available') goIdle(ctx, shc)
   }),

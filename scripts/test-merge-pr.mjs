@@ -1,7 +1,7 @@
 // Tests scripts/merge-pr.mjs: node --test scripts/test-merge-pr.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { refusal, squashMessage } from './merge-pr.mjs'
+import { fromRest, refusal, squashMessage } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -28,4 +28,14 @@ test('merges only an open, ready, clean PR', () => {
   assert.match(refusal({ ...ok, state: 'MERGED' }), /merged/)
   assert.match(refusal({ ...ok, isDraft: true }), /draft/)
   assert.match(refusal({ ...ok, mergeStateStatus: 'UNSTABLE' }), /UNSTABLE/)
+})
+
+test('reads the REST shape: headline and body split, merged told from closed', () => {
+  const rest = { number: 7, title: 'T', state: 'open', merged: false, draft: false, mergeable_state: 'clean', head: { sha: 'abc' } }
+  const pr = fromRest(rest, [{ commit: { message: `One\n\nWhy.\n\n${session}` } }])
+  assert.equal(refusal(pr), null)
+  assert.equal(pr.headRefOid, 'abc')
+  assert.deepEqual(squashMessage(pr), { subject: 'T (#7)', body: `Why.\n\n${session}` })
+  assert.match(refusal(fromRest({ ...rest, state: 'closed', merged: true }, [])), /merged/)
+  assert.match(refusal(fromRest({ ...rest, mergeable_state: 'unknown' }, [])), /UNKNOWN/)
 })

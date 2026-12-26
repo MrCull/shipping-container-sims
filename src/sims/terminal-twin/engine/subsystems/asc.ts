@@ -141,22 +141,24 @@ export const ascReactors: ReactorMap = {
   ShcDroppedAtWtp: (e, ctx) => {
     const { state } = ctx
     if (state.subsystems.asc === 'off') return
-    const pad = state.wtpPads[e.payload.wtpPadId]
-    const box = state.containers[e.payload.containerId]
-    const job: AscJob = {
-      id: `A${++state.nextAscJob}`,
-      blockId: pad.blockId,
-      containerId: box.id,
-      wtpPadId: pad.id,
-      vesselId: parseVesselSlotId(box.custodyHistory[0].owner.id).vesselId,
-      allocation: 'waiting',
-      yardSlotId: null,
-      claimSeq: null,
-      cleared: false,
-      ascId: null,
+    const { blockId } = state.wtpPads[e.payload.wtpPadId]
+    // one job per box: the ASC takes the two boxes of a twin carry one at a time
+    for (const { containerId, wtpPadId } of e.payload.twin ? [e.payload, e.payload.twin] : [e.payload]) {
+      const job: AscJob = {
+        id: `A${++state.nextAscJob}`,
+        blockId,
+        containerId,
+        wtpPadId,
+        vesselId: parseVesselSlotId(state.containers[containerId].custodyHistory[0].owner.id).vesselId,
+        allocation: 'waiting',
+        yardSlotId: null,
+        claimSeq: null,
+        cleared: false,
+        ascId: null,
+      }
+      state.ascJobs[job.id] = job
     }
-    state.ascJobs[job.id] = job
-    pumpAllocation(ctx, job.blockId)
+    pumpAllocation(ctx, blockId)
   },
 
   DecisionResolved: (e, ctx) => {
@@ -187,10 +189,9 @@ export const ascReactors: ReactorMap = {
 
   /** The SHC released the box and left the pad: the ASC may take it. */
   ShcCleared: (e, ctx) => {
-    const job = jobOfBox(ctx.state, e.payload.containerId)
-    if (!job) return
-    job.cleared = true
-    maybeDispatchAsc(ctx, job.blockId)
+    const jobs = [e.payload, e.payload.twin].map((b) => b && jobOfBox(ctx.state, b.containerId)).filter((j) => !!j)
+    for (const job of jobs) job.cleared = true
+    if (jobs.length > 0) maybeDispatchAsc(ctx, jobs[0].blockId)
   },
 
   AscJobAssigned: (e, ctx) => scheduleNext(ctx, ctx.state.ascs[e.payload.ascId]),

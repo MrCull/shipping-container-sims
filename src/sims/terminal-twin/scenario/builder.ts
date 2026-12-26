@@ -108,11 +108,15 @@ export function shcId(index: number): string {
 
 /**
  * Replace a config's SHC fleet and/or kinematics (setup dialog). Returns a
- * new config; the input is not modified.
+ * new config; the input is not modified. `twinCarry` sets the whole fleet's
+ * capability; left out, each SHC keeps its own (a new one has none).
  */
-export function withShcFleet(config: ScenarioConfig, count: number, kinematics?: Partial<ShcKinematics>): ScenarioConfig {
+export function withShcFleet(config: ScenarioConfig, count: number, kinematics?: Partial<ShcKinematics>, twinCarry?: boolean): ScenarioConfig {
   const next: ScenarioConfig = JSON.parse(JSON.stringify(config)) // also copies Vue reactive proxies
-  next.shcs = Array.from({ length: count }, (_, i) => ({ id: shcId(i) }))
+  next.shcs = Array.from({ length: count }, (_, i) => {
+    const id = shcId(i)
+    return (twinCarry ?? config.shcs?.find((s) => s.id === id)?.twinCarry) ? { id, twinCarry: true } : { id }
+  })
   next.kinematics.shc = JSON.parse(JSON.stringify({ ...(config.kinematics.shc ?? DEFAULT_SHC_KINEMATICS), ...kinematics }))
   return next
 }
@@ -328,9 +332,9 @@ export class ScenarioBuilder {
     return this
   }
 
-  /** Add `count` SHCs (SHC01…) with optional kinematics overrides. */
-  shcs(count: number, kinematics: Partial<ShcKinematics> = {}): this {
-    this.config = withShcFleet(this.config, count, kinematics)
+  /** Add `count` SHCs (SHC01…) with optional kinematics overrides; `twinCarry`: they lift two 20 ft boxes at once. */
+  shcs(count: number, kinematics: Partial<ShcKinematics> = {}, twinCarry?: boolean): this {
+    this.config = withShcFleet(this.config, count, kinematics, twinCarry)
     return this
   }
 

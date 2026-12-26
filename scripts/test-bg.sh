@@ -9,6 +9,7 @@ check "wait rc" "$rc" 3; check "wait line" "$out" "EXIT 3"
 "$here/bg.sh" run "$d/b.log" bash -c 'exit 0' >/dev/null; "$here/bg.sh" wait "$d/b.log" 30 >/dev/null; check "ok rc" "$?" 0
 "$here/bg.sh" run "$d/c.log" bash -c 'sleep 20' >/dev/null; "$here/bg.sh" wait "$d/c.log" 5 2>/dev/null; check "timeout rc" "$?" 124
 "$here/bg.sh" nope 2>/dev/null; check "usage rc" "$?" 2
+(cd "$d" && "$here/bg.sh" run --heavy bash -c 'exit 0' 2>/dev/null); check "missing log rc" "$?" 2; [ -e "$d/bash" ]; check "missing log writes nothing" "$?" 1
 # clean-up: a detached grandchild (its own session, like a Playwright web server) that outlives the job is ended with it
 alive() { for p in "$@"; do kill -0 "$p" 2>/dev/null && return 0; done; return 1; }
 sleep 303 & other=$!   # not started by any job: must survive

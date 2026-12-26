@@ -774,43 +774,42 @@ function legalBlocks(ctx: EngineContext, truck: TruckState): Set<string> | null 
 }
 
 /**
- * TT-175: can `blockId` take the box now? The block-room filter the SHC pads use (#165), and a legal slot for the box on
- * the stacks the TOS would see (`candidateSlots`): a 40 ft box needs two bays free in one row, which a block of loose
- * cells may not have. The stacks view is the one `yardAllocation` gets, minus the pending pickups it also gets.
+ * TT-175: the cells of `blockId` that boxes like `box` may fill now, 0 = it takes none. The block-room filter the SHC pads
+ * use (#165), and the legal slots for the box on the stacks the TOS would see (`candidateSlots`): a 40 ft box needs two
+ * bays free in one row, which a block of loose cells may not have. The stacks view is the one `yardAllocation` gets.
  */
-function blockTakes(ctx: EngineContext, blockId: string, box: ContainerState): boolean {
+function legalCells(ctx: EngineContext, blockId: string, box: ContainerState): number {
   const { state } = ctx
   const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
   const yard = state.yardBlocks[blockId]
-  if (!spec || !yard || blockRoom(state, blockId) <= 0) return false
-  return (
-    candidateSlots({
-      blockId,
-      bays: spec.bays,
-      rows: spec.rows,
-      tiers: spec.tiers,
-      size: box.size,
-      blockX: spec.x,
-      firstBayZ: spec.firstBayZ,
-      wtpX: spec.x,
-      wtpZ: spec.wtpZ,
-      heights: withoutPendingPickups(state, blockId, yard),
-      topVessels: yard.topVessels.slice(),
-      stackSpans: stackSpansOf(state, blockId),
-      ...reeferFields(spec, box.reefer),
-      ...reserveFields(spec),
-    }).length > 0
-  )
+  if (!spec || !yard || blockRoom(state, blockId) <= 0) return 0
+  const slots = candidateSlots({
+    blockId,
+    bays: spec.bays,
+    rows: spec.rows,
+    tiers: spec.tiers,
+    size: box.size,
+    blockX: spec.x,
+    firstBayZ: spec.firstBayZ,
+    wtpX: spec.x,
+    wtpZ: spec.wtpZ,
+    heights: withoutPendingPickups(state, blockId, yard),
+    topVessels: yard.topVessels.slice(),
+    stackSpans: stackSpansOf(state, blockId),
+    ...reeferFields(spec, box.reefer),
+    ...reserveFields(spec),
+  })
+  return slots.reduce((n, c) => n + (spec.tiers - c.tier + 1) * c.span, 0)
 }
 
-/** `blockTakes` for one decision: each block and box kind is worked out once, however many stalls and trucks ask. */
-function roomReader(ctx: EngineContext): (blockId: string, box: ContainerState) => boolean {
-  const memo = new Map<string, boolean>()
+/** `legalCells` for one decision: each block and box kind is worked out once, however many stalls and trucks ask. */
+function roomReader(ctx: EngineContext): (blockId: string, box: ContainerState) => number {
+  const memo = new Map<string, number>()
   return (blockId, box) => {
     const key = `${blockId}|${box.size}|${box.reefer === true}`
-    let ok = memo.get(key)
-    if (ok === undefined) memo.set(key, (ok = blockTakes(ctx, blockId, box)))
-    return ok
+    let cells = memo.get(key)
+    if (cells === undefined) memo.set(key, (cells = legalCells(ctx, blockId, box)))
+    return cells
   }
 }
 
@@ -819,7 +818,7 @@ function roomReader(ctx: EngineContext): (blockId: string, box: ContainerState) 
  * its own block's stalls). A drop-only truck needs the block to take every box it drops: a stall is not offered where the
  * box would meet "full" with the truck standing at the stall.
  */
-function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room: (blockId: string, box: ContainerState) => boolean): boolean {
+function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room: (blockId: string, box: ContainerState) => number): boolean {
   if (truck.legs.some((l) => l.kind === 'pick')) {
     const blocks = legalBlocks(ctx, truck)
     if (blocks !== null && !blocks.has(blockId)) return false
@@ -835,7 +834,7 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
     }
     return true
   }
-  if (!truck.legs.every((l) => l.kind !== 'drop' || room(blockId, ctx.state.containers[l.containerId]))) return false
+  if (!truck.legs.every((l) => l.kind !== 'drop' || room(blockId, ctx.state.containers[l.containerId]) > 0)) return false
   // #455: the picks already admitted to the block keep the room their rehandles need with this truck's drops among them
   const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
   if (spec && !admittedPicksKeepRoom(ctx.state, spec, truck.id)) return false
@@ -844,7 +843,9 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
   // (the peak day's stranded T0481 at B03-TS5, with the block at 90 %), so their drops come off the room first
   const committed = committedDropCells(ctx.state, blockId, truck.id)
   if (committed === 0) return true
-  return blockRoom(ctx.state, blockId) - committed >= dropCells(ctx.state, truck)
+  // free cells no drop may use (reserved stacks, stacks a truck is coming for) are no room for the drops ahead either
+  const legal = Math.min(...truck.legs.filter((l) => l.kind === 'drop').map((l) => room(blockId, ctx.state.containers[l.containerId])))
+  return Math.min(blockRoom(ctx.state, blockId), legal) - committed >= dropCells(ctx.state, truck)
 }
 
 const cellsOfSize = (size: ContainerState['size']): number => (size === '20' ? 1 : 2)

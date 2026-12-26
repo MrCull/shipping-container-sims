@@ -193,11 +193,12 @@ the bypass). The request lists only legal stalls; a reply outside the truck's pi
   blockers fit under the stacking rules, together with the blockers of every pick whose truck holds a stall in the
   block) and `admittedPicksKeepRoom` (each admitted pick still fits with this truck counted). Queued or holding trucks
   promise nothing. Dual transactions skip the room clause (their own drop is the issue; their pick frees room).
-- **Drop-only truck:** every drop must fit: `blockTakes` = `engine/subsystems/shc.ts#blockRoom > 0` (free cells minus pending stacking
+- **Drop-only truck:** every drop must fit: `legalCells > 0` = `engine/subsystems/shc.ts#blockRoom > 0` (free cells minus pending stacking
   jobs minus `BLOCK_FREE_RESERVE` 10 %) and at least one `candidateSlots` slot on the `withoutPendingPickups` view with
   the yard reserve (a 40 ft box needs two bays free in one row). Memoised per decision by `roomReader`. Then
-  `blockRoom - committedDropCells >= dropCells`: drops of other trucks holding a stall of the block but not yet in it
-  come off the room first (#184).
+  `min(blockRoom, legalCells) - committedDropCells >= dropCells`: drops of other trucks holding a stall of the block but
+  not yet in it come off the room first (#184). `legalCells` counts only cells this box may use: free cells in reserved
+  stacks are no room, and counting them stranded trucks at a nearly full block (`tests/shc-block-full-reask.test.ts`).
 - **Drop reroute** (#184): a drop-only truck at its stall whose every drop got `full` with no ASC started is listed in
   `LandsideState.fullDrops` (`dropMetFull`). `pumpStalls` offers it free legal stalls of another block **further east**
   only (`reachableStall`: the inbound road is one way). On the reply its drop jobs are deleted, the old stall freed, the
@@ -318,7 +319,7 @@ gate and stalls: [browser-host.md](../browser-host.md), [rendering-3d.md](../ren
   zone held 96 s per truck took turnaround from 1,350 s to 780 s once cut). See
   [terminal-throughput.md](../optimising/terminal-throughput.md).
 - **Run speed:** `eligiblePickups` / `hasEligiblePickups` scan every yard slot on each arrival; `roadDistance` is
-  cached per graph; `roomReader` memoises `blockTakes` per decision; `stallLegal` for picks runs `rehandleRoomFor`
+  cached per graph; `roomReader` memoises `legalCells` per decision; `stallLegal` for picks runs `rehandleRoomFor`
   over every admitted pick of the block.
 - **Determinism:** landside draws use only `LandsideState.rngState`; the draw in `drawTransaction` is always taken so a
   mix with no feasible kind does not shift the stream. Changing the graph (zones, sections) or admission rules moves

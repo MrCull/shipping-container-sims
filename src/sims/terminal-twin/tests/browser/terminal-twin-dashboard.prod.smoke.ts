@@ -24,8 +24,10 @@ test('ECharts is not in the initial load and is fetched when the dashboard first
   await page.keyboard.press('b')
   await expect(page.getByTestId('tt-dashboard')).toBeVisible()
   await expect.poll(() => scripts.some((u) => /chartLib/i.test(u))).toBe(true)
-  // none of the initially loaded scripts contain the library
-  const initial = scripts.filter((u) => !/chartLib|DashboardTab/i.test(u))
+  // none of our own initially loaded scripts contain the library (analytics is third-party, and blocked in cloud sessions)
+  const own = new URL(page.url()).origin
+  const initial = scripts.filter((u) => new URL(u).origin === own && !/chartLib|DashboardTab/i.test(u))
+  expect(initial.length).toBeGreaterThan(0)
   for (const url of initial) {
     const body = await (await page.request.get(url)).text()
     expect(body, url).not.toContain('echarts')

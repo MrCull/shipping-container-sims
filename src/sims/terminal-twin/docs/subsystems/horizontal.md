@@ -1,6 +1,6 @@
 # Horizontal transport: SHCs, lane graph, reservations, pads and queues
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.78.0.
 
 Read this when you change or tune how shuttle carriers (SHCs) move boxes between the STS ground positions and the WTP
 pads: jobs and dispatch strategies, the waterside lane graph and routing, conflict-zone reservations, pad selection,
@@ -85,10 +85,26 @@ an unbounded `Map` keyed `from>to` (also used by the landside road graph). `path
 
 `ShcJob` (`state.shcJobs`, ids `J<n>`): `containerId`, `groundPositionId`, `stsId`, `x` (box X on its lane, or the
 drop X for load), `kind` (absent = discharge, `'load'`), `readyAt`, `shcId` (null = open), `wtpPadId`, `padWait`.
-- Discharge: created by the `StsGrounded` reactor (`x` = crane gantry X). Released into the pool at once.
+- Discharge: created by the `StsGrounded` reactor (`x` = the box's own X), one per box. Released into the pool at once.
 - Load: created yard side when the export box is on its pad (`createLoadShcJob` from `AscDroppedAtWtp` or for a box
   staged on a pad), with its ground position already claimed, so load drop-offs never wait.
 - Deleted at `ShcCleared`. Any SHC may take any job: no fixed SHC-to-crane or SHC-to-block assignment.
+
+## Twin discharge and twin carry
+
+A twin lift leaves two 20s end to end in one lane, on `<gp>a` and `<gp>f`, each with its own job
+([quay.md](quay.md#twin-20-lifts)). Tests: `tests/twin-discharge.test.ts`; fixture `twin-discharge-shc`.
+
+- **Together:** an SHC with `shcs[].twinCarry` (default off, [A]: no source for the presets' fleets; setup dialog, SHC
+  section) that takes the fore job is offered the aft one with it (`jobs[].twin`). It takes both unless the reply says
+  `twinCarry: false`. State: `twinJobId`, `carryingTwin`; events carry `twin`. It stops midway between the boxes, and
+  sets them down on one pad, on `<pad>f` and `<pad>a`. The ASC still takes them one at a time, one job per box. KPI: `twinCarries`.
+- **Apart:** any other SHC takes one box; the same or another SHC fetches the second.
+- **Order and access:** lanes are one-way (+X) and a carrier cannot drive a box through the one in front of it, so the
+  aft job is offered only once an SHC is on its way for the fore box, and its pick is planned after that one
+  (`foreBoxGoneAt`, `notBefore`).
+- **Collision avoidance:** a pick from a half holds the lane zones of both halves (`Pickup.hold`), so two SHCs never
+  lift in one lane at once.
 
 ## Dispatch algorithm (`maybeDispatch`)
 
@@ -121,7 +137,8 @@ Reply handling (`DecisionResolved`):
 `wtpPadSelection` reply: a pad -> `assignJob` (a stale pick from a built-in strategy asks again); `null` from a queued
 loaded SHC -> keep waiting there with `padWait` set; `null` otherwise -> job given back (`padWait` set), SHC idles.
 
-`blockRoom(state, blockId)`: free cells, less boxes on its pads still waiting for a slot, less `BLOCK_FREE_RESERVE`
+`blockRoom(state, blockId)`: free cells, less boxes on its pads still waiting for a slot, less boxes an SHC is bringing
+(two for a twin carry), less `BLOCK_FREE_RESERVE`
 (0.1) of its cells (#165: full-size calls on a 60 % pre-filled yard starved the quay by filling the first block's pads
 with boxes that had no slot).
 

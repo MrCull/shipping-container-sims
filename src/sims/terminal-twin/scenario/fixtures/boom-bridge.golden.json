@@ -3,10 +3,10 @@
   "seed": 5,
   "status": "ended",
   "endReason": "vesselsCompleted >= 1",
-  "eventLogHash": "0c813aad7fe8a6",
+  "eventLogHash": "00e9f9a49300bb",
   "kpis": {
-    "simTimeS": 3128.23,
-    "eventsProcessed": 166,
+    "simTimeS": 3116.943,
+    "eventsProcessed": 162,
     "movesCompleted": 16,
     "vesselsCompleted": 1,
     "sts": {
@@ -14,14 +14,14 @@
         "moves": 8,
         "cycles": 7,
         "twinLifts": 1,
-        "grossMovesPerHour": 18.075,
+        "grossMovesPerHour": 18.3,
         "railWaitS": 0
       },
       "STS02": {
         "moves": 8,
         "cycles": 7,
         "twinLifts": 1,
-        "grossMovesPerHour": 18.058,
+        "grossMovesPerHour": 18.195,
         "railWaitS": 0
       }
     },
@@ -32,8 +32,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 600,
-        "departedAtS": 3128.23,
-        "turnaroundS": 2528.23,
+        "departedAtS": 3116.943,
+        "turnaroundS": 2516.943,
         "sts": [
           "STS01",
           "STS02"
@@ -48,16 +48,16 @@
         "max": 0
       },
       "berthTimeS": {
-        "total": 2528.23,
+        "total": 2516.943,
         "vessels": 1
       }
     },
     "handlers": {
       "stsGroundPosition": {
         "handler": "strategy:lowest-free-lane",
-        "calls": 16,
-        "resolved": 16,
-        "ok": 16,
+        "calls": 14,
+        "resolved": 14,
+        "ok": 14,
         "fallbacks": 0,
         "timeouts": 0,
         "errors": 0,
@@ -142,16 +142,16 @@
       "IMPORT": {
         "count": 16,
         "departed": 0,
-        "meanS": 1452.507,
-        "maxS": 2133.771
+        "meanS": 1446.153,
+        "maxS": 2122.484
       }
     },
     "workPackages": {
       "released": 13,
       "started": 13,
       "completed": 13,
-      "leadTimeMeanS": 476.07,
-      "leadTimeMaxS": 1024.669,
+      "leadTimeMeanS": 473.411,
+      "leadTimeMaxS": 1011.132,
       "boxesLoaded": 0
     },
     "ordering": {
@@ -184,7 +184,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 132,
+    "checks": 130,
     "violations": 0,
     "first": null
   },
