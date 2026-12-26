@@ -1,21 +1,46 @@
-/** The parked lorries and how parked vehicles are split for drawing (their look is checked by eye with `pnpm run tt:looks`). */
+/** The parked lorries and which parked vehicles are drawn how (their look is checked by eye with `pnpm run tt:looks`). */
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { buildParkedTrucks, createParkedTruckMaterial, farTruckGeometry, nearTruckGeometry, type ParkedTruck } from '../modules/parkedTrucks'
+import { buildParkedTrucks, createParkedTruckMaterial, farTruckGeometry, nearTruckGeometry } from '../modules/parkedTrucks'
 import { PORT_PLOTS, portGeometry } from '../terminals/tti-algeciras/townscape'
 
 const { trucks } = portGeometry()
 const triangles = (g: THREE.BufferGeometry) => g.index!.count / 3
-const build = (list: readonly ParkedTruck[]) => {
+const build = () => {
   const made: { dispose(): void }[] = []
-  const group = buildParkedTrucks(list, 0.18, (thing) => (made.push(thing), thing))
-  group.updateMatrixWorld(true)
-  return { group, made, lods: group.children as THREE.LOD[] }
+  const park = buildParkedTrucks(trucks, 0.18, (thing) => (made.push(thing), thing))
+  /** The trucks a mesh draws (its first `count`), by index. */
+  const drawn = (mesh: THREE.InstancedMesh, count = mesh.count): number[] => {
+    const m = new THREE.Matrix4()
+    return Array.from({ length: count }, (_, n) => {
+      mesh.getMatrixAt(n, m)
+      const p = new THREE.Vector3().setFromMatrixPosition(m)
+      return trucks.findIndex((t) => Math.abs(t.x - p.x) < 0.01 && Math.abs(t.z - p.z) < 0.01)
+    })
+  }
+  const look = (from: [number, number, number], at: [number, number, number]) => {
+    const camera = new THREE.PerspectiveCamera(50, 16 / 9, 1, 14_000)
+    camera.position.set(...from)
+    camera.lookAt(...at)
+    camera.updateMatrixWorld()
+    park.update(camera)
+  }
+  /** What the far mesh draws in the shadow pass. */
+  const casting = (): number[] => {
+    const hook = (when: 'onBeforeShadow' | 'onAfterShadow') => (park.far[when] as () => void)()
+    hook('onBeforeShadow')
+    const list = drawn(park.far)
+    hook('onAfterShadow')
+    return list
+  }
+  return { park, made, drawn, look, casting }
 }
+const sorted = (list: readonly number[]) => [...list].sort((a, b) => a - b)
+const all = trucks.map((_, i) => i)
 
 describe('parked trucks', () => {
   it('is a lorry of legal size on the ground, near and far, and light to draw', () => {
-    for (const [g, most] of [[nearTruckGeometry(), 1_400], [farTruckGeometry(), 150]] as const) {
+    for (const [g, most] of [[nearTruckGeometry(), 700], [farTruckGeometry(), 110]] as const) {
       g.computeBoundingBox()
       const { min, max } = g.boundingBox!
       expect(max.z - min.z).toBeGreaterThan(16)
@@ -48,44 +73,45 @@ describe('parked trucks', () => {
     for (const [i, a] of trucks.entries()) for (const b of trucks.slice(i + 1)) expect(Math.abs(a.x - b.x) > 2.9 || Math.abs(a.z - b.z) > 17).toBe(true)
   })
 
-  it('draws every truck once, in few clusters, with its own colours, and frees all it makes', () => {
-    const { group, made, lods } = build(trucks)
-    expect(lods.length).toBeLessThanOrEqual(6)
-    const at = new THREE.Matrix4()
-    for (const level of [0, 1]) {
-      const seen = new Map<string, number[]>()
-      for (const lod of lods) {
-        const mesh = lod.levels[level].object as THREE.InstancedMesh
-        const cab = mesh.geometry.getAttribute('cabPaint')
-        for (let i = 0; i < mesh.count; i++) {
-          mesh.getMatrixAt(i, at)
-          const p = new THREE.Vector3().setFromMatrixPosition(at.premultiply(mesh.matrixWorld))
-          seen.set(`${p.x.toFixed(2)},${p.z.toFixed(2)}`, [cab.getX(i), cab.getY(i), cab.getZ(i)])
-        }
-      }
-      expect(seen.size).toBe(trucks.length)
-      for (const t of trucks) {
-        const colour = new THREE.Color(t.cab).toArray()
-        seen.get(`${t.x.toFixed(2)},${t.z.toFixed(2)}`)!.forEach((v, i) => expect(v).toBeCloseTo(colour[i], 5))
-      }
-    }
-    group.traverse((o) => {
-      const m = o as THREE.Mesh
-      if (m.isMesh) for (const part of [m.geometry, m.material as THREE.Material]) expect(made.includes(part)).toBe(true)
-    })
-    for (const m of made) m.dispose()
+  it('draws all of them plain from far off, and none when the camera looks away', () => {
+    const { park, drawn, look } = build()
+    look([300, 600, -300], [300, 0, 520])
+    expect(park.near.visible).toBe(false)
+    expect(sorted(drawn(park.far))).toEqual(all)
+    look([300, 40, 200], [300, 0, -100])
+    expect([park.near.visible, park.far.visible]).toEqual([false, false])
   })
 
-  it('draws the plain shape from far off', () => {
-    const { lods } = build(trucks)
-    const camera = new THREE.PerspectiveCamera()
-    const shown = (distance: number) => {
-      camera.position.copy(lods[0].position).add(new THREE.Vector3(0, distance, 0))
-      camera.updateMatrixWorld()
-      lods[0].update(camera)
-      return lods[0].levels.findIndex((l) => l.object.visible)
+  it('details only the near ones, draws each once in its own colour, and lets all in view cast a plain shadow', () => {
+    const { park, drawn, look, casting } = build()
+    look([300, 30, 440], [300, 0, 520])
+    const near = drawn(park.near)
+    const far = drawn(park.far)
+    expect(near.length).toBeGreaterThan(5)
+    expect(far.length).toBeGreaterThan(5)
+    expect(new Set([...near, ...far]).size).toBe(near.length + far.length)
+    for (const i of near) expect(Math.hypot(trucks[i].x - 300, trucks[i].z - 440)).toBeLessThan(135)
+    expect(park.near.castShadow).toBe(false)
+    expect(sorted(casting())).toEqual(sorted([...near, ...far]))
+    expect(drawn(park.far)).toEqual(far)
+    const cab = park.near.geometry.getAttribute('cabPaint')
+    near.forEach((i, n) => new THREE.Color(trucks[i].cab).toArray().forEach((v, c) => expect(cab.getComponent(n, c)).toBeCloseTo(v, 5)))
+  })
+
+  it('does not flicker between the shapes at the limit', () => {
+    const { park, drawn, look } = build()
+    const at = trucks[0]
+    const isNear = (distance: number) => {
+      look([at.x, distance, at.z + 1], [at.x, 0, at.z])
+      return drawn(park.near).includes(0)
     }
-    expect([shown(60), shown(600), shown(60)]).toEqual([0, 1, 0])
+    expect([125, 115, 125, 140, 125].map(isNear)).toEqual([false, true, true, false, false])
+  })
+
+  it('frees all it makes', () => {
+    const { park, made } = build()
+    for (const m of [park.near, park.far]) for (const part of [m, m.geometry, m.material as THREE.Material]) expect(made.includes(part)).toBe(true)
+    for (const m of made) m.dispose()
   })
 
   it('hooks into the standard material of this three.js version', () => {

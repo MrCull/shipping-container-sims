@@ -15,13 +15,12 @@ export const RENDER_BUDGET_FILE = 'src/sims/terminal-twin/tests/browser/renderBu
 export const RENDER_BUDGET_TOLERANCE = 0.02
 
 export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', RenderCounts> = {
-  // Measured 26 Dec 2026 on engine 0.80.0 (smoke build, software WebGL, main plus shadow pass). Against main the same day: overview 358
-  // to 374 calls and 528,116 to 540,612 triangles, start 860 to 867 calls and 1,222,648 to 1,227,060, yard close-up 670,568 to
-  // 655,838. The parked lorries are vehicles with wheels, glass and shadows instead of boxes in the port's mesh, and they and the
-  // empty trailers are drawn in clusters: one call each in view, plain shapes from far off, none where the camera does not look.
-  start: { calls: 867, triangles: 1_227_060 },
-  overview: { calls: 374, triangles: 540_612 },
+  // Measured 26 Dec 2026 on engine 0.80.0 (smoke build, software WebGL, main plus shadow pass). The parked lorries are vehicles with
+  // wheels, glass and shadows instead of boxes in the port's mesh. Main before them: overview 358 calls and 528,116 triangles, start
+  // 860 and 1,222,648, yard close-up 670,568 triangles. The latter two got lighter: parked vehicles out of view are not drawn.
+  start: { calls: 859, triangles: 1_209_520 },
+  overview: { calls: 360, triangles: 531_556 },
   // Yard close-up 134 to 142 calls and 656,786 to 670,568 triangles (#491): the sun stands lower, so shadows are longer and
   // more objects cast one into view. The boxes themselves cost the same.
-  'yard-closeup': { calls: 142, triangles: 655_838 },
+  'yard-closeup': { calls: 141, triangles: 652_328 },
 }

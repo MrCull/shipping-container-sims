@@ -767,10 +767,12 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   access road (`ls:AS`), which belongs to the terminal's scenery.
 - **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no
   room). Scenery only: never put a container in it, a viewer would take it for a box the simulation tracks. Keep it a strip: the ground
-  beyond it belongs to the terminal's scenery. Two draw calls and one per cluster of trailers in view.
-- **Parked vehicles (`modules/parkedClusters.ts`):** `buildParkedClusters` splits a park into 90 m clusters, each a `THREE.LOD` of two
-  `InstancedMesh`es: the detailed shape, and a plain one beyond 230 m. Used by the empty trailers and by the parked lorries
-  (`modules/parkedTrucks.ts`: one shape built in code, 766 / 86 triangles, with a cab, trailer and stripe colour per truck). `tests/parked-trucks.test.ts`.
+  beyond it belongs to the terminal's scenery. At most five draw calls, shadows included.
+- **Parked vehicles (`modules/parkedVehicles.ts`, `tests/parked-trucks.test.ts`):** `ParkedVehicles` draws a whole park with two `InstancedMesh`es:
+  the detailed shape within 120 m of the camera, a plain one beyond, nothing for vehicles well out of view, sorted per vehicle when the
+  camera moves. It is a `THREE.LOD` so that the renderer calls `update(camera)` before the shadow pass. Shadows come from the plain shape only: the
+  far mesh raises its `count` in `onBeforeShadow`. Used by the empty trailers and the parked lorries (`modules/parkedTrucks.ts`: one
+  shape built in code, 686 / 100 triangles, with a cab, trailer and stripe colour per truck).
 - **Idle drawing (`modules/drawSchedule.ts`, `tests/draw-schedule.test.ts`):** a second after the last change (sim paused, camera still,
   same overlays, colours and selection, hero detail settled) the view is drawn four times a second instead of every frame,
   shadows included, so an asset that finishes loading still appears. The frame update runs on; Auto ignores idle frames.

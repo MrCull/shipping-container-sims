@@ -4,7 +4,7 @@
  * The simulation does not know them. The trucks it drives are the GLBs of `truckAssets.ts`.
  */
 import * as THREE from 'three'
-import { buildParkedClusters, type ParkedSpot } from './parkedClusters'
+import { ParkedVehicles, type ParkedSpot } from './parkedVehicles'
 
 export interface ParkedTruck extends ParkedSpot {
   cab: string
@@ -122,14 +122,14 @@ class PartPainter {
   wheels(z: number, outer: number, width: number): void {
     const ring = (r: number, x: number, n: number) =>
       Array.from({ length: n }, (_, i): Point => [x, WHEEL_R + r * Math.sin((i / n) * 2 * Math.PI), z - r * Math.cos((i / n) * 2 * Math.PI)])
-    const wall = ring(WHEEL_R, outer, 12)
+    const wall = ring(WHEEL_R, outer, 10)
     wall.forEach((p, i) => {
       const q = wall[(i + 1) % wall.length]
       this.sides([p, [outer - width, p[1], p[2]], [outer - width, q[1], q[2]], q], RUBBER)
     })
     this.sides(wall, RUBBER)
     this.sides(ring(0.3, outer + 0.01, 8), RIM)
-    this.sides(ring(0.11, outer + 0.02, 6), FRAME)
+    this.sides(ring(0.11, outer + 0.02, 4), FRAME)
   }
 
   build(): THREE.BufferGeometry {
@@ -220,9 +220,10 @@ export function farTruckGeometry(): THREE.BufferGeometry {
   p.box(-1.2, 1.2, 0.36, 0.95, CAB_FRONT, -7.5, CAB)
   p.box(-TRAILER_HALF, TRAILER_HALF, FLOOR_Y, ROOF_Y, TRAILER_FRONT, TRAILER_BACK, TRAILER, own('#c9ccca'))
   p.sidePanel(TRAILER_HALF + 0.03, 1.75, 2.3, -3.4, 5.8, STRIPE)
-  p.box(-0.5, 0.5, 0.75, FLOOR_Y, -5.9, 7.9, FRAME)
+  p.sidePanel(0.5, 0.75, FLOOR_Y, -5.9, 7.9, FRAME)
   for (const z of TRACTOR_AXLES) p.sidePanel(1.23, 0.05, 0.95, z - 0.42, z + 0.42, RUBBER)
   p.sidePanel(1.23, 0.05, 0.95, TRAILER_AXLES[0] - 0.42, TRAILER_AXLES[2] + 0.42, RUBBER)
+  for (const z of [...TRACTOR_AXLES, ...TRAILER_AXLES]) p.sidePanel(1.25, WHEEL_R - 0.23, WHEEL_R + 0.23, z - 0.23, z + 0.23, RIM)
   return p.build()
 }
 
@@ -250,20 +251,13 @@ export function createParkedTruckMaterial(): THREE.MeshStandardMaterial {
 }
 
 /** The trucks standing on ground `y` high; everything made goes through `track` for disposal. */
-export function buildParkedTrucks(trucks: readonly ParkedTruck[], y: number, track: <T extends { dispose(): void }>(thing: T) => T): THREE.Group {
-  const colour = new THREE.Color()
-  const paints = [['cabPaint', 'cab'], ['trailerPaint', 'trailer'], ['stripePaint', 'stripe']] as const
-  return buildParkedClusters(trucks, {
+export function buildParkedTrucks(trucks: readonly ParkedTruck[], y: number, track: <T extends { dispose(): void }>(thing: T) => T): ParkedVehicles {
+  return new ParkedVehicles(trucks, {
     name: 'parkedTrucks',
-    near: track(nearTruckGeometry()),
-    far: track(farTruckGeometry()),
-    material: track(createParkedTruckMaterial()),
+    near: nearTruckGeometry(),
+    far: farTruckGeometry(),
+    material: createParkedTruckMaterial(),
     y,
-    paint(mesh, members) {
-      for (const [attribute, part] of paints) {
-        const values = members.flatMap((i) => colour.set(trucks[i][part]).toArray())
-        mesh.geometry.setAttribute(attribute, new THREE.InstancedBufferAttribute(new Float32Array(values), 3))
-      }
-    },
+    paint: { cabPaint: (i) => trucks[i].cab, trailerPaint: (i) => trucks[i].trailer, stripePaint: (i) => trucks[i].stripe },
   }, track)
 }
