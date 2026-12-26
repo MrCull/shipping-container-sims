@@ -590,34 +590,6 @@ def build_backdrop_rock(atlas_image):
                                  {'fact': 'cross-section taper and facet noise', 'tag': 'A', 'reason': 'silhouette only'}], limits={}, attach=[], backdrop={'distanceM': 9200})
 
 
-def build_backdrop_hills(atlas_image):
-    a = Asset('backdrop-hills', 'backdrop', make_material(atlas_image, 1.0), 'low-poly Algeciras hills behind the terminal (9 km long, 150-480 m); origin at the base centre')
-    rnd = _lcg(7)
-    nx, nz = 60, 6
-    xs = [-4500 + i * 9000 / (nx - 1) for i in range(nx)]
-    zs = [-450 + j * 900 / (nz - 1) for j in range(nz)]
-    ridge = []
-    h = 315.0
-    for i in range(nx):
-        h = min(480.0, max(150.0, h + (rnd() - 0.5) * 330 * 0.7))
-        ridge.append(h)
-    noise = [[rnd() for _ in zs] for _ in xs]
-
-    def height(i, j):
-        t = abs(zs[j]) / 450.0
-        return max(0.0, ridge[i] * (1 - t ** 1.6) * (0.9 + 0.2 * noise[i][j]))
-
-    def colour(hh, slope):
-        if slope > 0.3:
-            return 'rock_dark'
-        return 'hill_dry' if hh > 330 else 'hill_green'
-    p = GPart(ATLAS_OBJ)
-    _heightfield(p, xs, zs, height, colour)
-    a.mesh('hills', p, 'faceted hill range')
-    dims = {'lengthM': 9000, 'widthM': 900, 'heightM': 480, 'tag': 'A', 'reason': 'silhouette of the hills behind Algeciras, not a survey'}
-    return a.root, a.info(dims, [{'fact': 'hill range 9 km long, 150-480 m', 'tag': 'A', 'reason': 'matches the TT-21 backdrop figures'}], limits={}, attach=[], backdrop={'distanceM': 4300})
-
-
 def build_backdrop_coast(atlas_image):
     a = Asset('backdrop-coast', 'backdrop', make_material(atlas_image, 1.0), 'low-poly generic coastline: a low isthmus with a few dunes (6 km long, up to 26 m); origin at the base centre')
     rnd = _lcg(11)
@@ -645,8 +617,9 @@ def build_backdrop_coast(atlas_image):
 
 
 # ---- TTI Algeciras surroundings (spec #116, ticket #123) -----------------------
-# Five merged meshes, one draw call each, flat swatches only: the shoreline of Gibraltar and La Linea, vessels at anchor,
-# the storage tanks, the Isla Verde road and rail with warehouses, and Algeciras town blocks inland. Every asset has its
+# Four merged meshes, one draw call each, flat swatches only: the shoreline of Gibraltar and La Linea, vessels at anchor,
+# the storage tanks and the Isla Verde road and rail. The land, the town and the port sheds are built in the renderer
+# (terminals/tti-algeciras/landscape.ts, townscape.ts). Every asset has its
 # origin where the renderer places it (src/sims/terminal-twin/terminals/tti-algeciras/constants.ts `SURROUNDINGS`):
 # scene axes, +x south along the quay, +z landward (west), water towards -z (east); y = 0 is the asset's own base (sea
 # level for the shore and the anchorage). Everything is seeded: no photo is read, the generator runs without them.
@@ -683,17 +656,6 @@ def _obox(p, cx, cz, lx, lz, ang, y0, y1, side, top=None):
 def _building(p, x0, z0, x1, z1, y0, y1, side, roof):
     p.gbox((x0, y0, z0), (x1, y1, z1), side, ('+x', '-x', '+z', '-z'))
     p.gbox((x0, y1, z0), (x1, y1 + 0.01, z1), roof, ('+y',))
-
-
-def _gable(p, x0, z0, x1, z1, y0, y1, ridge, side, roof):
-    """A warehouse: walls and a gabled roof whose ridge runs along x."""
-    zm = (z0 + z1) / 2
-    p.gbox((x0, y0, z0), (x1, y1, z1), side, ('+x', '-x', '+z', '-z'))
-    sw = p.atlas.swatch_uv(roof)
-    p.m.quad([gv((x0, y1, z0)), gv((x1, y1, z0)), gv((x1, ridge, zm)), gv((x0, ridge, zm))], [sw] * 4, outward=gv((0, 1, -1)))
-    p.m.quad([gv((x0, y1, z1)), gv((x1, y1, z1)), gv((x1, ridge, zm)), gv((x0, ridge, zm))], [sw] * 4, outward=gv((0, 1, 1)))
-    for xx, nx in ((x0, -1), (x1, 1)):
-        p.m.ngon([gv((xx, y1, z0)), gv((xx, y1, z1)), gv((xx, ridge, zm))], [p.atlas.swatch_uv(side)] * 3, outward=gv((nx, 0, 0)))
 
 
 def _town_blocks(p, rnd, x0, x1, z0, z1, count, hmin, hmax, ground, keep=None):
@@ -825,7 +787,7 @@ def build_scenery_tanks(atlas_image):
 
 
 def build_scenery_landside(atlas_image):
-    a = Asset('scenery-landside', 'scenery', make_material(atlas_image, 1.0), 'Isla Verde road and rail along the landside with a freight train and warehouses (origin at ground level on the road line, x = the terminal\'s middle)')
+    a = Asset('scenery-landside', 'scenery', make_material(atlas_image, 1.0), 'Isla Verde road and rail along the landside with a freight train (origin at ground level on the road line, x = the terminal\'s middle)')
     rnd = _lcg(61)
     p = GPart(ATLAS_OBJ)
     X0, X1 = -2800.0, 3200.0
@@ -848,48 +810,10 @@ def build_scenery_landside(atlas_image):
             col = colours[int(rnd() * len(colours))]
             p.gbox((x + 0.4 + c * 9.0, 1.1, 7.1), (x + 8.9 + c * 9.0, 3.7, 8.8), col, ('+x', '-x', '+y', '+z', '-z'))
     p.gbox((x + 21.0, 0.5, 7.0), (x + 29.0, 4.2, 8.9), 'red', ('+x', '-x', '+y', '+z', '-z'))   # the locomotive
-    # warehouses on the inland side of the road, clear of the terminal's own yard and gate
-    xw = X0 + 200
-    while xw < X1 - 300:
-        if 100 < xw < 900:
-            xw = 900.0
-            continue
-        w, d = 70 + rnd() * 90, 40 + rnd() * 50
-        z0 = 70 + rnd() * 60
-        _gable(p, xw, z0, xw + w, z0 + d, -0.5, 9 + rnd() * 5, 13 + rnd() * 6, TOWN_SIDES[int(rnd() * 3)], 'roof_grey' if rnd() < 0.7 else 'soil')
-        xw += w + 40 + rnd() * 160
-    a.mesh('landside', p, 'embankment with road, rail, a freight train and warehouses')
-    dims = {'lengthM': 6000, 'widthM': 190, 'heightM': 20, 'tag': 'A', 'reason': 'a road and a two-track rail line beside the terminal, as in the reference aerial'}
+    a.mesh('landside', p, 'embankment with road, rail and a freight train')
+    dims = {'lengthM': 6000, 'widthM': 56, 'heightM': 4.2, 'tag': 'A', 'reason': 'a road and a two-track rail line beside the terminal, as in the reference aerial'}
     return a.root, a.info(dims, [{'fact': 'the Isla Verde road and rail run along the terminal\'s landside, parallel to the quay', 'tag': 'V', 'source': 'reference aerial of the terminal'},
-                                 {'fact': 'road 30 m with verge, two tracks at standard gauge, warehouse sizes seeded', 'tag': 'A', 'reason': 'silhouette only'}],
-                  limits={}, attach=[], scenery={'terminal': 'tti-algeciras'})
-
-
-def build_scenery_town(atlas_image):
-    a = Asset('scenery-town', 'scenery', make_material(atlas_image, 1.0), 'low-detail Algeciras town blocks on rising ground inland (origin at the ground\'s toe, x = the terminal\'s middle)')
-    rnd = _lcg(71)
-    p = GPart(ATLAS_OBJ)
-    xs = [-3200 + i * 7000 / 28 for i in range(29)]
-    zs = [j * 2600 / 10 for j in range(11)]
-    noise = [[rnd() for _ in zs] for _ in xs]
-
-    def ground(x, z):
-        return 4.0 + z * 0.05 + 8.0 * math.sin(x / 700.0) * math.sin(z / 500.0)
-
-    def height(i, j):
-        return ground(xs[i], zs[j]) + noise[i][j] * 3.0
-
-    _heightfield(p, xs, zs, height, lambda h, s: 'hill_green' if h > 45 else 'scrub')
-
-    def keep(x, z):
-        # dense toward the north (-x) and the coast road, thinning to the south and uphill
-        return rnd() < 1.0 - 0.45 * ((x + 3200) / 7000) - 0.5 * (z / 2600)
-
-    _town_blocks(p, rnd, -3100, 3600, 60, 2400, 340, 12, 38, ground, keep)
-    a.mesh('town', p, 'faceted rising ground with low blocks of flats')
-    dims = {'lengthM': 7000, 'widthM': 2600, 'heightM': 140, 'tag': 'A', 'reason': 'low-detail town, not a street plan'}
-    return a.root, a.info(dims, [{'fact': 'Algeciras lies inland of the terminal, dense to the north and west, thinning up the slopes', 'tag': 'V', 'source': 'reference aerial of the bay and the view from the Algeciras hills'},
-                                 {'fact': 'block footprints 22-52 m, heights 12-38 m', 'tag': 'A', 'reason': 'silhouette only'}],
+                                 {'fact': 'road 30 m with verge, two tracks at standard gauge', 'tag': 'A', 'reason': 'silhouette only'}],
                   limits={}, attach=[], scenery={'terminal': 'tti-algeciras'})
 
 
@@ -911,11 +835,9 @@ ASSETS = [
     ('building-workshop', build_building_workshop, [((55, 25, 60), (0, 5, 0))], 150.0),
     ('building-substation', build_building_substation, [((16, 8, 16), (0, 2, 0))], 60.0),
     ('backdrop-rock', build_backdrop_rock, [((0, 1800, 7000), (0, 150, 0)), ((-1500, 300, 3200), (-500, 200, 0))], 14000.0),
-    ('backdrop-hills', build_backdrop_hills, [((0, 700, 6500), (0, 150, 0))], 20000.0),
     ('backdrop-coast', build_backdrop_coast, [((0, 120, 4000), (0, 0, 0))], 10000.0),
     ('scenery-shore', build_scenery_shore, [((-1500, 900, 4500), (-1500, 0, 0)), ((-4800, 300, 3000), (-4800, 0, 1000))], 14000.0),
     ('scenery-anchorage', build_scenery_anchorage, [((0, 1600, 5200), (0, 0, 0)), ((-1200, 300, 500), (-1200, 10, -1500))], 14000.0),
     ('scenery-tanks', build_scenery_tanks, [((0, 220, 560), (0, 8, 0)), ((120, 40, 200), (0, 10, 0))], 700.0),
     ('scenery-landside', build_scenery_landside, [((200, 400, 700), (200, 0, 0)), ((420, 12, 60), (420, 2, 8))], 7000.0),
-    ('scenery-town', build_scenery_town, [((0, 1700, 4800), (0, 40, 1300))], 14000.0),
 ]

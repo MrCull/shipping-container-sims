@@ -1,5 +1,5 @@
 /**
- * Spec #116 / ticket #123: the TTI Algeciras surroundings (shore, anchorage, tanks, landside, town) live in the terminal
+ * Spec #116 / ticket #123: the TTI Algeciras surroundings (shore, anchorage, tanks, landside) live in the terminal
  * folder, the generic coastline shows none of them, and together they stay inside a stated draw-call and triangle budget
  * that the asset budget check enforces.
  */
@@ -12,8 +12,8 @@ import { INFRA_ASSET_NAMES } from '../modules/infrastructureAssets'
 import { SMALL_PRESET_NAME } from '../scenario/presets'
 import { ROCK, SURROUNDINGS, TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 
-const PARTS = ['shore', 'anchorage', 'tanks', 'landside', 'town']
-const ASSETS = ['scenery-shore', 'scenery-anchorage', 'scenery-tanks', 'scenery-landside', 'scenery-town']
+const PARTS = ['shore', 'anchorage', 'tanks', 'landside']
+const ASSETS = ['scenery-shore', 'scenery-anchorage', 'scenery-tanks', 'scenery-landside']
 
 describe('TTI Algeciras surroundings', () => {
   it('are TTI scenery parts backed by scenery GLBs, and the generic coastline has none', () => {
@@ -41,10 +41,9 @@ describe('TTI Algeciras surroundings', () => {
     expect(at('shore').z).toBeCloseTo(-ROCK.distanceM, 0)
     expect(at('anchorage').z).toBeLessThan(-1500)
     expect(at('anchorage').z).toBeGreaterThan(-ROCK.distanceM)
-    // road, rail, tanks and town are landward (+z) of the whole terminal
+    // road, rail and tanks are landward (+z) of the whole terminal
     expect(at('landside').z).toBeGreaterThan(500) // the yard and gate end near z = 500
     expect(at('tanks').z).toBeGreaterThan(500)
-    expect(at('town').z).toBeGreaterThan(at('landside').z)
     b.dispose()
   })
 
@@ -53,7 +52,7 @@ describe('TTI Algeciras surroundings', () => {
     for (const n of ASSETS) expect(INFRA_ASSET_NAMES).toContain(n as (typeof INFRA_ASSET_NAMES)[number])
     const budgets = loadBudgets()
     expect(budgets.groups?.['tti-surroundings']).toEqual({ assets: ASSETS, maxTriangles: SURROUNDINGS.maxTriangles, maxDrawCalls: SURROUNDINGS.maxDrawCalls })
-    expect(SURROUNDINGS.maxDrawCalls).toBeLessThanOrEqual(5)
+    expect(SURROUNDINGS.maxDrawCalls).toBeLessThanOrEqual(4)
     expect(SURROUNDINGS.maxTriangles).toBeLessThanOrEqual(20000)
     const report = checkAssetLibrary()
     expect(report.problems).toEqual([])

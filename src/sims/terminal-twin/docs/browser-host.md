@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.75.0.
+Checked against ENGINE_VERSION 0.76.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -175,14 +175,21 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 
 ## Setup dialog and start screen
 
+- Start screen: before the first run `SetupDialog.vue` shows `setup/StartHome.vue` (`tt-home`), edge to edge: title, a
+  radio card per preset (`tt-preset-card`), the size of the run as edited (`tt-home-facts`), Start
+  (`tt-setup-start-button`), and buttons for the settings (`tt-home-settings`), the test benches (`tt-home-benches`,
+  the settings on that list) and the saves (`tt-home-saves`, the saves dialog with only its load half). Behind it is a
+  still of the chosen scenario (`modules/menuArt.ts`), so the menu costs no 3D work. The settings' Back
+  (`tt-setup-back`) returns with the edits kept (`tt-home-edited` says so); a chosen bench shows as `tt-home-bench`; a
+  problem shows as `tt-home-problem` and disables or redirects Start to its tab. Over a run ("New scenario") the
+  settings open alone, with Cancel. `skin.css` (`body:has(.tt-home)`) lays the page header on the picture.
 - Layout (#161): about 90vw (`width: min(90vw, 1440px, 100%)`), height capped to the sim area; only the tab body
   (`tt-setup-body`) scrolls. Tabs (`role=tab`, `tt-setup-tab-<scenario|vessels|yard|advanced>`, Left/Right arrows;
   panels `v-show` so drafts persist): Scenario (picker and detail), Vessels (`SetupVesselsSection`), Yard and equipment
   (layout, STS, landside, SHC, yard, vessel planning, modes), Advanced (`tt-advanced`: seed and start in `SetupSeedStart.vue`, end
   conditions, display, decisions in `DecisionSettings.vue`). Footer `tt-setup-footer`: plain name
   (`tt-setup-footer-name`, `data-scenario`), Cancel (with a scenario loaded), Start (`tt-setup-start-button`,
-  `type=submit`, Enter submits). The hero (`assets/home-card.png`, `tt-setup-hero`) shows only above 820 px tall and
-  760 px wide.
+  `type=submit`, Enter submits).
 - Validation on tabs: `modules/setupTabs.ts` (`CHECK_KEY_TABS`, `tabOfCheckKey`, `setupIssues`, `tabsWithIssues`)
   puts every problem on the tab holding its field: live list `tt-setup-issues-<tab>`, tab marked (red, alert icon,
   `data-has-error`, aria-label "(needs fixing)"), footer `tt-setup-footer-fix`, engine start error `tt-setup-error`.
@@ -198,7 +205,7 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 - Plain names only (#156): no technical id is visible text anywhere. Copy lives with the definition (fixtures:
   `fixtureCopy`; presets: `preset.<x>.*` keys via `TerminalPresetInfo.copy`). A fresh load selects
   `DEFAULT_SCENARIO_NAME` (TTI baseline) with its own seed and opens on Scenarios. Smoke specs that press Start on a
-  fresh load and need a fixture call `pickScenario` first; `openSetupTab(scope, tab)` / `openAdvanced`
+  fresh load and need a fixture call `pickScenario` first; `openSettings(scope)`, `openSetupTab(scope, tab)` / `openAdvanced`
   (`tests/browser/scenarioPicker.ts`) before editing a field (fields in hidden tabs cannot be filled).
 - Start = `store.startScenario({ name, seed, startDateTime, overrides, shc, yard, endConditions })`. Start date
   default Monday 08:00 of the current week, local (`modules/time.ts#defaultStartDate`). The End conditions fieldset
@@ -216,7 +223,7 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 - Themes: light is the default; `store/themeStore.ts` (`theme`, `toggle()`, localStorage `terminal-twin.theme`) puts
   `data-tt-theme` on `<html>` while the sim is mounted (`TerminalTwin.vue`; removed on unmount), and the
   `/* @theme light */` block of `skin.css` overrides the colour tokens under `html[data-tt-theme='light']`. Toggles:
-  `tt-theme-toggle` (top bar settings) and `tt-setup-theme-toggle` (setup dialog rail). A new colour token needs a
+  `tt-theme-toggle` (top bar settings) and `tt-setup-theme-toggle` (start screen, setup dialog rail). A new colour token needs a
   value in both blocks; `tests/skin.test.ts` runs the WCAG checks on both. Anything drawn outside CSS must follow
   the theme itself: charts take it as a parameter (`chartPalette(theme)`), `vesselCountdownLabels.ts` re-reads its
   tokens when the attribute changes.

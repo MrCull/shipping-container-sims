@@ -43,6 +43,8 @@ import { AtmosphereRig, type AtmosphereState } from './atmosphereRig'
 import { setContactShadows } from './contactShadow'
 import type { Lighting } from './atmosphere'
 import { withGroundDetail } from './groundDetail'
+import { buildGroundWear } from './groundWear'
+import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
 import { createWaterMaterial } from './water'
 import { backdropModelAssets, buildBackdrop, sceneryFor, type Backdrop, type BackdropKind } from './backdrop'
@@ -210,9 +212,10 @@ export class SceneRenderer {
     this.water = this.track(createWaterMaterial(this.atmosphere.sky))
     this.shadowGround = { minX: -600, maxX: config.quay.lengthM + 600, minZ: -120, maxZ: 900 }
     this.addGround(config)
-    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water)
+    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight)
     this.scene.add(this.backdrop.group)
     this.addYard()
+    this.addWearAndLot()
     this.beacons = new GantryBeacons(this.scene, (thing) => this.track(thing))
     const host: KindRendererHost = { scene: this.scene, model, track: (thing) => this.track(thing), isDisposed: () => this.disposed, beacons: this.beacons }
     for (const def of EQUIPMENT_KINDS) this.renderers.push({ def, renderer: def.createRenderer(host) })
@@ -296,11 +299,12 @@ export class SceneRenderer {
     this.scene.add(water)
 
     const apronDepth = 900
+    const northM = this.scenery.apronNorthM ?? 600
     const apron = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(length + 1200, 3, apronDepth)),
+      this.track(new THREE.BoxGeometry(length + 600 + northM, 3, apronDepth)),
       this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#9a9c9a', roughness: 0.95 }), 'concrete')),
     )
-    apron.position.set(length / 2, -1.5, apronDepth / 2)
+    apron.position.set((length + 600 - northM) / 2, -1.5, apronDepth / 2)
     apron.receiveShadow = true
     this.scene.add(apron)
 
@@ -393,6 +397,17 @@ export class SceneRenderer {
       this.scene.add(m)
       this.infraPlaceholders.push(m)
     }
+  }
+
+  /** Wear where the machines drive (`groundWear.ts`) and the parked trailers and cars of the bare landside (`landsideLot.ts`). */
+  private addWearAndLot(): void {
+    const { graph, landside, blockList: blocks, config } = this.model
+    const wear = buildGroundWear({ graph, landside, blocks, quayLengthM: config.quay.lengthM })
+    this.track(wear.geometry)
+    this.track(wear.material)
+    this.scene.add(wear)
+    const lot = landside && lotLayout(landside)
+    if (lot) this.scene.add(buildLandsideLot(lot, (thing) => this.track(thing)))
   }
 
   /** Lane-graph overlay: every one-way edge with a chevron at its midpoint, plus node markers. */

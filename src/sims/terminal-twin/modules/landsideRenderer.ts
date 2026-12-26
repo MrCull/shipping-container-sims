@@ -7,6 +7,7 @@
  * cab, glass, wheels). The box on the chassis is drawn by the ContainerInstancer. Nothing here is reactive.
  */
 import * as THREE from 'three'
+import { withGroundDetail } from './groundDetail'
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { TRUCK_DECK_M } from '../engine'
@@ -154,7 +155,7 @@ export class LandsideScene {
   private buildStatic(): void {
     const g = this.model.landside
     if (!g) return
-    const asphalt = this.track(new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.95 }))
+    const asphalt = this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#4a4d52', roughness: 0.95 }), 'asphalt'))
     const line = this.track(new THREE.MeshBasicMaterial({ color: '#e8e8e8' }))
     const yellow = this.track(new THREE.MeshStandardMaterial({ color: '#f2c94c', roughness: 0.8 }))
     // static scenery is merged per material (StaticBatch): a handful of draw calls instead of hundreds

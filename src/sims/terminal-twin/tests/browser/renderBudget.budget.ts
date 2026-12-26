@@ -46,7 +46,16 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // 1,230,639 triangles, overview 326 to 354 calls (cranes and boxes outside the old square now cast shadows), yard close-up
   // 478 to 147 calls and 783,423 to 613,905 triangles (only what is near the camera casts). Worth it: these counts include the
   // shadow pass, which now runs on every second frame while things move and not at all when still. The sky is one more call.
-  start: { calls: 890, triangles: 1_230_639 },
-  overview: { calls: 354, triangles: 396_441 },
-  'yard-closeup': { calls: 147, triangles: 613_905 },
+  // Re-measured 26 Dec 2026 for the TTI surroundings (coast, town, port sheds, truck park, trees). Start 1,230,639 to 1,285,860
+  // triangles, overview 396,441 to 482,106, yard close-up 613,905 to 684,354; at most 3 more calls each. Worth it: they replace
+  // a flat plain and loose grey blocks. They are plain Lambert triangles outside the shadow pass, and the town is split into
+  // chunks so that a camera facing the sea does not draw it.
+  // Re-measured 26 Dec 2026 for the ground wear and the parked trailers, on top of the surroundings above: start 1,285,860 to
+  // 1,299,620 triangles, overview 357 to 362 calls and 482,106 to 519,688, yard close-up 148 to 151 calls and 684,354 to
+  // 705,990. The wear is one call; the trailers are three, and nearly all of the triangles (counted twice where they cast
+  // shadows). Worth it: the lanes look driven and the landside looks used. Start fell from 891 to 852 calls for another reason:
+  // the 4.5 m stall pitch (engine 0.76.0) puts other boxes and trucks in view at the fixed run point.
+  start: { calls: 852, triangles: 1_299_620 },
+  overview: { calls: 362, triangles: 519_688 },
+  'yard-closeup': { calls: 151, triangles: 705_990 },
 }

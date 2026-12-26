@@ -7,11 +7,10 @@
         "scenery-shore",
         "scenery-anchorage",
         "scenery-tanks",
-        "scenery-landside",
-        "scenery-town"
+        "scenery-landside"
       ],
       "maxTriangles": 8000,
-      "maxDrawCalls": 5
+      "maxDrawCalls": 4
     }
   },
   "heroCaps": {
@@ -402,7 +401,7 @@
       ]
     },
     "backdrop": {
-      "$comment": "TT-28: distant low-poly backdrop meshes (Rock, hills, coastline).",
+      "$comment": "TT-28: distant low-poly backdrop meshes (Rock, coastline).",
       "lods": {
         "LOD0": {
           "maxTriangles": 4000,
