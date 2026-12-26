@@ -18,6 +18,7 @@ import { DEFAULT_LAYOUT } from '../scenario/builder'
 import { HALF_OFFSET_M, slotZ, tierBaseY, VESSEL_CLASSES } from '../scenario/vesselClasses'
 import malaccamaxMeta from '../assets/models/sts/sts-malaccamax.meta.json'
 import sppMeta from '../assets/models/sts/sts-super-post-panamax.meta.json'
+import shcMeta from '../assets/models/shc/shc.meta.json'
 import atlas from '../assets/models/sts/sts-atlas.json'
 import { AssetRig, type RigMeta } from '../modules/assetRig'
 
@@ -223,6 +224,34 @@ for (const c of CLASSES) {
       expect(meta.branding.note).toMatch(/no logo artwork/)
       expect(meta.branding.craneNumbers.first).toBe(101)
       expect(meta.branding.craneNumbers.count).toBeGreaterThanOrEqual(24)
+    })
+
+    it('hangs nothing in the lanes between the legs lower than a shuttle carrier plus a metre, in every LOD', async () => {
+      await MeshoptDecoder.ready
+      const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
+      const doc = await io.read(GLB)
+      // From the waterside edge of the first ground lane to just short of the landside legs, any X: cranes stop anywhere.
+      const laneFrom = DEFAULT_LAYOUT.stsGroundLaneZ0M - meta.sceneMounting.waterRailZ - shcMeta.dimensions.widthM / 2
+      const laneTo = meta.geometry.railGaugeM.value - 1.5
+      for (const lod of LODS) {
+        const node = doc.getRoot().listNodes().find((n) => n.getName() === `gantry_geo${lod === 'LOD0' ? '' : `_${lod.toLowerCase()}`}`)!
+        const m = new THREE.Matrix4().fromArray(node.getWorldMatrix())
+        let lowest = Infinity
+        for (const prim of node.getMesh()!.listPrimitives()) {
+          const pos = prim.getAttribute('POSITION')!
+          const idx = prim.getIndices()!
+          for (let t = 0; t < idx.getCount(); t += 3) {
+            const tri = [0, 1, 2].map((k) => {
+              const [x, y, z] = pos.getElement(idx.getScalar(t + k), [0, 0, 0])
+              return new THREE.Vector3(x, y, z).applyMatrix4(m)
+            })
+            const zs = tri.map((p) => p.z)
+            if (Math.max(...zs) > laneFrom && Math.min(...zs) < laneTo) lowest = Math.min(lowest, ...tri.map((p) => p.y))
+          }
+        }
+        expect(lowest, lod).toBeGreaterThan(shcMeta.dimensions.heightM + 1)
+        expect(lowest, `${lod}: the sill beams are found`).toBeLessThan(20)
+      }
     })
 
     it('exposes the amber beacon mount points on the gantry, two per leg and two per portal beam', () => {
