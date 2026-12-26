@@ -42,10 +42,11 @@ function dropGoogleTag(mode: string): Plugin {
 /**
  * Paths the dev server never watches: other agents' worktrees under this checkout and the build and test output
  * folders, so a build in another worktree does not reload a running game (Yardshift round 9). The worktrees pattern
- * is anchored at this config's folder: a dev server running inside a worktree still watches its own files.
+ * is anchored at this config's folder: a dev server running inside a worktree still watches its own files. It is
+ * written with forward slashes: a Windows backslash in a glob is an escape, so the pattern would match nothing.
  */
 export const DEV_WATCH_IGNORED = [
-  `${fileURLToPath(new URL('./.claude/worktrees', import.meta.url))}/**`,
+  `${fileURLToPath(new URL('./.claude/worktrees', import.meta.url)).replaceAll('\\', '/')}/**`,
   '**/.smoke-dist/**',
   '**/.smoke-build/**',
   '**/.smoke-results/**',

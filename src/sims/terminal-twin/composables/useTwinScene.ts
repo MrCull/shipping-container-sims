@@ -18,6 +18,7 @@ import { stepCameraPose, type CameraPose } from '../modules/cameraKeys'
 import { viewPresetPose, type ViewPresetName } from '../modules/viewPresets'
 import { hourOfDay } from '../modules/atmosphere'
 import { DrawSchedule } from '../modules/drawSchedule'
+import { GpuFrameTimer } from '../modules/gpuTimer'
 import { openingCamera, SceneDriver } from '../modules/sceneDriver'
 import { SceneRenderer } from '../modules/sceneRenderer'
 import type { SceneModel } from '../modules/sceneModel'
@@ -46,6 +47,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   const viewProjection = new THREE.Matrix4()
   let appliedKey: string | null = null
   let lastReportAt = 0
+  let gpuTimer: GpuFrameTimer | null = null
   /** Smoothed main-thread ms per frame (pose + render submit). */
   let cpuMs = 0
   /** The part of it spent posing the scene (`view.update`), without the render submit. */
@@ -292,7 +294,9 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     if (!renderer || !camera || !view) return null
     camera.updateMatrixWorld()
     renderer.shadowMap.needsUpdate = view.updateShadow(camera, `${lastPoseKey}|${lastContentKey}`, withShadows)
+    if (perf.benchmark !== null) gpuTimer?.begin()
     renderer.render(view.scene, camera)
+    gpuTimer?.end()
     lastRender = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }
     return { ...lastRender }
   }
@@ -391,6 +395,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     if (el && webglAvailable()) {
       try {
         renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+        gpuTimer = new GpuFrameTimer(renderer.getContext() as WebGL2RenderingContext)
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
         renderer.shadowMap.enabled = true
         renderer.shadowMap.type = THREE.PCFShadowMap
@@ -461,6 +466,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
         if (info) perf.report({ ...perf.stats, calls: info.calls, triangles: info.triangles })
         return info
       },
+      takeGpuTimes: () => gpuTimer?.take() ?? null,
       stats: () => (view ? { ...view.stats(), frames: framesRendered, render: { ...lastRender } } : null),
       liveries: () => view?.renderedLiveries() ?? null,
       rigs: () => view?.renderedRigs() ?? null,

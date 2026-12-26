@@ -26,11 +26,12 @@ git -C "$repo" commit -q --allow-empty -m "main: base"
 
 new_wt() { # new_wt <name>: a worktree on its own branch, returned as its absolute path
   git -C "$repo" worktree add -q -b "wt-$1" "$scratch/$1" main
-  echo "$scratch/$1"
+  (cd "$scratch/$1" && pwd -P)
 }
-is_listed() { git -C "$repo" worktree list --porcelain | grep -qx "worktree $1"; }
+as_git() { cygpath -m "$1" 2>/dev/null || echo "$1"; } # the path as git prints it (C:/... on Windows)
+is_listed() { git -C "$repo" worktree list --porcelain | grep -qx "worktree $(as_git "$1")"; }
 is_locked() { # is_locked <path>: true when that worktree (only it) carries a lock line
-  git -C "$repo" worktree list --porcelain | awk -v p="$1" '/^worktree /{cur=substr($0,10)} /^locked/ && cur==p {f=1} END{exit !f}'
+  git -C "$repo" worktree list --porcelain | awk -v p="$(as_git "$1")" '/^worktree /{cur=substr($0,10)} /^locked/ && cur==p {f=1} END{exit !f}'
 }
 start_in() { # start_in <dir>: a sleep whose working directory is <dir>; its pid is left in $started (not via $(...):
   # a background child holding the capture pipe would block the test)
@@ -82,6 +83,34 @@ out="$(cd "$repo" && "$helper" "$wt" 2>&1)"; code=$?
 check "unlocked worktree in use is refused with non-zero exit ($out)" "$([ "$code" -ne 0 ]; echo $?)"
 check "unlocked worktree in use is still on disk" "$([ -d "$wt" ]; echo $?)"
 kill "$pid" 2>/dev/null
+
+# Case 6: a file past Windows' 260-character path limit (pnpm's node_modules): removed with the folder. Ignored files do
+# not count as uncommitted work.
+wt="$(new_wt long)"
+echo node_modules > "$repo/.git/info/exclude"
+deep="$wt/node_modules/$(printf 'd%.0s' {1..90})/$(printf 'e%.0s' {1..90})/$(printf 'f%.0s' {1..90})"
+mkdir -p "$deep" && echo x > "$deep/file.txt"
+check "long path test file exists" "$([ -f "$deep/file.txt" ]; echo $?)"
+out="$(cd "$repo" && "$helper" "$wt" 2>&1)"; code=$?
+check "worktree with a long path is removed ($out)" "$code"
+check "worktree with a long path is gone from disk" "$([ ! -e "$wt" ]; echo $?)"
+
+# Case 7: folder links in node_modules (pnpm's layout), one of them pointing out of the worktree: the links go, what they
+# point at stays.
+link() { # link <new link> <existing folder>: a junction on Windows, as pnpm makes, else a symlink
+  if command -v cygpath >/dev/null; then cmd //c mklink //J "$(cygpath -w "$1")" "$(cygpath -w "$2")" >/dev/null; else ln -s "$2" "$1"; fi
+}
+wt="$(new_wt links)"
+mkdir -p "$scratch/outside" "$wt/node_modules/.pnpm/a/node_modules/a" "$wt/node_modules/.pnpm/b/node_modules"
+echo keep > "$scratch/outside/keep.txt"
+link "$wt/node_modules/out" "$scratch/outside"
+link "$wt/node_modules/a" "$wt/node_modules/.pnpm/a/node_modules/a"
+link "$wt/node_modules/.pnpm/b/node_modules/a" "$wt/node_modules/.pnpm/a/node_modules/a"
+check "the outside link works before the removal" "$([ -f "$wt/node_modules/out/keep.txt" ]; echo $?)"
+out="$(cd "$repo" && "$helper" "$wt" 2>&1)"; code=$?
+check "worktree with folder links is removed ($out)" "$code"
+check "worktree with folder links is gone from disk" "$([ ! -e "$wt" ]; echo $?)"
+check "the folder a link pointed at keeps its file" "$([ -f "$scratch/outside/keep.txt" ]; echo $?)"
 
 echo "$fails failing"
 [ "$fails" -eq 0 ]

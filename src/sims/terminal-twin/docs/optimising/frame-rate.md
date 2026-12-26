@@ -119,6 +119,8 @@ How to run it:
 1. Open the production site (or `pnpm run build && pnpm run preview`, then `/sim/terminal-twin`) in the browser and on the GPU you want to measure.
    Close other heavy tabs, keep this tab in front (a hidden tab throttles animation frames). "1080p window" means a maximised
    browser on a 1920x1080 screen; do not resize it during the run. The JSON records the canvas size, so a short viewport is visible.
+   Compare production builds only: a dev server once read 30 fps on a laptop where both production builds held 60. If fps looks
+   capped, time bare animation frames on a blank page of the same size before you blame the window or the power plan.
 2. Press **Start** on any scenario, open the performance readout (the FPS button in the top bar, or press P) and click
    **Benchmark**; the button only exists in a running sim. It restarts the sim on the TTI baseline preset (its own seed), runs it flat out to 7,200 s, then plays
    the tour unattended. About 6 minutes. The button shows `Benchmark n of 20: <stage>`; **Cancel benchmark** stops it without a file.
@@ -132,14 +134,18 @@ High. Auto is not benchmarked (it chooses between the three). A stage lasts at l
 The file (`format` 1) has `machine` (user agent, cores, memory, pixel ratio, screen, canvas size, GPU as the browser names it),
 `build` (engine version, build time, commit, `production`), `scenario`, `settings`, and per stage: `fps`, `frameMs`
 (`p50`, `p95`, `p99`, `longest`, gaps between animation frames), `poseMs` and `cpuMs` (means of the panel's moving averages),
-`drawCalls`, `triangles` and `boxesPosed` (`mean`, `max`), `heroFaces`, `achievedSpeed` (sim seconds per wall second the display
+`gpuMs` (`mean`, `p50`, `p95` of the GPU time per drawn frame, `modules/gpuTimer.ts`; null without a GPU timer, missing before
+2026-12-26), `drawCalls`, `triangles` and `boxesPosed` (`mean`, `max`), `heroFaces`, `achievedSpeed` (sim seconds per wall second the display
 clock really advanced), the sim time span, and `simEnded`. Read `achievedSpeed` against `speed` in the x1200 and x3600 stages.
 
 `?benchmark=quick` in the page URL runs a shortened tour (tracer fixture, Low only, 7 stages of under a second); the prod smoke
 `terminal-twin-benchmark.prod.smoke.ts` uses it and checks the JSON is complete, never its numbers. A software-GL run
 (headless, CI) is only good for that: its fps and ms mean nothing.
 
-**Reading the file:** `pnpm run tt:frame-report <file.json>` prints the machine, build, one row per stage and the headline numbers below; `--record` also copies the file into `docs/benchmarks/`. Do not hand-roll a reader.
+**Reading the file:** `pnpm run tt:frame-report <file.json>` prints the machine, build, one row per stage and the headline numbers below.
+**Comparing two builds:** `pnpm run tt:frame-report <before.json> <after.json>` prints `before > after` per stage and names the stages that
+dropped below 60 fps (repeat those before you judge) and anything that makes the comparison unfair. At the 60 Hz cap fps hides
+graphics cost: judge by the mean `gpuMs`. `--record` also copies the file or files into `docs/benchmarks/`.
 
 **Where to record the result:** `docs/benchmarks/` holds the file (`--record` creates it); add one line, date, machine,
 browser and the headline numbers (Overview High fps and p99, close-up High fps, the x3600 `achievedSpeed`), in the
@@ -167,7 +173,7 @@ Recorded numbers section below. The laptop run is #262.
 | Shadows | `shadows`, `shadowMapSize`; night drops the shadow pass | the shadow pass roughly doubles triangles (Low has half the triangles of Medium) | since 25 Dec 2026 the map is drawn every second frame while things move and never when still (`modules/sunShadow.ts`); each skipped pass saves about half the draw calls |
 | Idle drawing | `modules/drawSchedule.ts` | paused and still: 4 draws a second | battery and fan noise, not fps |
 | Render resolution | `resolutionScale` (0.65 / 0.85 / 1, cap 2 x DPR) | fill-rate only | no help when main-thread bound |
-| Sky, water, ground | `modules/skyDome.ts`, `water.ts`, `groundDetail.ts` | per-pixel cost only, one extra draw call (the sky) | the same on every level; `resolutionScale` scales it; not yet measured on a laptop GPU |
+| Sky, water, ground | `modules/skyDome.ts`, `water.ts`, `groundDetail.ts` | per-pixel cost only, one extra draw call (the sky) | the same on every level; `resolutionScale` scales it; no GPU cost found on the Arc 130V laptop (see Recorded numbers, #471), Iris Xe not measured |
 | Night glow | `nightLights` | glow points drawn | 2 draw calls in all |
 | Pose cost | `SceneModel.containerPose`, `yardPoses`, `wantsContainerOwners`, colour budget | the real limit today | see "What has been tried" |
 
@@ -296,6 +302,13 @@ triangles (covered by `sts-asset.test.ts` caps), a 1080p window, a production bu
   - 60 fps holds in all 20 stages (59.4 to 60.0). Overview High 59.9 fps, p99 16.8 ms, `cpuMs` 4.37 before, 4.32 after; crane High 3.66 then 4.01; fly-through High 4.32 then 4.69; x3600 achieved x2,825.7, longest frame 100 ms (66.6 before).
   - `cpuMs` is 0.3 ms (8 %) higher on average and higher in 18 of 20 stages: inside the 10 % noise band, but consistent. Draw calls rise by at most 4 and triangles by at most 0.6 %.
   - One run each, both at the 60 Hz vsync cap, so any extra GPU cost is hidden. Check on the Iris Xe laptop.
+
+- **Sky, moving water, ground detail and thriftier shadows (#471) on the same laptop, 2026-12-25 23:24 and 23:29 UTC, ENGINE_VERSION 0.75.0.** Local production builds of main (15aea33) and the PR head (175adb0), run back to back in the same pane at 1280x622 CSS px and dpr 1.5, on mains power, sound muted, `bench-preflight.sh` clean. Files: `docs/benchmarks/terminal-twin-benchmark-20261225T232405Z-pane-arc-130v-main.json` and `docs/benchmarks/terminal-twin-benchmark-20261225T232959Z-pane-arc-130v-pr471.json`.
+  - Main holds 60 fps in all 20 stages, the PR in 19. Yard High dipped to 48.5 fps on the PR (p99 33.7 ms, longest 66.6 ms) with normal CPU and GPU times; three 6 s repeats per build all held 60 fps, so it is recorded as a one-off.
+  - GPU time per frame (mean of the stage medians) 7.4 ms on main, 7.1 ms on the PR; `cpuMs` 3.9 ms on both. Close-up High GPU 12.1 then 11.6 ms, Overview High 7.3 then 6.9 ms; x3600 achieved x2,828 then x2,813.
+  - Close-up High draws 410 then 116 calls and 857k then 479k triangles; crane High 395 then 196 calls. On Low (no shadow pass to save) `cpuMs` is 0.2 to 0.3 ms higher in every view. Overview Low GPU 3.4 then 5.2 ms did not repeat (4.7 and 3.3 on main, 4.3 and 3.1 on the PR).
+  - A 1600x900 window (canvas 2400x1138 device px) also held 60 fps on High on both builds in the Overview, Yard, Quay and Gate presets.
+  - GPU times are not in the JSON files: they come from an `EXT_disjoint_timer_query_webgl2` query wrapped around each animation frame during the same runs, and at the vsync cap the GPU may lower its clock, so compare them only with each other. One full run per build. Night, Auto and the Iris Xe laptop were not measured.
 
 - **`@load` specs and `tt:baseline` on the Iris Xe laptop (#262), 2026-11-22, engine 0.58.0, dev server, Playwright `--headed` (real Iris Xe; headless is SwiftShader).** Both `@load` specs had failed for one cause that was not load: they waited for more than 10 000 containers, but a fresh load of the TTI baseline holds 9 172, so the wait timed out on any GPU. Threshold lowered to 8 000. Container-closeup (10-box view vs Overview) then passes. Colour-by **fails on `dwell`**: pose ms per frame on the full TTI yard, livery base 3.4 to 3.5, line 2.6 to 3.9, pod 4.1 to 4.4, weight 2.2 to 3.9, iso 1.8 to 2.6, special 2.4 to 3.2, flow 2.4 to 2.9, **dwell 13.6 then 22.2** (limit base x 1.5 + 3 ms). Reproduced twice. Cause: `SceneRenderer.update` forced a full pose of every box each frame in a time-based mode (`dwell`, `departure`, `transit`), undoing posing by custody (#250). Fixed: a time-based mode now poses fully only when its 30 s colour bucket turns over or a pass ran out of colour budget; the colour-by smoke (with the `@load` spec) passes headed. `tt:baseline --skip-posing` ran in headless Chromium, so its rates (x60 40, x600 57, x1200 111, x3600 101 sim s per wall s) are software-GL and do not answer the #253 re-measure; that needs an engine-only run (`--skip-posing` in a headed browser or the in-process measure).
 
