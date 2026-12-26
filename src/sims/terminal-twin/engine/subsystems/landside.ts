@@ -34,7 +34,10 @@ import {
   landsideGraphOf,
   landsideRoute,
   queueSlotAt,
+  ROAD_HALF_WIDTH_M,
   stallReverseOf,
+  TRUCK_FRONT_M,
+  TRUCK_ZONE_CLEARANCE_M,
   queueSlotZ,
   type GateLaneLayout,
   type HoldingLayout,
@@ -1100,9 +1103,9 @@ function resolveStall(ctx: EngineContext, truckId: string, stallId: string | nul
  * #455: the way into a transfer stall, reversing in. From `from` (a gate kiosk or a holding position; out of a holding
  * spur the truck reverses, #454) it drives east past the stall's junction to the set-up point, marks
  * `TruckReversingIntoStall`, pauses `alignPauseS` to line up, then backs in at `reverseSpeedMps`: west along the road
- * to the junction, then down the spur (both legs marked reverse). From reaching the junction until it is in, it holds
- * the junction, every road section and intersection out to the set-up point, and its own stall zone; never a
- * neighbouring stall. Instant mode: the pause and the legs take no time, the events keep their order.
+ * to the junction, then down the spur (both legs marked reverse). From reaching the junction it holds the junction and
+ * every road section and intersection out to the set-up point until its cab is off the road, and its own stall zone until
+ * it is in; never a neighbouring stall. Instant mode: the pause and the legs take no time, the events keep their order.
  */
 function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, from: string, stallId: string): void {
   const graph = graphOf(ctx)
@@ -1124,7 +1127,9 @@ function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, fr
   const zones = new Set<string>()
   for (const id of rev.path) if (graph.nodes[id].zone) zones.add(graph.nodes[id].zone as string)
   for (const w of back) if (w.edgeZone) zones.add(w.edgeZone)
-  for (const zone of zones) trip.hold(zone, atJunction, trip.s)
+  // the road is free again once the cab is back past its edge; the stall is held until the truck is in (`hold` adds the clearance)
+  const cabOffRoad = Math.min(trip.s, trip.s - rev.edges[1].lengthM + ROAD_HALF_WIDTH_M + TRUCK_FRONT_M)
+  for (const zone of zones) trip.hold(zone, atJunction, zone === stallId ? trip.s : cabOffRoad - TRUCK_ZONE_CLEARANCE_M)
 }
 
 /** Plan and reserve the truck's trip from where it stands to its stall (reserved already) and announce it. */

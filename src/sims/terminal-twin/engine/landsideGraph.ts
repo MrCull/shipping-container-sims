@@ -59,11 +59,12 @@ export const GATE_ISLAND_W_M = 1.2
 export const QUEUE_PITCH_M = 19
 /** [A] Distance a vehicle reserves before and after a conflict point (m): roughly a truck length. */
 export const TRUCK_ZONE_CLEARANCE_M = 10
-/**
- * From a stall centre to the centre line of the inbound road (m). A parked truck reaches 9.5 m forward of the stall centre
- * (the box centre) and the drawn road is 7 m wide, so 14.5 m leaves its cab 1.5 m short of the road edge.
- */
-const ROAD_GAP_M = 14.5
+/** Front of a truck's cab ahead of its centre, the box centre (m). */
+export const TRUCK_FRONT_M = 9.5
+/** Half the width of a terminal road as drawn (m). */
+export const ROAD_HALF_WIDTH_M = 3.5
+/** From a stall centre to the centre line of the inbound road (m): a parked truck's cab stops 1.5 m short of the road edge. */
+const ROAD_GAP_M = ROAD_HALF_WIDTH_M + TRUCK_FRONT_M + 1.5
 /** Between the centre lines of the two roads (m). */
 const ROAD_PITCH_M = 8
 /** [A] Longest conflict zone on the outbound road (m): longer sections are cut into pieces so trucks leaving pipeline (about the inbound stall pitch). */

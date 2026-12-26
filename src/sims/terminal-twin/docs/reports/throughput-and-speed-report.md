@@ -391,3 +391,26 @@ Rail-wait classes, cycle 2 (195,007 s):
 **0.5 slice** (`TTI_MOVES_SCALE` 0.5 by a local edit, reverted; `--until time:40000`): `hatch-clear` keeps today's order on V001 and V002 there, so the run equals `as-today` in every number (940 moves, 106,083 s rail wait, 90.5 % discharge / discharge, 0 violations; only the event-log hash differs, since the decision log names the strategy).
 
 **Outcome.** Target missed: -9.8 % against -25 %. Hatch-replace waits fall by almost half, but load / load and load / discharge waits (the cranes' own order, not covers) take over as the next 52.6 %. What is left of hatch-replace / load sits on boundary bays whose cranes meet at the end of their ranges (STS106 on V003 H13, STS105 on V002 H07, STS102 on V001 H06 and V005 H04). Direction alone cannot move it, and the estimator (mean start error 1.4 to 14 thousand s) cannot time it. Next levers, not built: a laydown claim that avoids a neighbour's range (engine change), a split that leaves a bay gap at each boundary, and an estimator calibrated from measured crane pace.
+
+## Step: the peak-day truck slowdown after the road moved back (ENGINE_VERSION 0.79.0 to 0.80.0)
+
+**Question.** 0.77.0 moved the terminal road 4.5 m away from the stalls so that parked cabs stay off it. Peak-day truck turnaround looked worse (about 46 to 50 minutes in 5 rough runs). Is that real, and why?
+
+**Method.** Preset "TTI Algeciras, peak day", moves scale 0.1, seeds 1 to 7 and 99, the same seeds in every variant, on the 0.79.0 engine: `ROAD_GAP_M` 10 (the road as before 0.77.0), 14.5 (0.79.0), and 14.5 with the 0.80.0 road release. Turnaround is `landside.totalTurnaroundS.mean`; differences are paired by seed against 0.79.0, with 95 % confidence intervals.
+
+| Variant | Turnaround, first 4 h | Difference | Trucks out in 4 h | Turnaround, 12 h | Difference |
+|---|---|---|---|---|---|
+| Old road, 10 m | 56.5 min | -4.4 +/- 0.7 min | 475 | 46.5 min | -3.4 +/- 3.7 min |
+| 0.79.0, 14.5 m | 60.9 min | | 455 | 49.9 min | |
+| 0.80.0, 14.5 m, road released when the cab is off it | 57.7 min | -3.2 +/- 1.6 min | 469 | 46.1 min | -3.8 +/- 3.8 min |
+
+At moves scale 1 (seed 1, first 4 h) 0.80.0 gives 57.4 min against 59.5 min.
+
+**Cause.** The slowdown is real. The longer reverse takes only 2.25 s more (25.8 s to 28.1 s from the set-up point), but a reversing truck shuts the only inbound road, which every truck in and out uses, and that road is the bottleneck: trips start only when their whole way is clear, so a truck stands about 40 s at the kiosk and holds its gate lane. The gate passes about 115 trucks/h against 216/h booked in the first two hours, so the queue multiplies the 2 s into minutes. Of the 61 minutes, 53 are the gate queue; stalls and holding positions are not short.
+
+**Fix.** The road was held until the truck had stopped. With the road moved back the cab is off it 1.5 m earlier, so the hold now ends there (about 1.4 s earlier). The road geometry and the reverse itself are unchanged.
+
+**Not built.**
+
+- Trucks passing a reversing truck: in a what-if where the reverse does not hold the road at all, turnaround in the first 4 h falls to 29.5 min (seeds 1, 2, 3 and 99). The road is drawn 7 m wide, two lanes, but the engine drives it as one. This is an upper bound: a real reverse still sweeps both lanes for part of the time.
+- The teardrop loop as two zones: about 1.7 min less, but a truck coming out of the loop would swing across one going in.

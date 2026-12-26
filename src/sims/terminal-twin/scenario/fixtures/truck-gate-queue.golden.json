@@ -3,7 +3,7 @@
   "seed": 8,
   "status": "ended",
   "endReason": "simDurationS >= 9000",
-  "eventLogHash": "15c806aa0ad7ef",
+  "eventLogHash": "0540da49e43a2f",
   "kpis": {
     "simTimeS": 9000,
     "eventsProcessed": 1147,
@@ -367,7 +367,7 @@
       "gateQueue": 0,
       "gateQueueMax": 12,
       "turnTimeS": {
-        "mean": 364.091,
+        "mean": 363.787,
         "max": 523.153
       },
       "gateWaitS": {
@@ -391,7 +391,7 @@
         "max": 53.451
       },
       "totalTurnaroundS": {
-        "mean": 1043.215,
+        "mean": 1042.911,
         "max": 1787.341
       },
       "road": {
