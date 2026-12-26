@@ -2,11 +2,12 @@
 import TtIcon from './ui/TtIcon.vue'
 import { computed, ref } from 'vue'
 import { useTwinStore } from '../store/twinStore'
-import { SPEEDS } from '../modules/twinController'
+import { QUICK_SPEEDS, SPEEDS } from '../modules/twinController'
 import { fromLocalInputValue, simDate, toLocalInputValue } from '../modules/time'
 import { t, type MessageKey } from '../i18n/messages'
 import { ROB_DISPLAY_MODES } from '../modules/colourBy'
 import PerfPanel from './PerfPanel.vue'
+import { useHudMenu } from '../composables/useHudMenu'
 import { useHudStore } from '../store/hudStore'
 import { useThemeStore } from '../store/themeStore'
 import LocaleDateTimeInput from './LocaleDateTimeInput.vue'
@@ -16,6 +17,18 @@ withDefaults(defineProps<{ showGraphics?: boolean }>(), { showGraphics: true })
 const store = useTwinStore()
 const hud = useHudStore()
 const themes = useThemeStore()
+const speedRoot = ref<HTMLElement | null>(null)
+const { open: speedsOpen, toggle: toggleSpeeds } = useHudMenu('speeds', speedRoot)
+const displayRoot = ref<HTMLElement | null>(null)
+const { open: displayOpen, toggle: toggleDisplay } = useHudMenu('display', displayRoot)
+
+/** The quick speeds, plus the current one when it was picked from the menu. */
+const shownSpeeds = computed(() => SPEEDS.filter((s) => QUICK_SPEEDS.includes(s) || s === store.speed))
+
+function pickSpeed(speed: (typeof SPEEDS)[number]): void {
+  store.setSpeed(speed)
+  hud.closeMenu()
+}
 
 const clock = computed(() => store.fmt.clock(store.choice.startDateTime, store.displayTime))
 
@@ -86,33 +99,72 @@ async function submitRunTo(): Promise<void> {
       </div>
 
       <div
-        class="speeds"
-        role="group"
-        :aria-label="t('topbar.speedGroup')"
+        ref="speedRoot"
+        class="speed-control"
+        data-tt-popup
       >
-        <button
-          class="speed-btn"
-          :class="{ active: store.paused }"
-          :aria-pressed="store.paused"
-          :disabled="ended"
-          :title="ended ? t('topbar.endedHint') : store.paused ? t('topbar.resume') : t('topbar.pause')"
-          :aria-label="store.paused ? t('topbar.resume') : t('topbar.pause')"
-          @click="store.togglePause()"
+        <div
+          class="speeds"
+          role="group"
+          :aria-label="t('topbar.speedGroup')"
         >
-          <TtIcon :name="store.paused ? 'play' : 'pause'" />
-        </button>
-        <button
-          v-for="s in SPEEDS"
-          :key="s"
-          class="speed-btn"
-          :class="{ active: !store.paused && store.speed === s }"
-          :aria-pressed="!store.paused && store.speed === s"
-          :data-speed="s"
-          :disabled="ended"
-          @click="store.setSpeed(s)"
+          <button
+            class="speed-btn"
+            :class="{ active: store.paused }"
+            :aria-pressed="store.paused"
+            :disabled="ended"
+            :title="ended ? t('topbar.endedHint') : store.paused ? t('topbar.resume') : t('topbar.pause')"
+            :aria-label="store.paused ? t('topbar.resume') : t('topbar.pause')"
+            @click="store.togglePause()"
+          >
+            <TtIcon :name="store.paused ? 'play' : 'pause'" />
+          </button>
+          <button
+            v-for="s in shownSpeeds"
+            :key="s"
+            class="speed-btn"
+            :class="{ active: !store.paused && store.speed === s }"
+            :aria-pressed="!store.paused && store.speed === s"
+            :data-speed="s"
+            :disabled="ended"
+            @click="store.setSpeed(s)"
+          >
+            {{ t('topbar.speed', { speed: s }) }}
+          </button>
+          <button
+            type="button"
+            class="speed-btn"
+            :class="{ open: speedsOpen }"
+            :aria-expanded="speedsOpen"
+            aria-haspopup="true"
+            :aria-label="t('topbar.moreSpeeds')"
+            :title="t('topbar.moreSpeeds')"
+            :disabled="ended"
+            data-testid="tt-speed-menu"
+            @click="toggleSpeeds()"
+          >
+            <TtIcon name="down" />
+          </button>
+        </div>
+        <div
+          v-if="speedsOpen"
+          class="speed-pop"
+          role="group"
+          :aria-label="t('topbar.moreSpeeds')"
+          data-testid="tt-speed-menu-panel"
         >
-          {{ t('topbar.speed', { speed: s }) }}
-        </button>
+          <button
+            v-for="s in SPEEDS"
+            :key="s"
+            type="button"
+            class="speed-btn"
+            :class="{ active: !store.paused && store.speed === s }"
+            :aria-pressed="!store.paused && store.speed === s"
+            @click="pickSpeed(s)"
+          >
+            {{ t('topbar.speed', { speed: s }) }}
+          </button>
+        </div>
       </div>
       <span
         v-if="showAchieved"
@@ -125,26 +177,31 @@ async function submitRunTo(): Promise<void> {
         v-show="!hud.collapsed.topBar"
         class="actions"
       >
+        <span
+          class="status"
+          :class="status"
+          data-testid="tt-status"
+        >{{ t(`status.${status}`) }}</span>
         <button
-          class="action-btn"
+          class="action-btn icon-btn"
           data-testid="tt-topbar-step"
           :disabled="store.busy || ended"
           :title="t('debug.stepHint')"
           @click="store.step().catch(() => {})"
         >
-          <TtIcon name="step" /> {{ t('debug.step') }}
+          <TtIcon name="step" /><span class="action-text">{{ t('debug.step') }}</span>
         </button>
         <div
           class="run-to"
           data-tt-popup
         >
           <button
-            class="action-btn"
+            class="action-btn icon-btn"
             :disabled="store.busy || ended"
-            :title="ended ? t('topbar.endedHint') : undefined"
+            :title="ended ? t('topbar.endedHint') : t('topbar.runTo')"
             @click="openRunTo"
           >
-            <TtIcon name="skip" /> {{ t('topbar.runTo') }}
+            <TtIcon name="skip" /><span class="action-text">{{ t('topbar.runTo') }}</span>
           </button>
           <form
             v-if="runToOpen"
@@ -192,28 +249,29 @@ async function submitRunTo(): Promise<void> {
           </form>
         </div>
         <button
-          class="action-btn"
+          class="action-btn icon-btn"
           :disabled="store.busy"
-          :title="t('topbar.resetHint')"
+          :title="`${t('topbar.reset')}: ${t('topbar.resetHint')}`"
           @click="store.reset()"
         >
-          <TtIcon name="reset" /> {{ t('topbar.reset') }}
+          <TtIcon name="reset" /><span class="action-text">{{ t('topbar.reset') }}</span>
         </button>
         <button
-          class="action-btn"
+          class="action-btn icon-btn"
           :disabled="store.busy"
+          :title="t('topbar.newScenario')"
           @click="store.newScenario()"
         >
-          <TtIcon name="plus" /> {{ t('topbar.newScenario') }}
+          <TtIcon name="plus" /><span class="action-text">{{ t('topbar.newScenario') }}</span>
         </button>
         <button
-          class="action-btn"
+          class="action-btn icon-btn"
           data-testid="tt-saves-button"
           :disabled="store.busy"
           :title="t('topbar.savesHint')"
           @click="store.openSaves()"
         >
-          <TtIcon name="save" /> {{ t('topbar.saves') }}
+          <TtIcon name="save" /><span class="action-text">{{ t('topbar.saves') }}</span>
         </button>
         <button
           class="action-btn"
@@ -225,6 +283,77 @@ async function submitRunTo(): Promise<void> {
         >
           <TtIcon name="chart" /> {{ t('topbar.dashboard') }}
         </button>
+        <div
+          ref="displayRoot"
+          class="display-menu"
+          data-tt-popup
+        >
+          <button
+            type="button"
+            class="action-btn"
+            :class="{ open: displayOpen }"
+            :aria-expanded="displayOpen"
+            aria-haspopup="true"
+            :title="t('topbar.displayHint')"
+            data-testid="tt-display-menu"
+            @click="toggleDisplay()"
+          >
+            <TtIcon name="sliders" /> {{ t('topbar.display') }}
+          </button>
+          <div
+            v-if="displayOpen"
+            class="settings"
+            role="group"
+            :aria-label="t('topbar.settings')"
+            data-hud-region="settings"
+            data-testid="tt-settings"
+          >
+            <div
+              class="rob-display"
+              role="group"
+              :aria-label="t('topbar.rob')"
+              :title="t('topbar.robHint')"
+              data-testid="tt-rob-display"
+              :data-mode="store.robDisplay"
+            >
+              <span class="rob-label">{{ t('topbar.rob') }}</span>
+              <button
+                v-for="m in ROB_DISPLAY_MODES"
+                :key="m"
+                type="button"
+                class="action-btn rob-btn"
+                :class="{ active: store.robDisplay === m }"
+                :aria-pressed="store.robDisplay === m"
+                :data-testid="`tt-rob-${m}`"
+                @click="store.setRobDisplay(m)"
+              >
+                {{ t(`topbar.rob.${m}` as MessageKey) }}
+              </button>
+            </div>
+            <button
+              class="action-btn"
+              :class="{ active: store.lockDaylight }"
+              :aria-pressed="store.lockDaylight"
+              :title="t('topbar.daylightHint')"
+              data-testid="tt-daylight-toggle"
+              @click="store.toggleLockDaylight()"
+            >
+              <TtIcon name="sun" /> {{ t('topbar.daylight') }}
+            </button>
+            <button
+              class="action-btn help-btn theme-btn"
+              type="button"
+              :title="themes.theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
+              :aria-label="themes.theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
+              :data-theme="themes.theme"
+              data-testid="tt-theme-toggle"
+              @click="themes.toggle()"
+            >
+              <TtIcon :name="themes.theme === 'dark' ? 'moon' : 'sun'" />
+            </button>
+            <PerfPanel v-if="showGraphics" />
+          </div>
+        </div>
         <button
           class="action-btn help-btn"
           :title="t('topbar.shortcuts')"
@@ -234,70 +363,13 @@ async function submitRunTo(): Promise<void> {
         >
           <TtIcon name="help" />
         </button>
-        <span
-          class="status"
-          :class="status"
-          data-testid="tt-status"
-        >{{ t(`status.${status}`) }}</span>
       </div>
-    </div>
-    <div
-      v-show="!hud.collapsed.topBar"
-      class="settings"
-      role="group"
-      :aria-label="t('topbar.settings')"
-      data-hud-region="settings"
-      data-testid="tt-settings"
-    >
-      <div
-        class="rob-display"
-        role="group"
-        :aria-label="t('topbar.rob')"
-        :title="t('topbar.robHint')"
-        data-testid="tt-rob-display"
-        :data-mode="store.robDisplay"
-      >
-        <span class="rob-label">{{ t('topbar.rob') }}</span>
-        <button
-          v-for="m in ROB_DISPLAY_MODES"
-          :key="m"
-          type="button"
-          class="action-btn rob-btn"
-          :class="{ active: store.robDisplay === m }"
-          :aria-pressed="store.robDisplay === m"
-          :data-testid="`tt-rob-${m}`"
-          @click="store.setRobDisplay(m)"
-        >
-          {{ t(`topbar.rob.${m}` as MessageKey) }}
-        </button>
-      </div>
-      <button
-        class="action-btn"
-        :class="{ active: store.lockDaylight }"
-        :aria-pressed="store.lockDaylight"
-        :title="t('topbar.daylightHint')"
-        data-testid="tt-daylight-toggle"
-        @click="store.toggleLockDaylight()"
-      >
-        <TtIcon name="sun" /> {{ t('topbar.daylight') }}
-      </button>
-      <button
-        class="action-btn help-btn theme-btn"
-        type="button"
-        :title="themes.theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
-        :aria-label="themes.theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
-        :data-theme="themes.theme"
-        data-testid="tt-theme-toggle"
-        @click="themes.toggle()"
-      >
-        <TtIcon :name="themes.theme === 'dark' ? 'moon' : 'sun'" />
-      </button>
-      <PerfPanel v-if="showGraphics" />
     </div>
     <button
       type="button"
       class="hud-pill topbar-toggle"
       data-testid="tt-topbar-toggle"
+      :data-collapsed="hud.collapsed.topBar"
       :title="hud.collapsed.topBar ? t('hud.expandTopBar') : t('hud.collapseTopBar')"
       :aria-label="hud.collapsed.topBar ? t('hud.expandTopBar') : t('hud.collapseTopBar')"
       :aria-expanded="!hud.collapsed.topBar"
@@ -314,14 +386,13 @@ async function submitRunTo(): Promise<void> {
   position: relative;
   z-index: 10;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.5rem 1.25rem;
-  flex-wrap: nowrap;
-  padding: 0.55rem 0.9rem;
+  gap: 0.4rem;
+  min-height: 2.9rem;
+  /* The page's Menu button sits at the left end of this row, the FPS chip and the sound control at the right (skin.css). */
+  padding: 0.35rem 11.5rem 0.35rem 6.2rem;
   background: var(--tt-panel-strong);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   border-bottom: 1px solid var(--tt-border);
   font-family: var(--tt-font);
   color: var(--tt-text);
@@ -330,7 +401,7 @@ async function submitRunTo(): Promise<void> {
 .tt-topbar-main {
   display: flex;
   align-items: center;
-  gap: 0.5rem 1rem;
+  gap: 0.35rem 0.8rem;
   flex: 1 1 0;
   flex-wrap: wrap;
   min-width: 0;
@@ -344,9 +415,8 @@ async function submitRunTo(): Promise<void> {
     'time when'
     'time elapsed';
   align-items: center;
-  column-gap: 0.7rem;
-  row-gap: 0.15rem;
-  min-width: 15.5rem;
+  column-gap: 0.5rem;
+  row-gap: 0.1rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -354,7 +424,7 @@ async function submitRunTo(): Promise<void> {
 .clock-time {
   grid-area: time;
   font-family: var(--tt-font-mono);
-  font-size: 1.45rem;
+  font-size: 1.2rem;
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1;
@@ -385,7 +455,31 @@ async function submitRunTo(): Promise<void> {
   font-size: var(--tt-text-xs);
 }
 
-/* Transport: pause and the speeds as one segmented control. */
+/* Transport: pause and the speeds as one segmented control; the menu below it lists every speed. */
+.speed-control {
+  position: relative;
+  min-width: 0;
+}
+
+.speed-pop {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  left: 0;
+  z-index: 20;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  padding: 0.4rem;
+  background: var(--tt-surface-raised);
+  border: 1px solid var(--tt-border-strong);
+  border-radius: var(--tt-radius);
+  box-shadow: var(--tt-shadow-lg);
+}
+
+.speed-pop .speed-btn {
+  min-width: 3.4rem;
+}
+
 .speeds {
   display: flex;
   padding: 2px;
@@ -437,8 +531,7 @@ async function submitRunTo(): Promise<void> {
 .actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.25rem;
   margin-left: auto;
 }
 
@@ -459,6 +552,29 @@ async function submitRunTo(): Promise<void> {
   transition:
     background 0.12s var(--tt-ease),
     border-color 0.12s var(--tt-ease);
+}
+
+.action-btn.open {
+  border-color: var(--tt-accent-line);
+  background: var(--tt-accent-soft);
+}
+
+/* Secondary actions: the icon alone, the name in the tooltip and for screen readers. */
+.icon-btn {
+  width: 2rem;
+  padding: 0;
+  gap: 0;
+  border-color: transparent;
+  background: transparent;
+}
+
+.action-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .action-btn .tt-icon {
@@ -576,15 +692,23 @@ async function submitRunTo(): Promise<void> {
   --tt-mark: var(--tt-glyph-close);
 }
 
-/* View settings: ROB display, daylight and the graphics controls. */
+/* Display menu: ROB display, daylight, theme and quality, hanging from the right end of the bar. */
 .settings {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0.7rem;
+  z-index: 20;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 0.4rem 0.5rem;
-  flex: 0 1 auto;
-  justify-content: flex-end;
-  max-width: 28rem;
+  gap: 0.5rem;
+  width: max-content;
+  max-width: min(27rem, calc(100vw - 1.4rem));
+  padding: 0.7rem;
+  background: var(--tt-surface-raised);
+  border: 1px solid var(--tt-border-strong);
+  border-radius: var(--tt-radius);
+  box-shadow: var(--tt-shadow-lg);
 }
 
 .rob-display {
@@ -622,9 +746,13 @@ async function submitRunTo(): Promise<void> {
   color: var(--tt-text);
 }
 
+/* On a wide window the bar is one row, so hiding its actions (H) gains nothing worth a button: only the way back shows. */
 .topbar-toggle {
   flex: none;
-  align-self: flex-start;
+}
+
+.topbar-toggle[data-collapsed='false'] {
+  display: none;
 }
 
 .run-to {
@@ -667,14 +795,11 @@ async function submitRunTo(): Promise<void> {
   font-size: var(--tt-text-sm);
 }
 
-/* A laptop-width window: the action buttons drop their icons so the bar stays two rows. */
-@media (max-width: 1380px) {
-  .action-btn:not(.help-btn) .tt-icon {
+/* A laptop-width window: the date and elapsed time give way first, then the bar wraps. */
+@media (max-width: 1240px) {
+  .clock-when,
+  .clock-elapsed {
     display: none;
-  }
-
-  .action-btn {
-    padding: 0 0.6rem;
   }
 }
 
@@ -690,7 +815,8 @@ async function submitRunTo(): Promise<void> {
     flex-basis: 100%;
   }
 
-  .topbar-toggle {
+  .topbar-toggle[data-collapsed] {
+    display: inline-flex;
     position: absolute;
     top: 0.4rem;
     right: 0.5rem;
@@ -714,12 +840,9 @@ async function submitRunTo(): Promise<void> {
   }
 
   .actions {
+    flex-wrap: wrap;
     margin-left: 0;
   }
 
-  .settings {
-    max-width: 100%;
-    justify-content: flex-start;
-  }
 }
 </style>

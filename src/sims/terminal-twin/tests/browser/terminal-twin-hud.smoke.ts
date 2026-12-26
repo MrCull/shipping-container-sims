@@ -8,6 +8,7 @@ import { expect, test } from './twinTest'
 import { overlappingRegions } from '../../modules/hudLayout'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { openTwin } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 // TTI baseline for the fit of TTI's KPI strip; the peak day added only load time (same HUD), so the tracer took its place (#334).
 const PRESETS = ['TTI Algeciras baseline', 'Small automated', 'tracer-1sts-10-boxes']
@@ -15,6 +16,8 @@ const PRESETS = ['TTI Algeciras baseline', 'Small automated', 'tracer-1sts-10-bo
 // big presets at that size take minutes, and the extra room cannot cause an overlap the small viewport does not).
 const CASES = [
   ...PRESETS.map((preset) => ({ preset, viewport: { width: 1280, height: 720 } })),
+  // The smallest common laptop screen (1366x768) less the browser's own bars.
+  { preset: 'Small automated', viewport: { width: 1366, height: 650 } },
   { preset: 'Small automated', viewport: { width: 1920, height: 1080 } },
 ]
 
@@ -50,7 +53,7 @@ for (const { preset, viewport } of CASES) {
       await setPanels(page, feed, inspector)
       const layout = await page.evaluate(() => window.__tt!.hudLayout())
       expect(layout.regions.topBar, 'top bar').not.toBeNull()
-      expect(layout.regions.settings, 'settings').not.toBeNull()
+      expect(layout.regions.settings, 'settings wait in the Display menu').toBeNull()
       expect(layout.regions.kpiStrip, 'KPI strip').not.toBeNull()
       expect(layout.regions.overlayBar, 'overlay bar').not.toBeNull()
       expect(overlappingRegions(layout), `panels feed=${feed} inspector=${inspector}`).toEqual([])
@@ -81,8 +84,20 @@ test('every KPI card shows its label and value in full at 1280x720, with both pa
 
 // KPI values' fixed minimum width and tabular figures: tests/components/kpi-strip.test.ts (#338).
 
+test('the bars leave the 3D view most of a small laptop window', { tag: '@shell' }, async ({ page }) => {
+  await open(page, 'TTI Algeciras baseline', { width: 1366, height: 650 }) // TTI has the longest KPI strip
+  const { regions, viewport } = await page.evaluate(() => window.__tt!.hudLayout())
+  const clear = regions.overlayBar!.y - (regions.kpiStrip!.y + regions.kpiStrip!.height)
+  expect(regions.topBar!.y, 'the top bar is the first row: the page header is merged into it').toBeLessThan(12)
+  expect(clear / viewport.height).toBeGreaterThan(0.75)
+  // Menu, the bar's own controls, the FPS chip and the sound control share that row without covering each other.
+  const boxes = await Promise.all(['.sim-header .back-btn', '.tt-topbar .clock', '.tt-topbar .speeds', '.tt-topbar .actions', '.top-right-controls'].map((s) => page.locator(s).boundingBox()))
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i]!.x, `item ${i}`).toBeGreaterThanOrEqual(boxes[i - 1]!.x + boxes[i - 1]!.width)
+})
+
 test('the Quality control sits in the settings region beside Daylight', { tag: '@shell' }, async ({ page }) => {
   await open(page, 'Small automated')
+  await openHudMenu(page, 'display')
   const settings = page.locator('[data-hud-region="settings"]')
   await expect(settings.getByTestId('tt-daylight-toggle')).toBeVisible()
   await expect(settings.getByTestId('tt-sound-toggle')).toHaveCount(0)
@@ -95,6 +110,7 @@ test('the theme toggle switches light and dark, is remembered, and leaves the ot
   const theme = () => page.evaluate(() => document.documentElement.dataset.ttTheme)
   const panel = () => page.getByTestId('tt-topbar').evaluate((el) => getComputedStyle(el).backgroundColor)
   const toggle = page.getByTestId('tt-theme-toggle')
+  await openHudMenu(page, 'display')
   await expect(toggle).toHaveAttribute('data-theme', 'light')
   expect(await theme()).toBe('light')
   const light = await panel()

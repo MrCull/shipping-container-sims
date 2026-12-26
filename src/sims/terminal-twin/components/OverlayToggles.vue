@@ -1,7 +1,9 @@
 <script setup lang="ts">
+import { computed, ref } from 'vue'
 import TtIcon from './ui/TtIcon.vue'
 import ColourByMenu from './ColourByMenu.vue'
 import { useTwinStore } from '../store/twinStore'
+import { useHudMenu } from '../composables/useHudMenu'
 import { useHudStore } from '../store/hudStore'
 import type { OverlayState } from '../modules/overlays'
 import { t, type MessageKey } from '../i18n/messages'
@@ -9,6 +11,8 @@ import type { ViewPresetName } from '../modules/viewPresets'
 
 const store = useTwinStore()
 const hud = useHudStore()
+const overlayRoot = ref<HTMLElement | null>(null)
+const { open: overlaysOpen, toggle: toggleMenu } = useHudMenu('overlays', overlayRoot)
 
 const toggles: { key: keyof OverlayState; label: MessageKey; title: MessageKey }[] = [
   { key: 'laneGraph', label: 'overlays.laneGraph', title: 'overlays.laneGraphHint' },
@@ -24,6 +28,8 @@ const views: { preset: ViewPresetName; label: MessageKey; title: MessageKey }[] 
   { preset: 'gate', label: 'view.gate', title: 'view.gateHint' },
   { preset: 'overview', label: 'view.overview', title: 'view.overviewHint' },
 ]
+
+const activeCount = computed(() => toggles.filter((item) => store.overlays[item.key]).length)
 
 function toggle(key: keyof OverlayState): void {
   store.setOverlays({ [key]: !store.overlays[key] })
@@ -60,23 +66,53 @@ function toggle(key: keyof OverlayState): void {
     >
       <TtIcon name="down" />
     </button>
-    <span class="label">{{ t('overlays.label') }}</span>
-    <button
-      v-for="item in toggles"
-      :key="item.key"
-      type="button"
-      class="toggle"
-      :class="{ on: store.overlays[item.key] }"
-      :aria-pressed="store.overlays[item.key]"
-      :title="t(item.title)"
-      @click="toggle(item.key)"
+    <div
+      ref="overlayRoot"
+      class="overlay-menu"
+      data-tt-popup
     >
-      <span
-        class="dot"
-        aria-hidden="true"
-      />
-      {{ t(item.label) }}
-    </button>
+      <button
+        type="button"
+        class="toggle"
+        :class="{ on: overlaysOpen || activeCount > 0 }"
+        :aria-expanded="overlaysOpen"
+        aria-haspopup="true"
+        :title="t('overlays.menuHint')"
+        data-testid="tt-overlays-menu"
+        @click="toggleMenu()"
+      >
+        <TtIcon name="eye" />
+        {{ t('overlays.label') }}
+        <span
+          v-if="activeCount > 0"
+          class="count"
+        >{{ t('overlays.on', { count: activeCount }) }}</span>
+      </button>
+      <div
+        v-if="overlaysOpen"
+        class="overlay-pop"
+        role="group"
+        :aria-label="t('overlays.group')"
+        data-testid="tt-overlays-panel"
+      >
+        <button
+          v-for="item in toggles"
+          :key="item.key"
+          type="button"
+          class="toggle"
+          :class="{ on: store.overlays[item.key] }"
+          :aria-pressed="store.overlays[item.key]"
+          :title="t(item.title)"
+          @click="toggle(item.key)"
+        >
+          <span
+            class="dot"
+            aria-hidden="true"
+          />
+          {{ t(item.label) }}
+        </button>
+      </div>
+    </div>
     <span
       class="sep"
       aria-hidden="true"
@@ -131,8 +167,6 @@ function toggle(key: keyof OverlayState): void {
   min-height: 1.9rem;
   border-color: transparent;
   background: transparent;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
 }
 
 .overlays {
@@ -142,23 +176,50 @@ function toggle(key: keyof OverlayState): void {
   align-self: end;
   position: relative;
   max-width: calc(100% - 1.6rem);
-  margin-bottom: 1rem;
+  margin-bottom: 0.7rem;
   /* above the popups (bay viewer 8): the Colour by panel opens upwards from this bar */
   z-index: 9;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.4rem 0.5rem;
+  gap: 0.2rem;
+  padding: 0.25rem 0.35rem;
   border: 1px solid var(--tt-border);
   border-radius: calc(var(--tt-radius) + 2px);
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   box-shadow: var(--tt-shadow);
   font-size: var(--tt-text-sm);
   color: var(--tt-text);
+}
+
+.overlay-menu {
+  position: relative;
+}
+
+.overlay-pop {
+  position: absolute;
+  bottom: calc(100% + 0.55rem);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+  padding: 0.4rem;
+  background: var(--tt-surface-raised);
+  border: 1px solid var(--tt-border-strong);
+  border-radius: var(--tt-radius);
+  box-shadow: var(--tt-shadow-lg);
+}
+
+.overlay-pop .toggle {
+  white-space: nowrap;
+}
+
+.count {
+  color: var(--tt-accent);
+  font-size: var(--tt-text-xs);
+  font-weight: 600;
 }
 
 .label {

@@ -19,14 +19,17 @@ export interface StripItem {
   threshold?: number
 }
 
+/** Figures the strip shows only when expanded: each is a close variant of a main one. */
+export const SECONDARY_KPIS: readonly StripItemId[] = ['net', 'shcEmpty']
+
 /** Rates and percentages always show one decimal; counts none. */
 const count = (f: Formatter, v: number) => f.fixed(v, 0)
-const rate = (f: Formatter, v: number) => t('unit.movesPerHour', { value: f.fixed(v, 1) })
+const rate = (f: Formatter, v: number) => f.fixed(v, 1) // the label carries the unit
 const pct = (f: Formatter, v: number) => t('unit.percent', { value: f.fixed(v, 1) })
 
-// Widths fit the longest realistic text: "1,000.0 moves/h", "100.0 %", "12 min 05 s", "99,999".
+// Widths fit the longest realistic text: "1,000.0", "100.0 %", "12 min 05 s", "99,999".
 const W_COUNT = 6
-const W_RATE = 15
+const W_RATE = 7
 const W_PCT = 7
 const W_DURATION = 11
 

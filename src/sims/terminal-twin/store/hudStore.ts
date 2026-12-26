@@ -8,9 +8,13 @@ import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 
 export type HudGroup = 'topBar' | 'kpis' | 'overlayBar'
+/** The one HUD menu open at a time: display settings, 3D overlays, all speeds. */
+export type HudMenu = 'display' | 'overlays' | 'speeds'
+
 export const HUD_GROUPS: readonly HudGroup[] = ['topBar', 'kpis', 'overlayBar']
 
 const KEY = 'terminal-twin.hudCollapsed'
+const ALL_KPIS_KEY = 'terminal-twin.hudAllKpis'
 
 /** Below this window width (CSS px) everything starts collapsed until the viewer chooses otherwise. */
 export const NARROW_SCREEN_PX = 720
@@ -35,17 +39,17 @@ export function parseCollapsed(raw: string | null, narrow = false): Record<HudGr
   return out
 }
 
-function read(): string | null {
+function read(key = KEY): string | null {
   try {
-    return window.localStorage.getItem(KEY)
+    return window.localStorage.getItem(key)
   } catch {
     return null
   }
 }
 
-function write(value: string): void {
+function write(value: string, key = KEY): void {
   try {
-    window.localStorage.setItem(KEY, value)
+    window.localStorage.setItem(key, value)
   } catch {
     /* storage blocked: the choice just does not persist */
   }
@@ -59,6 +63,18 @@ export const useHudStore = defineStore('terminal-twin-hud', () => {
   const collapsed = ref(parseCollapsed(read(), isNarrow()))
   watch(collapsed, (v) => write(JSON.stringify(v)), { deep: true })
 
+  /** The KPI strip shows every figure, not only the main ones. */
+  const allKpis = ref(read(ALL_KPIS_KEY) === 'true')
+  watch(allKpis, (v) => write(String(v), ALL_KPIS_KEY))
+
+  const menu = ref<HudMenu | null>(null)
+  function toggleMenu(name: HudMenu): void {
+    menu.value = menu.value === name ? null : name
+  }
+  function closeMenu(): void {
+    menu.value = null
+  }
+
   const allCollapsed = computed(() => HUD_GROUPS.every((g) => collapsed.value[g]))
 
   function toggle(group: HudGroup): void {
@@ -69,7 +85,8 @@ export const useHudStore = defineStore('terminal-twin-hud', () => {
   function toggleAll(): void {
     const next = !allCollapsed.value
     for (const g of HUD_GROUPS) collapsed.value[g] = next
+    closeMenu()
   }
 
-  return { collapsed, allCollapsed, toggle, toggleAll }
+  return { collapsed, allCollapsed, allKpis, menu, toggleMenu, closeMenu, toggle, toggleAll }
 })

@@ -108,8 +108,8 @@ calls), so the comparison is the same machine before and after, and a frame entr
 
 ## One-click benchmark (production build, no console)
 
-The `__tt` procedure above needs a dev server. The **Benchmark** button in the performance panel (top bar, next to Quality
-and Stats; `components/PerfPanel.vue`) does the measuring on any build, including `pnpm run build && pnpm run preview` and
+The `__tt` procedure above needs a dev server. The **Benchmark** button in the performance readout (click the FPS chip or
+press P; `components/PerfReadout.vue`) does the measuring on any build, including `pnpm run build && pnpm run preview` and
 the deployed site, and downloads one JSON file. Code: `modules/frameBenchmark.ts` (plan, summary, report; pure, unit-tested)
 and `composables/useFrameBenchmark.ts` (runner). It reads quality, camera and playback through the store and the 3D view, never `window.__tt`.
 
@@ -121,7 +121,7 @@ How to run it:
    browser on a 1920x1080 screen; do not resize it during the run. The JSON records the canvas size, so a short viewport is visible.
    Compare production builds only: a dev server once read 30 fps on a laptop where both production builds held 60. If fps looks
    capped, time bare animation frames on a blank page of the same size before you blame the window or the power plan.
-2. Press **Start** on any scenario, open the performance panel (the FPS button in the top bar, or press P) and click
+2. Press **Start** on any scenario, open the performance readout (the FPS button in the top bar, or press P) and click
    **Benchmark**; the button only exists in a running sim. It restarts the sim on the TTI baseline preset (its own seed), runs it flat out to 7,200 s, then plays
    the tour unattended. About 6 minutes. The button shows `Benchmark n of 20: <stage>`; **Cancel benchmark** stops it without a file.
 3. The browser downloads `terminal-twin-benchmark-<time>-<gpu>.json`. The quality setting, speed and pause state come back as they were.

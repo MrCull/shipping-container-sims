@@ -13,6 +13,7 @@ import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { openTwin } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 function collectErrors(page: Page): string[] {
   const errors: string[] = []
@@ -93,7 +94,9 @@ test('colour by: the ROB display (Show, Grey, Hide) draws the ROB cells in the b
   await page.evaluate(() => window.__tt!.runUntil({ eventType: 'VesselBerthed' }))
   // default: Grey, the state view hatches the ROB cells
   expect(await robDisplayOf(page)).toBe('grey')
+  await openHudMenu(page, 'display')
   await expect(page.getByTestId('tt-rob-display')).toHaveAttribute('data-mode', 'grey')
+  await page.keyboard.press('Escape') // the open menu covers the inspector
 
   await page.evaluate(() => window.__tt!.select('V001'))
   await page.getByTestId('tt-open-bay-viewer').click()
@@ -105,6 +108,7 @@ test('colour by: the ROB display (Show, Grey, Hide) draws the ROB cells in the b
   expect(await robCells.first().evaluate((e) => getComputedStyle(e).backgroundImage)).toContain('repeating-linear-gradient')
 
   // Hide: the scene takes it, no ROB cell in the bay viewer, the strip still marks the ROB bay (#159)
+  await openHudMenu(page, 'display') // a click elsewhere closed it
   await page.getByTestId('tt-rob-hide').click()
   await expect(page.getByTestId('tt-rob-display')).toHaveAttribute('data-mode', 'hide')
   await expect.poll(() => robDisplayOf(page)).toBe('hide')
@@ -119,6 +123,7 @@ test('colour by: the ROB display (Show, Grey, Hide) draws the ROB cells in the b
   await expect.poll(async () => robCells.first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(200, 202, 205)')
 
   // Grey again: the grey comes back in every mode
+  await openHudMenu(page, 'display') // a click elsewhere closed it
   await page.getByTestId('tt-rob-grey').click()
   await expect(robCells).toHaveCount(shown)
   await expect.poll(async () => robCells.first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(200, 202, 205)')

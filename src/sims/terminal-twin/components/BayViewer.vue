@@ -533,8 +533,6 @@ onBeforeUnmount(() => {
   border-radius: 10px;
   border: 1px solid var(--tt-border);
   background: var(--tt-panel-strong);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text);
   font-size: 0.8rem;
   box-shadow: var(--tt-shadow);
@@ -1013,8 +1011,6 @@ h2 {
   border-radius: 8px;
   border: 1px solid var(--tt-border);
   background: var(--tt-panel-strong);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   box-shadow: var(--tt-shadow);
   pointer-events: none;
   font-size: 0.74rem;

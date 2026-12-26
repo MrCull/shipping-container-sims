@@ -40,8 +40,6 @@ const text = computed(() => {
   border-radius: 999px;
   border: 1px solid var(--tt-accent);
   background: var(--tt-panel);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   color: var(--tt-text);
   font-size: 0.9rem;
   box-shadow: var(--tt-shadow);
