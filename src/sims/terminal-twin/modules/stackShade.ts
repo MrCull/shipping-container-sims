@@ -4,8 +4,9 @@
  * sun away).
  *
  * The yard is kept as a small map seen from above: the height of the stack in every cell, and the share of the sky its top
- * sees. Both are worked out here on the CPU, for the cells round a box that came or went, so the shader reads the map once
- * for a roof or the ground and three times for a wall. No render pass and no draw call.
+ * sees. Both are worked out here on the CPU, so the shader reads the map once for a roof or the ground and three times for a
+ * wall. No render pass and no draw call. A box that comes or goes changes the height at its place in the same frame; the sky
+ * round it, the costly part, waits its turn, so the cost of a frame does not grow with the speed of the simulation.
  */
 import * as THREE from 'three'
 
@@ -17,10 +18,13 @@ const REACH_M = 14
 /** Sample distances (m) and the distance to the wall they stand for (the cells are coarser than the gap between two rows). */
 const SAMPLES = [[1.3, 0.7], [3, 2.4], [6.5, 6], [REACH_M, 13.5]] as const
 const DIRECTIONS = Array.from({ length: 8 }, (_, i) => [Math.cos(((i + 0.5) * Math.PI) / 4), Math.sin(((i + 0.5) * Math.PI) / 4)] as const)
-/** Changed places waiting are worked off over about this many frames, at least one a frame (0.7 ms each on a laptop). */
-const CATCH_UP_FRAMES = 30
-/** More waiting than this (the first load, a jump in time): the whole map is made again instead, about 0.3 s. */
-const MAX_WAITING = 600
+/** Places whose surroundings get their sky worked out again per frame. Fast playback changes more than that: the shade then lags. */
+const SKY_PATCHES_PER_FRAME = 1
+/** More changes than this in one frame (the first load, a jump in time): the whole map is made again at once. */
+const JUMP_CHANGES = 600
+/** Edge of the squares the standing boxes are filed under (m), and the farthest a box reaches from its centre. */
+const FILE_CELL_M = 14
+const BOX_REACH_M = 6.2
 /** The map never has more cells than this along a side; a larger yard gets larger cells. */
 const MAX_CELLS = 2048
 
@@ -40,9 +44,7 @@ export interface StandingBox {
   sizeZ: number
 }
 
-interface Standing {
-  values(): Iterable<StandingBox>
-}
+type Cells = [number, number, number, number]
 
 export class StackMap {
   readonly cols: number
@@ -78,7 +80,7 @@ export class StackMap {
   }
 
   /** The cells whose centre lies in a rectangle (m), or null when there are none. */
-  private cells(minX: number, maxX: number, minZ: number, maxZ: number): [number, number, number, number] | null {
+  private cells(minX: number, maxX: number, minZ: number, maxZ: number): Cells | null {
     const c0 = Math.max(0, Math.ceil((minX - this.frame.x) / this.cellM - 0.5))
     const c1 = Math.min(this.cols - 1, Math.floor((maxX - this.frame.x) / this.cellM - 0.5))
     const r0 = Math.max(0, Math.ceil((minZ - this.frame.y) / this.cellM - 0.5))
@@ -86,54 +88,115 @@ export class StackMap {
     return c0 > c1 || r0 > r1 ? null : [c0, c1, r0, r1]
   }
 
-  private waiting: StandingBox[] = []
+  /** The boxes in the yard, filed by the square their centre is in. */
+  private readonly filed = new Map<number, Set<StandingBox>>()
+  /** Places that changed since the last update, and places whose surroundings still wait for their sky. */
+  private changed: StandingBox[] = []
+  private readonly waiting = new Map<string, StandingBox>()
+  private stale = true
 
-  /** A box came or went: its place is worked out again in one of the next updates. */
-  touch(box: StandingBox): void {
-    this.waiting.push(box)
+  private static square(x: number, z: number): number {
+    return (Math.floor(x / FILE_CELL_M) + 32768) * 65536 + Math.floor(z / FILE_CELL_M) + 32768
   }
 
-  /** Once a frame: brings some of the touched places up to date. `standing` holds every box in the yard. */
-  update(standing: Standing): void {
-    if (this.waiting.length === 0) return
-    if (this.waiting.length > MAX_WAITING) {
-      this.waiting = []
-      this.renew([0, this.cols - 1, 0, this.rows - 1], [0, this.cols - 1, 0, this.rows - 1], standing)
-      this.texture.clearUpdateRanges()
-    } else {
-      for (const b of this.waiting.splice(0, Math.ceil(this.waiting.length / CATCH_UP_FRAMES))) {
-        const own = this.cells(b.x - b.sizeX / 2, b.x + b.sizeX / 2, b.z - b.sizeZ / 2, b.z + b.sizeZ / 2)
-        const around = this.cells(b.x - b.sizeX / 2 - REACH_M, b.x + b.sizeX / 2 + REACH_M, b.z - b.sizeZ / 2 - REACH_M, b.z + b.sizeZ / 2 + REACH_M)
-        if (!own || !around) continue
-        this.renew(own, around, standing)
-        for (let r = around[2]; r <= around[3]; r++) this.texture.addUpdateRange((r * this.cols + around[0]) * 4, (around[1] - around[0] + 1) * 4)
+  /** A box was put down. */
+  add(box: StandingBox): void {
+    const key = StackMap.square(box.x, box.z)
+    const there = this.filed.get(key)
+    if (there) there.add(box)
+    else this.filed.set(key, new Set([box]))
+    this.changed.push(box)
+  }
+
+  /** A box was taken away: the same object that was added. */
+  remove(box: StandingBox): void {
+    this.filed.get(StackMap.square(box.x, box.z))?.delete(box)
+    this.changed.push(box)
+  }
+
+  /** Once a frame. With the shade off (Low) nothing is worked out until it is on again. */
+  update(): void {
+    if (!allowed) {
+      this.stale = true
+      this.changed.length = 0
+      this.waiting.clear()
+      return
+    }
+    if (this.stale || this.changed.length > JUMP_CHANGES) {
+      this.stale = false
+      this.changed.length = 0
+      this.waiting.clear()
+      this.renewAll()
+      return
+    }
+    if (this.changed.length === 0 && this.waiting.size === 0) return
+    for (const b of this.changed) {
+      const own = this.cellsUnder(b)
+      if (own) {
+        this.setHeights(own, b)
+        this.upload(own)
       }
+      this.waiting.set(`${b.x},${b.z},${b.sizeX},${b.sizeZ}`, b)
+    }
+    this.changed.length = 0
+    let left = SKY_PATCHES_PER_FRAME
+    for (const [key, b] of this.waiting) {
+      if (left-- === 0) break
+      this.waiting.delete(key)
+      const around = this.cellsUnder(b, REACH_M)
+      if (!around) continue
+      this.setSky(around)
+      this.upload(around)
     }
     this.texture.needsUpdate = true
   }
 
-  /** Heights again in the cells `own`, the sky seen again in the cells `around` them. */
-  private renew(own: [number, number, number, number], around: [number, number, number, number], standing: Standing): void {
-    const { data, cols, rows, cellM } = this
-    const [c0, c1, r0, r1] = own
-    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) data[(r * cols + c) * 4] = 0
-    const left = this.frame.x + c0 * cellM
-    const right = this.frame.x + (c1 + 1) * cellM
-    const near = this.frame.y + r0 * cellM
-    const far = this.frame.y + (r1 + 1) * cellM
-    for (const b of standing.values()) {
-      if (b.x + b.sizeX / 2 < left || b.x - b.sizeX / 2 > right || b.z + b.sizeZ / 2 < near || b.z - b.sizeZ / 2 > far) continue
-      const at = this.cells(b.x - b.sizeX / 2, b.x + b.sizeX / 2, b.z - b.sizeZ / 2, b.z + b.sizeZ / 2)
-      if (!at) continue
-      const height = Math.min(255, Math.round(b.top / HEIGHT_STEP_M))
-      for (let r = Math.max(r0, at[2]); r <= Math.min(r1, at[3]); r++) {
-        for (let c = Math.max(c0, at[0]); c <= Math.min(c1, at[1]); c++) {
-          const i = (r * cols + c) * 4
-          if (data[i] < height) data[i] = height
-        }
+  private cellsUnder(b: StandingBox, margin = 0): Cells | null {
+    return this.cells(b.x - b.sizeX / 2 - margin, b.x + b.sizeX / 2 + margin, b.z - b.sizeZ / 2 - margin, b.z + b.sizeZ / 2 + margin)
+  }
+
+  private upload([c0, c1, r0, r1]: Cells): void {
+    for (let r = r0; r <= r1; r++) this.texture.addUpdateRange((r * this.cols + c0) * 4, (c1 - c0 + 1) * 4)
+  }
+
+  private renewAll(): void {
+    for (let i = 0; i < this.data.length; i += 4) this.data[i] = 0
+    const all: Cells = [0, this.cols - 1, 0, this.rows - 1]
+    for (const there of this.filed.values()) for (const b of there) this.raise(all, b)
+    this.setSky(all)
+    this.texture.clearUpdateRanges()
+    this.texture.needsUpdate = true
+  }
+
+  /** The heights again in the cells `own`, under the box `at` that came or went. */
+  private setHeights(own: Cells, at: StandingBox): void {
+    for (let r = own[2]; r <= own[3]; r++) for (let c = own[0]; c <= own[1]; c++) this.data[(r * this.cols + c) * 4] = 0
+    const reachX = at.sizeX / 2 + BOX_REACH_M
+    const reachZ = at.sizeZ / 2 + BOX_REACH_M
+    const last = (v: number) => Math.floor(v / FILE_CELL_M) * FILE_CELL_M
+    for (let x = last(at.x - reachX); x <= at.x + reachX; x += FILE_CELL_M) {
+      for (let z = last(at.z - reachZ); z <= at.z + reachZ; z += FILE_CELL_M) {
+        const there = this.filed.get(StackMap.square(x, z))
+        if (there) for (const b of there) this.raise(own, b)
       }
     }
-    const { stepC, stepR, perWall } = this
+  }
+
+  /** Raises the cells of `within` that lie under the box to its top. */
+  private raise(within: Cells, b: StandingBox): void {
+    const at = this.cellsUnder(b)
+    if (!at) return
+    const height = Math.min(255, Math.round(b.top / HEIGHT_STEP_M))
+    for (let r = Math.max(within[2], at[2]); r <= Math.min(within[3], at[3]); r++) {
+      for (let c = Math.max(within[0], at[0]); c <= Math.min(within[1], at[1]); c++) {
+        const i = (r * this.cols + c) * 4
+        if (this.data[i] < height) this.data[i] = height
+      }
+    }
+  }
+
+  private setSky(around: Cells): void {
+    const { data, cols, rows, stepC, stepR, perWall } = this
     for (let r = around[2]; r <= around[3]; r++) {
       for (let c = around[0]; c <= around[1]; c++) {
         const i = (r * cols + c) * 4
