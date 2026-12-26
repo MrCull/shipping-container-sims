@@ -29,6 +29,8 @@ describe('posing by custody', async () => {
   it('playing poses no more than the boxes whose custody changed, the carried ones and a moved vessel boxes', () => {
     frame(1800)
     let total = 0
+    let still = 0 // seconds with no vessel under way: one sailing in or out poses its boxes every frame
+    let where = ''
     for (let t = 1801; t < 3600; t += 1) {
       const changed = run.model.custodyChanges(t - 1, t, run.model.custodyLogLength()).length
       let carried = 0
@@ -37,9 +39,15 @@ describe('posing by custody', async () => {
         if (run.model.poseRest === 0) carried++
       }
       const posed = frame(t).boxesPosed
-      total += posed
+      const now = run.model.vesselIds.map((id) => JSON.stringify(run.model.vesselPlacement(id, t))).join()
+      if (now === where) {
+        total += posed
+        still++
+      }
+      where = now
       expect(posed).toBeLessThanOrEqual(changed + carried + 1500)
     }
-    expect(total).toBeLessThan(run.model.containerIds.length * 1799 * 0.1)
+    expect(still).toBeGreaterThan(600)
+    expect(total).toBeLessThan(run.model.containerIds.length * still * 0.1)
   })
 })

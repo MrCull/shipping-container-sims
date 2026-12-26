@@ -62,17 +62,13 @@ https://creativecommons.org/licenses/by/3.0/
 Mono excerpt, 80 Hz low cut, 500 ms loop crossfade, loudness match and peak control.
 Soft water, distant hum and a faint bird at Beiliao fishing port in Penghu. Keep low under idle machinery.
 
-Workboat-call.wav (hornLarge)
-david m, 5 Harbour Rd, Seahouses NE68 7RN, UK - RNLI lifeboat Grace Darling on the move ..., CC BY 3.0, https://archive.org/details/aporee_41806_47658
-https://creativecommons.org/licenses/by/3.0/
-Mono excerpt, 280 Hz low cut, edge fades, loudness match and peak control. Resampled to one third speed with a softened tail.
-Low harbour signal made from a slowed recovery klaxon. Workboat proxy.
+ship-horn.mp3 (hornLarge)
+From available-media/sound-samples/large-ship-three-horns-in-a-row.mp3 in this repository.
+One blast, mono, band-limited, with its own echo tail. Every vessel uses it.
 
-Harbour-toot.wav (hornSmall)
-david m, 5 Harbour Rd, Seahouses NE68 7RN, UK - RNLI lifeboat Grace Darling on the move ..., CC BY 3.0, https://archive.org/details/aporee_41806_47658
-https://creativecommons.org/licenses/by/3.0/
-Mono excerpt, 310 Hz low cut, edge fades, loudness match and peak control. Trimmed and slowed to 40 percent speed.
-Short higher-pitched harbour call for manoeuvring. Recovery horn proxy.
+gull-call.mp3 (gullCall)
+From available-media/sound-samples/seagul-sound-17-seconds.mp3 in this repository.
+Mono excerpt, 900 Hz low cut, edge fades and a faint echo for distance.
 
 Vessel-approach.wav (approach)
 Vincent Duseigne, Breskens, Nederlands - Ferry leaving the harbour, CC BY 3.0, https://archive.org/details/aporee_42868_48871

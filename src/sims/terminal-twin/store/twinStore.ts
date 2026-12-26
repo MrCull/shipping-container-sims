@@ -630,10 +630,6 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       following.value = false
       hasScenario.value = true
       cues.reset()
-      cues.setVesselSize((id) => {
-        const cls = runConfig.vessels.find((v) => v.id === id)?.sizeClass
-        return cls !== undefined && cls !== 'feeder' && cls !== 'feedermax'
-      })
       sounds.reset()
       banner.value = null
       lockDaylight.value = true

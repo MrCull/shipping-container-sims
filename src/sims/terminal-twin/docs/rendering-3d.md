@@ -638,7 +638,13 @@ wall-clock flash phase (`BEACON_PERIOD_MS` 800). A paused sim is never gantrying
   region the vertex is authored on, so a new hull region must be added there. No extra draw call. Corner shading is baked
   in the generator as vertex colour (`COLOR_0`, kept by `bakeLod`).
 - **Mooring lines** (`modules/mooringLines.ts`): seven or so lines from the hull's bollard attach points to the quay bollards while
-  the vessel lies alongside, one mesh per vessel, hidden at LOD2. Drawn from arrival to departure, with no casting-off animation.
+  the vessel lies alongside, one mesh per vessel, hidden at LOD2. They go out and come in one by one (`VesselPlacement.lines`, a draw range).
+- **Sailing in and out** (`modules/vesselPassage.ts`, pure, drawing only): during `mooring` a vessel comes ahead from offshore (or
+  from its anchorage position) to abreast of its berth, is pushed alongside in the first 60 % of `mooringS` (at most 600 s), then
+  gets its lines out. During `unmooring` the lines come in over the first quarter (at most 300 s), it comes off the quay and steams away
+  ahead. A vessel there from the start opens the run sailing in. Boxes, hatch panels, ROB, label and picking follow
+  `SceneModel.vesselPlacement`; a vessel under way poses its boxes every frame. The anchorage lies before the quay's start, so
+  every passage runs ahead (+X). Engine times and results are untouched; with mooring time 0 the vessel appears alongside.
 
 **V-shaped holds, rendering side (#131).** Below deck the holds narrow towards the keel per `VesselClassSpec.holdRows`
 (engine side and the "never enumerate `0..spec.rows` for a hold tier" rule: [state-model.md](state-model.md)). In 3D the
@@ -830,8 +836,8 @@ or 0 while muted; default unmuted at 40% master, 100% effects). Volume > Advance
 The Terminal mix enables all except the global landing cue, to avoid doubling the positional impact. Trucks only
 selects idle and driving. Play previews one sample at the shared effects level while silencing the scene.
 
-- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselArrived` / `VesselDeparted` horn and wash
-  (departure also shows `components/DepartureBanner.vue`, 3.5 s, click-through, shown regardless of mute),
+- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselArrived` / `VesselWorkComplete` (casting off) horn and wash
+  (`VesselDeparted`, once it is out in the bay, shows `components/DepartureBanner.vue`, 3.5 s, click-through, shown regardless of mute),
   `ScenarioEnded` chime. Released when the display clock reaches them; long-past cues (a Run to jump) are dropped.
   Cues come from `delta.events`, capped at `EVENT_SUMMARY_CAP` 200 per batch (`worker/protocol.ts`), so flat-out runs
   drop most by design. `SoundPlayer` plays cues at base level x gain; at gain 0 no `Audio` object is created; a gain
@@ -842,6 +848,7 @@ selects idle and driving. Play previews one sample at the shared effects level w
   `modules/soundMixer.ts#mixSources` (pure) returns at most `MAX_VOICES` 12 voices (loudest, ties by id); `diffVoices`
   gives start / stop / retune. `PositionalSound` (Web Audio, lazy, nothing created at gain 0) loops one buffer per voice
   through one master `GainNode`. The strongest audible rail warning repeats every three beacon flashes during travel.
+  `GullCalls` (`soundShots.ts`) adds an occasional quiet gull every 50 to 150 s of wall clock at any speed.
   To check it, approach a moving crane from beyond its range and listen through two repeats, then pause.
   A saved sample list can exclude newer sounds. Select Terminal mix for a full listening test.
   Hoists play one directional run up to six seconds and fade on stop. Release follows a simultaneous impact by 160 ms.
@@ -864,6 +871,7 @@ selects idle and driving. Play previews one sample at the shared effects level w
 | `truckEngine` | visible trucks driving | 30 / 220 | 0.65 | yes |
 | `airBrake` | truck drive leg ends | 16 / 100 | 0.38 | no |
 | `harbourAmbience` | always (`HARBOUR_SOURCE`), not positional, counts toward 12 but never crowded out | all | 0.085 | yes |
+| `gullCall` | an occasional gull (`GullCalls`), not positional | all | 0.18 | no |
 
 Gain uses 3D camera distance d, with t = d / max. Below max it is level x (1 - 3t² + 2t³) / sqrt(1 + (d / ref)²), then zero.
 Recordings and edits: [truck credits](../../../../public/credits/terminal-twin-trucks.txt) and

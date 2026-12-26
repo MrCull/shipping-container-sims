@@ -34,7 +34,7 @@ import { boxTone, liveryIndexForBox, toneFraction, tonedColour, type BoxTone } f
 import { QUAY_ABOVE_WATER_M } from '../scenario/vesselClasses'
 import { beaconFlashOn, GantryBeacons } from './gantryBeacons'
 import type { SoundSource } from './soundMixer'
-import { ShotTracker } from './soundShots'
+import { GullCalls, ShotTracker } from './soundShots'
 import type { LandsideStats } from './landsideRenderer'
 import { EQUIPMENT_KINDS, type EquipmentKindDef, type KindFrame, type KindRenderer, type KindRendererHost } from './equipmentKinds'
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
@@ -177,6 +177,7 @@ export class SceneRenderer {
   // Reuse the incremental box pose pass. A stack of reefers should sound like one fan bed.
   private readonly yardReefers = new Map<number, SoundSource>()
   private shots = new ShotTracker()
+  private gulls = new GullCalls()
   /** True while the sim clock runs: cranes only gantry (alarm, beacons) when time moves. */
   live = false
   private laneOverlay: THREE.Group
@@ -717,6 +718,7 @@ export class SceneRenderer {
     this.heroEquipment.update(cameraPosition, performance.now())
     this.shots.update(model, t, this.live, performance.now(), this.sounds) // twistlock clunk, landing thud, air brake
     this.sounds.push(HARBOUR_SOURCE) // harbour ambience: not positional, always faint
+    this.gulls.update(performance.now(), this.sounds)
     this.reservedZones = 0
     const active = this.overlays.reservations ? model.activeReservations(t) : {}
     for (const [zone, mesh] of this.zoneMeshes) {
