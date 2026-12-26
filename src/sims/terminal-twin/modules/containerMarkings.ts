@@ -87,7 +87,7 @@ export interface MarkingsInput {
   laden: boolean
   /** Heavy weight class: gets the SUPER HEAVY triangle. */
   heavy?: boolean
-  /** Atlas tile the box is drawn in (`liveryIndexForBox`); a leasing tile prints no line name (#360). Absent = the line's own tile. */
+  /** Atlas tile the box is drawn in (`liveryIndexForBox`); a leasing tile prints its lessor's name, if it has one (#360). Absent = the line's own tile. */
   liveryIndex?: number
 }
 
@@ -107,6 +107,9 @@ export interface DoorMarkings {
 export interface SideMarkings {
   /** "CSQU 305438 3" */
   boxNumber: string
+  /** ISO size-type code, printed under the number. */
+  isoType: string
+  /** The name in large letters: the line's, or the lessor's on a leasing tile ('' = a plain box). */
   lineName: string
   /** The colour the line prints its name in (the livery's text colour). */
   lineColour: string
@@ -168,7 +171,7 @@ export function describeMarkings(input: MarkingsInput): ContainerMarkings {
       cscPlate: true,
       boltSeal: input.laden,
     },
-    side: { boxNumber: number, lineName: leasing ? '' : (livery.line ?? input.line), lineColour: livery.text },
+    side: { boxNumber: number, isoType, lineName: leasing ? livery.wordmark : (livery.line ?? input.line), lineColour: livery.text },
     wear: wearFor(input.id),
   }
 }

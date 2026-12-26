@@ -252,19 +252,23 @@ export class SceneRenderer {
     this.containers.setMarkingsSource((i) => {
       const id = model.containerIds[i]
       const d = model.containerDetail[id]
+      const tone = this.tint[i] >= 0 ? null : (this.containerTone[i] ?? boxTone(id))
+      const markings = describeMarkings({
+        id,
+        size: model.containerSize[id],
+        line: model.containerLine[id],
+        isoType: d?.isoType,
+        laden: d?.laden ?? true,
+        heavy: d?.heavy,
+        liveryIndex: this.tint[i] >= 0 ? undefined : this.containerLivery[i], // a tinted (colour by) box keeps its true line
+      })
+      // the instanced box's tone falls on its lettering as well as its paint
+      markings.side.lineColour = tonedColour(markings.side.lineColour, tone)
       return {
-        markings: describeMarkings({
-          id,
-          size: model.containerSize[id],
-          line: model.containerLine[id],
-          isoType: d?.isoType,
-          laden: d?.laden ?? true,
-          heavy: d?.heavy,
-          liveryIndex: this.tint[i] >= 0 ? undefined : this.containerLivery[i], // a tinted (colour by) box keeps its true line
-        }),
+        markings,
         // the default mode's per-box tone too (#362), so the close-up and hero faces keep the instanced box's colour
-        bodyColour: this.tint[i] >= 0 ? `#${this.tint[i].toString(16).padStart(6, '0')}` : tonedColour(liveryBodyColour(this.containerLivery[i]), this.containerTone[i] ?? boxTone(id)),
-        code: this.tint[i] >= 0 ? 0 : this.containerLivery[i] + toneFraction(this.containerTone[i] ?? boxTone(id)),
+        bodyColour: this.tint[i] >= 0 ? `#${this.tint[i].toString(16).padStart(6, '0')}` : tonedColour(liveryBodyColour(this.containerLivery[i]), tone),
+        code: this.tint[i] >= 0 ? 0 : this.containerLivery[i] + toneFraction(tone),
       }
     })
     // default-mode tile: the line's livery or a leasing variant, from the box id (#360); colour-by tints use the true line

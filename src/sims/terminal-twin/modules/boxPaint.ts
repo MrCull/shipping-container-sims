@@ -1,6 +1,6 @@
 /**
  * Container steel, drawn in the fragment shader: corrugation at the real pitch on every face, the shade in its valleys,
- * and light weathering (chalked paint, dirt and rust runs, rust along the frame, dusty roofs, a repainted patch). It
+ * and light weathering (chalked paint, dirt and rust runs, rust along the frame, dusty roofs, a repainted patch, dented sheets) and the height warning of a high cube. It
  * patches the materials of all the levels a box is drawn at, so a box keeps its look from the overview to a close-up,
  * and it adds no draw call, no triangle and no per-instance byte to the instanced boxes.
  *
@@ -30,6 +30,11 @@ export const RIB_FOOT = 0.3
 export const ROOF_RIB_DEPTH_M = 0.016
 /** The roof sheet starts this far inside the ends (`_build_roof` in hero_containers.py). */
 export const ROOF_MARGIN_M = 0.12
+/** Boxes taller than this are high cubes and carry the height warning; the width of one black and yellow pair. */
+const HIGH_CUBE_M = 2.75
+const HIGH_CUBE_STRIPE_M = 0.16
+/** Largest tilt of a wall sheet from its dents (rise over run). */
+const DENT_SLOPE = 0.22
 const DOOR_LEAF_M = 1.064
 /** Metres of box per pixel over which the fine weathering (runs, rust, patches) fades out. */
 const DETAIL_FADE_M = [0.16, 0.32] as const
@@ -113,6 +118,7 @@ const vertexAxis = (level: BoxPaintLevel): string => {
 const fragmentFunctions = (level: BoxPaintLevel): string => /* glsl */ `
 uniform sampler2D boxNoise;
 float boxSlope = 0.0;
+float boxDent = 0.0;
 float boxWear = 0.0;
 float boxHash( float n ) { return fract( sin( n * 91.3458 + 3.17 ) * 4753.5453 ); }
 // height of the corrugation at t pitches: 1 on a crest, 0 in a valley
@@ -172,7 +178,18 @@ vec3 boxSteel( vec3 paint ) {
   // from far away the runs and the rust are finer than a pixel: not read, not drawn
   float metres = max( length( dFdx( q ) ), length( dFdy( q ) ) ); // per pixel, taken before the branch
   float detail = 1.0 - smoothstep( ${f(DETAIL_FADE_M[0])}, ${f(DETAIL_FADE_M[1])}, metres );
+  float slant = ( vBoxPos.y + ( roof ? 0.0 : face < 1.5 ? vBoxPos.x : vBoxPos.z ) ) / ${f(HIGH_CUBE_STRIPE_M)};
+  float slantPixel = fwidth( slant );
   if ( code > 0.0 ) {
+    // years of handling: the sheets are not flat, so the light on them is uneven
+    boxDent = ${f(DENT_SLOPE)} * ( broad.b - 0.5 ) * inside;
+    if ( h > ${f(HIGH_CUBE_M)} && ! roof ) {
+      // the black and yellow height warning at the top corners of a high cube
+      float fromEnd = face < 1.5 ? hl - ${f(G.castLengthM)} - abs( vBoxPos.x ) : 1.219 - ${f(G.castWidthM)} - abs( vBoxPos.z );
+      float band = step( 0.0, fromEnd ) * step( fromEnd, 0.36 ) * step( h - ${f(G.railTopM)}, vBoxPos.y );
+      float yellow = mix( smoothstep( 0.25 - slantPixel, 0.25 + slantPixel, abs( fract( slant ) - 0.5 ) ), 0.5, smoothstep( 0.3, 0.8, slantPixel ) );
+      paint = mix( paint, mix( vec3( 0.015 ), vec3( 0.62, 0.40, 0.03 ), yellow ), 0.9 * band );
+    }
     float wear = 0.25 + 0.75 * seedA * seedA;
     float up = roof ? 1.0 : clamp( vBoxPos.y / h, 0.0, 1.0 );
     float fromTop = 1.0 - up;
@@ -267,12 +284,12 @@ export function paintBox(material: THREE.MeshStandardMaterial, level: BoxPaintLe
 #include <roughnessmap_fragment>
   roughnessFactor = mix( 0.52, 0.9, boxWear );`,
       )
-    if (level !== 'hero') {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <normal_fragment_maps>',
-        '#include <normal_fragment_maps>\n  normal = normalize( normal + boxSlope * vBoxAxis );',
-      )
-    }
+    // a hero face has its corrugation as geometry: only the dents tilt it
+    const slope = level === 'hero' ? 'boxDent' : '( boxSlope + boxDent )'
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      `#include <normal_fragment_maps>\n  normal = normalize( normal + ${slope} * vBoxAxis );`,
+    )
     if (level === 'face') {
       // the box under the decal has the contact shadow; its position here is the quad's, so the same ramp is taken from vBoxPos
       shader.uniforms.contactStrength = contactShadowUniform

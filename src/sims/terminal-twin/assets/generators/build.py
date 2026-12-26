@@ -78,8 +78,6 @@ def build_containers(out_dir, previews=True, samples=48):
     atlas_png = os.path.join(tmp, 'livery-atlas.png')
     print('[containers] rendering livery atlas', flush=True)
     LV.render_atlas(atlas_png, FONTS)
-    print('[containers] rendering far-field livery atlas', flush=True)
-    LV.render_atlas(os.path.join(out_dir, 'livery-atlas-far.webp'), FONTS, far=True)
     write_json(os.path.join(out_dir, 'livery-atlas.json'), LV.atlas_manifest())
     if previews:
         B.reset_scene()

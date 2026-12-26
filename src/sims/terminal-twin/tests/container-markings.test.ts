@@ -146,12 +146,14 @@ describe('sides and roof', () => {
     expect(describeMarkings(box({ line: 'Nobody' })).side.lineColour).toBe('#ffffff')
   })
 
-  it('a box drawn in a leasing tile prints its number but no line name (#360)', () => {
+  it('a box drawn in a leasing tile prints its number and its lessor, never the line (#360)', () => {
     const offWhite = atlas.leasing.find((l) => l.name === 'off-white')!.index
     const m = describeMarkings(box({ line: 'MSC', liveryIndex: offWhite }))
     expect(m.side.lineName).toBe('')
     expect(m.side.boxNumber).toBe('CSQU 305438 3')
     expect(m.side.lineColour).toBe('#1d1d1b') // dark ink on the off-white body
+    const rust = atlas.leasing.find((l) => l.name === 'rust')!.index
+    expect(describeMarkings(box({ line: 'MSC', liveryIndex: rust })).side.lineName).toBe('TRITON')
     expect(describeMarkings(box({ line: 'MSC', liveryIndex: 1 })).side.lineName).toBe('MSC') // its own line's tile
   })
 })

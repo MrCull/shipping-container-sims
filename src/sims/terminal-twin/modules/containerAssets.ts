@@ -42,8 +42,6 @@ export interface ContainerModel {
 
 export interface ContainerAssets {
   sizes: Record<ContainerSize, ContainerModel>
-  /** Far-field atlas (same tile layout as the near atlas, enlarged wordmark and coarse rib shading); absent in tests. */
-  farAtlas?: THREE.Texture
   lod0Material: THREE.MeshStandardMaterial
   lod1Material: THREE.MeshStandardMaterial
 }
@@ -101,20 +99,19 @@ export function bakeLod(root: THREE.Object3D, node: THREE.Object3D): THREE.Buffe
   return merged
 }
 
-/**
- * Camera distances (m) between which boxes go from the near to the far atlas (#256). Each box changes over at its own
- * distance in that range (by its livery and tone), within `FAR_ATLAS_BOX_BLEND_M`: the far wordmark is larger, so a box
- * that showed both for long read as double lettering.
- */
-export const FAR_ATLAS_BLEND_M: readonly [number, number] = [65, 100]
+/** Distance (m) the close-up lettering reaches (`ContainerCloseups.setLimits`): nearer than this the atlas's stand-in numbers fade out. */
+export const closeupReachUniform = { value: 35 }
 
-/** Distance (m) over which one box fades from one atlas to the other. */
-export const FAR_ATLAS_BOX_BLEND_M = 3
-
-export const FAR_ATLAS_URL = new URL('../assets/models/containers/livery-atlas-far.webp', import.meta.url).href
+/** GLSL: 1 inside a stand-in number of the container atlas, `p` in tile pixels. */
+const STAND_IN_GLSL = Object.values(atlas.standIns)
+  .map(([x0, y0, x1, y1]) => `step( ${x0.toFixed(1)}, p.x ) * step( p.x, ${x1.toFixed(1)} ) * step( ${y0.toFixed(1)}, p.y ) * step( p.y, ${y1.toFixed(1)} )`)
+  .join(' + ')
+const [solidX0, solidY0, solidX1, solidY1] = atlas.regions.solid
 
 /** Tile layout of a livery atlas (the container atlas, or TT-27's vessel atlas). */
 export interface LiveryAtlasLayout {
+  /** Pixels. */
+  size: number[]
   tileSizeUv: number[]
   tileCols: number
 }
@@ -128,10 +125,11 @@ export interface LiveryAtlasLayout {
 export function liveryMaterial<T extends THREE.MeshStandardMaterial>(
   source: T,
   layout: LiveryAtlasLayout = atlas,
-  /** Container boxes only (origin at the bottom): darken the lowest strip where a box meets the ground or the box below (#248). */
-  contactShadows = false,
-  /** Container boxes: a second atlas of the same layout, blended in by view distance (#256). */
-  farMap: THREE.Texture | null = null,
+  /**
+   * Container boxes only (origin at the bottom): darken the lowest strip where a box meets the ground or the box below
+   * (#248), and keep far samples inside the box's own tile, so no neighbouring livery's colour shows on it.
+   */
+  box = false,
 ): T & { userData: { liveryBase: { value: number } } } {
   const mat = source.clone() as T & { userData: { liveryBase: { value: number } } }
   const liveryBase = { value: 0 }
@@ -166,36 +164,35 @@ export function liveryMaterial<T extends THREE.MeshStandardMaterial>(
   float liveryGrey = dot( diffuseColor.rgb, vec3( 0.2126, 0.7152, 0.0722 ) );
   diffuseColor.rgb = max( mix( vec3( liveryGrey ), diffuseColor.rgb, 1.0 + vLiveryTone.y ), 0.0 ) * ( 1.0 + vLiveryTone.x );`,
       )
-    if (farMap) {
-      shader.uniforms.farMap = { value: farMap }
-      shader.uniforms.farRange = { value: new THREE.Vector2(FAR_ATLAS_BLEND_M[0], FAR_ATLAS_BLEND_M[1]) }
+    if (box) {
+      // One sample covers up to a mip texel either side: far off that is more than the gap between two tiles, so the
+      // sample point is held that far inside its tile (whose rim is body colour).
+      shader.uniforms.closeupReach = closeupReachUniform
+      shader.uniforms.liveryAtlasPx = { value: new THREE.Vector2(layout.size[0], layout.size[1]) }
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform vec2 farRange;\nvarying float vFarMix;')
-        .replace(
-          '#include <uv_vertex>',
-          `#include <uv_vertex>
-  vec4 farBox = vec4( 0.0, 0.0, 0.0, 1.0 );
-#ifdef USE_INSTANCING
-  farBox = instanceMatrix * farBox;
-#endif
-  float farAt = mix( farRange.x, farRange.y - ${FAR_ATLAS_BOX_BLEND_M.toFixed(1)}, fract( sin( liveryIndex * 47.31 + 1.7 ) * 917.3 ) );
-  vFarMix = smoothstep( farAt, farAt + ${FAR_ATLAS_BOX_BLEND_M.toFixed(1)}, length( ( modelViewMatrix * farBox ).xyz ) );`,
-        )
+        .replace('#include <common>', '#include <common>\nflat varying vec2 vLiveryOrigin;')
+        .replace('vMapUv += vec2(', 'vLiveryOrigin = vec2(mod(liveryI, liveryCols), floor(liveryI / liveryCols)) * liveryTile;\n  vMapUv += vec2(')
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nuniform sampler2D farMap;\nvarying float vFarMix;')
+        .replace('#include <common>', '#include <common>\nflat varying vec2 vLiveryOrigin;\nuniform vec2 liveryTile;\nuniform vec2 liveryAtlasPx;\nuniform float closeupReach;\nfloat liveryStandIn( vec2 p ) { return ' + STAND_IN_GLSL + '; }')
         .replace(
           '#include <map_fragment>',
           `#ifdef USE_MAP
-  vec4 sampledDiffuseColor = texture2D( map, vMapUv );
-  vec4 farDiffuseColor = texture2D( farMap, vMapUv );
-  sampledDiffuseColor = mix( sampledDiffuseColor, farDiffuseColor, vFarMix );
-  diffuseColor *= sampledDiffuseColor;
+  vec2 liveryPx = vMapUv * liveryAtlasPx;
+  float liveryTexels = max( length( dFdx( liveryPx ) ), length( dFdy( liveryPx ) ) );
+  vec2 liveryRim = min( vec2( liveryTexels ) / liveryAtlasPx, 0.5 * liveryTile );
+  vec4 liveryPaint = texture2D( map, clamp( vMapUv, vLiveryOrigin + liveryRim, vLiveryOrigin + liveryTile - liveryRim ) );
+  float liveryNear = 1.0 - smoothstep( 0.85, 1.0, length( vViewPosition ) / closeupReach );
+  if ( liveryNear > 0.0 ) {
+    vec4 liverySolid = textureLod( map, vLiveryOrigin + vec2( ${((solidX0 + solidX1) / 2).toFixed(1)}, ${((solidY0 + solidY1) / 2).toFixed(1)} ) / liveryAtlasPx, 0.0 );
+    liveryPaint = mix( liveryPaint, liverySolid, liveryNear * liveryStandIn( liveryPx - vLiveryOrigin * liveryAtlasPx ) );
+  }
+  diffuseColor *= liveryPaint;
 #endif`,
         )
+      patchContactShadow(shader)
     }
-    if (contactShadows) patchContactShadow(shader)
   }
-  mat.customProgramCacheKey = () => (contactShadows ? 'tt-livery-contact' : 'tt-livery') + (farMap ? '-far' : '')
+  mat.customProgramCacheKey = () => (box ? 'tt-livery-box' : 'tt-livery')
   return mat
 }
 
@@ -208,19 +205,6 @@ function findByName(root: THREE.Object3D, name: string): THREE.Object3D {
 function materialOf(node: THREE.Object3D): THREE.MeshStandardMaterial {
   const mesh = meshesUnder(node)[0]
   return mesh.material as THREE.MeshStandardMaterial
-}
-
-/** The far atlas, or null when it cannot load (the near atlas then shows at every distance). */
-async function loadFarAtlas(): Promise<THREE.Texture | null> {
-  try {
-    const tex = await new THREE.TextureLoader().loadAsync(FAR_ATLAS_URL)
-    tex.colorSpace = THREE.SRGBColorSpace
-    tex.flipY = false // glTF UV convention, like the embedded near atlas
-    tex.anisotropy = 4
-    return tex
-  } catch {
-    return null
-  }
 }
 
 let cached: Promise<ContainerAssets> | null = null
@@ -243,15 +227,15 @@ export function loadContainerAssets(): Promise<ContainerAssets> {
         lod0Src ??= materialOf(lod0)
         lod1Src ??= materialOf(lod1)
       }
-      const [farAtlas] = await Promise.all([loadFarAtlas(), loadWordmarkFonts()]) // the close-up lettering is painted once, so its fonts come first
-      const lod0Material = liveryMaterial(lod0Src!, atlas, true, farAtlas)
-      const lod1Material = liveryMaterial(lod1Src!, atlas, true, farAtlas)
+      await loadWordmarkFonts() // the close-up lettering is painted once, so its fonts come first
+      const lod0Material = liveryMaterial(lod0Src!, atlas, true)
+      const lod1Material = liveryMaterial(lod1Src!, atlas, true)
       paintBox(lod0Material, 'body')
       paintBox(lod1Material, 'block')
       // One atlas texture for every size and LOD (each GLB embeds the same image).
       lod1Material.map = lod0Material.map
       for (const m of [lod0Material, lod1Material]) if (m.map) m.map.anisotropy = 4
-      return { sizes, farAtlas: farAtlas ?? undefined, lod0Material, lod1Material }
+      return { sizes, lod0Material, lod1Material }
     })()
     cached.catch(() => {
       cached = null

@@ -186,7 +186,8 @@ function letterAndChip(ctx: CanvasRenderingContext2D, r: Region, wM: number, hM:
 function drawSideMarks(ctx: CanvasRenderingContext2D, side: ContainerMarkings['side'], L: number, H: number, ink: string, frame = true): void {
   const mark = drawWordmark(ctx, side.lineName, L, H, ink)
   if (mark) noteInk(ctx, mark.x, mark.y, mark.x + mark.w, mark.y + mark.h)
-  condensed(ctx, side.boxNumber, L - 0.5, H * 0.14, 0.2, ink, '700', 'right')
+  condensed(ctx, side.boxNumber, L - 0.5, H * 0.12, 0.2, ink, '700', 'right')
+  condensed(ctx, side.isoType, L - 0.5, H * 0.12 + 0.22, 0.2, ink, '700', 'right')
   if (!frame) return
   ctx.fillStyle = 'rgba(0,0,0,0.25)' // top and bottom side rails (geometry on a hero face)
   ctx.fillRect(0, 0, L, 0.1)

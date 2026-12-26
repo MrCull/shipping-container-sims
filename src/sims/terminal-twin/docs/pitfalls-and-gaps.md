@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.63.0.
+Checked against ENGINE_VERSION 0.80.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -161,8 +161,9 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
     copying absolute rig transforms would shift the hero wheels by that much.
   [rendering-3d.md](rendering-3d.md) (Hero equipment)
 - **Extra shortcuts** E, I and P and the ASC yield moves go beyond the spec (accepted scope). [browser-host.md](browser-host.md)
-- **Far-field livery and corrugation (#170)**: wordmark and rib shading fade to body colour beyond about 80 to 100 m;
-  the Yard view (about 493 m) showed no text; roofs carry no text. Fixed by the far-field wordmark atlas (#256, `livery-atlas-far.webp`, blended in by camera distance, see rendering-3d.md); a box seen from the Yard view is only a few pixels long, so the wordmark reads as a coloured band, not as letters. Frame time of the extra texture sample is for the laptop benchmark (#262). The close-up corrugation pitch (`CORRUGATION_PITCH_M` 0.25 m) differs from the LOD0 GLB rib (0.56 m) on purpose. [assets-pipeline.md](assets-pipeline.md), [rendering-3d.md](rendering-3d.md)
+- **Far-field livery (#170)**: a box seen from the Yard view (about 493 m) is a few pixels long, so its name reads as a pale band, not
+  as letters; roofs carry no text. Do not fix it with a larger name for far boxes: names then change size as the camera moves.
+  [rendering-3d.md](rendering-3d.md) (One livery atlas at every distance)
 - **Hub files** `store/twinStore.ts` and `engine/subsystems/asc.ts` are large; splitting them was out of scope (the ASC
   subsystem is already split into `asc.ts`, `ascStorage.ts`, `ascReservations.ts`, `ascDispatch.ts` and pure `ascRail.ts`). [architecture.md](architecture.md)
 - **Setup dialog shape**: `SetupDialog.vue` is a shell; a new setup section is a `components/setup/Setup<Section>Section.vue`

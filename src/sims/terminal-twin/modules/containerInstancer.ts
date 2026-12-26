@@ -21,7 +21,7 @@
  */
 import * as THREE from 'three'
 import type { ContainerSize } from '../scenario/types'
-import { liveryBodyColour, LIVERY_ATLAS, type ContainerAssets } from './containerAssets'
+import { closeupReachUniform, liveryBodyColour, LIVERY_ATLAS, type ContainerAssets } from './containerAssets'
 import { tonedColour, toneFraction, type BoxTone } from './boxLivery'
 import { CONTAINER_DIMS } from './sceneModel'
 import { patchContactShadow } from './contactShadow'
@@ -569,6 +569,7 @@ export class ContainerInstancer {
   private offerCloseups(cam: THREE.Vector3): void {
     const seen = this.seenCache
     const { hysteresis, closeupDistanceM, closeupFaceBudget } = this.options
+    closeupReachUniform.value = closeupDistanceM
     this.closeups.setLimits({ budget: closeupFaceBudget, distanceM: closeupDistanceM, hysteresis })
     // boxes whose faces can be drawn: within the distance (plus the hysteresis band and half a box), kept in `reachKeys`
     if (!this.reachFresh) {
