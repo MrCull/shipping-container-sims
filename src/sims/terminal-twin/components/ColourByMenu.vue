@@ -144,8 +144,6 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
   border: 1px solid var(--tt-border);
   border-radius: 8px;
   background: var(--tt-panel-strong);
-  -webkit-backdrop-filter: var(--tt-blur);
-  backdrop-filter: var(--tt-blur);
   box-shadow: var(--tt-shadow);
   color: var(--tt-text);
   font-size: 0.8rem;

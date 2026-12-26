@@ -8,6 +8,7 @@ import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { sampleFrames, simPerWallSecond, advancedFraction, neverBackwards } from './frameSampling'
 import { openTwin } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 const FIXTURE = 'shc-1sts-2shc-1wtp'
 
@@ -72,6 +73,7 @@ test('lane-graph and reservation overlays toggle on and off', { tag: '@equipment
     for (let i = 0; i < 40 && Object.keys(tt.sceneState()!.reservations).length === 0; i++) { await tt.runTo(tt.clock().displayTime + 5); await new Promise((r) => setTimeout(r, 250)) }
   })
   await page.evaluate(() => window.__tt!.pause())
+  await openHudMenu(page, 'overlays')
   const lanes = page.getByRole('button', { name: 'Lane graph' })
   const reservations = page.getByRole('button', { name: 'Reservations' })
   await expect(lanes).toHaveAttribute('aria-pressed', 'false')

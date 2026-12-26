@@ -8,6 +8,7 @@ import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { openTwin, type OpenTwinOptions } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 function watch(page: Page): string[] {
   const errors: string[] = []
@@ -38,6 +39,7 @@ test('overlay shows live fps, draw calls and triangles and can be toggled; quali
   expect(stats.triangles).toBeGreaterThan(1000)
   expect(Number(((await page.getByTestId('tt-perf-calls').textContent()) ?? '').replace(/\D/g, ''))).toBeGreaterThan(0)
   expect(Number(((await page.getByTestId('tt-perf-triangles').textContent()) ?? '').replace(/\D/g, ''))).toBeGreaterThan(1000)
+  await openHudMenu(page, 'display')
   await page.getByTestId('tt-perf-toggle').click()
   await expect(page.getByTestId('tt-perf-overlay')).toHaveCount(0)
   expect(errors).toEqual([])
@@ -47,6 +49,7 @@ test('fixed quality levels change what is drawn: Low draws less than High', { ta
   const errors = watch(page)
   await open(page, 'tracer-1sts-10-boxes')
   const measure = async (level: 'low' | 'high') => {
+    await openHudMenu(page, 'display')
     await page.getByTestId(`tt-quality-${level}`).click()
     const frames = await page.evaluate(() => window.__tt!.scene()!.frames)
     await page.waitForFunction((f) => window.__tt!.scene()!.frames > f + 4, frames)

@@ -8,6 +8,7 @@ import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
 import { openTwin, type OpenTwinOptions } from './openTwin'
+import { openHudMenu } from './hudMenus'
 
 const TRACER = 'tracer-1sts-10-boxes'
 
@@ -44,7 +45,10 @@ const atmosphere = (page: Page) => page.evaluate(() => window.__tt!.atmosphere()
 
 /** Every launch starts in daylight (#171): switch the lock off so the sun follows the clock. */
 async function followClock(page: Page): Promise<void> {
-  if ((await atmosphere(page)).lockDaylight) await page.getByTestId('tt-daylight-toggle').click()
+  if ((await atmosphere(page)).lockDaylight) {
+    await openHudMenu(page, 'display')
+    await page.getByTestId('tt-daylight-toggle').click()
+  }
   await expect.poll(async () => (await atmosphere(page)).lockDaylight).toBe(false)
 }
 
@@ -54,6 +58,7 @@ test('every launch starts in daylight at 02:00; the toggle lets night fall for t
   await expect.poll(async () => (await atmosphere(page)).scene?.mode).toBe('day')
   expect((await atmosphere(page)).scene).toMatchObject({ shadows: true, masts: 0 })
 
+  await openHudMenu(page, 'display')
   await page.getByTestId('tt-daylight-toggle').click()
   await expect.poll(async () => (await atmosphere(page)).scene?.mode).toBe('night')
 
