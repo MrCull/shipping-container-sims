@@ -364,23 +364,36 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
   outside the hull profile are `absent` (`tt-bay-absent`), so the hold reads as a V.
 - Discharge plan | Load plan (#162, `tt-bay-plan`, `tt-bay-plan-discharge|load`): `discharge` shows discharge slots,
   `load` non-discharge slots; the other move's slots read `empty`; ROB shows in both. `store.bayPlan` is `discharge`
-  on every run start and kept across vessels. Each button ends with the boxes the vessel still has to move in that plan,
-  over all bays (`remainingByPlan`, `tt-bay-plan-count-discharge|load`, e.g. "Load plan (67)"; a box on a spreader still
-  counts).
+  on every run start and kept across vessels. Each is a card with the boxes the vessel still has to move in that plan, over
+  all bays (`tt-bay-plan-count-discharge|load`; a box on a spreader still counts), and done of total with a bar
+  (`vesselProgress`, #427; `data-done`, `data-total`; the whole call in the tooltip).
+- Bay strip (`components/ShipStrip.vue`, `tt-bay-strip`): the ship from its side, bow left. Each bay has a deck stack and
+  a hold stack as tall as the boxes the shown plan moves there (`StripEntry.deck`, `hold`; one scale per ship), the part
+  still to move in the plan's colour, the rest grey, and the crane with an active package (`StripEntry.cranes`) over it.
 - Paired panels (#127): the component draws `view.panels`: `fore` (even-1, left) and `aft` (even+1, right) odd bays
-  around a 40 ft bay. A 40 is the fore cell plus an aft `continuation` (hatched, "40′ ▸"). Selectors
+  around a 40 ft bay. A 40 is the fore cell plus a paler aft `continuation` (named in the key). Cells grow with the panel (CSS `--cell`). Selectors
   `tt-bay-panel-fore|aft`, `data-continuation`, `data-rob`; exclude `[data-continuation]` when counting.
 - Axes use maritime numbers (`vesselBayNumber`, `vesselRowNumber`, `vesselTierNumber`, port first); hover shows slot
   notation and POL, POD, ISO type, line, direction, weight, weight class. Strip lists bays bow first; it opens on the
   first bay with work (`defaultBay`). Packages show crane, state and done of planned (hatch steps have no count).
-- Limits: cannot be moved; a snapshot from before spec #106 shows boxes without properties.
+- The panel floats in both views: drag the header, resize from the corner handle (`composables/useFloatingPanel.ts`,
+  clamped to the scene, geometry kept in `localStorage` under `tt.cranePlan.panel`, guarded).
+- Limits: a snapshot from before spec #106 shows boxes without properties.
 
 ### Crane plan view (#288)
 
 A Bays | Crane plan switch (`tt-bay-mode`) sits at the top of the bay viewer; `store.bayViewMode` keeps it for the run (back to
 Bays at a run start). Crane plan shows the whole vessel: bays across in quay order, time down, a band per crane, a bar per
 package (actual times once started, a dashed ghost where it drifted from the plan), predicted conflicts, neighbouring
-vessels' cranes as obstacle lines and a now line. Every bay column is headed by its crane id and each crane has a stable colour (`craneColour`: the number in its id modulo 8, on the `--tt-data-*` tokens); hovering a crane (column head, bar or key entry) highlights all its packages, a click pins that and selects the crane in the 3D view (`store.select`). The key sits right of the chart when the panel is at least 640 px wide (a container query), else under it, and lists the cranes with their bays and every mark. While Crane plan is shown the viewer floats: drag the header, resize from the corner handle (`composables/useFloatingPanel.ts`, clamped to the scene, geometry kept in `localStorage` under `tt.cranePlan.panel`, guarded); the Bays view keeps its fixed placement. Time ticks fall on whole hours when at most 14 fit (`timeTicks`), bars show their move count when tall enough and the now line carries its time. The Discharge | Load switch and the remaining counts belong to Bays and are
+vessels' cranes as obstacle lines and a now line. Solid bars really ran, pale ones are predictions. Over the chart: the
+expected finish, how far that is from the first plan, the predicted conflicts and the strategy (`finishS`,
+`plannedFinishS`). Each crane heads its bays and has a stable colour (`craneColour`: the number in its id modulo 8, as
+the `.tt-crane-0..7` classes of `skin.css`, shared with the ship profile). Hovering a crane (head, bar or key entry)
+highlights all its packages; a click pins that and selects the crane in the 3D view (`store.select`). Hovering a bar shows
+its times and brings its ghost to the front. The columns share the chart's width, the chart scrolls under its header and
+opens at the now line. The key sits right of the chart when the content is at least 600 px wide (a container query), else
+under it. Time ticks fall on whole hours of the run when at most 14 fit (`timeTicks`) and read as the time of day; bars
+show their move count when tall enough. The Discharge | Load cards belong to Bays and are
 hidden in Crane plan. A package click calls `showBayFromPlan`. Data: worker query `cranePlan` (read at the viewer's 1 s
 refresh, engine time, not display time); model: `modules/cranePlanView.ts` (tests: `tests/crane-plan.test.ts`, smoke
 `tests/browser/crane-plan.smoke.ts`). The dashboard Gantt draws each crane's packages as bars coloured by kind (phases

@@ -74,6 +74,25 @@ describe('crane plan view', () => {
     for (const c of cols) expect(c.attributes('data-sts')).toMatch(/^STS\d+$/)
   })
 
+  it('heads the plan with its finish, how late that is and the conflicts predicted', async () => {
+    const w = await openCranePlan()
+    expect(w.get('[data-testid=tt-crane-plan-fact-finish]').text()).toMatch(/expected finish.*\d{1,2}[:.]\d\d/)
+    expect(w.get('[data-testid=tt-crane-plan-fact-late]').attributes('title')).toMatch(/^First planned to finish/)
+    expect(w.get('[data-testid=tt-crane-plan-fact-conflicts] dd').text()).toBe(String(w.findAll('[data-testid=tt-crane-plan-conflict]').length))
+  })
+
+  it('hovering a package shows its bay, crane and times', async () => {
+    const w = await openCranePlan()
+    const pkg = w.get('[data-testid^=tt-crane-plan-pkg-][data-sts=STS01]')
+    await pkg.trigger('mouseenter')
+    const tip = w.get('[data-testid=tt-crane-plan-tooltip]').text()
+    expect(tip).toMatch(/Bay \d\d/)
+    expect(tip).toContain('STS01')
+    expect(tip).toContain('Planned')
+    await pkg.trigger('mouseleave')
+    expect(w.find('[data-testid=tt-crane-plan-tooltip]').exists()).toBe(false)
+  })
+
   it('hovering a crane in the key dims the other cranes packages', async () => {
     const w = await openCranePlan()
     await w.get('[data-testid=tt-crane-plan-key-crane-STS01]').trigger('mouseenter')

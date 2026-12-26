@@ -20,6 +20,12 @@ describe('clock formatting follows the locale', () => {
     expect(clock.elapsed).toBe('T+08:02:03')
   })
 
+  it('gives a short clock without seconds, with its weekday', () => {
+    const f = createFormatter({ locale: 'en-GB', units: 'metric' })
+    const full = f.clock(START, T)
+    expect(f.shortClock(START, T)).toEqual({ day: full.day, time: full.time.replace(/:\d\d$/, '') })
+  })
+
   it('en-US: 12 h clock with AM/PM, month-day-year date', () => {
     const clock = createFormatter({ locale: 'en-US', units: 'imperial' }).clock(START, T)
     expect(clock.day).toBe('Mon')

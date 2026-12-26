@@ -1,25 +1,26 @@
 <script setup lang="ts">
 /**
  * Crane plan view (#288): the whole vessel's plan, bays across in quay order, time down, one band per crane, the
- * actual progress over the plan, a now line and the predicted conflicts. All the geometry is the pure model in
- * `modules/cranePlanView.ts`; this only draws it. Every bay column is headed by its crane id (each crane has a stable
- * colour); hover a crane (header, bar or key) to highlight all its packages, click it to pin the highlight and select the
- * crane in the 3D view. Click a package to land on its bay in the Bays view. The key sits right of the chart when the
- * panel is wide enough (a container query), under it otherwise.
+ * actual progress over the plan, a now line and the predicted conflicts, under the plan's headline figures. All the
+ * geometry is the pure model in `modules/cranePlanView.ts`; this only draws it. Each crane heads its bays and has a
+ * stable colour; hover a crane (header, bar or key) to highlight all its packages, click it to pin the highlight and
+ * select the crane in the 3D view. Click a package to land on its bay in the Bays view. The columns share the width of
+ * the chart, which scrolls under its header and opens at the now line. The key sits right of the chart when the panel is
+ * wide enough (a container query), under it otherwise.
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { buildCranePlanModel, type PlanBar } from '../modules/cranePlanView'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 
 const store = useTwinStore()
 
-const COL_PX = 50
-const GUTTER_PX = 70
-const MAX_HEIGHT_PX = 640
+const MAX_HEIGHT_PX = 760
 const MIN_HEIGHT_PX = 160
 /** A bar at least this tall (px) shows its move count. */
-const LABEL_MIN_PX = 13
+const LABEL_MIN_PX = 15
+/** The gap in the time axis kept free of tick labels round the now label (px). */
+const NOW_CLEAR_PX = 14
 
 const model = computed(() => {
   const data = store.cranePlanData
@@ -39,11 +40,58 @@ const scale = computed(() => {
   return Math.max(MIN_HEIGHT_PX, Math.min(MAX_HEIGHT_PX, span * 0.5)) / span
 })
 const heightPx = computed(() => (model.value ? Math.ceil((model.value.t1 - model.value.t0) * scale.value) : 0))
-const widthPx = computed(() => GUTTER_PX + (model.value?.columns.length ?? 0) * COL_PX)
+/** Left edge and width in columns: CSS shares the width of the chart between them. */
+const colX = (col: number, insetPx = 0): string => `calc(var(--gutter) + ${col} * var(--col) + ${insetPx}px)`
+const colW = (cols: number, insetPx = 0): string => `calc(${cols} * var(--col) - ${2 * insetPx}px)`
 const y = (s: number): number => (s - (model.value?.t0 ?? 0)) * scale.value
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 const dur = (s: number): string => store.fmt.duration(s)
-const colourOf = (sts: string): number | undefined => model.value?.bands.find((b) => b.stsId === sts)?.colour
+const at = (s: number): { day: string; time: string } => store.fmt.shortClock(store.choice.startDateTime, s)
+
+/** Hour labels: the time of day, the weekday where a new day starts; none under the now label. */
+const ticks = computed(() => {
+  let day = at(model.value?.t0 ?? 0).day
+  return (model.value?.ticks ?? []).map((s) => {
+    const c = at(s)
+    const newDay = c.day !== day
+    day = c.day
+    return { s, label: newDay ? `${c.day} ${c.time}` : c.time, hidden: Math.abs(y(s) - y(model.value?.nowS ?? 0)) < NOW_CLEAR_PX }
+  })
+})
+
+/** Headline figures: when the last crane finishes, how that compares with the first plan, conflicts, and who planned it. */
+const facts = computed(() => {
+  const m = model.value
+  if (!m) return []
+  const late = Math.round((m.finishS - m.plannedFinishS) / 60)
+  const finish = at(m.finishS)
+  const finished = m.bars.every((b) => b.actual && b.toS <= m.nowS && b.status === 'complete')
+  return [
+    { id: 'finish', label: t(finished ? 'cranePlan.fact.finished' : 'cranePlan.fact.finish'), value: finish.day === at(m.nowS).day ? finish.time : `${finish.day} ${finish.time}`, title: `${finish.day} ${finish.time}` },
+    {
+      id: 'late',
+      label: t(late > 0 ? 'cranePlan.fact.late' : late < 0 ? 'cranePlan.fact.early' : 'cranePlan.fact.onPlan'),
+      value: late === 0 ? t('cranePlan.fact.onTime') : t('cranePlan.fact.minutes', { n: store.fmt.number(Math.abs(late), 0) }),
+      title: t('cranePlan.fact.planned', { time: `${at(m.plannedFinishS).day} ${at(m.plannedFinishS).time}` }),
+    },
+    { id: 'conflicts', label: t('cranePlan.fact.conflicts'), value: String(m.conflicts.length), title: t('cranePlan.fact.conflictTime', { time: dur(Math.round(m.conflictS)) }), bad: m.conflicts.length > 0 },
+    { id: 'strategy', label: t('cranePlan.fact.strategy', { revision: m.revision }), value: m.strategy, small: true },
+  ]
+})
+
+/** Open at the now line, a third of the way down. */
+const scrollEl = ref<HTMLElement | null>(null)
+const ready = computed(() => model.value !== null)
+watch(
+  ready,
+  async (is) => {
+    if (!is) return
+    await nextTick()
+    const el = scrollEl.value
+    if (el) el.scrollTop = Math.max(0, y(model.value?.nowS ?? 0) - el.clientHeight / 3)
+  },
+  { immediate: true },
+)
 
 /** Highlight: the crane under the pointer, or the one pinned by a click (the pin wins while the pointer is away). */
 const hoverSts = ref<string | null>(null)
@@ -58,35 +106,51 @@ function pin(sts: string): void {
 }
 
 function range(from: number, to: number | null): string {
-  return to === null ? t('cranePlan.rangeOpen', { from: dur(from) }) : t('cranePlan.range', { from: dur(from), to: dur(to) })
+  return to === null ? t('cranePlan.rangeOpen', { from: at(from).time }) : t('cranePlan.range', { from: at(from).time, to: at(to).time })
 }
 
-function barTitle(b: PlanBar): string {
+/** Hover: the package under the pointer and where to draw its tooltip (client coordinates). */
+const hovered = ref<{ id: string; x: number; y: number } | null>(null)
+function hover(b: PlanBar, e: MouseEvent): void {
+  hoverSts.value = b.stsId
+  hovered.value = { id: b.id, x: e.clientX, y: e.clientY }
+}
+function leave(): void {
+  hoverSts.value = null
+  hovered.value = null
+}
+const tip = computed(() => {
+  const h = hovered.value
+  const b = h && model.value?.bars.find((x) => x.id === h.id)
+  if (!h || !b) return null
   const d = b.details
-  const lines = [
-    `${t('cranePlan.tip.crane')}: ${d.stsId}`,
-    `${t('cranePlan.tip.bay')}: ${pad2(model.value?.columns[b.col].number ?? 0)}`,
-    `${t('cranePlan.tip.section')}: ${t(`bayViewer.${d.section}` as MessageKey)}`,
-    `${t('cranePlan.tip.kind')}: ${t(`bayViewer.pkg.${d.kind}` as MessageKey)}`,
-    `${t('cranePlan.tip.moves')}: ${d.moves}`,
-    `${t('cranePlan.tip.state')}: ${t(`bayViewer.pkgState.${d.status}` as MessageKey)}`,
-    `${t('cranePlan.tip.planned')}: ${range(d.plannedStartS, d.plannedEndS)}`,
+  const rows = [
+    { label: t('cranePlan.tip.crane'), value: d.stsId },
+    { label: t('cranePlan.tip.moves'), value: String(d.moves) },
+    { label: t('cranePlan.tip.state'), value: t(`bayViewer.pkgState.${d.status}` as MessageKey) },
+    { label: t('cranePlan.tip.planned'), value: range(d.plannedStartS, d.plannedEndS) },
   ]
-  if (d.status !== 'complete') lines.push(`${t('cranePlan.tip.predicted')}: ${range(d.predictedStartS, d.predictedEndS)}`)
-  if (d.actualStartS !== null) lines.push(`${t('cranePlan.tip.actual')}: ${range(d.actualStartS, d.actualEndS)}`)
-  lines.push(t('cranePlan.tip.open'))
-  return lines.join('\n')
+  if (d.status !== 'complete') rows.push({ label: t('cranePlan.tip.predicted'), value: range(d.predictedStartS, d.predictedEndS) })
+  if (d.actualStartS !== null) rows.push({ label: t('cranePlan.tip.actual'), value: range(d.actualStartS, d.actualEndS) })
+  return {
+    title: barName(b),
+    rows,
+    style: { left: `${Math.min(h.x + 14, window.innerWidth - 270)}px`, top: `${Math.min(h.y + 14, window.innerHeight - 220)}px` },
+  }
+})
+function barName(b: PlanBar): string {
+  const kind = t(`bayViewer.pkg.${b.kind}` as MessageKey)
+  return `${t('cranePlan.bay', { bay: pad2(model.value?.columns[b.col].number ?? 0) })} · ${t('bayViewer.pkgLine', { kind, section: t(`bayViewer.${b.section}` as MessageKey) })}`
 }
 
 const conflictTitle = (c: { stsA: string; stsB: string; obstacle: boolean; fromS: number; toS: number }): string =>
-  t(c.obstacle ? 'cranePlan.conflictObstacle' : 'cranePlan.conflict', { a: c.stsA, b: c.stsB, from: dur(c.fromS), to: dur(c.toS) })
+  t(c.obstacle ? 'cranePlan.conflictObstacle' : 'cranePlan.conflict', { a: c.stsA, b: c.stsB, from: at(c.fromS).time, to: at(c.toS).time })
 
-/** The key's mark entries: one per mark, drawn with the same classes as the chart. */
+/** The key's mark entries: one per mark, drawn with the same classes as the chart; the full sentence is the tooltip. */
 const KEY: { id: string; swatch: string[] }[] = [
-  { id: 'discharge', swatch: ['bar', 'kind-discharge'] },
-  { id: 'load', swatch: ['bar', 'kind-load'] },
-  { id: 'hatch', swatch: ['bar', 'kind-hatch-remove'] },
-  { id: 'actual', swatch: ['bar', 'kind-discharge', 'actual', 'status-complete'] },
+  { id: 'discharge', swatch: ['bar', 'kind-discharge', 'actual'] },
+  { id: 'load', swatch: ['bar', 'kind-load', 'actual'] },
+  { id: 'hatch', swatch: ['bar', 'kind-hatch-remove', 'actual'] },
   { id: 'active', swatch: ['bar', 'kind-discharge', 'actual', 'status-active'] },
   { id: 'predicted', swatch: ['bar', 'kind-discharge'] },
   { id: 'ghost', swatch: ['ghost'] },
@@ -117,487 +181,646 @@ function bayRangeText(nums: number[]): string {
       {{ store.bayViewData ? t('cranePlan.none') : t('cranePlan.loading') }}
     </p>
     <template v-else-if="model">
-      <p
-        class="summary"
+      <dl
+        class="facts"
         data-testid="tt-crane-plan-summary"
       >
-        {{ t('cranePlan.summary', { strategy: model.strategy, revision: model.revision, windows: model.conflicts.length, seconds: Math.round(model.conflictS) }) }}
-      </p>
+        <div
+          v-for="f in facts"
+          :key="f.id"
+          :class="{ bad: f.bad, small: f.small }"
+          :title="f.title"
+          :data-testid="`tt-crane-plan-fact-${f.id}`"
+        >
+          <dt>{{ f.label }}</dt>
+          <dd>{{ f.value }}</dd>
+        </div>
+      </dl>
       <div class="layout">
-        <div class="scroll">
+        <div class="split">
           <div
-            class="chart"
-            :style="{ width: `${widthPx}px` }"
+            ref="scrollEl"
+            class="scroll"
           >
             <div
-              class="head-row"
-              :aria-label="t('cranePlan.bayAxis')"
+              class="chart"
+              :style="{ '--n': model.columns.length }"
             >
-              <button
-                v-for="(c, i) in model.columns"
-                :key="c.bay"
-                type="button"
-                class="col-head"
-                :class="[`crane-${colourOf(c.stsId)}`, { dim: dim(c.stsId), pinned: pinnedSts === c.stsId }]"
-                :data-testid="`tt-crane-plan-col-${c.number}`"
-                :data-sts="c.stsId"
-                :style="{ left: `${GUTTER_PX + i * COL_PX}px`, width: `${COL_PX}px` }"
-                :title="t('cranePlan.colTip', { sts: c.stsId, bay: pad2(c.number) })"
-                @mouseenter="hoverSts = c.stsId"
-                @mouseleave="hoverSts = null"
-                @click="pin(c.stsId)"
-              >
-                <span class="col-sts">{{ c.stsId }}</span>
-                <span class="col-bay">{{ pad2(c.number) }}</span>
-              </button>
-            </div>
-            <div
-              class="body"
-              :style="{ height: `${heightPx}px` }"
-              :aria-label="t('cranePlan.timeAxis')"
-            >
-              <template
-                v-for="s in model.ticks"
-                :key="s"
-              >
-                <span
-                  class="grid"
-                  :style="{ top: `${y(s)}px`, left: `${GUTTER_PX}px`, width: `${model.columns.length * COL_PX}px` }"
-                />
-                <span
-                  class="tick"
-                  :style="{ top: `${y(s)}px` }"
-                >{{ dur(s) }}</span>
-              </template>
               <div
-                v-for="b in model.bands"
-                :key="b.stsId"
-                class="band"
-                :class="[`crane-${b.colour}`, { dim: dim(b.stsId) }]"
-                :data-testid="`tt-crane-plan-band-${b.stsId}`"
-                :style="{ left: `${GUTTER_PX + b.colFrom * COL_PX}px`, width: `${(b.colTo - b.colFrom + 1) * COL_PX}px` }"
-              />
-              <div
-                v-for="c in model.conflicts"
-                :key="`${c.stsA}-${c.stsB}-${c.fromS}`"
-                class="conflict"
-                data-testid="tt-crane-plan-conflict"
-                :title="conflictTitle(c)"
-                :style="{
-                  left: `${GUTTER_PX + (Math.min(c.colA, c.colB) + 0.5) * COL_PX}px`,
-                  width: `${Math.max(6, Math.abs(c.colB - c.colA) * COL_PX)}px`,
-                  top: `${y(c.fromS)}px`,
-                  height: `${Math.max(2, (c.toS - c.fromS) * scale)}px`,
-                }"
-              />
-              <template
-                v-for="b in model.bars"
-                :key="b.id"
+                class="head-row"
+                :aria-label="t('cranePlan.bayAxis')"
               >
-                <div
-                  v-if="b.ghost"
-                  class="ghost"
-                  :class="{ dim: dim(b.stsId) }"
-                  :style="{
-                    left: `${GUTTER_PX + b.col * COL_PX + 1}px`,
-                    width: `${COL_PX - 2}px`,
-                    top: `${y(b.ghost.fromS)}px`,
-                    height: `${Math.max(3, (b.ghost.toS - b.ghost.fromS) * scale)}px`,
-                  }"
-                />
                 <button
+                  v-for="b in model.bands"
+                  :key="b.stsId"
                   type="button"
-                  class="bar"
-                  :class="[`kind-${b.kind}`, `status-${b.status}`, `crane-${colourOf(b.stsId)}`, { actual: b.actual, dim: dim(b.stsId), lit: lit === b.stsId }]"
-                  :data-testid="`tt-crane-plan-pkg-${b.id}`"
-                  :data-kind="b.kind"
-                  :data-status="b.status"
-                  :data-sts="b.stsId"
-                  :title="barTitle(b)"
-                  :style="{
-                    left: `${GUTTER_PX + b.col * COL_PX + 3}px`,
-                    width: `${COL_PX - 6}px`,
-                    top: `${y(b.fromS)}px`,
-                    height: `${Math.max(3, (b.toS - b.fromS) * scale)}px`,
-                  }"
+                  class="band-head"
+                  :class="[`tt-crane-${b.colour}`, { dim: dim(b.stsId), pinned: pinnedSts === b.stsId }]"
+                  :style="{ left: colX(b.colFrom, 2), width: colW(b.colTo - b.colFrom + 1, 2) }"
+                  :title="t('cranePlan.chipTip', { sts: b.stsId })"
                   @mouseenter="hoverSts = b.stsId"
                   @mouseleave="hoverSts = null"
-                  @click="store.showBayFromPlan(b.bay)"
+                  @click="pin(b.stsId)"
                 >
-                  <span
-                    v-if="(b.toS - b.fromS) * scale >= LABEL_MIN_PX && b.moves > 0"
-                    class="moves"
-                  >{{ b.moves }}</span>
+                  {{ b.stsId }}
                 </button>
-              </template>
-              <div
-                v-for="o in model.obstacles"
-                :key="o.stsId"
-                class="obstacle"
-                data-testid="tt-crane-plan-obstacle"
-                :title="t('cranePlan.obstacle', { sts: o.stsId, vessel: o.vesselId })"
-                :style="{ left: `${GUTTER_PX + (o.col + 0.5) * COL_PX}px` }"
-              >
-                <span>{{ o.stsId }}</span>
+                <button
+                  v-for="(c, i) in model.columns"
+                  :key="c.bay"
+                  type="button"
+                  class="col-head"
+                  :class="{ dim: dim(c.stsId) }"
+                  :data-testid="`tt-crane-plan-col-${c.number}`"
+                  :data-sts="c.stsId"
+                  :style="{ left: colX(i), width: colW(1) }"
+                  :title="t('cranePlan.colTip', { sts: c.stsId, bay: pad2(c.number) })"
+                  @mouseenter="hoverSts = c.stsId"
+                  @mouseleave="hoverSts = null"
+                  @click="pin(c.stsId)"
+                >
+                  {{ pad2(c.number) }}
+                </button>
               </div>
               <div
-                class="now"
-                data-testid="tt-crane-plan-now"
-                :style="{ top: `${y(model.nowS)}px` }"
+                class="body"
+                :style="{ height: `${heightPx}px` }"
+                :aria-label="t('cranePlan.timeAxis')"
               >
-                <span>{{ t('cranePlan.now') }} {{ dur(model.nowS) }}</span>
+                <template
+                  v-for="k in ticks"
+                  :key="k.s"
+                >
+                  <span
+                    class="grid"
+                    :style="{ top: `${y(k.s)}px` }"
+                  />
+                  <span
+                    v-if="!k.hidden"
+                    class="tick"
+                    :style="{ top: `${y(k.s)}px` }"
+                  >{{ k.label }}</span>
+                </template>
+                <div
+                  v-for="b in model.bands"
+                  :key="b.stsId"
+                  class="band"
+                  :class="[`tt-crane-${b.colour}`, { lit: lit === b.stsId }]"
+                  :data-testid="`tt-crane-plan-band-${b.stsId}`"
+                  :style="{ left: colX(b.colFrom, 2), width: colW(b.colTo - b.colFrom + 1, 2) }"
+                />
+                <div
+                  v-for="c in model.conflicts"
+                  :key="`${c.stsA}-${c.stsB}-${c.fromS}`"
+                  class="conflict"
+                  data-testid="tt-crane-plan-conflict"
+                  :title="conflictTitle(c)"
+                  :style="{
+                    left: colX(Math.min(c.colA, c.colB) + 0.5),
+                    width: `max(6px, ${colW(Math.abs(c.colB - c.colA))})`,
+                    top: `${y(c.fromS)}px`,
+                    height: `${Math.max(2, (c.toS - c.fromS) * scale)}px`,
+                  }"
+                />
+                <template
+                  v-for="b in model.bars"
+                  :key="b.id"
+                >
+                  <div
+                    v-if="b.ghost"
+                    class="ghost"
+                    :class="{ dim: dim(b.stsId), on: hovered?.id === b.id }"
+                    :style="{
+                      left: colX(b.col, 3),
+                      width: colW(1, 3),
+                      top: `${y(b.ghost.fromS)}px`,
+                      height: `${Math.max(3, (b.ghost.toS - b.ghost.fromS) * scale)}px`,
+                    }"
+                  />
+                  <button
+                    type="button"
+                    class="bar"
+                    :class="[`kind-${b.kind}`, `status-${b.status}`, { actual: b.actual, dim: dim(b.stsId) }]"
+                    :data-testid="`tt-crane-plan-pkg-${b.id}`"
+                    :data-kind="b.kind"
+                    :data-status="b.status"
+                    :data-sts="b.stsId"
+                    :aria-label="`${barName(b)}, ${b.stsId}. ${t('cranePlan.tip.open')}`"
+                    :style="{
+                      left: colX(b.col, 5),
+                      width: colW(1, 5),
+                      top: `${y(b.fromS)}px`,
+                      height: `${Math.max(3, (b.toS - b.fromS) * scale - 1)}px`,
+                    }"
+                    @mouseenter="hover(b, $event)"
+                    @mousemove="hover(b, $event)"
+                    @mouseleave="leave"
+                    @click="store.showBayFromPlan(b.bay)"
+                  >
+                    <span
+                      v-if="(b.toS - b.fromS) * scale >= LABEL_MIN_PX && b.moves > 0"
+                      class="moves"
+                    >{{ b.moves }}</span>
+                  </button>
+                </template>
+                <div
+                  v-for="o in model.obstacles"
+                  :key="o.stsId"
+                  class="obstacle"
+                  data-testid="tt-crane-plan-obstacle"
+                  :title="t('cranePlan.obstacle', { sts: o.stsId, vessel: o.vesselId })"
+                  :style="{ left: colX(o.col + 0.5) }"
+                >
+                  <span>{{ o.stsId }}</span>
+                </div>
+                <div
+                  class="now"
+                  data-testid="tt-crane-plan-now"
+                  :style="{ top: `${y(model.nowS)}px` }"
+                >
+                  <span :title="t('cranePlan.key.now')">{{ at(model.nowS).time }}</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-        <aside
-          class="key"
-          data-testid="tt-crane-plan-key"
-        >
-          <h4>{{ t('cranePlan.key') }}</h4>
-          <h5>{{ t('cranePlan.key.cranes') }}</h5>
-          <ul class="cranes">
-            <li
-              v-for="b in model.bands"
-              :key="b.stsId"
-            >
-              <button
-                type="button"
-                class="crane-chip"
-                :class="[`crane-${b.colour}`, { dim: dim(b.stsId), pinned: pinnedSts === b.stsId }]"
-                :data-testid="`tt-crane-plan-key-crane-${b.stsId}`"
-                :title="t('cranePlan.chipTip', { sts: b.stsId })"
-                @mouseenter="hoverSts = b.stsId"
-                @mouseleave="hoverSts = null"
-                @click="pin(b.stsId)"
+          <aside
+            class="key"
+            data-testid="tt-crane-plan-key"
+            :aria-label="t('cranePlan.key')"
+          >
+            <h3>{{ t('cranePlan.key.cranes') }}</h3>
+            <ul>
+              <li
+                v-for="b in model.bands"
+                :key="b.stsId"
               >
-                <span class="dot" />
-                <span class="chip-sts">{{ b.stsId }}</span>
-                <span class="chip-bays">{{ t('cranePlan.key.baysOf', { bays: bayRangeText(b.bayNumbers) }) }}</span>
-              </button>
-            </li>
-          </ul>
-          <h5>{{ t('cranePlan.key.marks') }}</h5>
-          <ul>
-            <li
-              v-for="k in KEY"
-              :key="k.id"
-              :data-testid="`tt-crane-plan-key-${k.id}`"
-            >
-              <span
-                class="swatch"
-                :class="k.swatch"
-              />
-              <span>{{ t(`cranePlan.key.${k.id}` as MessageKey) }}</span>
-            </li>
-          </ul>
-        </aside>
+                <button
+                  type="button"
+                  class="crane-chip"
+                  :class="[`tt-crane-${b.colour}`, { dim: dim(b.stsId), pinned: pinnedSts === b.stsId }]"
+                  :data-testid="`tt-crane-plan-key-crane-${b.stsId}`"
+                  :title="t('cranePlan.chipTip', { sts: b.stsId })"
+                  @mouseenter="hoverSts = b.stsId"
+                  @mouseleave="hoverSts = null"
+                  @click="pin(b.stsId)"
+                >
+                  <span class="dot" />
+                  <span class="chip-sts">{{ b.stsId }}</span>
+                  <span class="chip-bays">{{ t('cranePlan.key.baysOf', { bays: bayRangeText(b.bayNumbers) }) }}</span>
+                </button>
+              </li>
+            </ul>
+            <h3>{{ t('cranePlan.key.marks') }}</h3>
+            <ul>
+              <li
+                v-for="k in KEY"
+                :key="k.id"
+                class="mark"
+                :data-testid="`tt-crane-plan-key-${k.id}`"
+                :title="t(`cranePlan.key.${k.id}` as MessageKey)"
+              >
+                <span
+                  class="swatch"
+                  :class="k.swatch"
+                />
+                <span>{{ t(`cranePlan.short.${k.id}` as MessageKey) }}</span>
+              </li>
+            </ul>
+          </aside>
+        </div>
       </div>
     </template>
+    <div
+      v-if="tip"
+      class="tip"
+      data-testid="tt-crane-plan-tooltip"
+      :style="tip.style"
+    >
+      <strong>{{ tip.title }}</strong>
+      <dl>
+        <template
+          v-for="r in tip.rows"
+          :key="r.label"
+        >
+          <dt>{{ r.label }}</dt>
+          <dd>{{ r.value }}</dd>
+        </template>
+      </dl>
+      <p>{{ t('cranePlan.tip.open') }}</p>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .crane-plan {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  min-width: 0;
+  gap: 0.9rem;
+  min-height: 0;
+  padding: 0.15rem 1.15rem 1.15rem;
+}
+
+.muted {
+  color: var(--tt-text-muted);
+}
+
+.facts {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2.2rem;
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.facts dt {
+  color: var(--tt-text-muted);
+}
+
+.facts dd {
+  margin: 0;
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.2;
+}
+
+.facts .small dd {
+  font-size: 1.05rem;
+  letter-spacing: -0.01em;
+  line-height: 1.92rem;
+}
+
+.facts .bad dd {
+  color: var(--tt-danger);
+}
+
+/* The panel's width decides where the key goes. The tooltip stays outside: it is placed in the window. */
+.layout {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
   container-type: inline-size;
 }
-.muted,
-.summary {
-  margin: 0;
-  color: var(--tt-text-muted);
-  font-size: 12px;
-}
-.layout {
+
+.split {
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 1rem;
   min-width: 0;
+  min-height: 0;
 }
-@container (min-width: 640px) {
-  .layout {
-    flex-direction: row;
-    align-items: flex-start;
-  }
-  .key {
-    flex: 0 0 220px;
-    border-top: 0;
-    border-left: 1px solid var(--tt-border);
-    padding: 0 0 0 10px;
-  }
-  .key ul {
-    grid-template-columns: 1fr;
-  }
-}
+
 .scroll {
-  overflow: auto;
-  flex: 1 1 auto;
+  flex: 1 1 14rem;
   min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  container-type: inline-size;
 }
+
+.key {
+  flex: 0 0 7rem;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+@container (min-width: 600px) {
+  .split {
+    flex-direction: row;
+  }
+
+  .scroll {
+    flex: 1;
+  }
+
+  .key {
+    flex: 0 0 10.5rem;
+  }
+}
+
 .chart {
+  --gutter: 5.2rem;
+  --col: max(2.6rem, calc((100cqw - var(--gutter)) / var(--n)));
   position: relative;
+  width: calc(var(--gutter) + var(--n) * var(--col));
 }
+
 .head-row {
   position: sticky;
   top: 0;
   z-index: 5;
-  height: 34px;
-  background: var(--tt-panel-strong);
+  height: 3.3rem;
+  background: var(--tt-surface);
 }
+
+.band-head,
 .col-head {
   position: absolute;
-  top: 0;
-  height: 32px;
   box-sizing: border-box;
-  padding: 1px 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  line-height: 1.15;
-  background: color-mix(in srgb, var(--band) 22%, transparent);
+  padding: 0;
   border: 0;
-  border-bottom: 2px solid var(--band);
+  background: none;
   color: var(--tt-text);
-  cursor: pointer;
   font: inherit;
 }
+
+.band-head {
+  top: 0;
+  height: 1.6rem;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--tt-crane) 24%, transparent);
+  border-top: 3px solid var(--tt-crane);
+  border-radius: 4px 4px 0 0;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.band-head.pinned,
+.crane-chip.pinned {
+  box-shadow: inset 0 0 0 2px var(--tt-crane);
+}
+
+.col-head {
+  top: 1.6rem;
+  height: 1.6rem;
+  color: var(--tt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.col-head:hover {
+  color: var(--tt-text);
+}
+
+.band-head.dim,
 .col-head.dim,
 .crane-chip.dim {
   opacity: 0.35;
 }
-.col-head.pinned,
-.crane-chip.pinned {
-  outline: 2px solid var(--band);
-  outline-offset: -2px;
-}
-.col-sts {
-  font-size: 10px;
-  font-weight: 600;
-  color: var(--band);
-}
-.col-bay {
-  font-size: 11px;
-  color: var(--tt-text-muted);
-}
+
 .body {
   position: relative;
 }
+
 .grid {
   position: absolute;
-  height: 0;
+  left: var(--gutter);
+  right: 0;
   border-top: 1px solid var(--tt-hairline);
 }
+
 .tick {
   position: absolute;
   left: 0;
-  width: 66px;
-  white-space: nowrap;
-  font-size: 10px;
+  width: calc(var(--gutter) - 0.5rem);
   color: var(--tt-text-muted);
+  font-size: var(--tt-text-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
   transform: translateY(-50%);
 }
+
 .band {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 1px solid var(--tt-border);
-  border-right: 1px solid var(--tt-border);
-  background: color-mix(in srgb, var(--band) 12%, transparent);
+  background: var(--tt-control);
 }
-.band.dim {
-  background: transparent;
+
+.band.lit {
+  background: color-mix(in srgb, var(--tt-crane) 16%, transparent);
 }
-.crane-0 { --band: var(--tt-data-0); }
-.crane-1 { --band: var(--tt-data-1); }
-.crane-2 { --band: var(--tt-data-2); }
-.crane-3 { --band: var(--tt-data-3); }
-.crane-4 { --band: var(--tt-data-4); }
-.crane-5 { --band: var(--tt-data-5); }
-.crane-6 { --band: var(--tt-data-6); }
-.crane-7 { --band: var(--tt-data-7); }
+
+/* Solid = really happened; pale with an edge = still a prediction. Opaque, so a ghost behind never shows through. */
 .bar {
+  --kind: var(--tt-data-discharge);
   position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
   padding: 0;
   overflow: hidden;
-  border: 1px solid var(--tt-border);
-  border-left: 3px solid var(--band, var(--tt-border));
-  border-radius: 2px;
-  cursor: pointer;
-  background: color-mix(in srgb, var(--tt-data-discharge) 35%, transparent);
-  opacity: 0.8;
+  background: color-mix(in srgb, var(--kind) 24%, var(--tt-surface));
+  border: 1px solid color-mix(in srgb, var(--kind) 65%, var(--tt-surface));
+  border-radius: 3px;
   color: var(--tt-text);
+  cursor: pointer;
   font: inherit;
-  font-size: 10px;
+  font-size: var(--tt-text-xs);
+  font-weight: 600;
   line-height: 1;
-  text-align: center;
 }
+
+.bar.kind-load {
+  --kind: var(--tt-data-load);
+}
+
+.bar.kind-hatch-remove,
+.bar.kind-hatch-replace {
+  --kind: var(--tt-data-done);
+}
+
 .bar.actual {
-  opacity: 1;
+  background: color-mix(in srgb, var(--kind) 72%, var(--tt-surface));
 }
+
+.bar.status-active.actual {
+  border: 2px solid var(--tt-data-active);
+  box-shadow: 0 0 0 1px var(--tt-data-active);
+}
+
+.bar:hover {
+  border-color: var(--tt-text);
+  z-index: 3;
+}
+
 .bar.dim {
   opacity: 0.2;
 }
-.bar.lit {
-  box-shadow: 0 0 0 2px var(--band);
-  opacity: 1;
-  z-index: 2;
+
+.moves {
+  font-variant-numeric: tabular-nums;
 }
-.bar .moves {
-  display: block;
-  padding-top: 1px;
-  text-shadow: 0 0 2px var(--tt-bg);
-}
-.bar.status-complete {
-  border-color: var(--tt-data-done);
-  border-left-color: var(--band, var(--tt-data-done));
-}
-.bar.status-active {
-  border-color: var(--tt-data-active);
-  border-left-color: var(--band, var(--tt-data-active));
-  box-shadow: 0 0 0 1px var(--tt-data-active);
-}
-.bar.kind-discharge { background: color-mix(in srgb, var(--tt-data-discharge) 70%, transparent); }
-.bar.kind-load { background: color-mix(in srgb, var(--tt-data-load) 70%, transparent); }
-.bar.kind-hatch-remove,
-.bar.kind-hatch-replace {
-  background: repeating-linear-gradient(45deg, var(--tt-data-rob) 0 3px, transparent 3px 6px);
-}
+
 .ghost {
   position: absolute;
-  border: 1px dashed var(--tt-text-muted);
-  border-radius: 2px;
+  box-sizing: border-box;
+  border: 1px dashed var(--tt-border-strong);
+  border-radius: 3px;
   pointer-events: none;
 }
+
+.ghost.on {
+  z-index: 4;
+  border: 2px dashed var(--tt-text);
+}
+
 .ghost.dim {
   opacity: 0.25;
 }
+
 .conflict {
   position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
   background: color-mix(in srgb, var(--tt-danger) 35%, transparent);
   border: 1px solid var(--tt-danger);
-  z-index: 3;
+  border-radius: 2px;
 }
+
 .obstacle {
   position: absolute;
   top: 0;
   bottom: 0;
-  border-left: 2px dashed var(--tt-text-muted);
   z-index: 1;
+  border-left: 2px dashed var(--tt-text-muted);
   pointer-events: none;
 }
+
 .obstacle span {
-  font-size: 10px;
   margin-left: 2px;
   color: var(--tt-text-muted);
+  font-size: var(--tt-text-xs);
 }
+
 .now {
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 3px solid var(--tt-data-active);
   z-index: 4;
+  border-top: 2px solid var(--tt-accent);
   pointer-events: none;
 }
+
 .now span {
   position: absolute;
   left: 0;
-  top: -9px;
-  padding: 0 4px;
-  border-radius: 3px;
-  font-size: 10px;
-  font-weight: 600;
+  top: -1px;
+  box-sizing: border-box;
+  width: calc(var(--gutter) - 0.25rem);
+  padding: 0.1rem 0.25rem;
+  background: var(--tt-accent);
+  border-radius: 4px;
+  color: var(--tt-on-accent);
+  font-size: var(--tt-text-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   white-space: nowrap;
-  color: var(--tt-bg);
-  background: var(--tt-data-active);
+  transform: translateY(-50%);
 }
 
-/* key */
-.key {
-  font-size: 11px;
-  color: var(--tt-text-muted);
-  border-top: 1px solid var(--tt-border);
-  padding-top: 6px;
-  min-width: 0;
+.key h3 {
+  margin: 0 0 0.35rem;
+  font-size: var(--tt-text-md);
+  font-weight: 650;
 }
-.key h4,
-.key h5 {
-  margin: 0 0 4px;
-  font-size: 11px;
-  color: var(--tt-text);
-}
-.key h5 {
-  margin-top: 8px;
-  font-weight: 500;
-  color: var(--tt-text-muted);
-}
+
 .key ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 3px 10px;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 0.15rem 0.5rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
 }
-.key li {
+
+.mark {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.55rem;
+  min-height: 1.45rem;
+  color: var(--tt-text-muted);
 }
+
 .key .swatch {
-  position: static;
+  position: relative;
+  inset: auto;
   flex: none;
-  display: inline-block;
-  width: 22px;
-  height: 12px;
   box-sizing: border-box;
+  width: 1.35rem;
+  height: 0.8rem;
 }
-.key .swatch.bar {
-  opacity: 1;
-  border-left-width: 1px;
-}
+
 .key .swatch.obstacle {
   width: 0;
-  height: 12px;
-  margin: 0 11px;
-  border-left: 2px dashed var(--tt-text-muted);
+  margin: 0 calc(0.675rem - 1px);
 }
+
 .key .swatch.now {
   height: 0;
-  margin: 6px 0;
-  border-top: 3px solid var(--tt-data-active);
 }
+
 .crane-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0.5rem;
   width: 100%;
-  padding: 2px 4px;
-  border: 1px solid transparent;
-  border-radius: 3px;
-  background: transparent;
+  padding: 0.3rem 0.4rem;
+  margin-left: -0.4rem;
+  background: none;
+  border: none;
+  border-radius: var(--tt-radius-sm);
   color: var(--tt-text);
-  cursor: pointer;
   font: inherit;
   text-align: left;
 }
+
 .crane-chip:hover {
-  background: var(--tt-surface-hover);
+  background: var(--tt-control-hover);
 }
-.crane-chip .dot {
+
+.dot {
   flex: none;
-  width: 10px;
-  height: 10px;
+  width: 0.7rem;
+  height: 0.7rem;
+  background: var(--tt-crane);
   border-radius: 2px;
-  background: var(--band);
 }
+
 .chip-sts {
-  font-weight: 600;
+  font-weight: 650;
 }
+
 .chip-bays {
   color: var(--tt-text-muted);
+  white-space: nowrap;
+}
+
+.tip {
+  position: fixed;
+  z-index: 20;
+  width: max-content;
+  max-width: 16rem;
+  padding: 0.55rem 0.7rem;
+  background: var(--tt-surface-raised);
+  border: 1px solid var(--tt-border-strong);
+  border-radius: var(--tt-radius);
+  box-shadow: var(--tt-shadow);
+  pointer-events: none;
+}
+
+.tip dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.75rem;
+  margin: 0.35rem 0;
+}
+
+.tip dt,
+.tip p {
+  color: var(--tt-text-muted);
+}
+
+.tip dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 </style>
