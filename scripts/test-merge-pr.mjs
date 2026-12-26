@@ -1,7 +1,7 @@
 // Tests scripts/merge-pr.mjs: node --test scripts/test-merge-pr.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { GATES, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
+import { describeMain, mainState, GATES, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -70,4 +70,13 @@ test('a PR of a sim whose engine moved on main is stale; other changes on main a
   assert.equal(staleReason([doc], ['src/sims/terminal-twin/modules/water.ts']), null)
   assert.equal(staleReason(['src/sims/yardshift/engine/a.ts', 'scripts/a.mjs'], [engine]), null)
   assert.equal(staleReason([doc], []), null)
+})
+
+test('main is red by its last finished run; cancelled runs say nothing and a newer one is mentioned', () => {
+  const run = (id, status, conclusion) => ({ id, status, conclusion, head_sha: `${id}bcdef0123`, html_url: 'https://x/1' })
+  const red = mainState([run(1, 'completed', 'success'), run(2, 'completed', 'failure'), run(3, 'completed', 'cancelled'), run(4, 'in_progress', null)])
+  assert.equal(red.red, true)
+  assert.equal(describeMain(red), 'main: RED at 2bcdef0, https://x/1 (a newer run is still going)')
+  assert.equal(describeMain(mainState([run(5, 'completed', 'success')])), 'main: green at 5bcdef0')
+  assert.equal(mainState([]).red, false)
 })

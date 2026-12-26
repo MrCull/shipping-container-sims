@@ -1,7 +1,7 @@
 // Run: node --test scripts/test-check-smoke-groups.mjs
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { groupProblems, groupOfSource } from './check-smoke-groups.mjs'
+import { deadModelFolders, groupProblems, groupOfSource } from './check-smoke-groups.mjs'
 
 test('one group tag on every test passes and names the group', () => {
   const src = "test('a', { tag: '@camera' }, async () => {})\ntest(`b ${x}`, { tag: ['@camera', '@slow'] }, async () => {})\n"
@@ -28,4 +28,9 @@ test('two groups in one file, or on one test, fail', () => {
 
 test('a spec file with no tests fails', () => {
   assert.match(groupProblems('a.smoke.ts', 'export {}\n').join(), /no group tag/)
+})
+
+test('a model folder in the smoke map that does not exist is named with its line', () => {
+  const map = '# models/none/\n[src/sims/a/]\n(^|/)x|models/truck/ => yard\nmodels/trucks/|models/ves => vessel\n(^|/)(modules|assets/models)/ => weight\n'
+  assert.deepEqual(deadModelFolders(map, (scope) => (scope === 'src/sims/a/' ? ['trucks', 'vessels'] : [])), ['3: models/truck/'])
 })

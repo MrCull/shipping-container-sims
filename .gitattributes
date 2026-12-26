@@ -1,0 +1,2 @@
+# LF in every checkout, Windows included: scripts and tests compare and edit files by "\n".
+* text=auto eol=lf

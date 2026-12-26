@@ -11,7 +11,8 @@
  * at the end. One run takes about 4 minutes, plus a minute per build. Runs one at a time under the machine-wide heavy lock,
  * in a windowless Chrome at 1600x900 (nothing on the screen can cover it), kept off a laptop's efficiency cores (`fullSpeed.ts`). Use mains power and leave the machine alone.
  * Results go to `docs/benchmarks/`: commit them with a line in `docs/optimising/frame-rate.md`, Recorded numbers.
- * Exit 1 when a run failed or the browser had no real GPU, 2 on a usage error.
+ * A fixed piece of work, timed every two seconds, shows whether the machine slowed down: such a run is reported, not recorded.
+ * Exit 1 when a run failed, slowed down or the browser had no real GPU, 2 on a usage error.
  */
 import { execFileSync, execSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmdirSync, writeFileSync } from 'node:fs'
@@ -20,7 +21,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import type { BenchmarkReport } from '../modules/frameBenchmark'
 import { launch, startVite } from './browser'
-import { isSoftware, resultName, runOrder } from './frameBenchPlan'
+import { isSoftware, resultName, runOrder, slowdown } from './frameBenchPlan'
 import { formatFrameComparison, formatFrameReport, parseReport } from './frameReport'
 import { runBrowserAtFullSpeed } from './fullSpeed'
 import { acquireHeavyLock } from './heavyLock'
@@ -64,8 +65,25 @@ function build(ref: string, commit: string, root: string, index: number): Build 
   return { ref, commit, dir }
 }
 
-/** One run of the in-app benchmark; returns the JSON the Benchmark button downloads. */
-async function run(b: Build, quick: boolean): Promise<string> {
+/**
+ * In the page: times about a millisecond of fixed work every two seconds into `window.__probes`. Text, not a function: tsx
+ * adds a helper to named functions that the page does not have.
+ */
+const START_PROBES = `{
+  const cells = new Float64Array(4096)
+  const work = () => {
+    const start = performance.now()
+    let x = 0
+    for (let k = 0; k < 40; k++) for (let i = 0; i < cells.length; i++) { x += Math.sqrt(cells[i] + i); cells[i] = x % 7 }
+    return performance.now() - start
+  }
+  for (let i = 0; i < 50; i++) work() // compiled before it counts
+  window.__probes = []
+  setInterval(() => window.__probes.push(work()), 2000)
+}`
+
+/** One run of the in-app benchmark: the JSON the Benchmark button downloads, and the speed probes taken meanwhile. */
+async function run(b: Build, quick: boolean): Promise<{ text: string; probes: number[] }> {
   const server = await startVite('preview', b.dir)
   try {
     const browser = await launch(false)
@@ -81,12 +99,14 @@ async function run(b: Build, quick: boolean): Promise<string> {
       await page.getByTestId('tt-fps-chip').waitFor()
       if (!(await button.isVisible())) await page.getByTestId('tt-fps-chip').click()
       runBrowserAtFullSpeed()
+      await page.evaluate(START_PROBES)
       const file = page.waitForEvent('download', { timeout: RUN_TIMEOUT_MS })
       await button.click()
       const chunks: Buffer[] = []
       for await (const chunk of await (await file).createReadStream()) chunks.push(chunk as Buffer)
       if (errors.length > 0) throw new Error(`page error in ${b.ref}: ${errors[0]}`)
-      return Buffer.concat(chunks).toString('utf8')
+      const probes = await page.evaluate(() => (window as unknown as { __probes: number[] }).__probes)
+      return { text: Buffer.concat(chunks).toString('utf8'), probes }
     } finally {
       await browser.close()
     }
@@ -108,14 +128,23 @@ async function main(): Promise<number> {
   try {
     const builds = commits.map((commit, i) => build(positionals[i], commit, root, i))
     const results: BenchmarkReport[][] = builds.map(() => [])
+    const allProbes: number[] = []
+    let slowed = 0
     for (const i of runOrder(builds.length, passes)) {
       const b = builds[i]
       console.log(`Running ${b.ref} (${b.commit.slice(0, 7)})${values.quick ? ', quick tour' : ', about 4 minutes'}`)
-      const text = await run(b, values.quick)
+      const { text, probes } = await run(b, values.quick)
+      allProbes.push(...probes)
+      const speed = slowdown(probes, allProbes)
+      const sorted = [...probes].sort((x, y) => x - y)
+      console.log(`Fixed work: ${sorted[Math.floor(sorted.length / 2)]?.toFixed(2)} ms (median of ${probes.length}), slow in ${Math.round(speed.share * 100)} %`)
+      const isVoid = speed.void && !values.quick // the quick tour is too short to judge
+      if (isVoid) slowed++
       const report = parseReport(text)
       if (isSoftware(report.machine.gpu)) throw new Error(`no real GPU: the browser drew with ${report.machine.gpu ?? 'an unnamed renderer'}`)
       results[i].push(report)
-      if (!values.quick && !values['no-record']) {
+      if (isVoid) console.error(`VOID, not recorded: the machine slowed down while ${b.ref} ran. Close other programs and run it again.`)
+      else if (!values.quick && !values['no-record']) {
         mkdirSync('docs/benchmarks', { recursive: true })
         const path = join('docs/benchmarks', resultName(report.startedAt, report.machine.gpu ?? '', b.commit.slice(0, 7)))
         writeFileSync(path, text)
@@ -127,7 +156,7 @@ async function main(): Promise<number> {
     for (const [n, after] of others.entries()) {
       for (const [p, r] of after.entries()) console.log(`\n${positionals[0]} > ${positionals[n + 1]}, pass ${p + 1}\n${formatFrameComparison(before[p], r)}`)
     }
-    return 0
+    return slowed > 0 ? 1 : 0
   } finally {
     for (const i of commits.keys()) {
       try {

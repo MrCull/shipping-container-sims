@@ -3,11 +3,11 @@
  * GitHub's own squash message adds `Co-authored-by` for every commit author who is not the merger, so a plain
  * `gh pr merge --squash` breaks the rule on main, where it cannot be mended.
  *
- *   node scripts/merge-pr.mjs <number> [--dry-run]
+ *   node scripts/merge-pr.mjs <number> [--dry-run] [--fixes-main]
  *
  * Refuses unless the PR is open, not a draft, free of conflicts and green: the lint/test and browser smoke jobs must have
  * passed, and nothing else may have failed but the Azure preview deploy. Also refuses a PR that was tested against an older
- * engine than main now has (`staleReason`). Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
+ * engine than main now has (`staleReason`), and any PR while `main` is red, except the one that mends it (`--fixes-main`). Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
  */
 import { spawnSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -80,6 +80,25 @@ export function staleReason(prFiles, mainFiles) {
   return sim ? `main has a newer ${sim} engine than this PR was tested with: run scripts/sync-main.sh on its branch, push, and wait for CI` : null
 }
 
+/**
+ * What the CI runs of main say: the last one that finished, and whether a newer one is still going. `runs` are REST's
+ * workflow runs of pushes to main; a cancelled run says nothing.
+ */
+export function mainState(runs) {
+  const newest = [...runs].sort((a, b) => b.id - a.id).filter((r) => r.conclusion !== 'cancelled')
+  const last = newest.find((r) => r.status === 'completed')
+  return { red: Boolean(last) && last.conclusion !== 'success', last, running: newest[0] !== last && newest.length > 0 }
+}
+
+/** One line on main's CI. */
+export function describeMain({ red, last, running }) {
+  if (!last) return 'main: no finished CI run'
+  const newer = running ? ' (a newer run is still going)' : ''
+  return `main: ${red ? 'RED' : 'green'} at ${last.head_sha.slice(0, 7)}${red ? `, ${last.html_url}` : ''}${newer}`
+}
+
+export const readMain = () => mainState(api('actions/workflows/pr-checks.yml/runs?branch=main&event=push&per_page=20').workflow_runs)
+
 /** REST through `gh api`: `gh pr` uses GraphQL, which cloud sessions refuse. gh fills in {owner} and {repo}. */
 export function api(path, { method = 'GET', body } = {}) {
   const args = ['api', '-X', method, `repos/{owner}/{repo}/${path}`, ...(body ? ['--input', '-'] : [])]
@@ -117,14 +136,16 @@ function changedSince(pr) {
 async function main(argv) {
   const number = argv.find((a) => /^\d+$/.test(a))
   if (!number) {
-    console.error('Usage: node scripts/merge-pr.mjs <number> [--dry-run]')
+    console.error('Usage: node scripts/merge-pr.mjs <number> [--dry-run] [--fixes-main]')
     return 2
   }
   const pr = await pullRequest(number)
   const commits = pages(`pulls/${number}/commits`).map(({ commit }) => splitMessage(commit.message))
   const { subject, body } = squashMessage({ number: pr.number, title: pr.title, commits })
   console.log(`${subject}\n\n${body}\n`)
-  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)) ?? staleReason(...changedSince(pr))
+  const main = readMain()
+  console.log(describeMain(main))
+  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)) ?? staleReason(...changedSince(pr)) ?? (main.red && !argv.includes('--fixes-main') ? 'main is red: mend it first, or pass --fixes-main when this PR does' : null)
   if (why) {
     console.error(`merge-pr: refused: #${number}: ${why}`)
     return 1

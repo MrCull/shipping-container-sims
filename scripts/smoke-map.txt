@@ -23,17 +23,19 @@
 (^|/)tests/browser/(openTwin|frameSampling)\.ts$ => all
 (^|/)(sceneDriver|sceneState|useTwinScene)\.ts$ => all
 (^|/)tests/browser/scenarioPicker\.ts$ => setup
-(^|/)tests/browser/renderBudget[A-Za-z.]*\.ts$ => core
-(^|/)tests/drawn-boxes\.reference\.json$ => core yard
+(^|/)tests/browser/renderBudget[A-Za-z.]*\.ts$ => weight
+(^|/)tests/drawn-boxes\.reference\.json$ => weight yard
+# Anything that can change what is drawn counts draw calls and triangles at the fixed cameras (one test, about 30 s).
+(^|/)(modules|terminals|assets/models|equipmentKinds|engine)/|(^|/)(sceneDriver|sceneState|useTwinScene)\.ts$ => weight
 (^|/)(bay|Bay|rob|Rob|hullProfile)[A-Za-z-]*\.(ts|vue)$ => vessel
 (^|/)(boom|Boom)[A-Za-z-]*\.(ts|vue)$ => equipment
 (^|/)(cranePlan|CranePlan)[A-Za-z-]*\.(ts|vue)$|engine/cranePlan/ => vessel
 (^|/)[A-Za-z-]*(shc|Shc)[A-Za-z-]*\.(ts|vue|py)$|models/shc/ => equipment engine
 (^|/)(sts|Sts)[A-Za-z-]*\.(ts|vue|py)$|equipmentKinds/sts|models/sts/ => equipment
 (^|/)(asc|Asc)[A-Za-z-]*\.(ts|vue|py)$|equipmentKinds/asc|models/asc/ => equipment engine
-(^|/)(spreader|Spreader)[A-Za-z-]*\.(ts|vue|py)$|models/spreader/ => equipment
-(^|/)container(Markings|Textures|Closeups|Assets|Lod)[A-Za-z]*\.ts$|models/container/ => yard
-(^|/)(truck|Truck)[A-Za-z-]*\.(ts|vue|py)$|equipmentKinds/truck|models/truck/ => equipment engine camera
+(^|/)(spreader|Spreader)[A-Za-z-]*\.(ts|vue|py)$|models/hero-equipment/ => equipment
+(^|/)container(Markings|Textures|Closeups|Assets|Lod)[A-Za-z]*\.ts$|models/containers/ => yard
+(^|/)(truck|Truck)[A-Za-z-]*\.(ts|vue|py)$|equipmentKinds/truck|models/trucks/ => equipment engine camera
 (^|/)engine/(landsideGraph|subsystems/landside)\.ts$ => equipment engine
 (^|/)(vessel|Vessel)[A-Za-z-]*\.(ts|vue|py)$|models/vessel => vessel
 (^|/)(hatch|Hatch)[A-Za-z-]*\.(ts|vue)$ => vessel

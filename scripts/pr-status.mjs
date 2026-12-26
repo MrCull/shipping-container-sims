@@ -3,13 +3,13 @@
  *
  *   node scripts/pr-status.mjs
  *
- * Per PR: ready to merge or what stops it (the rules of `merge-pr.mjs`, so a cancelled job never reads as a failure), how
+ * First main's own CI: do not merge onto a red main, except its fix. Per PR: ready to merge or what stops it (the rules of `merge-pr.mjs`, so a cancelled job never reads as a failure), how
  * far it is behind main, and its conflicts with main. Then each pair of PRs that conflict or change the same files.
  * Reads GitHub over REST (`gh api`) and tries the merges with `git merge-tree`: no branch or file changes. Exit 1 on an error.
  */
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { api, notGreen, pages, pullRequest, refusal, staleReason } from './merge-pr.mjs'
+import { api, describeMain, notGreen, pages, pullRequest, readMain, refusal, staleReason } from './merge-pr.mjs'
 
 /** The files git names as conflicted in `git merge-tree --write-tree --name-only` output. */
 export function conflictFiles(output) {
@@ -55,6 +55,7 @@ function conflictsOf(a, b) {
 const changed = (range) => git(['diff', '--name-only', range]).split('\n').filter(Boolean)
 
 async function main() {
+  console.log(describeMain(readMain()))
   const open = pages('pulls').map((p) => p.number)
   git(['fetch', '-q', 'origin', 'main', ...open.map((n) => `pull/${n}/head`)])
   const base = api('commits/main').sha
