@@ -26,6 +26,8 @@ export const positionalUrls: Record<SoundKind, string> = {
   reefer: new URL('../assets/sounds/Cooler-air.wav', import.meta.url).href,
   vessel: new URL('../assets/sounds/Vessel-berth.wav', import.meta.url).href,
   harbourAmbience: new URL('../assets/sounds/Dockside-basin.wav', import.meta.url).href,
+  gullCall: new URL('../assets/sounds/gull-call.mp3', import.meta.url).href,
+  gullCry: new URL('../assets/sounds/gull-cry.mp3', import.meta.url).href,
 }
 const ALL_SOUNDS = Object.keys(positionalUrls) as SoundKind[]
 

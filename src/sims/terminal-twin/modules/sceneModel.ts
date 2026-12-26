@@ -55,6 +55,7 @@ import { subjectOfBox, type ColourSubject } from './colourBy'
 import type { RobBox } from '../scenario/robBays'
 import { planExportYard } from '../scenario/exportYard'
 import { driveYaw, shcSpawnYaw } from './shcSpawn'
+import { mooringPose, unmooringPose } from './vesselPassage'
 import type { ContainerSize, ScenarioConfig, VesselConfig } from '../scenario/types'
 import {
   HATCH_THICKNESS_M,
@@ -78,7 +79,8 @@ export const CONTAINER_DIMS: Record<ContainerSize, { length: number; height: num
 }
 /** Vessel statuses in which a vessel is alongside the quay. */
 const ON_QUAY = new Set(['mooring', 'berthed', 'unmooring'])
-/** [A] Anchorage: offshore, beyond the quay end. */
+/** [A] Anchorage: offshore, before the quay's start, so a vessel comes ahead (+X) to any berth. The first one's stern is at `ANCHORAGE_X`. */
+const ANCHORAGE_X = -650
 const ANCHORAGE_Z = -700
 const ANCHORAGE_SPACING_M = 450
 
@@ -141,6 +143,8 @@ export interface VesselPlacement {
   x: number
   zOffset: number
   status: string
+  /** Share of its mooring lines made fast (0..1), above 0 only alongside. */
+  lines: number
 }
 
 const AXES: Axis[] = ['gantry', 'trolley', 'hoist', 'x', 'z', 'lift']
@@ -919,20 +923,29 @@ export class SceneModel {
     return null
   }
 
-  /** Where a vessel is at `time`: alongside at its berth, at anchorage offshore, or null (not arrived / departed). */
+  /** Where a vessel is at `time`: at anchorage offshore, sailing in, alongside, sailing out (`vesselPassage.ts`), or null (not arrived / departed). */
   vesselPlacement(id: string, time: number): VesselPlacement | null {
     const list = this.status[`vessel:${id}`] ?? []
     const i = lastAtOrBefore(list, time, (e) => e.t)
     if (i < 0) return null
-    const { status, berthX } = list[i]
-    if (ON_QUAY.has(status) && berthX !== null && berthX !== undefined) return { x: berthX, zOffset: 0, status }
+    const { status, berthX, t } = list[i]
+    if (ON_QUAY.has(status) && berthX !== null && berthX !== undefined) {
+      if (status === 'berthed') return { x: berthX, zOffset: 0, status, lines: 1 }
+      const { mooringS, unmooringS } = this.config.quay
+      const anchored = list[i - 1]?.status === 'at-anchorage' && list[i - 1].t < t ? this.anchoragePlacement(id) : null
+      const p =
+        status === 'mooring'
+          ? mooringPose(berthX, time - t, mooringS, anchored && { x: anchored.x, z: anchored.zOffset })
+          : unmooringPose(berthX, time - t, unmooringS)
+      return { x: p.x, zOffset: p.z, status, lines: p.lines }
+    }
     if (status === 'at-anchorage') return this.anchoragePlacement(id, status)
     return null
   }
 
   private anchoragePlacement(id: string, status = 'at-anchorage'): VesselPlacement {
-    const x = this.config.quay.lengthM + 200 + (this.anchorageSlot[id] % 4) * ANCHORAGE_SPACING_M
-    return { x, zOffset: ANCHORAGE_Z - Math.floor(this.anchorageSlot[id] / 4) * 120, status }
+    const x = ANCHORAGE_X - (this.anchorageSlot[id] % 4) * ANCHORAGE_SPACING_M
+    return { x, zOffset: ANCHORAGE_Z - Math.floor(this.anchorageSlot[id] / 4) * 120, status, lines: 0 }
   }
 
   vesselVisible(id: string, time: number): boolean {

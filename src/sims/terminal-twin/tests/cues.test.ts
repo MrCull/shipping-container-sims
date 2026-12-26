@@ -15,20 +15,22 @@ describe('cues', () => {
     expect(p.drain(50, 1)).toEqual([])
     expect(p.drain(150, 1).map((c) => c.kind)).toEqual(['landed'])
     const [dep] = p.drain(205, 1)
-    expect(dep).toMatchObject({ kind: 'horn', banner: 'departure', vesselId: 'V1' })
+    expect(dep).toMatchObject({ kind: 'departed', banner: 'departure', vesselId: 'V1' })
   })
 
-  it('maps arrival, departure and the end of the scenario', () => {
+  it('maps arrival, casting off and the end of the scenario', () => {
     const p = new CuePlanner((id) => id === 'BIG')
-    p.ingest([ev('VesselArrived', 1, 'BIG'), ev('VesselArrived', 2, 'S'), ev('StsLoaded', 3), ev('ScenarioEnded', 4), ev('StsPicked', 5)])
+    p.ingest([ev('VesselArrived', 1, 'BIG'), ev('VesselArrived', 2, 'S'), ev('StsLoaded', 3), ev('VesselWorkComplete', 3.5, 'BIG'), ev('ScenarioEnded', 4), ev('StsPicked', 5)])
     const cues = p.drain(4, 1)
     expect(cues.map((c) => [c.kind, c.large])).toEqual([
       ['horn', true],
       ['horn', false],
       ['landed', undefined],
+      ['horn', true],
       ['complete', undefined],
     ])
-    expect(cues[3].banner).toBe('complete')
+    expect(cues.map((c) => !!c.leaving)).toEqual([false, false, false, true, false])
+    expect(cues[4].banner).toBe('complete')
   })
 
   it('drops long-past cues after a jump but keeps the completion', () => {

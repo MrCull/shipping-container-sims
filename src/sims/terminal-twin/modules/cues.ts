@@ -6,13 +6,16 @@
  */
 import type { EventSummary } from '../worker/protocol'
 
-export type CueKind = 'landed' | 'horn' | 'complete'
+/** `departed` makes no sound: it only carries the departure banner. */
+export type CueKind = 'landed' | 'horn' | 'departed' | 'complete'
 export interface Cue {
   t: number
   kind: CueKind
   /** horn: a big ship (deeper horn). */
   large?: boolean
   vesselId?: string
+  /** horn: the ship is casting off (departure wash), not arriving. */
+  leaving?: boolean
   /** A banner goes with this cue. */
   banner?: 'departure' | 'complete'
 }
@@ -29,8 +32,10 @@ export function cueFor(e: EventSummary, isLarge: VesselIsLarge): Cue | null {
       return { t: e.t, kind: 'landed' }
     case 'VesselArrived':
       return { t: e.t, kind: 'horn', vesselId, large: vesselId ? isLarge(vesselId) : false }
+    case 'VesselWorkComplete': // she casts off now and is out in the bay by `VesselDeparted`
+      return { t: e.t, kind: 'horn', vesselId, large: vesselId ? isLarge(vesselId) : false, leaving: true }
     case 'VesselDeparted':
-      return { t: e.t, kind: 'horn', vesselId, large: vesselId ? isLarge(vesselId) : false, banner: 'departure' }
+      return { t: e.t, kind: 'departed', vesselId, banner: 'departure' }
     case 'ScenarioEnded':
       return { t: e.t, kind: 'complete', banner: 'complete' }
     default:

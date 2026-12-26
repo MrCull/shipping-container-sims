@@ -11,8 +11,8 @@ import { SoundThrottle, type Cue, type CueKind } from './cues'
 
 export const cueUrls = {
   landed: new URL('../assets/sounds/container-landed.mp3', import.meta.url).href,
-  hornLarge: new URL('../assets/sounds/Workboat-call.wav', import.meta.url).href,
-  hornSmall: new URL('../assets/sounds/Harbour-toot.wav', import.meta.url).href,
+  hornLarge: new URL('../assets/sounds/ship-horn-large.mp3', import.meta.url).href,
+  hornSmall: new URL('../assets/sounds/ship-horn-small.mp3', import.meta.url).href,
   approach: new URL('../assets/sounds/Vessel-approach.wav', import.meta.url).href,
   departure: new URL('../assets/sounds/Vessel-departure.wav', import.meta.url).href,
   complete: new URL('../assets/sounds/scenario-complete.mp3', import.meta.url).href,
@@ -42,8 +42,9 @@ export class SoundPlayer {
 
   /** Play the sound of a cue unless throttled. Returns whether it played. */
   play(cue: Cue, speed: number, nowMs: number): boolean {
+    if (cue.kind === 'departed') return false // banner only
     const sample = cue.kind === 'horn' ? (cue.large ? 'hornLarge' : 'hornSmall') : cue.kind
-    const wash = cue.kind === 'horn' ? (cue.banner === 'departure' ? 'departure' : 'approach') : undefined
+    const wash = cue.kind === 'horn' ? (cue.leaving ? 'departure' : 'approach') : undefined
     if (this.masterGain() <= 0 || (!this.enabled(sample) && !(wash && this.enabled(wash)))) return false
     if (!this.throttle.allow(cue.kind, speed, nowMs)) return false
     this.played++

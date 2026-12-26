@@ -39,6 +39,8 @@ const en = {
   'sounds.twistlock': 'Spreader · lock',
   'sounds.landingThud': 'Container · yard impact',
   'sounds.harbourAmbience': 'Harbour ambience',
+  'sounds.gullCall': 'Seagull · long call',
+  'sounds.gullCry': 'Seagull · single cry',
   'sounds.landed': 'Container · landed cue',
   'sounds.hornSmall': 'Small vessel horn',
   'sounds.hornLarge': 'Large vessel horn',

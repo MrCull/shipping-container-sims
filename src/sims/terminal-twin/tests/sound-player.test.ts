@@ -26,7 +26,8 @@ describe('SoundPlayer master gain', () => {
   it('plays the wash independently of the horn and distinguishes departure from arrival', () => {
     const player = new SoundPlayer(() => 1, sample => sample === 'approach' || sample === 'departure')
     player.play({ t: 0, kind: 'horn' }, 1, 0)
-    player.play({ t: 1, kind: 'horn', banner: 'departure' }, 1, 5000)
+    player.play({ t: 1, kind: 'horn', leaving: true }, 1, 5000)
+    expect(player.play({ t: 2, kind: 'departed', banner: 'departure' }, 1, 10000)).toBe(false)
     expect(FakeAudio.created.map(a => a.src)).toEqual([expect.stringContaining('Vessel-approach'), expect.stringContaining('Vessel-departure')])
   })
 

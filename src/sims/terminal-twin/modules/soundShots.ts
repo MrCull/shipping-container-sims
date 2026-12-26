@@ -40,3 +40,34 @@ export class ShotTracker {
     }
   }
 }
+
+/** Quiet wall time (ms) between two gulls: at least this, and up to `GULL_SPREAD_MS` more. */
+export const GULL_GAP_MS = 50_000
+export const GULL_SPREAD_MS = 100_000
+
+/** An occasional gull over the harbour, on the wall clock so a fast run does not fill the air with them. */
+export class GullCalls {
+  private nextAt: number | null = null
+
+  constructor(private random: () => number = Math.random) {}
+
+  /** Appends the gull calling now, if any, to `out`. */
+  update(nowMs: number, out: SoundSource[]): void {
+    this.nextAt ??= nowMs + this.gap() / 2 // the first one comes sooner
+    if (nowMs < this.nextAt) return
+    if (nowMs >= this.nextAt + SHOT_MS) {
+      // also after a hidden tab: no gull for the time away
+      this.nextAt = nowMs + this.gap()
+      this.source = null
+      return
+    }
+    this.source ??= { id: 'gull', machine: 'gull', x: 0, y: 0, z: 0, motion: this.random() < 0.35 ? 'calling' : 'crying' }
+    out.push(this.source)
+  }
+
+  private source: SoundSource | null = null
+
+  private gap(): number {
+    return GULL_GAP_MS + this.random() * GULL_SPREAD_MS
+  }
+}
