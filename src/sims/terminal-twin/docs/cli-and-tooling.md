@@ -334,14 +334,17 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
 - `tt:assets:shots [--base <url>] [--out <dir>] [--no-yard]`: starts Vite on a free port unless `--base`, opens
   `/sim/terminal-twin?viewer=yard`, and through `window.__ttAssets` screenshots each asset at LOD0, LOD1, LOD2 (when
   present) into `.screenshots/assets/` (git-ignored) plus `yard.png` (18,000 instanced boxes). Exit 1 on page errors.
-- `tt:looks <label> [--only a,b] [--view ...] [--scenario <preset>] [--base <dev server url>] [--software]`: loads the TTI baseline on High, hides the HUD and writes
+- `tt:looks <label> [--only a,b] [--view ...] [--scenario <name>] [--base <dev server url>] [--software]`: loads the TTI baseline on High, hides the HUD and writes
   `.screenshots/looks/<label>/<view>.jpg` (git-ignored) from fixed cameras at fixed sim times (`looksPlan.ts#LOOKS`). Run it on main and on the
   branch. Uses the machine's GPU through Playwright's Chromium, else an installed Chrome or Edge; `--software` for cloud sessions.
   Dusk and night go through `__tt.lockDaylight(false)`. Looks only, never frame rate. Exit 1 on page errors, 2 usage.
   - Your own camera: `--view bow=150,8,-10,90,1.15,1.42@14:dark`, repeatable. The six numbers are target x, y, z, distance,
     azimuth and polar, as `__tt.cameraPose()` prints them once you have found the angle in the app; `@14` is sim hours after
     08:00 (default 3) and `:dark` lets night fall. Only your views are taken unless `--only` adds fixed ones. `--scenario`
-    takes another preset with your views.
+    takes another preset or a test fixture with your views.
+  - A machine in mid-move: an entity id in place of x, y, z aims at it wherever it is, and `s` makes the time seconds:
+    `--view grab=STS01,25,0.3,1.1@1535.8s`. Ids are those of `__tt.cameraTo`; take the second from the event log. Several
+    views of one machine at a few seconds apart show the movement.
   - Side by side: `tt:looks --compare before after` writes `.screenshots/looks/before-vs-after/<view>.jpg`, both pictures
     labelled, for every view the two runs share. Each side is a label or a folder (another worktree's
     `.screenshots/looks/before`). Parsing and pairing: `cli/looksPlan.ts`, `tests/looks-plan.test.ts`.

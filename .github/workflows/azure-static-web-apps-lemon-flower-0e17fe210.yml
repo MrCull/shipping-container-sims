@@ -47,8 +47,11 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build
         run: pnpm run build
+      # A PR's preview is optional, and Azure refuses it when every preview slot is taken: that warns (next step) instead of
+      # turning the PR red. The build above and the deploy of main still fail the job.
       - name: Deploy
         id: builddeploy
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         uses: Azure/static-web-apps-deploy@v1
         with:
           azure_static_web_apps_api_token: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN_LEMON_FLOWER_0E17FE210 }}
@@ -59,7 +62,17 @@ jobs:
           skip_app_build: true   # belt-and-suspenders: tell Oryx not to build
       - name: Preview URL
         if: github.event_name == 'pull_request'
-        run: 'echo "Preview: ${{ steps.builddeploy.outputs.static_web_app_url }}" | tee -a "$GITHUB_STEP_SUMMARY"'
+        env:
+          OUTCOME: ${{ steps.builddeploy.outcome }}
+          URL: ${{ steps.builddeploy.outputs.static_web_app_url }}
+        run: |
+          if [ "$OUTCOME" = success ]; then
+            echo "Preview: $URL" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            why='No preview for this PR: Azure refused the deploy, most likely because every preview slot is taken (the Deploy step names the reason). Merging or closing another PR frees a slot; then re-run this job.'
+            echo "::warning title=No preview::$why"
+            echo "$why" >> "$GITHUB_STEP_SUMMARY"
+          fi
 
   close_pull_request_job:
     if: github.event_name == 'pull_request' && github.event.action == 'closed'

@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../scenario/fixtures'
 import { SceneModel } from '../modules/sceneModel'
-import { TwinController, sliceDelta } from '../modules/twinController'
+import { TwinController, deltaItems, sliceDelta } from '../modules/twinController'
 import type { EngineResponse } from '../modules/engineClient'
 import { createEngineHost } from '../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../worker/protocol'
@@ -128,15 +128,17 @@ describe('applying a delta over several frames', () => {
     const delta = reply.delta
     const slices = sliceDelta(delta, 7)
     const widest = Math.max(1, ...delta.motion.map((p) => p.segments.length))
-    const items = (d: Delta) => (d.newContainers?.length ?? 0) + d.entities.length + d.motion.reduce((n, p) => n + Math.max(1, p.segments.length), 0) + d.custody.length + d.reservations.length + (d.hatch?.length ?? 0) + (d.nextLifts?.length ?? 0)
     expect(slices.length).toBeGreaterThan(3)
-    for (const s of slices) expect(items(s)).toBeLessThanOrEqual(7 + widest)
+    for (const s of slices) expect(deltaItems(s)).toBeLessThanOrEqual(7 + widest)
     const whole = new SceneModel(config, config.seed)
     whole.apply(delta)
     const parts = new SceneModel(config, config.seed)
     for (const s of slices) parts.apply(s)
-    const plain = (m: SceneModel) => JSON.stringify(m, (_k, v) => (typeof v === "function" ? undefined : v))
-    expect(plain(parts)).toBe(plain(whole))
+    // the names of the fields that differ: the models themselves print as hundreds of KB on a failure
+    const text = (v: unknown) => JSON.stringify(v, (_k, x) => (typeof x === 'function' ? undefined : x))
+    const fields = [...new Set([...Object.keys(whole), ...Object.keys(parts)])] as (keyof SceneModel)[]
+    expect(fields.length).toBeGreaterThan(10)
+    expect(fields.filter((k) => text(parts[k]) !== text(whole[k]))).toEqual([])
   })
 
   it('the controller takes a big reply over several ticks and the horizon follows the last slice', async () => {

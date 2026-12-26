@@ -114,7 +114,7 @@ kpiSeries kpiHeadline dashboard summary invariants eventLog checkpoints`. `kpiHe
   at a pending breakpoint (the display must reach it) or after the end. `achievedSpeed` is `engineRate` while the cap
   applies, else the chosen speed; the top bar shows `tt-achieved-speed` ("running at x1300") when it is more than 10 %
   below the chosen speed, and `__tt.clock().achievedSpeed` reads it. A reply bigger than `APPLY_ITEMS_PER_FRAME` (2,000)
-  is cut by `sliceDelta` (new containers, entities, motion, custody, reservations, hatch; each in order) and applied one
+  is cut by `sliceDelta` (field by field in the order of `ITEM_WEIGHTS`, which will not compile without a new `Delta` field) and applied one
   slice per `tick`, no new `advance` is sent meanwhile, and `info` (hence the display limit) moves to the reply's horizon
   with its last slice; any other request first flushes the queue (`tests/playback-pacing.test.ts`). Restart resets the rate.
 - Flat-out (`flatOut`, `busy` = true, rendering skipped): `runTo(time)` (top bar "Run to…", resumes at the current
