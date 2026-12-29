@@ -67,6 +67,8 @@ export type QueryKind =
   | 'hatch'
   | 'hatchList'
   | 'transferStalls'
+  /** `GateBookData`: every truck booking and visit the engine knows, for the gatehouse panel. */
+  | 'gateBook'
   | 'yardBlocks'
   | 'yardSlots'
   | 'reservations'

@@ -15,6 +15,7 @@ const closed: EscapeState = {
   runToOpen: false,
   hudMenuOpen: false,
   helpOpen: false,
+  gatehouseOpen: false,
   bayViewerOpen: false,
   inspectorOpen: false,
   selected: false,
@@ -28,6 +29,7 @@ const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
   runTo: 'runToOpen',
   hudMenu: 'hudMenuOpen',
   help: 'helpOpen',
+  gatehouse: 'gatehouseOpen',
   bayViewer: 'bayViewerOpen',
   inspector: 'inspectorOpen',
   selection: 'selected',
@@ -94,11 +96,12 @@ describe('escapeTarget', () => {
       runToOpen: true,
       hudMenuOpen: true,
       helpOpen: true,
+      gatehouseOpen: true,
       bayViewerOpen: true,
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['saves', 'dashboard', 'colourBy', 'runTo', 'hudMenu', 'help', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['saves', 'dashboard', 'colourBy', 'runTo', 'hudMenu', 'help', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
   })
 
   it('puts the popups before help and the bay viewer, and both before the inspector', () => {

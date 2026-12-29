@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../scenario/fixtures'
 import { CONTAINER_DIMS, SceneModel } from '../modules/sceneModel'
-import { containerSurface, entityBounds, pickEntity, type Ray } from '../modules/picking'
+import { containerSurface, entityBounds, gatehouseBounds, pickEntity, picksGatehouse, type Ray } from '../modules/picking'
 import { createEngineHost } from '../worker/engineHost'
 import type { Delta, WorkerRequest } from '../worker/protocol'
 
@@ -121,5 +121,41 @@ describe('ASC picking', () => {
     expect(b.sx).toBeGreaterThan(25)
     const hit = pickEntity(model, 0, { origin: { x: b.x, y: b.y * 2 + 30, z: b.z }, dir: { x: 0, y: -1, z: 0 } })
     expect(hit).toBe(asc)
+  })
+})
+
+describe('picksGatehouse', () => {
+  const gated = fixtures['truck-appointment-windows']
+
+  it('is hit on the office and the canopy, not on the open road, and not where there is no landside', () => {
+    const model = new SceneModel(gated, gated.seed)
+    const [office, canopy] = gatehouseBounds(model)
+    for (const b of [office, canopy]) expect(picksGatehouse(model, 0, down(b.x, b.y, b.z), null)).toBe(true)
+    expect(picksGatehouse(model, 0, down(office.x, 0, office.z + 40), null)).toBe(false)
+    expect(gatehouseBounds(new SceneModel(config, config.seed))).toEqual([])
+  })
+
+  it('gives way to a truck in front of it, and wins over one behind it', async () => {
+    const host = createEngineHost()
+    const model = new SceneModel(gated, gated.seed)
+    let rid = 0
+    const call = async (req: WorkerRequest) => {
+      const reply = await host.handle({ ...req, rid: ++rid })
+      if (!reply.ok) throw new Error(reply.error)
+      model.apply(reply.delta as Delta)
+      return reply.info
+    }
+    await call({ op: 'load', config: gated, seed: gated.seed })
+    const info = await call({ op: 'run', condition: { eventType: 'TruckGateIn' } })
+    const t = info!.now
+    const canopy = gatehouseBounds(model)[1]
+    const id = model.truckIds.find((x) => Math.abs((entityBounds(model, x, t)?.z ?? Infinity) - canopy.z) < 6)!
+    const truck = entityBounds(model, id, t)!
+    // from above, the canopy hides the truck at the kiosk; from below it, the truck is in front
+    const above: Ray = down(truck.x, 0, canopy.z)
+    expect(pickEntity(model, t, above)).not.toBeNull()
+    expect(picksGatehouse(model, t, above, pickEntity(model, t, above))).toBe(true)
+    const up: Ray = { origin: { x: truck.x, y: -5, z: canopy.z }, dir: { x: 0, y: 1, z: 0 } }
+    expect(picksGatehouse(model, t, up, pickEntity(model, t, up))).toBe(false)
   })
 })

@@ -15,7 +15,7 @@ import { ORBIT_MIN_DISTANCE_M, sceneCamera } from '../modules/sceneCamera'
 import { MAX_POLAR, maxPolarFor, orbitDamping, pivotAt, SURFACE_MIN_DISTANCE_M, SurfaceDrag, zoomAboutSurface } from '../modules/surfaceCamera'
 import { DOM_DELTA_PIXEL, TRACKPAD_PINCH_GAIN, WHEEL_ANCHOR_RANGE, WheelZoom } from '../modules/wheelZoom'
 import { NO_OVERLAYS } from '../modules/overlays'
-import { containerSurface, pickEntity } from '../modules/picking'
+import { containerSurface, gatehouseSurface, pickEntity, picksGatehouse, type Ray } from '../modules/picking'
 import { cameraMotion } from '../modules/shortcuts'
 import { stepCameraPose, type CameraPose } from '../modules/cameraKeys'
 import { viewPresetPose, type ViewPresetName } from '../modules/viewPresets'
@@ -29,6 +29,7 @@ import { AutoQuality, FpsMeter, markStepForRung, orbitSpeedFor, PAUSED_DETAIL_SE
 import type { HeroMarkStep } from '../modules/markStep'
 import { usePerfStore } from '../store/perfStore'
 import { useTwinStore, type RenderInfo } from '../store/twinStore'
+import { t } from '../i18n/messages'
 
 function webglAvailable(): boolean {
   try {
@@ -237,17 +238,40 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     if (centre) pivotAt(camera, controls.target, Math.max(controls.minDistance, camera.position.distanceTo(centre)))
   }
 
-  /** The entity under a viewport point (client coordinates) at the displayed time, or null. */
-  function pickAt(clientX: number, clientY: number): string | null {
-    const controller = store.controller()
-    if (!renderer || !camera || !controller?.model) return null
+  /** The ray through a viewport point (client coordinates), or null without a view. */
+  function rayAt(clientX: number, clientY: number): Ray | null {
+    if (!renderer || !camera) return null
     const rect = renderer.domElement.getBoundingClientRect()
     if (rect.width === 0 || rect.height === 0) return null
     const ndc = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, -(((clientY - rect.top) / rect.height) * 2 - 1))
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(ndc, camera)
     const { origin, direction } = raycaster.ray
-    return pickEntity(controller.model, controller.displayTime, { origin: { x: origin.x, y: origin.y, z: origin.z }, dir: { x: direction.x, y: direction.y, z: direction.z } })
+    return { origin: { x: origin.x, y: origin.y, z: origin.z }, dir: { x: direction.x, y: direction.y, z: direction.z } }
+  }
+
+  /** What a click at a viewport point lands on at the displayed time: an entity, the gatehouse, or nothing. */
+  function hitAt(clientX: number, clientY: number): { id: string | null; gatehouse: boolean } {
+    const controller = store.controller()
+    const ray = controller?.model ? rayAt(clientX, clientY) : null
+    if (!controller?.model || !ray) return { id: null, gatehouse: false }
+    const id = pickEntity(controller.model, controller.displayTime, ray)
+    return picksGatehouse(controller.model, controller.displayTime, ray, id) ? { id: null, gatehouse: true } : { id, gatehouse: false }
+  }
+
+  /** The entity under a viewport point (client coordinates) at the displayed time, or null. */
+  const pickAt = (clientX: number, clientY: number): string | null => hitAt(clientX, clientY).id
+
+  /** The pointer over the gatehouse shows that it can be clicked (a few box tests, no search through the containers). */
+  function onHover(e: PointerEvent): void {
+    if (!renderer || e.pointerType === 'touch' || e.buttons !== 0) return
+    const model = store.controller()?.model
+    const ray = model?.landside ? rayAt(e.clientX, e.clientY) : null
+    const over = !!model && !!ray && gatehouseSurface(model, ray) !== null
+    const title = over ? t('gatehouse.open') : ''
+    if (renderer.domElement.title === title) return
+    renderer.domElement.title = title
+    renderer.domElement.style.cursor = over ? 'pointer' : ''
   }
 
   /** Viewport (client) coordinates of an entity's centre, or null if it is not in the scene or off screen. */
@@ -272,8 +296,9 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     pressed = null
     if (!p || e.button !== 0) return
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5 || performance.now() - p.at > 600) return
-    const id = pickAt(e.clientX, e.clientY)
+    const { id, gatehouse } = hitAt(e.clientX, e.clientY)
     store.select(id)
+    if (gatehouse) void store.openGatehouse()
     // a click on a vessel also opens the bay viewer (spec #106, #115)
     if (id && store.controller()?.model?.vesselIds.includes(id)) void store.openBayViewer(id)
   }
@@ -538,6 +563,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
         window.addEventListener('pointercancel', onTouchUp)
         renderer.domElement.addEventListener('pointerdown', onPointerDown)
         renderer.domElement.addEventListener('pointerup', onPointerUp)
+        renderer.domElement.addEventListener('pointermove', onHover)
         applyQuality()
         resizeObserver = new ResizeObserver(resize)
         resizeObserver.observe(el)
@@ -599,6 +625,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     view = null
     renderer?.domElement.removeEventListener('pointerdown', onPointerDown)
     renderer?.domElement.removeEventListener('pointerup', onPointerUp)
+    renderer?.domElement.removeEventListener('pointermove', onHover)
     renderer?.domElement.removeEventListener('pointerdown', onPanDown)
     window.removeEventListener('pointermove', onPanMove)
     window.removeEventListener('pointerup', onPanUp)
