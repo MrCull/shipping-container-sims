@@ -43,7 +43,7 @@ const pad2 = (n: number): string => String(n).padStart(2, '0')
 const { bayCrane, followed, followable, toggleFollow } = useFollowCrane(view)
 
 /** The cell under the pointer and where to draw its tooltip (client coordinates). */
-const hovered = ref<{ cell: BayCell; x: number; y: number } | null>(null)
+const hovered = ref<{ cell: BayCell; x: number; y: number; heavy: boolean } | null>(null)
 
 onMounted(() => {
   timer = setInterval(() => {

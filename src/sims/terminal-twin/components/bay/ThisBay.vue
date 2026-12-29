@@ -1,22 +1,26 @@
 <script setup lang="ts">
-/** This bay: the plan cards, the ship's side view to pick a bay, the bay's cross-sections and, beside them, its work packages. */
-import { ref } from 'vue'
+/** This bay: the plan cards, the ship's side view to pick a bay, the bay's cross-sections and, beside them, its work packages, or how its weight sits when Colour by is Weight (#512). */
+import { computed, ref } from 'vue'
 import BayCrossSections from './BayCrossSections.vue'
 import BayPackages from './BayPackages.vue'
 import BayPlanCards from './BayPlanCards.vue'
+import BayWeightSummary from './BayWeightSummary.vue'
 import ShipStrip from '../ShipStrip.vue'
 import { useTwinStore } from '../../store/twinStore'
 import type { BayCell, BayView, BayViewData } from '../../modules/bayView'
+import { buildBayWeight } from '../../modules/bayWeight'
 import { craneColour } from '../../modules/cranePlanView'
 import { t } from '../../i18n/messages'
 
 /** `crane`: the one crane of the bay's packages; `followable`: the crane the Follow button names (`useFollowCrane`). */
-defineProps<{ data: BayViewData; view: BayView; crane: string | null; followable: string | null; following: boolean }>()
-defineEmits<{ follow: []; hover: [at: { cell: BayCell; x: number; y: number }] }>()
+const props = defineProps<{ data: BayViewData; view: BayView; crane: string | null; followable: string | null; following: boolean }>()
+defineEmits<{ follow: []; hover: [at: { cell: BayCell; x: number; y: number; heavy: boolean }] }>()
 const store = useTwinStore()
 
 /** The package row under the pointer (#431): its cells are outlined, so a bay section's several load bands show apart. */
 const focusPackage = ref<string | null>(null)
+
+const weight = computed(() => (store.colourBy === 'weight' ? buildBayWeight(props.data, props.view.bay, store.bayPlan) : null))
 </script>
 
 <template>
@@ -36,12 +40,13 @@ const focusPackage = ref<string | null>(null)
       <BayCrossSections
         :view="view"
         :focus-package="focusPackage"
+        :weight="weight"
         @hover="$emit('hover', $event)"
       />
 
       <aside class="side">
         <h3>
-          {{ t('bayViewer.packages') }}
+          {{ t(weight ? 'bayViewer.weight.title' : 'bayViewer.packages') }}
           <button
             v-if="followable"
             type="button"
@@ -55,7 +60,13 @@ const focusPackage = ref<string | null>(null)
             {{ t(following ? 'bayViewer.following' : 'bayViewer.follow', { sts: followable }) }}
           </button>
         </h3>
+        <BayWeightSummary
+          v-if="weight"
+          :weight="weight"
+          :plan="store.bayPlan"
+        />
         <BayPackages
+          v-else
           :packages="view.packages"
           :crane="crane"
           @focus="focusPackage = $event"

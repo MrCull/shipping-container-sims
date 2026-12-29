@@ -1,19 +1,21 @@
 <script setup lang="ts">
 /**
  * One bay as hold and deck cross-sections (row x tier), a fore and an aft panel, with the key and the Colour by list.
- * Draws the view-model of `modules/bayView.ts`; the cell colours are the same as the 3D view's.
+ * Draws the view-model of `modules/bayView.ts`; the cell colours are the same as the 3D view's, except by weight (#512):
+ * then `weight` shades each cell by its box's tonnes, with the number in it and the total under each stack.
  */
 import { computed } from 'vue'
 import type { BayCell, BayView, CellStatus } from '../../modules/bayView'
 import { colourKeyLabel } from '../../modules/colourLabels'
 import { COLOUR_BY_MODES, type ColourBy } from '../../modules/colourBy'
+import { HEAVY_ON_LIGHT_KG, shadeOf, SHADE_RANGE_T, type BayWeight } from '../../modules/bayWeight'
 import { statusText } from '../../modules/bayText'
 import { useTwinStore } from '../../store/twinStore'
 import { t, type MessageKey } from '../../i18n/messages'
 
 /** `focusPackage`: the work package whose cells are outlined. */
-const props = defineProps<{ view: BayView; focusPackage: string | null }>()
-defineEmits<{ hover: [at: { cell: BayCell; x: number; y: number }] }>()
+const props = defineProps<{ view: BayView; focusPackage: string | null; weight: BayWeight | null }>()
+const emit = defineEmits<{ hover: [at: { cell: BayCell; x: number; y: number; heavy: boolean }] }>()
 const store = useTwinStore()
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
@@ -31,11 +33,28 @@ function cellClass(c: BayCell): string[] {
   const out = [`st-${c.status}`]
   if (c.colour !== null) out.push('coloured')
   if (focusCells.value.has(c.slotId)) out.push('in-package')
+  const kg = kgOf(c)
+  if (kg > 0) out.push('weighed', shadeOf(kg) > 0.55 ? 'dark' : 'light')
+  if (props.weight?.marked.has(c.slotId)) out.push('heavy')
   return out
 }
 
-/** The property modes fill a cell with the colour the 3D view uses for that value (the state shows in marks over it). */
-const cellStyle = (c: BayCell): { backgroundColor: string } | undefined => (c.colour === null ? undefined : { backgroundColor: c.colour })
+/** Weight of the box in a cell when the view is by weight, else 0 (also for a box without a known weight). */
+const kgOf = (c: BayCell): number => (c.status === 'empty' ? 0 : (props.weight?.slotKg.get(c.slotId) ?? 0))
+const tonnes = (kg: number): string => store.fmt.massNumber(kg / 1000)
+const heavyBy = computed(() => store.fmt.mass(HEAVY_ON_LIGHT_KG / 1000, 0))
+
+/** The heaviest stack of the bay fills its space under the drawing; the others are drawn to the same scale. */
+const heaviest = computed(() => Math.max(1, ...(props.weight?.stacksKg ?? [])))
+
+const hover = (cell: BayCell, e: MouseEvent): void => emit('hover', { cell, x: e.clientX, y: e.clientY, heavy: props.weight?.marked.has(cell.slotId) ?? false })
+
+/** The property modes fill a cell with the colour the 3D view uses for that value (the state shows in marks over it); by weight it is a shade. */
+function cellStyle(c: BayCell): Record<string, string> | undefined {
+  const kg = kgOf(c)
+  if (kg > 0) return { '--shade': `${Math.round(100 * shadeOf(kg))}%` }
+  return c.colour === null ? undefined : { backgroundColor: c.colour }
+}
 
 /** `default` shows the state of each cell; every other mode is the Colour by menu's. */
 const stateMode = computed(() => store.colourBy === 'default')
@@ -46,7 +65,10 @@ function legendText(key: string): string {
 </script>
 
 <template>
-  <div class="plan">
+  <div
+    class="plan"
+    :class="[`plan-${view.plan}`, { 'by-weight': weight }]"
+  >
     <p
       v-if="view.rob"
       class="rob-note"
@@ -125,9 +147,12 @@ function legendText(key: string): string {
                   :data-key="c.colourKey ?? ''"
                   :data-continuation="c.continuation ? 'true' : undefined"
                   :data-rob="c.rob ? 'true' : undefined"
-                  @mouseenter="$emit('hover', { cell: c, x: $event.clientX, y: $event.clientY })"
-                  @mousemove="$emit('hover', { cell: c, x: $event.clientX, y: $event.clientY })"
-                />
+                  @mouseenter="hover(c, $event)"
+                  @mousemove="hover(c, $event)"
+                ><span
+                  v-if="kgOf(c) > 0"
+                  class="t"
+                >{{ tonnes(kgOf(c)) }}</span></span>
               </div>
             </div>
           </div>
@@ -137,16 +162,69 @@ function legendText(key: string): string {
             aria-hidden="true"
           />
         </template>
+        <div
+          v-if="weight"
+          class="section stacks"
+          :data-testid="`tt-bay-stacks-${panel.half}`"
+          :style="{ '--cols': weight.stacksKg.length }"
+          :aria-label="t(`bayViewer.weight.stacks.${weight.drawn}` as MessageKey)"
+          role="group"
+        >
+          <div class="tier">
+            <span />
+            <span
+              v-for="(kg, i) in weight.stacksKg"
+              :key="i"
+              class="stack"
+            >
+              <span
+                class="bar"
+                :style="{ '--of-heaviest': `${Math.round((100 * kg) / heaviest)}%` }"
+              />
+              <span class="total">{{ kg > 0 ? tonnes(kg) : '' }}</span>
+            </span>
+          </div>
+        </div>
       </div>
     </div>
+
+    <p
+      v-if="weight"
+      class="stacks-note"
+      data-testid="tt-bay-stacks-note"
+    >
+      {{ t(`bayViewer.weight.stacks.${weight.drawn}` as MessageKey) }}
+    </p>
 
     <ul
       class="legend"
       data-testid="tt-bay-legend"
       :aria-label="t('bayViewer.legend')"
     >
+      <template v-if="weight">
+        <li>
+          {{ store.fmt.mass(SHADE_RANGE_T[0], 0) }}
+          <span class="shades" />
+          {{ store.fmt.mass(SHADE_RANGE_T[1], 0) }}
+        </li>
+        <li>
+          <span class="cell swatch weighed heavy" />
+          {{ t('bayViewer.weight.keyHeavy', { mass: heavyBy }) }}
+        </li>
+        <li>
+          <span
+            class="cell swatch weighed"
+            :class="store.bayPlan === 'load' ? 'st-planned-load' : 'st-done'"
+          />
+          {{ store.bayPlan === 'load' ? t('bayViewer.weight.keyToLoad') : statusText('done', 'discharge') }}
+        </li>
+        <li>
+          <span class="cell swatch weighed coloured st-rob" />
+          {{ statusText('rob', store.bayPlan) }}
+        </li>
+      </template>
       <li
-        v-for="l in view.legend"
+        v-for="l in weight ? [] : view.legend"
         :key="l.key"
       >
         <span
@@ -163,10 +241,13 @@ function legendText(key: string): string {
       <li v-if="hasContinuation">
         <span
           class="cell swatch"
-          :class="`st-planned-${store.bayPlan}`"
+          :class="[`st-planned-${store.bayPlan}`, { weighed: weight }]"
           data-continuation="true"
         />
         {{ t('bayViewer.legendContinuation') }}
+      </li>
+      <li v-if="weight">
+        {{ t('bayViewer.weight.key3d') }}
       </li>
     </ul>
     <label
@@ -184,7 +265,7 @@ function legendText(key: string): string {
           :key="m"
           :value="m"
         >
-          {{ m === 'default' ? t('bayViewer.mode.status') : t(`colourBy.mode.${m}` as MessageKey) }}
+          {{ m === 'default' || m === 'weight' ? t(m === 'weight' ? 'bayViewer.mode.weight' : 'bayViewer.mode.status') : t(`colourBy.mode.${m}` as MessageKey) }}
         </option>
       </select>
     </label>
@@ -380,6 +461,118 @@ h3 {
   transform: rotate(40deg);
 }
 
+/*
+ * By weight (#512): one hue, light to dark, with the tonnes in the cell while it is wide enough to read them. The marks
+ * leave the number free: red outline = on a much lighter box, dashed = not loaded yet, faded = discharged, cut corner = ROB.
+ */
+.by-weight {
+  --lightest: color-mix(in srgb, var(--tt-ramp-0) 50%, white);
+  --ink-on-light: color-mix(in srgb, var(--tt-ramp-4) 45%, black);
+}
+
+.cell.weighed {
+  display: grid;
+  place-items: center;
+  container-type: inline-size;
+  background: color-mix(in srgb, var(--tt-ramp-4) var(--shade, 35%), var(--lightest));
+  color: var(--ink-on-light);
+  opacity: 1;
+}
+.cell.weighed.dark {
+  color: white;
+}
+.cell.weighed.st-planned-load {
+  border: 1px dashed var(--tt-text);
+}
+.cell.weighed.st-rob {
+  --cut: min(5px, 22%);
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
+}
+.cell.weighed.heavy::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border: 2px solid var(--tt-danger);
+  border-radius: 3px;
+}
+.plan-discharge .cell.weighed.st-done {
+  opacity: 0.45;
+}
+.cell.weighed[data-continuation='true'] {
+  opacity: 0.55;
+}
+.cell.weighed.st-done::after {
+  content: none;
+}
+
+.t {
+  display: none;
+  font-size: clamp(0.65rem, 46cqw, 0.95rem);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+@container (min-width: 16px) {
+  .t {
+    display: block;
+  }
+}
+
+.shades {
+  width: 5.5rem;
+  height: 12px;
+  border-radius: 3px;
+  background: linear-gradient(to right, var(--lightest), var(--tt-ramp-4));
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+  container-type: inline-size;
+}
+
+.bar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  height: 26px;
+}
+
+.bar::before {
+  content: '';
+  width: 100%;
+  height: var(--of-heaviest);
+  border-radius: 2px 2px 0 0;
+  background: var(--tt-text-faint);
+}
+
+/* A narrow stack has no room for three digits side by side: its total stands on end. */
+.total {
+  height: 1.7rem;
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  writing-mode: vertical-rl;
+}
+
+@container (min-width: 21px) {
+  .total {
+    height: auto;
+    font-size: clamp(0.65rem, 40cqw, 0.875rem);
+    writing-mode: horizontal-tb;
+  }
+}
+
+.stacks-note {
+  margin: 0.3rem 0 0;
+  color: var(--tt-text-muted);
+  text-wrap: pretty;
+}
+
 @keyframes bv-pulse {
   to {
     box-shadow: 0 0 0 2px var(--tt-panel-strong), 0 0 0 4px transparent;
@@ -441,6 +634,7 @@ h3 {
   color: var(--tt-text);
   font: inherit;
 }
+
 /*
  * Resized by the user: the cross-sections fill the panel, in width and height. The panels box takes the height left over
  * and is a size container, so a cell can be cut from both; `--fixed` is what stands over and between the tiers. Below its
@@ -463,6 +657,11 @@ h3 {
     justify-content: space-evenly;
     min-height: calc(var(--fixed) + var(--tiers) * 18px);
     container-type: size;
+  }
+
+  /* and the stack totals under it */
+  .sized .by-weight .panels {
+    --fixed: 9rem;
   }
 
   .sized .section {

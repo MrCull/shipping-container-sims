@@ -1,12 +1,13 @@
 <script setup lang="ts">
-/** Tooltip of a cell of the bay viewer: its place and the box in it. Fixed at the pointer (client coordinates). */
+/** Tooltip of a cell of the bay viewer: its place and the box in it. Fixed at the pointer (client coordinates). `heavy`: the box is marked as standing on a much lighter one. */
 import { computed } from 'vue'
 import type { BayCell } from '../../modules/bayView'
+import { HEAVY_ON_LIGHT_KG } from '../../modules/bayWeight'
 import { statusText } from '../../modules/bayText'
 import { useTwinStore } from '../../store/twinStore'
 import { t, type MessageKey } from '../../i18n/messages'
 
-const props = defineProps<{ cell: BayCell; x: number; y: number }>()
+const props = defineProps<{ cell: BayCell; x: number; y: number; heavy: boolean }>()
 const store = useTwinStore()
 
 const tipRows = computed(() => {
@@ -23,6 +24,7 @@ const tipRows = computed(() => {
   if (d.pol) rows.push({ label: t('inspector.fact.pol'), value: d.pol })
   if (d.pod) rows.push({ label: t('inspector.fact.pod'), value: d.pod })
   if (d.grossKg !== undefined) rows.push({ label: t('inspector.fact.grossWeight'), value: t('inspector.kg', { n: store.fmt.number(d.grossKg, 0) }) })
+  if (props.heavy) rows.push({ label: t('bayViewer.tip.standsOn'), value: t('bayViewer.tip.lighterBox', { mass: store.fmt.mass(HEAVY_ON_LIGHT_KG / 1000, 0) }) })
   if (d.weightClass) rows.push({ label: t('inspector.fact.weightClass'), value: t(`inspector.weightClass.${d.weightClass}` as MessageKey) })
   if (d.full !== undefined) rows.push({ label: t('inspector.fact.load'), value: t(`inspector.load.${d.full ? 'full' : 'empty'}` as MessageKey) })
   if (d.emptyFor) rows.push({ label: t('bayViewer.tip.emptyFor'), value: [d.emptyFor.isoType ?? d.emptyFor.size, d.emptyFor.line].join(' · ') })
@@ -31,7 +33,7 @@ const tipRows = computed(() => {
 
 const tipStyle = computed(() => {
   const x = Math.min(props.x + 14, window.innerWidth - 250)
-  const y = Math.min(props.y + 14, window.innerHeight - 260)
+  const y = Math.min(props.y + 14, window.innerHeight - 380)
   return { left: `${x}px`, top: `${y}px` }
 })
 </script>

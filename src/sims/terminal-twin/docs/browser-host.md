@@ -418,6 +418,11 @@ same logs the Crane plan view reads (`craneWorkOn`).
 `components/BayViewer.vue` (popup, not modal, not a HUD region). Opens on a vessel click in 3D or `tt-open-bay-viewer`
 in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayViewer.*` keys.
 
+One component per view (#512): `BayViewer.vue` is the window (header, view switch, refresh, floating, tooltip) and builds the
+view-model; `components/bay/ThisBay.vue` is This bay, made of `BayPlanCards.vue`, `ShipStrip.vue`, `BayCrossSections.vue` and,
+in the side column, `BayPackages.vue` or `BayWeightSummary.vue`; `CranePlanView.vue` is the crane plan. A new view is a new
+component in `components/bay/` that the window picks by `store.bayViewMode`.
+
 - Data: worker query `bayView` -> `BayViewData` (`modules/bayViewData.ts#collectBayViewData`: slots, the box in or
   booked to each, work packages, ROB boxes, ports, `now`). `store.refreshBayView` runs every 1000 ms while open (skips
   if one is in flight) and passes the reply through `modules/bayViewScene.ts#bayViewDataAt(data, model, displayTime)`
@@ -450,9 +455,27 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
   bottom, its header stays in reach), resize from the corner handle, double-click the header to put it back. A drag leaves
   the size to the content, a resize fixes it. Kept in `localStorage` under `tt.bayViewer.panel`, guarded. The final report
   over the scene drags the same way (`tt.report.panel`).
-- Follow (`tt-bay-follow`): the bay on show stays the one the crane works, until another bay or vessel is picked.
+- Follow (`tt-bay-follow`, `composables/useFollowCrane.ts`): the bay on show stays the one the crane works, until another bay or vessel is picked.
 - The Colour by list (`tt-bay-colour-mode`) is the overlay bar's setting: it colours the 3D view too.
 - Limits: a snapshot from before spec #106 shows boxes without properties.
+
+### Weight (#512)
+
+Not a view: it comes with Weight in the Colour by list. Figures: `modules/bayWeight.ts#buildBayWeight(data, bay, plan)` (pure,
+tests `tests/bay-weight.test.ts`), over the display-time data like the rest of the viewer.
+
+- Three stows (`stowOf`): `sails` = ROB plus the box booked to each cell (an empty not chosen yet weighs the tare of its size),
+  `now` = ROB plus the boxes in her cells, `arrived` = ROB plus every box she brought. The side column always speaks of
+  `sails` (and `now` for the whole ship). The drawing follows the plan: Load plan draws `sails`, Discharge plan `arrived`.
+- Cells: tonnes, shaded on one hue from 2 to 32 t; the number hides when the cell is under 16 px wide. ROB boxes are shaded too,
+  with a cut corner. The 3D view keeps its light, medium and heavy colours. Under each cross-section
+  (`tt-bay-stacks-fore|aft`) a bar and the total of each whole stack: deck, hold and both halves, so the same under both.
+- Red outline: a box standing directly on one more than 10 t lighter (`heavyOnLight`: same bay and row, the tier just below,
+  overlapping half). The lowest tier on deck stands on the hatch cover, so it is never marked.
+- Side column (`tt-bay-weight`): the bay's weight and its share on deck, three balance bars (`tt-bay-balance-bay|shipNow|shipSails`,
+  quay side is internal row 0; the middle row of an odd beam counts for neither side) and the boxes on much lighter ones.
+- Limits: the weights of boxes staying aboard are drawn at random when the scenario starts (`scenario/robBays.ts`), so the
+  balance is only as real as that draw. The sim has no stack weight limits, ballast or stability, so none are shown.
 
 ### Crane plan view (#288)
 
@@ -500,7 +523,7 @@ refresh, engine time, not display time); model: `modules/cranePlanView.ts` (test
   code (22 = 20 ft, 42 = 40, 45 = 40 HC); `special` by ISO group [A] (R reefer, T tank, U/P out of gauge, none made).
   Palettes mirror skin tokens (`tests/colour-by.test.ts`). Labels: `modules/colourLabels.ts`.
 - ROB (#159, #223): every ROB subject gets key `rob` and `ROB_HEX` (`--tt-data-rob`) in every mode. Show colours ROB
-  boxes by the mode in 3D only; the bay viewer maps show to grey; Hide removes them in both (`vesselHulls[id].robBoxes`
+  boxes by the mode in 3D only; the bay viewer maps show to grey (except by weight, where it shades them); Hide removes them in both (`vesselHulls[id].robBoxes`
   reads 0, `robHidden` true).
 - 3D: `SceneRenderer.setColourBy(mode, robDisplay)` every frame (idempotent). Static modes are computed once per mode
   switch; time-based ones per box per `COLOUR_BUCKET_S` 30 sim seconds within `COLOUR_BUDGET_PER_FRAME` 4,000 boxes.

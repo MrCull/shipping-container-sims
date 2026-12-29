@@ -113,9 +113,10 @@ export interface BayWeight {
   /** Boxes on much lighter ones when she sails. */
   heavyInBay: number
   heavyOnShip: number
-  /** The stow the cross-sections draw (`stowOfPlan`): tonnes of each stack of the bay, quay side first, and its marked cells. */
+  /** The stow the cross-sections draw (`stowOfPlan`): each stack of the bay, quay side first, the weight in each slot, and its marked slots. */
   drawn: Stow
   stacksKg: number[]
+  slotKg: Map<string, number>
   marked: Set<string>
 }
 
@@ -136,6 +137,7 @@ export function buildBayWeight(data: BayViewData, bay: number, plan: BayPlan): B
     heavyOnShip: heavyOnLight(sails, holdTiers).size,
     drawn,
     stacksKg,
+    slotKg: new Map(shown.map((b) => [b.slotId, b.grossKg])),
     marked: heavyOnLight(shown, holdTiers),
   }
 }
