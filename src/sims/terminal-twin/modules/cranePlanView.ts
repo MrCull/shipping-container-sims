@@ -114,6 +114,13 @@ export interface CranePlanModel {
 /** Within this of the first plan reads as on time (s). */
 export const ON_TIME_S = 60
 
+/**
+ * Late enough to colour red (s) [A]. On the TTI peak day the first plan's start times are 9 to 32 minutes out on average per ship,
+ * so a delay under half an hour says more about the plan than about the bay.
+ */
+export const LATE_S = 1800
+export const isLate = (slipS: number): boolean => slipS >= LATE_S
+
 export const CRANE_COLOURS = 8
 
 /** A crane keeps its colour slot on every vessel: the number in its id (STS103 gives 103), else a hash of the id. */
@@ -185,11 +192,12 @@ export function buildCranePlanModel(view: CranePlanView, sizeClass: VesselSizeCl
     }
   })
 
-  const baySlips = columns.map((c, col): BaySlip => {
+  const baySlips = columns.flatMap((c, col): BaySlip[] => {
     const own = bars.filter((b) => b.col === col)
+    if (own.length === 0) return []
     const planToS = Math.max(...own.map((b) => b.details.plannedEndS))
     const toS = Math.max(...own.map((b) => b.toS))
-    return {
+    return [{
       bay: c.bay,
       col,
       stsId: c.stsId,
@@ -198,7 +206,7 @@ export function buildCranePlanModel(view: CranePlanView, sizeClass: VesselSizeCl
       toS,
       done: own.every((b) => b.actual && b.details.actualEndS !== null && b.details.actualEndS <= displayS),
       slipS: toS - planToS,
-    }
+    }]
   })
   const craneSlips = Object.fromEntries(
     bands.map((b): [string, CraneSlip] => {

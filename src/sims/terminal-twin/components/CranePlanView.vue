@@ -11,11 +11,12 @@
  * wide enough (a container query), under it otherwise.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { buildCranePlanModel, ON_TIME_S, type PlanBar } from '../modules/cranePlanView'
+import { isLate, ON_TIME_S, type PlanBar } from '../modules/cranePlanView'
 import CranePlanCard from './CranePlanCard.vue'
 import { craneSummary, sharedWait, WAIT_KINDS, waitShares } from '../modules/craneWork'
 import { hoursMinutes, slipText } from '../modules/cranePlanText'
 import { stripOf } from '../modules/bayView'
+import { useCranePlanModel } from '../composables/useCranePlanModel'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 
@@ -28,16 +29,7 @@ const LABEL_MIN_PX = 15
 /** The gap in the time axis kept free of tick labels round the now label (px). */
 const NOW_CLEAR_PX = 14
 
-const model = computed(() => {
-  const data = store.cranePlanData
-  const size = store.config?.vessels.find((v) => v.id === store.bayViewerVesselId)?.sizeClass
-  if (!data || !size) return null
-  try {
-    return buildCranePlanModel(data, size, store.displayTime)
-  } catch {
-    return null
-  }
-})
+const { model, works, at, clockText } = useCranePlanModel()
 
 const scale = computed(() => {
   const m = model.value
@@ -49,8 +41,6 @@ const heightPx = computed(() => (model.value ? Math.ceil((model.value.t1 - model
 /** Left edge and width in columns: CSS shares the width of the chart between them. */
 const colX = (col: number, inset = '0px'): string => `calc(var(--gutter) + ${col} * var(--col) + ${inset})`
 const colW = (cols: number, inset = '0px'): string => `calc(${cols} * var(--col) - 2 * ${inset})`
-
-const works = computed(() => new Map(store.craneWorkData.map((w) => [w.stsId, w])))
 
 /** Each crane's part: boxes done and left over its bays (both plans), and when its last package ends. */
 const parts = computed(() => {
@@ -93,13 +83,6 @@ const waits = computed(() => {
 const y = (s: number): number => (s - (model.value?.t0 ?? 0)) * scale.value
 const pad2 = (n: number): string => String(n).padStart(2, '0')
 const dur = (s: number): string => store.fmt.duration(s)
-const at = (s: number): { day: string; time: string } => store.fmt.shortClock(store.choice.startDateTime, s)
-
-/** The time of day, with the weekday when it is not today's. */
-function clockText(s: number): string {
-  const c = at(s)
-  return c.day === at(model.value?.nowS ?? 0).day ? c.time : `${c.day} ${c.time}`
-}
 
 /** Hour labels: the time of day, the weekday where a new day starts; none under the now label. */
 const ticks = computed(() => {
@@ -134,7 +117,7 @@ const facts = computed(() => {
       label: t(onTime ? 'cranePlan.fact.onPlan' : slipS > 0 ? 'cranePlan.fact.late' : 'cranePlan.fact.early'),
       value: onTime ? t('cranePlan.fact.onTime') : hoursMinutes(slipS),
       title: t('cranePlan.fact.planned', { time: full(m.plannedFinishS) }),
-      bad: !onTime && slipS > 0,
+      bad: isLate(slipS),
     },
     ...(waiting === null ? [] : [{ id: 'waiting', label: t('cranePlan.fact.waiting'), value: `${store.fmt.number(100 * waiting, 0)}%`, title: t('cranePlan.fact.waitingTip') }]),
     ...(m.conflicts.length === 0
@@ -382,12 +365,12 @@ function bayRangeText(nums: number[]): string {
                   <span
                     v-if="s.slipS > ON_TIME_S"
                     class="lane lane-late"
-                    :class="{ expected: !s.done, dim: dim(s.stsId) }"
+                    :class="{ minor: !isLate(s.slipS), expected: !s.done, dim: dim(s.stsId) }"
                     :style="{ left: colX(s.col, 'var(--pad)'), top: `${y(s.planToS)}px`, height: `${s.slipS * scale}px` }"
                   />
                   <span
                     class="slip-tag"
-                    :class="{ late: s.slipS > ON_TIME_S, dim: dim(s.stsId) }"
+                    :class="{ late: isLate(s.slipS), dim: dim(s.stsId) }"
                     :data-testid="`tt-crane-plan-slip-${model.columns[s.col].number}`"
                     :style="{ left: colX(s.col), width: colW(1), top: `${y(Math.max(s.toS, s.planToS)) + 2}px` }"
                   ><span>{{ slipText(s.slipS, 'badge') }}</span></span>
@@ -843,12 +826,18 @@ function bayRangeText(nums: number[]): string {
 }
 
 .lane-late {
-  background: var(--tt-danger);
+  --over: var(--tt-danger);
+  background: var(--over);
   border-radius: 0 0 3px 3px;
 }
 
+/* Too little to colour red (`LATE_S`). */
+.lane-late.minor {
+  --over: var(--tt-text-faint);
+}
+
 .lane-late.expected {
-  background: repeating-linear-gradient(135deg, var(--tt-danger) 0 4px, color-mix(in srgb, var(--tt-danger) 25%, var(--tt-surface)) 4px 9px);
+  background: repeating-linear-gradient(135deg, var(--over) 0 4px, color-mix(in srgb, var(--over) 25%, var(--tt-surface)) 4px 9px);
 }
 
 .slip-tag {

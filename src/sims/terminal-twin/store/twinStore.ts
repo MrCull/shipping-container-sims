@@ -287,14 +287,15 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     if (!id || !c?.model || bayViewBusy) return
     bayViewBusy = true
     try {
-      if (bayViewMode.value === 'crane-plan') {
-        const [plan, work] = await Promise.all([c.query<CranePlanView | null>('cranePlan', id), c.query<CraneWork[]>('craneWork', id)])
-        if (bayViewerVesselId.value === id) {
-          cranePlanData.value = plan ? markRaw(plan) : null
-          craneWorkData.value = markRaw(work)
-        }
+      const [plan, work, data] = await Promise.all([
+        c.query<CranePlanView | null>('cranePlan', id),
+        c.query<CraneWork[]>('craneWork', id),
+        c.query<BayViewData>('bayView', id),
+      ])
+      if (bayViewerVesselId.value === id) {
+        cranePlanData.value = plan ? markRaw(plan) : null
+        craneWorkData.value = markRaw(work)
       }
-      const data = await c.query<BayViewData>('bayView', id)
       // the engine runs ahead of the display: show the vessel as the 3D scene draws it now (#159)
       if (bayViewerVesselId.value === id && c.model) bayViewData.value = markRaw(bayViewDataAt(data, c.model, c.displayTime))
     } catch {
@@ -308,14 +309,17 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   async function openBayViewer(vesselId: string): Promise<void> {
     const same = bayViewerVesselId.value === vesselId
     bayViewerVesselId.value = vesselId
-    if (!same) bayViewData.value = null
+    if (!same) {
+      bayViewData.value = null
+      cranePlanData.value = null
+      craneWorkData.value = []
+    }
     await refreshBayView()
     if (!same && bayViewData.value) bayViewerBay.value = defaultBay(bayViewData.value, bayPlan.value)
   }
 
   function setBayViewMode(mode: BayViewMode): void {
     bayViewMode.value = mode
-    if (mode === 'crane-plan') void refreshBayView()
   }
 
   /** A package of the Crane plan view was clicked: land on its bay in the Bays view. */
