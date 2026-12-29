@@ -90,6 +90,13 @@ p {
   color: var(--tt-danger);
 }
 
+/* three in a row on a tablet, not four and two */
+@container info (min-width: 34.01rem) and (max-width: 56rem) {
+  .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 /* two in a row on a phone: an odd last one fills its row */
 @container info (max-width: 34rem) {
   .facts > :last-child:nth-child(odd) {

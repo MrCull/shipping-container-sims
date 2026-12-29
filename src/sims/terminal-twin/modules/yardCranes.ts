@@ -44,9 +44,14 @@ export interface WaitingJob {
   boxId: string
   task: Exclude<YardTask, 'dig'>
   truckId: string | null
+  /** Since when a crane could have started it. */
+  sinceS: number
   /** Boxes that still have to be dug out before it. */
   toDig: number
 }
+
+/** Whether a crane at this end of the block does a job; the only crane of a block does every job. */
+export const worksJob = (end: YardEnd, j: Pick<WaitingJob, 'task'>): boolean => end === null || (j.task === 'fetch' || j.task === 'stack') === (end === 'wstp')
 
 export interface YardCraneBlock {
   id: string
@@ -147,7 +152,7 @@ function waitingJobs(q: SimQuery, log: YardLog, spans: readonly YardSpan[], bloc
     .map((j) => {
       const dig = log.digs.get(j.id)
       const left = dig && dig.t <= nowS ? dig.boxIds.filter((id) => !spans.some((s) => s.task === 'dig' && s.boxId === id && s.fromS >= dig.t && s.toS !== null && s.toS <= nowS)) : []
-      return { boxId: j.boxId, task: j.task, truckId: j.truckId, toDig: left.length }
+      return { boxId: j.boxId, task: j.task, truckId: j.truckId, sinceS: j.sinceS, toDig: left.length }
     })
 }
 

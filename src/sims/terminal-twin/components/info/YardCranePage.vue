@@ -7,7 +7,7 @@ import MachineChips from './MachineChips.vue'
 import StateBar from './StateBar.vue'
 import StateStrip from './StateStrip.vue'
 import { aroundLink, minutes, minutesSeconds, periodText } from '../../modules/infoText'
-import { averageYardCrane, yardJobRate, yardJobTime, type WaitingJob, type YardCrane, type YardCranesData } from '../../modules/yardCranes'
+import { averageYardCrane, yardJobRate, yardJobTime, worksJob, type WaitingJob, type YardCrane, type YardCranesData } from '../../modules/yardCranes'
 import { yardActivityLabel, yardCraneName, yardCraneShort, yardStates } from '../../modules/yardCraneText'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
@@ -34,6 +34,13 @@ function doing({ now }: YardCrane): string {
   const params = { box: now.boxId ?? '', truck: now.truckId ?? '', wanted: now.forBoxId ?? '' }
   return t(now.task === 'dig' && now.forBoxId ? 'info.asc.doing.digFor' : `info.asc.doing.${now.task}`, params)
 }
+/** An idle crane beside waiting jobs looks wrong: say whose jobs they are. */
+const whyIdle = computed((): string => {
+  if (crane.value.now.task !== null || block.value.waiting.length === 0) return ''
+  const own = block.value.waiting.filter((j) => worksJob(crane.value.end, j)).length
+  return own === 0 ? t('info.asc.idle.other') : t(own === 1 ? 'info.asc.idle.ownOne' : 'info.asc.idle.own', { n: own })
+})
+
 /** Under a figure: the period, and the average crane's figure at the same end of the blocks. */
 const note = (value: string | null, key: 'info.asc.fact.rate' | 'info.asc.fact.average' = 'info.asc.fact.average'): string =>
   value === null ? period.value : t(key, { period: period.value, average: t(`info.asc.average.${end.value}`, { value }) })
@@ -57,6 +64,7 @@ const waitingTitle = aroundLink('info.asc.waiting')
       :machines="chips"
       :current="id"
       :label="t('info.asc.chips')"
+      :pairs="crane.end !== null"
     />
     <div class="card status">
       <p
@@ -67,7 +75,7 @@ const waitingTitle = aroundLink('info.asc.waiting')
           class="dot"
           :class="`state-${crane.now.activity}`"
         />
-        <span>{{ doing(crane) }}</span>
+        <span>{{ doing(crane) }} {{ whyIdle }}</span>
       </p>
     </div>
 
@@ -156,7 +164,10 @@ const waitingTitle = aroundLink('info.asc.waiting')
       </template>
     </section>
 
-    <div class="columns three">
+    <div
+      class="columns"
+      :class="other ? 'three' : 'split'"
+    >
       <section class="card">
         <h3>
           {{ waitingTitle[0] }}<InfoLink :to="{ page: 'block', id: block.id }">
@@ -173,7 +184,7 @@ const waitingTitle = aroundLink('info.asc.waiting')
             :key="j.boxId"
             class="job"
           >
-            <b>{{ j.boxId }}</b><span class="note">{{ jobText(j) }}</span>
+            <b>{{ j.boxId }}</b><span>{{ minutes(data.nowS - j.sinceS) }}</span><span class="note">{{ jobText(j) }}</span>
           </li>
         </ul>
         <p
@@ -188,25 +199,12 @@ const waitingTitle = aroundLink('info.asc.waiting')
         >
           {{ t('info.asc.more', { n: block.waiting.length - SHOWN_JOBS }) }}
         </p>
-        <template v-if="other">
-          <h3 class="second">
-            {{ t('info.asc.other', { block: block.id }) }}
-          </h3>
-          <p
-            class="other"
-            data-testid="tt-info-other-crane"
-          >
-            <InfoLink :to="{ page: 'machine', id: other.id }">
-              {{ yardCraneName(other) }}
-            </InfoLink>
-            <span class="note">{{ doing(other) }}</span>
-          </p>
-          <StateBar
-            :states="yardStates(other.split, other.end)"
-            legend="shares"
-            slim
-          />
-        </template>
+        <p
+          v-if="block.waiting.length > 0"
+          class="note"
+        >
+          {{ t('info.asc.waitingSince') }}
+        </p>
       </section>
       <section class="card">
         <h3>{{ t('info.asc.lifts') }}</h3>
@@ -215,16 +213,39 @@ const waitingTitle = aroundLink('info.asc.waiting')
           :label="t('info.asc.lifts')"
           state="dig"
         />
-      </section>
-      <section class="card">
-        <h3>{{ t('info.asc.jobsHourly') }}</h3>
+        <h3 class="second">
+          {{ t('info.asc.jobsHourly') }}
+        </h3>
         <HourBars
           :values="crane.hourly"
           :label="t('info.asc.jobsHourly')"
+          state="jobs"
         />
         <p class="note below">
           {{ t('info.asc.jobsNote') }}
         </p>
+      </section>
+      <section
+        v-if="other"
+        class="card"
+      >
+        <h3>
+          {{ t('info.asc.other', { block: block.id }) }}
+        </h3>
+        <p
+          class="other"
+          data-testid="tt-info-other-crane"
+        >
+          <InfoLink :to="{ page: 'machine', id: other.id }">
+            {{ yardCraneName(other) }}
+          </InfoLink>
+          <span class="note">{{ doing(other) }}</span>
+        </p>
+        <StateBar
+          :states="yardStates(other.split, other.end)"
+          legend="shares"
+          slim
+        />
       </section>
     </div>
   </div>
@@ -233,9 +254,8 @@ const waitingTitle = aroundLink('info.asc.waiting')
 <style scoped src="./infoPage.css"></style>
 <style scoped>
 .job {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 0 0.75rem;
 }
 

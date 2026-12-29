@@ -363,6 +363,7 @@ body:has(.tt-home) .top-right-controls .header-slot {
 /* yard cranes: ship boxes and trucks are both moving boxes, so two blues */
 .terminal-twin .state-ship { --state: var(--tt-state-move); }
 .terminal-twin .state-truck { --state: var(--tt-state-hatch); }
+.terminal-twin .state-jobs { --state: var(--tt-text-muted); }
 .terminal-twin .state-dig { --state: var(--tt-state-dig); }
 .terminal-twin .state-clear { --state: var(--tt-state-other); }
 /* no work is a gap, not a state of its own weight: thin stripes on the page's own background */

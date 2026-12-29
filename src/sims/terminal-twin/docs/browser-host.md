@@ -402,7 +402,9 @@ Yard cranes (#516): query `yardCranes` = `modules/yardCranes.ts#collectYardCrane
 - Quay crane waits caused by a block: `modules/quayCranes.ts#blockWaits`.
 - Jobs waiting in a block, at the display time: jobs the engine has open now plus those it started later, each from when it could
   be done (box at the WSTP, truck in its bay, place on the quay given). A box fetched ahead has no event of its own, so it counts
-  from when its job number, or a higher one, was first seen.
+  from when its job number, or a higher one, was first seen. `sinceS` is that time. An idle crane beside waiting jobs says whether
+  they are for its end (`worksJob`).
+- The crane buttons stand in two rows, WSTP over LSTP, one column per block (`MachineChips` `pairs`); on a phone they slide sideways.
 - Tests: `tests/yard-cranes.test.ts` (small runs), `tests/yard-peak-day.test.ts` (the measured figures; a run of about a
   minute), `tests/components/info-window.test.ts`.
 

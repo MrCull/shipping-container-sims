@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation } from '../engine'
-import { averageYardCrane, collectYardCranes, totalYardHourly, YARD_ACTIVITIES, yardJobRate, type YardCrane } from '../modules/yardCranes'
+import { averageYardCrane, collectYardCranes, totalYardHourly, YARD_ACTIVITIES, yardJobRate, type YardCrane, worksJob } from '../modules/yardCranes'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
 import { createCraneWorkReader } from '../worker/craneWork'
@@ -65,8 +65,16 @@ describe('the jobs of a block', () => {
       const data = at(t)
       const busy = new Set(data.cranes.map((c) => c.now.boxId))
       for (const j of data.blocks.flatMap((b) => b.waiting)) expect(busy.has(j.boxId)).toBe(false)
+      for (const b of data.blocks) expect(b.waiting.map((j) => j.sinceS)).toEqual(b.waiting.map((j) => j.sinceS).filter((s) => s <= t).sort((x, y) => x - y))
     }
   })
+})
+
+it('gives ship jobs to the WSTP crane, truck jobs to the LSTP crane and every job to an only crane', () => {
+  const jobs = (['stack', 'fetch', 'unload', 'load'] as const).map((task) => ({ task }))
+  expect(jobs.map((j) => worksJob('wstp', j))).toEqual([true, true, false, false])
+  expect(jobs.map((j) => worksJob('lstp', j))).toEqual([false, false, true, true])
+  expect(jobs.every((j) => worksJob(null, j))).toBe(true)
 })
 
 describe('time without work', () => {

@@ -1,17 +1,32 @@
 <script setup lang="ts">
 /** A small button for every machine of a type, coloured and labelled by what it is doing now. */
+import { nextTick, ref, watch } from 'vue'
 import { useInfoStore } from '../../store/infoStore'
 import { t } from '../../i18n/messages'
 
-defineProps<{ machines: readonly { id: string; state: string; stateLabel: string; /** Both default to the id: on the button its number. */ name?: string; short?: string }[]; current: string; label: string }>()
+const props = defineProps<{ machines: readonly { id: string; state: string; stateLabel: string; /** Both default to the id: on the button its number. */ name?: string; short?: string }[]; current: string; label: string; /** Two rows instead, in pairs from the top down; they slide sideways where they do not fit. */ pairs?: boolean }>()
 const info = useInfoStore()
 /** "107" for STS107: the type is in the title above. */
 const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
+
+const root = ref<HTMLElement | null>(null)
+watch(
+  () => props.current,
+  async () => {
+    await nextTick()
+    const nav = root.value
+    const chip = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (nav && chip) nav.scrollLeft = chip.offsetLeft - (nav.clientWidth - chip.offsetWidth) / 2
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
   <nav
+    ref="root"
     class="chips"
+    :class="{ pairs }"
     :aria-label="label"
   >
     <button
@@ -40,6 +55,15 @@ const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
   gap: 0.4rem;
 }
 
+.chips.pairs {
+  position: relative;
+  display: grid;
+  overflow-x: auto;
+  grid-template-rows: repeat(2, auto);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(4.1rem, 1fr);
+}
+
 .chips button {
   display: inline-flex;
   align-items: center;
@@ -54,6 +78,10 @@ const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
   color: var(--tt-text);
   font-size: var(--tt-text-sm);
   font-weight: 550;
+}
+
+.chips.pairs button {
+  padding: 0 0.3rem;
 }
 
 .chips button:hover {

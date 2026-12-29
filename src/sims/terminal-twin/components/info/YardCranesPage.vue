@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue'
 import HourBars from './HourBars.vue'
 import StateBar from './StateBar.vue'
+import WaitBlocks from './WaitBlocks.vue'
 import TtTabs from '../ui/TtTabs.vue'
 import { inPeriod, minutes, minutesSeconds, periodText } from '../../modules/infoText'
 import { averageYardCrane, sortYardCranes, totalYardHourly, totalYardSplit, YARD_CRANE_SORTS, yardJobRate, yardJobTime, type YardCranesData, type YardCraneSort } from '../../modules/yardCranes'
@@ -10,6 +11,8 @@ import { yardActivityLabel, yardCraneName, yardStates } from '../../modules/yard
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
+
+const TOP_BLOCKS = 6
 
 const props = defineProps<{ data: YardCranesData }>()
 const store = useTwinStore()
@@ -39,6 +42,13 @@ const rate = computed(() => yardJobRate(props.data.cranes))
 const jobTime = computed(() => yardJobTime(props.data.cranes))
 const lifts = computed(() => totalYardHourly(props.data.cranes, 'hourlyDigs'))
 const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.length, 0))
+const waitBlocks = computed(() =>
+  props.data.blocks
+    .filter((b) => b.waitS > 0)
+    .sort((a, b) => b.waitS - a.waitS)
+    .slice(0, TOP_BLOCKS)
+    .map((b) => ({ blockId: b.id, s: b.waitS })),
+)
 </script>
 
 <template>
@@ -46,7 +56,7 @@ const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.
     class="stack"
     data-testid="tt-info-yard-cranes"
   >
-    <div class="card status">
+    <div class="card">
       <p
         class="lead"
         data-testid="tt-info-lead"
@@ -54,12 +64,6 @@ const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.
         <span>{{ digging === 0 ? t('info.asc.noneDigging') : t('info.asc.digging', { n: digging, of: data.cranes.length }) }}
           <template v-if="most">{{ t('info.asc.mostDigging', { crane: yardCraneName(most), time: minutes(most.split.dig), period: inPeriod(data.periodS) }) }}</template></span>
       </p>
-      <TtTabs
-        v-model="sort"
-        :options="sorts"
-        :label="t('info.sort')"
-        testid="tt-info-sort"
-      />
     </div>
     <div class="facts">
       <div class="card">
@@ -109,6 +113,15 @@ const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.
       </div>
     </div>
 
+    <div class="title lists">
+      <h3>{{ t('info.asc.everyCrane', { period }) }}</h3>
+      <TtTabs
+        v-model="sort"
+        :options="sorts"
+        :label="t('info.sort')"
+        testid="tt-info-sort"
+      />
+    </div>
     <div
       class="columns"
       :class="{ ends: lists.length > 1 }"
@@ -119,7 +132,7 @@ const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.
         class="card"
         :data-testid="`tt-info-end-${l.key}`"
       >
-        <h3>{{ t(`info.asc.every.${l.key}`, { period }) }}</h3>
+        <h3>{{ t(`info.asc.every.${l.key}`) }}</h3>
         <p class="note about">
           {{ t(`info.asc.end.${l.key}`) }}
         </p>
@@ -181,7 +194,14 @@ const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.
       {{ t('info.squareNote') }} {{ t('info.asc.idleNote') }}
     </p>
 
-    <div class="columns ends">
+    <div class="columns three">
+      <section class="card">
+        <h3>{{ t('info.asc.keptWaiting') }}</h3>
+        <WaitBlocks :blocks="waitBlocks" />
+        <p class="note below">
+          {{ t('info.sts.lateNote', { period }) }}
+        </p>
+      </section>
       <section class="card">
         <h3>{{ t('info.asc.liftsAll') }}</h3>
         <HourBars
@@ -195,6 +215,7 @@ const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.
         <HourBars
           :values="totalYardHourly(data.cranes, 'hourly')"
           :label="t('info.asc.jobsAll')"
+          state="jobs"
         />
         <p class="note below">
           {{ t('info.asc.jobsNote') }}
@@ -206,6 +227,11 @@ const waiting = computed(() => props.data.blocks.reduce((n, b) => n + b.waiting.
 
 <style scoped src="./infoPage.css"></style>
 <style scoped>
+/* one choice for both lists, so it stands above them */
+.lists {
+  margin: 0.4rem 0 0;
+}
+
 .about {
   margin-bottom: 0.5rem;
 }

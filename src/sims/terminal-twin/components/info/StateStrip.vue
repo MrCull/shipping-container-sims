@@ -68,6 +68,7 @@ const fullPeriod = computed(() => props.periodS >= 7200)
   background: var(--state);
   box-shadow: inset -1px 0 var(--tt-surface-raised);
   place-items: center;
+  container-type: size;
 }
 
 .strip .waits {
@@ -81,6 +82,14 @@ const fullPeriod = computed(() => props.periodS >= 7200)
   color: var(--tt-text-muted);
   font-size: var(--tt-text-sm);
   font-style: normal;
+  white-space: nowrap;
+}
+
+/* no room for the words: the pointer still tells them */
+@container (max-width: 4.5rem) {
+  .strip span {
+    display: none;
+  }
 }
 
 .axis {

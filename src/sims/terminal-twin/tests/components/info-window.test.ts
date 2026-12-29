@@ -218,6 +218,26 @@ it('has one list of yard cranes where each block has one, and says which box is 
   expect(id(w, 'tt-info-waiting').text()).toMatch(/fetch for a ship, \d to dig out first/)
 })
 
+it('says whose jobs wait in the block when a yard crane has no work', async () => {
+  const store = await boot('asc-2asc-block-conflict', 100)
+  const info = useInfoStore()
+  info.open({ page: 'machine', id: 'B01-ASC2' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  const idle = () => {
+    const d = info.data!.value as YardCranesData
+    const waiting = d.blocks[0].waiting
+    return d.cranes.find((c) => c.id === 'B01-ASC2')!.now.task === null && waiting.length > 0 && waiting.every((j) => j.truckId === null)
+  }
+  for (let i = 0; i < 100 && !idle(); i++) {
+    await store.controller()!.runTo(store.controller()!.displayTime + 20)
+    store.sync()
+    await info.refresh()
+  }
+  await flushPromises()
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^No work for .+\. The jobs waiting in its block are for the crane at the other end\.$/)
+})
+
 it('sorts the cranes', async () => {
   await boot('crane-split-4sts', 1500)
   useInfoStore().open({ page: 'type', kind: 'sts' })
