@@ -8,6 +8,8 @@ export interface WindowShot {
   scenario: string
   /** Sim time to run to, seconds. */
   time: number
+  /** A machine to select first, so its inspector is open: `--open tt-open-info` then shows its page. */
+  select?: string
   /** `data-testid`s clicked in this order: the button that opens the window, then any tabs in it. */
   open: string[]
   viewport: { width: number; height: number }
@@ -29,6 +31,7 @@ export function planWindow(argv: readonly string[]): WindowShot {
     allowPositionals: true,
     options: {
       open: { type: 'string' },
+      select: { type: 'string' },
       scenario: { type: 'string', default: 'TTI Algeciras, peak day' },
       time: { type: 'string', default: '10800' },
       size: { type: 'string', default: '1440x900' },
@@ -53,6 +56,7 @@ export function planWindow(argv: readonly string[]): WindowShot {
     viewport: { width: positive('size', size[1]!, 8000), height: positive('size', size[2]!, 8000) },
     theme,
     scale: positive('scale', values.scale, 4),
+    ...(values.select && { select: values.select }),
     ...(values.base && { base: values.base.replace(/\/$/, '') }),
   }
 }

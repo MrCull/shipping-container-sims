@@ -349,8 +349,9 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
   - Side by side: `tt:looks --compare before after` writes `.screenshots/looks/before-vs-after/<view>.jpg`, both pictures
     labelled, for every view the two runs share. Each side is a label or a folder (another worktree's
     `.screenshots/looks/before`). Parsing and pairing: `cli/looksPlan.ts`, `tests/looks-plan.test.ts`.
-- `tt:window <label> [--open <testid>[,<testid>...]] [--scenario <name>] [--time <seconds>] [--size WxH] [--theme light|dark] [--scale n] [--base <dev server url>]`:
-  loads the scenario (default "TTI Algeciras, peak day"), runs to the time (default 10800), clicks the `data-testid`s in order,
+- `tt:window <label> [--select <id>] [--open <testid>[,<testid>...]] [--scenario <name>] [--time <seconds>] [--size WxH] [--theme light|dark] [--scale n] [--base <dev server url>]`:
+  loads the scenario (default "TTI Algeciras, peak day"), runs to the time (default 10800), selects the machine
+  `--select` names (a page of the info window: `--select SHC02 --open tt-open-info`), clicks the `data-testid`s in order,
   draws one frame and writes `.screenshots/windows/<label>.png` (git-ignored, default 1440x900, light, scale 1). About 30 s for
   the peak day in a cloud session. At phone width open the bottom bar first: `--size 390x844 --open tt-overlays-expand,tt-gatehouse-button`.
   Exit 1 on a page error or a button it cannot click, 2 usage. Parsing: `tests/window-plan.test.ts`.

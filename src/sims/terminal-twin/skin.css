@@ -354,9 +354,9 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .wait-rail { --wait: var(--tt-data-4); }
 
 /* What a machine is doing, in the info window's bars, strips and squares. */
-.terminal-twin .state-move { --state: var(--tt-state-move); }
-.terminal-twin .state-hatch { --state: var(--tt-state-hatch); }
-.terminal-twin .state-box { --state: var(--tt-state-wait); }
+.terminal-twin :is(.state-move, .state-carry) { --state: var(--tt-state-move); }
+.terminal-twin :is(.state-hatch, .state-fetch) { --state: var(--tt-state-hatch); }
+.terminal-twin :is(.state-box, .state-wait) { --state: var(--tt-state-wait); }
 .terminal-twin .state-other { --state: var(--tt-state-other); }
 /* no work is a gap, not a state of its own weight: thin stripes on the page's own background */
 .terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); }

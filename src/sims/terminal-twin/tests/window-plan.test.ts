@@ -16,11 +16,12 @@ describe('tt:window command line', () => {
   })
 
   it('reads the clicks in order and every option', () => {
-    const argv = ['a', '--open', 'x, y', '--scenario', 'tracer-1sts-10-boxes', '--time', '330.5', '--size', '390x844', '--theme', 'dark', '--scale', '2', '--base', 'http://localhost:5174/']
+    const argv = ['a', '--select', 'SHC02', '--open', 'x, y', '--scenario', 'tracer-1sts-10-boxes', '--time', '330.5', '--size', '390x844', '--theme', 'dark', '--scale', '2', '--base', 'http://localhost:5174/']
     expect(planWindow(argv)).toEqual({
       label: 'a',
       scenario: 'tracer-1sts-10-boxes',
       time: 330.5,
+      select: 'SHC02',
       open: ['x', 'y'],
       viewport: { width: 390, height: 844 },
       theme: 'dark',

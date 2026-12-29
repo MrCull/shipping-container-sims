@@ -3,6 +3,7 @@
 import { computed } from 'vue'
 import BoxPlace from './BoxPlace.vue'
 import HourBars from './HourBars.vue'
+import InfoLink from './InfoLink.vue'
 import MachineChips from './MachineChips.vue'
 import StateBar from './StateBar.vue'
 import StateStrip from './StateStrip.vue'
@@ -93,6 +94,20 @@ const strip = computed(() => crane.value.strip.map((s) => ({ state: s.activity, 
         >
           {{ t('info.sts.cranePlan') }}
         </button>
+      </div>
+      <div
+        v-if="crane.shuttles.length > 0"
+        class="where"
+        data-testid="tt-info-shuttles-for"
+      >
+        <span>{{ t('info.sts.shuttles') }}</span>
+        <InfoLink
+          v-for="s in crane.shuttles"
+          :key="s"
+          :to="{ page: 'machine', id: s }"
+        >
+          {{ s }}
+        </InfoLink>
       </div>
     </div>
 

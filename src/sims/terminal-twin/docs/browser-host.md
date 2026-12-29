@@ -348,7 +348,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 ## Info window (#513, #514)
 
 `components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10, under the dashboard) that shows one
-**page** at a time. Pages today: all quay cranes, and one quay crane. Opens from "Open its page" in the inspector
+**page** at a time. Pages today: all quay cranes, all shuttles, and one of each. Opens from "Open its page" in the inspector
 (`tt-open-info`, shown when the selected machine has a page). X, Esc, Reset and New scenario close it. `B` still opens the
 Dashboard, over it; #518 turns this window into the Dashboard.
 
@@ -362,12 +362,13 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   that does not exist.
 - **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two components, its ids, its query); for anything else, a
   case in `infoPageDef`. Do not edit the window. Tabs show from two types on. `InfoLink` to a page without a definition is
-  plain text and turns into a link once the page is there, so link to blocks and shuttles already.
+  plain text and turns into a link once the page is there, so link to blocks already.
 - **Data:** the page's query is asked with `at` = the display time, on opening and then once a second while the window is
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
   incremental reader in the worker plus a pure builder. The answer reaches the page as `data`.
 - Shared parts: `ui/TtButton.vue`, `ui/TtTabs.vue` (tabs, or a choice); in `components/info/` `StateBar` (split and legend),
-  `StateStrip` (what it did in time order), `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `infoPage.css` (cards, facts,
+  `StateStrip` (what it did in time order), `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `JobText` (a sentence
+  on a shuttle's job, with its links), `CraneBoxesList`, `infoPage.css` (cards, facts,
   the table of a page of them all; import it scoped; lay out with `@container info`). `modules/infoPeriod.ts`: the 2 hours, the
   whole hours, boxes an hour.
 - **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
@@ -384,8 +385,22 @@ same logs the Crane plan view reads (`craneWorkOn`).
   named in every legend, and an hour without any work is null in `hourly` (a gap, not 0).
 - A wait is put on the yard block the box last stood in. Next boxes: the crane's packages in work order, less what it had
   lifted by `at`, each with its holder from the custody history.
+- `shuttles`: the shuttles on a job for each crane now (`modules/shuttles.ts#shuttlesByCrane`), the way from a crane to them.
 - Tests: `tests/quay-cranes.test.ts` (real runs against `stsProductivity`; the engine ahead of the display),
   `tests/components/info-window.test.ts`, `tests/browser/info-window.smoke.ts`.
+
+Shuttles (#515): query `shuttles` = `modules/shuttles.ts#collectShuttles` over the logs of `worker/shuttleWork.ts`.
+
+- Time split in four, from the events: `carry` and `fetch` (driving empty or picking up) are the pairs of states of
+  `engine/shcStates.ts`. Standing still is split by whether it has a job, not as the KPIs do: `wait` has one (the way, or a
+  place at the yard, is not free), `idle` has none, parked or at a queue spot. `idle` is the shuttles' "no work": a striped gap,
+  never a wait. `wait` + `idle` = the KPI states `parked`, `queuing-to-collect` and `queuing-to-deliver`.
+- Boxes an hour count only time with a job, so they are much the same for every shuttle; the boxes in the period (`periodBoxes`)
+  show who got the work.
+- A job runs from `ShcJobAssigned` to `ShcCleared`; a twin carry is one job of two boxes. The engine's `jobs` counts boxes
+  when a job is given, `totalBoxes` when it is finished.
+- Time per job: over all jobs finished in the period, so every job weighs the same. Driven empty: metres as the KPIs count them.
+- Tests: `tests/shuttles.test.ts` (real runs against the engine's KPIs; the engine ahead of the display).
 
 ## Truck bookings (gatehouse)
 

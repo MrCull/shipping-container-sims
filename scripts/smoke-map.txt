@@ -41,7 +41,7 @@
 (^|/)(hatch|Hatch)[A-Za-z-]*\.(ts|vue)$ => vessel
 (^|/)(Kpi|kpi|Dashboard|dashboard|FinalReport)[A-Za-z-]*\.(ts|vue)$|engine/kpi/ => analysis
 components/debug/ => analysis
-components/info/|(^|/)(info|quayCrane)[A-Za-z-]*\.ts$ => analysis
+components/info/|(^|/)(info|quayCrane|shuttle)[A-Za-z-]*\.ts$ => analysis
 (^|/)(gate|Gate)[A-Za-z-]*\.(ts|vue)$|(^|/)picking\.ts$ => analysis
 (^|/)(persistence|saves)/ => setup
 (^|/)(atmosphere|backdrop)[A-Za-z-]*\.ts$|terminals/ => yard

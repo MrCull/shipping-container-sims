@@ -5,6 +5,8 @@
  *   pnpm run tt:window bookings --open tt-gatehouse-button
  *   pnpm run tt:window slots --open tt-gatehouse-button,tt-gate-view-slots
  *                         `data-testid`s clicked in this order: the button that opens the window, then tabs in it
+ *   --select <id>         a machine to select first: `--select SHC02 --open tt-open-info` shows its page, and
+ *                         `tt-open-info,tt-info-path` the page of all shuttles
  *   --scenario <name>     preset or test fixture (default "TTI Algeciras, peak day")
  *   --time <seconds>      sim time to run to (default 10800)
  *   --size <w>x<h>        viewport (default 1440x900)
@@ -24,7 +26,7 @@ import { UsageError } from './looksPlan'
 import { planWindow } from './windowPlan'
 
 const OUT_DIR = join('.screenshots', 'windows')
-const USAGE = 'Usage: pnpm run tt:window <label> [--open <testid>[,<testid>...]] [--scenario name] [--time seconds] [--size WxH] [--theme light|dark] [--scale n] [--base url]'
+const USAGE = 'Usage: pnpm run tt:window <label> [--select id] [--open <testid>[,<testid>...]] [--scenario name] [--time seconds] [--size WxH] [--theme light|dark] [--scale n] [--base url]'
 
 async function main(): Promise<number> {
   const shot = planWindow(process.argv.slice(2))
@@ -48,6 +50,7 @@ async function main(): Promise<number> {
       },
       [shot.scenario, shot.time] as const,
     )
+    if (shot.select) await page.evaluate((id) => window.__tt!.select(id), shot.select)
     for (const id of shot.open) await page.getByTestId(id).click({ timeout: 15_000 })
     await page.waitForLoadState('networkidle')
     await page.waitForTimeout(500) // a window asks the worker for its data after it opens
