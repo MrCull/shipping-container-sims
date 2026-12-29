@@ -1,18 +1,19 @@
 /**
- * Wear on the ground where the machines really drive: tyre tracks along the lane graphs, turning arcs at the truck stalls,
+ * Wear on the ground where the machines really drive: tyre tracks along the lane graphs, turning arcs at the truck stalls and the turnaround,
  * oil where vehicles stand, repaired asphalt and slot drains. `wearPieces` is a pure function of the graphs; the mesh is
  * one draw call of flat quads just above the paint, near-black with a varying alpha, so it darkens whatever it lies on
  * by day and by night and needs no light or shadow of its own.
  */
 import * as THREE from 'three'
-import { STALL_LENGTH_M, type BlockSpec, type LandsideGraph, type LaneGraph } from '../engine'
+import { STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandsideGraph, type LaneGraph } from '../engine'
 import { ASC, SHC, STS } from './equipmentDims'
 import { surfaceTextures } from './surfaceTextures'
+import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
 
 export type WearKind = 'truckTrack' | 'shcTrack' | 'oil' | 'patch' | 'drain'
 const KIND_CODE: Record<WearKind, number> = { truckTrack: 0, shcTrack: 1, oil: 2, patch: 3, drain: 4 }
 
-/** A flat piece centred on (x, z), or (with `arc`) a quarter turn of that radius centred there. */
+/** A flat piece centred on (x, z), or (with `curve`) one along those points. */
 export interface WearPiece {
   kind: WearKind
   x: number
@@ -23,15 +24,13 @@ export interface WearPiece {
   alongX: boolean
   /** Darkness, 0 to 1. */
   strength: number
-  arc?: { radius: number; fromRad: number }
+  curve?: (PlanPoint & { yaw: number })[]
 }
 
 /** Above the road markings (0.08 at most). */
 const WEAR_Y = 0.09
 const TRUCK_HALF_TRACK_M = 1
 const SHC_HALF_TRACK_M = SHC.width / 2 - SHC.leg / 2
-/** Radius of the arc a truck's wheels leave between the inbound road and a stall spur (m). */
-const STALL_ARC_M = 7
 
 interface GraphLike {
   nodes: Record<string, { x: number; z: number }>
@@ -110,16 +109,36 @@ export function wearPieces({ graph, landside, blocks, quayLengthM }: WearInput):
   }
   if (!landside) return out
 
-  // the access road belongs to the scenery around the terminal: no wear on it
+  /** Tracks along the curve trucks drive through `points`. */
+  const curved = (points: PlanPoint[], strength: number) => {
+    const path = roundedPath(points)
+    const curve = pathPoints(path)
+    const mid = path.at(path.length / 2)
+    // the curve cuts the corners of the path it is measured along
+    const length = curve.reduce((sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(p.x - curve[i - 1].x, p.z - curve[i - 1].z)), 0)
+    out.push({ kind: 'truckTrack', x: mid.x, z: mid.z, length, width: 2 * TRUCK_HALF_TRACK_M + 2.6, alongX: true, strength, curve })
+  }
+  // the access road belongs to the scenery around the terminal: no wear on it; the turnaround and the lane links are curves
   const access = landside.access
-  tracks({ nodes: landside.nodes, edges: landside.edges.filter((e) => e.from !== access?.startNode) }, 'truckTrack', () => 0.3)
+  const bent = (e: { zone: string | null }) => /^ls:(loop|LI@|LO@)/.test(e.zone ?? '')
   const { roadInZ, roadOutZ, westX, eastX, kioskZ, queueX, queueHeadZ } = landside.gate
+  const LINK_M = 14 // how far along either road a link's curve reaches
+  // the outbound road's own tracks start where the turnaround's curve has joined it
+  const joinId = landside.out['ls:LP4'][0].to
+  const nodes = { ...landside.nodes, [joinId]: { ...landside.nodes[joinId], x: eastX - LINK_M } }
+  tracks({ nodes, edges: landside.edges.filter((e) => e.from !== access?.startNode && !bent(e)) }, 'truckTrack', () => 0.3)
   for (const s of landside.stalls) {
     // the tractor stands on the road side of the stall
     oil(s.x, s.z + STALL_LENGTH_M / 2 - 2, 3, 1.8, 5)
-    // trucks back in from the east and leave to the east: one arc joins the spur to the road
-    out.push({ kind: 'truckTrack', x: s.x + STALL_ARC_M, z: roadInZ - STALL_ARC_M, length: (STALL_ARC_M * Math.PI) / 2, width: 2 * TRUCK_HALF_TRACK_M + 2, alongX: true, strength: 0.2, arc: { radius: STALL_ARC_M, fromRad: Math.PI / 2 } })
+    // trucks back in from the east and leave to the east: one arc joins the spur to the manoeuvring lane
+    const lane = landside.nodes[landside.stallJunction[s.id]]
+    curved([{ x: lane.x, z: lane.z - TRUCK_TURN_RADIUS_M }, lane, { x: lane.x + TRUCK_TURN_RADIUS_M, z: lane.z }], 0.2)
   }
+  for (const l of landside.lanes) {
+    curved([{ x: l.inX - LINK_M, z: roadInZ }, { x: l.inX, z: roadInZ }, { x: l.inX, z: l.z }, { x: l.inX + LINK_M, z: l.z }], 0.2)
+    curved([{ x: l.outX - LINK_M, z: l.z }, { x: l.outX, z: l.z }, { x: l.outX, z: roadInZ }, { x: l.outX + LINK_M, z: roadInZ }], 0.2)
+  }
+  curved([{ x: eastX, z: roadInZ }, ...landside.loop, { x: eastX - LINK_M, z: roadOutZ }], 0.3)
   for (const h of landside.holding) oil(h.x, h.z + 4, 3, 1.8, 5)
   for (const l of [...landside.inLanes, ...landside.outLanes]) oil(l.x, kioskZ + (l.direction === 'in' ? 3 : -3), 3, 1.6, 8)
   for (let i = 0; i < 6; i++) oil(queueX, queueHeadZ + i * 19, 2, 1.8, 6)
@@ -182,9 +201,7 @@ export function createWearMaterial(): THREE.MeshBasicMaterial {
   return material
 }
 
-const ARC_STEPS = 8
-
-/** Every piece as quads in one geometry (an arc is a ring of `ARC_STEPS` quads). */
+/** Every piece as quads in one geometry (a curve is a strip of them). */
 export function wearGeometry(pieces: readonly WearPiece[]): THREE.BufferGeometry {
   const position: number[] = []
   const at: number[] = []
@@ -196,16 +213,15 @@ export function wearGeometry(pieces: readonly WearPiece[]): THREE.BufferGeometry
     of.push(KIND_CODE[p.kind], p.strength, p.length, p.width)
   }
   for (const p of pieces) {
-    const steps = p.arc ? ARC_STEPS : 1
+    const steps = p.curve ? p.curve.length - 1 : 1
     const first = position.length / 3
     for (let i = 0; i <= steps; i++) {
       const along = (p.length * i) / steps
       for (const side of [-1, 1]) {
         const across = (side * p.width) / 2
-        if (p.arc) {
-          const angle = p.arc.fromRad + (Math.PI / 2) * (i / steps)
-          const r = p.arc.radius + across
-          vertex(p, p.x + Math.cos(angle) * r, p.z + Math.sin(angle) * r, across, along)
+        if (p.curve) {
+          const c = p.curve[i]
+          vertex(p, c.x + Math.sin(c.yaw) * across, c.z + Math.cos(c.yaw) * across, across, along)
         } else if (p.alongX) vertex(p, p.x - p.length / 2 + along, p.z + across, across, along)
         else vertex(p, p.x + across, p.z - p.length / 2 + along, across, along)
       }

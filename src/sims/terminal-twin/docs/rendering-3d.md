@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.81.0.
+Checked against ENGINE_VERSION 0.82.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -601,18 +601,22 @@ Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two slidi
 - Three cab GLBs (`truck-cab-high|mid|day`, tractor plus skeletal chassis) and `truck-chassis`. `truckVariant` picks cab
   shape and livery from the id; livery = texture clone with a tile offset, shared per shape and livery.
 - Frame: origin under the centre of a 40 ft box, cab at +X; deck `TRUCK_DECK_M` 1.3 m.
-- Pose (`SceneModel.truckPose`, `tests/truck-pose.test.ts`): wheel roll = -odometerM / 0.5; `articulationRad = steerRad x 1.15`
-  clamped to 40 deg (`MAX_ARTICULATION_RAD`) swings the tractor about `fifth_wheel`; `loadOffsetM` = -3.0675
-  (`TRUCK_BOX20_OFFSET_M`) for a 20 ft box so it sits on the front pins. A truck's box is drawn doors to the rear (yaw + PI).
-- Reverse into a transfer stall (LSTP, #455/#456): the engine marks both legs `reverse` (west along the inbound road
-  from the set-up point to the junction, then down the spur). The scene model draws them as one curved reverse: when two
-  marked reverse legs meet at a corner, the body yaw swings across it (`DriveLeg.corner`), over up to
-  `REVERSE_CORNER_HALF_S` 3 s of the end of the first leg and 3 s of the start of the second (smoothstep), the wheels
-  steering against the swing. `isReversing` is true for both legs (the reversing beeper plays throughout) and the truck
-  ends in the stall with the cab towards the road (+Z, yaw -PI/2). The engine legs stay axis-aligned: the swing is
-  cosmetic. Driving out is forwards, drawn as any leg. The rig reports the drawn yaw (`TruckRigState.yaw`,
-  `__tt.sceneState().truckRigs`). Smoke: `tests/browser/truck-reverse-in.smoke.ts`.
-- Reversing does not articulate realistically (follows the steering sign, no hitch model). Placeholder steering sign is `+steerRad`.
+- Pose (`SceneModel.truckPose`, `tests/{truck-pose,truck-path}.test.ts`): wheel roll = -odometerM / 0.5; `loadOffsetM` =
+  -3.0675 (`TRUCK_BOX20_OFFSET_M`) for a 20 ft box so it sits on the front pins. A truck's box is drawn doors to the rear (yaw + PI).
+- **Turning** (`modules/truckPath.ts`, pure): the engine drives straight legs that meet at corners; the scene model joins the
+  legs of one run (up to a stop or a change between forwards and reverse) and `roundedPath` rounds them: a 90 degree turn is a
+  quarter circle of `TRUCK_TURN_RADIUS_M` 12 m, a sidestep of up to 17 m between two legs of one direction (a lane link, the
+  gate's lanes) an S. Where a turn and a sidestep share a short leg the turn keeps its radius. On straights a truck is
+  exactly where the engine has it; round a turn it is up to 5 m inside the engine's corner.
+- `truckOnPath` puts the trailer axles, the fifth wheel and the front axle on that curve, so the cab leads into a bend and the
+  trailer follows (`articulationRad` up to `MAX_ARTICULATION_RAD` 40 deg); the front wheels point along the curve ahead. It
+  is geometry, not a hitch model.
+- Reverse into a transfer stall (LSTP, #455/#456): the engine marks both legs `reverse` (west along the manoeuvring lane, then
+  down the spur); they are one run, so the truck backs round one curve, trailer first. `isReversing` is true for both legs (the
+  reversing beeper plays throughout) and the truck ends straight in the stall with the cab towards the road (+Z, yaw -PI/2).
+  Smoke: `tests/browser/truck-reverse-in.smoke.ts`.
+- The road surface (`landsideRenderer.ts`) and tyre tracks (`groundWear.ts`) of the turnaround and the access-road corner are
+  strips along the same `roundedPath`. The bays, the manoeuvring lanes and the road share one apron.
 
 ### ASC
 

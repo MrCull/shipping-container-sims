@@ -1,10 +1,10 @@
 /**
  * Spec #134, ticket #146: at TTI Algeciras the trucks use the access road. They come up from the south along the road
  * that runs beside the terminal, turn right (east, towards the water) into the terminal road at the gate and leave
- * round a teardrop loop at the far end of the terminal road without stopping. Generic presets keep their landside graph.
+ * round the turnaround at the far end of the terminal road without stopping.
  */
 import { describe, expect, it } from 'vitest'
-import { buildLandsideGraph, createSimulation, landsideGraphOf, queueSlotAt, type EngineEvent, type Simulation } from '../engine'
+import { buildLandsideGraph, createSimulation, landsideGraphOf, queueSlotAt, TRUCK_TURN_RADIUS_M, type EngineEvent, type Simulation } from '../engine'
 
 type MotionSegment = Readonly<ReturnType<Simulation['query']['truck']>>['motion'][number]
 import { SceneModel } from '../modules/sceneModel'
@@ -37,12 +37,12 @@ describe('TTI landside graph', () => {
     expect(g.nodes[next.to].x).toBe(junction.x)
   })
 
-  it('replaces the two sharp end turns with a loop of rolling corners', () => {
-    expect(g.nodes['ls:end']).toBeUndefined()
+  it('ends in a wide turnaround, one conflict zone per leg so trucks follow each other round', () => {
     const loop = Object.values(g.nodes).filter((n) => n.kind === 'loop')
-    expect(loop.length).toBeGreaterThanOrEqual(4)
-    expect(loop.every((n) => n.rolling === true)).toBe(true)
-    expect(g.zones['ls:loop']).toBeDefined()
+    expect(loop).toHaveLength(4)
+    // the far side is a half circle at the truck's turning radius
+    expect(g.loop[1].z - g.loop[0].z).toBe(2 * TRUCK_TURN_RADIUS_M)
+    for (const i of [1, 2, 3, 4]) expect(g.zones[`ls:loop${i}`]).toBeDefined()
     // the loop is part of the road: the eastbound road reaches it and it reaches the westbound road
     expect(g.out[`ls:RI@${g.gate.eastX}`].some((e) => g.nodes[e.to].kind === 'loop')).toBe(true)
     expect(g.edges.some((e) => g.nodes[e.from].kind === 'loop' && e.to === `ls:RO@${g.gate.eastX}`)).toBe(true)
@@ -62,16 +62,16 @@ describe('TTI gate queue', () => {
 })
 
 describe('generic presets', () => {
-  it('keep their landside graph', () => {
+  it('have no access road, and the same turnaround', () => {
     const small = buildLandsideGraph(presets['Small automated']())
     expect(small.access).toBeNull()
-    expect(small.nodes['ls:end']).toBeDefined()
+    expect(small.loop).toHaveLength(4)
     for (const [name, config] of Object.entries(fixtures)) {
       if (!config.landside) continue
       const g = landsideGraphOf(config)
       expect(g.access, name).toBeNull()
-      expect(g.nodes['ls:end'], name).toBeDefined()
-      expect(Object.values(g.nodes).some((n) => n.kind === 'access' || n.kind === 'loop'), name).toBe(false)
+      expect(g.loop, name).toHaveLength(4)
+      expect(Object.values(g.nodes).some((n) => n.kind === 'access'), name).toBe(false)
     }
   })
 })

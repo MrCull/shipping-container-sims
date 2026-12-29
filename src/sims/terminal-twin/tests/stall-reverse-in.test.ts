@@ -58,19 +58,20 @@ describe('landside graph: a set-up point per stall', () => {
         const junction = g.nodes[g.stallJunction[s.id]]
         const rev = g.stallReverse[s.id]
         const setup = g.nodes[rev.setupNode]
-        expect(setup.kind).toBe('road')
-        expect(setup.z).toBe(g.gate.roadInZ)
+        expect(setup.kind).toBe('lane')
+        expect(setup.z).toBe(g.lanes[0].z)
+        expect(setup.z).toBeLessThan(g.gate.roadInZ - 2 * ROAD_HALF_WIDTH_M) // the lane lies clear of the road
         expect(setup.x).toBeCloseTo(junction.x + setupM, 6)
-        // the edge pair: back west along the road from the set-up node to the junction, then down the spur to the stall
+        // the edge pair: back west along the lane from the set-up node to the junction, then down the spur to the stall
         const [road, spur] = rev.edges
         expect(road).toMatchObject({ from: rev.setupNode, to: g.stallJunction[s.id], axis: 'x', lengthM: setupM })
         expect(spur).toMatchObject({ from: g.stallJunction[s.id], to: g.stallNode[s.id], axis: 'z', zone: s.id })
         expect(rev.path[0]).toBe(rev.setupNode)
         expect(rev.path.at(-2)).toBe(g.stallJunction[s.id])
         expect(rev.path.at(-1)).toBe(g.stallNode[s.id])
-        // no route uses the westbound edge: the inbound road stays one way
+        // no route uses the westbound edge: the lane stays one way
         expect(g.out[rev.setupNode].every((e) => g.nodes[e.to].x > setup.x || e.axis === 'z')).toBe(true)
-        // the set-up node is reached eastbound along the road, through the junction
+        // the set-up node is reached eastbound along the lane, through the junction
         expect(g.out[g.stallJunction[s.id]].some((e) => e.axis === 'x' && g.nodes[e.to].x > junction.x)).toBe(true)
         // the exit: out of the spur onto the junction, then east
         expect(g.out[g.stallNode[s.id]]).toEqual([expect.objectContaining({ to: g.stallJunction[s.id] })])
@@ -102,7 +103,8 @@ describe('a parked truck stays off the terminal road', () => {
     expect(TRUCK_BAY.rearM).toBeGreaterThan(6.55)
     for (const name of [FIXTURE, 'truck-holding-overflow'] as const) {
       const g = buildLandsideGraph(fixtures[name])
-      for (const bay of [...g.stalls, ...g.holding]) expect(g.gate.roadInZ - ROAD_HALF_WIDTH_M - (bay.z + TRUCK_BAY.frontM)).toBeGreaterThanOrEqual(0.5)
+      for (const bay of g.stalls) expect(g.lanes[0].z - ROAD_HALF_WIDTH_M - (bay.z + TRUCK_BAY.frontM)).toBeGreaterThanOrEqual(0.5)
+      for (const bay of g.holding) expect(g.gate.roadInZ - ROAD_HALF_WIDTH_M - (bay.z + TRUCK_BAY.frontM)).toBeGreaterThanOrEqual(0.5)
     }
   })
 })
@@ -142,7 +144,7 @@ describe('a truck reverses into its stall and drives out forwards', () => {
     expect(atStall.t).toBeCloseTo(back[1].t1, 6)
   })
 
-  it('holds the road out to the set-up point from its junction until its cab is off the road, its own stall until it is in, and no neighbouring stall', () => {
+  it('holds the lane out to the set-up point from its junction until its cab is off the lane, never the road, its own stall until it is in, and no neighbouring stall', () => {
     const [assigned] = ofType(events, 'TruckStallAssigned')
     const [reversing] = ofType(events, 'TruckReversingIntoStall')
     const [atStall] = ofType(events, 'TruckAtStall')
@@ -152,7 +154,7 @@ describe('a truck reverses into its stall and drives out forwards', () => {
     const setupX = graph.nodes[rev.setupNode].x
     const held = new Set<string>([stallId])
     for (const id of rev.path) if (graph.nodes[id].zone) held.add(graph.nodes[id].zone as string)
-    for (const [x, zone] of Object.entries(graph.zones)) if (zone.kind === 'road' && zone.z0 < graph.gate.roadInZ && zone.z1 > graph.gate.roadInZ && Number(x.split('@')[1]) >= junctionX && Number(x.split('@')[1]) < setupX) held.add(x)
+    for (const [x, zone] of Object.entries(graph.zones)) if (zone.kind === 'road' && zone.z0 < graph.lanes[0].z && zone.z1 > graph.lanes[0].z && Number(x.split('@')[1]) >= junctionX && Number(x.split('@')[1]) < setupX) held.add(x)
     const xs = drives(reversing.payload.segments).filter((s) => s.axis === 'x')
     const last = xs.at(-1) as MotionSegment
     // when the truck reaches its junction on the way out to the set-up point
@@ -165,25 +167,27 @@ describe('a truck reverses into its stall and drives out forwards', () => {
     }
     const reachJunction = hi
     expect(reachJunction).toBeLessThan(last.t1)
-    // when the cab front passes the road edge on the way down the spur
+    // when the cab front passes the lane edge on the way down the spur
     const down = drives(atStall.payload.segments).at(-1) as MotionSegment
-    const cabOffRoadZ = graph.gate.roadInZ - ROAD_HALF_WIDTH_M - TRUCK_FRONT_M
+    const cabOffLaneZ = graph.lanes[0].z - ROAD_HALF_WIDTH_M - TRUCK_FRONT_M
     lo = down.t0
     hi = down.t1
     for (let i = 0; i < 60; i++) {
       const mid = (lo + hi) / 2
-      if (positionAt(down, mid) <= cabOffRoadZ) hi = mid
+      if (positionAt(down, mid) <= cabOffLaneZ) hi = mid
       else lo = mid
     }
-    const cabOffRoad = hi
-    expect(cabOffRoad).toBeLessThan(atStall.t - 1)
+    const cabOffLane = hi
+    expect(cabOffLane).toBeLessThan(atStall.t - 1)
     for (const zone of held) {
-      // one unbroken window from the junction: the stall until the truck is in, the road until the cab is off it and no longer
-      const until = zone === stallId ? atStall.t : cabOffRoad
+      // one unbroken window from the junction: the stall until the truck is in, the lane until the cab is off it and no longer
+      const until = zone === stallId ? atStall.t : cabOffLane
       const windows = assigned.payload.reservations.filter((r) => r.zone === zone)
       expect(windows.some((r) => r.from <= reachJunction + 1e-6 && Math.abs(r.to - until) < 1e-3), zone).toBe(true)
     }
     expect(held.size).toBeGreaterThanOrEqual(5)
+    // the road itself is free for others from before the truck pauses until it drives out
+    for (const r of assigned.payload.reservations) if (graph.zones[r.zone].z1 > graph.gate.roadInZ) expect(r.to, r.zone).toBeLessThan(reversing.t)
     for (const s of graph.stalls) if (s.id !== stallId) expect(assigned.payload.reservations.some((r) => r.zone === s.id), s.id).toBe(false)
   })
 
@@ -219,8 +223,11 @@ describe('holding and instant mode', () => {
     for (const e of ofType(events, 'TruckReversingIntoStall')) {
       if (!held.has(e.payload.truckId)) continue
       const legs = drives(e.payload.segments)
+      // out of the spur tail first and round to the west, then off east
       expect(legs[0]).toMatchObject({ axis: 'z', reverse: true })
-      expect(legs.slice(1).every((s) => !s.reverse)).toBe(true)
+      expect(legs[1]).toMatchObject({ axis: 'x', reverse: true })
+      expect(legs[1].to).toBeLessThan(legs[1].from)
+      expect(legs.slice(2).every((s) => !s.reverse)).toBe(true)
       expect((legs.at(-1) as MotionSegment).to).toBe(graph.nodes[graph.stallReverse[e.payload.stallId].setupNode].x)
       const back = drives(ofType(events, 'TruckAtStall').find((a) => a.payload.truckId === e.payload.truckId)?.payload.segments ?? [])
       expect(back.map((s) => s.reverse)).toEqual([true, true])

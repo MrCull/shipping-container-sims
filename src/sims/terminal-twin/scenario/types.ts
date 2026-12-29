@@ -754,8 +754,6 @@ export interface LandsideConfig {
    * (east, -z) into the terminal road at the gate instead of appearing on the terminal road; absent = they spawn on it.
    */
   accessRoad?: AccessRoadConfig
-  /** The two sharp turns at the far end of the terminal road become a teardrop loop trucks drive without stopping (#146). */
-  teardropLoop?: boolean
   /** How a truck reverses into its transfer stall (LSTP, #455); absent = the defaults (`DEFAULT_STALL_REVERSE`). */
   stallReverse?: StallReverseConfig
 }

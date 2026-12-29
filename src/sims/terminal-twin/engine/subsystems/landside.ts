@@ -37,6 +37,7 @@ import {
   ROAD_HALF_WIDTH_M,
   stallReverseOf,
   TRUCK_FRONT_M,
+  TRUCK_TURN_RADIUS_M,
   TRUCK_ZONE_CLEARANCE_M,
   queueSlotZ,
   type GateLaneLayout,
@@ -103,8 +104,8 @@ export const landsideOf = (config: { landside?: LandsideConfig }): LandsideConfi
 
 const landside = (state: SimState): LandsideState => state.landside as LandsideState
 const counters = (state: SimState): LandsideKpiCounters => state.kpis.landside as LandsideKpiCounters
-/** [A] Trucks take the access-road turn and the loop corners at speed: radius and lateral acceleration of a tractor-trailer. */
-const TRUCK_CORNER: CornerModel = { radiusM: 12, lateralAccel: 1.5 }
+/** [A] Trucks take corners at speed: radius and lateral acceleration of a tractor-trailer. */
+const TRUCK_CORNER: CornerModel = { radiusM: TRUCK_TURN_RADIUS_M, lateralAccel: 1.5 }
 
 const driveOf = (ctx: EngineContext): AxisProfile => ctx.config.landside?.drive ?? DEFAULT_DRIVE
 const isInstant = (state: SimState): boolean => state.subsystems.landside === 'instant'
@@ -673,7 +674,7 @@ function pumpGate(ctx: EngineContext): void {
 
 function gateTrip(ctx: EngineContext, truck: TruckState, lane: GateLaneLayout): { trip: TripBuilder<PlannedType>; processingS: number } {
   const graph = graphOf(ctx)
-  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [graph.gate.queueHeadNode])[0], isInstant(ctx.state))
+  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [graph.gate.queueHeadNode])[0], isInstant(ctx.state), TRUCK_CORNER)
   const path = landsideRoute(graph, graph.gate.queueHeadNode, lane.kioskNode)
   trip.driveThrough(waypoints(graph, path).slice(1), driveOf(ctx))
   const processingS = processingTime(ctx, landsideOf(ctx.config).gate.inProcessingS)
@@ -1099,12 +1100,21 @@ function resolveStall(ctx: EngineContext, truckId: string, stallId: string | nul
   if (holdingOn(ctx)) pumpGate(ctx)
 }
 
+/** The waypoints after the first of a path backed along: its edges are driven against their direction. */
+function backwards(graph: LandsideGraph, path: string[]): Waypoint[] {
+  return path.slice(1).map((id, i) => {
+    const edge = graph.edges.find((e) => (e.from === path[i] && e.to === id) || (e.from === id && e.to === path[i]))
+    return { nodeId: id, x: graph.nodes[id].x, z: graph.nodes[id].z, zone: graph.nodes[id].zone, edgeZone: edge?.zone ?? null }
+  })
+}
+
 /**
  * #455: the way into a transfer stall, reversing in. From `from` (a gate kiosk or a holding position; out of a holding
- * spur the truck reverses, #454) it drives east past the stall's junction to the set-up point, marks
- * `TruckReversingIntoStall`, pauses `alignPauseS` to line up, then backs in at `reverseSpeedMps`: west along the road
- * to the junction, then down the spur (both legs marked reverse). From reaching the junction it holds the junction and
- * every road section and intersection out to the set-up point until its cab is off the road, and its own stall zone until
+ * spur the truck reverses first, tail to the west, #454) it drives east to its block, into the manoeuvring lane and past
+ * the stall's junction to the set-up point, marks `TruckReversingIntoStall`, pauses `alignPauseS` to line up, then backs
+ * in at `reverseSpeedMps`: west along the lane to the junction, then down the spur (both legs marked reverse). The road
+ * beside the lane stays free. From reaching the junction it holds the junction and every section and intersection of the
+ * lane out to the set-up point until its cab is off the lane, and its own stall zone until
  * it is in; never a neighbouring stall. Instant mode: the pause and the legs take no time, the events keep their order.
  */
 function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, from: string, stallId: string): void {
@@ -1112,24 +1122,23 @@ function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, fr
   const cfg = stallReverseOf(ctx.config)
   const rev = graph.stallReverse[stallId]
   const drive = driveOf(ctx)
-  const path = landsideRoute(graph, from, rev.setupNode)
-  trip.driveThrough(waypoints(graph, path).slice(1), drive, undefined, { reverseRuns: graph.nodes[from].kind === 'holding' ? 1 : 0 })
-  // the last run reaches the set-up point eastbound along the road, through the junction
+  const backing: AxisProfile = { vMax: cfg.reverseSpeedMps, accel: drive.accel, decel: drive.decel }
+  const holding = graph.holding.find((h) => h.nodeId === from)
+  if (holding) trip.driveThrough(backwards(graph, holding.backOut), backing, undefined, { reverseRuns: Infinity })
+  const path = landsideRoute(graph, holding ? (holding.backOut[holding.backOut.length - 1]) : from, rev.setupNode)
+  trip.driveThrough(waypoints(graph, path).slice(1), drive)
+  // the last run reaches the set-up point eastbound along the manoeuvring lane, through the junction
   const atJunction = trip.s - rev.edges[0].lengthM
   trip.mark('TruckReversingIntoStall')
   trip.dwell(cfg.alignPauseS)
-  const back: Waypoint[] = rev.path.slice(1).map((id, i) => {
-    const prev = rev.path[i]
-    const edge = graph.edges.find((e) => (e.from === prev && e.to === id) || (e.from === id && e.to === prev))
-    return { nodeId: id, x: graph.nodes[id].x, z: graph.nodes[id].z, zone: graph.nodes[id].zone, edgeZone: edge?.zone ?? null }
-  })
-  trip.driveThrough(back, { vMax: cfg.reverseSpeedMps, accel: drive.accel, decel: drive.decel }, undefined, { reverseRuns: Infinity })
+  const back = backwards(graph, rev.path)
+  trip.driveThrough(back, backing, undefined, { reverseRuns: Infinity })
   const zones = new Set<string>()
   for (const id of rev.path) if (graph.nodes[id].zone) zones.add(graph.nodes[id].zone as string)
   for (const w of back) if (w.edgeZone) zones.add(w.edgeZone)
-  // the road is free again once the cab is back past its edge; the stall is held until the truck is in (`hold` adds the clearance)
-  const cabOffRoad = Math.min(trip.s, trip.s - rev.edges[1].lengthM + ROAD_HALF_WIDTH_M + TRUCK_FRONT_M)
-  for (const zone of zones) trip.hold(zone, atJunction, zone === stallId ? trip.s : cabOffRoad - TRUCK_ZONE_CLEARANCE_M)
+  // the lane is free again once the cab is back past its edge; the stall is held until the truck is in (`hold` adds the clearance)
+  const cabOffLane = Math.min(trip.s, trip.s - rev.edges[1].lengthM + ROAD_HALF_WIDTH_M + TRUCK_FRONT_M)
+  for (const zone of zones) trip.hold(zone, atJunction, zone === stallId ? trip.s : cabOffLane - TRUCK_ZONE_CLEARANCE_M)
 }
 
 /** Plan and reserve the truck's trip from where it stands to its stall (reserved already) and announce it. */
@@ -1139,7 +1148,7 @@ function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): 
   const stall = landside(state).stalls[stallId]
   const truckId = truck.id
   truck.stallAssignedAt = state.now
-  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [truck.nodeId])[0], isInstant(state), undefined, TRUCK_CORNER)
+  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [truck.nodeId])[0], isInstant(state), TRUCK_CORNER)
   trip.mark('TruckRoutingToStall')
   reverseIntoStall(ctx, trip, truck.nodeId, stallId)
   trip.mark('TruckAtStall')
@@ -1170,7 +1179,7 @@ function planHoldingTrip(ctx: EngineContext, truck: TruckState): void {
   const graph = graphOf(ctx)
   const lane = graph.inLanes.find((l) => l.id === truck.laneId) as GateLaneLayout
   const holding = graph.holding.find((h) => h.id === truck.holdingId) as HoldingLayout
-  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [lane.kioskNode])[0], isInstant(state))
+  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [lane.kioskNode])[0], isInstant(state), TRUCK_CORNER)
   const path = landsideRoute(graph, lane.kioskNode, holding.nodeId)
   trip.mark('TruckRoutingToHolding')
   trip.driveThrough(waypoints(graph, path).slice(1), driveOf(ctx))
@@ -1192,7 +1201,7 @@ function planExit(ctx: EngineContext, truck: TruckState): void {
   const stallNode = graph.stallNode[truck.stallId as string]
   let best: { trip: TripBuilder<PlannedType>; lane: GateLaneLayout; windows: WindowSpec[]; start: number } | null = null
   for (const lane of graph.outLanes) {
-    const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [stallNode])[0], isInstant(state), undefined, TRUCK_CORNER)
+    const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [stallNode])[0], isInstant(state), TRUCK_CORNER)
     trip.mark('TruckRoutingToExit')
     const path = landsideRoute(graph, stallNode, lane.kioskNode)
     // the truck backed in, so it drives out of the stall spur forwards, cab first (#455)

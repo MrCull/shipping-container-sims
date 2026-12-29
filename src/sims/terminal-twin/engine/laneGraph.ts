@@ -430,7 +430,7 @@ export function laneZonesAt(graph: LaneGraph, lane: number, x: number, halfLengt
 /** What path finding needs of a graph: waterside lane graph and landside road graph both satisfy it. */
 export interface PathGraph {
   nodes: Record<string, { x: number; z: number }>
-  out: Record<string, { from: string; to: string; lengthM: number; zone: string | null }[]>
+  out: Record<string, { from: string; to: string; lengthM: number; costM?: number; zone: string | null }[]>
 }
 
 const graphCache = new WeakMap<ScenarioConfig, LaneGraph>()
@@ -446,7 +446,7 @@ export function laneGraphOf(config: ScenarioConfig): LaneGraph {
   return g
 }
 
-/** Shortest path (node ids, inclusive) by length; ties broken by node id. Null if unreachable. */
+/** Shortest path (node ids, inclusive) by length (an edge's `costM` when it has one); ties broken by node id. Null if unreachable. */
 export function shortestPath(graph: PathGraph, from: string, to: string): string[] | null {
   let cache = pathCache.get(graph)
   if (!cache) {
@@ -497,7 +497,7 @@ export function shortestPath(graph: PathGraph, from: string, to: string): string
     done.add(id)
     if (id === to) break
     for (const e of graph.out[id]) {
-      const nd = d + e.lengthM
+      const nd = d + (e.costM ?? e.lengthM)
       const cur = dist.get(e.to)
       if (cur === undefined || nd < cur - 1e-9) {
         dist.set(e.to, nd)

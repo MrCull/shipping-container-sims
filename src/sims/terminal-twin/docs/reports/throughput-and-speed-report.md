@@ -447,3 +447,23 @@ The baseline to its end (seed 2026, four vessels, 4,624 moves both times) takes 
 **Side effect.** `paired-dual-cycle` pairs jobs within `PAIRING_RADIUS_M` (150 m) of route, and routes out of a lane are now longer, so it finds fewer pairs: in `shc-paired-dual-cycle` over 2,400 s it still changes seeds 2 and 3 but no longer seed 1. The TTI presets use `chained-nearest` and are not affected. The default is unchanged.
 
 **Not built.** Crossing between a crane's own landside legs. It might win back part of the extra distance; whether an SHC can turn into the lane there without touching a bogie was not tried.
+
+## Step: trucks reverse off the road (ENGINE_VERSION 0.81.0 to 0.82.0)
+
+**Question.** A truck reversing into its stall shut the one inbound road (see the 0.80.0 step above). What does it gain to move the road back and give each block a manoeuvring lane, with a wide turnaround at the end and corners taken rolling?
+
+**Method.** "TTI Algeciras, peak day" on both engines with the same seeds, differences paired by seed with 95 % confidence intervals. First 4 h: moves scale 0.1, seeds 1 to 7 and 99. 12 h: moves scale 0.1, seeds 1 to 4.
+
+| KPI | 4 h, 0.81.0 | 0.82.0 | Difference | 12 h, 0.81.0 | 0.82.0 | Difference |
+|---|---|---|---|---|---|---|
+| Truck turnaround | 57.9 min | 18.8 min | -39.1 +/- 0.9 min | 44.4 min | 17.2 min | -27.3 +/- 14.1 min |
+| Trucks out | 470 | 558 | +88 +/- 6 | 1,276 | 1,278 | +1 +/- 2 |
+| Longest gate queue | 175 | 49 | -127 +/- 5 | 174 | 56 | -119 +/- 25 |
+| Gate queue wait | 49.2 min | 7.9 min | -41.2 +/- 1.1 min | | | |
+| Internal drive | 75.3 s | 76.6 s | +1.3 +/- 0.9 s | | | |
+| Service at the stall | 151 s | 243 s | +92 +/- 18 s | 247 s | 255 s | +8 +/- 33 s |
+| Moves | | | | 889 | 913 | +25 +/- 72 |
+
+At moves scale 1 (seed 1, first 4 h) turnaround falls from 58.0 to 18.1 min. No invariant violations in any run.
+
+**Outcome.** The gate queue was the road. Over 12 h the same trucks are handled either way, so what falls is their wait. In the first 4 h trucks now arrive at the stalls faster than the ASCs clear them, so service there takes longer. Crane moves do not change measurably. The parts (lane, turnaround, rolling corners) were not measured apart.

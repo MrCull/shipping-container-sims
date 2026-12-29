@@ -18,18 +18,18 @@ function seg(axis: Axis, from: number, to: number, t0: number): MotionSegment {
 }
 
 describe('truck pose for the 3D model', () => {
-  it('articulates the tractor against the chassis through a turn, in the steering direction, and straightens afterwards', () => {
+  it('articulates the tractor against the chassis through a turn, the cab leading into it, and straightens afterwards', () => {
     const m = new SceneModel(config)
     const p0 = m.truckPose(TRUCK, 0)
     const east = seg('x', p0.x, p0.x + 40, 0)
-    const north = seg('z', p0.z, p0.z + 30, east.t1 + 2)
+    const north = seg('z', p0.z, p0.z + 30, east.t1)
     m.apply(emptyDelta({ motion: [{ entityId: TRUCK, segments: [east, north] }], entities: [{ kind: 'truck', id: TRUCK, t: 0, status: 'in-lane' }] }))
-    const straight = m.truckPose(TRUCK, east.t1 - 1)
+    const straight = m.truckPose(TRUCK, east.t0 + 1)
     expect(straight.articulationRad).toBe(0)
-    const turning = m.truckPose(TRUCK, north.t0 + 0.5)
+    const turning = m.truckPose(TRUCK, north.t0)
     expect(Math.abs(turning.articulationRad)).toBeGreaterThan(0.05)
     expect(Math.abs(turning.articulationRad)).toBeLessThanOrEqual(MAX_ARTIC + 1e-9)
-    expect(Math.sign(turning.articulationRad)).toBe(Math.sign(turning.steerRad))
+    expect(turning.articulationRad).toBeLessThan(0) // turning right, towards +Z
     expect(m.truckPose(TRUCK, north.t0 + 6).articulationRad).toBe(0)
   })
 

@@ -14,23 +14,22 @@
  *   ┌───────────────┐
  *   │ in … OOG out … │  kiosks at zK, queue behind the in lanes (+Z)
  *   └───────────────┘
- *   RO westbound ◄────────────────────────────────────────┐  z = roadOutZ
- *   RI eastbound ─────┬───────┬──S────┬──S───────────S───►┘  z = roadInZ
- *                     │ spur  │ spur  │      (one spur per transfer stall;
- *                    stall   stall   stall    S = a stall's set-up point)
+ *   RO westbound ◄──────────────────────────────────────── loop  z = roadOutZ
+ *   RI eastbound ──┬───────────────────┬──┬────────────►  at    z = roadInZ
+ *                  └─►──┬───────┬──S───┘  └─►── next      the    z = laneZ (manoeuvring lane, one per block)
+ *                       │ spur  │ spur        block       end
+ *                      stall   stall    S = a stall's set-up point
  *
- * Reversing in (#455): ──────►┬────────S   drive past the junction to S, pause,
+ * Reversing in (#455): ──────►┬────────S   drive along the lane past the junction to S, pause,
  *                             │◄───────┘   back west to the junction, then
  *                             ▼            back down the spur; out cab first.
  *
- * An inbound truck leaves its in lane onto the eastbound road and drives past
- * the junction of its stall to the stall's set-up point (`setupM` further east,
- * #455). There it pauses to line up, then reverses into the stall in two legs:
- * west along the road back to the junction, then down the spur (the edge pair
- * of `stallReverse`, never used for routing). After the interchange it drives
- * out forwards, cab first, onto the inbound road and continues east to the end
- * connector (at TTI the teardrop loop,
- * driven at speed), returns on the westbound road and leaves through an out lane.
+ * An inbound truck leaves its in lane onto the eastbound road, turns into the manoeuvring lane in front of its block and
+ * drives past the junction of its stall to the stall's set-up point (`setupM` further east, #455). There it pauses to line
+ * up, then reverses into the stall in two legs: west along the lane back to the junction, then down the spur (the edge
+ * pair of `stallReverse`, never used for routing). All of that is off the road, so other trucks drive past. After the
+ * interchange it drives out forwards, cab first, along the lane and back onto the inbound road, round the loop at the
+ * east end and west along the outbound road to an out lane.
  * With an access road (TTI, #146) trucks come from the south along z = access.z
  * and turn right (-z) into the queue road at the gate. The out-of-gauge (OOG) lane between the
  * in and out lanes is drawn but never used.
@@ -63,11 +62,25 @@ export const TRUCK_ZONE_CLEARANCE_M = 10
 export const TRUCK_FRONT_M = 9.5
 /** Half the width of a terminal road as drawn (m). */
 export const ROAD_HALF_WIDTH_M = 3.5
-/** From a stall centre to the centre line of the inbound road (m): a parked truck's cab stops 1.5 m short of the road edge. */
-const ROAD_GAP_M = ROAD_HALF_WIDTH_M + TRUCK_FRONT_M + 1.5
+/** Turning radius of a tractor and trailer, at the centre of its box (m): the turnaround, and every corner as drawn (`modules/truckPath.ts`). */
+export const TRUCK_TURN_RADIUS_M = 12
+/**
+ * From a stall centre to the centre line of the manoeuvring lane (m): room to swing round at `TRUCK_TURN_RADIUS_M` clear of
+ * the trucks in the stalls beside. A parked truck's cab stops 3.5 m short of the lane's edge.
+ */
+const LANE_GAP_M = ROAD_HALF_WIDTH_M + TRUCK_FRONT_M + 3.5
+/** From the manoeuvring lane to the inbound road, centre lines (m): a cab swinging round into a stall reaches 2.7 m out, the road edge is 4.5 m out. */
+const LANE_TO_ROAD_M = 8
+/** A block's manoeuvring lane leaves the road this far west of its first stall and joins it again this far east of its last (m). */
+const LANE_IN_M = 6
+const LANE_OUT_M = 19
+/** [A] A truck leaving a holding position backs this far west along the road before it drives off east (m). */
+const HOLDING_BACK_M = 12
+/** [A] Clearance on the lane links and the loop (m): trucks cut those corners, so they are nearer each other than the road distance says. */
+const TURN_CLEARANCE_M = 13
 /** Between the centre lines of the two roads (m). */
 const ROAD_PITCH_M = 8
-/** [A] Longest conflict zone on the outbound road (m): longer sections are cut into pieces so trucks leaving pipeline (about the inbound stall pitch). */
+/** [A] Longest conflict zone on the two roads (m): longer sections are cut into pieces so trucks leaving pipeline (about the inbound stall pitch). */
 export const OUT_ROAD_SECTION_M = 40
 /** Gate kiosks sit this far landside of the outbound road, lane entries / exits this far (m). */
 const KIOSK_DZ = 14
@@ -85,12 +98,14 @@ const HOLDING_BLOCK_GAP_M = 18.5
 const HOLDING_WEST_CLEAR_M = 12
 /** The roads extend this far east of the last block (m). */
 const ROAD_EAST_GAP_M = 20
-/** Teardrop loop (#146), metres: the loop reaches this far beyond the end of the roads, bulges this far past the outbound road, and its return leg stands this far in. */
-export const LOOP_REACH_M = 14
-export const LOOP_BULGE_M = 12
-export const LOOP_RETURN_M = 4
+/**
+ * The turnaround (#146), metres: trucks swing round a half circle, whose far side lies this far beyond the end of the
+ * roads, then ease back down to the outbound road round `LOOP_RETURN_M`.
+ */
+const LOOP_REACH_M = 30
+const LOOP_RETURN_M = 2
 
-export type LandsideNodeKind = 'road' | 'access' | 'loop' | 'queue' | 'inEntry' | 'inKiosk' | 'outKiosk' | 'outExit' | 'despawn' | 'stall' | 'holding'
+export type LandsideNodeKind = 'road' | 'lane' | 'access' | 'loop' | 'queue' | 'inEntry' | 'inKiosk' | 'outKiosk' | 'outExit' | 'despawn' | 'stall' | 'holding'
 
 export interface LandsideNode {
   id: string
@@ -98,14 +113,14 @@ export interface LandsideNode {
   z: number
   kind: LandsideNodeKind
   zone: string | null
-  /** A corner a truck takes at speed without stopping (the teardrop loop, #146). */
-  rolling?: true
 }
 
 export interface LandsideEdge {
   from: string
   to: string
   lengthM: number
+  /** What routing counts the edge as (m), when not its length: the manoeuvring lanes count more, so through traffic keeps to the road. */
+  costM?: number
   axis: 'x' | 'z'
   zone: string | null
 }
@@ -142,13 +157,16 @@ export interface HoldingLayout {
   nodeId: string
   /** The road node its spur starts at. */
   junction: string
+  /** A truck leaves in reverse: out of the spur and back west along the road to the last of these nodes, then east forwards. */
+  backOut: string[]
 }
 
 export interface LandsideGraph {
-  layout: { zoneClearanceM: number }
+  /** `clearanceM`: zones with their own clearance (the lane links and the loop). */
+  layout: { zoneClearanceM: number; clearanceM: Record<string, number> }
   /** The access road (#146): trucks enter at `ls:AS` and turn right (-z) into the terminal road at `ls:AJ`; null = they spawn on the terminal road. */
   access: { z: number; fromX: number; startNode: string; junctionNode: string } | null
-  /** The teardrop loop at the far end of the terminal road (#146): its corners in driving order; empty = the two end turns. */
+  /** The turnaround at the far end of the terminal road (#146): its corners in driving order. */
   loop: { x: number; z: number; nodeId: string }[]
   nodes: Record<string, LandsideNode>
   edges: LandsideEdge[]
@@ -157,11 +175,13 @@ export interface LandsideGraph {
   stalls: TransferStallLayout[]
   /** Stall id → its node (the truck centre when parked). */
   stallNode: Record<string, string>
-  /** Stall id → the road node its spur starts at. */
+  /** The manoeuvring lanes, one per block with stalls: where they leave the road and join it again. */
+  lanes: { blockId: string; inX: number; outX: number; z: number }[]
+  /** Stall id → the manoeuvring lane node its spur starts at. */
   stallJunction: Record<string, string>
   /**
-   * Stall id → its reverse-in (#455): the set-up node on the inbound road `setupM` east of the junction, the edge pair the
-   * truck backs along (west along the road to the junction, then down the spur; not in `out`, so no route uses them),
+   * Stall id → its reverse-in (#455): the set-up node on the manoeuvring lane `setupM` east of the junction, the edge pair the
+   * truck backs along (west along the lane to the junction, then down the spur; not in `out`, so no route uses them),
    * and the nodes it backs through, set-up node first and stall node last.
    */
   stallReverse: Record<string, { setupNode: string; edges: [LandsideEdge, LandsideEdge]; path: string[] }>
@@ -191,6 +211,7 @@ export interface LandsideGraph {
 
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 const roadId = (dir: 'I' | 'O', x: number) => `ls:R${dir}@${r3(x)}`
+const laneId = (x: number) => `ls:M@${r3(x)}`
 
 /** Z of queue slot `index` (0 = the head). */
 export const queueSlotZ = (g: LandsideGraph, index: number): number => r3(g.gate.queueHeadZ + index * QUEUE_PITCH_M)
@@ -231,18 +252,20 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const node = (id: string, x: number, z: number, kind: LandsideNodeKind, zone: string | null) => {
     nodes[id] = { id, x: r3(x), z: r3(z), kind, zone }
   }
-  const edge = (from: string, to: string, zone: string | null = null) => {
+  const edge = (from: string, to: string, zone: string | null = null, costFactor = 1) => {
     const a = nodes[from]
     const b = nodes[to]
     if (a.x !== b.x && a.z !== b.z) throw new Error(`Landside edge ${from} → ${to} is not axis-aligned`)
-    edges.push({ from, to, lengthM: r3(Math.abs(b.x - a.x) + Math.abs(b.z - a.z)), axis: a.z === b.z ? 'x' : 'z', zone })
+    const lengthM = r3(Math.abs(b.x - a.x) + Math.abs(b.z - a.z))
+    edges.push({ from, to, lengthM, ...(costFactor === 1 ? {} : { costM: lengthM * costFactor }), axis: a.z === b.z ? 'x' : 'z', zone })
   }
   const zone = (id: string, kind: LandsideZone['kind'], x0: number, x1: number, z0: number, z1: number) => {
     zones[id] = { id, kind, x0: r3(x0), x1: r3(x1), z0: r3(z0), z1: r3(z1) }
   }
 
   const stallZmax = Math.max(...stalls.map((s) => s.z))
-  const roadInZ = r3(stallZmax + ROAD_GAP_M)
+  const laneZ = r3(stallZmax + LANE_GAP_M)
+  const roadInZ = r3(laneZ + LANE_TO_ROAD_M)
   const roadOutZ = r3(roadInZ + ROAD_PITCH_M)
   const kioskZ = r3(roadOutZ + KIOSK_DZ)
   const entryZ = r3(roadOutZ + ENTRY_DZ)
@@ -276,22 +299,30 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const outX = (j: number) => laneX(gate.inLanes + (oogX === null ? 0 : 1) + j)
   const reverse = stallReverseOf(config)
   const setupX = (x: number) => r3(x + reverse.setupM)
-  // the road runs on past the last stall's set-up point
-  const eastX = r3(Math.max(maxX + ROAD_EAST_GAP_M, Math.max(...stalls.map((s) => setupX(s.x))) + 8))
+  const lanes = blocks
+    .map((b) => ({ blockId: b.id, xs: stalls.filter((s) => s.blockId === b.id).map((s) => s.x) }))
+    .filter((b) => b.xs.length > 0)
+    .map(({ blockId, xs }) => ({ blockId, inX: r3(Math.min(...xs) - LANE_IN_M), outX: r3(Math.max(...xs) + LANE_OUT_M), z: laneZ, endX: Math.max(r3(Math.max(...xs) + LANE_OUT_M), setupX(Math.max(...xs))) }))
+  // the road runs on past the last lane
+  const eastX = r3(Math.max(maxX + ROAD_EAST_GAP_M, Math.max(...lanes.map((l) => l.outX)) + LANE_OUT_M - LANE_IN_M))
   const queueX = r3((inX(0) + inX(gate.inLanes - 1)) / 2)
 
   // road X positions
   const riXs = new Set<number>()
   for (let k = 0; k < gate.inLanes; k++) riXs.add(inX(k))
-  for (const s of stalls) riXs.add(s.x)
-  // a set-up node per stall (#455), also where it falls between or on other stalls' junctions
-  for (const s of stalls) riXs.add(setupX(s.x))
+  for (const l of lanes) riXs.add(l.inX).add(l.outX)
   riXs.add(eastX)
   const holdingXs = Array.from({ length: holdingCount }, (_, k) => r3(firstHoldingX - k * HOLDING_PITCH_M))
-  for (const x of holdingXs) riXs.add(x)
+  for (const x of holdingXs) riXs.add(x).add(r3(x - HOLDING_BACK_M))
   const roIds = new Set<number>()
   for (let j = 0; j < gate.outLanes; j++) roIds.add(outX(j))
   roIds.add(eastX)
+  // a longer section of the inbound road is cut up, so trucks follow each other along it (as on the outbound road below)
+  const riJoints = [...riXs].sort((a, b) => a - b)
+  for (let i = 0; i + 1 < riJoints.length; i++) {
+    const pieces = Math.ceil((riJoints[i + 1] - riJoints[i]) / OUT_ROAD_SECTION_M - 1e-9)
+    for (let k = 1; k < pieces; k++) riXs.add(r3(riJoints[i] + (k * (riJoints[i + 1] - riJoints[i])) / pieces))
+  }
   const riSorted = [...riXs].sort((a, b) => a - b)
   const roSorted = [...roIds].sort((a, b) => a - b)
 
@@ -305,35 +336,59 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     zone(id, 'road', riSorted[i] + 2, riSorted[i + 1] - 2, roadInZ - 2, roadInZ + 2)
     edge(roadId('I', riSorted[i]), roadId('I', riSorted[i + 1]), id)
   }
-  // the far end of the terminal road: two sharp turns (end connector), or at TTI a teardrop loop driven without stopping
-  const loop: LandsideGraph['loop'] = []
-  if (config.landside?.teardropLoop) {
-    // east on the inbound road, north (+z) past the outbound road, back west, south, and west onto the outbound road
-    const topZ = r3(roadOutZ + LOOP_BULGE_M)
-    const pts: [number, number][] = [
-      [eastX + LOOP_REACH_M, roadInZ],
-      [eastX + LOOP_REACH_M, topZ],
-      [eastX + LOOP_RETURN_M, topZ],
-      [eastX + LOOP_RETURN_M, roadOutZ],
-    ]
-    pts.forEach(([x, z], i) => {
-      node(`ls:LP${i + 1}`, x, z, 'loop', 'ls:loop')
-      nodes[`ls:LP${i + 1}`].rolling = true
-      loop.push({ x: r3(x), z: r3(z), nodeId: `ls:LP${i + 1}` })
+  // the manoeuvring lanes (one-way, eastbound): a node per junction and set-up point (#455), a link from and to the road
+  const laneXs = new Set<number>()
+  for (const l of lanes) laneXs.add(l.inX).add(l.outX)
+  for (const s of stalls) laneXs.add(s.x).add(setupX(s.x))
+  const laneSorted = [...laneXs].sort((a, b) => a - b)
+  for (const x of laneSorted) {
+    node(laneId(x), x, laneZ, 'lane', laneId(x))
+    zone(laneId(x), 'intersection', x - 2, x + 2, laneZ - 2, laneZ + 2)
+  }
+  for (let i = 0; i + 1 < laneSorted.length; i++) {
+    const [west, east] = [laneSorted[i], laneSorted[i + 1]]
+    if (!lanes.some((l) => l.inX <= west && east <= l.endX)) continue
+    const id = `ls:SM@${west}`
+    zone(id, 'road', west + 2, east - 2, laneZ - 2, laneZ + 2)
+    edge(laneId(west), laneId(east), id, 2)
+  }
+  const clearanceM: Record<string, number> = {}
+  for (const l of lanes) {
+    for (const [id, x] of [[`ls:LI@${l.inX}`, l.inX], [`ls:LO@${l.outX}`, l.outX]] as const) {
+      zone(id, 'road', x - 2, x + 2, laneZ + 2, roadInZ - 2)
+      clearanceM[id] = TURN_CLEARANCE_M
+    }
+    edge(roadId('I', l.inX), laneId(l.inX), `ls:LI@${l.inX}`)
+    edge(laneId(l.outX), roadId('I', l.outX), `ls:LO@${l.outX}`)
+  }
+  // the turnaround at the far end: east on the inbound road, a half circle to +z past the outbound road, back west, and
+  // down onto the outbound road; a zone per leg, so trucks follow each other round
+  const topZ = r3(roadInZ + 2 * TRUCK_TURN_RADIUS_M)
+  const loop: LandsideGraph['loop'] = [
+    { x: r3(eastX + LOOP_REACH_M), z: roadInZ, nodeId: 'ls:LP1' },
+    { x: r3(eastX + LOOP_REACH_M), z: topZ, nodeId: 'ls:LP2' },
+    { x: r3(eastX + LOOP_RETURN_M), z: topZ, nodeId: 'ls:LP3' },
+    { x: r3(eastX + LOOP_RETURN_M), z: roadOutZ, nodeId: 'ls:LP4' },
+  ]
+  {
+    const west = eastX + 2
+    const east = loop[0].x
+    zone('ls:loop1', 'road', west, east - 2, roadInZ - 2, roadInZ + 2)
+    zone('ls:loop2', 'road', east - 2, east + 2, roadInZ - 2, topZ + 2)
+    zone('ls:loop3', 'road', loop[2].x + 2, east - 2, topZ - 2, topZ + 2)
+    zone('ls:loop4', 'road', west, loop[2].x + 2, roadOutZ + 2, topZ + 2)
+    let prev = roadId('I', eastX)
+    loop.forEach((p, i) => {
+      node(p.nodeId, p.x, p.z, 'loop', null)
+      edge(prev, p.nodeId, `ls:loop${i + 1}`)
+      clearanceM[`ls:loop${i + 1}`] = TURN_CLEARANCE_M
+      prev = p.nodeId
     })
-    zone('ls:loop', 'road', eastX + 2, eastX + LOOP_REACH_M + 2, roadInZ + 2, topZ + 2)
-    edge(roadId('I', eastX), 'ls:LP1', 'ls:loop')
-    for (let i = 1; i < pts.length; i++) edge(`ls:LP${i}`, `ls:LP${i + 1}`, 'ls:loop')
-    edge('ls:LP4', roadId('O', eastX), 'ls:loop')
-  } else {
-    node('ls:end', eastX, r3((roadInZ + roadOutZ) / 2), 'road', null)
-    zone('ls:end', 'road', eastX - 2, eastX + 2, roadInZ + 2, roadOutZ - 2)
-    edge(roadId('I', eastX), 'ls:end', 'ls:end')
-    edge('ls:end', roadId('O', eastX), 'ls:end')
+    edge(prev, roadId('O', eastX), 'ls:loop4')
   }
   // westbound outbound road
   // A section longer than OUT_ROAD_SECTION_M is cut into pieces of that length (one conflict zone each), so trucks
-  // leaving follow each other in a pipeline like they do on the inbound road, whose spurs cut it into short sections.
+  // leaving follow each other in a pipeline.
   for (let i = roSorted.length - 1; i > 0; i--) {
     const east = roSorted[i]
     const west = roSorted[i - 1]
@@ -351,28 +406,28 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     }
   }
 
-  // transfer stalls: a spur off the inbound road, in and out (the truck reverses out)
+  // transfer stalls: a spur off the manoeuvring lane, in (reversing) and out
   const stallNode: Record<string, string> = {}
   const stallJunction: Record<string, string> = {}
   for (const s of stalls) {
     node(`ls:${s.id}`, s.x, s.z, 'stall', s.id)
     stallNode[s.id] = `ls:${s.id}`
-    stallJunction[s.id] = roadId('I', s.x)
-    zone(s.id, 'stall', s.x - 1.8, s.x + 1.8, s.z - 8.5, roadInZ + 2)
-    edge(roadId('I', s.x), `ls:${s.id}`, s.id)
-    edge(`ls:${s.id}`, roadId('I', s.x), s.id)
+    stallJunction[s.id] = laneId(s.x)
+    zone(s.id, 'stall', s.x - 1.8, s.x + 1.8, s.z - 8.5, laneZ + 2)
+    edge(laneId(s.x), `ls:${s.id}`, s.id)
+    edge(`ls:${s.id}`, laneId(s.x), s.id)
   }
-  // the reverse-in (#455): back west along the inbound road from the set-up node to the junction, then down the spur
+  // the reverse-in (#455): back west along the lane from the set-up node to the junction, then down the spur
   const stallReverse: LandsideGraph['stallReverse'] = {}
   for (const s of stalls) {
-    const setupNode = roadId('I', setupX(s.x))
-    const roadNodes = riSorted.filter((x) => x >= s.x && x <= setupX(s.x)).reverse().map((x) => roadId('I', x))
+    const setupNode = laneId(setupX(s.x))
+    const laneNodes = laneSorted.filter((x) => x >= s.x && x <= setupX(s.x)).reverse().map(laneId)
     const lengthM = r3(setupX(s.x) - s.x)
-    const spur = edges.find((e) => e.from === roadId('I', s.x) && e.to === `ls:${s.id}`) as LandsideEdge
+    const spur = edges.find((e) => e.from === laneId(s.x) && e.to === `ls:${s.id}`) as LandsideEdge
     stallReverse[s.id] = {
       setupNode,
-      edges: [{ from: setupNode, to: roadId('I', s.x), lengthM, axis: 'x', zone: null }, spur],
-      path: [...roadNodes, `ls:${s.id}`],
+      edges: [{ from: setupNode, to: laneId(s.x), lengthM, axis: 'x', zone: null }, spur],
+      path: [...laneNodes, `ls:${s.id}`],
     }
   }
 
@@ -380,12 +435,13 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   // any of them), in and out (the truck reverses out); they never lie on a road, a junction or a gate exit
   const holding: HoldingLayout[] = holdingXs.map((x, k) => {
     const id = `H${k + 1}`
-    const z = r3(stallZmax)
+    const z = r3(roadInZ - LANE_GAP_M)
     node(`ls:${id}`, x, z, 'holding', id)
     zone(id, 'holding', x - 1.8, x + 1.8, z - 8.5, roadInZ + 2)
     edge(roadId('I', x), `ls:${id}`, id)
     edge(`ls:${id}`, roadId('I', x), id)
-    return { id, x, z, nodeId: `ls:${id}`, junction: roadId('I', x) }
+    const backOut = [`ls:${id}`, ...riSorted.filter((r) => r <= x && r >= r3(x - HOLDING_BACK_M)).reverse().map((r) => roadId('I', r))]
+    return { id, x, z, nodeId: `ls:${id}`, junction: roadId('I', x), backOut }
   })
 
   // gate: in lanes (queue → entry → kiosk → inbound road), out lanes (outbound road → kiosk → exit → despawn)
@@ -433,9 +489,10 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   for (const id of Object.keys(nodes)) out[id] = []
   for (const e of edges) out[e.from].push(e)
   return {
-    layout: { zoneClearanceM: TRUCK_ZONE_CLEARANCE_M },
+    layout: { zoneClearanceM: TRUCK_ZONE_CLEARANCE_M, clearanceM },
     access,
     loop,
+    lanes: lanes.map(({ blockId, inX, outX, z }) => ({ blockId, inX, outX, z })),
     nodes,
     edges,
     out,
