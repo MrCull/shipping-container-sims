@@ -160,10 +160,11 @@ export function roundedPath(points: PlanPoint[], startYaw?: number): TruckPath {
   }
 }
 
-/** Points along the rounded path between two distances, about `stepM` apart: for what is painted where trucks drive. */
-export function pathPoints(path: TruckPath, from = 0, to = path.length, stepM = 1.5): (PlanPoint & { yaw: number })[] {
-  const steps = Math.max(1, Math.ceil((to - from) / stepM))
-  return Array.from({ length: steps + 1 }, (_, i) => path.at(from + ((to - from) * i) / steps))
+/** Points along the rounded path, about `stepM` apart in its bends and only the ends of its straights: for what is painted where trucks drive. */
+export function pathPoints(path: TruckPath, stepM = 1.5): PathPoint[] {
+  const steps = Math.max(1, Math.ceil(path.length / stepM))
+  const all = Array.from({ length: steps + 1 }, (_, i) => path.at((path.length * i) / steps))
+  return all.filter((p, i) => !(p.straight && all[i - 1]?.straight && all[i + 1]?.straight))
 }
 
 /** Where the middle trailer axle, the fifth wheel and the front axle are from the box centre (m, truck frame): the pivots in `truck-cab-high.meta.json`. */

@@ -15,15 +15,15 @@ export const RENDER_BUDGET_FILE = 'src/sims/terminal-twin/tests/browser/renderBu
 export const RENDER_BUDGET_TOLERANCE = 0.02
 
 export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', RenderCounts> = {
-  // Measured 26 Dec 2026 on engine 0.81.0: start 845 to 879 calls and 1,211,116 to 1,232,990 triangles, overview 358 to 360 and
-  // 519,192 to 528,372, yard close-up 142 to 150 and 670,568 to 692,656. No model got heavier: the straddles drive round the
-  // cranes, so other machines and boxes are in view at this run point. Over ten moments of the first 3 h the averages went from
-  // 840 to 850 calls (start), 351 to 355 (overview) and 129 to 132 (yard close-up), triangles +0.1 to +1 %; one moment alone
-  // swings between about 780 and 910 calls at start on either engine.
-  // What the overview pays for: coast, town and port (#474, about 86k triangles) and the parked trailers (#476, about 38k).
-  // Then the parked lorries became vehicles with wheels, glass and shadows (#502): overview 360 to 362 calls and 528,372 to 531,812
-  // triangles; start and yard close-up 18,240 triangles lighter, as parked vehicles out of view are not drawn.
-  start: { calls: 878, triangles: 1_214_750 },
-  overview: { calls: 362, triangles: 531_812 },
-  'yard-closeup': { calls: 149, triangles: 674_416 },
+  // Measured 29 Dec 2026 on engine 0.82.0: start 878 to 870 calls and 1,214,750 to 1,216,196 triangles;
+  // overview 362 to 356 calls and 531,812 to 533,076 triangles; yard-closeup 149 to 149 calls and 674,416 to 691,454 triangles.
+  // No model got heavier: trucks no longer queue behind a reversing one, so more of them, and other yard machines and boxes, are
+  // in view at this run point. The turnaround, reversing lanes and their tyre tracks are a few thousand triangles in no new draw calls.
+  // Over ten moments of the first 3 h, before the tracks were made coarser, the averages went from 837 to 831 calls (start),
+  // 359 to 355 (overview) and 128 to 130 (yard close-up), triangles +0.7 to +1.1 %.
+  // What the overview pays for: coast, town and port (#474, about 86k triangles), the parked trailers (#476, about 38k) and the
+  // parked lorries (#502).
+  start: { calls: 870, triangles: 1_216_196 },
+  overview: { calls: 356, triangles: 533_076 },
+  'yard-closeup': { calls: 149, triangles: 691_454 },
 }

@@ -112,7 +112,7 @@ export function wearPieces({ graph, landside, blocks, quayLengthM }: WearInput):
   /** Tracks along the curve trucks drive through `points`. */
   const curved = (points: PlanPoint[], strength: number) => {
     const path = roundedPath(points)
-    const curve = pathPoints(path)
+    const curve = pathPoints(path, 3) // soft-edged, so coarser than the road surface
     const mid = path.at(path.length / 2)
     // the curve cuts the corners of the path it is measured along
     const length = curve.reduce((sum, p, i) => (i === 0 ? 0 : sum + Math.hypot(p.x - curve[i - 1].x, p.z - curve[i - 1].z)), 0)
@@ -215,8 +215,9 @@ export function wearGeometry(pieces: readonly WearPiece[]): THREE.BufferGeometry
   for (const p of pieces) {
     const steps = p.curve ? p.curve.length - 1 : 1
     const first = position.length / 3
+    let along = 0
     for (let i = 0; i <= steps; i++) {
-      const along = (p.length * i) / steps
+      if (i > 0) along += p.curve ? Math.hypot(p.curve[i].x - p.curve[i - 1].x, p.curve[i].z - p.curve[i - 1].z) : p.length
       for (const side of [-1, 1]) {
         const across = (side * p.width) / 2
         if (p.curve) {
