@@ -36,8 +36,10 @@ export interface Formatter {
   length(metres: number): string
   /** A speed in m/s, shown in km/h or mi/h (never "mph": that is crane moves per hour). */
   speed(metresPerSecond: number): string
-  /** A mass in metric tonnes, shown in t or US (short) tons. */
-  mass(tonnes: number): string
+  /** A mass in metric tonnes, shown in t or US (short) tons, with at most `maxFractionDigits` (default 1). */
+  mass(tonnes: number, maxFractionDigits?: number): string
+  /** The number of `mass` without its unit, whole, for a drawing that names the unit once. */
+  massNumber(tonnes: number): string
   /** Unit-free measures: identical in both unit systems. */
   movesPerHour(value: number): string
   teu(value: number): string
@@ -131,6 +133,8 @@ export function createFormatter(settings: DisplaySettings): Formatter {
     return fmt.format(value)
   }
 
+  const massValue = (tonnes: number): number => (imperial ? (tonnes * 1000) / KG_PER_US_TON : tonnes)
+
   return {
     settings: { locale, units: settings.units },
     clock(startIso, simTimeS) {
@@ -157,8 +161,8 @@ export function createFormatter(settings: DisplaySettings): Formatter {
       imperial
         ? t('unit.mih', { value: number((mps * 3600) / M_PER_MILE, 1) })
         : t('unit.kmh', { value: number(mps * 3.6, 1) }),
-    mass: (tonnes) =>
-      imperial ? t('unit.usTons', { value: number((tonnes * 1000) / KG_PER_US_TON, 1) }) : t('unit.t', { value: number(tonnes, 1) }),
+    mass: (tonnes, digits = 1) => t(imperial ? 'unit.usTons' : 'unit.t', { value: number(massValue(tonnes), digits) }),
+    massNumber: (tonnes) => number(massValue(tonnes), 0),
     movesPerHour: (v) => t('unit.movesPerHour', { value: number(v, 1) }),
     teu: (v) => t('unit.teu', { value: number(v, 0) }),
     percent: (v) => t('unit.percent', { value: number(v, 1) }),

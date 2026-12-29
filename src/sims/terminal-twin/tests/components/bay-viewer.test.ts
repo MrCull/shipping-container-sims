@@ -109,6 +109,12 @@ describe('bay viewer', () => {
     expect(tip).toMatch(/VESSEL\.V01\.\d\d\.\d\d\.\d\d/)
     expect(tip).toContain('Port of discharge (POD)')
     expect(tip).toContain('Planned discharge')
+    // a change of plan redraws the cells: the tooltip of the old one goes
+    await w.get('[data-testid=tt-bay-plan-load]').trigger('click')
+    expect(w.find('[data-testid=tt-bay-tooltip]').exists()).toBe(false)
+    await w.get('[data-testid=tt-bay-plan-discharge]').trigger('click')
+    await w.get('[data-testid=tt-bay-cell][data-status=planned-discharge]').trigger('mouseenter')
+    expect(w.find('[data-testid=tt-bay-tooltip]').exists()).toBe(true)
     await w.get('[data-testid=tt-bay-viewer]').trigger('mouseleave')
     expect(w.find('[data-testid=tt-bay-tooltip]').exists()).toBe(false)
   })
@@ -142,6 +148,43 @@ describe('bay viewer', () => {
     store.colourBy = 'pod'
     await flushPromises()
     expect(legend(w)).toMatch(/[A-Z]{5}/)
+  })
+
+  it('Colour by Weight brings the tonnes, stack totals and balance in place of the work packages (#512)', async () => {
+    const store = await boot({ eventType: 'VesselBerthed' })
+    store.setDisplay({ locale: 'en-GB', units: 'metric' })
+    const w = await openViewer()
+    await firstIdleBay(w)
+    expect(w.find('[data-testid=tt-bay-weight]').exists()).toBe(false)
+    await w.get('[data-testid=tt-bay-colour-mode]').setValue('weight')
+    expect(store.colourBy).toBe('weight')
+    expect(w.find('[data-testid=tt-bay-packages]').exists()).toBe(false)
+    for (const c of cells(w, 'planned-discharge')) expect(c.text()).toMatch(/^\d+$/)
+    expect(legend(w)).toContain('On a box more than 10 t lighter')
+    expect(legend(w)).toContain('The 3D view keeps its three colours')
+    expect(w.get('[data-testid=tt-bay-stacks-note]').text()).toContain('when she arrived')
+
+    await w.get('[data-testid=tt-bay-plan-load]').trigger('click')
+    await firstIdleBay(w)
+    expect(w.get('[data-testid=tt-bay-stacks-note]').text()).toContain('when she sails')
+    // under both halves the same whole stacks, which add up to the bay's weight (each rounded to a tonne)
+    const stacks = (half: string) => w.findAll(`[data-testid=tt-bay-stacks-${half}] .total`).map((s) => Number(s.text()))
+    expect(stacks('fore')).toEqual(stacks('aft'))
+    const total = Number(/^([\d,]+) t/.exec(w.get('[data-testid=tt-bay-weight-total]').text())![1].replace(',', ''))
+    expect(total).toBeGreaterThan(0)
+    expect(Math.abs(stacks('fore').reduce((a, b) => a + b, 0) - total)).toBeLessThanOrEqual(stacks('fore').length / 2)
+    for (const id of ['bay', 'shipNow', 'shipSails']) expect(w.get(`[data-testid=tt-bay-balance-${id}]`).text()).toMatch(/t more on the (quay|water) side|The same on both sides/)
+    expect(w.get('[data-testid=tt-bay-heavy-all]').text()).toMatch(/All boxes\s*\d+\s*\d+/)
+    expect(w.get('[data-testid=tt-bay-heavy-loaded]').text()).toMatch(/Loaded here\s*\d+\s*\d+/)
+    expect(w.get('[data-testid=tt-bay-weight-limits]').text()).toContain('drawn at random')
+    // the link lands on the bay with the most boxes on much lighter ones, which then has as many as it said
+    const worst = /bay (\d+), which has the most: (\d+)/
+    for (const b of strip(w)) if (!w.find('[data-testid=tt-bay-heavy-worst]').exists()) await b.trigger('click')
+    const [, bay, count] = worst.exec(w.get('[data-testid=tt-bay-heavy-worst]').text())!
+    await w.get('[data-testid=tt-bay-heavy-worst]').trigger('click')
+    expect(heading(w)).toContain(`Bay ${bay}`)
+    expect(w.get('[data-testid=tt-bay-heavy-all] td').text()).toBe(count)
+    expect(w.find('[data-testid=tt-bay-heavy-worst]').exists()).toBe(false)
   })
 
   it('the Discharge plan | Load plan switch shows one plan at a time, with the boxes left per plan and its own key', async () => {
