@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { selectUnitScope, projectsFor, selectForEvent, summaryMarkdown, nodeTestedScripts, UNIT_IMPORTED_SCRIPTS } from './unit-select.mjs'
@@ -155,8 +155,8 @@ test("CLI one-sim PR: only that sim's project", () => {
   assert.deepEqual(JSON.parse(r.stdout).projects, ['terminal-twin'])
 })
 
-// #396: paths that only affect browser smoke tests, or scripts covered by their own `node --test` file in verify:checks.
-const NODE_TESTED = nodeTestedScripts(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+// #396: paths that only affect browser smoke tests, or scripts with their own `node --test` file.
+const NODE_TESTED = nodeTestedScripts(readdirSync(new URL('.', import.meta.url)))
 
 test('smoke-only paths select no unit tests, with a reason', () => {
   for (const f of [
@@ -181,13 +181,12 @@ test('a smoke spec next to sim code still selects the sim for the code', () => {
   assert.deepEqual(r.scope, ['terminal-twin'])
 })
 
-test('nodeTestedScripts reads the node --test files in verify:checks', () => {
-  const pkg = JSON.stringify({ scripts: { 'verify:checks': 'node a.mjs && node --test scripts/test-smoke-select.mjs scripts/test-foo.mjs && pnpm run lint' } })
-  assert.deepEqual(nodeTestedScripts(pkg).sort(), ['scripts/foo.mjs', 'scripts/smoke-select.mjs', 'scripts/test-foo.mjs', 'scripts/test-smoke-select.mjs'])
+test('nodeTestedScripts pairs each node test in scripts/ with its script', () => {
+  assert.deepEqual(nodeTestedScripts(['test-foo.mjs', 'foo.mjs', 'test-bg.sh', 'bar.mjs']), ['scripts/test-foo.mjs', 'scripts/foo.mjs'])
   assert.ok(NODE_TESTED.includes('scripts/smoke-select.mjs'))
 })
 
-test('a script with its own node --test file in verify:checks selects no unit tests', () => {
+test('a script with its own node --test file selects no unit tests', () => {
   for (const f of ['scripts/smoke-select.mjs', 'scripts/test-smoke-select.mjs', 'scripts/unit-select.mjs']) {
     const r = selectUnitScope([f], { nodeTested: NODE_TESTED })
     assert.equal(r.scope, 'none', f)

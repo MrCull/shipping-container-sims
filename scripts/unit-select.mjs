@@ -9,7 +9,7 @@
  *   - smoke-only paths (`scripts/smoke-map.txt`, any `*.smoke.ts`, `src/tests/browser/**`): no unit tests (smoke-select
  *     picks them up). A sim's other `tests/browser/` helpers keep the sim: a unit test reads `renderBudget.budget.ts`.
  *   - `scripts/` files the vitest config or a unit test imports (`UNIT_IMPORTED_SCRIPTS`): all.
- *   - a script with its own `node --test scripts/test-<name>.mjs` in `verify:checks`, and that test file: no unit tests
+ *   - a script with its own `scripts/test-<name>.mjs` (scripts/script-tests.mjs runs it), and that test file: no unit tests
  *     (verify runs the node test whatever the scope; `nodeTestedScripts`).
  *   - `src/sims/<id>/**`: sim `<id>` (Node-only CLI code under a sim included; a new sim folder needs no edit).
  *   - anything else under `src/`, `package.json`, the lockfile, vite/vitest/tsconfig/eslint/playwright config,
@@ -33,8 +33,9 @@
  * Test: node --test scripts/test-unit-select.mjs
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { appendFileSync, readFileSync } from 'node:fs'
+import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { scriptTests } from './script-tests.mjs'
 import { simIdsWithTests } from './vitest-projects.mjs'
 
 const IGNORED = /\.md$|(^|\/)docs\//
@@ -49,23 +50,14 @@ const SMOKE_ONLY = /^scripts\/smoke-map\.txt$|\.smoke\.ts$|^src\/tests\/browser\
 export const UNIT_IMPORTED_SCRIPTS = ['scripts/vitest-projects.mjs', 'scripts/vitest-projects.d.mts']
 
 /**
- * The scripts covered by a `node --test scripts/test-<name>.mjs` in package.json's `verify:checks`: each test file and
- * its `scripts/<name>.mjs`. `verify` runs those tests whatever the scope, so such a script selects no unit tests. Pure.
- * @param {string} packageJsonText
+ * The scripts with a `node --test` file of their own, given the file names in `scripts/`: each `test-<name>.mjs` and its
+ * `<name>.mjs`. `verify` and CI run those tests whatever the scope (`scripts/script-tests.mjs`), so such a script selects
+ * no unit tests. Pure.
+ * @param {string[]} names
  * @returns {string[]}
  */
-export function nodeTestedScripts(packageJsonText) {
-  const checks = JSON.parse(packageJsonText).scripts?.['verify:checks'] ?? ''
-  const out = []
-  for (const cmd of checks.split('&&')) {
-    const words = cmd.trim().split(/\s+/)
-    if (words[0] !== 'node' || words[1] !== '--test') continue
-    for (const w of words.slice(2)) {
-      const m = /^scripts\/test-(.+\.mjs)$/.exec(w)
-      if (m) out.push(w, `scripts/${m[1]}`)
-    }
-  }
-  return out
+export function nodeTestedScripts(names) {
+  return scriptTests(names).node.flatMap((test) => [test, test.replace('/test-', '/')])
 }
 const CONFIG =
   /^(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml)$|(^|\/)(vite|vitest|playwright)\.config\.[cm]?[jt]s$|(^|\/)tsconfig[^/]*\.json$|(^|\/)eslint\.config\.[cm]?[jt]s$/
@@ -75,7 +67,7 @@ function classify(path, nodeTested) {
   if (IGNORED.test(path)) return { why: path.endsWith('.md') ? 'ignored (Markdown)' : 'ignored (docs/ folder)' }
   if (SMOKE_ONLY.test(path)) return { why: 'no unit tests (smoke-only: browser smoke tests use it, smoke-select picks it up)' }
   if (UNIT_IMPORTED_SCRIPTS.includes(path)) return { all: true, why: 'all (imported by vitest config or a unit test)' }
-  if (nodeTested.includes(path)) return { why: 'no unit tests (its node --test file runs in verify:checks)' }
+  if (nodeTested.includes(path)) return { why: 'no unit tests (its node --test file runs in verify and CI)' }
   const m = SIM.exec(path)
   if (m) return { sim: m[1], why: `sim ${m[1]}` }
   if (path.startsWith('src/')) return { all: true, why: 'all (shared src/ code)' }
@@ -89,7 +81,7 @@ function classify(path, nodeTested) {
 /**
  * The unit-test scope for a list of changed paths (repo-relative, `/`-separated). Pure.
  * @param {string[]} files
- * @param {{ nodeTested?: string[] }} [opts] `nodeTested`: scripts covered by verify:checks (`nodeTestedScripts`);
+ * @param {{ nodeTested?: string[] }} [opts] `nodeTested`: scripts with their own node test (`nodeTestedScripts`);
  *   without it every `scripts/` path selects all.
  * @returns {{ scope: 'all' | 'none' | string[], reasons: { path: string, why: string }[] }}
  */
@@ -145,7 +137,7 @@ export function summaryMarkdown({ scope, projects, skipped, reasons }) {
 const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 
 /** The base to compare against, as test-related.sh picks it: `{ sha, how }`, or throws when it does not resolve. */
-function resolveBase(root, given) {
+export function resolveBase(root, given) {
   let ref = given
   let how = 'given'
   if (!ref) {
@@ -172,7 +164,8 @@ function resolveBase(root, given) {
   return { sha, how }
 }
 
-function changedFiles(root, base) {
+/** Every path changed since `base`: committed, staged, unstaged and untracked. */
+export function changedFiles(root, base) {
   const text = [
     git(root, ['diff', '--name-only', `${base}...HEAD`]),
     git(root, ['diff', '--name-only', 'HEAD']),
@@ -216,7 +209,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(2)
   }
 
-  const opts = { nodeTested: nodeTestedScripts(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) }
+  const opts = { nodeTested: nodeTestedScripts(readdirSync(fileURLToPath(new URL('.', import.meta.url)))) }
   const { scope, reasons } = event ? selectForEvent(event, files, opts) : selectUnitScope(files, opts)
   const { projects, skipped } = projectsFor(scope, simIdsWithTests(root))
   if (summary) appendFileSync(summary, summaryMarkdown({ scope, projects, skipped, reasons }))
