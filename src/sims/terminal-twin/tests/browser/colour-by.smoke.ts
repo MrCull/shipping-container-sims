@@ -54,25 +54,29 @@ test('colour by: the menu recolours the 3D boxes and the bay viewer', { tag: '@v
   await open(page)
   await page.evaluate(() => window.__tt!.runUntil({ eventType: 'VesselBerthed' }))
 
-  // weight class (the legend per mode is the component test)
-  await setMode(page, 'weight')
+  // length: one colour per class, in 3D and the viewer (the legend per mode is the component test)
+  await setMode(page, 'length')
 
   // the bay viewer uses the same mode and legend
   await page.evaluate(() => window.__tt!.select('V001'))
   await page.getByTestId('tt-open-bay-viewer').click()
   await expect(page.getByTestId('tt-bay-viewer')).toBeVisible()
-  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('weight')
+  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('length')
   const cells = page.locator('[data-testid=tt-bay-cell]:not([data-continuation])[data-key]:not([data-key=""])')
   await expect(cells.first()).toBeVisible()
   const keys = new Set(await cells.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key)))
-  expect([...keys].every((k) => ['LIGHT', 'MEDIUM', 'HEAVY'].includes(k!))).toBe(true)
+  expect([...keys].every((k) => ['20', '40', '45'].includes(k!))).toBe(true)
   const fill = (key: string) =>
-    page.locator(`[data-testid=tt-bay-cell][data-key=${key}]:not([data-continuation])`).first().evaluate((e) => getComputedStyle(e).backgroundColor)
-  const weights = [...keys] as string[]
-  expect(weights.length).toBeGreaterThan(0)
-  const fills = await Promise.all(weights.map((k) => fill(k)))
+    page.locator(`[data-testid=tt-bay-cell][data-key="${key}"]:not([data-continuation])`).first().evaluate((e) => getComputedStyle(e).backgroundColor)
+  const lengths = [...keys] as string[]
+  expect(lengths.length).toBeGreaterThan(0)
+  const fills = await Promise.all(lengths.map((k) => fill(k)))
   expect(new Set(fills).size).toBe(fills.length) // one fill per class
-  await expect(page.getByTestId('tt-bay-legend')).toContainText('Heavy')
+  await expect(page.getByTestId('tt-bay-legend')).toContainText('45 (40 ft high cube)')
+
+  // weight: the viewer shades each cell by its tonnes and shows how the weight sits (#512)
+  await setMode(page, 'weight')
+  await expect(page.getByTestId('tt-bay-weight')).toBeVisible()
 
   // changing the mode in the menu recolours the viewer: POD cells carry ports
   await setMode(page, 'pod')
