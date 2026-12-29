@@ -26,16 +26,22 @@ describe('ascRigValues', () => {
   it('lowers the hoist to the top of a high-cube box on the ground and stretches the ropes to match', () => {
     const v = ascRigValues({ trolleyX: 10.15, gantryZ: 0, attachY: HC, carrying: true, scaleY: 1 })
     expect(v.hoistM).toBeCloseTo(HC - ASC_MODEL.restAttachY, 6)
-    expect(v.hoistM).toBeCloseTo(ASC_MODEL.hoistMinM, 3)
     const ropeLen = ASC_MODEL.ropeTopY - (HC + ASC_MODEL.headblockTopAboveAttachM)
     expect(v.ropeScale).toBeCloseTo(ropeLen / ASC_MODEL.ropeUnitM, 6)
     expect(v.twistRad).toBeCloseTo(Math.PI / 2, 6) // locked while carrying
   })
 
+  it('reaches the top of a standard-height box on the ground, also on a model stretched for a tall block', () => {
+    for (const scaleY of [1, ascScaleY(8)]) {
+      const v = ascRigValues({ trolleyX: 0, gantryZ: 0, attachY: 2.591, carrying: true, scaleY })
+      expect((ASC_MODEL.restAttachY + v.hoistM) * scaleY).toBeCloseTo(2.591, 3)
+    }
+  })
+
   it('clamps to the sidecar travel limits', () => {
     const v = ascRigValues({ trolleyX: 99, gantryZ: 0, attachY: -5, carrying: false, scaleY: 1 })
     expect(v.trolleyX).toBe(ASC_MODEL.trolleyMaxM)
-    expect(v.hoistM).toBe(ASC_MODEL.hoistMinM)
+    expect(v.hoistM).toBeCloseTo(ASC_MODEL.hoistMinM, 6)
     expect(ascRigValues({ trolleyX: 0, gantryZ: 0, attachY: 99, carrying: false, scaleY: 1 }).hoistM).toBe(0)
   })
 })

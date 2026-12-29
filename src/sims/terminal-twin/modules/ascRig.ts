@@ -20,7 +20,7 @@ export const ASC_MODEL = {
   heightM: meta.dimensions.heightM,
   /** Height of the twist-lock plane above the ground with the hoist raised (hoist = 0). */
   restAttachY: meta.hoist.restAttachM,
-  /** Lowest plane: the top of a 40 ft high-cube box standing on the ground. */
+  /** Lowest plane: the top of a standard-height box standing on the ground. */
   lowestAttachY: meta.hoist.lowestAttachM,
   hoistMinM: meta.travelLimits.hoist.minM,
   hoistMaxM: meta.travelLimits.hoist.maxM,
@@ -87,7 +87,9 @@ export function ropeScaleFor(hoistM: number): number {
 }
 
 export function ascRigValues(p: AscRigInput): AscRigValues {
-  const hoistM = clamp(p.attachY / p.scaleY - ASC_MODEL.restAttachY, ASC_MODEL.hoistMinM, ASC_MODEL.hoistMaxM)
+  // the lowest plane is a height above the ground, so a stretched model travels further down in model metres
+  const minM = ASC_MODEL.lowestAttachY / p.scaleY - ASC_MODEL.restAttachY
+  const hoistM = clamp(p.attachY / p.scaleY - ASC_MODEL.restAttachY, minM, ASC_MODEL.hoistMaxM)
   return {
     gantryZ: p.gantryZ,
     trolleyX: clamp(p.trolleyX, ASC_MODEL.trolleyMinM, ASC_MODEL.trolleyMaxM),

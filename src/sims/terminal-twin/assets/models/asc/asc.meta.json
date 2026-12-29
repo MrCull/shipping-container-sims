@@ -261,7 +261,7 @@
     "hoist": {
       "type": "translation",
       "axis": "+Y",
-      "minM": -15.104,
+      "minM": -15.409,
       "maxM": 0,
       "rest": 0,
       "tag": "A"
@@ -465,10 +465,10 @@
   },
   "hoist": {
     "restAttachM": 18.0,
-    "lowestAttachM": 2.896,
+    "lowestAttachM": 2.591,
     "spreaderFloatM": 0.35,
     "tag": "A",
-    "note": "lowest plane = top of a 40 ft high-cube box standing on the ground; restAttachM suits a 5-high stack plus the engine travel clearance; taller blocks scale the model vertically (see ascAssets.ts)"
+    "note": "lowest plane = top of a standard-height box standing on the ground; restAttachM suits a 5-high stack plus the engine travel clearance; taller blocks scale the model vertically (see ascAssets.ts)"
   },
   "stack": {
     "rows": 8,

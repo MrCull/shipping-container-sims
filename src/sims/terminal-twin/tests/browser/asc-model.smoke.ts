@@ -134,9 +134,9 @@ test('the asset viewer shows the ASC with working rig sliders and 8 rows of refe
   expect(pose.reference.topCentre[2]).toBeCloseTo(40, 2)
   expect(pose.reference.size[1]).toBeCloseTo(2.896, 3)
   expect(pose.stretch.ropes).toBeCloseTo(2.2 + 6, 2)
-  expect(limits.hoist.min).toBeCloseTo(2.896 - 18, 2)
-  const lowest = await page.evaluate((v) => window.__ttAssets!.setRig('hoist', v), limits.hoist.min)
-  expect(lowest.stack!.carriedBottomM).toBeCloseTo(0, 2) // box bottom on the ground at the lowest travel
+  expect(limits.hoist.min).toBeCloseTo(2.591 - 18, 2) // down to the top of a standard-height box on the ground
+  const lowest = await page.evaluate((v) => window.__ttAssets!.setRig('hoist', v), 2.896 - 18)
+  expect(lowest.stack!.carriedBottomM).toBeCloseTo(0, 2) // the high-cube reference box stands on the ground
   await page.evaluate(() => window.__ttAssets!.setRig('hoist', -6))
   await page.evaluate(() => window.__ttAssets!.setLod('LOD1'))
   const lod1 = await page.evaluate(() => window.__ttAssets!.stats()!)

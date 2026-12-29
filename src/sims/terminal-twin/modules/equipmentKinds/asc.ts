@@ -6,7 +6,6 @@ import { ASC_MODEL, ascScaleY, HC_HEIGHT_M } from '../ascRig'
 import type { EntityView } from '../entityInspector'
 import { ASC, ascHeightM } from '../equipmentDims'
 import { ascBeaconOffsets } from '../gantryBeacons'
-import { CONTAINER_DIMS } from '../sceneModel'
 import { SpreaderMotion, spreaderLengthRatio } from '../spreaderMode'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 import { offerHeroEquipmentAtLod0 } from '../heroEquipmentMount'
@@ -97,16 +96,17 @@ class AscRenderer implements KindRenderer {
       if (motion) frame.sounds.push({ machine: 'asc', id, motion, x: pose.x, y: pose.hoistY + HC_HEIGHT_M, z: pose.z })
       const lx = pose.x - parts.blockX
       const boxHeight = frame.carried.get(id)
+      // Twist-lock plane: the top of the carried box; empty, where the top of its next box would be.
+      const attachY = pose.hoistY + (boxHeight ?? model.emptyLiftHeight(id, t))
       // An ASC carries one box at a time (no twin-20). Empty, it slides to the length of its next lift on the way there.
       const spreader = this.spreaders.at(id, t, frame.loads.get(`asc:${id}`), model.nextLift(id, t))
       if (parts.rig) {
         parts.rig.chooseLod(Math.hypot(cameraPosition.x - pose.x, cameraPosition.y - 12, cameraPosition.z - pose.z) / frame.lodScale)
-        // Twist-lock plane: the top of the carried box; empty, where the top of a high-cube box would be.
         parts.rig.pose({
           blockX: parts.blockX,
           trolleyX: lx,
           gantryZ: pose.z,
-          attachY: pose.hoistY + (boxHeight ?? HC_HEIGHT_M),
+          attachY,
           carrying: boxHeight !== undefined,
           tiers: parts.tiers,
           spreader,
@@ -116,7 +116,7 @@ class AscRenderer implements KindRenderer {
       }
       parts.group.position.set(parts.blockX, 0, pose.z)
       parts.trolley.position.x = lx
-      const spreaderY = pose.hoistY + CONTAINER_DIMS['40HC'].height + 0.2
+      const spreaderY = attachY + 0.2
       parts.spreader.position.set(lx, spreaderY, 0)
       parts.spreader.scale.x = spreaderLengthRatio(spreader.lengthM)
       const ropeLen = Math.max(0.1, parts.height - spreaderY)

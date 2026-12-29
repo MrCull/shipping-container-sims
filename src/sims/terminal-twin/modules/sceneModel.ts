@@ -78,6 +78,8 @@ export const CONTAINER_DIMS: Record<ContainerSize, { length: number; height: num
   '40': { length: 12.192, height: 2.591, width: 2.438 },
   '40HC': { length: 12.192, height: 2.896, width: 2.438 },
 }
+/** [A] How long an empty spreader takes to go from the height of its last box to that of its next (s): done well before it is lowered. */
+const EMPTY_HEIGHT_CHANGE_S = 4
 /** Vessel statuses in which a vessel is alongside the quay. */
 const ON_QUAY = new Set(['mooring', 'berthed', 'unmooring'])
 /** [A] Anchorage: offshore, before the quay's start, so a vessel comes ahead (+X) to any berth. The first one's stern is at `ANCHORAGE_X`. */
@@ -333,7 +335,8 @@ export class SceneModel {
   readonly robBoxes: readonly RobBox[]
   private readonly hatchSpecs: Record<string, HatchPanelSpec> = {}
   /** Per crane and SHC: its assigned lifts in time order. */
-  private nextLifts: Record<string, NextLift[]> = {}
+  /** Each lift with the size of the lift before it (`after`), kept on the entry because `prune` drops the entry before. */
+  private nextLifts: Record<string, (NextLift & { after?: ContainerSize })[]> = {}
   /** Per panel: its state changes in time order (a panel with none is secured on its hatch). */
   private hatchTimeline: Record<string, HatchPanelChange[]> = {}
 
@@ -541,7 +544,10 @@ export class SceneModel {
       if (e.kind === 'truck') this.truckArrival[e.id] ??= e.t
       if (e.kind === 'truck' && e.loadSize) this.truckLoad[e.id] = e.loadSize
     }
-    for (const l of delta.nextLifts ?? []) (this.nextLifts[l.equipmentId] ??= []).push(l)
+    for (const l of delta.nextLifts ?? []) {
+      const list = (this.nextLifts[l.equipmentId] ??= [])
+      list.push({ ...l, after: list[list.length - 1]?.size })
+    }
     for (const r of delta.reservations ?? []) (this.reservations[r.zone] ??= []).push(r)
     for (const h of delta.hatch ?? []) this.hatchTimeline[h.panelId]?.push(h)
   }
@@ -777,9 +783,21 @@ export class SceneModel {
   }
 
   /** The lift a crane or SHC was last sent to by `time` (it may have made it already), undefined before the first. */
-  nextLift(id: string, time: number): NextLift | undefined {
+  nextLift(id: string, time: number): (NextLift & { after?: ContainerSize }) | undefined {
     const list = this.nextLifts[id] ?? []
     return list[lastAtOrBefore(list, time, (l) => l.t)]
+  }
+
+  /**
+   * Height of the box an empty spreader is set for (m): the box of its next lift, reached smoothly in `EMPTY_HEIGHT_CHANGE_S`
+   * from the moment the lift was given, and kept after the set-down until the next one. A high cube before the first lift.
+   */
+  emptyLiftHeight(id: string, time: number): number {
+    const lift = this.nextLift(id, time)
+    if (!lift) return CONTAINER_DIMS['40HC'].height
+    const from = CONTAINER_DIMS[lift.after ?? '40HC'].height
+    const p = Math.min(1, Math.max(0, (time - lift.t) / EMPTY_HEIGHT_CHANGE_S))
+    return from + (CONTAINER_DIMS[lift.size].height - from) * p * p * (3 - 2 * p)
   }
 
   /** True while the STS or ASC `id` travels along its rails at `time` (a gantry-axis segment is in progress). Drives the gantry beacons. */

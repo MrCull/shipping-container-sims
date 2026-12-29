@@ -625,11 +625,14 @@ Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two slidi
 - Blue ZPMC-style RMG. 25.4 m between rail centres, 8 rows, 40 t [V]; 29.2 m over the decks, 10.1 m along the rails
   (two fit the engine's 12 m minimum separation), 24.7 m high, bridge underside 20.0 m. glTF X = across rows (trolley),
   Z = along the rails (gantry). Placed at (block.x, 0, 0).
-- Rig: `gantry` (+Z) > `trolley` (+X, +-11 m) > `ropes` (stretch rule) and `hoist` (+Y, 0 to -15.1 m) > `spreader` >
+- Rig: `gantry` (+Z) > `trolley` (+X, +-11 m) > `ropes` (stretch rule) and `hoist` (+Y, 0 to -15.4 m) > `spreader` >
   `twistlock_*` (LOD0 only). LOD2 keeps gantry, trolley, hoist, spreader, so far cranes still move.
 - `modules/ascRig.ts#ascRigValues` (pure) maps `SceneModel.ascPose` and the carried box height to rig values. Attach plane
   = top of carried box, 18.0 m at hoist 0: `hoist = (box bottom + box height) - 18.0`. 18.0 m clears a 5-high stack
   with the engine's 0.6 m travel clearance. Unit-tested over a whole fixture run: no clamping.
+- Empty, the plane is where the top of the next box will be (#277): `SceneModel.emptyLiftHeight(id, t)` goes from the last
+  box's height to the next one's in 4 s from the moment the lift is given, and keeps it after the set-down. The lowest
+  plane is the top of a standard-height box on the ground (2.591 m), also on a stretched rig.
 - `ascScaleY(tiers)` stretches the whole rig vertically for blocks of 6 to 8 tiers. Picking uses `ASC_MODEL`
   (29.2 x 24.7 x 10.1 m, stretched the same); `modules/equipmentDims.ts#ASC` only sizes the placeholder.
 
