@@ -219,6 +219,10 @@ function legendText(key: string): string {
           {{ store.bayPlan === 'load' ? t('bayViewer.weight.keyToLoad') : statusText('done', 'discharge') }}
         </li>
         <li>
+          <span class="cell swatch weighed st-in-progress" />
+          {{ statusText('in-progress', store.bayPlan) }}
+        </li>
+        <li>
           <span class="cell swatch weighed coloured st-rob" />
           {{ statusText('rob', store.bayPlan) }}
         </li>
@@ -485,7 +489,7 @@ h3 {
   border: 1px dashed var(--tt-text);
 }
 .cell.weighed.st-rob {
-  --cut: min(5px, 22%);
+  --cut: min(7px, 36%);
   clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
 }
 .cell.weighed.heavy::before {
@@ -503,6 +507,10 @@ h3 {
 }
 .cell.weighed.st-done::after {
   content: none;
+}
+
+.swatch.weighed.st-in-progress {
+  box-shadow: 0 0 0 2px var(--bv-in-progress);
 }
 
 .t {
