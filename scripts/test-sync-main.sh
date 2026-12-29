@@ -100,5 +100,11 @@ sync; check "a dirty tree is refused" "$([ $? -eq 2 ]; echo $?)"
 git -C "$r" checkout -q -- base.txt && git -C "$r" checkout -q main
 sync; check "main is refused" "$([ $? -eq 2 ]; echo $?)"
 
+# Case 6: a PR that leaves the engine alone keeps its doc's line: nobody checked the doc against main's new version.
+make_repo window
+write "$doc=Checked against ENGINE_VERSION 1.0.0.\n\ntext of this PR"
+on_main "$vf=export const ENGINE_VERSION = '1.1.0'"
+sync; check "a PR without an engine change keeps its doc's version line" "$([ $? -eq 0 ] && show $doc | grep -qxF 'Checked against ENGINE_VERSION 1.0.0.' && show $vf | grep -q "'1.1.0'"; echo $?)"
+
 echo "$fails failing"
 [ "$fails" -eq 0 ]

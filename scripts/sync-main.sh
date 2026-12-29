@@ -3,7 +3,8 @@
 # Usage: scripts/sync-main.sh | --continue (after resolving by hand) | --abort
 #
 # Settled by the script (the resolvers of scripts/merge-ticket.sh): ENGINE_VERSION (the higher side, minor +1) with both
-# changelog comments, this branch's renumbered; the "Checked against ENGINE_VERSION" line of each doc this branch changed;
+# changelog comments, this branch's renumbered; when this branch changes the version, the "Checked against ENGINE_VERSION"
+# line of each doc it changed;
 # *.golden.json and tests/drawn-boxes.reference.json, regenerated on the merged tree. Any other conflict stops with
 # exit 1 and its file names: resolve and `git add` them, then --continue.
 #
@@ -44,6 +45,8 @@ resolve_known_conflicts() {
   echo "$branch $regenerate" > "$state"
 }
 
+version_at() { git show "$1:$engine" 2>/dev/null | version_of; }
+
 finish() {
   local left
   left="$(git diff --name-only --diff-filter=U)"
@@ -53,7 +56,8 @@ finish() {
   fi
   if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git commit -q --no-edit; fi
   before="$(git rev-parse HEAD^1)" # fold_into_merge and bump_doc_versions read it
-  bump_doc_versions "$branch"
+  # Only for a PR that changes the engine itself: otherwise main's version on the line would claim a check nobody made.
+  if [ "$(version_at "$(git merge-base "$before" "$branch")")" != "$(version_at "$branch")" ]; then bump_doc_versions "$branch"; fi
   if [ "$regenerate" = 1 ]; then
     git diff --quiet "$branch" HEAD -- pnpm-lock.yaml || pnpm install --frozen-lockfile
     pnpm run tt:golden --update

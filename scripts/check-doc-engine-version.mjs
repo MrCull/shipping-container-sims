@@ -1,7 +1,8 @@
-// Fail when this branch changes a Terminal Twin doc whose `Checked against ENGINE_VERSION x` line is not the current
-// ENGINE_VERSION (rule: src/sims/terminal-twin/docs/README.md, "updates the matching doc in the same PR and bumps its
-// Checked against line"). Reports under docs/reports/ are records of past runs and are skipped; a doc without the line
-// is skipped. Test: node --test scripts/test-check-doc-engine-version.mjs
+// Fail when this branch changes ENGINE_VERSION and also a Terminal Twin doc whose `Checked against ENGINE_VERSION x` line
+// is not the new version (rule: src/sims/terminal-twin/docs/README.md, "Keeping these docs current"). When the branch
+// leaves the version alone, such a doc is only a note: moving its line would claim a check against the engine that nobody
+// made. Reports under docs/reports/ are records of past runs and are skipped; a doc without the line is skipped.
+// Test: node --test scripts/test-check-doc-engine-version.mjs
 // DOC_VERSION_BASE=<ref> sets the base (CI uses HEAD^1 on the PR merge commit). Otherwise the base is the merge-base
 // with origin/main, and the check skips quietly when origin/main is not fetched (a shallow clone or a fresh worktree).
 import { readFileSync, existsSync } from 'node:fs'
@@ -9,7 +10,7 @@ import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 export const DOCS = 'src/sims/terminal-twin/docs/'
-const ENGINE = 'src/sims/terminal-twin/engine/simulation.ts'
+export const ENGINE = 'src/sims/terminal-twin/engine/simulation.ts'
 const CHECKED = /Checked against ENGINE_VERSION (\d+\.\d+\.\d+)/
 
 /** The ENGINE_VERSION a simulation.ts source declares, or null. */
@@ -26,6 +27,15 @@ export function staleDocs(docs, version) {
     if (m && m[1] !== version) out.push(`${path}: checked against ${m[1]}, engine is ${version}`)
   }
   return out
+}
+
+/** What to print and the exit code, given the version at the branch's base and now. */
+export function verdict(docs, baseVersion, version) {
+  const stale = staleDocs(docs, version)
+  if (!stale.length) return { exit: 0, text: '' }
+  if (baseVersion === version)
+    return { exit: 0, text: `Note: docs changed on this branch were last checked against an older engine. Leave the line, unless you checked the whole doc:\n${stale.join('\n')}` }
+  return { exit: 1, text: `This branch changes ENGINE_VERSION, and these docs it changes are not checked against it (bump their "Checked against ENGINE_VERSION" line):\n${stale.join('\n')}` }
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -48,9 +58,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     .split('\n')
     .filter((p) => p && existsSync(p))
     .map((path) => ({ path, text: readFileSync(path, 'utf8') }))
-  const stale = staleDocs(docs, version)
-  if (stale.length) {
-    console.error(`Docs changed on this branch but not re-checked against the engine (bump their "Checked against ENGINE_VERSION" line):\n${stale.join('\n')}`)
-    process.exit(1)
-  }
+  const { exit, text } = verdict(docs, engineVersionOf(git('show', `${base}:${ENGINE}`).stdout), version)
+  if (text) (exit ? console.error : console.log)(text)
+  process.exitCode = exit
 }

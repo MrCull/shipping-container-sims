@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs'
 import { basename, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import type {} from '../dev/devApi' // window.__tt typing
-import { launch, startVite } from './browser'
+import { collectErrors, launch, startVite } from './browser'
 import { LOOKS, pairPictures, planLooks, UsageError, VIEW_FORMAT, type Look } from './looksPlan'
 
 /** Only the 3D canvas: the HUD changes for its own reasons. */
@@ -106,10 +106,7 @@ async function main(): Promise<number> {
     browser = await launch(values.software)
     const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
     page.setDefaultTimeout(300_000)
-    page.on('console', (m) => {
-      if (m.type() === 'error') errors.push(m.text())
-    })
-    page.on('pageerror', (e) => errors.push(e.message))
+    collectErrors(page, errors)
     await page.goto(`${server.base}/sim/terminal-twin?quality=high`)
     await page.waitForFunction(() => !!window.__tt)
     await page.evaluate((name) => window.__tt!.load(name), values.scenario)
