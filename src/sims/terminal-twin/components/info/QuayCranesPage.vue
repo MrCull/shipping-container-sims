@@ -110,7 +110,7 @@ const longest = computed(() => {
           <TtTabs
             v-model="sort"
             :options="sorts"
-            :label="t('info.sts.sort')"
+            :label="t('info.sort')"
             testid="tt-info-sort"
           />
         </div>
@@ -124,7 +124,7 @@ const longest = computed(() => {
           aria-hidden="true"
         >
           <span />
-          <span class="spent">{{ t('info.sts.col.spent') }}</span>
+          <span class="spent">{{ t('info.col.spent') }}</span>
           <span>{{ t('info.sts.col.rate') }}</span>
           <span>{{ t('info.sts.col.waited') }}</span>
         </div>
@@ -153,7 +153,7 @@ const longest = computed(() => {
           <span :aria-label="t('info.sts.waited', { time: minutes(c.split.box) })">{{ minutes(c.split.box) }}</span>
         </button>
         <p class="note below">
-          {{ t('info.sts.squareNote') }} {{ t('info.sts.idleNote') }}
+          {{ t('info.squareNote') }} {{ t('info.sts.idleNote') }}
         </p>
       </section>
 
@@ -166,10 +166,10 @@ const longest = computed(() => {
           />
         </section>
         <section class="card">
-          <h3>{{ t('info.sts.hourlyAll') }}</h3>
+          <h3>{{ t('info.eachHourAll') }}</h3>
           <HourBars
             :values="totalHourly(data.cranes)"
-            :label="t('info.sts.hourlyAll')"
+            :label="t('info.eachHourAll')"
           />
         </section>
         <section class="card">
@@ -185,81 +185,3 @@ const longest = computed(() => {
 </template>
 
 <style scoped src="./infoPage.css"></style>
-<style scoped>
-.title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  margin-bottom: 0.4rem;
-}
-
-.title h3 {
-  margin: 0;
-}
-
-.row {
-  display: grid;
-  grid-template-columns: 6rem minmax(0, 1fr) 5.5rem 5.5rem;
-  gap: 0.75rem;
-  align-items: center;
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.4rem 0.5rem;
-  border: 0;
-  border-top: 1px solid var(--tt-border);
-  background: none;
-  color: var(--tt-text);
-  font-size: var(--tt-text-md);
-  text-align: right;
-}
-
-.row.head {
-  min-height: 0;
-  border: 0;
-  align-items: end;
-  color: var(--tt-text-muted);
-  font-size: var(--tt-text-sm);
-}
-
-button.row:hover {
-  background: var(--tt-control-hover);
-}
-
-.name {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--tt-accent);
-  font-weight: 600;
-}
-
-.spent {
-  text-align: left;
-}
-
-.below {
-  margin-top: 0.5rem;
-}
-
-.side {
-  display: grid;
-  gap: 0.75rem;
-  align-content: start;
-}
-
-@container info (min-width: 56rem) {
-  .split {
-    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
-  }
-}
-
-@container info (max-width: 34rem) {
-  .row {
-    grid-template-columns: 5rem minmax(0, 1fr) 3.2rem 4rem;
-    gap: 0.4rem;
-    font-size: var(--tt-text-sm);
-  }
-}
-</style>

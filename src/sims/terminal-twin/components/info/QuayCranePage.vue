@@ -5,6 +5,7 @@ import BoxPlace from './BoxPlace.vue'
 import HourBars from './HourBars.vue'
 import MachineChips from './MachineChips.vue'
 import StateBar from './StateBar.vue'
+import StateStrip from './StateStrip.vue'
 import WaitBlocks from './WaitBlocks.vue'
 import { aroundLink, minutes, periodText } from '../../modules/infoText'
 import { vesselBayNumber } from '../../modules/locationNotation'
@@ -45,11 +46,7 @@ function showBay(mode: BayViewMode): void {
   if (vesselId && work) void info.showBay(vesselId, work.bay, mode, work.kind === 'hatch' ? null : work.kind)
 }
 
-const place = (s: number): string => `${(100 * (s - (props.data.nowS - props.data.periodS))) / props.data.periodS}%`
-const strip = computed(() =>
-  crane.value.strip.map((s) => ({ ...s, left: place(s.fromS), width: `${(100 * (s.toS - s.fromS)) / props.data.periodS}%`, named: s.activity === 'idle' && s.toS - s.fromS > props.data.periodS / 10, title: t('info.stripPart', { state: activityLabel(s.activity), time: minutes(s.toS - s.fromS) }) })),
-)
-const fullPeriod = computed(() => props.data.periodS >= 7200)
+const strip = computed(() => crane.value.strip.map((s) => ({ state: s.activity, label: activityLabel(s.activity), fromS: s.fromS, toS: s.toS, waits: s.activity === 'box' || s.activity === 'other' })))
 </script>
 
 <template>
@@ -154,25 +151,11 @@ const fullPeriod = computed(() => props.data.periodS >= 7200)
       class="card"
     >
       <h3>{{ t('info.sts.did', { period }) }}</h3>
-      <div
-        class="strip"
-        role="img"
-        :aria-label="t('info.sts.stripLabel')"
-        data-testid="tt-info-strip"
-      >
-        <i
-          v-for="s in strip"
-          :key="s.fromS"
-          :class="`state-${s.activity}`"
-          :style="{ left: s.left, width: s.width }"
-          :title="s.title"
-        ><span v-if="s.named">{{ activityLabel('idle') }}</span></i>
-      </div>
-      <p class="axis note">
-        <span>{{ fullPeriod ? t('info.hoursAgo', { n: 2 }) : t('info.start') }}</span>
-        <span v-if="fullPeriod">{{ t('info.hoursAgo', { n: 1 }) }}</span>
-        <span>{{ t('info.now') }}</span>
-      </p>
+      <StateStrip
+        :parts="strip"
+        :now-s="data.nowS"
+        :period-s="data.periodS"
+      />
       <StateBar
         :states="craneStates(crane.split)"
         legend="shares"
@@ -219,10 +202,10 @@ const fullPeriod = computed(() => props.data.periodS >= 7200)
         <WaitBlocks :blocks="crane.waitBlocks" />
       </section>
       <section class="card">
-        <h3>{{ t('info.sts.hourly') }}</h3>
+        <h3>{{ t('info.eachHour') }}</h3>
         <HourBars
           :values="crane.hourly"
-          :label="t('info.sts.hourly')"
+          :label="t('info.eachHour')"
         />
       </section>
     </div>
@@ -238,49 +221,6 @@ const fullPeriod = computed(() => props.data.periodS >= 7200)
   font-size: var(--tt-text-md);
 }
 
-.strip {
-  position: relative;
-  height: 2.5rem;
-  overflow: hidden;
-  border-radius: 6px;
-  background: var(--tt-surface-sunken);
-}
-
-.strip i {
-  position: absolute;
-  bottom: 0;
-  display: grid;
-  height: 100%;
-  background: var(--state);
-  box-shadow: inset -1px 0 var(--tt-surface-raised);
-  place-items: center;
-}
-
-/* standing still is lower than working, so waits also show without their colour */
-.strip .state-box,
-.strip .state-other {
-  height: 45%;
-}
-
-.strip span {
-  padding: 0.1rem 0.5rem;
-  border-radius: 99px;
-  background: var(--tt-surface-raised);
-  color: var(--tt-text-muted);
-  font-size: var(--tt-text-sm);
-  font-style: normal;
-}
-
-.axis {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 0.3rem;
-}
-
-.compare {
-  margin: 1rem 0 0.35rem;
-}
-
 .next li {
   display: flex;
   flex-wrap: wrap;
@@ -290,12 +230,5 @@ const fullPeriod = computed(() => props.data.periodS >= 7200)
 
 .box {
   font-weight: 600;
-}
-
-@container info (min-width: 56rem) {
-  .three {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
-  }
 }
 </style>

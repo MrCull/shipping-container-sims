@@ -87,12 +87,13 @@ body:has(.terminal-twin) {
   --tt-data-5: #3fb8c4;
   --tt-data-6: #c9c04a;
   --tt-data-7: #e07c4c;
-  /* What a machine is doing (info window). Waiting is ink, the same as in the crane plan; orange is kept free for yard cranes digging. */
+  /* What a machine is doing (info window). Waiting is ink, the same as in the crane plan; orange is digging in the yard and nothing else. */
   --tt-state-move: #2f6fd0;
   --tt-state-hatch: #9dc0ee;
   --tt-state-wait: #e9eef6;
   --tt-state-other: #3fb8c4;
   --tt-state-idle: #3d4d68;
+  --tt-state-dig: #e07a2c;
   --tt-ramp-0: #9ed0f0;
   --tt-ramp-1: #5aa9e0;
   --tt-ramp-2: #2f7fc8;
@@ -194,6 +195,7 @@ html[data-tt-theme='light'] body:has(.terminal-twin) {
 
   --tt-state-wait: #14253f;
   --tt-state-idle: #cfd6e1;
+  --tt-state-dig: #d9691e;
 
   --tt-plan-quay: #1c3a5a;
   --tt-plan-line: #6b7280;
@@ -358,6 +360,12 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .state-hatch { --state: var(--tt-state-hatch); }
 .terminal-twin .state-box { --state: var(--tt-state-wait); }
 .terminal-twin .state-other { --state: var(--tt-state-other); }
+/* yard cranes: ship boxes and trucks are both moving boxes, so two blues */
+.terminal-twin .state-ship { --state: var(--tt-state-move); }
+.terminal-twin .state-truck { --state: var(--tt-state-hatch); }
+.terminal-twin .state-jobs { --state: var(--tt-text-muted); }
+.terminal-twin .state-dig { --state: var(--tt-state-dig); }
+.terminal-twin .state-clear { --state: var(--tt-state-other); }
 /* no work is a gap, not a state of its own weight: thin stripes on the page's own background */
 .terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); }
 

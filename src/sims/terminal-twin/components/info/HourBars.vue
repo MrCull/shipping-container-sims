@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ values: readonly (number | null)[]; label: string }>()
+const props = defineProps<{ values: readonly (number | null)[]; label: string; /** A `.state-*` of `skin.css` for the bars, instead of moving boxes. */ state?: string }>()
 const store = useTwinStore()
 const top = computed(() => Math.max(1, ...props.values.map((v) => v ?? 0)))
 const text = (n: number | null): string => (n === null ? t('info.noWork') : store.fmt.number(n, 0))
@@ -22,7 +22,10 @@ const text = (n: number | null): string => (n === null ? t('info.noWork') : stor
         :key="values.length - i"
       >
         <template v-if="v !== null">
-          {{ text(v) }}<i :style="{ height: `${(100 * v) / top}%` }" />
+          {{ text(v) }}<i
+            :class="`state-${state ?? 'move'}`"
+            :style="{ height: `${(100 * v) / top}%` }"
+          />
         </template>
         <i
           v-else
@@ -58,7 +61,7 @@ const text = (n: number | null): string => (n === null ? t('info.noWork') : stor
   display: block;
   min-height: 1px;
   border-radius: 3px 3px 0 0;
-  background: var(--tt-state-move);
+  background: var(--state);
 }
 
 .bars .gap {

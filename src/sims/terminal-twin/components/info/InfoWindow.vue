@@ -273,7 +273,7 @@ select {
   font-size: var(--tt-text-md);
 }
 
-@container info (max-width: 44rem) {
+@container info (max-width: 56rem) {
   .top {
     flex-wrap: wrap;
   }

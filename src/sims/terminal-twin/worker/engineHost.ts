@@ -7,7 +7,9 @@ import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
 import { createGateBookReader } from '../modules/gateBookings'
 import { collectQuayCranes } from '../modules/quayCranes'
+import { collectYardCranes } from '../modules/yardCranes'
 import { createCraneWorkReader } from './craneWork'
+import { createYardCraneReader } from './yardCraneWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
 import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, summarizeRun, type EngineEvent, type Simulation } from '../engine'
@@ -135,6 +137,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   /** Truck visits for the gatehouse panel; reads the event log from where it left off, so a new log needs a new reader. */
   let gateBook = createGateBookReader()
   const craneWork = createCraneWorkReader()
+  const yardCraneWork = createYardCraneReader()
 
   /** Stop predicate of every run: records the first breakpoint an event hits (the run stops after it). */
   function stopAtBreakpoint(ev: EngineEvent): boolean {
@@ -490,6 +493,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return craneWork.vessel(s.eventLog(), need())
       case 'quayCranes':
         return collectQuayCranes(s.query, s.config, craneWork.cranes(s.eventLog()), at ?? s.now)
+      case 'yardCranes':
+        return collectYardCranes(s.query, s.config, yardCraneWork(s.eventLog()), craneWork.cranes(s.eventLog()), at ?? s.now)
       case 'vesselStatus':
         return collectVesselStatusInput(s.query, s.config, need())
       case 'vesselSlots':
