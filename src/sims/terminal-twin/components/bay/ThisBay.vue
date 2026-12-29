@@ -14,7 +14,7 @@ import { t } from '../../i18n/messages'
 
 /** `crane`: the one crane of the bay's packages; `followable`: the crane the Follow button names (`useFollowCrane`). */
 const props = defineProps<{ data: BayViewData; view: BayView; crane: string | null; followable: string | null; following: boolean }>()
-defineEmits<{ follow: []; hover: [at: { cell: BayCell; x: number; y: number; heavy: boolean }] }>()
+defineEmits<{ follow: []; hover: [at: { cell: BayCell; x: number; y: number; onKg?: number }] }>()
 const store = useTwinStore()
 
 /** The package row under the pointer (#431): its cells are outlined, so a bay section's several load bands show apart. */
@@ -63,7 +63,8 @@ const weight = computed(() => (store.colourBy === 'weight' ? buildBayWeight(prop
         <BayWeightSummary
           v-if="weight"
           :weight="weight"
-          :plan="store.bayPlan"
+          :view="view"
+          @go="store.setBayViewerBay($event)"
         />
         <BayPackages
           v-else

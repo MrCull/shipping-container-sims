@@ -13,7 +13,7 @@ import { presets, TTI_PRESET_NAME } from '../scenario/presets'
 const box = (id: string, grossKg: number, custody: BayBox['custody'] = 'vesselSlot'): BayBox => ({ id, size: '40', line: 'MSC', full: true, custody, grossKg })
 const slot = (id: string, row: number, tier: number, over: Partial<VesselSlotState> = {}): VesselSlotState =>
   ({ id, vesselId: 'V001', bay: 1, row, tier, half: null, purpose: 'load', containerId: null, ...over }) as VesselSlotState
-const at = (slotId: string, row: number, tier: number, grossKg: number, half: StowedBox['half'] = null, bay = 1): StowedBox => ({ slotId, bay, row, tier, half, grossKg })
+const at = (slotId: string, row: number, tier: number, grossKg: number, half: StowedBox['half'] = null, bay = 1): StowedBox => ({ slotId, bay, row, tier, half, grossKg, rob: false })
 
 /** One ROB box, one box to discharge, one booked load, one cell shared by both and one waiting for an empty (a feeder: 8 rows, 4 hold tiers). */
 const arrivalD = box('D', 10_000)
@@ -67,7 +67,7 @@ describe('balance', () => {
 })
 
 describe('heavy on light', () => {
-  const marked = (...boxes: StowedBox[]) => [...heavyOnLight(boxes, 4)]
+  const marked = (...boxes: StowedBox[]) => [...heavyOnLight(boxes, 4).keys()]
 
   it('marks a box on one more than 10 t lighter, not one exactly 10 t lighter', () => {
     expect(marked(at('low', 0, 0, 5_000), at('top', 0, 1, 15_001))).toEqual(['top'])
@@ -79,6 +79,10 @@ describe('heavy on light', () => {
     expect(marked(at('low', 0, 0, 2_000), at('beside', 1, 1, 30_000), at('other', 0, 1, 30_000, null, 2))).toEqual([])
     expect(marked(at('aft', 0, 0, 2_000, 'aft'), at('fore', 0, 1, 30_000, 'fore'))).toEqual([])
     expect(marked(at('aft', 0, 0, 2_000, 'aft'), at('fore', 0, 0, 25_000, 'fore'), at('forty', 0, 1, 30_000))).toEqual(['forty'])
+  })
+
+  it('names the weight of the lightest box under it', () => {
+    expect([...heavyOnLight([at('aft', 0, 0, 4_000, 'aft'), at('fore', 0, 0, 2_000, 'fore'), at('forty', 0, 1, 30_000)], 4)]).toEqual([['forty', 2_000]])
   })
 
   it('a box on the hatch cover does not stand on the box under it', () => {
@@ -99,7 +103,17 @@ describe('MSC Elena of the TTI baseline', () => {
     const w = buildBayWeight(data, bay04, 'load')
     const t = (kg: number) => Math.round(kg / 1000)
     expect([w.bay.totalKg, w.bay.quayKg, w.bay.waterKg].map(t)).toEqual([1129, 655, 474])
-    expect([w.heavyInBay, w.heavyOnShip, w.marked.size]).toEqual([8, 59, 8])
+    expect([w.heavyInBay.all, w.heavyOnShip.all, w.marked.size]).toEqual([8, 59, 8])
+    // those loaded here are the part that does not rest on the made-up weights of the boxes staying aboard
+    const loads = new Set(stowOf(data, 'sails').filter((b) => !b.rob).map((b) => b.slotId))
+    expect(w.heavyInBay.loadedHere).toBe([...w.marked.keys()].filter((id) => loads.has(id)).length)
+  })
+
+  it('names the bay with the most boxes on much lighter ones', () => {
+    const counts = bayOrder(data.sizeClass).map((bay) => ({ bay, count: buildBayWeight(data, bay, 'load').heavyInBay.all }))
+    const { worst, heavyOnShip } = buildBayWeight(data, bay04, 'load')
+    expect(worst).toEqual(counts.find((c) => c.count === Math.max(...counts.map((x) => x.count))))
+    expect(counts.reduce((n, c) => n + c.count, 0)).toBe(heavyOnShip.all)
   })
 
   it.each<BayPlan>(['discharge', 'load'])('%s plan: the weights in the drawn cells add up to the stack totals, in every bay', (plan) => {

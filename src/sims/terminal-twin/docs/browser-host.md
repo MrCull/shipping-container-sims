@@ -467,13 +467,15 @@ tests `tests/bay-weight.test.ts`), over the display-time data like the rest of t
 - Three stows (`stowOf`): `sails` = ROB plus the box booked to each cell (an empty not chosen yet weighs the tare of its size),
   `now` = ROB plus the boxes in her cells, `arrived` = ROB plus every box she brought. The side column always speaks of
   `sails` (and `now` for the whole ship). The drawing follows the plan: Load plan draws `sails`, Discharge plan `arrived`.
-- Cells: tonnes, shaded on one hue from 2 to 32 t; the number hides when the cell is under 16 px wide. ROB boxes are shaded too,
+- Cells: tonnes, shaded on one hue from 2 to 32 t; the number hides when the cell is under 16 px wide, and a line then says to
+  enlarge the window (`tt-bay-too-small`). ROB boxes are shaded too,
   with a cut corner. The 3D view keeps its light, medium and heavy colours. Under each cross-section
   (`tt-bay-stacks-fore|aft`) a bar and the total of each whole stack: deck, hold and both halves, so the same under both.
 - Red outline: a box standing directly on one more than 10 t lighter (`heavyOnLight`: same bay and row, the tier just below,
   overlapping half). The lowest tier on deck stands on the hatch cover, so it is never marked.
 - Side column (`tt-bay-weight`): the bay's weight and its share on deck, three balance bars (`tt-bay-balance-bay|shipNow|shipSails`,
-  quay side is internal row 0; the middle row of an odd beam counts for neither side) and the boxes on much lighter ones.
+  quay side is internal row 0; the middle row of an odd beam counts for neither side) and the boxes on much lighter ones, all of
+  them and those loaded here (the rest stay aboard, so their weights are made up), with a link to the bay that has the most.
 - Limits: the weights of boxes staying aboard are drawn at random when the scenario starts (`scenario/robBays.ts`), so the
   balance is only as real as that draw. The sim has no stack weight limits, ballast or stability, so none are shown.
 

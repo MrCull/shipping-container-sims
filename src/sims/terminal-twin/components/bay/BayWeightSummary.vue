@@ -4,12 +4,13 @@
  * quay side against the water side, and the boxes standing on much lighter ones. Figures: `modules/bayWeight.ts`.
  */
 import { computed } from 'vue'
-import type { BayPlan } from '../../modules/bayView'
+import type { BayView } from '../../modules/bayView'
 import { HEAVY_ON_LIGHT_KG, type Balance, type BayWeight } from '../../modules/bayWeight'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ weight: BayWeight; plan: BayPlan }>()
+const props = defineProps<{ weight: BayWeight; view: BayView }>()
+defineEmits<{ go: [bay: number] }>()
 const store = useTwinStore()
 
 const mass = (kg: number): string => store.fmt.mass(kg / 1000, 0)
@@ -41,6 +42,21 @@ const balances = computed(() =>
     }
   }),
 )
+
+/** The bay with the most boxes on much lighter ones, unless it is the one on show. */
+const worst = computed(() => {
+  const w = props.weight.worst
+  const at = w && w.bay !== props.view.bay ? props.view.strip.find((e) => e.bay === w.bay) : undefined
+  return w && at ? { bay: w.bay, text: t('bayViewer.weight.worst', { bay: String(at.number).padStart(2, '0'), n: store.fmt.number(w.count, 0) }) } : null
+})
+const heavyRows = computed(() => {
+  const { heavyInBay: bay, heavyOnShip: ship } = props.weight
+  const n = (v: number): string => store.fmt.number(v, 0)
+  return [
+    { id: 'all', label: t('bayViewer.weight.heavyAll'), bay: n(bay.all), ship: n(ship.all) },
+    { id: 'loaded', label: t('bayViewer.weight.heavyLoaded'), bay: n(bay.loadedHere), ship: n(ship.loadedHere) },
+  ]
+})
 
 const onDeck = computed(() => {
   const { bay, deckKg } = props.weight
@@ -100,25 +116,56 @@ const onDeck = computed(() => {
       <p class="label">
         {{ t('bayViewer.weight.heavyText', { mass: mass(HEAVY_ON_LIGHT_KG) }) }}
       </p>
-      <p class="heavy">
-        <span><strong data-testid="tt-bay-heavy-bay">{{ store.fmt.number(weight.heavyInBay, 0) }}</strong> {{ t('bayViewer.weight.heavyBay') }}</span>
-        <span><strong data-testid="tt-bay-heavy-ship">{{ store.fmt.number(weight.heavyOnShip, 0) }}</strong> {{ t('bayViewer.weight.heavyShip') }}</span>
-      </p>
+      <table>
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">
+              {{ t('bayViewer.weight.heavyBay') }}
+            </th>
+            <th scope="col">
+              {{ t('bayViewer.weight.heavyShip') }}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="r in heavyRows"
+            :key="r.id"
+            :data-testid="`tt-bay-heavy-${r.id}`"
+          >
+            <th scope="row">
+              {{ r.label }}
+            </th>
+            <td>{{ r.bay }}</td>
+            <td>{{ r.ship }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <button
+        v-if="worst"
+        type="button"
+        class="worst"
+        data-testid="tt-bay-heavy-worst"
+        @click="$emit('go', worst.bay)"
+      >
+        {{ worst.text }}
+      </button>
       <p
-        v-if="plan === 'discharge' && weight.heavyInBay > 0"
+        v-if="view.plan === 'discharge' && weight.heavyInBay.all > 0"
         class="label"
       >
         {{ t('bayViewer.weight.seeLoadPlan') }}
       </p>
     </div>
 
-    <p
+    <details
       class="limits"
-      :title="t('bayViewer.weight.limitsTip')"
       data-testid="tt-bay-weight-limits"
     >
-      {{ t('bayViewer.weight.limits') }}
-    </p>
+      <summary>{{ t('bayViewer.weight.limits') }}</summary>
+      <p>{{ t('bayViewer.weight.limitsTip') }}</p>
+    </details>
   </div>
 </template>
 
@@ -193,18 +240,55 @@ strong {
   font-weight: 600;
 }
 
-.heavy {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 1rem;
+table {
+  width: 100%;
+  margin: 0.35rem 0;
+  border-collapse: collapse;
+}
+
+th {
+  color: var(--tt-text-muted);
+  font-weight: 400;
+  text-align: left;
+}
+
+thead th {
+  font-size: var(--tt-text-xs);
+}
+
+td,
+thead th {
+  text-align: right;
+}
+
+tbody td {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.worst {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--tt-accent);
+  font: inherit;
+  text-align: left;
+}
+
+.worst:hover {
+  text-decoration: underline;
 }
 
 .limits {
-  width: fit-content;
   font-size: var(--tt-text-xs);
-  text-decoration: underline dotted;
-  text-underline-offset: 3px;
-  cursor: help;
+}
+
+.limits summary {
+  cursor: pointer;
+}
+
+.limits p {
+  margin-top: 0.35rem;
 }
 </style>

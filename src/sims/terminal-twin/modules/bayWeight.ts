@@ -27,6 +27,8 @@ export interface StowedBox {
   tier: number
   half: CellHalf
   grossKg: number
+  /** Stays aboard (ROB): never worked at this terminal, and its weight is made up. */
+  rob: boolean
 }
 
 /** A box is marked when it stands on one lighter than itself by more than this. */
@@ -41,13 +43,13 @@ export const shadeOf = (grossKg: number): number => Math.min(1, Math.max(0, (gro
 
 /** The boxes of one stow. A box without a known weight (a save from before spec #106) weighs 0. */
 export function stowOf(data: BayViewData, stow: Stow): StowedBox[] {
-  const out: StowedBox[] = data.robBoxes.map(({ slotId, bay, row, tier, half, grossKg }) => ({ slotId, bay, row, tier, half, grossKg }))
+  const out: StowedBox[] = data.robBoxes.map(({ slotId, bay, row, tier, half, grossKg }) => ({ slotId, bay, row, tier, half, grossKg, rob: true }))
   for (const s of data.slots) {
     const shared = data.shared?.[s.id]
     const discharge = shared ? shared.arrival : s.purpose === 'discharge' ? data.boxes[s.id] : undefined
     const load = shared ? shared.load : s.purpose === 'discharge' ? undefined : data.boxes[s.id]
     const put = (grossKg: number): void => {
-      out.push({ slotId: s.id, bay: s.bay, row: s.row, tier: s.tier, half: s.half, grossKg })
+      out.push({ slotId: s.id, bay: s.bay, row: s.row, tier: s.tier, half: s.half, grossKg, rob: false })
     }
     const aboard = (b: BayBox | undefined): b is BayBox => b?.custody === 'vesselSlot'
     if (stow === 'arrived') {
@@ -83,10 +85,10 @@ export function balanceOf(boxes: readonly StowedBox[], rows: number): Balance {
 }
 
 /**
- * Slot ids of the boxes standing directly on one more than 10 t lighter. A 40 ft box stands on both 20 ft halves under
+ * The boxes standing directly on one more than 10 t lighter, by slot id, each with the weight of the (lightest) box under it. A 40 ft box stands on both 20 ft halves under
  * it. The lowest tier on deck stands on a hatch cover, not on the box under the cover, so it is never marked.
  */
-export function heavyOnLight(boxes: readonly StowedBox[], holdTiers: number): Set<string> {
+export function heavyOnLight(boxes: readonly StowedBox[], holdTiers: number): Map<string, number> {
   const at = new Map<string, StowedBox[]>()
   const key = (b: StowedBox, tier: number): string => `${b.bay}:${b.row}:${tier}`
   for (const b of boxes) {
@@ -95,13 +97,20 @@ export function heavyOnLight(boxes: readonly StowedBox[], holdTiers: number): Se
     if (cell) cell.push(b)
     else at.set(k, [b])
   }
-  const out = new Set<string>()
+  const out = new Map<string, number>()
   for (const b of boxes) {
     if (b.tier === holdTiers) continue
-    const under = at.get(key(b, b.tier - 1)) ?? []
-    if (under.some((u) => (u.half === null || b.half === null || u.half === b.half) && b.grossKg - u.grossKg > HEAVY_ON_LIGHT_KG)) out.add(b.slotId)
+    const under = (at.get(key(b, b.tier - 1)) ?? []).filter((u) => u.half === null || b.half === null || u.half === b.half)
+    const lightest = Math.min(...under.map((u) => u.grossKg))
+    if (b.grossKg - lightest > HEAVY_ON_LIGHT_KG) out.set(b.slotId, lightest)
   }
   return out
+}
+
+/** Boxes on much lighter ones: all of them, and those loaded at this call (the others came aboard with a made-up weight). */
+export interface HeavyCount {
+  all: number
+  loadedHere: number
 }
 
 export interface BayWeight {
@@ -111,13 +120,15 @@ export interface BayWeight {
   shipNow: Balance
   shipSails: Balance
   /** Boxes on much lighter ones when she sails. */
-  heavyInBay: number
-  heavyOnShip: number
+  heavyInBay: HeavyCount
+  heavyOnShip: HeavyCount
+  /** The bay with the most of them, the bow-most of equals; null when there are none. */
+  worst: { bay: number; count: number } | null
   /** The stow the cross-sections draw (`stowOfPlan`): each stack of the bay, quay side first, the weight in each slot, and its marked slots. */
   drawn: Stow
   stacksKg: number[]
   slotKg: Map<string, number>
-  marked: Set<string>
+  marked: Map<string, number>
 }
 
 export function buildBayWeight(data: BayViewData, bay: number, plan: BayPlan): BayWeight {
@@ -126,6 +137,12 @@ export function buildBayWeight(data: BayViewData, bay: number, plan: BayPlan): B
   const inBay = sails.filter((b) => b.bay === bay)
   const drawn = stowOfPlan(plan)
   const shown = drawn === 'sails' ? inBay : stowOf(data, drawn).filter((b) => b.bay === bay)
+  const heavy = heavyOnLight(sails, holdTiers)
+  const heavyBoxes = sails.filter((b) => heavy.has(b.slotId))
+  const count = (boxes: readonly StowedBox[]): HeavyCount => ({ all: boxes.length, loadedHere: boxes.filter((b) => !b.rob).length })
+  const perBay = new Map<number, number>()
+  for (const b of heavyBoxes) perBay.set(b.bay, (perBay.get(b.bay) ?? 0) + 1)
+  const [worst] = [...perBay].sort((a, b) => b[1] - a[1] || b[0] - a[0])
   const stacksKg = new Array<number>(rows).fill(0)
   for (const b of shown) stacksKg[b.row] += b.grossKg
   return {
@@ -133,8 +150,9 @@ export function buildBayWeight(data: BayViewData, bay: number, plan: BayPlan): B
     deckKg: inBay.reduce((n, b) => n + (b.tier >= holdTiers ? b.grossKg : 0), 0),
     shipNow: balanceOf(stowOf(data, 'now'), rows),
     shipSails: balanceOf(sails, rows),
-    heavyInBay: heavyOnLight(inBay, holdTiers).size,
-    heavyOnShip: heavyOnLight(sails, holdTiers).size,
+    heavyInBay: count(heavyBoxes.filter((b) => b.bay === bay)),
+    heavyOnShip: count(heavyBoxes),
+    worst: worst ? { bay: worst[0], count: worst[1] } : null,
     drawn,
     stacksKg,
     slotKg: new Map(shown.map((b) => [b.slotId, b.grossKg])),

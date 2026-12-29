@@ -4,7 +4,7 @@
  * Draws the view-model of `modules/bayView.ts`; the cell colours are the same as the 3D view's, except by weight (#512):
  * then `weight` shades each cell by its box's tonnes, with the number in it and the total under each stack.
  */
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import type { BayCell, BayView, CellStatus } from '../../modules/bayView'
 import { colourKeyLabel } from '../../modules/colourLabels'
 import { COLOUR_BY_MODES, type ColourBy } from '../../modules/colourBy'
@@ -15,7 +15,7 @@ import { t, type MessageKey } from '../../i18n/messages'
 
 /** `focusPackage`: the work package whose cells are outlined. */
 const props = defineProps<{ view: BayView; focusPackage: string | null; weight: BayWeight | null }>()
-const emit = defineEmits<{ hover: [at: { cell: BayCell; x: number; y: number; heavy: boolean }] }>()
+const emit = defineEmits<{ hover: [at: { cell: BayCell; x: number; y: number; onKg?: number }] }>()
 const store = useTwinStore()
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
@@ -47,7 +47,7 @@ const heavyBy = computed(() => store.fmt.mass(HEAVY_ON_LIGHT_KG / 1000, 0))
 /** The heaviest stack of the bay fills its space under the drawing; the others are drawn to the same scale. */
 const heaviest = computed(() => Math.max(1, ...(props.weight?.stacksKg ?? [])))
 
-const hover = (cell: BayCell, e: MouseEvent): void => emit('hover', { cell, x: e.clientX, y: e.clientY, heavy: props.weight?.marked.has(cell.slotId) ?? false })
+const hover = (cell: BayCell, e: MouseEvent): void => emit('hover', { cell, x: e.clientX, y: e.clientY, onKg: props.weight?.marked.get(cell.slotId) })
 
 /** The property modes fill a cell with the colour the 3D view uses for that value (the state shows in marks over it); by weight it is a shade. */
 function cellStyle(c: BayCell): Record<string, string> | undefined {
@@ -55,6 +55,16 @@ function cellStyle(c: BayCell): Record<string, string> | undefined {
   if (kg > 0) return { '--shade': `${Math.round(100 * shadeOf(kg))}%` }
   return c.colour === null ? undefined : { backgroundColor: c.colour }
 }
+
+/** By weight, cells under this width (CSS px) hide their number (the container query of `.t`): then a line says how to read it. */
+const READABLE_PX = 16
+const panels = ref<HTMLElement | null>(null)
+const cellPx = ref(Infinity)
+const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
+  cellPx.value = panels.value?.querySelector('.pos')?.clientWidth || Infinity
+})
+onMounted(() => panels.value && sizes?.observe(panels.value))
+onBeforeUnmount(() => sizes?.disconnect())
 
 /** `default` shows the state of each cell; every other mode is the Colour by menu's. */
 const stateMode = computed(() => store.colourBy === 'default')
@@ -77,6 +87,7 @@ function legendText(key: string): string {
       {{ t('bayViewer.robBay') }}
     </p>
     <div
+      ref="panels"
       class="panels"
       :style="{ '--tiers': tierCount }"
     >
@@ -194,6 +205,10 @@ function legendText(key: string): string {
       data-testid="tt-bay-stacks-note"
     >
       {{ t(`bayViewer.weight.stacks.${weight.drawn}` as MessageKey) }}
+      <strong
+        v-if="cellPx < READABLE_PX"
+        data-testid="tt-bay-too-small"
+      >{{ t('bayViewer.weight.tooSmall') }}</strong>
     </p>
 
     <ul

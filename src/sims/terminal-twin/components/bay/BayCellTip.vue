@@ -1,13 +1,12 @@
 <script setup lang="ts">
-/** Tooltip of a cell of the bay viewer: its place and the box in it. Fixed at the pointer (client coordinates). `heavy`: the box is marked as standing on a much lighter one. */
+/** Tooltip of a cell of the bay viewer: its place and the box in it. Fixed at the pointer (client coordinates). `onKg`: the weight of the much lighter box it stands on. */
 import { computed } from 'vue'
 import type { BayCell } from '../../modules/bayView'
-import { HEAVY_ON_LIGHT_KG } from '../../modules/bayWeight'
 import { statusText } from '../../modules/bayText'
 import { useTwinStore } from '../../store/twinStore'
 import { t, type MessageKey } from '../../i18n/messages'
 
-const props = defineProps<{ cell: BayCell; x: number; y: number; heavy: boolean }>()
+const props = defineProps<{ cell: BayCell; x: number; y: number; onKg?: number }>()
 const store = useTwinStore()
 
 const tipRows = computed(() => {
@@ -24,7 +23,8 @@ const tipRows = computed(() => {
   if (d.pol) rows.push({ label: t('inspector.fact.pol'), value: d.pol })
   if (d.pod) rows.push({ label: t('inspector.fact.pod'), value: d.pod })
   if (d.grossKg !== undefined) rows.push({ label: t('inspector.fact.grossWeight'), value: t('inspector.kg', { n: store.fmt.number(d.grossKg, 0) }) })
-  if (props.heavy) rows.push({ label: t('bayViewer.tip.standsOn'), value: t('bayViewer.tip.lighterBox', { mass: store.fmt.mass(HEAVY_ON_LIGHT_KG / 1000, 0) }) })
+  if (props.onKg !== undefined && d.grossKg !== undefined)
+    rows.push({ label: t('bayViewer.tip.standsOn'), value: t('bayViewer.tip.lighterBox', { mass: store.fmt.mass(props.onKg / 1000), less: store.fmt.mass((d.grossKg - props.onKg) / 1000) }) })
   if (d.weightClass) rows.push({ label: t('inspector.fact.weightClass'), value: t(`inspector.weightClass.${d.weightClass}` as MessageKey) })
   if (d.full !== undefined) rows.push({ label: t('inspector.fact.load'), value: t(`inspector.load.${d.full ? 'full' : 'empty'}` as MessageKey) })
   if (d.emptyFor) rows.push({ label: t('bayViewer.tip.emptyFor'), value: [d.emptyFor.isoType ?? d.emptyFor.size, d.emptyFor.line].join(' · ') })

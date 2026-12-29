@@ -4,7 +4,7 @@
  * This bay (`bay/ThisBay.vue`) or the crane plan (`CranePlanView.vue`). All the grouping and status logic is the pure
  * view-model in `modules/bayView.ts`; the components only draw it. Refreshes once a second while open (never per frame).
  */
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import CranePlanView from './CranePlanView.vue'
 import BayCellTip from './bay/BayCellTip.vue'
 import ThisBay from './bay/ThisBay.vue'
@@ -43,7 +43,9 @@ const pad2 = (n: number): string => String(n).padStart(2, '0')
 const { bayCrane, followed, followable, toggleFollow } = useFollowCrane(view)
 
 /** The cell under the pointer and where to draw its tooltip (client coordinates). */
-const hovered = ref<{ cell: BayCell; x: number; y: number; heavy: boolean } | null>(null)
+const hovered = ref<{ cell: BayCell; x: number; y: number; onKg?: number } | null>(null)
+/** The drawing changed under the pointer: the tooltip would describe a cell that is gone. */
+watch([() => store.bayViewerBay, () => store.bayPlan, () => store.colourBy, () => store.bayViewMode], () => (hovered.value = null))
 
 onMounted(() => {
   timer = setInterval(() => {

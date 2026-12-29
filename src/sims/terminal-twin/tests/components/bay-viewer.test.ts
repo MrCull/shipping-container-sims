@@ -109,6 +109,12 @@ describe('bay viewer', () => {
     expect(tip).toMatch(/VESSEL\.V01\.\d\d\.\d\d\.\d\d/)
     expect(tip).toContain('Port of discharge (POD)')
     expect(tip).toContain('Planned discharge')
+    // a change of plan redraws the cells: the tooltip of the old one goes
+    await w.get('[data-testid=tt-bay-plan-load]').trigger('click')
+    expect(w.find('[data-testid=tt-bay-tooltip]').exists()).toBe(false)
+    await w.get('[data-testid=tt-bay-plan-discharge]').trigger('click')
+    await w.get('[data-testid=tt-bay-cell][data-status=planned-discharge]').trigger('mouseenter')
+    expect(w.find('[data-testid=tt-bay-tooltip]').exists()).toBe(true)
     await w.get('[data-testid=tt-bay-viewer]').trigger('mouseleave')
     expect(w.find('[data-testid=tt-bay-tooltip]').exists()).toBe(false)
   })
@@ -168,8 +174,17 @@ describe('bay viewer', () => {
     expect(total).toBeGreaterThan(0)
     expect(Math.abs(stacks('fore').reduce((a, b) => a + b, 0) - total)).toBeLessThanOrEqual(stacks('fore').length / 2)
     for (const id of ['bay', 'shipNow', 'shipSails']) expect(w.get(`[data-testid=tt-bay-balance-${id}]`).text()).toMatch(/t more on the (quay|water) side|The same on both sides/)
-    expect(w.get('[data-testid=tt-bay-heavy]').text()).toMatch(/\d+ in this bay\s*\d+ on the whole ship/)
-    expect(w.get('[data-testid=tt-bay-weight-limits]').attributes('title')).toContain('drawn at random')
+    expect(w.get('[data-testid=tt-bay-heavy-all]').text()).toMatch(/All boxes\s*\d+\s*\d+/)
+    expect(w.get('[data-testid=tt-bay-heavy-loaded]').text()).toMatch(/Loaded here\s*\d+\s*\d+/)
+    expect(w.get('[data-testid=tt-bay-weight-limits]').text()).toContain('drawn at random')
+    // the link lands on the bay with the most boxes on much lighter ones, which then has as many as it said
+    const worst = /bay (\d+), which has the most: (\d+)/
+    for (const b of strip(w)) if (!w.find('[data-testid=tt-bay-heavy-worst]').exists()) await b.trigger('click')
+    const [, bay, count] = worst.exec(w.get('[data-testid=tt-bay-heavy-worst]').text())!
+    await w.get('[data-testid=tt-bay-heavy-worst]').trigger('click')
+    expect(heading(w)).toContain(`Bay ${bay}`)
+    expect(w.get('[data-testid=tt-bay-heavy-all] td').text()).toBe(count)
+    expect(w.find('[data-testid=tt-bay-heavy-worst]').exists()).toBe(false)
   })
 
   it('the Discharge plan | Load plan switch shows one plan at a time, with the boxes left per plan and its own key', async () => {
