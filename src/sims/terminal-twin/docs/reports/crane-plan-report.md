@@ -74,6 +74,8 @@ Mean start error, average of the vessels:
 | Peak day, seed 3 | 4,258 s | 1,327 s | -69 % |
 | Baseline (used for the calibration) | 3,260 s | 1,579 s | -52 % |
 
+**`hatch-clear`** (opt-in) scores its bay orders on these times. On the peak day, seed 99, it chose the same plans as before, so its result does not change (71.0 h, 15,285 s of rail wait; `as-today` 71.0 h, 13,901 s). Its mean start error falls from 3,617 to 1,063 s.
+
 **Rail wait more than a factor of two off.** Three of the 14 vessels in these runs. Peak day V001, seed 99: 1,259 s predicted, 396 s actual. Baseline V001: 293 s and 783 s. Baseline V004: 1,477 s and 12,945 s. After the start of a ship, a wait depends on whether two neighbours reach adjoining bays at the same moment, and a few minutes either way decides it. In the baseline two of V004's cranes met in adjoining bays three times, for about an hour each. A plan made hours ahead cannot place that.
 
 **Known limits.** The first hours of the peak day run slower than the pace (V001 on seed 3 finishes 1.4 h after its prediction): one average cannot cover them. The pace belongs to the TTI layout: with other shuttle or yard crane numbers it is only a starting point. "Small automated" and the fixtures have no pace and keep the nominal estimate.
