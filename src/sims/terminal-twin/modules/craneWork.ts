@@ -1,8 +1,10 @@
 /**
- * What each crane of a vessel has done so far, for the Crane plan view's cards: pure TS, no Vue, no engine values. The
- * worker collects the raw times from the event log (`worker/craneWork.ts`); `craneSummary` reads them at the time the 3D
+ * What each quay crane has done so far: pure TS, no Vue, no engine values. The worker collects the raw times from the
+ * event log (`worker/craneWork.ts`) into one `CraneLog` per crane. The Crane plan view's cards read a vessel's part of it
+ * (`craneWorkOn`, `craneSummary`), the quay crane pages the whole of it (`modules/quayCranes.ts`), both at the time the 3D
  * view shows, since the engine runs ahead of it.
  */
+import type { StsTimeBucket } from '../engine'
 
 /**
  * Why a crane stands still: `box` the box to load is not there, `ground` no room on the quay for a box off the ship,
@@ -10,6 +12,43 @@
  */
 export const WAIT_KINDS = ['box', 'ground', 'lashing', 'rail'] as const
 export type WaitKind = (typeof WAIT_KINDS)[number]
+
+const WAIT_OF: Partial<Record<StsTimeBucket, WaitKind>> = { box: 'box', ground: 'ground', lashing: 'lashing', rail: 'rail', reposition: 'rail' }
+
+/** A stretch of a crane's time in one bucket of `engine/stsProductivity.ts`; it lasts until the next span starts. */
+export interface CraneSpan {
+  bucket: StsTimeBucket
+  fromS: number
+  /** The box it waits for (`box` only). */
+  boxId?: string
+}
+
+/** A crane's stay at one vessel. `spans` and `moves` are its part of the log's lists: first index, and end (null = still there). */
+export interface CraneCall {
+  vesselId: string
+  startS: number
+  doneS: number | null
+  spans: [number, number | null]
+  moves: [number, number | null]
+}
+
+/** Everything read about one crane, over all its vessels, in time order. */
+export interface CraneLog {
+  stsId: string
+  /** Start of its first package of the run. */
+  startS: number
+  spans: CraneSpan[]
+  /** Boom turns planned inside a `cycle` span (passing a vessel's bridge). */
+  booms: { fromS: number; toS: number }[]
+  /** Set-down time of every box, on the quay or on the ship. */
+  moveTimes: number[]
+  /** Lifts that took two boxes at once. */
+  twinTimes: number[]
+  /** When each box was lifted. */
+  pickedAt: Map<string, number>
+  calls: CraneCall[]
+  packages: { id: string; startS: number }[]
+}
 
 export interface CraneWait {
   kind: WaitKind
@@ -27,6 +66,25 @@ export interface CraneWork {
   /** Set-down time of every box, on the quay or on the ship. */
   moveTimes: number[]
   waits: CraneWait[]
+}
+
+/** One crane's work on one vessel, or null when it never started there. */
+export function craneWorkOn(log: CraneLog, vesselId: string): CraneWork | null {
+  const calls = log.calls.filter((c) => c.vesselId === vesselId)
+  if (calls.length === 0) return null
+  const waits: CraneWait[] = []
+  for (const { spans } of calls) {
+    let open: CraneWait | null = null
+    for (let i = spans[0]; i < (spans[1] ?? log.spans.length); i++) {
+      const kind = WAIT_OF[log.spans[i].bucket]
+      const toS = log.spans[i + 1]?.fromS ?? null
+      if (open && open.kind === kind) open.toS = toS
+      else if (kind) waits.push((open = { kind, fromS: log.spans[i].fromS, toS }))
+      else open = null
+    }
+  }
+  const moveTimes = calls.flatMap(({ moves }) => log.moveTimes.slice(moves[0], moves[1] ?? undefined))
+  return { stsId: log.stsId, startS: calls[0].startS, doneS: calls[calls.length - 1].doneS, moveTimes, waits }
 }
 
 export interface CraneSummary {

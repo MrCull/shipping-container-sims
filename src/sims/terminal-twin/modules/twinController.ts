@@ -390,8 +390,8 @@ export class TwinController {
     return this.flatOut<EventSummary | null>({ op: 'step' }, (info) => info.now)
   }
 
-  async query<T = unknown>(kind: QueryKind, id?: string): Promise<T> {
-    const res = await this.call<T>({ op: 'query', kind, id })
+  async query<T = unknown>(kind: QueryKind, id?: string, at?: number): Promise<T> {
+    const res = await this.call<T>({ op: 'query', kind, id, at })
     if (!res) throw new Error('Scenario was replaced during the query')
     return res.result
   }

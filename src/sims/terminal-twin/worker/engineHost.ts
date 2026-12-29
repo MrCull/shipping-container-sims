@@ -6,6 +6,7 @@
 import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
 import { createGateBookReader } from '../modules/gateBookings'
+import { collectQuayCranes } from '../modules/quayCranes'
 import { createCraneWorkReader } from './craneWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
@@ -461,11 +462,11 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       case 'export':
         return exportRun(requireSim(), req.kind)
       case 'query':
-        return query(requireSim(), req.kind, req.id)
+        return query(requireSim(), req.kind, req.id, req.at)
     }
   }
 
-  function query(s: Simulation, kind: QueryKind, id?: string): unknown {
+  function query(s: Simulation, kind: QueryKind, id?: string, at?: number): unknown {
     const need = () => {
       if (!id) throw new Error(`query ${kind} needs an id`)
       return id
@@ -486,7 +487,9 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       case 'cranePlan':
         return s.cranePlan(need())
       case 'craneWork':
-        return craneWork(s.eventLog(), need())
+        return craneWork.vessel(s.eventLog(), need())
+      case 'quayCranes':
+        return collectQuayCranes(s.query, s.config, craneWork.cranes(s.eventLog()), at ?? s.now)
       case 'vesselStatus':
         return collectVesselStatusInput(s.query, s.config, need())
       case 'vesselSlots':

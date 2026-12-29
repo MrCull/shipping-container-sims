@@ -1,0 +1,96 @@
+/* Shared look of the info window's pages (each imports it scoped). */
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: var(--tt-text-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+p {
+  margin: 0;
+}
+
+.lead {
+  max-width: 70ch;
+  margin: 0.9rem 0;
+  font-size: 1.15rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.note {
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tt-accent);
+  font: inherit;
+  text-align: inherit;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10.5rem), 1fr));
+  gap: 0.9rem 1.25rem;
+  margin: 0 0 1.2rem;
+  padding: 0.9rem 0;
+  border-block: 1px solid var(--tt-border);
+}
+
+.facts strong {
+  display: block;
+  font-size: 1.35rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
+.facts strong.bad {
+  color: var(--tt-danger);
+}
+
+.facts span,
+.facts p {
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+  line-height: 1.45;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--tt-text-md);
+}
+
+.list li {
+  padding: 0.45rem 0;
+  border-bottom: 1px solid var(--tt-border);
+}
+
+.list .pair {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.columns {
+  display: grid;
+  gap: 1.6rem;
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+  background: var(--state);
+}

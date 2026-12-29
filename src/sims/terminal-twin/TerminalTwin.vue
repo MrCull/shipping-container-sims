@@ -7,6 +7,7 @@ import FinalReport from './components/FinalReport.vue'
 import KpiStrip from './components/KpiStrip.vue'
 import BayViewer from './components/BayViewer.vue'
 import GatehousePanel from './components/GatehousePanel.vue'
+import InfoWindow from './components/info/InfoWindow.vue'
 import DepartureBanner from './components/DepartureBanner.vue'
 import EventFeedPanel from './components/debug/EventFeedPanel.vue'
 import InspectorPanel from './components/debug/InspectorPanel.vue'
@@ -18,6 +19,7 @@ import SavesDialog from './components/modals/SavesDialog.vue'
 import ShortcutHelp from './components/modals/ShortcutHelp.vue'
 import { useTwinScene } from './composables/useTwinScene'
 import { useTwinShortcuts } from './composables/useTwinShortcuts'
+import { useInfoStore } from './store/infoStore'
 import { useTwinStore } from './store/twinStore'
 import { applyTheme, useThemeStore } from './store/themeStore'
 import { describeEndReason } from './modules/endReason'
@@ -25,6 +27,7 @@ import { t } from './i18n/messages'
 import { quayNote } from './modules/microcopy'
 
 const store = useTwinStore()
+const info = useInfoStore()
 const soundPanel = ref<InstanceType<typeof AdvancedSounds>>()
 defineExpose({
   advancedAudio: computed(() => soundPanel.value && { label: t('sounds.title'), open: soundPanel.value.open }),
@@ -154,6 +157,7 @@ onBeforeUnmount(() => {
       >
         {{ store.toast.text }}
       </div>
+      <InfoWindow v-if="store.hasScenario && info.page" />
       <DashboardHost v-if="store.dashboardOpen && store.hasScenario" />
     </div>
     <ShortcutHelp v-if="store.helpOpen && store.phase === 'running'" />
