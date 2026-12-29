@@ -142,10 +142,18 @@ export async function pullRequest(number) {
   }
 }
 
+/**
+ * The PR's own commits. `pulls/<n>/commits` and `pr.base.sha` can lag behind a sync with main, and then count the PRs that
+ * came in with it as this one's (#506 listed #502), so compare with the base branch as it is now.
+ */
+export function ownCommits(pr, list = pages) {
+  return list(`compare/${pr.base.ref}...${pr.head.sha}`, (page) => page.commits).map(({ commit }) => splitMessage(commit.message))
+}
+
 /** The paths changed on each side since the PR and main parted. */
 function changedSince(pr) {
   const files = (range) => (api(`compare/${range}`).files ?? []).map((f) => f.filename)
-  return [files(`${pr.base.sha}...${pr.head.sha}`), files(`${pr.head.sha}...${pr.base.ref}`)]
+  return [files(`${pr.base.ref}...${pr.head.sha}`), files(`${pr.head.sha}...${pr.base.ref}`)]
 }
 
 async function main(argv) {
@@ -155,8 +163,7 @@ async function main(argv) {
     return 2
   }
   const pr = await pullRequest(number)
-  const commits = pages(`pulls/${number}/commits`).map(({ commit }) => splitMessage(commit.message))
-  const { subject, body } = squashMessage({ number: pr.number, title: pr.title, commits })
+  const { subject, body } = squashMessage({ number: pr.number, title: pr.title, commits: ownCommits(pr) })
   console.log(`${subject}\n\n${body}\n`)
   const main = readMain()
   console.log(describeMain(main))
