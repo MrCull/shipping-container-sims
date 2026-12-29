@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Component test: the info window with the quay crane (#514) and yard crane pages (#516), with the real stores over the engine host in-process.
+ * Component test: the info window with the quay crane (#514), shuttle (#515) and yard crane pages (#516), with the real stores over the engine host in-process.
  * Asserts the ways round it (up, across, back, 3D), what a crane's page says, and that it only asks the engine while open.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -9,6 +9,7 @@ import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { EngineResponse } from '../../modules/engineClient'
 import type { QuayCranesData } from '../../modules/quayCranes'
 import type { YardCranesData } from '../../modules/yardCranes'
+import type { ShuttlesData } from '../../modules/shuttles'
 import type { TwinView } from '../../store/twinStore'
 import { createEngineHost } from '../../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
@@ -113,15 +114,61 @@ it('goes from a selected crane to its page, up to them all, across to another, b
   expect(cameraTo).toHaveBeenCalledWith('STS03')
 })
 
-it('offers no page for a machine that has none', async () => {
-  const store = await boot('shc-1sts-2shc-1wtp', 300)
-  store.select('SHC01')
+it('offers no page for something that has none', async () => {
+  const store = await boot('crane-split-4sts', 300)
+  store.select('V001')
   const inspector = show(InspectorPanel)
   await flushPromises()
-  expect(id(inspector, 'tt-entity-heading').text()).toContain('SHC01')
+  expect(id(inspector, 'tt-entity-heading').text()).toContain('V001')
   expect(inspector.find('[data-testid=tt-open-info]').exists()).toBe(false)
-  useInfoStore().open({ page: 'machine', id: 'SHC01' })
+  useInfoStore().open({ page: 'machine', id: 'V001' })
+  useInfoStore().open({ page: 'type', kind: 'shc' }) // the scenario has no shuttles
   expect(useInfoStore().page).toBeNull()
+})
+
+it('goes from a shuttle to its quay crane and back to the shuttle, with the block as text', async () => {
+  const store = await boot('shc-queue-chained', 1)
+  await store.controller()!.runUntil({ eventType: 'ShcPicked' })
+  await store.controller()!.runTo(store.controller()!.displayTime + 1)
+  store.sync()
+  const info = useInfoStore()
+  info.open({ page: 'type', kind: 'shc' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(title(w)).toBe('Shuttles')
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^1 of \d+ are carrying a box now\. (\d+ have|1 has) no job now\. \d+ have not carried a box yet\.$/)
+  const { shuttles } = info.data!.value as ShuttlesData
+  expect(w.findAll('[data-testid=tt-info-shuttle-row]')).toHaveLength(shuttles.filter((s) => s.split.idle < (info.data!.value as ShuttlesData).periodS).length)
+  const shuttle = shuttles.find((s) => s.now.activity === 'carry')!
+
+  await w.get(`[data-testid=tt-info-shuttle-row][data-id=${shuttle.id}]`).trigger('click')
+  await flushPromises()
+  const lead = id(w, 'tt-info-lead')
+  expect(lead.text()).toMatch(/^Carrying \w+ from STS\d+ to block B\d+\.$/)
+  expect(lead.findAll('button').map((b) => b.text())).toEqual([shuttle.job!.craneId])
+  await lead.get('button').trigger('click')
+  await flushPromises()
+  expect(title(w)).toBe(shuttle.job!.craneId)
+  const back = id(w, 'tt-info-shuttles-for').findAll('button').find((b) => b.text() === shuttle.id)!
+  await back.trigger('click')
+  await flushPromises()
+  expect(title(w)).toBe(shuttle.id)
+})
+
+it('says so in words when a shuttle has not had a job yet', async () => {
+  await boot('shc-queue-chained', 5)
+  const info = useInfoStore()
+  info.open({ page: 'machine', id: 'SHC01' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(id(w, 'tt-info-lead').text()).toBe('No job yet: it has not carried a box so far.')
+  expect(id(w, 'tt-info-rate').text()).toContain('–')
+  expect(w.text()).not.toMatch(/NaN|undefined|null|\{/)
+  info.open({ page: 'type', kind: 'shc' })
+  await flushPromises()
+  expect(w.text()).not.toMatch(/NaN|undefined|null|\{/)
+  await press(w, 'tt-info-tab-type:sts'.replace(':', '\\:'))
+  expect(title(w)).toBe('Quay cranes')
 })
 
 it('says what a waiting crane waits for, with the block as text until blocks have a page', async () => {

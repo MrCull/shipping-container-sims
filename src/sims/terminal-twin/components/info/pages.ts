@@ -16,6 +16,8 @@ import QuayCranePage from './QuayCranePage.vue'
 import QuayCranesPage from './QuayCranesPage.vue'
 import YardCranePage from './YardCranePage.vue'
 import YardCranesPage from './YardCranesPage.vue'
+import ShuttlePage from './ShuttlePage.vue'
+import ShuttlesPage from './ShuttlesPage.vue'
 
 export interface InfoLinkTo {
   to: InfoPage
@@ -68,13 +70,21 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     type: YardCranesPage,
     machine: YardCranePage,
   },
+  shc: {
+    name: 'info.shc.name',
+    all: 'info.shc.all',
+    ids: (c) => (c.shcs ?? []).map((s) => s.id),
+    query: 'shuttles',
+    type: ShuttlesPage,
+    machine: ShuttlePage,
+  },
 }
 
 /** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */
 export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
   if (page.page === 'block') return null
   const entries = Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]
-  const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind : m.ids(config).includes(page.id)))
+  const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind && m.ids(config).length > 0 : m.ids(config).includes(page.id)))
   if (!entry) return null
   const [kind, m] = entry
   const type: InfoPage = { page: 'type', kind }
