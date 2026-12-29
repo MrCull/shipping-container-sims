@@ -7,6 +7,7 @@
  * win because crane and hull boxes enclose the boxes they carry.
  */
 import { EQUIPMENT_KINDS } from './equipmentKinds'
+import { gateLaneSlots } from './infrastructureLayout'
 import { CONTAINER_DIMS, type SceneModel, type Vec3 } from './sceneModel'
 
 export interface Ray {
@@ -78,6 +79,53 @@ export function containerSurface(model: SceneModel, time: number, ray: Ray): num
     if (dist !== null && dist > 0 && (best === null || dist < best)) best = dist
   }
   return best
+}
+
+/** Gatehouse boxes (m), as the gate modules draw them: the control office, and the canopy over the kiosk row. */
+const GATE_OFFICE = { sx: 6, sy: 5.6, sz: 12, westM: 14 }
+const GATE_CANOPY = { y: 5.5, sy: 1.6, sz: 12 }
+const GATE_KIOSK = { sx: 1.8, sy: 4.7, sz: 5 }
+
+/**
+ * What counts as clicking the gatehouse: the control office, the canopy and the kiosks on the islands (not the open lanes,
+ * so a truck under the canopy stays clickable from the side). Empty without a landside.
+ */
+export function gatehouseBounds(model: SceneModel): EntityBounds[] {
+  const g = model.landside
+  if (!g) return []
+  const z = g.gate.kioskZ
+  const slots = gateLaneSlots(g)
+  const x0 = slots[0].x - slots[0].widthM / 2
+  const last = slots[slots.length - 1]
+  const x1 = last.x + last.widthM / 2
+  const kiosks = slots.slice(1).map((s, i) => {
+    const prev = slots[i]
+    return { x: (prev.x + prev.widthM / 2 + s.x - s.widthM / 2) / 2, y: GATE_KIOSK.sy / 2, z, sx: GATE_KIOSK.sx, sy: GATE_KIOSK.sy, sz: GATE_KIOSK.sz, yaw: 0 }
+  })
+  return [
+    { x: g.gate.westX - GATE_OFFICE.westM, y: GATE_OFFICE.sy / 2, z, sx: GATE_OFFICE.sx, sy: GATE_OFFICE.sy, sz: GATE_OFFICE.sz, yaw: 0 },
+    { x: (x0 + x1) / 2, y: GATE_CANOPY.y, z, sx: x1 - x0, sy: GATE_CANOPY.sy, sz: GATE_CANOPY.sz, yaw: 0 },
+    ...kiosks,
+  ]
+}
+
+/** Distance along the ray to the gatehouse, or null. */
+export function gatehouseSurface(model: SceneModel, ray: Ray): number | null {
+  let best: number | null = null
+  for (const b of gatehouseBounds(model)) {
+    const dist = rayBox(ray, b)
+    if (dist !== null && (best === null || dist < best)) best = dist
+  }
+  return best
+}
+
+/** Whether a click along the ray lands on the gatehouse: it is hit, and nothing pickable (`picked`) stands in front. */
+export function picksGatehouse(model: SceneModel, time: number, ray: Ray, picked: string | null): boolean {
+  const gate = gatehouseSurface(model, ray)
+  if (gate === null) return false
+  const b = picked === null ? null : entityBounds(model, picked, time)
+  const front = b && rayBox(ray, b)
+  return front === null || front === undefined || gate < front
 }
 
 /** The id under the ray at `time`, or null. */

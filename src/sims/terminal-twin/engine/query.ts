@@ -8,6 +8,7 @@ import { yardSlotBaseY } from './subsystems/ascStorage'
 import { streamSeedState, type SeededStream } from './rng'
 import type {
   Appointment,
+  AppointmentBook,
   AscJob,
   AscState,
   ContainerState,
@@ -84,6 +85,8 @@ export interface SimQuery {
   gateQueue(): readonly string[]
   /** Booked truck appointments, in arrival order (empty without `config.landside.appointments`), TT-R15. */
   appointments(): readonly Readonly<Appointment>[]
+  /** The booking plan with its slot length, cap and refusals (undefined without `config.landside.appointments`). */
+  appointmentBook(): Readonly<AppointmentBook> | undefined
 }
 
 function get<T>(record: Record<string, T>, id: string, what: string): T {
@@ -156,6 +159,7 @@ export function createQuery(getState: () => SimState): SimQuery {
     holdingPositions: () => Object.values(getState().landside?.holding ?? {}),
     gateQueue: () => getState().landside?.queue ?? [],
     appointments: () => getState().landside?.appointments?.list ?? [],
+    appointmentBook: () => getState().landside?.appointments,
     loadOrders: () => Object.values(getState().loadOrders).sort((a, b) => (a.stsId < b.stsId ? -1 : a.stsId > b.stsId ? 1 : a.seq - b.seq)),
   }
 }

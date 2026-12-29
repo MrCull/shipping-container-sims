@@ -80,6 +80,7 @@ export function useTwinShortcuts(): void {
       runToOpen: store.runToOpen,
       hudMenuOpen: hud.menu !== null,
       helpOpen: store.helpOpen,
+      gatehouseOpen: store.gatehouseOpen,
       bayViewerOpen: store.bayViewerVesselId !== null,
       inspectorOpen: store.inspectorOpen,
       selected: store.selectedId !== null,
@@ -108,6 +109,9 @@ export function useTwinShortcuts(): void {
         break
       case 'help':
         store.setHelpOpen(false)
+        break
+      case 'gatehouse':
+        store.closeGatehouse()
         break
       case 'bayViewer':
         store.closeBayViewer()

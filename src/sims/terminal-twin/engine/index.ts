@@ -30,6 +30,7 @@ export type {
   TransferStallState,
   HoldingPositionState,
   LandsideState,
+  AppointmentBook,
   YardBlockState,
   YardSlotState,
 } from './state'

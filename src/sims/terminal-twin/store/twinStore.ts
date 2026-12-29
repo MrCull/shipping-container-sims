@@ -24,6 +24,7 @@ import { parseBreakpointInput, type Breakpoint, type BreakpointKind } from '../m
 import { createLocationNotation } from '../modules/locationNotation'
 import { defaultBay, type BayPlan, type BayViewData, type BayViewMode } from '../modules/bayView'
 import { bayViewDataAt } from '../modules/bayViewScene'
+import { buildGateBook, type GateBook, type GateBookData, type GateView } from '../modules/gateBookings'
 import { loadColourBySettings, saveColourBySettings, type ColourBy, type RobDisplay } from '../modules/colourBySettings'
 import { describeEntity, entityKind, entityQueryKind, transitWorldOf, type EntityExtras, type EntityView } from '../modules/entityInspector'
 import { EQUIPMENT_KINDS } from '../modules/equipmentKinds'
@@ -330,6 +331,42 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     bayViewerBay.value = bay
   }
 
+  /** Truck bookings panel, opened from the gatehouse; the view is kept for the run like the bay viewer's. */
+  const gatehouseOpen = ref(false)
+  const gateView = ref<GateView>('overview')
+  const gateBook = shallowRef<GateBook | null>(null)
+  let gateBusy = false
+
+  /** Re-read the bookings, as they stand at the 3D display time (the panel calls this at a low rate while open). */
+  async function refreshGatehouse(): Promise<void> {
+    const c = controller
+    if (!gatehouseOpen.value || !c?.model || gateBusy) return
+    gateBusy = true
+    try {
+      const data = await c.query<GateBookData>('gateBook')
+      if (gatehouseOpen.value) gateBook.value = markRaw(buildGateBook(data, c.displayTime))
+    } catch {
+      // the scenario was replaced meanwhile: the next refresh shows the new state
+    } finally {
+      gateBusy = false
+    }
+  }
+
+  async function openGatehouse(): Promise<void> {
+    if (!controller?.model?.landside) return
+    gatehouseOpen.value = true
+    await refreshGatehouse()
+  }
+
+  function closeGatehouse(): void {
+    gatehouseOpen.value = false
+    gateBook.value = null
+  }
+
+  function setGateView(view: GateView): void {
+    gateView.value = view
+  }
+
   /** Colour by (#130): one mode for the 3D boxes and the bay viewer; the ROB display (#168, show, grey or hide) for the remain-on-board boxes in both. Both remembered (a per-viewer convenience). */
   const colourBySettings = loadColourBySettings(browserStorage())
   const colourBy = ref<ColourBy>(colourBySettings.mode)
@@ -624,6 +661,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       selectedId.value = null
       entityView.value = null
       closeBayViewer()
+      closeGatehouse()
+      gateView.value = 'overview'
       bayPlan.value = 'discharge'
       bayViewMode.value = 'bays'
       inspectedEvent.value = null
@@ -1154,6 +1193,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     inspectedEvent.value = null
     entityView.value = null
     closeBayViewer()
+    closeGatehouse()
     hasScenario.value = false
     phase.value = 'setup'
     info.value = null
@@ -1182,6 +1222,13 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     inspectedEvent,
     entityView,
     refreshEntity,
+    gatehouseOpen,
+    gateView,
+    gateBook,
+    refreshGatehouse,
+    openGatehouse,
+    closeGatehouse,
+    setGateView,
     bayViewerVesselId,
     bayViewerBay,
     bayPlan,

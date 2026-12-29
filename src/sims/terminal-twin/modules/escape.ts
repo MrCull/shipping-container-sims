@@ -1,10 +1,10 @@
 /**
  * The one ordered Esc (#169). Each press closes only the topmost open thing, in this order: the setup dialog, the saves
- * dialog, the dashboard, the Colour by popup, the Run to popup, the open HUD menu (display, overlays, speeds), shortcut help, the bay viewer, the right inspector, and
+ * dialog, the dashboard, the Colour by popup, the Run to popup, the open HUD menu (display, overlays, speeds), shortcut help, the gatehouse bookings, the bay viewer, the right inspector, and
  * last the selection. Pure: the shortcut composable reads the store into an `EscapeState` and clears the target it names.
  */
 
-export type EscapeTarget = 'setup' | 'saves' | 'dashboard' | 'colourBy' | 'runTo' | 'hudMenu' | 'help' | 'bayViewer' | 'inspector' | 'selection'
+export type EscapeTarget = 'setup' | 'saves' | 'dashboard' | 'colourBy' | 'runTo' | 'hudMenu' | 'help' | 'gatehouse' | 'bayViewer' | 'inspector' | 'selection'
 
 export interface EscapeState {
   /** The UI phase: the setup dialog replaces the run view while it is `setup`. */
@@ -18,6 +18,7 @@ export interface EscapeState {
   runToOpen: boolean
   hudMenuOpen: boolean
   helpOpen: boolean
+  gatehouseOpen: boolean
   bayViewerOpen: boolean
   inspectorOpen: boolean
   selected: boolean
@@ -34,6 +35,7 @@ export function escapeTarget(s: EscapeState): EscapeTarget | null {
   if (s.runToOpen) return 'runTo'
   if (s.hudMenuOpen) return 'hudMenu'
   if (s.helpOpen) return 'help'
+  if (s.gatehouseOpen) return 'gatehouse'
   if (s.bayViewerOpen) return 'bayViewer'
   if (s.inspectorOpen) return 'inspector'
   if (s.selected) return 'selection'
