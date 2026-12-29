@@ -135,7 +135,9 @@ describe('what the overview says', () => {
     const found = new Map(gateInsights(book).map((i) => [i.id, i]))
     expect(found.get('swapped')).toEqual({ id: 'swapped', trucks: 20, of: 40 })
     expect(filterRows(book.rows, { ...ALL, stage: 'swapped' })).toHaveLength(20)
-    expect(found.get('on-time')).toMatchObject({ late: filterRows(book.rows, { ...ALL, stage: 'late' }).length })
+    const lateRows = filterRows(book.rows, { ...ALL, stage: 'late' })
+    const queued = lateRows.filter((r) => r.arrivedS! < (r.slot + 1) * book.slotS).length
+    expect(found.get('on-time')).toMatchObject({ late: lateRows.length, queued })
     const worst = found.get('worst-slot') as { slot: number; waitS: number }
     expect(worst.waitS).toBe(Math.max(...book.slots.map((s) => s.meanWaitS ?? 0)))
     expect(found.get('next-peak')).toMatchObject({ trucks: 10 })

@@ -58,6 +58,7 @@ const jobText = (job: string): string => t(`gatehouse.job.${job}` as MessageKey)
 const shipText = (id: string): string => store.config?.vessels.find((v) => v.id === id)?.name ?? id
 function durText(s: number | null): string {
   if (s === null) return t('inspector.none')
+  if (s > 0 && s < 30) return t('gatehouse.underMinute')
   const min = Math.round(s / 60)
   return min < 60 ? t('gatehouse.minutes', { n: num(min) }) : t('gatehouse.hours', { h: num(Math.floor(min / 60)), min: num(min % 60) })
 }
@@ -106,7 +107,7 @@ function insightText(i: GateInsight): { title: string; text: string; warn: boole
   const text = (p: Record<string, string>) => t(`gatehouse.insight.${i.id}.text`, p)
   switch (i.id) {
     case 'on-time':
-      return { title: title({ pct: num(i.pct) }), text: i.late === 0 ? t('gatehouse.insight.on-time.none') : text({ late: num(i.late) }), warn: i.pct < 80, filter: { stage: 'late' } }
+      return { title: title({ pct: num(i.pct) }), text: i.late === 0 ? t('gatehouse.insight.on-time.none') : i.queued === i.late ? t('gatehouse.insight.on-time.all', { late: num(i.late) }) : text({ late: num(i.late), queued: num(i.queued) }), warn: i.pct < 80, filter: { stage: 'late' } }
     case 'swapped':
       return { title: title({ n: num(i.trucks) }), text: text({ of: num(i.of) }), warn: i.trucks * 5 > i.of, filter: { stage: 'swapped' } }
     case 'worst-slot':
@@ -1157,7 +1158,7 @@ h3 span {
 
 .insights {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(max(15rem, 34%), 1fr));
   gap: 0.5rem;
 }
 
@@ -1580,6 +1581,30 @@ th {
 }
 
 @media (max-width: 720px) {
+  /* The close button stays beside the title; the views get the row below. */
+  .modes:not(.group-by) {
+    order: 1;
+    flex: 1 0 100%;
+    box-sizing: border-box;
+  }
+
+  .modes:not(.group-by) .mode {
+    flex: 1;
+    padding-inline: 0.3rem;
+  }
+
+  .pulse-words {
+    flex-basis: 11rem;
+  }
+
+  .pulse-facts {
+    gap: 0.4rem 1rem;
+  }
+
+  .pulse-facts dd {
+    font-size: 1.15rem;
+  }
+
   .flow {
     grid-template-columns: 1fr 1fr;
     grid-auto-flow: row;

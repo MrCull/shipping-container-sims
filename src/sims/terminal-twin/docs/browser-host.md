@@ -349,7 +349,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 
 `components/GatehousePanel.vue` (popup, floats like the bay viewer). Opens on a click on the gatehouse in 3D or
 `tt-gatehouse-button` in the bottom bar; both exist only with a landside. State: `store.gatehouseOpen`, `gateView`
-(Summary, By time, List; back to Summary on a new scenario), `gateBook`; re-read every second while open.
+(Overview, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
 
 - Gatehouse hit: `modules/picking.ts#gatehouseBounds` (control office, canopy, kiosks; not the open lanes).
   `picksGatehouse` gives way to an entity that stands in front of it. Hovering it sets a pointer cursor and a title.
@@ -359,6 +359,14 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   not the engine's lead. A truck still to come shows its slot, never the arrival time the engine has already drawn.
 - Stages: still to come, at the gate (queue and kiosk), on the terminal, been and gone (gate-out). Late = passed the
   gate, or still waits at it, after its slot ended; the `appointmentsDelayed` KPI counts only those that passed.
+- Overview: `gatePulse` (clear, busy or backed up from the longest wait now, pace let in against the bookings of the
+  next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour) and
+  `gateInsights` (on time, jobs changed, worst slot, slowest block, next peak). Every stage and card opens the List
+  with its trucks.
+- Phases of a visit: queueing, checked in and to the block (`TruckGateStarted` to `TruckAtStall`), at the yard crane (to
+  `TruckInterchangeDone`), driving out. On-time card: a late truck that arrived before its slot ended was held up by
+  the queue.
+- Job changed (`swapped`): the engine turns a booked job into an empty drop-off when no box or ship is ready for it.
 - Without `landside.appointments` (the baseline) trucks are not booked: the panel says so and lists arrivals per hour.
 - Tests: `tests/gate-bookings.test.ts`, `tests/components/gatehouse-panel.test.ts`, `tests/picking.test.ts`,
   `tests/browser/gatehouse.smoke.ts`.

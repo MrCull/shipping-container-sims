@@ -403,7 +403,8 @@ export function meanVisit(book: GateBook): MeanVisit | null {
 
 /** Something worth knowing, with the list filter that shows its trucks. */
 export type GateInsight =
-  | { id: 'on-time'; pct: number; late: number }
+  /** `queued`: of the late ones, those that turned up before their slot ended, so the queue made them late. */
+  | { id: 'on-time'; pct: number; late: number; queued: number }
   | { id: 'swapped'; trucks: number; of: number }
   | { id: 'worst-slot'; slot: number; waitS: number }
   | { id: 'slow-block'; blockId: string; insideS: number; meanS: number }
@@ -416,8 +417,10 @@ const SLOW_FACTOR = 1.25
 export function gateInsights(book: GateBook): GateInsight[] {
   const out: GateInsight[] = []
   const decided = book.rows.filter((r) => r.bookingId !== null && (r.late || r.gateStartS !== null))
-  const late = decided.filter((r) => r.late).length
-  if (decided.length > 0) out.push({ id: 'on-time', pct: Math.round((100 * (decided.length - late)) / decided.length), late })
+  const lateRows = decided.filter((r) => r.late)
+  const late = lateRows.length
+  const queued = lateRows.filter((r) => r.arrivedS !== null && r.arrivedS < (r.slot + 1) * book.slotS).length
+  if (decided.length > 0) out.push({ id: 'on-time', pct: Math.round((100 * (decided.length - late)) / decided.length), late, queued })
   const swapped = book.rows.filter((r) => r.swapped).length
   if (swapped > 0) out.push({ id: 'swapped', trucks: swapped, of: book.rows.filter((r) => r.bookingId !== null && r.stage !== 'due').length })
   const worst = book.slots.reduce<GateSlot | null>((w, s) => ((s.meanWaitS ?? 0) > (w?.meanWaitS ?? 0) ? s : w), null)
