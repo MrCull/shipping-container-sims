@@ -29,7 +29,7 @@ test('gatehouse: a click on it in 3D opens the truck bookings, Escape and the bu
   expect(at, 'a point on the gatehouse').not.toBeNull()
   await page.mouse.click(at!.x, at!.y)
   await expect(panel).toBeVisible()
-  await expect(page.getByTestId('tt-gate-fact-total').locator('strong')).toHaveText(/^\d+$/)
+  await expect(page.getByTestId('tt-gate-fact-gone').locator('strong')).toHaveText(/^\d+$/)
 
   await page.keyboard.press('Escape')
   await expect(panel).toBeHidden()

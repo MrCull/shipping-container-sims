@@ -54,18 +54,27 @@ afterEach(() => {
   wrapper = null
 })
 
-it('sums the bookings up, and regroups them', async () => {
+it('says how the gate is coping, where the trucks are and what stands out', async () => {
+  const w = await open('truck-appointment-windows', { time: 4000 })
+  expect(id(w, 'tt-gate-pulse').text()).toMatch(/gate (is running freely|is backed up)|queue at the gate/)
+  expect(id(w, 'tt-gate-note').text()).toMatch(/30 minute slots, at most 12.*Turned down: \d+/s)
+  const total = useTwinStore().gateBook!.totals.total
+  expect(figure(w, 'due') + figure(w, 'gate') + figure(w, 'inside') + figure(w, 'gone')).toBe(total)
+  expect(id(w, 'tt-gate-phases').text()).toMatch(/Queueing at the gate .*min.*At the yard crane .*min/s)
+  await id(w, 'tt-gate-insight-next-peak').trigger('click')
+  expect(rows(w).every((r) => r.attributes('data-stage') === 'due')).toBe(true)
+})
+
+it('breaks the trucks down by job and by block', async () => {
   const w = await open('truck-appointment-windows', { time: 3000 })
-  expect(id(w, 'tt-gate-note').text()).toMatch(/30 minute slots, at most 12/)
-  expect(figure(w, 'due') + figure(w, 'gate') + figure(w, 'inside') + figure(w, 'gone')).toBe(figure(w, 'total'))
-  expect(figure(w, 'refused')).toBeGreaterThan(0)
+  await id(w, 'tt-gate-view-groups').trigger('click')
   expect(id(w, 'tt-gate-groups').text()).toContain('Collect import')
   await id(w, 'tt-gate-group-block').trigger('click')
   expect(id(w, 'tt-gate-groups').text()).toContain('B01')
   expect(id(w, 'tt-gate-groups').text()).toContain('Not given a block yet')
 })
 
-it('a figure, a group and a bar each open the list on their trucks', async () => {
+it('a figure and a bar each open the list on their trucks', async () => {
   const w = await open('truck-appointment-windows', { time: 3000 })
   const due = figure(w, 'due')
   await id(w, 'tt-gate-fact-due').trigger('click')
@@ -96,7 +105,7 @@ it('says so when the scenario takes no bookings', async () => {
   const w = await open('truck-gate-queue', { time: 3000 })
   expect(id(w, 'tt-gate-note').text()).toContain('no booking system')
   expect(w.find('[data-testid=tt-gate-fact-due]').exists()).toBe(false)
-  expect(figure(w, 'total')).toBeGreaterThan(0)
+  expect(figure(w, 'gate') + figure(w, 'inside') + figure(w, 'gone')).toBeGreaterThan(0)
 })
 
 it('closes, and starts afresh with a new scenario', async () => {

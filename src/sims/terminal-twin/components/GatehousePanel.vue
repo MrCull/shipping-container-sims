@@ -1,14 +1,34 @@
 <script setup lang="ts">
 /**
- * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Three views of the same trucks: a
- * summary with a table grouped by job, time slot, yard block or ship; a chart per time slot; and a list to filter and
- * search. A group or a bar opens the list on its trucks, and a truck that is here can be picked out in the 3D view. All
+ * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Four views of the same trucks: an
+ * overview (how the gate is coping, where the trucks are, where their time goes, what stands out), a chart per time slot
+ * with the queueing time under it, a breakdown by job, time slot, yard block or ship, and a list to filter, sort and
+ * search. Figures, bars and findings open the list on their trucks; a truck that is here can be picked out in 3D. All
  * counting is in `modules/gateBookings.ts`; this only draws it. Refreshes once a second while open (never per frame).
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtIcon from './ui/TtIcon.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
-import { filterRows, GATE_GROUPS, GATE_STAGES, GATE_VIEWS, groupRows, type GateFilter, type GateGroupBy, type GateRow, type GateSlot, type GateTotals } from '../modules/gateBookings'
+import {
+  filterRows,
+  gateInsights,
+  gatePulse,
+  GATE_GROUPS,
+  GATE_PHASES,
+  GATE_SORTS,
+  GATE_STAGES,
+  GATE_VIEWS,
+  groupRows,
+  meanVisit,
+  sortRows,
+  type GateFilter,
+  type GateGroupBy,
+  type GateInsight,
+  type GateRow,
+  type GateSlot,
+  type GateSort,
+  type GateTotals,
+} from '../modules/gateBookings'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 
@@ -16,27 +36,31 @@ const store = useTwinStore()
 
 const REFRESH_MS = 1000
 const PAGE = 100
-const CHART_PX = 190
+const CHART_PX = 170
+const WAIT_PX = 80
 
 const panelEl = ref<HTMLElement | null>(null)
 const float = useFloatingPanel(panelEl, 'tt.gatehouse.panel')
 
 const book = computed(() => store.gateBook)
 const num = (n: number): string => store.fmt.number(n, 0)
-const day0 = computed(() => store.fmt.shortClock(store.choice.startDateTime, store.gateBook ? store.gateBook.nowSlot * store.gateBook.slotS : 0).day)
+const clockAt = (s: number) => store.fmt.shortClock(store.choice.startDateTime, s)
+const day0 = computed(() => clockAt(book.value?.nowS ?? 0).day)
 
 /** The time of day, with the weekday when it is not today's. */
 function clockText(s: number): string {
-  const c = store.fmt.shortClock(store.choice.startDateTime, s)
+  const c = clockAt(s)
   return c.day === day0.value ? c.time : `${c.day} ${c.time}`
 }
-const slotText = (slot: number): string => {
-  const slotS = book.value?.slotS ?? 0
-  return t('gatehouse.slot', { from: clockText(slot * slotS), to: store.fmt.shortClock(store.choice.startDateTime, (slot + 1) * slotS).time })
-}
+const slotStart = (slot: number): string => clockText(slot * (book.value?.slotS ?? 0))
+const slotText = (slot: number): string => t('gatehouse.slot', { from: slotStart(slot), to: clockAt((slot + 1) * (book.value?.slotS ?? 0)).time })
 const jobText = (job: string): string => t(`gatehouse.job.${job}` as MessageKey)
 const shipText = (id: string): string => store.config?.vessels.find((v) => v.id === id)?.name ?? id
-const durText = (s: number | null): string => (s === null ? t('inspector.none') : t('gatehouse.minutes', { n: num(s / 60) }))
+function durText(s: number | null): string {
+  if (s === null) return t('inspector.none')
+  const min = Math.round(s / 60)
+  return min < 60 ? t('gatehouse.minutes', { n: num(min) }) : t('gatehouse.hours', { h: num(Math.floor(min / 60)), min: num(min % 60) })
+}
 
 function groupText(by: GateGroupBy, key: string | null): string {
   if (key === null) return t(by === 'block' ? 'gatehouse.group.unknown.block' : 'gatehouse.group.unknown.vessel')
@@ -51,34 +75,62 @@ const note = computed(() => {
   return b.booked ? t('gatehouse.note.booked', { slot: num(b.slotS / 60), cap: num(b.capPerSlot ?? 0) }) : t('gatehouse.note.walkIn')
 })
 
-/** Headline figures; the ones with a `filter` open the list on those trucks. */
-const facts = computed(() => {
-  const b = book.value
-  if (!b) return []
-  const out: { id: string; label: string; value: string; title?: string; bad?: boolean; filter?: GateFilter['stage'] }[] = [
-    { id: 'total', label: t(b.booked ? 'gatehouse.fact.booked' : 'gatehouse.fact.arrived'), value: num(b.totals.total - b.unbooked), filter: 'all' },
-    ...GATE_STAGES.filter((s) => b.booked || s !== 'due').map((s) => ({ id: s, label: t(`gatehouse.stage.${s}`), value: num(b.totals.stages[s]), filter: s })),
-  ]
-  if (b.booked) {
-    out.push({ id: 'late', label: t('gatehouse.fact.late'), value: num(b.totals.late), title: t('gatehouse.fact.lateHint'), bad: b.totals.late > 0, filter: 'late' })
-    out.push({ id: 'refused', label: t('gatehouse.fact.refused'), value: num(b.refused), title: t('gatehouse.fact.refusedHint') })
-    if (b.unbooked > 0) out.push({ id: 'unbooked', label: t('gatehouse.fact.unbooked'), value: num(b.unbooked), title: t('gatehouse.fact.unbookedHint') })
-  }
-  out.push({ id: 'visit', label: t('gatehouse.fact.visit'), value: durText(b.totals.meanTurnS), title: t('gatehouse.fact.visitHint') })
-  return out
-})
-
 const stages = computed(() => GATE_STAGES.filter((s) => book.value?.booked || s !== 'due'))
 /** The stacked parts of a slot or a row, in the order trucks go through them, bottom first. */
 const parts = (g: GateTotals) => (['gone', 'inside', 'gate', 'due'] as const).map((stage) => ({ stage, n: g.stages[stage] })).filter((p) => p.n > 0)
 
+/** Overview: how the gate is coping, in words and three figures. */
+const pulse = computed(() => (book.value ? gatePulse(book.value) : null))
+const pulseText = computed(() => {
+  const p = pulse.value
+  if (!p) return ''
+  const time = durText(p.longestWaitS)
+  const queue = p.waiting === 0 ? t('gatehouse.pulse.none') : p.waiting === 1 ? t('gatehouse.pulse.one', { time }) : t('gatehouse.pulse.waiting', { n: num(p.waiting), time })
+  if (!p.forecast) return queue
+  return `${queue} ${p.forecast.kind === 'growing' ? t('gatehouse.pulse.growing') : t('gatehouse.pulse.clearing', { time: durText(p.forecast.inS) })}`
+})
+const pulseFacts = computed(() => {
+  const p = pulse.value
+  if (!p) return []
+  const out = [{ id: 'longest', label: t('gatehouse.pulse.longest'), value: durText(p.longestWaitS) }]
+  if (p.paceH !== null) out.push({ id: 'pace', label: t((book.value?.nowS ?? 0) < 3600 ? 'gatehouse.pulse.paceEarly' : 'gatehouse.pulse.pace'), value: num(p.paceH) })
+  if (p.dueNextH !== null) out.push({ id: 'due-next', label: t('gatehouse.pulse.due'), value: num(p.dueNextH) })
+  return out
+})
+const visit = computed(() => (book.value ? meanVisit(book.value) : null))
+
+/** The findings, each with the trucks it is about. */
+const insights = computed(() => (book.value ? gateInsights(book.value).map((i) => ({ id: i.id, ...insightText(i) })) : []))
+function insightText(i: GateInsight): { title: string; text: string; warn: boolean; filter: Partial<GateFilter> } {
+  const title = (p: Record<string, string>) => t(`gatehouse.insight.${i.id}`, p)
+  const text = (p: Record<string, string>) => t(`gatehouse.insight.${i.id}.text`, p)
+  switch (i.id) {
+    case 'on-time':
+      return { title: title({ pct: num(i.pct) }), text: i.late === 0 ? t('gatehouse.insight.on-time.none') : text({ late: num(i.late) }), warn: i.pct < 80, filter: { stage: 'late' } }
+    case 'swapped':
+      return { title: title({ n: num(i.trucks) }), text: text({ of: num(i.of) }), warn: i.trucks * 5 > i.of, filter: { stage: 'swapped' } }
+    case 'worst-slot':
+      return { title: title({ slot: slotStart(i.slot) }), text: text({ time: durText(i.waitS) }), warn: true, filter: { group: { by: 'slot', key: String(i.slot) } } }
+    case 'slow-block':
+      return { title: title({ block: i.blockId }), text: text({ time: durText(i.insideS), mean: durText(i.meanS) }), warn: false, filter: { group: { by: 'block', key: i.blockId } } }
+    case 'next-peak':
+      return { title: title({ slot: slotStart(i.slot) }), text: text({ n: num(i.trucks) }), warn: false, filter: { group: { by: 'slot', key: String(i.slot) } } }
+  }
+}
+
 const groupBy = ref<GateGroupBy>('job')
 const groups = computed(() => (book.value ? groupRows(book.value.rows, groupBy.value) : []))
+const groupMax = computed(() => Math.max(1, ...groups.value.map((g) => g.total)))
 
 const filter = ref<GateFilter>({ stage: 'all', group: null, text: '' })
+const sort = ref<GateSort>('now')
 const limit = ref(PAGE)
-watch(filter, () => (limit.value = PAGE), { deep: true })
-const listed = computed(() => (book.value ? filterRows(book.value.rows, filter.value) : []))
+watch([filter, sort], () => (limit.value = PAGE), { deep: true })
+const listed = computed(() => (book.value && store.gateView === 'list' ? sortRows(filterRows(book.value.rows, filter.value), sort.value) : []))
+const shown = computed(() => listed.value.slice(0, limit.value))
+/** The longest visit on show fills the track, so the bars compare. */
+const longestS = computed(() => Math.max(600, ...shown.value.map((r) => r.totalS ?? 0)))
+const journeyText = (r: GateRow): string => (r.phases ? GATE_PHASES.filter((p) => r.phases![p] > 0).map((p) => `${t(`gatehouse.phase.${p}`)}: ${durText(r.phases![p])}`).join('\n') : '')
 
 function showList(next: Partial<GateFilter>): void {
   filter.value = { stage: 'all', group: null, text: '', ...next }
@@ -86,29 +138,28 @@ function showList(next: Partial<GateFilter>): void {
 }
 const canShow = (r: GateRow): boolean => r.truckId !== null && r.stage !== 'gone'
 
-/** Slot chart: whole trucks up the side, the cap as a dashed line. */
-const chartMax = computed(() => Math.max(1, book.value?.capPerSlot ?? 0, ...(book.value?.slots.map((s) => s.total) ?? [])))
-const px = (n: number): number => (n / chartMax.value) * CHART_PX
-const yTicks = computed(() => {
-  const raw = chartMax.value / 4
-  const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find((s) => s >= raw) ?? 1000
-  return Array.from({ length: Math.floor(chartMax.value / step) + 1 }, (_, i) => i * step)
-})
+/** Slot charts: trucks with the cap as a dashed line, and under it the average queue, on the same slots. */
+function scaleOf(max: number, heightPx: number, lines: number, steps: number[]) {
+  const step = steps.find((s) => s * lines >= max) ?? Math.ceil(max / lines)
+  return { px: (n: number): number => (n / max) * heightPx, ticks: Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step) }
+}
+const trucksScale = computed(() => scaleOf(Math.max(1, book.value?.capPerSlot ?? 0, ...(book.value?.slots.map((s) => s.total) ?? [])), CHART_PX, 4, [1, 2, 5, 10, 20, 25, 50, 100, 200, 500]))
+const waitScale = computed(() => scaleOf(Math.max(10, ...(book.value?.slots.map((s) => (s.meanWaitS ?? 0) / 60) ?? [])), WAIT_PX, 2, [5, 10, 15, 30, 60, 120, 240, 480]))
 /** Under the bars: "now", else every so many slots the time of day, or the weekday where a new day starts. */
 function tickText(s: GateSlot): string {
   const b = book.value
   if (!b) return ''
   if (s.slot === b.nowSlot) return t('gatehouse.now')
-  if (s.fromS % Math.max(3 * 3600, b.slotS * 4) !== 0 || Math.abs(s.slot - b.nowSlot) < 4) return ''
-  const at = (x: number) => store.fmt.shortClock(store.choice.startDateTime, x)
-  return s.slot > 0 && at(s.fromS).day !== at(s.fromS - Math.max(3 * 3600, b.slotS * 4)).day ? at(s.fromS).day : at(s.fromS).time
+  const everyS = Math.max(3 * 3600, b.slotS * 4)
+  if (s.fromS % everyS !== 0 || Math.abs(s.slot - b.nowSlot) < 4) return ''
+  return s.slot > 0 && clockAt(s.fromS).day !== clockAt(s.fromS - everyS).day ? clockAt(s.fromS).day : clockAt(s.fromS).time
 }
 
 const chartEl = ref<HTMLElement | null>(null)
 watch(
   () => store.gateView === 'slots' && book.value !== null,
-  async (shown) => {
-    if (!shown) return
+  async (is) => {
+    if (!is) return
     await nextTick()
     const el = chartEl.value
     const now = el?.querySelector<HTMLElement>('.is-now')
@@ -120,15 +171,16 @@ watch(
 const hovered = ref<{ slot: number; x: number; y: number } | null>(null)
 const tip = computed(() => {
   const h = hovered.value
-  const s = h && book.value?.slots[h.slot]
+  const s = h && store.gateView === 'slots' && book.value?.slots[h.slot]
   if (!h || !s) return null
   return {
     title: slotText(s.slot),
     slot: s,
-    style: { left: `${Math.min(h.x + 14, window.innerWidth - 230)}px`, top: `${Math.min(h.y + 14, window.innerHeight - 200)}px` },
+    style: { left: `${Math.min(h.x + 14, window.innerWidth - 230)}px`, top: `${Math.min(h.y + 14, window.innerHeight - 230)}px` },
   }
 })
-const slotLabel = (s: GateSlot): string => [slotText(s.slot), ...stages.value.map((k) => `${t(`gatehouse.stage.${k}`)} ${num(s.stages[k])}`)].join(', ')
+const slotLabel = (s: GateSlot): string =>
+  [slotText(s.slot), ...stages.value.map((k) => `${t(`gatehouse.stage.${k}`)} ${num(s.stages[k])}`), `${t('gatehouse.col.wait')} ${durText(s.meanWaitS)}`].join(', ')
 
 let timer: ReturnType<typeof setInterval> | null = null
 onMounted(() => {
@@ -202,140 +254,122 @@ onBeforeUnmount(() => {
       v-else
       class="content"
     >
-      <p
-        class="muted"
-        data-testid="tt-gate-note"
-      >
-        {{ note }}
-      </p>
-
-      <template v-if="store.gateView === 'summary'">
-        <div class="facts">
-          <component
-            :is="f.filter ? 'button' : 'div'"
-            v-for="f in facts"
-            :key="f.id"
-            class="fact"
-            :class="{ bad: f.bad }"
-            :type="f.filter ? 'button' : undefined"
-            :title="f.title"
-            :data-testid="`tt-gate-fact-${f.id}`"
-            @click="f.filter && showList({ stage: f.filter })"
-          >
-            <span class="fact-label">
-              <span
-                v-if="f.id === 'due' || f.id === 'gate' || f.id === 'inside' || f.id === 'gone'"
-                class="swatch"
-                :class="`st-${f.id}`"
-              />{{ f.label }}
-            </span>
-            <strong>{{ f.value }}</strong>
-          </component>
-        </div>
+      <template v-if="store.gateView === 'overview'">
         <div
-          class="modes group-by"
-          role="radiogroup"
-          :aria-label="t('gatehouse.groupBy')"
+          v-if="pulse"
+          class="pulse"
+          :class="`is-${pulse.state}`"
+          data-testid="tt-gate-pulse"
+          :data-state="pulse.state"
         >
-          <span class="muted">{{ t('gatehouse.groupBy') }}</span>
+          <TtIcon
+            class="pulse-icon"
+            :name="pulse.state === 'clear' ? 'check' : pulse.state === 'busy' ? 'clock' : 'alert'"
+          />
+          <div class="pulse-words">
+            <h3>{{ t(`gatehouse.pulse.${pulse.state}`) }}</h3>
+            <p>{{ pulseText }}</p>
+          </div>
+          <dl class="pulse-facts">
+            <div
+              v-for="f in pulseFacts"
+              :key="f.id"
+              :data-testid="`tt-gate-pulse-${f.id}`"
+            >
+              <dt>{{ f.label }}</dt>
+              <dd>{{ f.value }}</dd>
+            </div>
+          </dl>
+        </div>
+
+        <div
+          class="flow"
+          role="group"
+          :aria-label="t('gatehouse.flow')"
+        >
           <button
-            v-for="g in GATE_GROUPS"
-            :key="g"
+            v-for="s in stages"
+            :key="s"
             type="button"
-            role="radio"
-            class="mode"
-            :class="{ active: groupBy === g }"
-            :aria-checked="groupBy === g"
-            :data-testid="`tt-gate-group-${g}`"
-            @click="groupBy = g"
+            class="step"
+            :class="`to-${s}`"
+            :title="t('gatehouse.showGroup')"
+            :data-testid="`tt-gate-fact-${s}`"
+            @click="showList({ stage: s })"
           >
-            {{ t(`gatehouse.group.${g}`) }}
+            <strong>{{ num(book.totals.stages[s]) }}</strong>
+            <span>{{ t(`gatehouse.stage.${s}`) }}</span>
           </button>
         </div>
-        <p
-          v-if="groups.length === 0"
-          class="muted"
-        >
-          {{ t('gatehouse.empty') }}
-        </p>
-        <div
-          v-else
-          class="scroll"
-        >
-          <table data-testid="tt-gate-groups">
-            <thead>
-              <tr>
-                <th>{{ t(`gatehouse.group.${groupBy}`) }}</th>
-                <th class="n">
-                  {{ t('gatehouse.col.trucks') }}
-                </th>
-                <th
-                  v-for="s in stages"
-                  :key="s"
-                  class="n"
-                >
-                  {{ t(`gatehouse.stage.${s}`) }}
-                </th>
-                <th
-                  v-if="book.booked"
-                  class="n"
-                >
-                  {{ t('gatehouse.fact.late') }}
-                </th>
-                <th class="n">
-                  {{ t('gatehouse.fact.visit') }}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="g in groups"
-                :key="g.key ?? ''"
+
+        <section class="block">
+          <h3>
+            {{ t('gatehouse.phases') }}
+            <span>{{ visit ? t('gatehouse.phases.note', { n: num(visit.trucks), time: durText(visit.totalS) }) : t('gatehouse.phases.none') }}</span>
+          </h3>
+          <template v-if="visit">
+            <div
+              class="phase-bar"
+              aria-hidden="true"
+            >
+              <span
+                v-for="p in GATE_PHASES"
+                :key="p"
+                :class="`ph-${p}`"
+                :style="{ flexGrow: visit.phases[p] }"
+              />
+            </div>
+            <ul
+              class="phase-key"
+              data-testid="tt-gate-phases"
+            >
+              <li
+                v-for="p in GATE_PHASES"
+                :key="p"
               >
-                <td>
-                  <button
-                    type="button"
-                    class="link"
-                    :title="t('gatehouse.showGroup')"
-                    @click="showList({ group: { by: groupBy, key: g.key } })"
-                  >
-                    {{ groupText(groupBy, g.key) }}
-                  </button>
-                  <span
-                    class="bar-row"
-                    aria-hidden="true"
-                  >
-                    <span
-                      v-for="p in parts(g)"
-                      :key="p.stage"
-                      :class="`st-${p.stage}`"
-                      :style="{ flexGrow: p.n }"
-                    />
-                  </span>
-                </td>
-                <td class="n strong">
-                  {{ num(g.total) }}
-                </td>
-                <td
-                  v-for="s in stages"
-                  :key="s"
-                  class="n"
-                >
-                  {{ num(g.stages[s]) }}
-                </td>
-                <td
-                  v-if="book.booked"
-                  class="n"
-                >
-                  {{ num(g.late) }}
-                </td>
-                <td class="n">
-                  {{ durText(g.meanTurnS) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                <span
+                  class="swatch"
+                  :class="`ph-${p}`"
+                />{{ t(`gatehouse.phase.${p}`) }} <strong>{{ durText(visit.phases[p]) }}</strong>
+              </li>
+            </ul>
+          </template>
+        </section>
+
+        <section
+          v-if="insights.length > 0"
+          class="block"
+        >
+          <h3>{{ t('gatehouse.insights') }}</h3>
+          <div class="insights">
+            <button
+              v-for="i in insights"
+              :key="i.id"
+              type="button"
+              class="insight"
+              :class="{ warn: i.warn }"
+              :title="t('gatehouse.showGroup')"
+              :data-testid="`tt-gate-insight-${i.id}`"
+              @click="showList(i.filter)"
+            >
+              <strong>{{ i.title }}</strong>
+              <span>{{ i.text }}</span>
+            </button>
+          </div>
+        </section>
+
+        <p
+          class="muted"
+          data-testid="tt-gate-note"
+        >
+          {{ note }}
+          <template v-if="book.refused > 0">
+            <span :title="t('gatehouse.fact.refusedHint')">{{ t('gatehouse.fact.refused') }}: {{ num(book.refused) }}.</span>
+          </template>
+          <template v-if="book.unbooked > 0">
+            <span :title="t('gatehouse.fact.unbookedHint')">{{ t('gatehouse.fact.unbooked') }}: {{ num(book.unbooked) }}.</span>
+          </template>
+        </p>
       </template>
 
       <template v-else-if="store.gateView === 'slots'">
@@ -357,64 +391,236 @@ onBeforeUnmount(() => {
           <div
             class="y-axis"
             aria-hidden="true"
-            :style="{ height: `${CHART_PX}px` }"
           >
-            <span
-              v-for="k in yTicks"
-              :key="k"
-              :style="{ bottom: `${px(k)}px` }"
-            >{{ num(k) }}</span>
-          </div>
-          <div
-            ref="chartEl"
-            class="chart-scroll"
-            role="group"
-            :aria-label="t('gatehouse.chart')"
-            data-testid="tt-gate-chart"
-            @mouseleave="hovered = null"
-          >
-            <div class="plot">
+            <div :style="{ height: `${CHART_PX}px` }">
               <span
-                v-for="k in yTicks"
+                v-for="k in trucksScale.ticks"
                 :key="k"
-                class="grid"
-                :style="{ top: `${CHART_PX - px(k)}px` }"
-              />
-              <button
-                v-for="s in book.slots"
-                :key="s.slot"
-                type="button"
-                class="slot"
-                :class="{ 'is-now': s.slot === book.nowSlot }"
-                :aria-label="slotLabel(s)"
-                :data-testid="`tt-gate-slot-${s.slot}`"
-                @mousemove="hovered = { slot: s.slot, x: $event.clientX, y: $event.clientY }"
-                @click="showList({ group: { by: 'slot', key: String(s.slot) } })"
-              >
+                :style="{ bottom: `${trucksScale.px(k)}px` }"
+              >{{ num(k) }}</span>
+            </div>
+            <div
+              class="second"
+              :style="{ height: `${WAIT_PX}px` }"
+            >
+              <span
+                v-for="k in waitScale.ticks"
+                :key="k"
+                :style="{ bottom: `${waitScale.px(k)}px` }"
+              >{{ num(k) }}</span>
+            </div>
+          </div>
+          <div class="chart-body">
+            <h4>{{ t('gatehouse.chart.trucks') }}</h4>
+            <h4
+              class="second"
+              :style="{ top: `${CHART_PX}px` }"
+            >
+              {{ t('gatehouse.chart.wait') }}
+            </h4>
+            <div
+              ref="chartEl"
+              class="chart-scroll"
+              role="group"
+              :aria-label="t('gatehouse.chart.trucks')"
+              data-testid="tt-gate-chart"
+              @mouseleave="hovered = null"
+            >
+              <div class="plot">
                 <span
-                  class="stack"
-                  :style="{ height: `${CHART_PX}px` }"
+                  v-for="k in trucksScale.ticks"
+                  :key="`t${k}`"
+                  class="grid"
+                  :style="{ top: `${CHART_PX - trucksScale.px(k)}px` }"
+                />
+                <span
+                  v-for="k in waitScale.ticks"
+                  :key="`w${k}`"
+                  class="grid second"
+                  :style="{ top: `${CHART_PX + WAIT_PX - waitScale.px(k)}px` }"
+                />
+                <button
+                  v-for="s in book.slots"
+                  :key="s.slot"
+                  type="button"
+                  class="slot"
+                  :class="{ 'is-now': s.slot === book.nowSlot }"
+                  :aria-label="slotLabel(s)"
+                  :data-testid="`tt-gate-slot-${s.slot}`"
+                  @mousemove="hovered = { slot: s.slot, x: $event.clientX, y: $event.clientY }"
+                  @click="showList({ group: { by: 'slot', key: String(s.slot) } })"
                 >
                   <span
-                    v-for="p in parts(s)"
-                    :key="p.stage"
-                    :class="`st-${p.stage}`"
-                    :style="{ height: `${px(p.n)}px` }"
-                  />
-                </span>
-                <span class="tick">{{ tickText(s) }}</span>
-              </button>
-              <span
-                v-if="book.capPerSlot !== null"
-                class="cap"
-                :style="{ top: `${CHART_PX - px(book.capPerSlot)}px` }"
-              />
+                    class="stack"
+                    :style="{ height: `${CHART_PX}px` }"
+                  >
+                    <span
+                      v-for="p in parts(s)"
+                      :key="p.stage"
+                      :class="`st-${p.stage}`"
+                      :style="{ height: `${trucksScale.px(p.n)}px` }"
+                    />
+                  </span>
+                  <span
+                    class="stack second"
+                    :style="{ height: `${WAIT_PX}px` }"
+                  >
+                    <span
+                      v-if="s.meanWaitS !== null"
+                      class="ph-wait"
+                      :style="{ height: `${waitScale.px(s.meanWaitS / 60)}px` }"
+                    />
+                  </span>
+                  <span class="tick">{{ tickText(s) }}</span>
+                </button>
+                <span
+                  v-if="book.capPerSlot !== null"
+                  class="cap"
+                  :style="{ top: `${CHART_PX - trucksScale.px(book.capPerSlot)}px` }"
+                />
+              </div>
             </div>
           </div>
         </div>
         <p class="muted">
           {{ t('gatehouse.chartHint') }}
         </p>
+      </template>
+
+      <template v-else-if="store.gateView === 'groups'">
+        <div
+          class="modes group-by"
+          role="radiogroup"
+          :aria-label="t('gatehouse.groupBy')"
+        >
+          <span class="muted">{{ t('gatehouse.groupBy') }}</span>
+          <button
+            v-for="g in GATE_GROUPS"
+            :key="g"
+            type="button"
+            role="radio"
+            class="mode"
+            :class="{ active: groupBy === g }"
+            :aria-checked="groupBy === g"
+            :data-testid="`tt-gate-group-${g}`"
+            @click="groupBy = g"
+          >
+            {{ t(`gatehouse.group.${g}`) }}
+          </button>
+        </div>
+        <ul class="legend">
+          <li
+            v-for="s in stages"
+            :key="s"
+          >
+            <span
+              class="swatch"
+              :class="`st-${s}`"
+            />{{ t(`gatehouse.stage.${s}`) }}
+          </li>
+        </ul>
+        <p
+          v-if="groups.length === 0"
+          class="muted"
+        >
+          {{ t('gatehouse.empty') }}
+        </p>
+        <div
+          v-else
+          class="scroll"
+        >
+          <table data-testid="tt-gate-groups">
+            <thead>
+              <tr>
+                <th>{{ t(`gatehouse.group.${groupBy}`) }}</th>
+                <th class="wide">
+                  {{ t('gatehouse.col.trucks') }}
+                </th>
+                <th
+                  v-for="s in stages"
+                  :key="s"
+                  class="n"
+                >
+                  {{ t(`gatehouse.stage.${s}`) }}
+                </th>
+                <th
+                  v-if="book.booked"
+                  class="n"
+                  :title="t('gatehouse.fact.lateHint')"
+                >
+                  {{ t('gatehouse.fact.late') }}
+                </th>
+                <th
+                  class="n"
+                  :title="t('gatehouse.col.waitHint')"
+                >
+                  {{ t('gatehouse.col.wait') }}
+                </th>
+                <th
+                  class="n"
+                  :title="t('gatehouse.col.totalHint')"
+                >
+                  {{ t('gatehouse.col.total') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="g in groups"
+                :key="g.key ?? ''"
+              >
+                <td>
+                  <button
+                    type="button"
+                    class="link"
+                    :title="t('gatehouse.showGroup')"
+                    @click="showList({ group: { by: groupBy, key: g.key } })"
+                  >
+                    {{ groupText(groupBy, g.key) }}
+                  </button>
+                </td>
+                <td class="wide">
+                  <span class="group-bar">
+                    <span
+                      class="track"
+                      :style="{ width: `${(100 * g.total) / groupMax}%` }"
+                      aria-hidden="true"
+                    >
+                      <span
+                        v-for="p in parts(g)"
+                        :key="p.stage"
+                        :class="`st-${p.stage}`"
+                        :style="{ flexGrow: p.n }"
+                      />
+                    </span>
+                    <strong>{{ num(g.total) }}</strong>
+                  </span>
+                </td>
+                <td
+                  v-for="s in stages"
+                  :key="s"
+                  class="n"
+                  :class="{ zero: g.stages[s] === 0 }"
+                >
+                  {{ num(g.stages[s]) }}
+                </td>
+                <td
+                  v-if="book.booked"
+                  class="n"
+                  :class="{ zero: g.late === 0 }"
+                >
+                  {{ num(g.late) }}
+                </td>
+                <td class="n">
+                  {{ durText(g.meanWaitS) }}
+                </td>
+                <td class="n">
+                  {{ durText(g.meanTotalS) }}
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </template>
 
       <template v-else>
@@ -435,6 +641,23 @@ onBeforeUnmount(() => {
                 v-if="book.booked"
                 value="late"
               >{{ t('gatehouse.fact.late') }}</option>
+              <option
+                v-if="book.booked"
+                value="swapped"
+              >{{ t('gatehouse.swapped') }}</option>
+            </select>
+          </label>
+          <label>
+            {{ t('gatehouse.sort') }}
+            <select
+              v-model="sort"
+              data-testid="tt-gate-sort"
+            >
+              <option
+                v-for="k in GATE_SORTS"
+                :key="k"
+                :value="k"
+              >{{ t(`gatehouse.sort.${k}`) }}</option>
             </select>
           </label>
           <input
@@ -460,6 +683,17 @@ onBeforeUnmount(() => {
             data-testid="tt-gate-count"
           >{{ t('gatehouse.count', { shown: num(listed.length), total: num(book.rows.length) }) }}</span>
         </div>
+        <ul class="legend">
+          <li
+            v-for="p in GATE_PHASES"
+            :key="p"
+          >
+            <span
+              class="swatch"
+              :class="`ph-${p}`"
+            />{{ t(`gatehouse.phase.${p}`) }}
+          </li>
+        </ul>
         <p
           v-if="listed.length === 0"
           class="muted"
@@ -476,33 +710,35 @@ onBeforeUnmount(() => {
                 <th v-if="book.booked">
                   {{ t('gatehouse.col.booking') }}
                 </th>
-                <th v-if="book.booked">
-                  {{ t('gatehouse.col.slot') }}
-                </th>
                 <th>{{ t('gatehouse.col.truck') }}</th>
                 <th>{{ t('gatehouse.col.job') }}</th>
                 <th>{{ t('gatehouse.col.stage') }}</th>
-                <th>{{ t('gatehouse.col.boxes') }}</th>
-                <th>{{ t('gatehouse.col.block') }}</th>
                 <th class="n">
                   {{ t('gatehouse.col.arrived') }}
                 </th>
-                <th class="n">
-                  {{ t('gatehouse.col.visit') }}
+                <th class="wide">
+                  {{ t('gatehouse.col.journey') }}
                 </th>
+                <th>{{ t('gatehouse.col.block') }}</th>
+                <th>{{ t('gatehouse.col.boxes') }}</th>
               </tr>
             </thead>
             <tbody>
               <tr
-                v-for="r in listed.slice(0, limit)"
+                v-for="r in shown"
                 :key="r.key"
                 :data-stage="r.stage"
               >
-                <td v-if="book.booked">
-                  {{ r.bookingId ?? t('gatehouse.fact.unbooked') }}
-                </td>
-                <td v-if="book.booked">
-                  {{ slotText(r.slot) }}
+                <td
+                  v-if="book.booked"
+                  :title="r.bookingId ? slotText(r.slot) : undefined"
+                >
+                  <template v-if="r.bookingId">
+                    {{ slotStart(r.slot) }} <span class="muted">{{ r.bookingId }}</span>
+                  </template>
+                  <template v-else>
+                    {{ t('gatehouse.fact.unbooked') }}
+                  </template>
                 </td>
                 <td>
                   <button
@@ -518,26 +754,50 @@ onBeforeUnmount(() => {
                     {{ r.truckId ?? t('inspector.none') }}
                   </template>
                 </td>
-                <td>{{ jobText(r.job) }}</td>
                 <td>
+                  {{ jobText(r.job) }}
                   <span
-                    class="swatch"
-                    :class="`st-${r.stage}`"
-                  />{{ t(`gatehouse.stage.${r.stage}`) }}
+                    v-if="r.swapped"
+                    class="tag"
+                    :title="t('gatehouse.swappedHint')"
+                  >{{ t('gatehouse.swapped') }}</span>
+                </td>
+                <td>
+                  {{ t(`gatehouse.stage.${r.stage}`) }}
                   <span
                     v-if="r.late"
-                    class="late"
+                    class="tag late"
                     :title="t('gatehouse.fact.lateHint')"
                   >{{ t('gatehouse.fact.late') }}</span>
                 </td>
-                <td>{{ r.boxes.map((b) => b.containerId).join(', ') || t('inspector.none') }}</td>
-                <td>{{ r.blockId ?? t('inspector.none') }}</td>
                 <td class="n">
                   {{ r.arrivedS === null ? t('inspector.none') : clockText(r.arrivedS) }}
                 </td>
-                <td class="n">
-                  {{ durText(r.turnS) }}
+                <td
+                  class="wide"
+                  :title="journeyText(r)"
+                >
+                  <span
+                    v-if="r.phases && r.totalS !== null"
+                    class="group-bar"
+                  >
+                    <span
+                      class="track"
+                      :style="{ width: `${(100 * r.totalS) / longestS}%` }"
+                      aria-hidden="true"
+                    >
+                      <span
+                        v-for="p in GATE_PHASES.filter((k) => r.phases![k] > 0)"
+                        :key="p"
+                        :class="`ph-${p}`"
+                        :style="{ flexGrow: r.phases[p] }"
+                      />
+                    </span>
+                    {{ durText(r.totalS) }}
+                  </span>
                 </td>
+                <td>{{ r.blockId ?? t('inspector.none') }}</td>
+                <td>{{ r.boxes.map((b) => b.containerId).join(', ') || t('inspector.none') }}</td>
               </tr>
             </tbody>
           </table>
@@ -586,6 +846,8 @@ onBeforeUnmount(() => {
           <dt>{{ t('gatehouse.fact.late') }}</dt>
           <dd>{{ num(tip.slot.late) }}</dd>
         </template>
+        <dt>{{ t('gatehouse.col.wait') }}</dt>
+        <dd>{{ durText(tip.slot.meanWaitS) }}</dd>
       </dl>
     </div>
   </section>
@@ -727,44 +989,220 @@ h2 {
   flex: none;
 }
 
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(8.2rem, 1fr));
-  gap: 0.5rem;
+h3 {
+  margin: 0;
+  font-size: var(--tt-text-md);
+  font-weight: 650;
 }
 
-.fact {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0.5rem 0.7rem 0.55rem;
-  background: var(--tt-surface-raised);
-  border: 1px solid var(--tt-border);
-  border-radius: var(--tt-radius);
-  color: var(--tt-text);
-  font: inherit;
-  text-align: left;
-}
-
-button.fact:hover {
-  border-color: var(--tt-border-strong);
-}
-
-.fact-label {
+h3 span {
+  margin-left: 0.4rem;
   color: var(--tt-text-muted);
-  white-space: nowrap;
+  font-size: var(--tt-text-sm);
+  font-weight: 400;
 }
 
-.fact strong {
-  font-size: 1.45rem;
+/* How the gate is coping: said in words, with the colour and the icon backing them up. */
+.pulse {
+  --tone: var(--tt-success);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 0.9rem;
+  padding: 0.8rem 1rem;
+  background: color-mix(in srgb, var(--tone) 11%, var(--tt-surface-raised));
+  border: 1px solid color-mix(in srgb, var(--tone) 45%, var(--tt-border));
+  border-radius: var(--tt-radius);
+}
+
+.pulse.is-busy {
+  --tone: var(--tt-warn);
+}
+
+.pulse.is-backed-up {
+  --tone: var(--tt-danger);
+}
+
+.pulse-icon {
+  flex: none;
+  color: var(--tone);
+  font-size: 1.9rem;
+}
+
+.pulse-words {
+  flex: 1 1 17rem;
+}
+
+.pulse h3 {
+  font-size: 1.15rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.pulse p {
+  margin: 0.15rem 0 0;
+  color: var(--tt-text-muted);
+}
+
+.pulse-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.5rem;
+  margin: 0;
+}
+
+.pulse-facts div {
+  display: flex;
+  flex-direction: column-reverse;
+}
+
+.pulse-facts dt {
+  color: var(--tt-text-muted);
+}
+
+.pulse-facts dd {
+  margin: 0;
+  font-size: 1.35rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
   line-height: 1.15;
 }
 
-.fact.bad strong {
-  color: var(--tt-warn);
+/* The way through the terminal, left to right, each stage pointing at the next. */
+.flow {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 3px;
+}
+
+.step {
+  --tone: var(--tt-data-done);
+  --tip: 0.8rem;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0.55rem 1rem 0.6rem 1.5rem;
+  background: color-mix(in srgb, var(--tone) 20%, var(--tt-surface-raised));
+  border: none;
+  clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%, var(--tip) 50%);
+  color: var(--tt-text);
+  font: inherit;
+  text-align: left;
+}
+
+.step:first-child {
+  padding-left: 1rem;
+  border-radius: var(--tt-radius) 0 0 var(--tt-radius);
+  clip-path: polygon(0 0, calc(100% - var(--tip)) 0, 100% 50%, calc(100% - var(--tip)) 100%, 0 100%);
+}
+
+.step:hover {
+  background: color-mix(in srgb, var(--tone) 34%, var(--tt-surface-raised));
+}
+
+.step strong {
+  font-size: 1.6rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.to-due {
+  --tone: var(--tt-text-faint);
+}
+
+.to-gate {
+  --tone: var(--tt-data-discharge);
+}
+
+.to-inside {
+  --tone: var(--tt-data-load);
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.phase-bar {
+  display: flex;
+  gap: 2px;
+  height: 18px;
+}
+
+.phase-bar span {
+  flex: 0 1 0;
+  border-radius: 4px;
+}
+
+.phase-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.4rem;
+  margin: 0;
+  padding: 0;
+  color: var(--tt-text-muted);
+  list-style: none;
+}
+
+.phase-key strong {
+  margin-left: 0.25rem;
+  color: var(--tt-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.insights {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 0.5rem;
+}
+
+.insight {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.8rem 0.6rem;
+  background: var(--tt-surface-raised);
+  border: 1px solid var(--tt-border);
+  border-left: 3px solid var(--tt-accent);
+  border-radius: var(--tt-radius-sm);
+  color: var(--tt-text-muted);
+  font: inherit;
+  text-align: left;
+}
+
+.insight.warn {
+  border-left-color: var(--tt-warn);
+}
+
+.insight:hover {
+  background: var(--tt-surface-hover);
+}
+
+.insight strong {
+  color: var(--tt-text);
+  font-size: var(--tt-text-md);
+}
+
+/* The parts of a visit. Queueing has the colour of the gate stage, the yard crane that of the terminal. */
+.ph-wait {
+  background: var(--tt-data-discharge);
+}
+
+.ph-in {
+  background: var(--tt-data-5);
+}
+
+.ph-work {
+  background: var(--tt-data-load);
+}
+
+.ph-out {
+  background: var(--tt-data-done);
 }
 
 /* Stages: quiet once it is over, loudest where a truck waits, hollow while it has not come. */
@@ -821,19 +1259,34 @@ th {
   text-align: right;
 }
 
-.strong {
-  font-weight: 700;
+.zero {
+  color: var(--tt-text-faint);
 }
 
-.bar-row {
+.wide {
+  width: 100%;
+  min-width: 11rem;
+}
+
+.group-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The number keeps its room beside the longest bar. */
+.track {
+  flex: 0 1 auto;
   display: flex;
   gap: 2px;
-  height: 5px;
-  margin-top: 0.3rem;
+  min-width: 2px;
+  height: 10px;
 }
 
-.bar-row span {
-  flex: 1 1 0;
+.track span {
+  flex: 0 1 0;
+  min-width: 1px;
   border-radius: 2px;
 }
 
@@ -877,12 +1330,44 @@ th {
 }
 
 .y-axis {
-  position: relative;
   flex: 0 0 1.6rem;
-  margin-top: 0.5rem;
+  margin-top: 1.6rem;
   color: var(--tt-text-muted);
   font-size: var(--tt-text-xs);
   font-variant-numeric: tabular-nums;
+}
+
+.y-axis div {
+  position: relative;
+}
+
+/* The second chart stands this far under the first, with its title in the gap. */
+.y-axis .second,
+.stack.second,
+.grid.second {
+  margin-top: 2.4rem;
+}
+
+.chart-body {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.chart-body h4 {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  margin: 0;
+  font-size: var(--tt-text-sm);
+  font-weight: 650;
+  line-height: 1.2;
+  pointer-events: none;
+}
+
+.chart-body h4.second {
+  margin-top: 2.4rem;
 }
 
 .y-axis span {
@@ -893,9 +1378,7 @@ th {
 }
 
 .chart-scroll {
-  flex: 1;
-  min-width: 0;
-  padding-top: 0.5rem;
+  padding-top: 1.6rem;
   overflow-x: auto;
   scrollbar-width: thin;
 }
@@ -1030,15 +1513,20 @@ th {
   margin-left: auto;
 }
 
-.late {
-  margin-left: 0.4rem;
+.tag {
+  margin-left: 0.3rem;
   padding: 0.05rem 0.35rem;
-  background: var(--tt-warn-bg);
-  border: 1px solid var(--tt-warn-border);
+  border: 1px solid var(--tt-border-strong);
   border-radius: 4px;
-  color: var(--tt-warn);
+  color: var(--tt-text-muted);
   font-size: var(--tt-text-xs);
   font-weight: 650;
+}
+
+.tag.late {
+  background: var(--tt-warn-bg);
+  border-color: var(--tt-warn-border);
+  color: var(--tt-warn);
 }
 
 .resize-handle {
@@ -1089,5 +1577,19 @@ th {
   margin: 0;
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+
+@media (max-width: 720px) {
+  .flow {
+    grid-template-columns: 1fr 1fr;
+    grid-auto-flow: row;
+  }
+
+  .step,
+  .step:first-child {
+    padding: 0.5rem 0.8rem;
+    border-radius: var(--tt-radius-sm);
+    clip-path: none;
+  }
 }
 </style>

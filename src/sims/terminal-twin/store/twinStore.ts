@@ -333,7 +333,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
 
   /** Truck bookings panel, opened from the gatehouse; the view is kept for the run like the bay viewer's. */
   const gatehouseOpen = ref(false)
-  const gateView = ref<GateView>('summary')
+  const gateView = ref<GateView>('overview')
   const gateBook = shallowRef<GateBook | null>(null)
   let gateBusy = false
 
@@ -662,7 +662,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       entityView.value = null
       closeBayViewer()
       closeGatehouse()
-      gateView.value = 'summary'
+      gateView.value = 'overview'
       bayPlan.value = 'discharge'
       bayViewMode.value = 'bays'
       inspectedEvent.value = null
