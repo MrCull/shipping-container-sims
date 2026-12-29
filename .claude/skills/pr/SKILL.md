@@ -23,7 +23,7 @@ Use this template for writing the PR body:
 
 ## Smoke labels
 
-<`smoke:<group>` labels added, or "none: no `src/` change">
+<`smoke:<group>` labels added and why, or "none: CI selects from the changed files">
 
 ## Merge Danger
 
@@ -169,7 +169,7 @@ Execution-based evidence is A-tier. Test results, console output. Show the exact
 
 ### Smoke labels
 
-A PR that changes `src/` carries the `smoke:<group>` label of each area it touches (table: `docs/agents/tooling.md`, **Smoke labels**); add them to the PR and list them here.
+CI selects the smoke groups from the changed files. Add a `smoke:<group>` label only for an area that selection misses (`docs/agents/tooling.md`, **Smoke labels**), and say here why.
 
 ### Merge Danger
 
