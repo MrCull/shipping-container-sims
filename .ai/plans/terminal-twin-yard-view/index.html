@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yard view mockup</title>
+<meta name="claude:search" content="Clickable mockup of a yard window for a container terminal game. Shows a whole-yard summary, a map of 16 yard blocks from above, a ranked list of problem blocks, and a page for each block with side-on stacks, crane time and jobs. Also a yard dashboard or stack viewer.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:light-dark(#e9eef5,#0a0f17);--pan:light-dark(#fbfcfe,#121a26);--sunk:light-dark(#e8edf4,#0d131d);--ink:light-dark(#14253f,#e9eef6);--mut:light-dark(#46556f,#a3b0c4);--line:light-dark(#d3dae6,#26334a);--acc:light-dark(#0b5cad,#5eb0ff);--on:light-dark(#fff,#06121f);
+--none:light-dark(#c3ccd8,#38465b);--clear:light-dark(#4fae83,#3f9a70);--d1:#f7cf9b;--d2:#f0a350;--d3:#dc6f24;--d4:#a83c0c;--bad:light-dark(#a83c0c,#ff9d63);
+--ship:light-dark(#2f6fd0,#4c9be8);--truck:light-dark(#8a63d2,#9a7be0);--dig:light-dark(#dc6f24,#e07c4c);--idle:light-dark(#d5dce6,#2a374b);
+--r1:light-dark(#cfe3f5,#1c3350);--r2:light-dark(#9ed0f0,#235488);--r3:light-dark(#5aa9e0,#2f7fc8);--r4:light-dark(#2f7fc8,#5aa9e0);--r5:light-dark(#163c70,#b5dcf7)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1280px;margin:0 auto;padding:16px}
+.win{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:18px 22px 24px}
+header{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:12px}
+h1{font-size:26px;line-height:1.1;margin:0;margin-right:auto}h2{font-size:17px;margin:0 0 8px}
+p{margin:0}.m{color:var(--mut)}.s{font-size:13px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:8px}
+button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
+.seg{display:inline-flex;flex-wrap:wrap;background:var(--sunk);border-radius:10px;padding:3px}.seg button{padding:7px 13px;min-height:38px;font-weight:500;font-size:14px}.seg [aria-pressed=true]{background:var(--acc);color:var(--on)}
+select{font:inherit;font-size:16px;color:inherit;background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:8px;min-height:44px}
+.lead{font-size:19px;font-weight:600;margin:4px 0 14px;max-width:62ch}
+.fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px 20px;padding:14px 0;border-block:1px solid var(--line);margin-bottom:18px}
+.fig b{display:block;font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums}.fig span{font-size:13px;color:var(--mut);display:block}
+.two{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:26px}.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
+@media(max-width:900px){.two,.tri{grid-template-columns:minmax(0,1fr)}}
+.bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between;align-items:center;margin-bottom:8px}.bar h2{margin:0}
+.map{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:5px}@media(max-width:700px){.map{grid-template-columns:repeat(8,minmax(0,1fr))}}
+.map button{padding:3px;text-align:center;border:2px solid transparent}.map button:hover{border-color:var(--acc)}
+.map svg{display:block;width:100%;height:270px;background:var(--sunk);border-radius:3px}.map b,.map span{display:block;font-size:13px;line-height:1.35}
+.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;margin-top:8px;color:var(--mut)}.leg i,.st i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px}
+ol{list-style:none;margin:0;padding:0}.rank button{display:grid;grid-template-columns:42px 1fr auto;gap:2px 8px;width:100%;text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);border-radius:0;font-size:14px}.rank button:hover{background:var(--sunk)}.rank strong{font-variant-numeric:tabular-nums}
+.st{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--sunk);margin:4px 0}.st div{height:100%}
+.row{display:grid;grid-template-columns:44px 1fr;align-items:center;gap:6px;margin-bottom:7px;font-size:13px}.row svg{width:100%;height:62px;display:block;border-bottom:2px solid var(--mut)}
+.strips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px}@media(max-width:900px){.strips{grid-template-columns:minmax(0,1fr)}}
+.hint{min-height:22px;font-size:14px}
+.cols{display:flex;gap:4px;align-items:flex-end;height:74px}.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;font-size:13px;text-align:center}.cols i{display:block;border-radius:3px 3px 0 0;min-height:1px}.ax{display:flex;justify-content:space-between}
+.li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.sl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:4px 0 12px}.sl div{background:var(--sunk);border-radius:6px;padding:6px 3px;font-size:13px;text-align:center;min-height:46px}.sl .on{background:var(--acc);color:var(--on)}
+.note{font-size:13px;color:var(--mut);margin:14px 4px}
+</style></head><body><main><div class="win">
+<header><h1 id="ttl">Yard</h1><button id="prev" class="s" hidden style="min-height:44px;padding:0 12px" aria-label="Previous block">‹ Prev</button><select id="pick" aria-label="Choose a view"></select><button id="next" class="s" hidden style="min-height:44px;padding:0 12px" aria-label="Next block">Next ›</button></header>
+<div id="view"><p>Loading the yard…</p></div></div>
+<p class="note">Mockup only, not in the game. Every figure is from one real peak-day run, frozen 8 hours in. "Wanted" means booked to a ship now at the quay. "In the way" means a box on top that leaves later, or not at all.</p>
+</main><script>
+fetch('data.json').then(r=>r.json()).then(D=>{
+const $=i=>document.getElementById(i),V=$('view'),ids=D.ids,B=D.blocks,sum=a=>a.reduce((x,y)=>x+y,0),E=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
+const N=n=>Math.round(n).toLocaleString('en-GB'),mins=s=>s<60?(s>0?'under 1 min':'0 min'):s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h',l2=a=>a[6]+a[7]
+const by=ids.map(()=>[]);D.box.forEach(b=>by[b[0]].push(b))
+const HELP='A quay crane is ready to load a box, but it has not arrived from the yard yet. Two cranes waiting 10 minutes each count as 20.'
+const own=x=>Math.round(100*x.onTop[0]/x.onTop[1]),rule=t=>`<section style="margin-top:24px;padding-top:18px;border-top:1px solid var(--line)"><h2>Filling strategy: Grouped</h2><p style="max-width:85ch">New boxes go on their own kind where possible: imports by shipping line, exports and transshipment by ship and port, empties by line and size. Boxes dug out of the way go to the nearest stack that can take them. Every block uses the same strategy.</p><p style="margin-top:8px">${t}</p></section>`
+let mode='dig',sort='lost'
+const kinds=['Import','Export','Transshipment','Empty'],kc=['var(--ship)','var(--d2)','var(--truck)','var(--clear)']
+const M={dig:{n:'Digging',leg:[['var(--clear)','Wanted, clear'],['var(--d1)','1 in the way'],['var(--d2)','2'],['var(--d3)','3'],['var(--d4)','4 or more'],['var(--none)','Not wanted yet']],box:b=>b[7]<0?'var(--none)':b[7]==0?'var(--clear)':`var(--d${Math.min(4,b[7])})`},
+high:{n:'Stack height',leg:[1,2,3,4,5].map(i=>[`var(--r${i})`,i+' high']),box:b=>`var(--r${b[3]})`},
+age:{n:'Time in yard',leg:[['var(--r1)','Under 1 day'],['var(--r2)','1 to 3'],['var(--r3)','3 to 5'],['var(--r4)','5 to 7'],['var(--r5)','Over 7 days']],box:b=>`var(--r${b[6]<1?1:b[6]<3?2:b[6]<5?3:b[6]<7?4:5})`},
+kind:{n:"What's in it",leg:kinds.map((k,i)=>[kc[i],k]),box:b=>kc[b[5]]}}
+const paths=o=>Object.entries(o).map(([c,d])=>`<path style="fill:${c}" d="${d}"/>`).join('')
+const segs=(o,cur,k)=>`<div class="seg">${Object.entries(o).map(([i,n])=>`<button data-${k}="${i}" aria-pressed="${i==cur}">${n}</button>`).join('')}</div>`
+const modes=()=>segs(Object.fromEntries(Object.entries(M).map(([k,v])=>[k,v.n])),mode,'mode')
+const leg=()=>`<div class="leg">${M[mode].leg.map(([c,t])=>`<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>`
+const plan=i=>{const top={};for(const b of by[i])for(let k=0;k<b[4];k++){const q=b[1]+k+'-'+b[2],t=top[q];if(mode=='dig'?(!t||b[7]>t[7]):mode=='age'?(!t||b[6]>t[6]):(!t||b[3]>t[3]))top[q]=b}
+ const o={};for(const q in top){const[y,x]=q.split('-');const c=M[mode].box(top[q]);o[c]=(o[c]||'')+`M${x-1+.06} ${y-1+.06}h.88v.88h-.88z`}
+ return`<svg viewBox="0 0 8 45" preserveAspectRatio="none" aria-hidden="true">${paths(o)}</svg>`}
+const now=b=>Object.values(B[b].cranes).map(c=>c.now)
+const why=b=>{const x=B[b],w=x.waitingNow[0],t=x.stalls.filter(s=>s&&s.at).length
+ if(w)return`${w.sts} is waiting for a box from here`
+ if(x.calledBlocked)return`${x.calledBlocked} called box${x.calledBlocked>1?'es':''} still to dig out`+(now(b).includes('dig')?', digging now':'')
+ if(now(b).includes('dig'))return'A yard crane is digging right now'
+ if(t)return`${t} truck${t>1?'s':''} being served or waiting`
+ return'No trouble right now'}
+const S={lost:['Quay cranes kept waiting',x=>l2(x.lost),x=>mins(l2(x.lost))],dig:['To dig out',x=>x.blocked,x=>x.blocked+' boxes'],full:['Fullness',x=>x.fill[7],x=>Math.round(x.fill[7])+'%'],truck:['Truck time',x=>l2(x.truckN)?l2(x.truckS)/l2(x.truckN):0,x=>l2(x.truckN)?mins(l2(x.truckS)/l2(x.truckN)):'no trucks']}
+const split=cs=>{const T=28800*cs.length,p=[['ship','Ships'],['truck','Trucks'],['dig','Digging']].map(([k,n])=>[k,n,sum(cs.map(c=>c[k]))/T*100]);p.push(['idle','Free or stepping aside',100-sum(p.map(q=>q[2]))]);return p}
+const stack=p=>`<div class="st" role="img" aria-label="${p.map(q=>q[1]+' '+Math.round(q[2])+'%').join(', ')}">${p.map(q=>`<div style="width:${q[2]}%;background:var(--${q[0]})"></div>`).join('')}</div>`
+const key=p=>`<div class="leg" style="margin-top:4px">${p.map(q=>`<span><i style="background:var(--${q[0]})"></i>${q[1]} ${Math.round(q[2])}%</span>`).join('')}</div>`
+const cols=(a,c,f=N)=>{const m=Math.max(...a,1);return`<div class="cols">${a.map(v=>`<div>${f(v)}<i style="height:${v/m*52}px;background:${c}"></i></div>`).join('')}</div><div class="ax s m"><span>8 h ago</span><span>now</span></div>`}
+const add=k=>ids.reduce((a,b)=>a.map((v,i)=>v+B[b][k][i]),Array(8).fill(0))
+function yard(){const all=ids.map(b=>B[b]),wanted=sum(all.map(x=>x.wanted)),blk=sum(all.map(x=>x.blocked)),ex=sum(all.map(x=>x.extra)),lost=add('lost'),tin=add('in'),out=add('out'),dg=add('dig'),cr=all.flatMap(x=>Object.values(x.cranes)),tn=add('truckN'),ts=add('truckS'),cells=sum(D.box.map(b=>b[4]))
+ const rk=[...ids].sort((a,b)=>S[sort][1](B[b])-S[sort][1](B[a])),w=[...ids].sort((a,b)=>l2(B[b].lost)-l2(B[a].lost)),wn=all.flatMap(x=>x.waitingNow.map(q=>q.sts))
+ const g=[...ids].sort((a,b)=>own(B[b])-own(B[a])),kd=kinds.map((_,i)=>D.box.filter(b=>b[5]==i).length),tot=D.box.length,old=D.box.filter(b=>b[6]>7).length
+ const dis=sum(D.ships.filter(s=>s.status=='berthed').map(s=>s.dis))
+ V.innerHTML=`<p class="lead">${w[0]} and ${w[1]} kept the quay cranes waiting longest in the last 2 hours. ${wn.length} quay cranes are waiting for a yard box now.</p>
+ <div class="fig"><div><b>${N(tot)}</b><span>boxes, yard ${Math.round(cells/288)}% full</span></div><div><b>${N(tin[7])} in, ${N(out[7])} out</b><span>in the last hour</span></div><div><b>${N(dis)}</b><span>boxes still to come off ships at the quay</span></div><div><b style="color:var(--bad)">${N(blk)} of ${N(wanted)}</b><span>wanted boxes need digging out, about ${N(ex)} extra lifts</span></div><div><b style="color:var(--bad)">${mins(lost[7])}</b><span>quay cranes stood waiting for yard boxes last hour, all cranes added up</span></div><div><b>${cr.filter(c=>c.now).length} of ${cr.length}</b><span>yard cranes working now</span></div><div><b>${mins(l2(ts)/l2(tn))}</b><span>average truck time at a block, last 2 hours</span></div></div>
+ <div class="two"><section><div class="bar"><h2>Every block from above</h2>${modes()}</div><p class="s m">WSTP end (waterside transfer point)</p><div class="map">${ids.map((b,i)=>`<button data-b="${b}" aria-label="Open ${b}">${plan(i)}<b>${b}</b><span>${S[sort][2](B[b])}</span></button>`).join('')}</div><p class="s m">LSTP end (landside transfer point). Click a block to open it.</p>${leg()}</section>
+ <section><h2>Worst blocks first</h2>${segs(Object.fromEntries(Object.entries(S).map(([k,v])=>[k,v[0]])),sort,'sort')}<ol class="rank" style="margin-top:6px">${rk.slice(0,8).map(b=>`<li><button data-b="${b}"><b>${b}</b><span>${E(why(b))}</span><strong>${S[sort][2](B[b])}</strong></button></li>`).join('')}</ol><p class="s m" style="margin-top:6px">Waiting and truck times cover the last 2 hours.</p></section></div>
+ <div class="tri"><section><h2>What yard cranes have spent their time on</h2>${stack(split(cr))}${key(split(cr))}<h2 style="margin-top:18px">What is in the yard</h2><div class="st">${kd.map((n,i)=>`<div style="width:${n/tot*100}%;background:${kc[i]}"></div>`).join('')}</div><div class="leg">${kd.map((n,i)=>`<span><i style="background:${kc[i]}"></i>${kinds[i]} ${N(n)}</span>`).join('')}</div><p class="s" style="margin-top:6px">${N(old)} boxes have been here over 7 days.</p></section>
+ <section><h2>Minutes quay cranes stood waiting, each hour</h2>${cols(lost.map(s=>s/60),'var(--dig)')}<p class="s m">${HELP}</p></section><section><h2>Digging lifts, each hour</h2>${cols(dg,'var(--d2)')}</section></div>${rule(`<b>${Math.round(100*sum(all.map(q=>q.onTop[0]))/sum(all.map(q=>q.onTop[1])))}%</b> of stacked boxes sit on their own kind. Best is ${g[0]} (${own(B[g[0]])}%), worst is ${g[15]} (${own(B[g[15]])}%).`)}`}
+function block(b){const i=ids.indexOf(b),x=B[b],avg=k=>sum(ids.map(q=>k(B[q])))/16,L=l2(x.lost),tt=l2(x.truckN)?l2(x.truckS)/l2(x.truckN):0,kd=kinds.map((_,k)=>by[i].filter(q=>q[5]==k).length)
+ const strip=r=>{const o={};for(const q of by[i])if(q[2]==r){const c=M[mode].box(q);o[c]=(o[c]||'')+`M${q[1]-1+.04} ${5-q[3]+.06}h${q[4]-.08}v.88h${.08-q[4]}z`}return`<div class="row"><span class="m">Row ${r}</span><svg data-row="${r}" viewBox="0 0 45 5" preserveAspectRatio="none" role="img" aria-label="Row ${r} from the side">${paths(o)}</svg></div>`}
+ const sides=[['Waterside crane',x.cranes[b+'-ASC1']],['Landside crane',x.cranes[b+'-ASC2']]],nw={ship:'on a ship job',truck:'on a truck',dig:'digging'}
+ V.innerHTML=`<p class="lead">${E(why(b))}. ${L>1800?`Quay cranes stood waiting ${mins(L)} for its boxes in the last 2 hours.`:''}</p>
+ <div class="fig"><div><b>${Math.round(x.fill[7])}%</b><span>full, ${N(by[i].length)} boxes (yard ${Math.round(avg(q=>q.fill[7]))}%)</span></div><div><b>${x.in[7]} in, ${x.out[7]} out</b><span>in the last hour</span></div><div><b style="color:var(--bad)">${x.blocked} of ${x.wanted}</b><span>wanted boxes need digging out. The average block: ${Math.round(avg(q=>q.blocked))}</span></div><div><b>${x.calledBlocked}</b><span>of those already called for by a quay crane</span></div><div><b style="color:var(--bad)">${mins(L)}</b><span>quay cranes stood waiting for boxes from ${b} in the last 2 hours. The average block: ${mins(avg(q=>l2(q.lost)))}</span></div><div><b>${tt?mins(tt):'No trucks'}</b><span>average truck time here, last 2 hours</span></div></div>
+ <section><div class="bar"><h2>Every box, row by row from the side</h2>${modes()}</div><div class="ax s m"><span>Left: WSTP</span><span>Right: LSTP</span></div><div class="strips">${[1,2,3,4,5,6,7,8].map(strip).join('')}</div><p class="hint" id="hint">Point at a box to see what it is.</p>${leg()}</section>
+ <div class="tri"><section><h2>What each yard crane has done</h2>${sides.map(([n,c])=>{const p=split([c]);return`<p class="s"><b>${n}</b>, ${c.now?'now '+nw[c.now]:'free now'}</p>${stack(p)}${key(p)}<div style="height:12px"></div>`}).join('')}<h2>What is in here</h2><div class="leg" style="margin:0">${kd.map((n,k)=>`<span><i style="background:${kc[k]}"></i>${kinds[k]} ${n}</span>`).join('')}<span>Refrigerated ${by[i].filter(q=>q[8]).length}</span></div></section>
+ <section><h2>Next boxes to dig out</h2>${x.next.length?x.next.map(q=>`<div class="li"><b>${E(q.id)}</b>, ${q.n} in the way<br><span class="m">${E(q.ship)}${q.sts?', '+q.sts:''}${q.called?', called for now':''}</span></div>`).join(''):'<p>None.</p>'}</section>
+ <section><h2>Jobs now</h2>${x.jobs.length?x.jobs.map(j=>`<div class="li">${({'dig':'Dig out','stack from ship':'Stack from ship','fetch for ship':'Fetch for ship','load truck':'Load a truck','unload truck':'Unload a truck'})[j.kind]} <span class="m">${E(j.box)}, ${j.crane?(j.crane.endsWith('1')?'waterside crane':'landside crane'):'waiting'}</span></div>`).join(''):'<p class="m">No jobs waiting.</p>'}<h2 style="margin-top:16px">WSTP, waterside transfer point</h2><div class="sl">${x.pads.map(p=>`<div class="${p=='box'?'on':''}">${({box:'Box',claimed:'Kept',free:'Free'})[p]}</div>`).join('')}</div><h2>LSTP, landside transfer point</h2><div class="sl">${x.stalls.map(s=>s?`<div class="on">${s.at?mins(s.s):'On its way'}</div>`:'<div>Free</div>').join('')}</div></section></div>
+ <div class="tri"><section><h2>Minutes quay cranes waited for ${b}, each hour</h2>${cols(x.lost.map(s=>s/60),'var(--dig)')}<p class="s m">${HELP}</p></section><section><h2>Digging lifts, each hour</h2>${cols(x.dig,'var(--d2)')}</section><section><h2>Trucks served, each hour</h2>${cols(x.truckN,'var(--truck)')}</section></div>${rule(`In ${b}, <b>${own(x)}%</b> of stacked boxes sit on their own kind. The average block: ${Math.round(avg(own))}%.`)}`
+ V.querySelectorAll('[data-row]').forEach(s=>s.onpointermove=e=>{const r=s.getBoundingClientRect(),X=(e.clientX-r.left)/r.width*45+1,T=5-Math.floor((e.clientY-r.top)/r.height*5),q=by[i].find(q=>q[2]==s.dataset.row&&q[3]==T&&X>=q[1]&&X<q[1]+q[4]);$('hint').textContent=q?`Row ${q[2]}, bay ${q[1]}, ${T} up: ${q[4]>1?'40':'20'} ft, ${kinds[q[5]].toLowerCase()}, ${q[6]} days in the yard. ${q[7]<0?'Not wanted by a ship at the quay.':q[7]?`Wanted, with ${q[7]} in the way.`:'Wanted, nothing in the way.'}`:'Empty space.'})}
+const pick=$('pick');pick.innerHTML='<option value="">Whole yard</option>'+ids.map(b=>`<option>${b}</option>`).join('')
+let cur='';const draw=()=>{cur?block(cur):yard();pick.value=cur;$('ttl').textContent=cur?'Block '+cur:'Yard';$('prev').hidden=$('next').hidden=!cur}
+const go=b=>{location.hash=b||'yard'},route=()=>{const h=location.hash.slice(1);cur=ids.includes(h)?h:'';draw();scrollTo(0,0)}
+pick.onchange=()=>go(pick.value);$('prev').onclick=()=>go(ids[(ids.indexOf(cur)+15)%16]);$('next').onclick=()=>go(ids[(ids.indexOf(cur)+1)%16])
+V.onclick=e=>{const t=e.target.closest('button');if(!t)return;const d=t.dataset;if(d.b)go(d.b);else{if(d.mode)mode=d.mode;if(d.sort)sort=d.sort;draw()}}
+addEventListener('hashchange',route);route()
+}).catch(()=>{document.getElementById('view').textContent='The yard data did not load. Reload the page to try again.'})
+</script></body></html>
