@@ -455,6 +455,24 @@ export interface EmptyPoolConfig {
 }
 
 /** The continuous quay and its berth/crane rules. */
+/** Waits measured on a terminal that a crane plan adds to the nominal cycle of each lift (#423). */
+export interface PlanPaceConfig {
+  /** Added to every lift: ground lane choice, shuttles crossing under the crane, small gantry corrections (s). */
+  liftExtraS: number
+  /** Waits for boxes at the start of a load package, until its first boxes flow from the yard (s, mean). */
+  loadStartS: number
+  /** Wait of each load lift for its box to reach the quay (s, mean). */
+  boxWaitS: number
+  /** Load boxes per hour the yard and the shuttles bring to all cranes together; more cranes loading at once share it. */
+  loadBoxesPerHour: number
+  /** Load boxes of that supply one discharged box uses up (0 to 1): it needs the same shuttles and yard cranes. */
+  dischargeLoadShare: number
+  /** Added to the nominal hatch cover cycle (s). */
+  hatchExtraS: number
+  /** Wait for the lashing release at the first hatch cover after a bay's deck discharge (s, mean). */
+  lashingWaitS: number
+}
+
 export interface QuayConfig {
   lengthM: number
   /** Minimum clear distance between two berthed vessels (m). */
@@ -481,6 +499,11 @@ export interface QuayConfig {
    * with `StsConfig.twinSeparateLanes` do it; every other crane keeps to one lane.
    */
   twinSeparateLanes?: boolean
+  /**
+   * Measured pace for the crane plan's time estimates (#423). Absent = the nominal STS cycle with no waits, every log
+   * unchanged. It changes predictions only: the engine never waits for a predicted time.
+   */
+  planPace?: PlanPaceConfig
 }
 
 /** How discharge boxes are generated. */

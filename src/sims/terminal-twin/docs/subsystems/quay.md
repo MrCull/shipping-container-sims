@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.81.0.
+Checked against ENGINE_VERSION 0.84.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -86,7 +86,7 @@ rules unchanged, no crane yet); a vessel that waits for cranes keeps them (`unas
 work bays (`workBays`: bays with a discharge box on board, or a load slot when the load flow is active, with gantry X,
 move count and the bay's packages in plan-package shape), `order` (every package id in creation order), every crane in
 rail order with its vessel and, only when not empty, `unreachableBays` (#369: work bays with a 20 ft slot outside the
-crane's `railReach`), and the estimator inputs (`estimator`: STS cycle, hatch cycle, gantry kinematics). Reply: per
+crane's `railReach`), and the estimator inputs (`estimator`: STS cycle, hatch cycle, gantry kinematics, and `pace` where the scenario has `quay.planPace`, #423). Reply: per
 crane its ascending bay list and its ordered package ids. The built-ins split the bays (below), then give each crane its
 share of `order` (`asTodayOrder`), which is exactly the per-crane order of the old per-crane package creation, so every
 fixture's KPIs were unchanged by the switch (only the decision record and the event-log hash moved, 0.63.0).
@@ -123,7 +123,17 @@ report. Each package carries `predictedStartS` / `predictedEndS` (set once, neve
   remaining packages recalculated lazily from each crane's position and active package, planned times kept beside them);
   `planAccuracy`; the re-plan hook `maybeReplan` called at `WorkPackageCompleted` (v1 policy `keepPolicy`: keep).
 - `estimate.ts`: `estimateTimes`: moves x nominal STS cycle, hatch cycle for a hatch package, gantry travel between bays.
-  An optimistic lower bound (no horizontal transport delay). `validate.ts`: `validatePlan` (bays covered once in rail order,
+  An optimistic lower bound (no horizontal transport delay), used where the scenario has no `quay.planPace`. With one
+  (`PlanPaceConfig`, the TTI presets: `presets.ts#TTI_PLAN_PACE`, #423) `workTime` adds up every lift: the nominal cycle to
+  its own cell at the crane's own safe hoist, a twin-20 pair as one lift, plus the measured waits (extra per lift, first
+  boxes of a load package, box per load lift, hatch cover, lashing release) and the securing time before a deck load.
+- `railWalk.ts` (#423, only with a pace): `walkRail` walks the open packages of **every** crane on the quay with the rail
+  rules below, so a crane that queues for its neighbour starts later. Its waits are the plan's conflict windows
+  (`ConflictWindow.waiting`) and `predictedConflictS` is their sum for the vessel's own cranes. Cranes loading together
+  share `loadBoxesPerHour`, of which each discharged box uses `dischargeLoadShare`; vessels mooring or berthed without a plan count
+  through `expectedCranes`. The plan and the plan read use the same walk. It costs the events nothing: predictions only.
+- `laydown.ts`: `claimSite`, where a removed cover goes; shared by the walk and `hatch-clear`.
+- `validate.ts`: `validatePlan` (bays covered once in rail order,
   each crane's packages are exactly its bays', hatch off before hold work and on after hold load, a shared cell's
   discharge before its load, stacks load bottom up, a package no longer `planned` keeps its place). `conflicts.ts`:
   `predictConflicts` (windows where neighbouring cranes' planned gantry paths are closer than `stsMinSpacingM`).

@@ -21,14 +21,14 @@ const pkg = (id: string, o: Partial<PlanPackage> = {}): PlanPackage => ({
 
 describe('crane plan: pure functions', () => {
   it('estimates a single-box package as the nominal cycle', () => {
-    const t = estimateTimes({ cycleS: 100, hatchCycleS: 60, gantry }, { x: 0, s: 5 }, [{ kind: 'discharge', moves: 1, bayX: 0 }])
+    const t = estimateTimes({ cycleS: 100, hatchCycleS: 60, gantry }, { x: 0, s: 5 }, [pkg('p', { kind: 'discharge', moves: 1, bayX: 0 })])
     expect(t).toEqual([{ startS: 5, endS: 105 }])
   })
 
   it('adds the hatch cycle and gantry travel between bays', () => {
     const t = estimateTimes({ cycleS: 10, hatchCycleS: 60, gantry }, { x: 0, s: 0 }, [
-      { kind: 'hatch-remove', moves: 0, bayX: 0 },
-      { kind: 'discharge', moves: 2, bayX: 4 },
+      pkg('p', { kind: 'hatch-remove', moves: 0, bayX: 0 }),
+      pkg('p', { kind: 'discharge', moves: 2, bayX: 4 }),
     ])
     expect(t[0]).toEqual({ startS: 0, endS: 60 })
     expect(t[1].startS).toBeCloseTo(60, 6) // the package starts when the crane takes it

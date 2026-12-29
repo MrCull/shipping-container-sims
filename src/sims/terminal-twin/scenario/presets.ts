@@ -7,7 +7,7 @@ import { NORMAL_ARRIVAL_FILL } from './robBays'
 import { DEFAULT_HOURLY_PROFILE, ScenarioBuilder } from './builder'
 import { deriveBlockXs, deriveSts } from './layout'
 import { TTI_FLOW_MIX, generateVessels } from './vesselGenerator'
-import type { AccessRoadConfig, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, YardStartConfig } from './types'
+import type { AccessRoadConfig, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, YardStartConfig } from './types'
 import {
   PEAK_DAY_FLOW_MIX,
   PEAK_DAY_PRESET_NAME,
@@ -65,6 +65,8 @@ interface TerminalSpec {
   yardReserve?: number
   /** STS booms raise and lower around berthing (#298, subsystem mode `boom: 'real'`); absent = off. */
   booms?: boolean
+  /** Measured pace for the crane plan's time estimates (#423): see `QuayConfig.planPace`; absent = nominal cycles. */
+  planPace?: PlanPaceConfig
   /** STS class by crane id (#303); cranes not listed are the default class (Malaccamax). */
   stsClasses?: Record<string, StsCraneClass>
 }
@@ -79,7 +81,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     .driverVariability(10)
     .startAt('2026-01-05T08:00:00Z') // daylight start (V11-03); fixtures keep 06:00 so goldens don't change
     .clockStart(8 * 3600)
-    .quay(spec.quayM, { mooringS: 1800, unmooringS: 1200 })
+    .quay(spec.quayM, { mooringS: 1800, unmooringS: 1200, ...(spec.planPace ? { planPace: spec.planPace } : {}) })
     .vessels(spec.vessels)
     .shcs(spec.shc)
     // TT-R12: queue areas near every STS and every block's pads, and chained dispatch. Capacities are assumptions [unverified].
@@ -126,6 +128,20 @@ export const TTI_MOVES_SCALE = 1
 export const TTI_LOAD_RELEASE_AHEAD = 4
 /** #188: share of every TTI block's stacks kept free of pre-fill and discharge (pairs of bays), so a dig always finds room for its blockers. [assumed] */
 export const TTI_YARD_RESERVE = 0.1
+
+/**
+ * #423: pace of the TTI layout for the crane plan's time estimates, measured on the peak day (seeds 1 and 2) and the
+ * baseline (engine 0.83.0): `docs/reports/crane-plan-report.md`. Measure it again after a change to the yard, the shuttles or the cranes.
+ */
+export const TTI_PLAN_PACE: PlanPaceConfig = {
+  liftExtraS: 6,
+  loadStartS: 400,
+  boxWaitS: 15,
+  loadBoxesPerHour: 130,
+  dischargeLoadShare: 0.5,
+  hatchExtraS: 15,
+  lashingWaitS: 110,
+}
 
 /** Vessel calls for a TTI-style hub: ~85% transshipment, a spread of sizes. */
 function hubVessels(count: number, intervalS: number, jitterS: number, movesScale: number, seed: number, flowMix: FlowMix = TTI_FLOW_MIX): VesselConfig[] {
@@ -174,6 +190,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       loadReleaseAhead: TTI_LOAD_RELEASE_AHEAD,
       yardReserve: TTI_YARD_RESERVE,
       booms: true,
+      planPace: TTI_PLAN_PACE,
       stsClasses: TTI_STS_CLASSES,
     }),
   [SMALL_PRESET_NAME]: (opts) =>
@@ -231,6 +248,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       loadReleaseAhead: TTI_LOAD_RELEASE_AHEAD,
       yardReserve: TTI_YARD_RESERVE,
       booms: true,
+      planPace: TTI_PLAN_PACE,
       stsClasses: TTI_STS_CLASSES,
     }),
 }

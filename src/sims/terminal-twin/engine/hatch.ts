@@ -10,6 +10,7 @@
  * `hatchLaydownProblems` checks this against the lane graph.
  */
 import { apronLayout, laneGraphOf } from './laneGraph'
+import type { CranePlanLaydown } from './decisions/types'
 import type { HatchPanelState, SimState } from './state'
 import type { ScenarioConfig, VesselSizeClass } from '../scenario/types'
 import {
@@ -218,4 +219,9 @@ export function positionHatchPanels(state: SimState, vesselId: string, berthX: n
     p.home.x = slotX(spec, berthX, p.bay)
     p.pos.x = p.home.x
   }
+}
+
+/** The quay hatch laydown of a vessel's crane plan request: the laydown bays and its class's stack limit (#419). */
+export function planLaydown(config: ScenarioConfig, sizeClass: VesselSizeClass): CranePlanLaydown {
+  return { firstXM: laydownSites(config)[0]?.x ?? 0, pitchM: laydownPitchM(config), stackLimit: hatchSettings(config, sizeClass).laydownStackLimit }
 }

@@ -26,10 +26,10 @@ export function formatCranePlan(view: CranePlanView, withActual: boolean): strin
       const actual = withActual ? `${pad(k.actualStartS === null ? '-' : clock(k.actualStartS), 16)}${k.actualEndS === null ? '-' : clock(k.actualEndS)}` : ''
       lines.push(row + actual)
     }
-  lines.push('', `Predicted conflict windows (cranes closer than ${view.minSpacingM} m): ${view.conflicts.length}`)
+  lines.push('', `Predicted conflict windows (neighbours closer than ${view.minSpacingM} m or one waiting for the other): ${view.conflicts.length}`)
   for (const w of view.conflicts)
     lines.push(
-      `  ${w.stsA} / ${w.stsB}${w.obstacle ? ' (other vessel)' : ''}  ${clock(w.fromS)} to ${clock(w.toS)}  ${Math.round(w.toS - w.fromS)} s  at ${Math.round(w.xA)} m / ${Math.round(w.xB)} m`,
+      `  ${w.stsA} / ${w.stsB}${w.obstacle ? ' (other vessel)' : ''}${w.waiting ? `, ${w.waiting} waits` : ''}  ${clock(w.fromS)} to ${clock(w.toS)}  ${Math.round(w.toS - w.fromS)} s  at ${Math.round(w.xA)} m / ${Math.round(w.xB)} m`,
     )
   return lines
 }
