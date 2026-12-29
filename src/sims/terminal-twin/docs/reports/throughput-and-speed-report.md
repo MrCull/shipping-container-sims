@@ -500,7 +500,7 @@ No invariant violations in any run.
 
 **Share of imports ready.** Bookings swapped over the day on seed 99, from the booking plan alone: 33 % at a share of 0, 26 % at 25, 18 % at 50, 10 % at 75, 6 % at 90, 3 % at 100. At 75 the first swap is in the evening. The yard holds fewer imports than the day's trucks ask for, so some swaps remain at any share.
 
-**Where the imports stand.** Grouped, the pre-fill had put almost all of them in B13, B15 and B16. With the booked mix and that yard (seed 99, half the imports ready) turnaround in the first 4 h was 78 min and 334 trucks were still queueing; spread over the 16 blocks it is about 20 min.
+**Where the imports stand.** Grouped, the pre-fill had put all 844 of them in B13, B15 and B16. With the booked mix and that yard (seed 99, half the imports ready) turnaround in the first 4 h was 78 min and 334 trucks were still queueing; spread over the 16 blocks it is about 20 min.
 
 **Older figures.** Every peak-day truck time in this file and in `realistic-volume-reports.md` measured before 0.83.0 comes from the skewed mix of mostly empty drop-offs, the 0.80.0, 0.81.0 and 0.82.0 steps above included. Both sides of those comparisons had the same mix, so their direction probably holds, but not their minutes. "TTI Algeciras baseline" had no exports or dual visits either (0 of 351 trucks in 12 h, now 195 of 402).
 
