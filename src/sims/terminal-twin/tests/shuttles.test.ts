@@ -114,6 +114,15 @@ describe('all shuttles', () => {
     expect(jobTime(data.shuttles)).toBeCloseTo(data.shuttles.reduce((n, s) => n + s.periodJobS, 0) / jobs)
   })
 
+  it('counts the most shuttles that had a job at the same moment', () => {
+    // the slow way: look at every moment a job starts
+    const starts = sim.eventLog().flatMap((e) => (e.type === 'ShcJobAssigned' && e.t <= 1500 ? [e.t] : []))
+    const at1500 = Math.max(...starts.map((t) => at(t).shuttles.filter((s) => s.job !== null).length))
+    expect(data.mostBusy).toBe(at1500)
+    expect(data.mostBusy).toBeGreaterThan(1)
+    expect(at(1).mostBusy).toBe(0)
+  })
+
   it('adds up the cranes and the hours', () => {
     const boxes = data.shuttles.reduce((n, s) => n + s.periodBoxes, 0)
     expect(boxes).toBeGreaterThan(0)

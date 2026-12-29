@@ -397,9 +397,11 @@ Shuttles (#515): query `shuttles` = `modules/shuttles.ts#collectShuttles` over t
   never a wait. `wait` + `idle` = the KPI states `parked`, `queuing-to-collect` and `queuing-to-deliver`.
 - Boxes an hour count only time with a job, so they are much the same for every shuttle; the boxes in the period (`periodBoxes`)
   show who got the work.
+- `mostBusy`: the most shuttles on a job at one moment of the period, so how many of them were needed. Shuttles without any job in
+  the period share one line under the table.
 - A job runs from `ShcJobAssigned` to `ShcCleared`; a twin carry is one job of two boxes. The engine's `jobs` counts boxes
   when a job is given, `totalBoxes` when it is finished.
-- Time per job: over all jobs finished in the period, so every job weighs the same. Driven empty: metres as the KPIs count them.
+- Average job: over all jobs finished in the period, so every job weighs the same. Driven empty: metres as the KPIs count them.
 - Tests: `tests/shuttles.test.ts` (real runs against the engine's KPIs; the engine ahead of the display).
 
 ## Truck bookings (gatehouse)

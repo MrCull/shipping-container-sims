@@ -37,6 +37,8 @@ const sinceNow = computed(() => minutes(props.data.nowS - (crane.value.now?.sinc
 const doing = computed(() => t(doingKey(crane.value), { ship: vessel.value?.name ?? t('info.sts.aShip'), time: sinceNow.value }))
 /** While it waits for a box: the words around where that box is. */
 const waitingFor = computed(() => (crane.value.now?.activity === 'box' && crane.value.next[0] ? aroundLink('info.sts.doing.box', { time: sinceNow.value }) : null))
+/** The shuttles on a job for it, less the one that sentence names already. */
+const otherShuttles = computed(() => crane.value.shuttles.filter((s) => !waitingFor.value || crane.value.next[0]?.holderId !== s))
 
 const bay = computed(() => {
   const w = crane.value.work
@@ -96,13 +98,13 @@ const strip = computed(() => crane.value.strip.map((s) => ({ state: s.activity, 
         </button>
       </div>
       <div
-        v-if="crane.shuttles.length > 0"
+        v-if="otherShuttles.length > 0"
         class="where"
         data-testid="tt-info-shuttles-for"
       >
         <span>{{ t('info.sts.shuttles') }}</span>
         <InfoLink
-          v-for="s in crane.shuttles"
+          v-for="s in otherShuttles"
           :key="s"
           :to="{ page: 'machine', id: s }"
         >

@@ -135,9 +135,9 @@ it('goes from a shuttle to its quay crane and back to the shuttle, with the bloc
   const w = show(InfoWindow)
   await flushPromises()
   expect(title(w)).toBe('Shuttles')
-  expect(id(w, 'tt-info-lead').text()).toMatch(/^1 of \d+ are carrying a box now\./)
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^1 of \d+ are carrying a box now\. (\d+ have|1 has) no job now\. \d+ have not carried a box yet\.$/)
   const { shuttles } = info.data!.value as ShuttlesData
-  expect(w.findAll('[data-testid=tt-info-shuttle-row]')).toHaveLength(shuttles.length)
+  expect(w.findAll('[data-testid=tt-info-shuttle-row]')).toHaveLength(shuttles.filter((s) => s.split.idle < (info.data!.value as ShuttlesData).periodS).length)
   const shuttle = shuttles.find((s) => s.now.activity === 'carry')!
 
   await w.get(`[data-testid=tt-info-shuttle-row][data-id=${shuttle.id}]`).trigger('click')

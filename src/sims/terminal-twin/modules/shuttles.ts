@@ -90,6 +90,8 @@ export interface ShuttlesData {
   /** Length of the period: `PERIOD_S`, or the time since the start when that is shorter. */
   periodS: number
   shuttles: Shuttle[]
+  /** The most shuttles that were on a job at the same moment of the period: how many were really needed. */
+  mostBusy: number
 }
 
 const emptySplit = (): ShuttleSplit => ({ carry: 0, fetch: 0, wait: 0, idle: 0 })
@@ -162,10 +164,30 @@ function collectShuttle(q: SimQuery, id: string, log: ShuttleLog | undefined, no
   }
 }
 
+/** The most jobs under way at one moment between two times. A job that starts as another ends does not overlap it. */
+function mostAtOnce(jobs: readonly JobLog[], fromS: number, toS: number): number {
+  const steps = jobs
+    .filter((j) => j.startS <= toS && (j.endS ?? Infinity) > fromS)
+    .flatMap((j) => [{ t: j.startS, by: 1 }, { t: j.endS ?? Infinity, by: -1 }])
+    .sort((a, b) => a.t - b.t || a.by - b.by)
+  let [now, most] = [0, 0]
+  for (const { t, by } of steps) {
+    if (t > toS) break
+    now += by
+    if (t > fromS) most = Math.max(most, now, now - by) // the count before a step held at some moment of the period too
+  }
+  return Math.max(most, now)
+}
+
 /** Every shuttle of the scenario, as it stands at `nowS` (at most the engine's own time). */
 export function collectShuttles(q: SimQuery, config: Pick<ScenarioConfig, 'shcs'>, logs: ReadonlyMap<string, ShuttleLog>, nowS: number): ShuttlesData {
   const periodS = Math.min(PERIOD_S, nowS)
-  return { nowS, periodS, shuttles: (config.shcs ?? []).map((s) => collectShuttle(q, s.id, logs.get(s.id), nowS, periodS)) }
+  return {
+    nowS,
+    periodS,
+    shuttles: (config.shcs ?? []).map((s) => collectShuttle(q, s.id, logs.get(s.id), nowS, periodS)),
+    mostBusy: mostAtOnce([...logs.values()].flatMap((l) => l.jobs), nowS - periodS, nowS),
+  }
 }
 
 /** The shuttles on a job for each quay crane at `nowS`, for the quay crane pages. */
@@ -193,10 +215,10 @@ export const workTime = (split: ShuttleSplit): number => split.carry + split.fet
 
 const sum = (shuttles: readonly Shuttle[], of: (s: Shuttle) => number): number => shuttles.reduce((n, s) => n + of(s), 0)
 
-/** Boxes an hour over shuttles, for the time they had something to do. Null when none had. */
+/** Boxes an hour over shuttles, for the time they had something to do. Null when they finished no job. */
 export function workRate(shuttles: readonly Shuttle[]): number | null {
-  const workS = workTime(totalSplit(shuttles))
-  return workS >= 1 ? perHour(sum(shuttles, (s) => s.periodBoxes), workS) : null
+  const boxes = sum(shuttles, (s) => s.periodBoxes)
+  return boxes > 0 ? perHour(boxes, workTime(totalSplit(shuttles))) : null
 }
 
 /** Average seconds from getting a job to finishing it, every job counting the same; null when none was finished. */

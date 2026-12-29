@@ -2,11 +2,12 @@
 /** All shuttles: how many have a job, how each spent the last 2 hours, and how the work is shared between them. */
 import { computed, ref } from 'vue'
 import CraneBoxesList from './CraneBoxesList.vue'
+import InfoLink from './InfoLink.vue'
 import HourBars from './HourBars.vue'
 import StateBar from './StateBar.vue'
 import TtTabs from '../ui/TtTabs.vue'
 import { minutes, minutesSeconds, periodText } from '../../modules/infoText'
-import { emptyShare, jobTime, SHUTTLE_SORTS, sortShuttles, totalCranes, totalHourly, totalSplit, workRate, type ShuttlesData, type ShuttleSort } from '../../modules/shuttles'
+import { atWork, averageSplit, emptyShare, jobTime, SHUTTLE_SORTS, sortShuttles, totalCranes, totalHourly, totalSplit, workRate, type ShuttlesData, type ShuttleSort } from '../../modules/shuttles'
 import { shuttleStates, stateNow } from '../../modules/shuttleText'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
@@ -21,7 +22,10 @@ const sorts = SHUTTLE_SORTS.map((id) => ({ id, label: t(`info.shc.sort.${id}`) }
 
 const shuttles = computed(() => props.data.shuttles)
 const period = computed(() => periodText(props.data.periodS))
-const rows = computed(() => sortShuttles(shuttles.value, sort.value))
+const rows = computed(() => sortShuttles(atWork(props.data), sort.value))
+/** Those without any job in the period share one line: a row each would only repeat an empty bar. */
+const without = computed(() => shuttles.value.filter((s) => !rows.value.includes(s)))
+const average = computed(() => averageSplit(props.data))
 const total = computed(() => totalSplit(shuttles.value))
 const count = (n: number): string => store.fmt.number(n, 0)
 const orDash = (n: number | null, text: (n: number) => string): string => (n === null ? '–' : text(n))
@@ -32,13 +36,25 @@ const idle = computed(() => shuttles.value.filter((s) => s.now.activity === 'idl
 const unused = computed(() => shuttles.value.filter((s) => s.totalBoxes === 0).length)
 const each = computed(() => shuttles.value.reduce((n, s) => n + s.periodBoxes, 0) / shuttles.value.length)
 
+/** An average number of boxes: with a decimal while it is small. */
+const few = (n: number): string => store.fmt.number(n, n < 10 ? 1 : 0)
+const lead = computed(() =>
+  [
+    t('info.shc.carryingNow', { n: carrying.value, of: shuttles.value.length }),
+    idle.value === 0 ? '' : idle.value === 1 ? t('info.shc.idleNowOne') : t('info.shc.idleNow', { n: idle.value }),
+    unused.value === 0 ? '' : unused.value === 1 ? t('info.shc.unusedOne') : t('info.shc.unused', { n: unused.value }),
+  ]
+    .filter(Boolean)
+    .join(' '),
+)
+
 const facts = computed(() => [
   { id: 'rate', label: t('info.shc.label.rate'), value: orDash(workRate(shuttles.value), count), note: t('info.shc.fact.rate', { period: period.value }) },
-  { id: 'each', label: t('info.shc.label.each'), value: count(each.value), note: t('info.shc.fact.each', { period: period.value, n: shuttles.value.length }) },
+  { id: 'each', label: t('info.shc.label.each'), value: few(each.value), note: t('info.shc.fact.each', { period: period.value, n: shuttles.value.length }) },
   { id: 'job-time', label: t('info.shc.label.jobTime'), value: orDash(jobTime(shuttles.value), minutesSeconds), note: t('info.shc.fact.jobTime', { period: period.value }) },
   { id: 'empty', label: t('info.shc.label.empty'), value: orDash(emptyShare(shuttles.value), (n) => t('info.percent', { n: count(n) })), note: t('info.shc.fact.empty', { period: period.value }) },
-  { id: 'idle', label: t('info.shc.label.idle'), value: minutes(total.value.idle), note: t('info.sts.fact.waitAll', { period: period.value, n: shuttles.value.length }) },
-  { id: 'unused', label: t('info.shc.label.unused'), value: t('info.shc.of', { n: unused.value, of: shuttles.value.length }), note: t('info.shc.fact.unused') },
+  { id: 'idle', label: t('info.shc.label.idle'), value: minutes(total.value.idle / shuttles.value.length), note: t('info.shc.fact.idle', { period: period.value, n: shuttles.value.length }) },
+  { id: 'most-busy', label: t('info.shc.label.mostBusy'), value: t('info.shc.of', { n: props.data.mostBusy, of: shuttles.value.length }), note: t('info.shc.fact.mostBusy', { period: period.value }) },
 ])
 </script>
 
@@ -52,8 +68,7 @@ const facts = computed(() => [
         class="lead"
         data-testid="tt-info-lead"
       >
-        <span>{{ t('info.shc.carryingNow', { n: carrying, of: shuttles.length }) }}
-          <template v-if="idle > 0">{{ idle === 1 ? t('info.shc.idleNowOne') : t('info.shc.idleNow', { n: idle }) }}</template></span>
+        <span>{{ lead }}</span>
       </p>
     </div>
     <div class="facts">
@@ -97,6 +112,21 @@ const facts = computed(() => [
           <span>{{ t('info.shc.col.rate') }}</span>
           <span>{{ t('info.shc.state.idle') }}</span>
         </div>
+        <div
+          v-if="average"
+          class="row average"
+          :title="t('info.shc.averageRowHint', { n: rows.length })"
+        >
+          <span class="average-name">{{ t('info.shc.averageRow') }}</span>
+          <StateBar
+            class="spent"
+            :states="shuttleStates(average)"
+            slim
+          />
+          <span>{{ few(rows.reduce((n, s) => n + s.periodBoxes, 0) / rows.length) }}</span>
+          <span>{{ orDash(workRate(rows), count) }}</span>
+          <span>{{ minutes(average.idle) }}</span>
+        </div>
         <button
           v-for="s in rows"
           :key="s.id"
@@ -122,6 +152,20 @@ const facts = computed(() => [
           <span :aria-label="t('info.sts.rate', { n: rateOf(s) })">{{ rateOf(s) }}</span>
           <span :aria-label="t('info.shc.noJobFor', { time: minutes(s.split.idle) })">{{ minutes(s.split.idle) }}</span>
         </button>
+        <p
+          v-if="without.length > 0"
+          class="without"
+          data-testid="tt-info-without"
+        >
+          <span>{{ t('info.shc.without', { period }) }}</span>
+          <InfoLink
+            v-for="s in without"
+            :key="s.id"
+            :to="{ page: 'machine', id: s.id }"
+          >
+            {{ s.id }}
+          </InfoLink>
+        </p>
         <p class="note below">
           {{ t('info.squareNote') }} {{ t('info.shc.idleNote') }}
         </p>
@@ -157,9 +201,32 @@ const facts = computed(() => [
   grid-template-columns: 6rem minmax(0, 1fr) 3.5rem 4.5rem 5.5rem;
 }
 
+.row > span:last-child {
+  white-space: nowrap;
+}
+
+.average {
+  border-radius: 6px;
+  background: var(--tt-surface-sunken);
+  color: var(--tt-text-muted);
+}
+
+.average-name {
+  text-align: left;
+}
+
+.without {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  padding: 0.75rem 0.5rem;
+  border-top: 1px solid var(--tt-border);
+  font-size: var(--tt-text-md);
+}
+
 @container info (max-width: 34rem) {
   .row {
-    grid-template-columns: 4.6rem minmax(0, 1fr) 2.6rem 3rem 3.8rem;
+    grid-template-columns: 4.5rem minmax(0, 1fr) 2.5rem 2.2rem 4.4rem;
   }
 }
 </style>

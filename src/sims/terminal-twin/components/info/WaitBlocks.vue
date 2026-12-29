@@ -46,7 +46,7 @@ const share = (s: number): string => `${(100 * s) / Math.max(1, ...props.blocks.
 <style scoped>
 .pair {
   display: grid;
-  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) 4.5rem;
+  grid-template-columns: minmax(5rem, auto) minmax(0, 1fr) minmax(4.5rem, auto);
   gap: 0.75rem;
   align-items: center;
 }
@@ -60,5 +60,6 @@ const share = (s: number): string => `${(100 * s) / Math.max(1, ...props.blocks.
 
 .time {
   text-align: right;
+  white-space: nowrap;
 }
 </style>
