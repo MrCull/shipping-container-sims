@@ -12,6 +12,7 @@ import type { QueryKind } from '../../worker/protocol'
 import { yardCraneIds } from '../../modules/yardCranes'
 import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { t, type MessageKey } from '../../i18n/messages'
+import BlockPage from './BlockPage.vue'
 import QuayCranePage from './QuayCranePage.vue'
 import QuayCranesPage from './QuayCranesPage.vue'
 import YardCranePage from './YardCranePage.vue'
@@ -30,7 +31,7 @@ export interface InfoPageDef {
   path: InfoLinkTo[]
   /** The pages beside it (itself included), as tabs. */
   tabs: InfoLinkTo[]
-  /** The machine picker: the page of them all, then each in order. */
+  /** The picker: the page of them all if there is one, then each machine (or block) in order. */
   machines: InfoLinkTo[]
   /** Worker query, asked with the display time as `at`. */
   query: QueryKind
@@ -70,9 +71,24 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
   },
 }
 
+function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig): InfoPageDef | null {
+  const ids = (config.yard?.blocks ?? []).map((b) => b.id)
+  if (!ids.includes(page.id)) return null
+  return {
+    component: BlockPage,
+    title: t('info.yard.block', { id: page.id }),
+    path: [{ to: { page: 'yard' }, label: t('info.yard.name') }],
+    tabs: [],
+    machines: ids.map((id): InfoLinkTo => ({ to: { page: 'block', id }, label: t('info.yard.block', { id }) })),
+    query: 'yard',
+    entityId: page.id,
+  }
+}
+
 /** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */
 export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
-  if (page.page === 'block') return null
+  if (page.page === 'yard') return null
+  if (page.page === 'block') return blockPageDef(page, config)
   const entries = Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]
   const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind : m.ids(config).includes(page.id)))
   if (!entry) return null

@@ -348,7 +348,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 ## Info window (#513, #514)
 
 `components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10, under the dashboard) that shows one
-**page** at a time. Pages today: all quay cranes, one quay crane, all yard cranes, one yard crane. Opens from "Open its page" in the inspector
+**page** at a time. Pages today: all quay cranes, one quay crane, all yard cranes, one yard crane, one yard block. Opens from "Open its page" in the inspector
 (`tt-open-info`, shown when the selected machine has a page). X, Esc, Reset and New scenario close it. `B` still opens the
 Dashboard, over it; #518 turns this window into the Dashboard.
 
@@ -407,6 +407,23 @@ Yard cranes (#516): query `yardCranes` = `modules/yardCranes.ts#collectYardCrane
 - The crane buttons stand in two rows, WSTP over LSTP, one column per block (`MachineChips` `pairs`); on a phone they slide sideways.
 - Tests: `tests/yard-cranes.test.ts` (small runs), `tests/yard-peak-day.test.ts` (the measured figures; a run of about a
   minute), `tests/components/info-window.test.ts`.
+
+Yard blocks (#521): `{ page: 'block', id }`, query `yard` = `modules/yardBlocks.ts#collectYard`, over the same logs as the yard
+cranes. `{ page: 'yard' }` (the whole yard) has no page yet, so "Yard" in the path is plain text.
+
+- A box is where its custody history had it at the display time. **Wanted**: booked to a ship at the quay then. **In its way**: the
+  boxes above it (`engine#blockersOf`) that leave later or not at all. "To dig out" is what is in the way now, never a forecast.
+- Time in the yard: `startAges` is read when the run starts, because digging a box out resets the engine's `yardSince`.
+- `calledToDig`: boxes of a load work package that is released, so a bay its quay crane loads now or next.
+- In and out in the last hour leave digging out. Truck time is from standing in the bay to the box being off or on.
+- `BlockStrip` (every block as a bar) takes the left and right arrow keys while it is on screen, before `useTwinShortcuts`, where
+  they turn the camera. `BlockBoxes` opens on `worstBay`. `BlockCrane` compares with the cranes at the same end.
+- Box colours: `modules/yardBoxColours.ts` and `--tt-box-*` / `.box-*` in `skin.css`. Orange is digging only, and no box colour is one
+  that a crane's work has on the same page.
+- How boxes are placed: the strategy of the running config (`yardAllocation`, `rehandleTarget`). The share on their own kind
+  (`ownKind`, by `yardGroupKey`) shows only with `grouped`.
+- Tests: `tests/yard-blocks.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`,
+  `tests/browser/info-window.smoke.ts`.
 
 ## Truck bookings (gatehouse)
 

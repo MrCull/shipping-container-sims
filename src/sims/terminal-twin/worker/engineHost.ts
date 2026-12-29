@@ -7,6 +7,7 @@ import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
 import { createGateBookReader } from '../modules/gateBookings'
 import { collectQuayCranes } from '../modules/quayCranes'
+import { collectYard, startAges } from '../modules/yardBlocks'
 import { collectYardCranes } from '../modules/yardCranes'
 import { createCraneWorkReader } from './craneWork'
 import { createYardCraneReader } from './yardCraneWork'
@@ -138,6 +139,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   let gateBook = createGateBookReader()
   const craneWork = createCraneWorkReader()
   const yardCraneWork = createYardCraneReader()
+  let yardAges = new Map<string, number>()
 
   /** Stop predicate of every run: records the first breakpoint an event hits (the run stops after it). */
   function stopAtBreakpoint(ev: EngineEvent): boolean {
@@ -319,6 +321,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     // the browser checks invariants by sweeps only (#252): per-event checking was the largest engine cost; "strict checks" restores it
     sim = createSimulation(config, {}, { seed, invariants: { perEvent: strictChecks } })
     loaded = { config, seed }
+    yardAges = startAges(sim.query)
     announced.clear()
     checkpoints = []
     gateBook = createGateBookReader()
@@ -495,6 +498,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return collectQuayCranes(s.query, s.config, craneWork.cranes(s.eventLog()), at ?? s.now)
       case 'yardCranes':
         return collectYardCranes(s.query, s.config, yardCraneWork(s.eventLog()), craneWork.cranes(s.eventLog()), at ?? s.now)
+      case 'yard':
+        return collectYard(s.query, s.config, yardCraneWork(s.eventLog()), craneWork.cranes(s.eventLog()), yardAges, at ?? s.now)
       case 'vesselStatus':
         return collectVesselStatusInput(s.query, s.config, need())
       case 'vesselSlots':

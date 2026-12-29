@@ -42,3 +42,31 @@ test('info window: a crane in 3D leads to its page, all cranes, another crane an
   await expect(page.getByTestId('tt-info')).toBeHidden()
   await expect(page.getByTestId('tt-inspector').getByTestId('tt-open-info')).toBeVisible()
 })
+
+test('info window: from a yard crane to its block, along the blocks with the arrow keys, and to a bay', { tag: '@analysis' }, async ({ page }) => {
+  await openTwin(page, { scenario: 'landside-morning-peak' })
+  await page.evaluate(() => window.__tt!.runTo(1500))
+  await page.evaluate(() => window.__tt!.pause())
+  await page.evaluate(() => window.__tt!.select('B01-ASC1'))
+  await page.getByTestId('tt-open-info').click()
+  const title = page.getByTestId('tt-info-title')
+  await expect(title).toHaveText('B01 WSTP crane')
+  await page.getByTestId('tt-info-block-wait').getByRole('button', { name: 'block B01' }).click()
+  await expect(title).toHaveText('Block B01')
+
+  await expect(page.getByTestId('tt-info-block-strip')).toBeVisible() // the keys work once the figures are there
+  await page.keyboard.press('ArrowRight')
+  await expect(title).toHaveText('Block B02')
+  await page.keyboard.press('ArrowRight')
+  await expect(title).toHaveText('Block B01')
+
+  // a click three quarters along a row opens the bay there
+  const row = page.getByTestId('tt-info-row-1')
+  const box = (await row.boundingBox())!
+  await row.click({ position: { x: box.width * 0.75, y: box.height / 2 } })
+  const [, bay, of] = /Bay (\d+) of (\d+)/.exec((await page.getByTestId('tt-info-bay').textContent())!)!
+  expect(Number(bay)).toBe(Math.ceil(0.75 * Number(of)))
+
+  await page.getByTestId('tt-info-show-3d').click()
+  await expect(page.getByTestId('tt-info')).toBeHidden()
+})

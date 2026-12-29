@@ -231,3 +231,13 @@ button.row:hover {
     font-size: var(--tt-text-sm);
   }
 }
+
+/* A box of the yard in a key (`.box-*` of `skin.css`). */
+.swatch {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.35rem;
+  border-radius: 2px;
+  background: var(--box);
+}

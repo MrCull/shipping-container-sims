@@ -12,8 +12,10 @@ export type InfoPage =
   | { page: 'type'; kind: MachineKind }
   /** One machine, by its id. */
   | { page: 'machine'; id: string }
+  /** The whole yard. */
+  | { page: 'yard' }
   /** One yard block, by its id. */
   | { page: 'block'; id: string }
 
-export const pageKey = (p: InfoPage): string => (p.page === 'type' ? `type:${p.kind}` : `${p.page}:${p.id}`)
+export const pageKey = (p: InfoPage): string => (p.page === 'type' ? `type:${p.kind}` : p.page === 'yard' ? 'yard' : `${p.page}:${p.id}`)
 export const samePage = (a: InfoPage, b: InfoPage): boolean => pageKey(a) === pageKey(b)
