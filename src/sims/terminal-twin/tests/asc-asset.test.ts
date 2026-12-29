@@ -80,8 +80,8 @@ describe('ASC model asset', () => {
     const attach = m.attachPoints.find((a: { name: string }) => a.name === 'container')
     expect(attach).toMatchObject({ node: 'spreader', position: [0, 0, 0], yawDeg: 90 })
     expect(m.lods.LOD0.maxDistanceM).toBeLessThan(m.lods.LOD1.maxDistanceM)
-    // Lowest plane = top of a 40 ft HC standing on the ground (the hoist reaches it).
-    expect(m.hoist.restAttachM + m.travelLimits.hoist.minM).toBeCloseTo(CONTAINER_DIMS['40HC'].height, 2)
+    // Lowest plane = top of a standard-height box standing on the ground (the hoist reaches it).
+    expect(m.hoist.restAttachM + m.travelLimits.hoist.minM).toBeCloseTo(CONTAINER_DIMS['40'].height, 2)
   })
 
   it('spans 25.4 m over 8 rows; 8 rows of reference containers fit with clearance at a 5-high stack', () => {

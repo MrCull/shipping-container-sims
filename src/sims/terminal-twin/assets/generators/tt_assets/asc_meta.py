@@ -4,7 +4,7 @@ import bpy
 from .asc import (
     ATLAS, BEACONS, BRIDGE_TOP, BRIDGE_UNDER, CELL, CORNERS, DESIGN_TIERS, GANTRY_TRAVEL, HC_H, REGIONS, REST_PLANE, ROPE_REST_LEN,
     ROPE_TOP_Z, ROW_PITCH, ROWS, RX, SPAN, SPREADER_FLOAT, SWATCHES, SWATCH_ORDER, TIER_PITCH, TROLLEY_TRAVEL, TROLLEY_Z, TWIST_DEG,
-    SPREADER_HALF_Y, SPREADER_STROKE, TELESCOPES, TWIST_X, TWIST_Y, UNIT_LABEL, BEACON_Z, HEADBLOCK_Z1, LEG_W, SILL_HALF,
+    SPREADER_HALF_Y, SPREADER_STROKE, STD_H, TELESCOPES, TWIST_X, TWIST_Y, UNIT_LABEL, BEACON_Z, HEADBLOCK_Z1, LEG_W, SILL_HALF,
 )
 
 
@@ -94,7 +94,7 @@ def _gl(p):
 
 
 def sidecar(info):
-    hoist_min = round(HC_H - REST_PLANE, 3)
+    hoist_min = round(STD_H - REST_PLANE, 3)
     stack_top = DESIGN_TIERS * TIER_PITCH
     nodes = [
         {'name': 'LOD0', 'parent': 'asc', 'role': 'lod', 'description': 'full detail, nearest ASCs'},
@@ -172,8 +172,8 @@ def sidecar(info):
             for name, pos in BEACONS.items()
         ],
         'groundContact': {'y': 0, 'points': ['gantry'], 'rails': [{'x': -RX}, {'x': RX}], 'tag': 'V'},
-        'hoist': {'restAttachM': REST_PLANE, 'lowestAttachM': HC_H, 'spreaderFloatM': SPREADER_FLOAT, 'tag': 'A',
-                  'note': 'lowest plane = top of a 40 ft high-cube box standing on the ground; restAttachM suits a 5-high stack plus the engine travel clearance; '
+        'hoist': {'restAttachM': REST_PLANE, 'lowestAttachM': STD_H, 'spreaderFloatM': SPREADER_FLOAT, 'tag': 'A',
+                  'note': 'lowest plane = top of a standard-height box standing on the ground; restAttachM suits a 5-high stack plus the engine travel clearance; '
                           'taller blocks scale the model vertically (see ascAssets.ts)'},
         'stack': {'rows': ROWS, 'rowPitchM': ROW_PITCH, 'designTiers': DESIGN_TIERS, 'stackTopM': round(stack_top, 3),
                   'clearSpanM': round(SPAN - LEG_W, 3), 'underBridgeM': BRIDGE_UNDER, 'bridgeTopM': BRIDGE_TOP,

@@ -33,6 +33,7 @@ ROW_PITCH = 2.9                  # engine ROW_PITCH_M
 ROWS = 8
 TIER_PITCH = 2.896               # engine TIER_PITCH_M (40 ft HC)
 HC_H = 2.896
+STD_H = 2.591                    # standard-height box: the lowest twist-lock plane is its top on the ground
 DESIGN_TIERS = 5
 LEG_C = 3.0                      # leg centre offset along the rails
 LEG_W, LEG_D = 1.1, 1.0          # leg section (x, y)

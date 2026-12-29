@@ -8,6 +8,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { headlessScene, type HeadlessScene } from '../cli/headlessScene'
+import { CONTAINER_DIMS } from '../modules/sceneModel'
 
 const open: HeadlessScene[] = []
 async function scene(name: string): Promise<HeadlessScene> {
@@ -78,4 +79,38 @@ describe('headless scene: gantry beacons (was gantry-alarm.smoke.ts)', () => {
     s.setLive(false)
     expect(s.stats().gantryBeacons).toEqual({ gantrying: [], lit: [] })
   })
+})
+
+describe('headless scene: empty ASC spreader height (#277)', () => {
+  it('comes down on the top of the box it is about to lift, standard or high cube, and never jumps between lifts', async () => {
+    const s = await scene('stow-mixed-20-40')
+    const model = s.controller.model!
+    const DT = 0.5
+    const was = new Map<string, { height: number; held: string | undefined }>()
+    const lifted = new Set<number>()
+    let picks = 0
+    for (let t = DT; t <= 5400; t += DT) {
+      await s.runTo(t)
+      const held = new Map<string, string>()
+      for (const id of model.containerIds) {
+        const owner = model.custodyAt(id, t)
+        if (owner?.kind === 'asc') held.set(owner.id, id)
+      }
+      for (const asc of model.ascIds) {
+        const height = model.emptyLiftHeight(asc, t)
+        const before = was.get(asc)
+        const box = held.get(asc)
+        if (before) expect(Math.abs(height - before.height), `${asc} at ${t}`).toBeLessThan(0.06)
+        if (before && box && !before.held) {
+          const boxHeight = CONTAINER_DIMS[model.containerSize[box]].height
+          expect(before.height, `${asc} on ${box} at ${t}`).toBeCloseTo(boxHeight, 6)
+          lifted.add(boxHeight)
+          picks++
+        }
+        was.set(asc, { height, held: box })
+      }
+    }
+    expect(picks).toBeGreaterThan(5)
+    expect([...lifted].sort()).toEqual([2.591, 2.896])
+  }, 60_000)
 })
