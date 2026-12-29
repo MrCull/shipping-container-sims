@@ -48,7 +48,7 @@ Requests (`WorkerRequest`):
 | `advance { to }` | `runUntilAsync({ time: to, predicate: stopAtBreakpoint })`: playback look-ahead | full |
 | `run { condition }` | flat out to `WorkerRunCondition` (`RunCondition` minus predicate) | compacted |
 | `step` | one event (`sim.step()`), breakpoint checked | full |
-| `query { kind, id? }` | read-only query (below) | none |
+| `query { kind, id?, at? }` | read-only query (below); `at` = the sim time to answer for (`quayCranes`) | none |
 | `inject { type, at, subjects, payload }` | `sim.inject`: a new root event | as processed |
 | `snapshot` | `sim.snapshot()` | none |
 | `restore { snapshot }` | replay `snapshot.log.length` events, then `sim.restore` ([scenarios-and-persistence.md](scenarios-and-persistence.md#replay-based-restore-and-rewind)); `ReplayResult { hashMatched }` | compacted |
@@ -58,7 +58,7 @@ Requests (`WorkerRequest`):
 | `export { kind }` | `exportRun`: KPI JSON/CSV or event log JSON/CSV as a string | none |
 | `setBreakpoints { breakpoints }` | replace the list; kept across load/reset | none |
 
-`QueryKind`: `container containers vessel vessels vesselSlots bayView vesselStatus sts stsList groundPosition shc
+`QueryKind`: `container containers vessel vessels vesselSlots bayView craneWork quayCranes vesselStatus sts stsList groundPosition shc
 shcList shcJobs wtpPad asc ascList truck trucks hatch hatchList transferStalls yardBlocks yardSlots reservations kpis
 kpiSeries kpiHeadline dashboard summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
 `dashboard` = `DashboardData { series, timeline (buildTimeline), yard: {id, fillPct}[], landside | null }` in one trip;
@@ -345,6 +345,44 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   centre as target, distance fitted to the aspect (FOV 45). `K Y G V`, `tt-view-<preset>`, `__tt.viewPreset`; all
   release follow.
 
+## Info window (#513, #514)
+
+`components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10, under the dashboard) that shows one
+**page** at a time. Pages today: all quay cranes, and one quay crane. Opens from "Open its page" in the inspector
+(`tt-open-info`, shown when the selected machine has a page). X, Esc, Reset and New scenario close it. `B` still opens the
+Dashboard, over it; #518 turns this window into the Dashboard.
+
+- A page is a small value, `InfoPage` (`modules/infoPages.ts`): `{ page: 'type', kind: 'sts' }`, `{ page: 'machine', id }`,
+  `{ page: 'block', id }`.
+- `store/infoStore.ts` (not `twinStore.ts`) holds the history, the page's data and the ways out: `open`, `back`, `close`,
+  `showIn3D`, `showBay`. It closes on `twinStore.runCount` (a load or a reset) and on a phase change. Opened again, it has no
+  history.
+- `components/info/pages.ts` is the registry, the only file that knows which pages exist. `infoPageDef(page, config)` gives the
+  window everything: component, title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
+  that does not exist.
+- **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two components, its ids, its query); for anything else, a
+  case in `infoPageDef`. Do not edit the window. Tabs show from two types on. `InfoLink` to a page without a definition is
+  plain text and turns into a link once the page is there, so link to blocks and shuttles already.
+- **Data:** the page's query is asked with `at` = the display time, on opening and then once a second while the window is
+  mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
+  incremental reader in the worker plus a pure builder. The answer reaches the page as `data`.
+- Shared parts: `ui/TtButton.vue`, `ui/TtTabs.vue` (tabs, or a choice); in `components/info/` `StateBar` (split and legend),
+  `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `infoPage.css` (import it scoped; lay out with `@container info`).
+- **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
+  (`.wait-box`). Orange is left free for yard cranes digging (#521).
+
+Quay cranes: query `quayCranes` = `modules/quayCranes.ts#collectQuayCranes` over the crane logs of `worker/craneWork.ts`, the
+same logs the Crane plan view reads (`craneWorkOn`).
+
+- Time split: the buckets of `engine/stsProductivity.ts` at `at` minus those 2 hours before. `cycle` is moving boxes; `lashing`,
+  `ground`, `rail`, `reposition` and `boom` are other waits; `done` and the time before the first package are "no ship". They
+  always add up to the period (the last 2 hours, or since the start).
+- Boxes an hour: `boxesMoved` and `perHour`, on every page. The average is over the cranes that had a ship in the period.
+- A wait is put on the yard block the box last stood in. Next boxes: the crane's packages in work order, less what it had
+  lifted by `at`, each with its holder from the custody history.
+- Tests: `tests/quay-cranes.test.ts` (real runs against `stsProductivity`; the engine ahead of the display),
+  `tests/components/info-window.test.ts`, `tests/browser/info-window.smoke.ts`.
+
 ## Truck bookings (gatehouse)
 
 `components/GatehousePanel.vue` (popup, floats like the bay viewer). Opens on a click on the gatehouse in 3D or
@@ -432,7 +470,7 @@ kinds (`WAIT_KINDS`: box to load, room on the quay, hatch cover, another crane) 
 waits of a minute or more are drawn on the bars. Container queries drop detail from slim cards and columns. The expected
 finish assumes no crane waits again, so it is a lower bound.
 
-Data for that: worker query `craneWork` (`worker/craneWork.ts` walks only the new events, in the buckets of
+Data for that: worker query `craneWork` (`worker/craneWork.ts` keeps one log per crane and walks only the new events, in the buckets of
 `engine/stsProductivity.ts`), read at the display time by `modules/craneWork.ts` (tests: `tests/crane-work.test.ts`). Each crane heads its bays and has a stable colour (`craneColour`: the number in its id modulo 8, as
 the `.tt-crane-0..7` classes of `skin.css`, shared with the ship profile). Hovering a crane (head, bar or key entry)
 highlights all its packages; a click pins that and selects the crane in the 3D view (`store.select`). Hovering a bar shows
@@ -529,7 +567,7 @@ G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). I
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
 - Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: setup dialog (with a scenario
-  loaded, not loading), saves, dashboard, Colour by, Run to, help, truck bookings, bay viewer, inspector,
+  loaded, not loading), saves, dashboard, Colour by, Run to, help, info window, truck bookings, bay viewer, inspector,
   selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.
   `AudioControls.vue` swallows the Esc it uses. `tests/escape-order.test.ts`.

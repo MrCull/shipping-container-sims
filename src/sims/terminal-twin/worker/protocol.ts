@@ -50,6 +50,8 @@ export type QueryKind =
   | 'cranePlan'
   /** `CraneWork[]` of one vessel: when each crane started, its set-downs and its waits, for the Crane plan view's cards. */
   | 'craneWork'
+  /** `QuayCranesData` at sim time `at`: what every quay crane is doing, its last 2 hours and its next boxes, for the info window. */
+  | 'quayCranes'
   /** `PlanAccuracy[]` (#288): predicted against actual per vessel with a plan. */
   | 'planAccuracy'
   /** `VesselStatusInput` of one vessel (spec #126): ETA, berth times, mooring time and moves per STS. */
@@ -95,7 +97,7 @@ export type WorkerRequest =
   /** Run flat out until the condition. Compact delta (latest state per entity only). */
   | { op: 'run'; condition: WorkerRunCondition }
   | { op: 'step' }
-  | { op: 'query'; kind: QueryKind; id?: string }
+  | { op: 'query'; kind: QueryKind; id?: string; /** Sim time to answer for, at most the engine's own (only the queries that say so read it). */ at?: number }
   | { op: 'inject'; type: EventType; at: number; subjects: EventSubjects; payload: EventPayloads[EventType] }
   | { op: 'snapshot' }
   /** Resume from a snapshot (same engine version): replays its event log so the scene learns the history, then restores its exact state. Result `ReplayResult`. */
