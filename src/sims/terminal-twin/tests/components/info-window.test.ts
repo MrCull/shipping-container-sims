@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Component test: the info window with the quay crane pages (#514), with the real stores over the engine host in-process.
+ * Component test: the info window with the quay crane (#514) and yard crane pages (#516), with the real stores over the engine host in-process.
  * Asserts the ways round it (up, across, back, 3D), what a crane's page says, and that it only asks the engine while open.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { EngineResponse } from '../../modules/engineClient'
 import type { QuayCranesData } from '../../modules/quayCranes'
+import type { YardCranesData } from '../../modules/yardCranes'
 import type { TwinView } from '../../store/twinStore'
 import { createEngineHost } from '../../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
@@ -172,6 +173,49 @@ it('opens the crane plan and the bay view on the bay it works', async () => {
   await press(w, 'tt-info-bay-view')
   expect(store.bayViewMode).toBe('bays')
   expect(store.controller()!.model!.config.vessels[0].id).toBe('V001')
+})
+
+it('names a yard crane by its block and end, and compares it with the cranes at that end', async () => {
+  const store = await boot('asc-2asc-block-conflict', 900)
+  store.select('B01-ASC1')
+  const inspector = show(InspectorPanel)
+  await flushPromises()
+  await press(inspector, 'tt-open-info')
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(title(w)).toBe('B01 WSTP crane')
+  expect(id(w, 'tt-info-digging').text()).toMatch(/since the start\. Average WSTP crane: \d+ min|under 1 min/)
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^(No work for|Stacking|Fetching|Digging|Moving aside)/)
+  await id(w, 'tt-info-other-crane').get('button').trigger('click')
+  await flushPromises()
+  expect(title(w)).toBe('B01 LSTP crane')
+  await id(w, 'tt-info-path').get('button').trigger('click')
+  await flushPromises()
+  expect(title(w)).toBe('Yard cranes')
+  expect(w.findAll('[data-testid=tt-info-crane-row]').map((r) => r.attributes('data-id'))).toEqual(['B01-ASC1', 'B01-ASC2'])
+  await id(w, 'tt-info-pick').setValue('machine:B01-ASC2')
+  await flushPromises()
+  expect(title(w)).toBe('B01 LSTP crane')
+})
+
+it('has one list of yard cranes where each block has one, and says which box is dug out for which', async () => {
+  const store = await boot('rehandle-random-yard', 1)
+  await store.controller()!.runUntil({ eventType: 'AscRetrieved' })
+  const info = useInfoStore()
+  info.open({ page: 'type', kind: 'asc' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(w.findAll('[data-testid^=tt-info-end-]').map((s) => s.attributes('data-testid'))).toEqual(['tt-info-end-only'])
+
+  for (let i = 0; i < 60 && !(info.data!.value as YardCranesData).cranes.some((c) => c.now.task === 'dig'); i++) {
+    await store.controller()!.runTo(store.controller()!.displayTime + 20)
+    store.sync()
+    await info.refresh()
+  }
+  info.open({ page: 'machine', id: (info.data!.value as YardCranesData).cranes.find((c) => c.now.task === 'dig')!.id })
+  await flushPromises()
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^Digging: moving \w+ off the stack to reach \w+\.$/)
+  expect(id(w, 'tt-info-waiting').text()).toMatch(/fetch for a ship, \d to dig out first/)
 })
 
 it('sorts the cranes', async () => {

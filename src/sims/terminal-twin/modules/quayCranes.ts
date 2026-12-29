@@ -231,11 +231,15 @@ export function averageCrane(data: QuayCranesData): { count: number; split: Cran
 }
 
 /** Waits for boxes per yard block, all the cranes added up, longest first. */
-export function totalWaitBlocks(cranes: readonly QuayCrane[]): QuayCrane['waitBlocks'] {
+export function totalWaitBlocks(cranes: readonly Pick<QuayCrane, 'waitBlocks'>[]): QuayCrane['waitBlocks'] {
   const by = new Map<string | null, number>()
   for (const w of cranes.flatMap((c) => c.waitBlocks)) by.set(w.blockId, (by.get(w.blockId) ?? 0) + w.s)
   return [...by].map(([blockId, s]) => ({ blockId, s })).sort((a, b) => b.s - a.s)
 }
+
+/** The same straight from the logs, for pages that need nothing else of the quay cranes. */
+export const blockWaits = (q: SimQuery, logs: Iterable<CraneLog>, fromS: number, toS: number): QuayCrane['waitBlocks'] =>
+  totalWaitBlocks([...logs].map((log) => ({ waitBlocks: waitBlocks(q, log, fromS, toS) })))
 
 /** Boxes of all the cranes in each hour; null for an hour in which none had work. */
 export const totalHourly = (cranes: readonly QuayCrane[]): QuayCrane['hourly'] => addHours(cranes)

@@ -3,7 +3,7 @@
 import { useInfoStore } from '../../store/infoStore'
 import { t } from '../../i18n/messages'
 
-defineProps<{ machines: readonly { id: string; state: string; stateLabel: string }[]; current: string; label: string }>()
+defineProps<{ machines: readonly { id: string; state: string; stateLabel: string; /** Both default to the id: on the button its number. */ name?: string; short?: string }[]; current: string; label: string }>()
 const info = useInfoStore()
 /** "107" for STS107: the type is in the title above. */
 const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
@@ -19,15 +19,15 @@ const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
       :key="m.id"
       type="button"
       :aria-current="m.id === current ? 'page' : undefined"
-      :aria-label="t('info.chip', { id: m.id, state: m.stateLabel })"
-      :title="t('info.chip', { id: m.id, state: m.stateLabel })"
+      :aria-label="t('info.chip', { id: m.name ?? m.id, state: m.stateLabel })"
+      :title="t('info.chip', { id: m.name ?? m.id, state: m.stateLabel })"
       :data-testid="`tt-info-chip-${m.id}`"
       @click="info.open({ page: 'machine', id: m.id })"
     >
       <i
         class="dot"
         :class="`state-${m.state}`"
-      />{{ short(m.id) }}
+      />{{ m.short ?? short(m.id) }}
     </button>
   </nav>
 </template>
