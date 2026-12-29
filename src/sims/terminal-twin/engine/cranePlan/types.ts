@@ -52,12 +52,17 @@ export interface PackageTime {
   endS: number
 }
 
-/** A time window in which two neighbouring cranes are planned closer than the minimum spacing. */
+/**
+ * A time window in which two neighbouring cranes get in each other's way: planned closer than the minimum spacing, or
+ * with a measured pace (#423) one of them (`waiting`) standing still for the other.
+ */
 export interface ConflictWindow {
   /** The crane lower on the rail, then the one above it. */
   stsA: string
   stsB: string
-  /** True when one of the two works another vessel and is treated as fixed. */
+  /** The crane that waits (only with a measured pace). */
+  waiting?: string
+  /** True when one of the two works another vessel. */
   obstacle: boolean
   fromS: number
   toS: number

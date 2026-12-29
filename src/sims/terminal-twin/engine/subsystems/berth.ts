@@ -13,7 +13,7 @@
  * crane becomes free.
  */
 import type { EngineContext, ReactorMap } from '../context'
-import type { BerthAllocationRequest, CranePlanLaydown, CranePlanReply, CranePlanRequest, WorkBay } from '../decisions/types'
+import type { BerthAllocationRequest, CranePlanReply, CranePlanRequest, WorkBay } from '../decisions/types'
 import type { VesselState } from '../state'
 import { CONTAINER_HEIGHT_M, slotX, slotZ, tierBaseY, vesselClass } from '../../scenario/vesselClasses'
 import type { ScenarioConfig, VesselSizeClass } from '../../scenario/types'
@@ -23,7 +23,7 @@ import { inRailReach, railOrder, railReach } from './rail'
 import { firstFitBerth } from '../decisions/quayStrategies'
 import { closeCrane, estimatorParams, finishPlan, planPackages, registerCrane } from '../cranePlan/plan'
 import { validatePlan } from '../cranePlan/validate'
-import { hatchSettings, laydownPitchM, laydownSites, positionHatchPanels } from '../hatch'
+import { planLaydown, positionHatchPanels } from '../hatch'
 import { boomReal, releaseBoomHolds, startBoom, whenBoomsUp } from './boom'
 import { STS_WATER_RAIL_Z, stsBoom, stsLimits } from '../state'
 
@@ -196,11 +196,6 @@ function unreachableBays(ctx: EngineContext, vessel: VesselState, railIndex: num
   return bays
     .filter((b) => !inRailReach(reach, slotX(spec, berthX, b.bay, 'aft')) || !inRailReach(reach, slotX(spec, berthX, b.bay, 'fore')))
     .map((b) => b.bay)
-}
-
-/** The quay hatch laydown of a vessel's crane plan request: the laydown bays and its class's stack limit (#419). */
-function planLaydown(config: ScenarioConfig, sizeClass: VesselSizeClass): CranePlanLaydown {
-  return { firstXM: laydownSites(config)[0]?.x ?? 0, pitchM: laydownPitchM(config), stackLimit: hatchSettings(config, sizeClass).laydownStackLimit }
 }
 
 /**

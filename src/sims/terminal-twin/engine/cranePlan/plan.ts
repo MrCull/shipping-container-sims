@@ -5,13 +5,14 @@
  * The `cranePlan` decision point (#355) replies with the whole plan; the
  * plan module is applied to its resolved reply. State only, no events.
  */
-import type { ScenarioConfig } from '../../scenario/types'
+import type { PlanPaceConfig, ScenarioConfig, VesselSizeClass } from '../../scenario/types'
 import { slotX, vesselClass } from '../../scenario/vesselClasses'
 import { stsCycleGeometry, stsNominalCycle } from '../cycleTime'
-import { hatchEnabled, hatchSettings } from '../hatch'
-import type { SimState, StsState, VesselSlotState, WorkPackage } from '../state'
+import { hatchEnabled, hatchSettings, planLaydown } from '../hatch'
+import { stsBoom, stsSafeHoist, type SimState, type StsState, type VesselSlotState, type WorkPackage } from '../state'
 import { predictConflicts, type CranePath } from './conflicts'
-import { estimateTimes, type EstimatorParams } from './estimate'
+import { estimateTimes, isHatch, type EstimatorPace, type EstimatorParams } from './estimate'
+import { hatchKey, walkRail, type LaidPanel, type LoadSupply, type RailCrane, type RailWalk } from './railWalk'
 import type { ConflictWindow, CranePlanRecord, PackageTime, PlanCrane, PlanPackage } from './types'
 import { validatePlan } from './validate'
 
@@ -30,6 +31,22 @@ export function estimatorParams(ctx: PlanCtx, vesselId: string): EstimatorParams
     cycleS: instant ? 0 : stsNominalCycle(config.kinematics.sts, config.layout.stsSafeHoistM, stsCycleGeometry(config)).cycleS,
     hatchCycleS: instant || !hatchEnabled(config) ? 0 : hatchSettings(config, state.vessels[vesselId].sizeClass).cycleS,
     gantry: config.kinematics.sts.gantry,
+    ...(config.quay.planPace && !instant ? { pace: paceParams(config, config.quay.planPace, state.vessels[vesselId].sizeClass) } : {}),
+  }
+}
+
+/** The measured waits of the scenario with the lift geometry they are added to (#423). */
+function paceParams(config: ScenarioConfig, pace: PlanPaceConfig, sizeClass: VesselSizeClass): EstimatorPace {
+  const { trolley, hoistLoaded, hoistEmpty, lockS, unlockS } = config.kinematics.sts
+  const { stsGroundLaneZ0M, stsGroundLaneSpacingM } = config.layout
+  return {
+    ...pace,
+    sizeClass,
+    sts: { trolley, hoistLoaded, hoistEmpty, lockS, unlockS },
+    safeHoistM: Object.fromEntries(config.sts.map((s) => [s.id, stsSafeHoist(config, s.id)])),
+    groundZM: stsGroundLaneZ0M + stsGroundLaneSpacingM,
+    twinLift: config.quay.twinLift,
+    lashingSecureS: hatchEnabled(config) ? hatchSettings(config, sizeClass).lashingSecureS : 0,
   }
 }
 
@@ -78,6 +95,91 @@ function conflictsOf(
   return predictConflicts([...paths, ...fixed], config.quay.stsMinSpacingM, config.kinematics.sts.gantry)
 }
 
+/** A crane's packages still to work, in plan order; of the active one only the boxes still in the crane's queue. */
+function openPackages(sts: StsState, ids: readonly string[], packages: Record<string, PlanPackage>): (PlanPackage & { begun?: boolean })[] {
+  return ids
+    .map((id) => packages[id])
+    .filter((p) => p.status !== 'complete')
+    .map((p) => {
+      if (p.id !== sts.activePackageId || isHatch(p)) return p
+      // a load keeps its whole cell list, a discharge loses the cells already emptied: the queue is the end of both
+      return { ...p, begun: sts.workQueue.length < p.moves, moves: sts.workQueue.length, cells: sts.workQueue.length ? p.cells.slice(-sts.workQueue.length) : [] }
+    })
+}
+
+/** When a crane can start to move: its boom, if raised or turning up, is lowered first (boom mode real). */
+function readyAt(ctx: PlanCtx, sts: StsState): number {
+  const { state, config } = ctx
+  if (state.subsystems.boom !== 'real') return state.now
+  const boom = stsBoom(config)
+  const stillS = Math.max(state.now, sts.boomUntil ?? 0)
+  return (sts.boomDeg ?? boom.workingDeg) === boom.workingDeg ? stillS : stillS + boom.transitionS
+}
+
+/**
+ * Cranes that vessels moored or mooring without a plan will take soon: of the free cranes on that vessel's side of this
+ * one (cranes never pass), as many as it may have. So the first ship of a pair already counts with the second.
+ */
+function expectedCranes(ctx: PlanCtx, vesselId: string): number {
+  const { state, config } = ctx
+  const here = state.vessels[vesselId].berthX ?? 0
+  const rail = Object.values(state.sts)
+  const own = rail.filter((c) => c.vesselId === vesselId).map((c) => c.railIndex)
+  const taken = new Set<string>()
+  for (const v of config.vessels) {
+    const { status, berthX } = state.vessels[v.id]
+    if (berthX === null || state.cranePlans[v.id] || (status !== 'mooring' && status !== 'berthed')) continue
+    const free = rail.filter((c) => c.vesselId === null && !taken.has(c.id) && (berthX > here ? c.railIndex > Math.max(...own) : c.railIndex < Math.min(...own)))
+    for (const c of free.slice(0, v.maxSts)) taken.add(c.id)
+  }
+  return taken.size
+}
+
+/**
+ * The rail walk from now (#423) over every crane on the quay: those of other vessels follow their own plans, so a
+ * neighbour in the way and the shared supply of load boxes are both seen.
+ */
+function walkFrom(ctx: PlanCtx, vesselId: string, pace: PlanPaceConfig): RailWalk {
+  const { state, config } = ctx
+  const byVessel = new Map<string, { packages: Record<string, PlanPackage>; params: EstimatorParams }>()
+  const vesselOf = (id: string) => {
+    let v = byVessel.get(id)
+    if (!v) byVessel.set(id, (v = { packages: planPackages(state, id), params: estimatorParams(ctx, id) }))
+    return v
+  }
+  const cranes: RailCrane[] = Object.values(state.sts).map((sts) => {
+    const plan = sts.vesselId ? state.cranePlans[sts.vesselId] : undefined
+    const own = plan?.cranes.find((c) => c.stsId === sts.id)
+    const vessel = vesselOf(sts.vesselId ?? vesselId)
+    const packages = own ? openPackages(sts, own.packageIds, vessel.packages) : []
+    return {
+      stsId: sts.id,
+      railIndex: sts.railIndex,
+      x: sts.gantryX,
+      readyS: packages.length ? readyAt(ctx, sts) : state.now,
+      vesselId: sts.vesselId,
+      params: vessel.params,
+      packages,
+    }
+  })
+  const supply: LoadSupply = {
+    loadBoxesPerHour: pace.loadBoxesPerHour,
+    dischargeLoadShare: pace.dischargeLoadShare,
+    expectedCranes: expectedCranes(ctx, vesselId),
+    dischargePerHour: 3600 / vesselOf(vesselId).params.cycleS,
+  }
+  const laydown = planLaydown(config, state.vessels[vesselId].sizeClass)
+  const laid: LaidPanel[] = Object.values(state.hatchPanels)
+    .filter((p) => p.siteId !== null && p.level !== null)
+    .sort((a, b) => (a.level as number) - (b.level as number))
+    .map((p) => ({ hatch: hatchKey(p.vesselId, p.bay), site: Math.round((p.pos.x - laydown.firstXM) / laydown.pitchM) }))
+  return walkRail(config.kinematics.sts.gantry, supply, config.quay.stsMinSpacingM, laydown, cranes, laid)
+}
+
+/** The waits of the cranes working this vessel (a crane of its plan may have gone on to another). */
+const waitsOf = (walk: RailWalk, state: SimState, vesselId: string): ConflictWindow[] =>
+  walk.waits.filter((w) => w.waiting !== undefined && state.sts[w.waiting].vesselId === vesselId)
+
 /** Register a crane's package list in the vessel's plan record (created on the first crane). */
 export function registerCrane(ctx: PlanCtx, vesselId: string, strategy: string, sts: StsState, bays: number[]): void {
   const { state } = ctx
@@ -105,18 +207,19 @@ export function finishPlan(ctx: PlanCtx, vesselId: string): void {
   const why = validatePlan({ workBays, cranes: plan.cranes, packages })
   if (why) throw new Error(`cranePlan for ${vesselId}: ${why}`)
   const params = estimatorParams(ctx, vesselId)
+  const walk = params.pace ? walkFrom(ctx, vesselId, params.pace) : null
   const paths: CranePath[] = []
   for (const c of plan.cranes) {
     const sts = state.sts[c.stsId]
     const list = c.packageIds.map((id) => packages[id])
-    const times = estimateTimes(params, { x: sts.gantryX, s: state.now }, list)
+    const times = walk ? walk.times[c.stsId] : estimateTimes(params, { x: sts.gantryX, s: state.now }, list)
     c.packageIds.forEach((id, i) => {
       state.workPackages[id].predictedStartS = times[i].startS
       state.workPackages[id].predictedEndS = times[i].endS
     })
     paths.push({ stsId: c.stsId, railIndex: c.railIndex, from: { x: sts.gantryX, s: state.now }, packages: list.map((p, i) => ({ bayX: p.bayX, ...times[i] })) })
   }
-  plan.predictedConflictS = conflictsOf(ctx, vesselId, paths).reduce((n, w) => n + (w.toS - w.fromS), 0)
+  plan.predictedConflictS = (walk ? waitsOf(walk, state, vesselId) : conflictsOf(ctx, vesselId, paths)).reduce((n, w) => n + (w.toS - w.fromS), 0)
 }
 
 /** A crane is through with a vessel: remember its rail wait so far. */
@@ -193,6 +296,7 @@ export function readCranePlan(ctx: PlanCtx, vesselId: string): CranePlanView | n
   const packages = planPackages(state, vesselId)
   const params = estimatorParams(ctx, vesselId)
   const now = state.now
+  const walk = params.pace ? walkFrom(ctx, vesselId, params.pace) : null
   const paths: CranePath[] = []
   const bayX: Record<number, number> = {}
   const cranes = plan.cranes.map((c) => {
@@ -200,9 +304,7 @@ export function readCranePlan(ctx: PlanCtx, vesselId: string): CranePlanView | n
     const list = c.packageIds.map((id) => packages[id])
     list.forEach((p) => (bayX[p.bay] = p.bayX))
     const open = list.filter((p) => p.status !== 'complete')
-    // remaining work of the active package counts only its boxes still in the queue
-    const adj = open.map((p) => (p.id === sts.activePackageId && p.kind !== 'hatch-remove' && p.kind !== 'hatch-replace' ? { ...p, moves: sts.workQueue.length } : p))
-    const done = estimateTimes(params, { x: sts.gantryX, s: now }, adj)
+    const done = walk ? walk.times[c.stsId] : estimateTimes(params, { x: sts.gantryX, s: now }, openPackages(sts, c.packageIds, packages))
     const times = new Map<string, PackageTime>(open.map((p, i) => [p.id, done[i]]))
     const views = list.map((p): PlanPackageView => {
       const wp = state.workPackages[p.id]
@@ -242,7 +344,7 @@ export function readCranePlan(ctx: PlanCtx, vesselId: string): CranePlanView | n
     revision: plan.revision,
     now,
     cranes,
-    conflicts: conflictsOf(ctx, vesselId, paths),
+    conflicts: walk ? waitsOf(walk, state, vesselId) : conflictsOf(ctx, vesselId, paths),
     obstacles,
     bayX,
     minSpacingM: ctx.config.quay.stsMinSpacingM,

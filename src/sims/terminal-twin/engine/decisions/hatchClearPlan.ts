@@ -15,6 +15,7 @@
  * package, so there the ascending set differs from `as-today` too.
  */
 import { estimateTimes } from '../cranePlan/estimate'
+import { claimSite, laydownX, type LaydownSites } from '../cranePlan/laydown'
 import type { PlanPackage } from '../cranePlan/types'
 import { asTodayPlan, packageBays } from './quayStrategies'
 import type { CranePlanLaydown, CranePlanReply, CranePlanRequest } from './types'
@@ -65,21 +66,6 @@ function stayAt(path: Timed[], s: number): { x: number; untilS: number } | null 
   return null
 }
 
-/** The laydown bay (index k, at `firstXM + pitchM * k`) a panel of `p` goes to: the nearest with room that holds only panels of its hatch. */
-function claimSite(sites: Map<number, { bay: number; count: number }>, p: Timed, laydown: CranePlanLaydown): number {
-  const siteX = (i: number) => laydown.firstXM + i * laydown.pitchM
-  const home = Math.max(0, Math.round((p.x - laydown.firstXM) / laydown.pitchM))
-  const free = (i: number) => {
-    const site = sites.get(i)
-    return i >= 0 && (!site || (site.bay === p.bay && site.count < laydown.stackLimit))
-  }
-  for (let d = 0; ; d++) {
-    const cands = d === 0 ? [home] : [home - d, home + d]
-    cands.sort((a, b) => Math.abs(siteX(a) - p.x) - Math.abs(siteX(b) - p.x) || a - b)
-    for (const i of cands) if (free(i)) return i
-  }
-}
-
 /**
  * Predicted seconds cranes wait to set down or pick up hatch covers. The laydown bays are simulated with the engine's
  * rule (each panel to the nearest laydown bay with room that holds only panels of its hatch, freed when the hatch is
@@ -92,14 +78,14 @@ export function hatchCost(paths: Timed[][], spacingM: number, laydown: CranePlan
     for (const p of path) if (p.kind === 'hatch-remove' || p.kind === 'hatch-replace') evs.push({ s: p.startS, k, p })
   })
   evs.sort((a, b) => a.s - b.s || a.k - b.k)
-  const sites = new Map<number, { bay: number; count: number }>()
+  const sites: LaydownSites = new Map()
   const stacks = new Map<number, number[]>()
   let cost = 0
   for (const { s, k, p } of evs) {
     let site: number
     if (p.kind === 'hatch-remove') {
-      site = claimSite(sites, p, laydown)
-      const at = sites.get(site) ?? { bay: p.bay, count: 0 }
+      site = claimSite(sites, { hatch: String(p.bay), x: p.x }, laydown)
+      const at = sites.get(site) ?? { hatch: String(p.bay), count: 0 }
       at.count++
       sites.set(site, at)
       stacks.set(p.bay, [...(stacks.get(p.bay) ?? []), site])
@@ -110,7 +96,7 @@ export function hatchCost(paths: Timed[][], spacingM: number, laydown: CranePlan
       const at = sites.get(site)
       if (at && --at.count <= 0) sites.delete(site)
     }
-    const siteX = laydown.firstXM + site * laydown.pitchM
+    const siteX = laydownX(laydown, site)
     for (const j of [k - 1, k + 1]) {
       const other = paths[j]
       if (!other) continue
@@ -134,7 +120,7 @@ export function hatchClearPlan(req: CranePlanRequest, params: HatchClearParams =
 
   const timedOf = (c: Crane, ids: string[]) => {
     const list = ids.map((id) => pkg.get(id) as { p: PlanPackage; x: number })
-    const from = { x: rail.get(c.stsId)?.gantryX ?? list[0]?.x ?? 0, s: 0 }
+    const from = { x: rail.get(c.stsId)?.gantryX ?? list[0]?.x ?? 0, s: 0, stsId: c.stsId }
     const times = estimateTimes(req.estimator, from, list.map((v) => ({ ...v.p, bayX: v.x })))
     return { ids, timed: list.map((v, i): Timed => ({ bay: v.p.bay, x: v.x, kind: v.p.kind, ...times[i] })) }
   }

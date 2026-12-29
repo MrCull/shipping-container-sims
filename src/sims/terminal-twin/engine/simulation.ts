@@ -89,7 +89,11 @@ import { assertValidScenario } from '../scenario/validate'
 // day (`landside.exportsForLaterCalls`) and 75 % of the starting imports are ready at t = 0 (`yardStart.importsReadyPct`); a
 // booking whose job cannot be done at its time is swapped while booking (`Appointment.askedFor`, KPI `appointments.swapped`);
 // a grouped pre-fill spreads the imports over the blocks. Event-log hashes and the goldens with these change.
-export const ENGINE_VERSION = '0.83.0'
+// 0.84.0 (#423): crane plan times from a measured pace. A scenario with `quay.planPace` (the TTI presets) sends it to the
+// `cranePlan` decision in `estimator.pace`, predicts each package lift by lift with the usual waits, and walks the rail so
+// cranes queue for each other. Only predictions change: with the default plan every crane does the same work at the same
+// time. Event-log hashes of the TTI presets change (the request is logged); goldens do not. `hatch-clear` may choose otherwise.
+export const ENGINE_VERSION = '0.84.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

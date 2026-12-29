@@ -69,6 +69,12 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   if (typeof reserve !== 'number' || !(reserve >= 0 && reserve <= MAX_YARD_RESERVE)) err('setup.check.yardReserve', { max: MAX_YARD_RESERVE })
   const ahead = config.yard?.loadReleaseAhead ?? 0
   if (!Number.isInteger(ahead) || ahead < 0 || ahead > MAX_LOAD_RELEASE_AHEAD) err('setup.check.loadReleaseAhead', { max: MAX_LOAD_RELEASE_AHEAD })
+  const pace = config.quay.planPace
+  if (pace) {
+    const waits = [pace.liftExtraS, pace.loadStartS, pace.boxWaitS, pace.hatchExtraS, pace.lashingWaitS]
+    if (!waits.every((s) => Number.isFinite(s) && s >= 0) || !(pace.loadBoxesPerHour > 0) || !(pace.dischargeLoadShare >= 0 && pace.dischargeLoadShare <= 1))
+      err('setup.check.containerProps', { detail: 'quay.planPace needs waits of 0 s or more, loadBoxesPerHour above 0 and dischargeLoadShare from 0 to 1' })
+  }
   const reeferShare = config.cargo.reeferShare ?? 0
   if (!(reeferShare >= 0 && reeferShare <= 1)) err('setup.check.reeferShare')
   else if (reeferShare > 0 && blocks.length > 0 && !blocks.some((b) => (b.poweredRows ?? []).length > 0)) err('setup.check.reeferNoPower')
