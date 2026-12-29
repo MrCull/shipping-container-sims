@@ -492,7 +492,7 @@ export class ContainerInstancer {
         instanceBytes += uploadBytes(a)
       }
     })
-    this.stackMap?.update(this.standing)
+    this.stackMap?.update()
     if (this.recording) this.recordAll()
     this.lastStats = { drawn: this.count, posed: this.posed, lod0: this.lastLod0, lod1: this.count - this.lastLod0, closeup: this.closeups.count, closeupFaces: this.closeups.faces, heroFaces: this.closeups.heroFaces, heroPrepared: this.closeups.heroPrepared, heroMarks: this.closeups.heroMarkStats(), heroCost: this.closeups.heroCost(), culled: this.lastCulled, instanceBytes, assets: this.lods ? 'loaded' : 'placeholder' }
     this.posed = 0
@@ -506,17 +506,17 @@ export class ContainerInstancer {
   /** Keeps `map` up to date with the boxes standing in the yard (`stackShade.ts`). */
   setStackMap(map: StackMap): void {
     this.stackMap = map
-    for (const box of this.standing.values()) map.touch(box)
+    for (const box of this.standing.values()) map.add(box)
   }
 
   private standAt(key: number, box: StandingBox | null): void {
     const was = this.standing.get(key)
     if (!was && !box) return
     if (was && box && was.x === box.x && was.z === box.z && was.top === box.top && was.sizeX === box.sizeX) return
-    if (was) this.stackMap?.touch(was)
+    if (was) this.stackMap?.remove(was)
     if (box) {
       this.standing.set(key, box)
-      this.stackMap?.touch(box)
+      this.stackMap?.add(box)
     } else this.standing.delete(key)
   }
 
