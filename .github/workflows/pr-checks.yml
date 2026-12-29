@@ -55,29 +55,14 @@ jobs:
           key: vitest-results-${{ github.run_id }}
           restore-keys: vitest-results-
 
-      - name: Check dependencies and lockfile
-        run: node scripts/check-deps.mjs
-      - name: Check no local-only files are tracked
-        run: node scripts/check-tracked-files.mjs
-      - name: Check no em dash in tracked text
-        run: node scripts/check-no-em-dash.mjs && node --test scripts/test-em-dash-bodies.mjs
-      - name: Check no Markdown line is over 1500 characters
-        run: node scripts/check-md-line-length.mjs && node --test scripts/test-check-md-line-length.mjs
-      - name: Check no quarantined or focused tests added
-        run: node scripts/check-no-quarantine.mjs && node --test scripts/test-check-no-quarantine.mjs
+      # The same list as local `pnpm run verify`, so a check added there runs here too. The bases are the PR merge
+      # commit's base parent.
+      - name: Repo checks and script tests
+        run: pnpm run verify:repo
         env:
           QUARANTINE_BASE: HEAD^1
-      - name: Check changed Terminal Twin docs are checked against the current ENGINE_VERSION
-        run: node scripts/check-doc-engine-version.mjs && node --test scripts/test-check-doc-engine-version.mjs scripts/test-peak-day-check.mjs
-        env:
           DOC_VERSION_BASE: HEAD^1
-      - name: Check every smoke spec has exactly one group tag
-        run: node scripts/check-smoke-groups.mjs
-      - name: Check sim sounds go through the shared gain helpers
-        run: node scripts/check-sim-audio-gain.mjs && node --test scripts/test-check-sim-audio-gain.mjs
-
-      - name: Smoke reporter, timing, shards, server, merge, group check, selection and CI script tests
-        run: node --test scripts/test-smoke-budget.mjs scripts/test-smoke-summary-reporter.mjs scripts/test-smoke-jsonl-reporter.mjs scripts/test-smoke-shards.mjs scripts/test-smoke-timing.mjs scripts/test-smoke-server.mjs scripts/test-smoke-merge.mjs scripts/test-check-smoke-groups.mjs scripts/test-smoke-select.mjs scripts/test-smoke-ci.mjs scripts/test-unit-select.mjs scripts/test-merge-pr.mjs scripts/test-scene-graph.mjs scripts/test-verify-tests.mjs scripts/test-pr-status.mjs
+          SCRIPT_TESTS_BASE: HEAD^1
 
       - name: Lint
         run: pnpm run lint
