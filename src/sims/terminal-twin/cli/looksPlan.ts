@@ -8,6 +8,8 @@ export interface Look {
   /** Daylight lock: off lets dusk and night fall. */
   daylight: boolean
   pose: CameraPose
+  /** Aim at this machine, vessel or box where it is at `at`, in place of the pose's target. */
+  entity?: string
 }
 
 const pose = (x: number, y: number, z: number, distance: number, azimuth: number, polar: number): CameraPose => ({ target: { x, y, z }, distance, azimuth, polar })
@@ -32,20 +34,23 @@ export const LOOKS: readonly Look[] = [
 /** A mistake in the command line: looks.ts prints it with the usage and exits 2. */
 export class UsageError extends Error {}
 
-export const VIEW_FORMAT = 'name=x,y,z,distance,azimuth,polar[@hours[:dark]]'
+export const VIEW_FORMAT = 'name=<x,y,z|entity id>,distance,azimuth,polar[@hours|@<seconds>s[:dark]]'
 
 /**
- * One `--view`: the six numbers of `window.__tt.cameraPose()`, then optionally the sim hours after 08:00 (default 3)
- * and `:dark` to let dusk and night fall instead of locking daylight.
+ * One `--view`: the six numbers of `window.__tt.cameraPose()`, or an entity id (`STS01`, `B01-ASC1`, a box) in place of the
+ * first three to aim at it wherever it is. Then optionally the sim time, in hours after 08:00 (default 3) or in seconds with an
+ * `s` (`@1535.8s`, as the event log gives it), and `:dark` to let dusk and night fall instead of locking daylight.
  */
 export function parseView(text: string): Look {
-  const m = /^([\w-]+)=([^@]+)(?:@([\d.]+)(:dark)?)?$/.exec(text.trim())
-  const n = m?.[2]?.split(',').map((s) => (s.trim() === '' ? NaN : Number(s))) ?? []
-  const hours = m?.[3] === undefined ? DEFAULT_HOURS : Number(m[3])
-  if (!m || n.length !== 6 || ![...n, hours].every(Number.isFinite) || n[3]! <= 0) {
+  const m = /^([\w-]+)=([^@]+)(?:@([\d.]+)(s)?(:dark)?)?$/.exec(text.trim())
+  const parts = m?.[2]?.split(',').map((s) => s.trim()) ?? []
+  const entity = parts.length === 4 && /^[A-Za-z][\w:-]*$/.test(parts[0]!) ? parts[0] : undefined
+  const n = (entity ? ['0', '0', '0', ...parts.slice(1)] : parts).map((s) => (s === '' ? NaN : Number(s)))
+  const at = m?.[3] === undefined ? DEFAULT_HOURS * HOUR : Number(m[3]) * (m[4] ? 1 : HOUR)
+  if (!m || n.length !== 6 || ![...n, at].every(Number.isFinite) || n[3]! <= 0) {
     throw new UsageError(`Bad --view "${text}": expected ${VIEW_FORMAT}`)
   }
-  return { name: m[1]!, at: hours * HOUR, daylight: !m[4], pose: pose(n[0]!, n[1]!, n[2]!, n[3]!, n[4]!, n[5]!) }
+  return { name: m[1]!, at, daylight: !m[5], pose: pose(n[0]!, n[1]!, n[2]!, n[3]!, n[4]!, n[5]!), ...(entity && { entity }) }
 }
 
 /**

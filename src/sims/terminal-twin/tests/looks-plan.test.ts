@@ -16,7 +16,19 @@ describe('tt:looks views', () => {
     expect(parseView('bow=1,2,3,4,5,1@14:dark')).toMatchObject({ at: 14 * 3600, daylight: false })
   })
 
-  it.each(['bow', 'bow=1,2,3', 'bow=1,2,,4,5,1', 'bow=1,2,x,4,5,1', 'bow=1,2,3,0,5,1', '../bow=1,2,3,4,5,1', 'bow=1,2,3,4,5,1@1.2.3', 'bow=1,2,3,4,5,1@3:night'])('rejects %s', (text) => {
+  it('aims at a machine at an exact second', () => {
+    expect(parseView('grab=B01-ASC1,25,0.45,1.1@1535.8s')).toEqual({
+      name: 'grab',
+      at: 1535.8,
+      daylight: true,
+      pose: { target: { x: 0, y: 0, z: 0 }, distance: 25, azimuth: 0.45, polar: 1.1 },
+      entity: 'B01-ASC1',
+    })
+    expect(parseView('gate=stalls:B01,40,1,1@14:dark')).toMatchObject({ at: 14 * 3600, daylight: false, entity: 'stalls:B01' })
+    expect(parseView('bow=1,2,3,4,5,1@90s:dark')).toMatchObject({ at: 90, daylight: false })
+  })
+
+  it.each(['bow=STS01', 'bow=STS01,25,1', 'bow=STS01,0,1,1', 'bow=STS01,1,2,25,1,1', 'bow=STS01,25,1,1@s', 'bow', 'bow=1,2,3', 'bow=1,2,,4,5,1', 'bow=1,2,x,4,5,1', 'bow=1,2,3,0,5,1', '../bow=1,2,3,4,5,1', 'bow=1,2,3,4,5,1@1.2.3', 'bow=1,2,3,4,5,1@3:night'])('rejects %s', (text) => {
     expect(() => parseView(text)).toThrow(UsageError)
   })
 

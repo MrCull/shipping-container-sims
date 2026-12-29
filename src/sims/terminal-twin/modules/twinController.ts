@@ -49,10 +49,36 @@ export interface PlaybackOptions {
   applyItemsPerFrame?: number
 }
 
+/** The delta fields that are lists of model changes; the others are read off the whole reply. */
+type SlicedField = Exclude<keyof Delta, 'events' | 'eventCounts' | 'breakpoint'>
+type SlicedItem<K extends SlicedField> = NonNullable<Delta[K]>[number]
+type ItemWeights = { [K in SlicedField]: (item: SlicedItem<K>) => number }
+
+const one = (): number => 1
 /**
- * Cuts a delta into slices of at most `maxItems` items that, applied in order, give the same model as applying it whole.
- * Order: new containers, entities, next lifts, motion, custody, reservations, hatch (each field's own order is kept, and the fields only
- * depend on the ones before them). The first slice carries the delta's events, counts and breakpoint; none is empty.
+ * What an item of each sliced field counts for, in the order the fields are applied (each only depends on the ones before
+ * it). A new field of `Delta` does not compile until it is listed here, or named above as one that is not sliced.
+ */
+const ITEM_WEIGHTS: ItemWeights = {
+  newContainers: one,
+  entities: one,
+  nextLifts: one,
+  motion: (p) => Math.max(1, p.segments.length),
+  custody: one,
+  reservations: one,
+  hatch: one,
+}
+const SLICED_FIELDS = Object.keys(ITEM_WEIGHTS) as SlicedField[]
+
+/** What a delta counts for against the items allowed per frame. */
+export function deltaItems(delta: Delta): number {
+  const of = <K extends SlicedField>(field: K): number => ((delta[field] ?? []) as SlicedItem<K>[]).reduce((n, item) => n + ITEM_WEIGHTS[field](item), 0)
+  return SLICED_FIELDS.reduce((n, field) => n + of(field), 0)
+}
+
+/**
+ * Cuts a delta into slices of at most `maxItems` items that, applied in order, give the same model as applying it whole:
+ * the fields in the order of `ITEM_WEIGHTS`, each field's own order kept.
  */
 export function sliceDelta(delta: Delta, maxItems: number): Delta[] {
   const out: Delta[] = []
@@ -64,21 +90,16 @@ export function sliceDelta(delta: Delta, maxItems: number): Delta[] {
     cur = blank()
     n = 0
   }
-  const add = <T,>(list: readonly T[] | undefined, weight: (x: T) => number, put: (d: Delta, x: T) => void): void => {
-    for (const x of list ?? []) {
-      const w = weight(x)
+  const add = <K extends SlicedField>(field: K): void => {
+    for (const item of (delta[field] ?? []) as SlicedItem<K>[]) {
+      const w = ITEM_WEIGHTS[field](item)
       if (n > 0 && n + w > maxItems) flush()
-      put(cur, x)
+      const list = (cur[field] ??= [] as unknown as Delta[K]) as SlicedItem<K>[]
+      list.push(item)
       n += w
     }
   }
-  add(delta.newContainers, () => 1, (d, x) => (d.newContainers ??= []).push(x))
-  add(delta.entities, () => 1, (d, x) => d.entities.push(x))
-  add(delta.nextLifts, () => 1, (d, x) => (d.nextLifts ??= []).push(x))
-  add(delta.motion, (p) => Math.max(1, p.segments.length), (d, x) => d.motion.push(x))
-  add(delta.custody, () => 1, (d, x) => d.custody.push(x))
-  add(delta.reservations, () => 1, (d, x) => d.reservations.push(x))
-  add(delta.hatch, () => 1, (d, x) => (d.hatch ??= []).push(x))
+  for (const field of SLICED_FIELDS) add(field)
   flush()
   return out
 }
