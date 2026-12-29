@@ -5,6 +5,7 @@
  */
 import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
+import { createGateBookReader } from '../modules/gateBookings'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
 import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, summarizeRun, type EngineEvent, type Simulation } from '../engine'
@@ -129,6 +130,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   let checkpoints: Checkpoint[] = []
   let checkpointS = DEFAULT_CHECKPOINT_S
   let prevHash = ''
+  /** Truck visits for the gatehouse panel; reads the event log from where it left off, so a new log needs a new reader. */
+  let gateBook = createGateBookReader()
 
   /** Stop predicate of every run: records the first breakpoint an event hits (the run stops after it). */
   function stopAtBreakpoint(ev: EngineEvent): boolean {
@@ -312,6 +315,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     loaded = { config, seed }
     announced.clear()
     checkpoints = []
+    gateBook = createGateBookReader()
     indexEntities(sim, config)
     seedRefs(sim, config)
     sim.subscribe(observe)
@@ -445,6 +449,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         const hashMatched = s.eventLogHash() === hashDigest(snap.state.logHash)
         // the replay taught the scene the history; the snapshot's exact state (now, queue, injected events) wins
         s.restore(snap)
+        gateBook = createGateBookReader()
         seedRefs(s, snap.config)
         compactDelta()
         return { hashMatched } satisfies ReplayResult
@@ -510,6 +515,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return s.query.hatchPanels()
       case 'transferStalls':
         return s.query.transferStalls()
+      case 'gateBook':
+        return gateBook.read(s.eventLog(), s.query.appointmentBook())
       case 'yardBlocks':
         return s.query.yardBlocks()
       case 'yardSlots':
