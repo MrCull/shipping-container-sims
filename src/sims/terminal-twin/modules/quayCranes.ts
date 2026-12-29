@@ -7,11 +7,8 @@
 import type { CustodyKind, SimQuery, StsTimeBucket } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import type { CraneLog } from './craneWork'
+import { addHours, byId, lastHours, lastWhere, PERIOD_S, perHour } from './infoPeriod'
 
-/** Comparisons between machines look back this far (less before that much time has passed). */
-export const PERIOD_S = 7200
-/** Bars of the "boxes each hour" chart. */
-export const MAX_HOURS = 8
 const NEXT_BOXES = 6
 
 /** What a crane spends its time on. `other` is every wait but the one for a yard box, and turning the boom. */
@@ -71,12 +68,6 @@ export interface QuayCranesData {
   cranes: QuayCrane[]
 }
 
-/** `Array.findLast`, which the app's TypeScript target does not have yet. */
-function lastWhere<T>(list: readonly T[], ok: (x: T) => boolean): T | undefined {
-  for (let i = list.length - 1; i >= 0; i--) if (ok(list[i])) return list[i]
-  return undefined
-}
-
 const emptySplit = (): CraneSplit => ({ move: 0, hatch: 0, box: 0, other: 0, idle: 0 })
 
 /** Seconds per activity from the crane's first package to `endS`. */
@@ -103,9 +94,6 @@ export function craneSplit(log: CraneLog | undefined, fromS: number, toS: number
 
 /** Boxes set down after `fromS`, up to and including `toS`. The one count behind every boxes-an-hour figure. */
 export const boxesMoved = (log: CraneLog, fromS: number, toS: number): number => log.moveTimes.filter((s) => s > fromS && s <= toS).length
-
-/** Boxes an hour of a stretch of time. */
-const perHour = (boxes: number, s: number): number => (s > 0 ? (boxes * 3600) / s : 0)
 
 /** The part of a split in which there was work, waits included (s). */
 export const workTime = (split: CraneSplit): number => split.move + split.hatch + split.box + split.other
@@ -175,8 +163,8 @@ function nextBox(q: SimQuery, id: string, nowS: number): NextBox {
 
 function collectCrane(q: SimQuery, id: string, log: CraneLog | undefined, nowS: number, periodS: number): QuayCrane {
   const fromS = nowS - periodS
-  const hours = Math.max(1, Math.min(MAX_HOURS, Math.floor(nowS / 3600)))
-  const none: QuayCrane = { id, now: null, vesselId: null, work: null, split: craneSplit(log, fromS, nowS), strip: [], periodBoxes: 0, totalBoxes: 0, twinLifts: 0, left: 0, hourly: Array.from({ length: hours }, () => null), waitBlocks: [], next: [] }
+  const hours = lastHours(nowS)
+  const none: QuayCrane = { id, now: null, vesselId: null, work: null, split: craneSplit(log, fromS, nowS), strip: [], periodBoxes: 0, totalBoxes: 0, twinLifts: 0, left: 0, hourly: hours.map(() => null), waitBlocks: [], next: [] }
   if (!log || log.startS > nowS) return none
 
   const span = lastWhere(log.spans, (s) => s.fromS <= nowS)!
@@ -207,8 +195,7 @@ function collectCrane(q: SimQuery, id: string, log: CraneLog | undefined, nowS: 
     totalBoxes: boxesMoved(log, -Infinity, nowS),
     twinLifts: log.twinTimes.filter((s) => s <= nowS).length,
     left: Math.max(0, planned - doneHere),
-    hourly: none.hourly.map((_, i) => {
-      const [a, b] = [Math.max(0, nowS - (hours - i) * 3600), nowS - (hours - 1 - i) * 3600]
+    hourly: hours.map(({ fromS: a, toS: b }) => {
       const boxes = boxesMoved(log, a, b)
       return boxes === 0 && craneSplit(log, a, b).idle > b - a - 1 ? null : boxes
     }),
@@ -244,20 +231,22 @@ export function averageCrane(data: QuayCranesData): { count: number; split: Cran
 }
 
 /** Waits for boxes per yard block, all the cranes added up, longest first. */
-export function totalWaitBlocks(cranes: readonly QuayCrane[]): QuayCrane['waitBlocks'] {
+export function totalWaitBlocks(cranes: readonly Pick<QuayCrane, 'waitBlocks'>[]): QuayCrane['waitBlocks'] {
   const by = new Map<string | null, number>()
   for (const w of cranes.flatMap((c) => c.waitBlocks)) by.set(w.blockId, (by.get(w.blockId) ?? 0) + w.s)
   return [...by].map(([blockId, s]) => ({ blockId, s })).sort((a, b) => b.s - a.s)
 }
 
+/** The same straight from the logs, for pages that need nothing else of the quay cranes. */
+export const blockWaits = (q: SimQuery, logs: Iterable<CraneLog>, fromS: number, toS: number): QuayCrane['waitBlocks'] =>
+  totalWaitBlocks([...logs].map((log) => ({ waitBlocks: waitBlocks(q, log, fromS, toS) })))
+
 /** Boxes of all the cranes in each hour; null for an hour in which none had work. */
-export const totalHourly = (cranes: readonly QuayCrane[]): QuayCrane['hourly'] =>
-  (cranes[0]?.hourly ?? []).map((_, i) => cranes.reduce<number | null>((n, c) => (c.hourly[i] === null ? n : (n ?? 0) + c.hourly[i]), null))
+export const totalHourly = (cranes: readonly QuayCrane[]): QuayCrane['hourly'] => addHours(cranes)
 
 export const CRANE_SORTS = ['waiting', 'rate', 'number'] as const
 export type CraneSort = (typeof CRANE_SORTS)[number]
 
 export function sortCranes(cranes: readonly QuayCrane[], by: CraneSort): QuayCrane[] {
-  const byId = (a: QuayCrane, b: QuayCrane) => a.id.localeCompare(b.id, 'en', { numeric: true })
   return [...cranes].sort((a, b) => (by === 'waiting' ? b.split.box - a.split.box : by === 'rate' ? (workRate([b]) ?? -1) - (workRate([a]) ?? -1) : 0) || byId(a, b))
 }

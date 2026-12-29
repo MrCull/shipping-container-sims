@@ -9,9 +9,13 @@ import type { Component } from 'vue'
 import type { ScenarioConfig } from '../../scenario/types'
 import type { InfoPage, MachineKind } from '../../modules/infoPages'
 import type { QueryKind } from '../../worker/protocol'
+import { yardCraneIds } from '../../modules/yardCranes'
+import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { t, type MessageKey } from '../../i18n/messages'
 import QuayCranePage from './QuayCranePage.vue'
 import QuayCranesPage from './QuayCranesPage.vue'
+import YardCranePage from './YardCranePage.vue'
+import YardCranesPage from './YardCranesPage.vue'
 
 export interface InfoLinkTo {
   to: InfoPage
@@ -39,6 +43,8 @@ interface MachinePages {
   name: MessageKey
   all: MessageKey
   ids(config: ScenarioConfig): string[]
+  /** What a machine is called on screen, when that is not its id. */
+  label?(id: string, config: ScenarioConfig): string
   query: QueryKind
   type: Component
   machine: Component
@@ -53,6 +59,15 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     type: QuayCranesPage,
     machine: QuayCranePage,
   },
+  asc: {
+    name: 'info.asc.name',
+    all: 'info.asc.all',
+    ids: (c) => yardCraneIds(c).map((x) => x.id),
+    label: yardCraneNameOf,
+    query: 'yardCranes',
+    type: YardCranesPage,
+    machine: YardCranePage,
+  },
 }
 
 /** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */
@@ -63,11 +78,12 @@ export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef
   if (!entry) return null
   const [kind, m] = entry
   const type: InfoPage = { page: 'type', kind }
+  const label = (id: string): string => m.label?.(id, config) ?? id
   const base = {
     query: m.query,
-    machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: id }))],
+    machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: label(id) }))],
   }
-  if (page.page === 'machine') return { ...base, component: m.machine, title: page.id, path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
+  if (page.page === 'machine') return { ...base, component: m.machine, title: label(page.id), path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
   const tabs = entries.filter(([, x]) => x.ids(config).length > 0).map(([k, x]): InfoLinkTo => ({ to: { page: 'type', kind: k }, label: t(x.name) }))
   return { ...base, component: m.type, title: t(m.name), path: [], tabs, entityId: null }
 }

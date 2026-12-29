@@ -9,6 +9,9 @@ export function minutes(s: number): string {
   return s < 5400 ? t('cranePlan.minutes', { n: Math.round(s / 60) }) : hoursMinutes(s)
 }
 
+/** A short length of time to the second: "1 min 48 s". */
+export const minutesSeconds = (s: number): string => t('info.minutesSeconds', { n: Math.floor(Math.round(s) / 60), s: Math.round(s) % 60 })
+
 /** The period the figures cover, for the end of a label: "last 2 hours", or "since the start" before that much has passed. */
 export const periodText = (periodS: number): string => t(periodS < 7200 ? 'info.sinceStart' : 'info.last2Hours')
 

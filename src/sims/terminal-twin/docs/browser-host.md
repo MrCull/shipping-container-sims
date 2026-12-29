@@ -348,7 +348,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 ## Info window (#513, #514)
 
 `components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10, under the dashboard) that shows one
-**page** at a time. Pages today: all quay cranes, and one quay crane. Opens from "Open its page" in the inspector
+**page** at a time. Pages today: all quay cranes, one quay crane, all yard cranes, one yard crane. Opens from "Open its page" in the inspector
 (`tt-open-info`, shown when the selected machine has a page). X, Esc, Reset and New scenario close it. `B` still opens the
 Dashboard, over it; #518 turns this window into the Dashboard.
 
@@ -367,9 +367,11 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
   incremental reader in the worker plus a pure builder. The answer reaches the page as `data`.
 - Shared parts: `ui/TtButton.vue`, `ui/TtTabs.vue` (tabs, or a choice); in `components/info/` `StateBar` (split and legend),
-  `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `infoPage.css` (import it scoped; lay out with `@container info`).
+  `StateStrip` (what it did in time order), `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `infoPage.css` (cards, facts,
+  the table of a page of them all; import it scoped; lay out with `@container info`). `modules/infoPeriod.ts`: the 2 hours, the
+  whole hours, boxes an hour.
 - **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
-  (`.wait-box`). Orange is left free for yard cranes digging (#521).
+  (`.wait-box`). Orange is digging in the yard, and nothing else.
 
 Quay cranes: query `quayCranes` = `modules/quayCranes.ts#collectQuayCranes` over the crane logs of `worker/craneWork.ts`, the
 same logs the Crane plan view reads (`craneWorkOn`).
@@ -384,6 +386,27 @@ same logs the Crane plan view reads (`craneWorkOn`).
   lifted by `at`, each with its holder from the custody history.
 - Tests: `tests/quay-cranes.test.ts` (real runs against `stsProductivity`; the engine ahead of the display),
   `tests/components/info-window.test.ts`, `tests/browser/info-window.smoke.ts`.
+
+Yard cranes (#516): query `yardCranes` = `modules/yardCranes.ts#collectYardCranes` over the log of `worker/yardCraneWork.ts`
+(spans per crane, digging lifts, when each job could be done) and the quay crane logs.
+
+- Names on screen: "B13 WSTP crane" (`B13-ASC1`), "B13 LSTP crane" (`B13-ASC2`), "B13 yard crane" in a block with one crane:
+  `modules/yardCraneText.ts`. `MACHINE_PAGES` takes a `label` for this.
+- Time split (`yardSplit`): from `AscJobAssigned` to `AscReady`, by job: `rehandle` is digging, a `truckId` is trucks, anything
+  else is ship boxes; `AscYieldAssigned` to `AscReady` is clearing out of the way; the rest is no work. It adds up to the period.
+- **No work** is a crane without a job it can start. On the peak day in about a tenth of that time a job for its end did wait,
+  nearly always because the block's other crane was digging for it or stood in the way.
+- **Digging lifts** (`digLifts`): `AscStacked` with `rehandle`, so a box still in the air does not count yet. Use this one count on
+  every page. A digging lift is also a job, as in the series `asc.jobs` and `asc.cycle-time-s`.
+- **Averages** (`averageYardCrane`) are over the cranes at the same end that had work: WSTP cranes dig far more than LSTP cranes.
+- Quay crane waits caused by a block: `modules/quayCranes.ts#blockWaits`.
+- Jobs waiting in a block, at the display time: jobs the engine has open now plus those it started later, each from when it could
+  be done (box at the WSTP, truck in its bay, place on the quay given). A box fetched ahead has no event of its own, so it counts
+  from when its job number, or a higher one, was first seen. `sinceS` is that time. An idle crane beside waiting jobs says whether
+  they are for its end (`worksJob`).
+- The crane buttons stand in two rows, WSTP over LSTP, one column per block (`MachineChips` `pairs`); on a phone they slide sideways.
+- Tests: `tests/yard-cranes.test.ts` (small runs), `tests/yard-peak-day.test.ts` (the measured figures; a run of about a
+  minute), `tests/components/info-window.test.ts`.
 
 ## Truck bookings (gatehouse)
 
