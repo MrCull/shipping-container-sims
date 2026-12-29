@@ -114,28 +114,34 @@ describe.each([
 
   it('keep off the road while they reverse into a stall, and off the trucks in the stalls beside', () => {
     const roadEdge = graph.gate.roadInZ - ROAD_HALF_WIDTH_M
+    // collected, not expected one by one: that is millions of assertions
+    const clashes: string[] = []
+    let poses = 0
     for (const [id, legs] of trucks) {
       const back = legs.filter((s) => s.reverse && s.axis === 'z' && s.to < s.from)
       const out = back.map((b) => legs[legs.indexOf(b) + 1]).filter(Boolean)
       for (const [from, to] of [...back.map((b) => [legs[legs.indexOf(b) - 1].t0, b.t1]), ...out.map((o) => [o.t0, o.t1])]) {
         const stall = graph.stalls.find((s) => s.x === back[0].from || Math.abs(s.x - model.truckPose(id, back[0].t1).x) < 1e-6)!
         for (let t = from; t <= to; t += 0.25) {
+          poses++
           const p = model.truckPose(id, t)
           const cab = p.yaw + p.articulationRad
           const pin = { x: p.x + Math.cos(p.yaw) * KINGPIN_M, z: p.z - Math.sin(p.yaw) * KINGPIN_M }
           const reach = TRUCK_FRONT_M - KINGPIN_M
           for (const side of [-1.3, 1.3]) {
             const nose = { x: pin.x + Math.cos(cab) * reach + Math.sin(cab) * side, z: pin.z - Math.sin(cab) * reach + Math.cos(cab) * side }
-            expect(nose.z, `${id} at ${t.toFixed(1)}`).toBeLessThan(roadEdge)
+            if (nose.z >= roadEdge) clashes.push(`${id} on the road at ${t.toFixed(1)}`)
             // the chassis from its rear bar to the fifth wheel
             for (let d = -6.6; d <= KINGPIN_M; d += 0.5) {
               const c = { x: p.x + Math.cos(p.yaw) * d + Math.sin(p.yaw) * side, z: p.z - Math.sin(p.yaw) * d + Math.cos(p.yaw) * side }
               for (const s of graph.stalls)
-                if (s.id !== stall.id) expect(Math.abs(c.x - s.x) < 1.3 && c.z < s.z + TRUCK_FRONT_M, `${id} over ${s.id} at ${t.toFixed(1)}`).toBe(false)
+                if (s.id !== stall.id && Math.abs(c.x - s.x) < 1.3 && c.z < s.z + TRUCK_FRONT_M) clashes.push(`${id} over ${s.id} at ${t.toFixed(1)}`)
             }
           }
         }
       }
     }
+    expect(poses).toBeGreaterThan(0)
+    expect(clashes).toEqual([])
   })
 })
