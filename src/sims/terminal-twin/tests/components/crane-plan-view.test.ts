@@ -65,8 +65,8 @@ describe('crane plan view', () => {
     expect(w.find('[data-testid=tt-crane-plan]').exists()).toBe(true)
     for (const id of ['STS01', 'STS02', 'STS03', 'STS04']) expect(w.find(`[data-testid=tt-crane-plan-band-${id}]`).exists()).toBe(true)
     expect(w.find('[data-testid=tt-crane-plan-now]').exists()).toBe(true)
-    expect(w.get('[data-testid=tt-crane-plan-summary]').text()).toContain('as-today')
-    for (const k of ['discharge', 'load', 'hatch', 'ghost', 'conflict', 'obstacle', 'now']) {
+    expect(w.get('[data-testid=tt-crane-plan-strategy]').text()).toContain('as-today')
+    for (const k of ['discharge', 'load', 'hatch', 'conflict', 'obstacle', 'now', 'plan', 'ranLate', 'runsLate', 'wait-box', 'wait-ground', 'wait-lashing', 'wait-rail']) {
       expect(w.get(`[data-testid=tt-crane-plan-key-${k}]`).text()).not.toBe('')
     }
     expect(w.find('[data-testid=tt-crane-plan-key-crane-STS01]').exists()).toBe(true)
@@ -79,7 +79,20 @@ describe('crane plan view', () => {
     const w = await openCranePlan()
     expect(w.get('[data-testid=tt-crane-plan-fact-finish]').text()).toMatch(/expected finish.*\d{1,2}[:.]\d\d/)
     expect(w.get('[data-testid=tt-crane-plan-fact-late]').attributes('title')).toMatch(/^First planned to finish/)
-    expect(w.get('[data-testid=tt-crane-plan-fact-conflicts] dd').text()).toBe(String(w.findAll('[data-testid=tt-crane-plan-conflict]').length))
+    const conflicts = w.findAll('[data-testid=tt-crane-plan-conflict]').length
+    const fact = w.find('[data-testid=tt-crane-plan-fact-conflicts]')
+    expect(fact.exists() ? fact.get('dd').text() : '0').toBe(String(conflicts)) // left out when there are none
+  })
+
+  it('gives waiting as a share of crane time, on the ship and on every crane card, never as summed hours', async () => {
+    const w = await openCranePlan()
+    expect(w.get('[data-testid=tt-crane-plan-fact-waiting] dd').text()).toMatch(/^\d{1,3}%$/)
+    for (const id of ['STS01', 'STS02', 'STS03', 'STS04']) {
+      const card = w.get(`[data-testid=tt-crane-plan-card-${id}]`)
+      expect(card.get('.slip').text()).toMatch(/late$|early$|^On time$/)
+      expect(card.get('.waiting').text()).toMatch(/^\d{1,3}% /)
+    }
+    expect(w.findAll('[data-testid^=tt-crane-plan-slip-]').length).toBe(w.findAll('[data-testid^=tt-crane-plan-col-]').length)
   })
 
   it('gives each crane its boxes to go, adding up to the whole call', async () => {
@@ -131,7 +144,7 @@ describe('crane plan view, hatch-clear (#419)', () => {
     await wrapper.get('[data-testid=tt-bay-mode-crane-plan]').trigger('click')
     await store.refreshBayView()
     await flushPromises()
-    expect(wrapper.get('[data-testid=tt-crane-plan-summary]').text()).toContain('hatch-clear')
+    expect(wrapper.get('[data-testid=tt-crane-plan-strategy]').text()).toContain('hatch-clear')
     for (const id of ['STS01', 'STS02', 'STS03', 'STS04']) expect(wrapper.find(`[data-testid=tt-crane-plan-band-${id}]`).exists()).toBe(true)
   })
 })

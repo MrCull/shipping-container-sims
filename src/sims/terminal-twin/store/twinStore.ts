@@ -21,6 +21,7 @@ import type { ContainerSize, DisplaySettings, EndConditions, ScenarioConfig, Shc
 import { EXPORT_FILES, ScenarioValidationError, stsBoom, validateScenario, type ContainerState, type CranePlanView, type PlanAccuracy, type EngineEvent, type SimSnapshot, type ExportKind, type HeadlineKpis, type Highlight, type KpiReport, type KpiSeriesReport, type TruckState, type VesselState } from '../engine'
 import type { BreakpointHit, Checkpoint, DashboardData, Delta, EngineInfo, EventSummary } from '../worker/protocol'
 import { parseBreakpointInput, type Breakpoint, type BreakpointKind } from '../modules/breakpoints'
+import type { CraneWork } from '../modules/craneWork'
 import { createLocationNotation } from '../modules/locationNotation'
 import { defaultBay, type BayPlan, type BayViewData, type BayViewMode } from '../modules/bayView'
 import { bayViewDataAt } from '../modules/bayViewScene'
@@ -274,6 +275,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /** Bays | Crane plan (#288): kept for the run like the plan switch. */
   const bayViewMode = ref<BayViewMode>('bays')
   const cranePlanData = shallowRef<CranePlanView | null>(null)
+  const craneWorkData = shallowRef<CraneWork[]>([])
   let bayViewBusy = false
 
   /** Re-read the shown vessel from the engine, at the 3D display time (the viewer calls this at a low rate while open). */
@@ -284,8 +286,11 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     bayViewBusy = true
     try {
       if (bayViewMode.value === 'crane-plan') {
-        const plan = await c.query<CranePlanView | null>('cranePlan', id)
-        if (bayViewerVesselId.value === id) cranePlanData.value = plan ? markRaw(plan) : null
+        const [plan, work] = await Promise.all([c.query<CranePlanView | null>('cranePlan', id), c.query<CraneWork[]>('craneWork', id)])
+        if (bayViewerVesselId.value === id) {
+          cranePlanData.value = plan ? markRaw(plan) : null
+          craneWorkData.value = markRaw(work)
+        }
       }
       const data = await c.query<BayViewData>('bayView', id)
       // the engine runs ahead of the display: show the vessel as the 3D scene draws it now (#159)
@@ -325,6 +330,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     bayViewerVesselId.value = null
     bayViewData.value = null
     cranePlanData.value = null
+    craneWorkData.value = []
   }
 
   function setBayViewerBay(bay: number): void {
@@ -1234,6 +1240,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     bayPlan,
     bayViewMode,
     cranePlanData,
+    craneWorkData,
     setBayViewMode,
     showBayFromPlan,
     setBayPlan,
