@@ -5,8 +5,11 @@
  * Demand per window = profile rate at the window's clock hour x window length x the bunching factors of the spans
  * that overlap it. The expected count is rounded with one draw (floor + Bernoulli of the fraction). Demand above the
  * window's cap is rejected and counted: the generator never books beyond a cap.
+ *
+ * A job that cannot be done at its time is swapped while booking (#525, `swapImpossibleJobs`): `JobSupply` says what the
+ * terminal will have by then.
  */
-import { measurementWarmUpOf, type AppointmentConfig, type ScenarioConfig, type TruckTransactionKind } from '../scenario/types'
+import { measurementWarmUpOf, type AppointmentConfig, type LandsideConfig, type ScenarioConfig, type TruckTransactionKind } from '../scenario/types'
 import { pickWeighted } from '../scenario/bayPlan'
 import { HOUR_S, kpiClockOf } from './kpi/clock'
 import type { Appointment } from './state'
@@ -47,8 +50,57 @@ export interface AppointmentPlan {
   windows: number
 }
 
-/** Book every window of the horizon. `random` is uniform [0, 1) (the landside RNG stream in the engine). */
-export function planAppointments(config: ScenarioConfig, random: () => number): AppointmentPlan {
+/** What the terminal can serve later, as known when the bookings are made (#525). */
+export interface JobSupply {
+  /** Sim times from which a truck may collect each import and each empty: known for the boxes in the yard, expected for those still aboard. */
+  importsReadyAt: number[]
+  emptiesReadyAt: number[]
+  /** Empties kept back for the vessels that load empties. */
+  emptiesHeld: number
+  /** Whether a truck may bring an export at time `t` when `booked` earlier bookings bring one too. */
+  takesExport(t: number, booked: number): boolean
+}
+
+/**
+ * Give every booking whose job cannot be done at its time another job of the mix that can, in arrival order. Each booked
+ * pick uses up one box, so no two trucks count on the same one. A booking for which no job of the mix is possible keeps its
+ * job: the truck brings an empty if that is still so when it arrives. Draws from `random` only for a swap.
+ */
+export function swapImpossibleJobs(appointments: Appointment[], mix: LandsideConfig['mix'], supply: JobSupply, random: () => number): void {
+  const pool = (readyAt: number[], held = 0) => {
+    const times = [...readyAt].sort((a, b) => a - b)
+    let ready = 0
+    let booked = held
+    return {
+      has: (t: number) => {
+        while (ready < times.length && times[ready] <= t) ready++
+        return ready > booked
+      },
+      take: () => void booked++,
+    }
+  }
+  const imports = pool(supply.importsReadyAt)
+  const empties = pool(supply.emptiesReadyAt, supply.emptiesHeld)
+  let exportsBooked = 0
+  for (const a of appointments) {
+    const t = a.arriveAtS
+    const canExport = supply.takesExport(t, exportsBooked)
+    const canImport = imports.has(t)
+    const can: Record<TruckTransactionKind, boolean> = { dropExport: canExport, pickImport: canImport, dropEmpty: true, pickEmpty: empties.has(t), dual: canExport && canImport }
+    if (!can[a.transaction]) {
+      const possible = Object.fromEntries(Object.entries(mix).filter(([kind, w]) => (w ?? 0) > 0 && can[kind as TruckTransactionKind])) as LandsideConfig['mix']
+      if (Object.keys(possible).length === 0) continue
+      a.askedFor = a.transaction
+      a.transaction = pickWeighted<TruckTransactionKind>(possible, random)
+    }
+    if (a.transaction === 'dropExport' || a.transaction === 'dual') exportsBooked++
+    if (a.transaction === 'pickImport' || a.transaction === 'dual') imports.take()
+    if (a.transaction === 'pickEmpty') empties.take()
+  }
+}
+
+/** Book every window of the horizon. `random` is uniform [0, 1) (the landside RNG stream in the engine); without `supply` no job is swapped. */
+export function planAppointments(config: ScenarioConfig, random: () => number, supply?: JobSupply): AppointmentPlan {
   const cfg = config.landside
   const a = appointmentsOf(config)
   const windowS = appointmentWindowS(config)
@@ -74,5 +126,6 @@ export function planAppointments(config: ScenarioConfig, random: () => number): 
   }
   appointments.sort((x, y) => x.arriveAtS - y.arriveAtS)
   appointments.forEach((ap, i) => (ap.id = `A${String(i + 1).padStart(4, '0')}`))
+  if (cfg && supply) swapImpossibleJobs(appointments, cfg.mix, supply, random)
   return { appointments, rejected, capPerWindow: cap, windows }
 }

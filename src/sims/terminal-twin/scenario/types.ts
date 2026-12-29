@@ -518,6 +518,11 @@ export interface YardStartConfig {
    * as imports awaiting a truck, exports and transshipment boxes waiting for a vessel outside the scenario. Absent = all imports.
    */
   mix?: { import: number; export: number; transshipment: number }
+  /**
+   * Pre-fill (#525): share of the pre-filled imports (0 to 100 %) a truck may collect from t = 0, as in a yard that has
+   * been running for days; the others still have the rest of their dwell to stand. Absent = none is ready at the start.
+   */
+  importsReadyPct?: number
 }
 
 /** Largest yard reserve a scenario may ask for (#184). */
@@ -740,6 +745,12 @@ export interface LandsideConfig {
   importDwell: DwellDistribution
   /** When a truck may deliver an export box for a vessel (default 1–5 days before its ETA). */
   exportWindow: ExportWindow
+  /**
+   * Trucks bring exports for ships that call after the simulated day (#525): the box is stored in the yard and booked to no
+   * vessel of the run, so the vessels' loads stay as planned. With an empty or warm-up yard start the boxes booked to the
+   * run's vessels still come first. Absent = exports only for the run's vessels, inside `exportWindow`.
+   */
+  exportsForLaterCalls?: boolean
   gate: GateConfig
   /** Truck drive profile along the landside roads (default 8 m/s). */
   drive?: AxisProfile

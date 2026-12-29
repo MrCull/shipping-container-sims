@@ -25,6 +25,12 @@ import {
 // The TTI Algeciras constants live in the terminal folder; re-exported for the code that already imports them from here.
 export { PEAK_DAY_FLOW_MIX, PEAK_DAY_ROTATION, TTI_BAYS, TTI_BLOCKS, TTI_ROWS, TTI_TIERS, TTI_YARD_TEU } from '../terminals/tti-algeciras/constants'
 
+/**
+ * #525: share of the starting imports a truck may collect from the first minute, in every preset. [A] unverified: on the peak
+ * day it lets every booking up to about 18:30 have the job it asked for, and the rest of the imports ripen during the run.
+ */
+export const IMPORTS_READY_PCT = 75
+
 interface TerminalSpec {
   name: string
   description: string
@@ -81,8 +87,10 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     .decisions({ points: { shcDispatch: { strategy: 'chained-nearest' }, wtpPadSelection: { strategy: 'balanced' }, transferStallSelection: { strategy: 'spread-drops' } } })
     .ascsPerBlock(2)
     .cargo(spec.reefers ? { reeferShare: spec.reefers.share } : {})
-    .yardStart(spec.yardStart)
+    .yardStart({ ...spec.yardStart, importsReadyPct: IMPORTS_READY_PCT })
     .landside({
+      // #525: the run's ships are all here within hours, so the exports trucks bring are for ships of the days after
+      exportsForLaterCalls: true,
       hourlyProfile: DEFAULT_HOURLY_PROFILE.map((n) => Math.round(n * spec.truckScale)),
       gate: { inLanes: spec.gate.inLanes, outLanes: spec.gate.outLanes, oogLane: true },
       ...(spec.appointments ? { appointments: spec.appointments } : {}),

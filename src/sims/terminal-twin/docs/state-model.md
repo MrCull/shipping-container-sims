@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.78.0.
+Checked against ENGINE_VERSION 0.83.0
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -260,7 +260,7 @@ bypass), lanes, `stallId`, `holdingId`, `holdingAt`, `heldOutside`, `nodeId`, `c
 
 `LandsideState`: `rngState` (own stream), counters `nextTruck`, `nextBox`, `nextScripted`, `queue` (gate queue),
 `inLanes`, `laneAsking`, `stalls: Record<id, TransferStallState { blockId, x, z, truckId }>`, `stallWaiting`,
-`stallAsking`, `holding: Record<id, HoldingPositionState>`, `appointments?: AppointmentBook`,
+`stallAsking`, `holding: Record<id, HoldingPositionState>`, `appointments?: AppointmentBook` (an `Appointment` swapped while booking keeps its first job in `askedFor`),
 `lastDepartureByLane?`, `fullDrops?` (#184). Details: [subsystems/landside.md](subsystems/landside.md).
 
 ## Other state

@@ -139,6 +139,8 @@ export interface LandsideKpiReport {
     booked: number
     /** Bookings refused because their window was full. */
     rejected: number
+    /** Bookings whose first job could not be done at that time and was swapped for one that can (#525). */
+    swapped: number
     maxBookedPerWindow: number
     /** Booked trucks that passed the gate after the end of their window (TT-R18). */
     delayed: number
@@ -313,6 +315,7 @@ function appointmentReport(book: AppointmentBook, k: LandsideKpiCounters): NonNu
     windows: book.windows,
     booked: book.list.length,
     rejected: book.rejected,
+    swapped: book.list.filter((a) => a.askedFor !== undefined).length,
     maxBookedPerWindow: Math.max(0, ...perWindow.values()),
     delayed: k.appointmentsDelayed,
   }

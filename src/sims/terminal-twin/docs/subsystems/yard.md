@@ -1,6 +1,6 @@
 # Yard: ASC blocks, allocation, rehandles and yard starts
 
-Checked against ENGINE_VERSION 0.76.0.
+Checked against ENGINE_VERSION 0.83.0
 
 Read this when you change how boxes are stacked, retrieved or dug out of an ASC block, touch ASC dispatch or the
 twin-ASC rail, tune a yard strategy (`yardAllocation`, `rehandleTarget`, `ascDispatch`, `emptyAllocation`), work on
@@ -341,7 +341,7 @@ new discharge (#165). Without a reserve no field is added and logs are unchanged
 ## Yard start modes
 
 `config.yardStart {mode: 'prefilled' | 'warmup' | 'empty', targetPct? (60, DEFAULT_YARD_TARGET_PCT), warmUpS? (48 h,
-DEFAULT_WARM_UP_S), mix?}`. **Absent = legacy start**: `planExportYard` places booked exports (reverse load sequence)
+DEFAULT_WARM_UP_S), mix?, importsReadyPct?}`. **Absent = legacy start**: `planExportYard` places booked exports (reverse load sequence)
 then the pool (oldest first), each in the first block with a slot: lowest tier, highest bay, lowest row. Older
 fixtures and goldens rely on it. The setup dialog defaults to pre-filled 60 %. Validation and dialog:
 [scenarios-and-persistence.md](../scenarios-and-persistence.md).
@@ -367,6 +367,10 @@ first filler with no slot ends the fill.
   the vessel has under `max(EXPORT_BLOCK_MIN_CELLS 10, ceil(cells x EXPORT_BLOCK_SHARE_X 1 / blocks))` cells there
   (#207); then fewest vessel cells, lowest fill, block order. A null reply moves to the next block, so one box can
   cost several requests. Under `grouped` the first pass sends `sameGroupOnly`; a booked box retries without it.
+- **Imports are spread over the blocks (#525):** under `grouped` the filler imports follow the same rule as one vessel's
+  booked exports (key `IMPORT_SPREAD`): a block takes at most an even share before the next one, then the block with the
+  fewest imports comes first. They were packed into 3 of 16 blocks on the peak day, and once trucks came for them those
+  blocks held up the whole gate (`docs/reports/throughput-and-speed-report.md`, 0.83.0 step).
 - **Booked boxes stack tall (#270):** a booked export or empty's first pass also sends `stackOwnGroup` (pre-fill
   only): `grouped` puts it on a stack of its own group in order with room before it opens a new stack (otherwise
   `TIER_COST_M` would spread booked boxes flat, and a filler never stands on another group, so flat booked stacks
@@ -377,7 +381,9 @@ first filler with no slot ends the fill.
   `grouped` strategy keeps imports by line, so a later import on a pre-filled stack counts as `mixedStack`.
 - Filler imports: ids from serial `IMPORT_SERIAL0` 700000, `vesselId 'POOL'`, `full`, `yardSince = -age`,
   `pickupReadyAt = dwell - age` (dwell from `landside.importDwell`, else the default; age uniform in the dwell).
-  Pool boxes get `pickupReadyAt` at state init. Same config, seed and strategy give an identical yard. The scene
+  With `yardStart.importsReadyPct` (#525; the presets: `IMPORTS_READY_PCT` 75) that share of them has `pickupReadyAt` 0
+  instead, drawn from its own stream (`READY_SALT`), so the setting never moves a box. The setup dialog keeps a
+  scenario's `mix` and `importsReadyPct` (`withYard`). Pool boxes get `pickupReadyAt` at state init. Same config, seed and strategy give an identical yard. The scene
   model calls `planPrefill` (default strategy, synchronous) so the 3D view agrees with the engine.
 
 ### Empty and warm-up

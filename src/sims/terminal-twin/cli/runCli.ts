@@ -317,7 +317,7 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
     )
     if (ls.holding)
       lines.push(`  holding: ${ls.holding.positions} positions, ${ls.holding.utilisationPct} % used (max ${ls.holding.maxInUse}), ${ls.holding.heldOutside} trucks waited outside`)
-    if (ls.appointments) lines.push(`  appointments: ${ls.appointments.booked} booked, ${ls.appointments.rejected} rejected, ${ls.appointments.delayed} delayed`)
+    if (ls.appointments) lines.push(`  appointments: ${ls.appointments.booked} booked, ${ls.appointments.rejected} rejected, ${ls.appointments.swapped} given another job while booking, ${ls.appointments.delayed} delayed`)
   }
   lines.push('TOS handlers:')
   for (const [dp, h] of Object.entries(s.kpis.handlers)) {

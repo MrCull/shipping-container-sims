@@ -162,7 +162,12 @@ export function withYard(config: ScenarioConfig, setup: YardSetup): ScenarioConf
   if (ascsPerBlock) next.yard.ascsPerBlock = ascsPerBlock
   if (config.yard?.reserveShare) next.yard.reserveShare = config.yard.reserveShare
   if (config.yard?.loadReleaseAhead) next.yard.loadReleaseAhead = config.yard.loadReleaseAhead
-  if (setup.start) next.yardStart = { ...setup.start }
+  if (setup.start) {
+    // the dialog has no fields for the pre-fill's shares: they stay the scenario's own
+    const { mix, importsReadyPct } = config.yardStart ?? {}
+    const kept = setup.start.mode === 'prefilled' ? { ...(mix ? { mix: { ...mix } } : {}), ...(importsReadyPct !== undefined ? { importsReadyPct } : {}) } : {}
+    next.yardStart = { ...kept, ...setup.start }
+  }
   next.kinematics.asc = JSON.parse(JSON.stringify(setup.asc))
   return next
 }

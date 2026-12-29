@@ -87,6 +87,8 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   if (peak > lim.trucksPerHour) err('setup.check.trucks', { max: lim.trucksPerHour })
   for (const detail of stallReverseProblems(config)) err('setup.check.stallReverse', { detail })
   const mode = config.yardStart?.mode
+  const ready = config.yardStart?.importsReadyPct
+  if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
   if ((mode === 'empty' || mode === 'warmup') && !config.landside) err('setup.check.startNeedsLandside')
   const measured = config.measurementWarmUpS
   if (measured !== undefined && !(typeof measured === 'number' && Number.isFinite(measured) && measured >= 0)) err('setup.check.measurementWarmUp')
@@ -142,6 +144,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.yardReserve',
   'setup.check.loadReleaseAhead',
   'setup.check.stallReverse',
+  'setup.check.importsReady',
   'setup.check.modeNoSts',
   'setup.check.modeNoBlocks',
   'setup.check.modeYardOff',
