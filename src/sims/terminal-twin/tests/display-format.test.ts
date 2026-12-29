@@ -78,6 +78,7 @@ describe('units change the displayed value only', () => {
   it('masses: tonnes or US tons', () => {
     expect(metric.mass(30)).toBe('30 t')
     expect(imperial.mass(30)).toBe('33.1 US tons')
+    expect([metric.mass(30.4, 0), metric.massNumber(30.4), imperial.massNumber(30)]).toEqual(['30 t', '30', '33'])
   })
 
   it('unit-free measures look the same in both systems', () => {
