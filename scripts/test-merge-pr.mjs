@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { sceneFiles, sourcesAt } from './scene-graph.mjs'
-import { describeMain, mainState, GATES, ownCommits, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
+import { describeMain, mainState, GATES, onlySmallJobsRunning, ownCommits, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -62,6 +62,15 @@ test('both gates must have passed, even when GitHub calls the PR clean', () => {
     assert.match(refusal(pr, others), /no run/)
     for (const c of ['failure', 'cancelled', null]) assert.ok(refusal(pr, [...others, check(gate, c)]).includes(gate))
   }
+})
+
+test('waits only when a small job is all that is missing', () => {
+  const edited = [...green(), check('Em dash in title and body'), check('Em dash in title and body', null)]
+  assert.equal(onlySmallJobsRunning(edited), true)
+  assert.equal(onlySmallJobsRunning(green()), false)
+  assert.equal(onlySmallJobsRunning([...green(), check('Build and Deploy Job', null)]), false)
+  assert.equal(onlySmallJobsRunning([...edited, check('Something else', 'failure')]), false)
+  assert.equal(onlySmallJobsRunning([check(GATES[0]), check(GATES[1], null), check('Something else', null)]), false)
 })
 
 test('the newest run of a job counts, whatever the order, and replaced runs are passed over', () => {

@@ -349,10 +349,12 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
   - Side by side: `tt:looks --compare before after` writes `.screenshots/looks/before-vs-after/<view>.jpg`, both pictures
     labelled, for every view the two runs share. Each side is a label or a folder (another worktree's
     `.screenshots/looks/before`). Parsing and pairing: `cli/looksPlan.ts`, `tests/looks-plan.test.ts`.
-- `tt:window <label> [--open <testid>[,<testid>...]] [--scenario <name>] [--time <seconds>] [--size WxH] [--theme light|dark] [--scale n] [--base <dev server url>]`:
-  loads the scenario (default "TTI Algeciras, peak day"), runs to the time (default 10800), clicks the `data-testid`s in order,
+- `tt:window <label> [--select <id>] [--open <testid>[,<testid>...]] [--scenario <name>] [--time <seconds>] [--size WxH[,WxH...]] [--theme light|dark|light,dark] [--scale n] [--base <dev server url>]`:
+  loads the scenario (default "TTI Algeciras, peak day"), runs to the time (default 10800), selects the entity, clicks the `data-testid`s in order,
   draws one frame and writes `.screenshots/windows/<label>.png` (git-ignored, default 1440x900, light, scale 1). About 30 s for
   the peak day in a cloud session. At phone width open the bottom bar first: `--size 390x844 --open tt-overlays-expand,tt-gatehouse-button`.
+  Several themes or sizes: `<label>-<theme>-<w>x<h>.png` each, with one page per size side by side, so all sizes share one `--open`:
+  give a phone that needs the bottom bar its own run. `--select V001 --open tt-open-bay-viewer` opens a window from an inspector.
   Exit 1 on a page error or a button it cannot click, 2 usage. Parsing: `tests/window-plan.test.ts`.
 - `tt:sounds` writes the 6 WAVs of `cli/sounds/synth.ts#SYNTHS` (twistlock, landing-thud,
   reverse-beeper, truck-engine, air-brake, harbour-ambience; 16-bit mono PCM at `SAMPLE_RATE` 22050, no randomness)

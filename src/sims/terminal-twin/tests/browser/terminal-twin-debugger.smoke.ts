@@ -89,8 +89,11 @@ test('breakpoints on container, equipment and decision point stop at matching ev
 
 test('single-step processes exactly one event per press at any speed setting', { tag: '@analysis' }, async ({ page }) => {
   await open(page)
-  await page.evaluate(() => window.__tt!.setSpeed(600))
-  await page.evaluate(() => window.__tt!.pause())
+  await page.evaluate(() => {
+    // One call, so no frame runs between them: a frame would ask the engine to look ahead, and its reply lands after the pause.
+    window.__tt!.setSpeed(600)
+    window.__tt!.pause()
+  })
   for (let i = 0; i < 4; i++) {
     const before = await page.evaluate(() => window.__tt!.clock().engine!.eventsTotal)
     await page.getByTestId('tt-topbar-step').click()
@@ -146,8 +149,11 @@ test('Esc closes one thing per press, in order, the inspector included; it never
   const errors = collectErrors(page)
   await open(page)
   await page.evaluate(() => window.__tt!.runUntil({ eventType: 'ShcDroppedAtWtp' }))
-  await page.evaluate(() => window.__tt!.setSpeed(60)) // a speed resumes playback, so pause after it
-  await page.evaluate(() => window.__tt!.pause())
+  await page.evaluate(() => {
+    // One call, so no frame runs between them: a frame would ask the engine to look ahead, and its reply lands after the pause.
+    window.__tt!.setSpeed(60)
+    window.__tt!.pause()
+  })
   const ui = () => page.evaluate(() => window.__tt!.ui())
   const clockNow = () => page.evaluate(() => window.__tt!.clock())
   const before = await clockNow()
