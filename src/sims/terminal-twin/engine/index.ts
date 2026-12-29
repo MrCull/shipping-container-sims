@@ -173,7 +173,7 @@ export { parseLogVerbosity, toLogRecord, eventSubsystem, eventLogLevel, LOG_LEVE
 export type { LogLevel, LogRecord, LogOptions, LogVerbosity } from './logging'
 export { diffEventLogs, jsonDifferences } from './runDiff'
 export type { RunDiff, RunDiffOptions } from './runDiff'
-export { stsProductivity, formatStsProductivity, STS_TIME_BUCKETS } from './stsProductivity'
+export { stsProductivity, formatStsProductivity, STS_BUCKET_ENTER, STS_TIME_BUCKETS } from './stsProductivity'
 export type { StsProductivityReport, StsTimeRow, StsTimeBucket } from './stsProductivity'
 export { stsRailClasses, assertRailTotals, formatStsRailClasses } from './stsRailClasses'
 export type { StsRailClassReport, RailClassRow, RailWaitingKind, RailBlockerKind, RailVessel } from './stsRailClasses'

@@ -338,6 +338,12 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .tt-crane-6 { --tt-crane: var(--tt-data-6); }
 .terminal-twin .tt-crane-7 { --tt-crane: var(--tt-data-7); }
 
+/* What a crane stands waiting for (Crane plan view: cards, bars and key). */
+.terminal-twin .wait-box { --wait: var(--tt-text); }
+.terminal-twin .wait-ground { --wait: var(--tt-data-5); }
+.terminal-twin .wait-lashing { --wait: var(--tt-data-6); }
+.terminal-twin .wait-rail { --wait: var(--tt-data-4); }
+
 /* Outline icons (TtIcon.vue) */
 .tt-icon {
   width: 1.1em;

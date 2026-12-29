@@ -5,11 +5,16 @@
  * geometry is the pure model in `modules/cranePlanView.ts`; this only draws it. Each crane heads its bays and has a
  * stable colour; hover a crane (header, bar or key) to highlight all its packages, click it to pin the highlight and
  * select the crane in the 3D view. Click a package to land on its bay in the Bays view. The columns share the width of
- * the chart, which scrolls under its header and opens at the now line. The key sits right of the chart when the panel is
+ * the chart, which scrolls under its header and opens at the now line. Over each crane's bays stands its card
+ * (`CranePlanCard.vue`): how late it runs, its speed and its waiting. Every bay has a slim lane with its first plan, then
+ * red for how far past that it ended (striped: should end), beside the bars of what really happens. The key sits right of the chart when the panel is
  * wide enough (a container query), under it otherwise.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { buildCranePlanModel, type PlanBar } from '../modules/cranePlanView'
+import { buildCranePlanModel, ON_TIME_S, type PlanBar } from '../modules/cranePlanView'
+import CranePlanCard from './CranePlanCard.vue'
+import { craneSummary, sharedWait, WAIT_KINDS, waitShares } from '../modules/craneWork'
+import { hoursMinutes, slipText } from '../modules/cranePlanText'
 import { stripOf } from '../modules/bayView'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
@@ -45,6 +50,8 @@ const heightPx = computed(() => (model.value ? Math.ceil((model.value.t1 - model
 const colX = (col: number, inset = '0px'): string => `calc(var(--gutter) + ${col} * var(--col) + ${inset})`
 const colW = (cols: number, inset = '0px'): string => `calc(${cols} * var(--col) - 2 * ${inset})`
 
+const works = computed(() => new Map(store.craneWorkData.map((w) => [w.stsId, w])))
+
 /** Each crane's part: boxes done and left over its bays (both plans), and when its last package ends. */
 const parts = computed(() => {
   const m = model.value
@@ -60,9 +67,27 @@ const parts = computed(() => {
     const finished = own.every((x) => x.actual && x.status === 'complete' && x.toS <= m.nowS)
     return {
       ...b,
+      left,
+      slip: m.craneSlips[b.stsId],
+      summary: craneSummary(works.value.get(b.stsId), m.nowS),
       done: total > 0 ? `${Math.round((100 * (total - left)) / total)}%` : '0%',
       text: finished ? t('cranePlan.key.finished', { time }) : t('cranePlan.key.toGo', { n: store.fmt.number(left, 0), time }),
     }
+  })
+})
+/** A wait shorter than this is not drawn on its bar (s); the shares count them all. */
+const SHOWN_WAIT_S = 60
+/** Each crane's waits so far, on the bar of the job it was doing. */
+const waits = computed(() => {
+  const m = model.value
+  if (!m) return []
+  return m.bars.filter((b) => b.actual).flatMap((b) => {
+    const endS = Math.min(b.toS, m.nowS)
+    return (works.value.get(b.stsId)?.waits ?? []).flatMap((w) => {
+      const fromS = Math.max(w.fromS, b.fromS)
+      const toS = Math.min(w.toS ?? endS, endS)
+      return toS - fromS >= SHOWN_WAIT_S ? [{ id: `${b.id}-${w.fromS}`, kind: w.kind, stsId: b.stsId, col: b.col, fromS, toS }] : []
+    })
   })
 })
 const y = (s: number): number => (s - (model.value?.t0 ?? 0)) * scale.value
@@ -87,22 +112,34 @@ const ticks = computed(() => {
   })
 })
 
-/** Headline figures: when the last crane finishes, how that compares with the first plan, conflicts, and who planned it. */
+/** Headline figures: the finish first planned and expected, the slip between them, waiting, and any conflicts predicted. */
 const facts = computed(() => {
   const m = model.value
   if (!m) return []
-  const late = Math.round((m.finishS - m.plannedFinishS) / 60)
-  const finished = m.bars.every((b) => b.actual && b.toS <= m.nowS && b.status === 'complete')
+  const slipS = m.finishS - m.plannedFinishS
+  const onTime = Math.abs(slipS) < ON_TIME_S
+  const finished = m.baySlips.every((b) => b.done)
+  const waiting = sharedWait(parts.value.map((p) => p.summary))
+  const full = (s: number): string => `${at(s).day} ${at(s).time}`
   return [
-    { id: 'finish', label: t(finished ? 'cranePlan.fact.finished' : 'cranePlan.fact.finish'), value: clockText(m.finishS), title: `${at(m.finishS).day} ${at(m.finishS).time}` },
+    { id: 'due', label: t('cranePlan.fact.due'), value: clockText(m.plannedFinishS), title: full(m.plannedFinishS) },
+    {
+      id: 'finish',
+      label: t(finished ? 'cranePlan.fact.finished' : 'cranePlan.fact.finish'),
+      value: clockText(m.finishS),
+      title: finished ? full(m.finishS) : t('cranePlan.fact.finishTip', { time: full(m.finishS) }),
+    },
     {
       id: 'late',
-      label: t(late > 0 ? 'cranePlan.fact.late' : late < 0 ? 'cranePlan.fact.early' : 'cranePlan.fact.onPlan'),
-      value: late === 0 ? t('cranePlan.fact.onTime') : t('cranePlan.fact.minutes', { n: store.fmt.number(Math.abs(late), 0) }),
-      title: t('cranePlan.fact.planned', { time: `${at(m.plannedFinishS).day} ${at(m.plannedFinishS).time}` }),
+      label: t(onTime ? 'cranePlan.fact.onPlan' : slipS > 0 ? 'cranePlan.fact.late' : 'cranePlan.fact.early'),
+      value: onTime ? t('cranePlan.fact.onTime') : hoursMinutes(slipS),
+      title: t('cranePlan.fact.planned', { time: full(m.plannedFinishS) }),
+      bad: !onTime && slipS > 0,
     },
-    { id: 'conflicts', label: t('cranePlan.fact.conflicts'), value: String(m.conflicts.length), title: t('cranePlan.fact.conflictTime', { time: dur(Math.round(m.conflictS)) }), bad: m.conflicts.length > 0 },
-    { id: 'strategy', label: t('cranePlan.fact.strategy', { revision: m.revision }), value: m.strategy, small: true },
+    ...(waiting === null ? [] : [{ id: 'waiting', label: t('cranePlan.fact.waiting'), value: `${store.fmt.number(100 * waiting, 0)}%`, title: t('cranePlan.fact.waitingTip') }]),
+    ...(m.conflicts.length === 0
+      ? []
+      : [{ id: 'conflicts', label: t('cranePlan.fact.conflicts'), value: String(m.conflicts.length), title: t('cranePlan.fact.conflictTime', { time: dur(Math.round(m.conflictS)) }), bad: true }]),
   ]
 })
 
@@ -159,6 +196,10 @@ const tip = computed(() => {
   ]
   if (d.status !== 'complete') rows.push({ label: t('cranePlan.tip.predicted'), value: range(d.predictedStartS, d.predictedEndS) })
   if (d.actualStartS !== null) rows.push({ label: t('cranePlan.tip.actual'), value: range(d.actualStartS, d.actualEndS) })
+  const endS = Math.min(b.toS, model.value?.nowS ?? 0)
+  const kinds = b.actual && endS > b.fromS ? waitShares(works.value.get(b.stsId)?.waits ?? [], b.fromS, endS) : []
+  const share = kinds.reduce((n, k) => n + k.share, 0)
+  if (share >= 0.005) rows.push({ label: t('cranePlan.tip.waiting'), value: t('cranePlan.tip.waitingFor', { pct: `${store.fmt.number(100 * share, 0)}%`, kind: t(`cranePlan.waitShort.${kinds[0].kind}`) }) })
   return {
     title: barName(b),
     rows,
@@ -173,6 +214,13 @@ function barName(b: PlanBar): string {
 const conflictTitle = (c: { stsA: string; stsB: string; obstacle: boolean; fromS: number; toS: number }): string =>
   t(c.obstacle ? 'cranePlan.conflictObstacle' : 'cranePlan.conflict', { a: c.stsA, b: c.stsB, from: at(c.fromS).time, to: at(c.toS).time })
 
+/** The key's slip entries, drawn with the chart's classes. */
+const SLIP_KEY = [
+  { id: 'plan', swatch: ['lane-plan'] },
+  { id: 'ranLate', swatch: ['lane-late'] },
+  { id: 'runsLate', swatch: ['lane-late', 'expected'] },
+] as const
+
 /** The key's mark entries: one per mark, drawn with the same classes as the chart; the full sentence is the tooltip. */
 const KEY: { id: string; swatch: string[] }[] = [
   { id: 'discharge', swatch: ['bar', 'kind-discharge', 'actual'] },
@@ -180,7 +228,6 @@ const KEY: { id: string; swatch: string[] }[] = [
   { id: 'hatch', swatch: ['bar', 'kind-hatch-remove', 'actual'] },
   { id: 'active', swatch: ['bar', 'kind-discharge', 'actual', 'status-active'] },
   { id: 'predicted', swatch: ['bar', 'kind-discharge'] },
-  { id: 'ghost', swatch: ['ghost'] },
   { id: 'conflict', swatch: ['conflict'] },
   { id: 'obstacle', swatch: ['obstacle'] },
   { id: 'now', swatch: ['now'] },
@@ -215,7 +262,7 @@ function bayRangeText(nums: number[]): string {
         <div
           v-for="f in facts"
           :key="f.id"
-          :class="{ bad: f.bad, small: f.small }"
+          :class="{ bad: f.bad }"
           :title="f.title"
           :data-testid="`tt-crane-plan-fact-${f.id}`"
         >
@@ -237,6 +284,21 @@ function bayRangeText(nums: number[]): string {
                 class="head-row"
                 :aria-label="t('cranePlan.bayAxis')"
               >
+                <CranePlanCard
+                  v-for="p in parts"
+                  :key="`card-${p.stsId}`"
+                  :class="[`tt-crane-${p.colour}`, { dim: dim(p.stsId) }]"
+                  :data-testid="`tt-crane-plan-card-${p.stsId}`"
+                  :style="{ left: colX(p.colFrom, 'var(--gap)'), width: colW(p.colTo - p.colFrom + 1, 'var(--gap)') }"
+                  :slip="p.slip"
+                  :summary="p.summary"
+                  :left="p.left"
+                  :now-s="model.nowS"
+                  :due="clockText(p.slip.dueS)"
+                  :end="at(p.slip.endS).day === at(p.slip.dueS).day ? at(p.slip.endS).time : clockText(p.slip.endS)"
+                  @mouseenter="hoverSts = p.stsId"
+                  @mouseleave="hoverSts = null"
+                />
                 <button
                   v-for="b in model.bands"
                   :key="b.stsId"
@@ -309,13 +371,41 @@ function bayRangeText(nums: number[]): string {
                   }"
                 />
                 <template
+                  v-for="s in model.baySlips"
+                  :key="`slip-${s.bay}`"
+                >
+                  <span
+                    class="lane lane-plan"
+                    :class="{ dim: dim(s.stsId) }"
+                    :style="{ left: colX(s.col, 'var(--pad)'), top: `${y(s.planFromS)}px`, height: `${(s.planToS - s.planFromS) * scale}px` }"
+                  />
+                  <span
+                    v-if="s.slipS > ON_TIME_S"
+                    class="lane lane-late"
+                    :class="{ expected: !s.done, dim: dim(s.stsId) }"
+                    :style="{ left: colX(s.col, 'var(--pad)'), top: `${y(s.planToS)}px`, height: `${s.slipS * scale}px` }"
+                  />
+                  <span
+                    class="slip-tag"
+                    :class="{ late: s.slipS > ON_TIME_S, dim: dim(s.stsId) }"
+                    :data-testid="`tt-crane-plan-slip-${model.columns[s.col].number}`"
+                    :style="{ left: colX(s.col), width: colW(1), top: `${y(Math.max(s.toS, s.planToS)) + 2}px` }"
+                  ><span>{{ slipText(s.slipS, 'badge') }}</span></span>
+                </template>
+                <span
+                  v-for="w in waits"
+                  :key="w.id"
+                  class="wait"
+                  :class="[`wait-${w.kind}`, { dim: dim(w.stsId) }]"
+                  :style="{ left: colX(w.col), top: `${y(w.fromS)}px`, height: `${Math.max(1.5, (w.toS - w.fromS) * scale)}px` }"
+                />
+                <template
                   v-for="b in model.bars"
                   :key="b.id"
                 >
                   <div
-                    v-if="b.ghost"
+                    v-if="b.ghost && hovered?.id === b.id"
                     class="ghost"
-                    :class="{ dim: dim(b.stsId), on: hovered?.id === b.id }"
                     :style="{
                       left: colX(b.col, '(var(--pad) - 1px)'),
                       width: colW(1, '(var(--pad) - 1px)'),
@@ -333,8 +423,7 @@ function bayRangeText(nums: number[]): string {
                     :data-sts="b.stsId"
                     :aria-label="`${barName(b)}, ${b.stsId}. ${t('cranePlan.tip.open')}`"
                     :style="{
-                      left: colX(b.col, 'var(--pad)'),
-                      width: colW(1, 'var(--pad)'),
+                      left: colX(b.col),
                       top: `${y(b.fromS)}px`,
                       height: `${Math.max(3, (b.toS - b.fromS) * scale - 1)}px`,
                     }"
@@ -401,6 +490,38 @@ function bayRangeText(nums: number[]): string {
                 </button>
               </li>
             </ul>
+            <h3>{{ t('cranePlan.key.slip') }}</h3>
+            <ul>
+              <li
+                v-for="k in SLIP_KEY"
+                :key="k.id"
+                class="mark"
+                :data-testid="`tt-crane-plan-key-${k.id}`"
+                :title="t(`cranePlan.key.${k.id}`)"
+              >
+                <span
+                  class="swatch"
+                  :class="k.swatch"
+                />
+                <span>{{ t(`cranePlan.short.${k.id}`) }}</span>
+              </li>
+            </ul>
+            <h3>{{ t('cranePlan.key.waiting') }}</h3>
+            <ul>
+              <li
+                v-for="k in WAIT_KINDS"
+                :key="k"
+                class="mark"
+                :data-testid="`tt-crane-plan-key-wait-${k}`"
+                :title="t(`cranePlan.waitTip.${k}`)"
+              >
+                <span
+                  class="swatch"
+                  :class="`wait-${k}`"
+                />
+                <span>{{ t(`cranePlan.wait.${k}`) }}</span>
+              </li>
+            </ul>
             <h3>{{ t('cranePlan.key.marks') }}</h3>
             <ul>
               <li
@@ -417,6 +538,12 @@ function bayRangeText(nums: number[]): string {
                 <span>{{ t(`cranePlan.short.${k.id}` as MessageKey) }}</span>
               </li>
             </ul>
+            <p
+              class="muted"
+              data-testid="tt-crane-plan-strategy"
+            >
+              {{ t('cranePlan.plannedBy', { strategy: model.strategy, revision: model.revision }) }}
+            </p>
           </aside>
         </div>
       </div>
@@ -482,12 +609,6 @@ function bayRangeText(nums: number[]): string {
   line-height: 1.2;
 }
 
-.facts .small dd {
-  font-size: 1.05rem;
-  letter-spacing: -0.01em;
-  line-height: 1.92rem;
-}
-
 .facts .bad dd {
   color: var(--tt-danger);
 }
@@ -543,6 +664,9 @@ function bayRangeText(nums: number[]): string {
   /* the whole ship fits: a ULCV's 24 bays too, with slimmer bars */
   --col: max(1.3rem, calc((100cqw - var(--gutter)) / var(--n)));
   --pad: clamp(1px, calc(var(--col) * 0.1 - 1px), 5px);
+  --card: 11.7rem;
+  /* the part of a column that holds the bay's first plan; the bars take the rest */
+  --lane: calc(var(--col) * 0.28);
   --gap: clamp(1px, calc(var(--col) * 0.05), 2px);
   position: relative;
   width: calc(var(--gutter) + var(--n) * var(--col));
@@ -552,7 +676,7 @@ function bayRangeText(nums: number[]): string {
   position: sticky;
   top: 0;
   z-index: 5;
-  height: 3.3rem;
+  height: calc(var(--card) + 3.3rem);
   background: var(--tt-surface);
 }
 
@@ -568,12 +692,11 @@ function bayRangeText(nums: number[]): string {
 }
 
 .band-head {
-  top: 0;
+  top: var(--card);
   height: 1.6rem;
   overflow: hidden;
   background: color-mix(in srgb, var(--tt-crane) 24%, transparent);
   border-top: 3px solid var(--tt-crane);
-  border-radius: 4px 4px 0 0;
   font-weight: 650;
   white-space: nowrap;
 }
@@ -584,7 +707,7 @@ function bayRangeText(nums: number[]): string {
 }
 
 .col-head {
-  top: 1.6rem;
+  top: calc(var(--card) + 1.6rem);
   height: 1.6rem;
   color: var(--tt-text-muted);
   font-variant-numeric: tabular-nums;
@@ -594,6 +717,10 @@ function bayRangeText(nums: number[]): string {
   color: var(--tt-text);
 }
 
+.card.dim,
+.lane.dim,
+.slip-tag.dim,
+.wait.dim,
 .band-head.dim,
 .col-head.dim,
 .crane-chip.dim {
@@ -640,6 +767,8 @@ function bayRangeText(nums: number[]): string {
   position: absolute;
   z-index: 1;
   box-sizing: border-box;
+  width: calc(var(--col) - var(--lane) - var(--pad));
+  margin-left: var(--lane);
   padding: 0;
   overflow: hidden;
   background: color-mix(in srgb, var(--kind) 24%, var(--tt-surface));
@@ -647,6 +776,7 @@ function bayRangeText(nums: number[]): string {
   border-radius: 3px;
   color: var(--tt-text);
   cursor: pointer;
+  container-type: inline-size;
   font: inherit;
   font-size: min(var(--tt-text-xs), calc(var(--col) * 0.44));
   font-weight: 600;
@@ -660,6 +790,11 @@ function bayRangeText(nums: number[]): string {
 .bar.kind-hatch-remove,
 .bar.kind-hatch-replace {
   --kind: var(--tt-data-done);
+}
+
+.bar.actual .moves {
+  display: block;
+  margin-right: 38%; /* clear of the waits */
 }
 
 .bar.actual {
@@ -687,19 +822,81 @@ function bayRangeText(nums: number[]): string {
 
 .ghost {
   position: absolute;
+  z-index: 4;
   box-sizing: border-box;
-  border: 1px dashed var(--tt-border-strong);
+  border: 2px dashed var(--tt-text);
   border-radius: 3px;
   pointer-events: none;
 }
 
-.ghost.on {
-  z-index: 4;
-  border: 2px dashed var(--tt-text);
+.lane {
+  position: absolute;
+  z-index: 1;
+  width: calc(var(--lane) - var(--pad) - 1px);
+  pointer-events: none;
 }
 
-.ghost.dim {
-  opacity: 0.25;
+.lane-plan {
+  box-sizing: border-box;
+  border: 1.5px dashed var(--tt-text-muted);
+  border-radius: 3px;
+}
+
+.lane-late {
+  background: var(--tt-danger);
+  border-radius: 0 0 3px 3px;
+}
+
+.lane-late.expected {
+  background: repeating-linear-gradient(135deg, var(--tt-danger) 0 4px, color-mix(in srgb, var(--tt-danger) 25%, var(--tt-surface)) 4px 9px);
+}
+
+.slip-tag {
+  position: absolute;
+  z-index: 3;
+  container-type: inline-size;
+  height: 1.2rem;
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2rem;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.slip-tag.late {
+  color: var(--tt-danger);
+  font-weight: 700;
+}
+
+/* a whole ULCV in a small panel: the lanes and the cards still show the slip */
+@container (max-width: 3.2rem) {
+  .slip-tag span {
+    display: none;
+  }
+}
+
+/* No room for a count beside the waits: the tooltip has it. */
+@container (max-width: 1.8rem) {
+  .bar.actual .moves {
+    display: none;
+  }
+}
+
+/* Over the right of the bar, clear of its move count. */
+.wait {
+  position: absolute;
+  z-index: 2;
+  width: calc(var(--col) * 0.28);
+  margin-left: calc(var(--col) * 0.72 - var(--pad));
+  background: var(--wait);
+  pointer-events: none;
+}
+
+.key .swatch[class*='wait-'] {
+  background: var(--wait);
+  border-radius: 3px;
 }
 
 .conflict {

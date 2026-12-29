@@ -5,6 +5,7 @@
  */
 import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
+import { createCraneWorkReader } from './craneWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
 import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, summarizeRun, type EngineEvent, type Simulation } from '../engine'
@@ -129,6 +130,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   let checkpoints: Checkpoint[] = []
   let checkpointS = DEFAULT_CHECKPOINT_S
   let prevHash = ''
+  const craneWork = createCraneWorkReader()
 
   /** Stop predicate of every run: records the first breakpoint an event hits (the run stops after it). */
   function stopAtBreakpoint(ev: EngineEvent): boolean {
@@ -478,6 +480,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return s.planAccuracy()
       case 'cranePlan':
         return s.cranePlan(need())
+      case 'craneWork':
+        return craneWork(s.eventLog(), need())
       case 'vesselStatus':
         return collectVesselStatusInput(s.query, s.config, need())
       case 'vesselSlots':
