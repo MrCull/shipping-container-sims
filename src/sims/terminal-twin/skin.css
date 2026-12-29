@@ -87,6 +87,12 @@ body:has(.terminal-twin) {
   --tt-data-5: #3fb8c4;
   --tt-data-6: #c9c04a;
   --tt-data-7: #e07c4c;
+  /* What a machine is doing (info window). Waiting is ink, the same as in the crane plan; orange is kept free for yard cranes digging. */
+  --tt-state-move: #2f6fd0;
+  --tt-state-hatch: #9dc0ee;
+  --tt-state-wait: #e9eef6;
+  --tt-state-other: #3fb8c4;
+  --tt-state-idle: #3d4d68;
   --tt-ramp-0: #9ed0f0;
   --tt-ramp-1: #5aa9e0;
   --tt-ramp-2: #2f7fc8;
@@ -185,6 +191,9 @@ html[data-tt-theme='light'] body:has(.terminal-twin) {
 
   --tt-shadow: 0 6px 20px rgba(20, 37, 63, 0.16);
   --tt-shadow-lg: 0 18px 50px rgba(20, 37, 63, 0.28);
+
+  --tt-state-wait: #14253f;
+  --tt-state-idle: #cfd6e1;
 
   --tt-plan-quay: #1c3a5a;
   --tt-plan-line: #6b7280;
@@ -339,10 +348,18 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .tt-crane-7 { --tt-crane: var(--tt-data-7); }
 
 /* What a crane stands waiting for (Crane plan view: cards, bars and key). */
-.terminal-twin .wait-box { --wait: var(--tt-text); }
+.terminal-twin .wait-box { --wait: var(--tt-state-wait); }
 .terminal-twin .wait-ground { --wait: var(--tt-data-5); }
 .terminal-twin .wait-lashing { --wait: var(--tt-data-6); }
 .terminal-twin .wait-rail { --wait: var(--tt-data-4); }
+
+/* What a machine is doing, in the info window's bars, strips and squares. */
+.terminal-twin .state-move { --state: var(--tt-state-move); }
+.terminal-twin .state-hatch { --state: var(--tt-state-hatch); }
+.terminal-twin .state-box { --state: var(--tt-state-wait); }
+.terminal-twin .state-other { --state: var(--tt-state-other); }
+/* no work is a gap, not a state of its own weight: thin stripes on the page's own background */
+.terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); }
 
 /* Outline icons (TtIcon.vue) */
 .tt-icon {

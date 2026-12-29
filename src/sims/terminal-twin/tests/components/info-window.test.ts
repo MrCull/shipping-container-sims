@@ -1,0 +1,225 @@
+// @vitest-environment happy-dom
+/**
+ * Component test: the info window with the quay crane pages (#514), with the real stores over the engine host in-process.
+ * Asserts the ways round it (up, across, back, 3D), what a crane's page says, and that it only asks the engine while open.
+ */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import type { EngineResponse } from '../../modules/engineClient'
+import type { QuayCranesData } from '../../modules/quayCranes'
+import type { TwinView } from '../../store/twinStore'
+import { createEngineHost } from '../../worker/engineHost'
+import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
+
+const asked: WorkerRequest[] = []
+
+vi.mock('../../modules/engineClient', () => ({
+  EngineClient: class {
+    private host = createEngineHost()
+    private rid = 0
+    async request<T>(req: WorkerRequest): Promise<EngineResponse<T>> {
+      asked.push(req)
+      const reply = await this.host.handle({ ...req, rid: ++this.rid })
+      if (!reply.ok) throw new Error(reply.error)
+      return { result: reply.result as T, delta: reply.delta as Delta, info: reply.info as EngineInfo }
+    }
+    dispose() {}
+  },
+}))
+
+const { useTwinStore } = await import('../../store/twinStore')
+const { useInfoStore } = await import('../../store/infoStore')
+const { default: InfoWindow } = await import('../../components/info/InfoWindow.vue')
+const { default: InspectorPanel } = await import('../../components/debug/InspectorPanel.vue')
+
+let pinia: Pinia
+const mounted: VueWrapper[] = []
+
+async function boot(scenario: string, time: number) {
+  const store = useTwinStore()
+  await store.startScenario({ ...store.choice, name: scenario }, { autoplay: false })
+  await store.controller()!.runUntil({ time })
+  store.sync()
+  return store
+}
+function show(component: typeof InfoWindow | typeof InspectorPanel): VueWrapper {
+  const w = mount(component, { global: { plugins: [pinia] }, attachTo: document.body })
+  mounted.push(w)
+  return w
+}
+const id = (w: VueWrapper, name: string) => w.get(`[data-testid=${name}]`)
+const press = async (w: VueWrapper, name: string) => {
+  await id(w, name).trigger('click')
+  await flushPromises()
+}
+const title = (w: VueWrapper) => id(w, 'tt-info-title').text()
+const queries = () => asked.filter((r) => r.op === 'query' && r.kind === 'quayCranes')
+
+beforeEach(() => {
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+  asked.length = 0
+})
+afterEach(() => {
+  mounted.splice(0).forEach((w) => w.unmount())
+  useTwinStore().dispose()
+  vi.useRealTimers()
+})
+
+it('goes from a selected crane to its page, up to them all, across to another, back, and to 3D', async () => {
+  const store = await boot('crane-split-4sts', 1500)
+  const info = useInfoStore()
+  store.select('STS02')
+  const inspector = show(InspectorPanel)
+  await flushPromises()
+  await press(inspector, 'tt-open-info')
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(title(w)).toBe('STS02')
+  expect(w.find('[data-testid=tt-info-back]').exists()).toBe(false)
+
+  await id(w, 'tt-info-path').get('button').trigger('click')
+  await flushPromises()
+  expect(title(w)).toBe('Quay cranes')
+  expect(w.findAll('[data-testid=tt-info-crane-row]')).toHaveLength(4)
+
+  await w.get('[data-testid=tt-info-crane-row][data-id=STS04]').trigger('click')
+  await flushPromises()
+  expect(title(w)).toBe('STS04')
+  await press(w, 'tt-info-next-machine') // round to the first
+  expect(title(w)).toBe('STS01')
+  await press(w, 'tt-info-prev')
+  expect(title(w)).toBe('STS04')
+  await press(w, 'tt-info-chip-STS03')
+  expect(title(w)).toBe('STS03')
+  await id(w, 'tt-info-pick').setValue('type:sts')
+  await flushPromises()
+  expect(title(w)).toBe('Quay cranes')
+
+  for (const before of ['STS03', 'STS04', 'STS01', 'STS04', 'Quay cranes', 'STS02']) {
+    await press(w, 'tt-info-back')
+    expect(title(w)).toBe(before)
+  }
+
+  const cameraTo = vi.fn(() => true)
+  store.attachView({ cameraTo } as unknown as TwinView)
+  await press(w, 'tt-info-next-machine')
+  await press(w, 'tt-info-show-3d')
+  expect(info.page).toBeNull()
+  expect(store.selectedId).toBe('STS03')
+  expect(cameraTo).toHaveBeenCalledWith('STS03')
+})
+
+it('offers no page for a machine that has none', async () => {
+  const store = await boot('shc-1sts-2shc-1wtp', 300)
+  store.select('SHC01')
+  const inspector = show(InspectorPanel)
+  await flushPromises()
+  expect(id(inspector, 'tt-entity-heading').text()).toContain('SHC01')
+  expect(inspector.find('[data-testid=tt-open-info]').exists()).toBe(false)
+  useInfoStore().open({ page: 'machine', id: 'SHC01' })
+  expect(useInfoStore().page).toBeNull()
+})
+
+it('says what a waiting crane waits for, with the block as text until blocks have a page', async () => {
+  const store = await boot('vessel-ordering-pod-weight', 1)
+  await store.controller()!.runUntil({ eventType: 'StsWaitingForBox' })
+  await store.controller()!.runTo(store.controller()!.displayTime + 65)
+  store.sync()
+  useInfoStore().open({ page: 'machine', id: 'STS01' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  const lead = id(w, 'tt-info-lead')
+  expect(lead.text()).toMatch(/^Waiting 1 min for its next box, which is (still in block B\d+|with a yard crane in block B\d+|at the WSTP, ready for a shuttle|on SHC\d+)\.$/)
+  expect(lead.find('button').exists()).toBe(false)
+  expect(id(w, 'tt-info-waited').text()).toContain('since the start')
+  expect(id(w, 'tt-info-next').findAll('li')).toHaveLength(6)
+  expect(id(w, 'tt-info-wait-blocks').text()).toMatch(/block B\d+\s*1 min/)
+})
+
+it('shows no work as a gap, not as a wait', async () => {
+  const store = await boot('crane-split-4sts', 1)
+  await store.controller()!.runUntil({ eventType: 'StsWorkComplete' })
+  await store.controller()!.runTo(store.controller()!.displayTime + 1300)
+  store.sync()
+  const info = useInfoStore()
+  info.open({ page: 'type', kind: 'sts' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(id(w, 'tt-info-lead').text()).toMatch(/No quay crane is waiting for a box now\.\s+(1 has|\d have) no work now\./)
+  const idle = (info.data!.value as QuayCranesData).cranes.find((c) => c.now?.activity === 'idle')!
+  info.open({ page: 'machine', id: idle.id })
+  await flushPromises()
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^No work for \d+ min: it has finished with its ship\.$/)
+  expect(id(w, 'tt-info-idle').text()).toMatch(/[1-9]\d* min/)
+  expect(id(w, 'tt-info-waited').text()).toContain('0 min')
+  expect(id(w, 'tt-info-strip').text()).toContain('No work')
+})
+
+it('opens the crane plan and the bay view on the bay it works', async () => {
+  const store = await boot('crane-split-4sts', 1500)
+  const info = useInfoStore()
+  info.open({ page: 'machine', id: 'STS02' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  await press(w, 'tt-info-crane-plan')
+  expect(info.page).toBeNull()
+  expect([store.bayViewerVesselId, store.bayViewMode]).toEqual(['V001', 'crane-plan'])
+  info.open({ page: 'machine', id: 'STS02' })
+  await flushPromises()
+  await press(w, 'tt-info-bay-view')
+  expect(store.bayViewMode).toBe('bays')
+  expect(store.controller()!.model!.config.vessels[0].id).toBe('V001')
+})
+
+it('sorts the cranes', async () => {
+  await boot('crane-split-4sts', 1500)
+  useInfoStore().open({ page: 'type', kind: 'sts' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  await press(w, 'tt-info-sort-number')
+  expect(id(w, 'tt-info-sort-number').attributes('aria-pressed')).toBe('true')
+  expect(w.findAll('[data-testid=tt-info-crane-row]').map((r) => r.attributes('data-id'))).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
+})
+
+it('asks the engine only while it is open, at the time on show, and not again while time stands still', async () => {
+  const store = await boot('crane-split-4sts', 1000)
+  vi.useFakeTimers()
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(queries()).toHaveLength(0)
+
+  const info = useInfoStore()
+  info.open({ page: 'type', kind: 'sts' })
+  const w = show(InfoWindow)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(queries()).toEqual([expect.objectContaining({ at: store.controller()!.displayTime })])
+  await store.controller()!.runTo(1100)
+  await vi.advanceTimersByTimeAsync(1500)
+  expect(queries().length).toBeGreaterThan(1)
+
+  const before = queries().length
+  await id(w, 'tt-info-close').trigger('click')
+  w.unmount()
+  mounted.length = 0
+  await store.controller()!.runTo(1200)
+  await vi.advanceTimersByTimeAsync(5000)
+  expect(queries()).toHaveLength(before)
+})
+
+it('Reset and New scenario close it and forget the way back', async () => {
+  const store = await boot('crane-split-4sts', 1000)
+  const info = useInfoStore()
+  const openTwo = () => {
+    info.open({ page: 'type', kind: 'sts' })
+    info.open({ page: 'machine', id: 'STS01' })
+    expect(info.canGoBack).toBe(true)
+  }
+  openTwo()
+  await store.reset()
+  expect([info.page, info.canGoBack]).toEqual([null, false])
+  openTwo()
+  store.newScenario()
+  expect([info.page, info.canGoBack]).toEqual([null, false])
+})

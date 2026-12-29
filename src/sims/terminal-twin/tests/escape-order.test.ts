@@ -1,6 +1,6 @@
 /**
  * #169: one ordered Esc. Each press closes only the topmost open thing: setup dialog, saves dialog, dashboard, Colour by,
- * Run to, shortcut help, bay viewer, right inspector, and last the selection. The pure stack in modules/escape.ts.
+ * Run to, shortcut help, info window, bay viewer, right inspector, and last the selection. The pure stack in modules/escape.ts.
  */
 import { describe, expect, it } from 'vitest'
 import { escapeTarget, type EscapeState, type EscapeTarget } from '../modules/escape'
@@ -15,6 +15,7 @@ const closed: EscapeState = {
   runToOpen: false,
   hudMenuOpen: false,
   helpOpen: false,
+  infoOpen: false,
   gatehouseOpen: false,
   bayViewerOpen: false,
   inspectorOpen: false,
@@ -29,6 +30,7 @@ const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
   runTo: 'runToOpen',
   hudMenu: 'hudMenuOpen',
   help: 'helpOpen',
+  info: 'infoOpen',
   gatehouse: 'gatehouseOpen',
   bayViewer: 'bayViewerOpen',
   inspector: 'inspectorOpen',
@@ -96,12 +98,13 @@ describe('escapeTarget', () => {
       runToOpen: true,
       hudMenuOpen: true,
       helpOpen: true,
+      infoOpen: true,
       gatehouseOpen: true,
       bayViewerOpen: true,
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['saves', 'dashboard', 'colourBy', 'runTo', 'hudMenu', 'help', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['saves', 'dashboard', 'colourBy', 'runTo', 'hudMenu', 'help', 'info', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
   })
 
   it('puts the popups before help and the bay viewer, and both before the inspector', () => {
@@ -109,6 +112,12 @@ describe('escapeTarget', () => {
     expect(escapeTarget({ ...closed, runToOpen: true, helpOpen: true, bayViewerOpen: true, inspectorOpen: true })).toBe('runTo')
     expect(escapeTarget({ ...closed, helpOpen: true, bayViewerOpen: true, inspectorOpen: true })).toBe('help')
     expect(escapeTarget({ ...closed, bayViewerOpen: true, inspectorOpen: true })).toBe('bayViewer')
+  })
+
+  it('closes the info window before what it covers, and after the dashboard and help that open over it', () => {
+    expect(escapeTarget({ ...closed, infoOpen: true, dashboardOpen: true })).toBe('dashboard')
+    expect(escapeTarget({ ...closed, infoOpen: true, helpOpen: true })).toBe('help')
+    expect(escapeTarget({ ...closed, infoOpen: true, gatehouseOpen: true, bayViewerOpen: true, inspectorOpen: true, selected: true })).toBe('info')
   })
 
   it('puts the dialogs before the popups', () => {

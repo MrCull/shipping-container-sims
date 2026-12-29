@@ -189,6 +189,8 @@ export interface InspectedEvent {
 
 export const useTwinStore = defineStore('terminal-twin', () => {
   const phase = ref<TwinPhase>('setup')
+  /** Goes up whenever a run starts afresh (a load or a reset), for windows that must not outlive a run. */
+  const runCount = ref(0)
   // #156: a fresh load selects the TTI baseline preset with its own seed (the picker opens on Scenarios)
   const choice = ref<ScenarioChoice>({
     name: DEFAULT_SCENARIO_NAME,
@@ -660,6 +662,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
         return load(c)
       })
       config.value = markRaw(runConfig)
+      runCount.value++
       recentEvents.value = markRaw([])
       resetKpis()
       rewindPoints.value = []
@@ -692,6 +695,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
 
   async function reset(): Promise<void> {
     await run(() => ctl().reset())
+    runCount.value++
     lockDaylight.value = true
     bayPlan.value = 'discharge'
     bayViewMode.value = 'bays'
@@ -1207,6 +1211,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
 
   return {
     phase,
+    runCount,
     choice,
     hasScenario,
     hasShcs,

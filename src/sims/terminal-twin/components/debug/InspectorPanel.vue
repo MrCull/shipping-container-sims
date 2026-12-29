@@ -3,10 +3,13 @@ import TtIcon from '../ui/TtIcon.vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { eventsInvolving, type Fact } from '../../modules/entityInspector'
 import { buildVesselStatus, formatCountdown } from '../../modules/vesselStatus'
+import { infoPageDef } from '../info/pages'
+import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t, type MessageKey } from '../../i18n/messages'
 
 const store = useTwinStore()
+const info = useInfoStore()
 
 const REFRESH_MS = 500
 let timer: ReturnType<typeof setInterval> | null = null
@@ -19,6 +22,7 @@ const inspected = computed(() => {
 })
 
 const view = computed(() => store.entityView)
+const hasPage = computed(() => !!view.value && !!store.config && infoPageDef({ page: 'machine', id: view.value.id }, store.config) !== null)
 
 /** The vessel popup content at the displayed sim time (the view fields refresh a few times a second, the countdown ticks with the clock). */
 const vessel = computed(() => (view.value?.vesselStatus ? buildVesselStatus(view.value.vesselStatus, store.displayTime) : null))
@@ -255,6 +259,15 @@ onBeforeUnmount(() => {
             @click="store.toggleFollow()"
           >
             {{ store.following ? t('inspector.unfollow') : t('inspector.follow') }}
+          </button>
+          <button
+            v-if="hasPage"
+            type="button"
+            class="btn"
+            data-testid="tt-open-info"
+            @click="info.open({ page: 'machine', id: view.id })"
+          >
+            {{ t('info.openPage') }}
           </button>
           <button
             v-if="view.kind === 'vessel'"

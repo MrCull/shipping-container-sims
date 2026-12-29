@@ -12,6 +12,7 @@ import { cameraKeyFor, isTypingTarget, shortcutFor, type ShortcutAction } from '
 import { escapeTarget, type EscapeState, type EscapeTarget } from '../modules/escape'
 import { usePerfStore } from '../store/perfStore'
 import { useHudStore } from '../store/hudStore'
+import { useInfoStore } from '../store/infoStore'
 import { useTwinStore } from '../store/twinStore'
 
 /** A key event from inside a popup (Colour by, Run to): Esc there closes the popup even while its own field has focus. */
@@ -23,6 +24,7 @@ export function useTwinShortcuts(): void {
   const store = useTwinStore()
   const perf = usePerfStore()
   const hud = useHudStore()
+  const info = useInfoStore()
 
   function perform(action: ShortcutAction): void {
     switch (action.kind) {
@@ -80,6 +82,7 @@ export function useTwinShortcuts(): void {
       runToOpen: store.runToOpen,
       hudMenuOpen: hud.menu !== null,
       helpOpen: store.helpOpen,
+      infoOpen: info.page !== null,
       gatehouseOpen: store.gatehouseOpen,
       bayViewerOpen: store.bayViewerVesselId !== null,
       inspectorOpen: store.inspectorOpen,
@@ -109,6 +112,9 @@ export function useTwinShortcuts(): void {
         break
       case 'help':
         store.setHelpOpen(false)
+        break
+      case 'info':
+        info.close()
         break
       case 'gatehouse':
         store.closeGatehouse()
