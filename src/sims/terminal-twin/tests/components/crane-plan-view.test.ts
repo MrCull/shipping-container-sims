@@ -9,7 +9,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import { buildCranePlanModel } from '../../modules/cranePlanView'
 import { remainingByPlan } from '../../modules/bayView'
+import type { CranePlanView } from '../../engine'
 import type { EngineResponse } from '../../modules/engineClient'
 import { createEngineHost } from '../../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
@@ -44,7 +46,7 @@ afterEach(() => {
   wrapper = null
 })
 
-async function openCranePlan(): Promise<VueWrapper> {
+async function openThisBay(): Promise<VueWrapper> {
   const store = useTwinStore()
   await store.startScenario({ ...store.choice, name: 'crane-split-4sts' }, { autoplay: false })
   await store.controller()!.runTo(1500)
@@ -53,11 +55,84 @@ async function openCranePlan(): Promise<VueWrapper> {
   wrapper = mount(BayViewer, { global: { plugins: [pinia] }, attachTo: document.body })
   await flushPromises()
   expect(wrapper.get('[data-testid=tt-bay-mode]').attributes('data-mode')).toBe('bays')
-  await wrapper.get('[data-testid=tt-bay-mode-crane-plan]').trigger('click')
-  await store.refreshBayView()
-  await flushPromises()
   return wrapper
 }
+
+async function openCranePlan(): Promise<VueWrapper> {
+  const w = await openThisBay()
+  await w.get('[data-testid=tt-bay-mode-crane-plan]').trigger('click')
+  await flushPromises()
+  return w
+}
+
+describe('this bay against its first plan (#512)', () => {
+  const plan = () => useTwinStore().cranePlanData!
+  type Packages = CranePlanView['cranes'][number]['packages']
+  /** The same plan, with every crane's packages passed through `f`. */
+  const editPlan = async (f: (packages: Packages) => Packages) => {
+    useTwinStore().cranePlanData = { ...plan(), cranes: plan().cranes.map((c) => ({ ...c, packages: f(c.packages) })) }
+    await flushPromises()
+  }
+  /** The strip button of the bay whose package is active now. */
+  const activeBay = (w: VueWrapper) => w.get('[data-testid^=tt-bay-strip-][data-state=active]')
+
+  it('shows how late the bay runs, its finish times and where the time went, in every colour mode', async () => {
+    const w = await openThisBay()
+    await activeBay(w).trigger('click')
+    const times = () => w.get('[data-testid=tt-bay-times]')
+    expect(times().get('[data-testid=tt-bay-times-slip]').text()).toMatch(/ (late|early)$|^On time$/)
+    expect(times().get('[data-testid=tt-bay-times-due]').text()).toMatch(/^due \d{1,2}:\d\d.*, now expected \d{1,2}:\d\d/)
+    expect(times().text()).toMatch(/STS0\d got here/)
+    expect(times().get('[data-testid=tt-bay-times-waits]').text()).toMatch(/waiting here: *\d+%|has not waited here/)
+    expect(times().text()).not.toMatch(/[-\u2212]\d/) // time won is a word, never a minus
+    expect(times().findAll('[data-testid=tt-bay-times-block]').length).toBeGreaterThan(0)
+    for (const mode of ['weight', 'length']) {
+      await w.get('[data-testid=tt-bay-colour-mode]').setValue(mode)
+      expect(w.find('[data-testid=tt-bay-times]').exists()).toBe(true)
+    }
+  })
+
+  it('puts the delay of every planned bay under its number, and in its tooltip', async () => {
+    const w = await openThisBay()
+    const planned = new Set(plan().cranes.flatMap((c) => c.packages.map((p) => p.bay)))
+    const labels = w.findAll('[data-testid^=tt-bay-slip-]').filter((l) => l.text() !== '')
+    expect(labels).toHaveLength(planned.size)
+    for (const l of labels) expect(l.text()).toMatch(/^\d+(m|h\d\d) (late|early)$|^on time$/)
+    expect(activeBay(w).attributes('title')).toContain('against its first plan')
+  })
+
+  it('turns red only from half an hour late', async () => {
+    const w = await openThisBay()
+    await activeBay(w).trigger('click')
+    const store = useTwinStore()
+    const bay = store.bayViewerBay!
+    const head = () => w.get('[data-testid=tt-bay-times-slip]')
+    /** The same plan with this bay first planned to end `s` before it now will. */
+    const lateBy = async (s: number) => {
+      const slip = buildCranePlanModel(plan(), store.config!.vessels[0].sizeClass, store.displayTime).baySlips.find((b) => b.bay === bay)!
+      const by = slip.toS - s - slip.planToS
+      await editPlan((ps) => ps.map((p) => (p.bay === bay ? { ...p, plannedStartS: p.plannedStartS + by, plannedEndS: p.plannedEndS + by } : p)))
+    }
+    await lateBy(29 * 60)
+    expect(head().text()).toBe('29 min late')
+    expect(head().classes()).not.toContain('late')
+    await lateBy(30 * 60)
+    expect(head().text()).toBe('30 min late')
+    expect(head().classes()).toContain('late')
+    expect(w.get('[data-testid=tt-bay-times-overrun]').classes()).toContain('expected')
+  })
+
+  it('shows no strip for a bay without crane work', async () => {
+    const w = await openThisBay()
+    const store = useTwinStore()
+    const bay = store.bayViewerBay!
+    await editPlan((ps) => ps.filter((p) => p.bay !== bay))
+    expect(w.find('[data-testid=tt-bay-times]').exists()).toBe(false)
+    store.cranePlanData = null
+    await flushPromises()
+    expect(w.findAll('[data-testid^=tt-bay-slip-]').every((l) => l.text() === '')).toBe(true)
+  })
+})
 
 describe('crane plan view', () => {
   it('shows a band per crane, the now line, the summary and the key with its labels', async () => {

@@ -442,7 +442,8 @@ Yard cranes (#516): query `yardCranes` = `modules/yardCranes.ts#collectYardCrane
 in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayViewer.*` keys.
 
 One component per view (#512): `BayViewer.vue` is the window (header, view switch, refresh, floating, tooltip) and builds the
-view-model; `components/bay/ThisBay.vue` is This bay, made of `BayPlanCards.vue`, `ShipStrip.vue`, `BayCrossSections.vue` and,
+view-model; `components/bay/ThisBay.vue` is This bay, made of `BayPlanCards.vue`, `ShipStrip.vue`,
+`BayTimeStrip.vue`, `BayCrossSections.vue` and,
 in the side column, `BayPackages.vue` or `BayWeightSummary.vue`; `CranePlanView.vue` is the crane plan. A new view is a new
 component in `components/bay/` that the window picks by `store.bayViewMode`.
 
@@ -467,6 +468,7 @@ component in `components/bay/` that the window picks by `store.bayViewMode`.
 - Bay strip (`components/ShipStrip.vue`, `tt-bay-strip`): the ship from its side, bow left. Each bay has a deck stack and
   a hold stack as tall as the boxes the shown plan moves there (`StripEntry.deck`, `hold`; one scale per ship), the part
   still to move in the plan's colour, the rest grey, and the crane with an active package (`StripEntry.cranes`) over it.
+  Under each bay number (`tt-bay-slip-<number>`) how late the bay runs, red from `LATE_S`; empty without a crane plan.
 - Paired panels (#127): the component draws `view.panels`: `fore` (even-1, left) and `aft` (even+1, right) odd bays
   around a 40 ft bay. A 40 is the fore cell plus a paler aft `continuation` (named in the key). Cells (CSS `--cell`)
   fit the width up to 26 px; once the user has resized the panel (`.sized`) they fill its width and height. Selectors
@@ -481,6 +483,24 @@ component in `components/bay/` that the window picks by `store.bayViewMode`.
 - Follow (`tt-bay-follow`, `composables/useFollowCrane.ts`): the bay on show stays the one the crane works, until another bay or vessel is picked.
 - The Colour by list (`tt-bay-colour-mode`) is the overlay bar's setting: it colours the 3D view too.
 - Limits: a snapshot from before spec #106 shows boxes without properties.
+
+### This bay against its first plan (#512)
+
+`components/bay/BayTimeStrip.vue` (`tt-bay-times`), between the ship profile and the cross-sections in every colour mode; not
+drawn for a bay without crane work or before the plan exists. Figures: `modules/bayTimes.ts#buildBayTimes(model, bay, works)`
+(pure, tests `tests/bay-times.test.ts`) from the crane plan model, which `composables/useCranePlanModel.ts` builds once per view for This
+bay and the crane plan alike. So `store.refreshBayView` reads `cranePlan` and `craneWork` with `bayView` in every view, and
+opening another vessel clears all three.
+
+- The delay (planned to real or expected finish) is split in two: *before the crane got here* (real minus planned start) and
+  *in this bay* (the rest). Time won reads as "gained" or "early", never as a negative time. The job that ran over by most is named
+  only when it explains at least half of the time lost in the bay.
+- Waiting is a share of the crane's time in this bay so far, never of its whole shift and never summed hours. No swatches here: the
+  `.wait-*` colours share the palette with the cranes named just above.
+- Two lanes, first plan (dashed) over what really happens (solid up to now, pale after). Jobs of one kind that follow each other are one
+  block, and hatch covers have no label. A band joins each block to its new place; stripes run from the first planned finish to
+  the expected one (solid once it happened).
+- Red means late by `LATE_S` (30 min, `modules/cranePlanView.ts`) or more, here, on the ship profile and all over the crane plan. Less than that stays grey: the first plan's own start times are 9 to 32 minutes out on the TTI peak day.
 
 ### Weight (#512)
 
@@ -511,7 +531,7 @@ Solid bars really ran, pale ones are predictions. Over the chart: the first plan
 between them (`finishS`, `plannedFinishS`), the share of the cranes' time spent waiting, and the predicted conflicts when
 there are any; the strategy is under the key.
 
-Slip: a slim lane left of each bay's bars holds the bay's first plan (dashed) and, below it, red for how far past that it
+Slip: a slim lane left of each bay's bars holds the bay's first plan (dashed) and, below it, red (grey under `LATE_S`) for how far past that it
 ended (striped: should end), with the time in words under the bay (`baySlips`, `craneSlips` of the model). A card over
 each crane's bays (`CranePlanCard.vue`) says how late it runs, its boxes an hour against what it needs from now to finish
 at its first planned time (`neededPerHour`), its pace per 20 minutes, and its waiting. Waiting is always a share of time:
