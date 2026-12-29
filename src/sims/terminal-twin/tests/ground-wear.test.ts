@@ -12,7 +12,7 @@ const landside = landsideGraphOf(config)
 const input = { graph, landside, blocks: blockSpecs(config), quayLengthM: config.quay.lengthM }
 const pieces = wearPieces(input)
 const spans = (p: WearPiece, x: number, z: number) =>
-  !p.arc && Math.abs(x - p.x) <= (p.alongX ? p.length : p.width) / 2 + 0.01 && Math.abs(z - p.z) <= (p.alongX ? p.width : p.length) / 2 + 0.01
+  !p.curve && Math.abs(x - p.x) <= (p.alongX ? p.length : p.width) / 2 + 0.01 && Math.abs(z - p.z) <= (p.alongX ? p.width : p.length) / 2 + 0.01
 
 describe('ground wear', () => {
   it('joins touching and two-way edges of one line into one run, and keeps a gap', () => {
@@ -29,8 +29,16 @@ describe('ground wear', () => {
       pieces.some((p) => p.kind === kind && spans(p, a.x, a.z) && spans(p, b.x, b.z))
     for (const e of graph.edges) expect(covered('shcTrack', graph.nodes[e.from], graph.nodes[e.to]), `${e.from} ${e.to}`).toBe(true)
     for (const e of landside.edges) {
-      expect(covered('truckTrack', landside.nodes[e.from], landside.nodes[e.to]), `${e.from} ${e.to}`).toBe(e.from !== landside.access!.startNode)
+      // round the turnaround and on and off the manoeuvring lanes trucks drive curves, not the edges
+      const curved = /^ls:(loop|LI@|LO@)/.test(e.zone ?? '') || e.from === landside.out['ls:LP4'][0].to
+      expect(covered('truckTrack', landside.nodes[e.from], landside.nodes[e.to]), `${e.from} ${e.to}`).toBe(e.from !== landside.access!.startNode && !curved)
     }
+    const curves = pieces.filter((p) => p.curve)
+    expect(curves).toHaveLength(landside.stalls.length + 2 * landside.lanes.length + 1)
+    const { roadInZ, roadOutZ, eastX } = landside.gate
+    const turnaround = curves[curves.length - 1].curve!
+    expect(turnaround[0]).toMatchObject({ x: eastX, z: roadInZ })
+    expect(turnaround[turnaround.length - 1].z).toBeCloseTo(roadOutZ, 6)
   })
 
   it('is the same on every load and one mesh', () => {

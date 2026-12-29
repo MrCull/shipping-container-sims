@@ -10,10 +10,11 @@ import * as THREE from 'three'
 import { withGroundDetail } from './groundDetail'
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { TRUCK_DECK_M } from '../engine'
+import { ROAD_HALF_WIDTH_M, TRUCK_DECK_M } from '../engine'
 import { TRUCK, TRUCK_BAY } from './equipmentDims'
 import type { SceneModel } from './sceneModel'
 import { TruckRig, type TruckModels, type TruckRigState } from './truckAssets'
+import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
 import { offerHeroEquipmentAtLod0, type HeroOfferSink } from './heroEquipmentMount'
 
 export interface LandsideStats {
@@ -38,6 +39,29 @@ interface TruckMeshes {
   front?: THREE.Mesh
   /** Set when the GLB model draws this truck (the procedural group is then unused). */
   rig?: TruckRig
+}
+
+/** A flat strip `width` wide along the curve trucks drive through `points`, facing up. */
+function ribbon(points: PlanPoint[], width: number): THREE.BufferGeometry {
+  const line = pathPoints(roundedPath(points))
+  const position: number[] = []
+  const normal: number[] = []
+  const uv: number[] = []
+  const index: number[] = []
+  line.forEach((p, i) => {
+    for (const side of [-0.5, 0.5]) {
+      position.push(p.x + Math.sin(p.yaw) * width * side, 0, p.z + Math.cos(p.yaw) * width * side)
+      normal.push(0, 1, 0)
+      uv.push(i, side + 0.5)
+    }
+    const a = 2 * i
+    if (i > 0) index.push(a - 2, a - 1, a, a, a - 1, a + 1)
+  })
+  return new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+    .setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+    .setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+    .setIndex(index)
 }
 
 export class LandsideScene {
@@ -171,53 +195,65 @@ export class LandsideScene {
       into.add(geo, mat, { x, y, z }, { castShadow: true })
       geo.dispose()
     }
-    const { roadInZ, roadOutZ, eastX, westX, kioskZ, entryZ } = g.gate
-    const w = 7
-    // inbound (eastbound) and outbound (westbound) roads and the end connector
-    const inX0 = g.inLanes[0].x
-    plane(eastX - inX0 + w, w, (eastX + inX0) / 2, roadInZ, asphalt, 0.05, true)
-    const outX0 = g.outLanes[0].x
-    plane(eastX - outX0 + w, w, (eastX + outX0) / 2, roadOutZ, asphalt, 0.05, true)
-    if (g.loop.length === 0) plane(w, roadOutZ - roadInZ + w, eastX, (roadInZ + roadOutZ) / 2, asphalt, 0.05, true)
-    // teardrop loop (#146): the road drawn along the very corners the trucks drive, rounded at every vertex
-    if (g.loop.length > 0) {
-      const path = [{ x: eastX, z: roadInZ }, ...g.loop, { x: eastX, z: roadOutZ }]
-      for (let i = 0; i + 1 < path.length; i++) {
-        const a = path[i]
-        const b = path[i + 1]
-        plane(Math.abs(b.x - a.x) + (a.x === b.x ? w : 0), Math.abs(b.z - a.z) + (a.z === b.z ? w : 0), (a.x + b.x) / 2, (a.z + b.z) / 2, asphalt, 0.05, true)
-        plane(Math.abs(b.x - a.x) || 0.15, Math.abs(b.z - a.z) || 0.15, (a.x + b.x) / 2, (a.z + b.z) / 2, line, 0.06)
-      }
-      for (const p of path.slice(1, -1)) {
-        const disc = new THREE.CircleGeometry(w / 2, 20)
-        batch.add(disc, asphalt, { x: p.x, y: 0.05, z: p.z }, { rotationX: GROUND_ROTATION_X, receiveShadow: true })
-        disc.dispose()
+    /** Asphalt along the curve trucks drive through `points`, with its centre line. */
+    const road = (points: PlanPoint[], centreLine = true) => {
+      for (const [width, mat, y] of [[w, asphalt, 0.05], [0.15, line, 0.06]] as const) {
+        if (mat === line && !centreLine) continue
+        const geo = ribbon(points, width)
+        batch.add(geo, mat, { x: 0, y, z: 0 }, { receiveShadow: mat === asphalt })
+        geo.dispose()
       }
     }
+    const { roadInZ, roadOutZ, eastX, westX, kioskZ, entryZ } = g.gate
+    const w = 2 * ROAD_HALF_WIDTH_M
+    // inbound (eastbound) and outbound (westbound) roads and the turnaround at their end
+    const inX0 = g.inLanes[0].x
+    plane(eastX - inX0 + w / 2, w, (eastX + inX0 - w / 2) / 2, roadInZ, asphalt, 0.05, true)
+    const outX0 = g.outLanes[0].x
+    const joinX = eastX - 14 // trucks ease onto the outbound road as far as this
+    plane(joinX - outX0 + w / 2, w, (joinX + outX0 - w / 2) / 2, roadOutZ, asphalt, 0.05, true)
+    road([{ x: eastX, z: roadInZ }, ...g.loop, { x: joinX, z: roadOutZ }])
+    // the turn off the outbound road into the eastmost out lane cuts the corner beside the gate pavement
+    const lastOut = Math.max(...g.outLanes.map((l) => l.x))
+    road([{ x: lastOut + 14, z: roadOutZ }, { x: lastOut, z: roadOutZ }, { x: lastOut, z: roadOutZ + 14 }], false)
     // access road (#146): from the south end along the Isla Verde carriageway, then right into the terminal road at the gate
     if (g.access) {
       const { z: az, fromX } = g.access
       const gx = g.gate.queueX
       const roadEnd = entryZ + 8 + 70 // where the gate approach pavement ends
-      plane(fromX - gx + w, w, (fromX + gx) / 2, az, asphalt, 0.05, true)
-      plane(fromX - gx, 0.15, (fromX + gx) / 2, az, line, 0.06)
-      plane(w, az - roadEnd + w / 2, gx, (az + w / 2 + roadEnd) / 2, asphalt, 0.05, true)
-      plane(0.15, az - roadEnd, gx, (az + roadEnd) / 2, line, 0.06)
+      road([{ x: fromX, z: az }, { x: gx, z: az }, { x: gx, z: roadEnd }])
     }
     plane(eastX - inX0, 0.15, (eastX + inX0) / 2, roadInZ, line, 0.06) // centre lines
-    plane(eastX - outX0, 0.15, (eastX + outX0) / 2, roadOutZ, line, 0.06)
+    plane(joinX - outX0, 0.15, (joinX + outX0) / 2, roadOutZ, line, 0.06)
+    // the manoeuvring lanes, off the road: one apron from the bays to the road, and an edge line that opens where trucks turn on and off
+    const roadEdgeZ = roadInZ - w / 2
+    const apron = (x0: number, x1: number, z0: number) => plane(x1 - x0, roadEdgeZ - z0, (x0 + x1) / 2, (z0 + roadEdgeZ) / 2, asphalt, 0.05, true)
+    const laneX0 = Math.min(...g.lanes.map((l) => l.inX))
+    const laneX1 = Math.max(...g.lanes.map((l) => l.outX))
+    apron(laneX0 - 14, laneX1 + 14, Math.max(...g.stalls.map((s) => s.z)) + TRUCK_BAY.frontM)
+    const openings = g.lanes.flatMap((l) => [l.inX, l.outX]).sort((a, b) => a - b)
+    let edgeFrom = laneX0 - 14
+    for (const x of [...openings, Infinity]) {
+      const to = Math.min(x - 8, laneX1 + 14)
+      if (to > edgeFrom) plane(to - edgeFrom, 0.15, (edgeFrom + to) / 2, roadEdgeZ, line, 0.06)
+      edgeFrom = Math.max(edgeFrom, x + 8)
+    }
+    for (const l of g.lanes) plane(l.outX - l.inX, 0.15, (l.inX + l.outX) / 2, l.z, line, 0.06)
     // stall spurs, each with a bay long enough for the whole truck
     const bayL = TRUCK_BAY.rearM + TRUCK_BAY.frontM
     const bayDz = (TRUCK_BAY.frontM - TRUCK_BAY.rearM) / 2
     for (const s of g.stalls) {
-      plane(3.6, g.gate.roadInZ - s.z + 1, s.x, (s.z + g.gate.roadInZ) / 2, asphalt, 0.05, true)
+      plane(3.6, TRUCK_BAY.frontM, s.x, s.z + TRUCK_BAY.frontM / 2, asphalt, 0.05, true)
       plane(3.6, bayL, s.x, s.z + bayDz, yellow, 0.07)
       plane(3.2, bayL - 0.5, s.x, s.z + bayDz, asphalt, 0.075)
     }
     // holding positions (TT-R16): a spur off the inbound road with a blue-edged bay at its end, well clear of the roads
     const blue = this.track(new THREE.MeshStandardMaterial({ color: '#2e86c1', roughness: 0.8 }))
+    const holdingXs = g.holding.map((h) => h.x)
+    // room to back out to the west and swing in from it
+    if (g.holding.length > 0) apron(Math.min(...holdingXs) - 14, Math.max(...holdingXs) + 14, g.holding[0].z + TRUCK_BAY.frontM)
     for (const h of g.holding) {
-      plane(3.6, g.gate.roadInZ - h.z + 1, h.x, (h.z + g.gate.roadInZ) / 2, asphalt, 0.05, true)
+      plane(3.6, TRUCK_BAY.frontM, h.x, h.z + TRUCK_BAY.frontM / 2, asphalt, 0.05, true)
       plane(3.6, bayL, h.x, h.z + bayDz, blue, 0.07)
       plane(3.2, bayL - 0.5, h.x, h.z + bayDz, asphalt, 0.075)
       plane(2.4, 0.5, h.x, h.z + TRUCK_BAY.frontM - 0.75, blue, 0.08) // stop bar at the end of the bay

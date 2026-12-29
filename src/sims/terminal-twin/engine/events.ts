@@ -316,7 +316,7 @@ export interface EventPayloads {
   /** The truck leaves the gate lane for its stall. */
   TruckRoutingToStall: { truckId: string; stallId: string; laneId: string; segments: MotionSegment[] }
   /**
-   * The truck reached its stall's set-up point on the inbound road, past the junction (#455): it pauses to line up, then
+   * The truck reached its stall's set-up point on the manoeuvring lane, past the junction (#455): it pauses to line up, then
    * reverses into the stall (`segments` = the drive here; the reverse legs come with `TruckAtStall`).
    */
   TruckReversingIntoStall: { truckId: string; stallId: string; segments: MotionSegment[] }

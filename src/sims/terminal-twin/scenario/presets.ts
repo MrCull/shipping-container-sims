@@ -87,7 +87,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
       gate: { inLanes: spec.gate.inLanes, outLanes: spec.gate.outLanes, oogLane: true },
       ...(spec.appointments ? { appointments: spec.appointments } : {}),
       ...(spec.holding ? { holding: spec.holding } : {}),
-      ...(spec.accessRoad ? { accessRoad: spec.accessRoad, teardropLoop: true } : {}),
+      ...(spec.accessRoad ? { accessRoad: spec.accessRoad } : {}),
     })
     .endWhen({ vesselsCompleted: spec.vessels.length })
   if (spec.portRotation) b.containerProps({ portRotation: spec.portRotation })

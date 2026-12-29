@@ -36,8 +36,8 @@ const BAY = { width: 4, depth: 15 }
 const MARGIN_M = 3
 /** Between the two rows, which stand back to back (m). */
 const ROW_GAP_M = 0.4
-/** Kept clear of the gate's lanes, the outbound road (and its loop) and the access road (m). */
-const CLEAR = { gateX: 22, roadZ: 22, accessZ: 30 }
+/** Kept clear of the gate's lanes, the outbound road (the turnaround lies east of the strip) and the access road (m). */
+const CLEAR = { gateX: 22, roadZ: 14, accessZ: 30 }
 /** Depth of the strip (m). */
 export const LOT_DEPTH_M = 2 * (BAY.depth + MARGIN_M) + ROW_GAP_M
 const MAX_LENGTH_M = 360

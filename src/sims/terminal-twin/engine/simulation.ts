@@ -81,7 +81,11 @@ import { assertValidScenario } from '../scenario/validate'
 // 8 m west of the first stall, so holding bays clear the ASC rail and its fence. Only scenarios with holding positions change.
 // 0.80.0: a truck reversing into its stall gives the inbound road back once its cab is past the road edge, not when it has
 // stopped, 1.5 m further in. Truck start times change: event-log hashes and the landside goldens change.
-export const ENGINE_VERSION = '0.81.0'
+// 0.82.0: a one-way manoeuvring lane in front of each block (`LandsideGraph.lanes`), off the inbound road, which lies 10 m
+// further from the stalls: trucks reverse into their stall from the lane and no longer hold the road. Every landside ends
+// in the wide turnaround (`landside.teardropLoop` is gone), and trucks take every corner rolling. A truck leaving a
+// holding position backs out along the road before it drives off. Event-log hashes and the landside goldens change.
+export const ENGINE_VERSION = '0.82.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

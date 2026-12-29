@@ -73,7 +73,7 @@ test('trucks roll, steer, articulate through turns and carry their box on the ch
     await new Promise<void>((resolve) => {
       const tick = () => {
         for (const [id, r] of Object.entries(tt.sceneState()!.truckRigs)) out.push({ id, steer: r.steerRad, artic: r.articulationRad, roll: r.wheelRollRad })
-        const seen = out.some((s) => Math.abs(s.steer) > 0.05) && out.some((s) => Math.abs(s.artic) > 0.05) && out.some((s) => Math.abs(s.roll) > 1)
+        const seen = out.some((s) => Math.abs(s.steer) > 0.05 && s.artic * s.steer > 0) && out.some((s) => Math.abs(s.artic) > 0.05) && out.some((s) => Math.abs(s.roll) > 1)
         if (!seen && performance.now() - t0 < 100_000) requestAnimationFrame(tick)
         else resolve()
       }
@@ -86,7 +86,8 @@ test('trucks roll, steer, articulate through turns and carry their box on the ch
   expect(samples.some((s) => Math.abs(s.steer) > 0.05)).toBe(true) // front wheels steered in a turn
   const turning = samples.filter((s) => Math.abs(s.artic) > 0.05)
   expect(turning.length).toBeGreaterThan(0) // the tractor swung about the fifth wheel
-  expect(turning.every((s) => Math.sign(s.artic) === Math.sign(s.steer))).toBe(true)
+  // the wheels lead the tractor into the turn (they are straight again, or back over, before the trailer has come round)
+  expect(samples.some((s) => Math.abs(s.steer) > 0.05 && s.artic * s.steer > 0)).toBe(true)
   expect(samples.every((s) => Math.abs(s.artic) <= (40 * Math.PI) / 180 + 1e-6 && Math.abs(s.steer) <= (35 * Math.PI) / 180 + 1e-6)).toBe(true)
 
   // A box on a chassis sits on the model's twist-lock attach point (centre of the box on the pins, bottom on the deck).
