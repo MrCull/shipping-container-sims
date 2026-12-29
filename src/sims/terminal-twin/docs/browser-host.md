@@ -377,7 +377,9 @@ same logs the Crane plan view reads (`craneWorkOn`).
 - Time split: the buckets of `engine/stsProductivity.ts` at `at` minus those 2 hours before. `cycle` is moving boxes; `lashing`,
   `ground`, `rail`, `reposition` and `boom` are other waits; `done` and the time before the first package are "no ship". They
   always add up to the period (the last 2 hours, or since the start).
-- Boxes an hour: `boxesMoved` and `perHour`, on every page. The average is over the cranes that had a ship in the period.
+- Boxes an hour: `workRate`, on every page: over the time with work only. The average is over the cranes that had work in the period.
+- **No work** (`idle`: before the first ship, between ships, after the last) is not a wait. It shows as a striped gap (`.state-idle`), is
+  named in every legend, and an hour without any work is null in `hourly` (a gap, not 0).
 - A wait is put on the yard block the box last stood in. Next boxes: the crane's packages in work order, less what it had
   lifted by `at`, each with its holder from the custody history.
 - Tests: `tests/quay-cranes.test.ts` (real runs against `stsProductivity`; the engine ahead of the display),

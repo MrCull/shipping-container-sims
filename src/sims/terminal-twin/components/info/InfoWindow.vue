@@ -98,18 +98,7 @@ watch(current, async () => {
                 </InfoLink>
                 <span aria-hidden="true">›</span>
               </template>
-              <span aria-current="page">{{ def.title }}</span>
             </nav>
-            <TtButton
-              class="close"
-              icon="close"
-              :aria-label="t('info.close')"
-              :title="t('info.close')"
-              data-testid="tt-info-close"
-              @click="info.close()"
-            />
-          </div>
-          <div class="title">
             <h2
               ref="heading"
               tabindex="-1"
@@ -124,11 +113,11 @@ watch(current, async () => {
               <TtButton
                 v-if="def.entityId"
                 icon="prev"
+                :aria-label="t('info.prev')"
+                :title="t('info.prev')"
                 data-testid="tt-info-prev"
                 @click="step(-1)"
-              >
-                {{ t('info.prev') }}
-              </TtButton>
+              />
               <select
                 :value="current"
                 :aria-label="t('info.pick')"
@@ -146,11 +135,11 @@ watch(current, async () => {
               <TtButton
                 v-if="def.entityId"
                 icon-after="next"
+                :aria-label="t('info.next')"
+                :title="t('info.next')"
                 data-testid="tt-info-next-machine"
                 @click="step(1)"
-              >
-                {{ t('info.next') }}
-              </TtButton>
+              />
               <TtButton
                 v-if="def.entityId"
                 icon="target"
@@ -160,6 +149,14 @@ watch(current, async () => {
                 {{ t('info.show3d') }}
               </TtButton>
             </div>
+            <TtButton
+              class="close"
+              icon="close"
+              :aria-label="t('info.close')"
+              :title="t('info.close')"
+              data-testid="tt-info-close"
+              @click="info.close()"
+            />
           </div>
           <TtTabs
             v-if="tabs.length > 1"
@@ -195,7 +192,7 @@ watch(current, async () => {
   position: absolute;
   inset: 0;
   z-index: 10; /* over the overlay bar (9), under the dashboard, which comes later in the page */
-  background: var(--tt-surface);
+  background: var(--tt-bg);
   color: var(--tt-text);
   font-family: var(--tt-font);
   font-variant-numeric: tabular-nums;
@@ -207,52 +204,62 @@ watch(current, async () => {
 }
 
 .page {
+  --pad: clamp(0.75rem, 2.5vw, 1.75rem);
+
   container: info / inline-size;
   max-width: 80rem;
   margin: 0 auto;
-  padding: 0.75rem clamp(0.75rem, 2.5vw, 1.75rem) 2rem;
+  padding: 0 var(--pad) 2rem;
+}
+
+header {
+  position: sticky;
+  z-index: 2;
+  top: 0;
+  margin: 0 calc(-1 * var(--pad));
+  padding: 0.7rem var(--pad);
+  background: var(--tt-bg);
 }
 
 .top,
-.title,
 .tools {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: 0.5rem;
 }
 
 .top {
-  flex-wrap: nowrap;
+  gap: 0.5rem 0.75rem;
 }
 
 .path {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.5rem;
+  gap: 0.5rem;
   color: var(--tt-text-muted);
-  font-size: var(--tt-text-md);
+  font-size: 1.05rem;
   font-weight: 500;
-}
-
-.close {
-  margin-left: auto;
-}
-
-.title {
-  justify-content: space-between;
-  margin: 0.5rem 0 0.75rem;
+  white-space: nowrap;
 }
 
 h2 {
-  font-size: 1.6rem;
+  font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
+  white-space: nowrap;
 }
 
 h2:focus {
   outline: none;
+}
+
+.tools {
+  margin-left: auto;
+}
+
+.close:first-child,
+h2 + .close {
+  margin-left: auto;
 }
 
 select {
@@ -263,17 +270,33 @@ select {
   background: var(--tt-surface-raised);
   color: var(--tt-text);
   font: inherit;
-  font-size: 1rem;
+  font-size: var(--tt-text-md);
 }
 
-@container info (max-width: 34rem) {
+@container info (max-width: 44rem) {
+  .top {
+    flex-wrap: wrap;
+  }
+
   .tools {
+    order: 1;
     width: 100%;
   }
 
-  select {
-    flex: 1 1 100%;
-    order: -1;
+  .tools select {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .close {
+    margin-left: auto;
+  }
+}
+
+/* on a phone the header does not stay in the way */
+@container info (max-width: 34rem) {
+  header {
+    position: static;
   }
 }
 

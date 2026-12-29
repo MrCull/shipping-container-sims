@@ -4,8 +4,8 @@ import { CRANE_ACTIVITIES, type CraneActivity, type CraneSplit, type QuayCrane }
 
 export const activityLabel = (a: CraneActivity): string => t(`info.sts.state.${a}`)
 
-/** The states of a split bar. "No ship" is left out while no crane was without one. */
-export const craneStates = (split: CraneSplit) => CRANE_ACTIVITIES.filter((a) => a !== 'idle' || split.idle > 0).map((a) => ({ id: a, label: activityLabel(a), value: split[a] }))
+/** The states of a split bar. "No work" is always named, so that its gap is not taken for a wait. */
+export const craneStates = (split: CraneSplit) => CRANE_ACTIVITIES.map((a) => ({ id: a, label: activityLabel(a), value: split[a] }))
 
 export const stateNow = (c: QuayCrane): { id: CraneActivity; label: string } => {
   const id = c.now?.activity ?? 'idle'

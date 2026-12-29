@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { EngineResponse } from '../../modules/engineClient'
+import type { QuayCranesData } from '../../modules/quayCranes'
 import type { TwinView } from '../../store/twinStore'
 import { createEngineHost } from '../../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
@@ -136,6 +137,25 @@ it('says what a waiting crane waits for, with the block as text until blocks hav
   expect(id(w, 'tt-info-waited').text()).toContain('since the start')
   expect(id(w, 'tt-info-next').findAll('li')).toHaveLength(6)
   expect(id(w, 'tt-info-wait-blocks').text()).toMatch(/block B\d+\s*1 min/)
+})
+
+it('shows no work as a gap, not as a wait', async () => {
+  const store = await boot('crane-split-4sts', 1)
+  await store.controller()!.runUntil({ eventType: 'StsWorkComplete' })
+  await store.controller()!.runTo(store.controller()!.displayTime + 1300)
+  store.sync()
+  const info = useInfoStore()
+  info.open({ page: 'type', kind: 'sts' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(id(w, 'tt-info-lead').text()).toMatch(/No quay crane is waiting for a box now\.\s+(1 has|\d have) no work now\./)
+  const idle = (info.data!.value as QuayCranesData).cranes.find((c) => c.now?.activity === 'idle')!
+  info.open({ page: 'machine', id: idle.id })
+  await flushPromises()
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^No work for \d+ min: it has finished with its ship\.$/)
+  expect(id(w, 'tt-info-idle').text()).toMatch(/[1-9]\d* min/)
+  expect(id(w, 'tt-info-waited').text()).toContain('0 min')
+  expect(id(w, 'tt-info-strip').text()).toContain('No work')
 })
 
 it('opens the crane plan and the bay view on the bay it works', async () => {

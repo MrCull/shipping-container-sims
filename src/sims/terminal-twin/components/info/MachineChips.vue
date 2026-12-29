@@ -37,7 +37,7 @@ const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
+  gap: 0.4rem;
 }
 
 .chips button {
@@ -48,9 +48,9 @@ const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
   min-width: 2.75rem;
   min-height: 2.4rem;
   padding: 0 0.6rem;
-  border: 2px solid transparent;
-  border-radius: var(--tt-radius-sm);
-  background: var(--tt-control-hover);
+  border: 1px solid var(--tt-border);
+  border-radius: 99px;
+  background: var(--tt-surface-raised);
   color: var(--tt-text);
   font-size: var(--tt-text-sm);
   font-weight: 550;
@@ -61,6 +61,8 @@ const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
 }
 
 .chips [aria-current] {
-  border-color: var(--tt-text);
+  border-color: var(--tt-accent);
+  background: var(--tt-accent-soft);
+  box-shadow: inset 0 0 0 1px var(--tt-accent);
 }
 </style>

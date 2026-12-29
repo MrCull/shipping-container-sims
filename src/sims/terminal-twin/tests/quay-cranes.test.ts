@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, stsProductivity, type StsTimeRow } from '../engine'
-import { averageCrane, collectQuayCranes, CRANE_ACTIVITIES, perHour, sortCranes, totalHourly, totalSplit, totalWaitBlocks } from '../modules/quayCranes'
+import { averageCrane, collectQuayCranes, CRANE_ACTIVITIES, sortCranes, totalHourly, totalSplit, totalWaitBlocks, workRate } from '../modules/quayCranes'
 import { fixtures } from '../scenario/fixtures'
 import { createCraneWorkReader } from '../worker/craneWork'
 
@@ -87,12 +87,33 @@ describe('one crane', () => {
   })
 })
 
+describe('time without work', () => {
+  const { sim, at } = start('crane-split-4sts', 30_000)
+  const doneS = Math.max(...sim.eventLog().flatMap((e) => (e.type === 'StsWorkComplete' ? [e.t] : [])))
+
+  it('does not lower a crane\'s boxes an hour', () => {
+    const [before, after] = [at(doneS), at(doneS + 1800)].map((d) => d.cranes[0])
+    expect(after.split.idle - before.split.idle).toBeCloseTo(1800, 6)
+    expect(after.periodBoxes).toBe(before.periodBoxes)
+    expect(workRate([after])).toBeCloseTo(workRate([before])!, 6)
+  })
+
+  it('is a gap in the hours, not an hour with 0 boxes', () => {
+    const data = at((Math.ceil(doneS / 3600) + 2) * 3600)
+    expect(data.cranes[0].hourly.slice(-2)).toEqual([null, null])
+    expect(data.cranes[0].hourly.some((n) => n !== null && n > 0)).toBe(true)
+    expect(totalHourly(data.cranes).slice(-2)).toEqual([null, null])
+    expect(workRate(data.cranes)).toBeNull()
+  })
+})
+
 describe('all cranes', () => {
   const data = start('crane-split-4sts', 6000).at(6000)
 
   it('adds up and averages the cranes', () => {
     const avg = averageCrane(data)!
-    expect(avg.perHour * avg.count).toBeCloseTo(data.cranes.reduce((n, c) => n + perHour(c.periodBoxes, data.periodS), 0))
+    const workS = data.cranes.reduce((n, c) => n + data.periodS - c.split.idle, 0)
+    expect(avg.perHour).toBeCloseTo((data.cranes.reduce((n, c) => n + c.periodBoxes, 0) * 3600) / workS)
     expect(totalSplit(data.cranes).box).toBeCloseTo(totalWaitBlocks(data.cranes).reduce((n, w) => n + w.s, 0))
     expect(totalHourly(data.cranes)).toHaveLength(data.cranes[0].hourly.length)
   })
@@ -100,7 +121,7 @@ describe('all cranes', () => {
   it('sorts by waiting, rate or number', () => {
     const waits = sortCranes(data.cranes, 'waiting').map((c) => c.split.box)
     expect(waits).toEqual([...waits].sort((a, b) => b - a))
-    const rates = sortCranes(data.cranes, 'rate').map((c) => c.periodBoxes)
+    const rates = sortCranes(data.cranes, 'rate').map((c) => workRate([c]) ?? -1)
     expect(rates).toEqual([...rates].sort((a, b) => b - a))
     expect(sortCranes(data.cranes, 'number').map((c) => c.id)).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
   })

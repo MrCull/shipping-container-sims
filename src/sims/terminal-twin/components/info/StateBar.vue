@@ -63,14 +63,13 @@ const named = (s: BarState): string => t('info.share', { label: s.label, share: 
 .bar {
   display: flex;
   gap: 1px;
-  height: 1.25rem;
+  height: 1rem;
   overflow: hidden;
   border-radius: 5px;
-  background: var(--tt-surface-sunken);
 }
 
 .bar.slim {
-  height: 1.1rem;
+  height: 0.75rem;
 }
 
 .bar i {
@@ -81,8 +80,8 @@ const named = (s: BarState): string => t('info.share', { label: s.label, share: 
 .legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.9rem;
-  margin: 0.4rem 0 0;
+  gap: 0.25rem 1rem;
+  margin: 0.6rem 0 0;
   padding: 0;
   list-style: none;
   color: var(--tt-text-muted);

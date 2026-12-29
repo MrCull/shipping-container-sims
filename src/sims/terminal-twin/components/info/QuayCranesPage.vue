@@ -6,7 +6,7 @@ import StateBar from './StateBar.vue'
 import WaitBlocks from './WaitBlocks.vue'
 import TtTabs from '../ui/TtTabs.vue'
 import { inPeriod, minutes, periodText } from '../../modules/infoText'
-import { averageCrane, CRANE_SORTS, perHour, sortCranes, totalHourly, totalSplit, totalWaitBlocks, type CraneSort, type QuayCranesData } from '../../modules/quayCranes'
+import { averageCrane, CRANE_SORTS, sortCranes, totalHourly, totalSplit, totalWaitBlocks, workRate, workTime, type CraneSort, type QuayCranesData } from '../../modules/quayCranes'
 import { craneStates, stateNow } from '../../modules/quayCraneText'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
@@ -28,7 +28,15 @@ const average = computed(() => averageCrane(props.data))
 const count = (n: number): string => store.fmt.number(n, 0)
 const sum = (of: (c: QuayCranesData['cranes'][number]) => number): string => count(props.data.cranes.reduce((n, c) => n + of(c), 0))
 
+const rateOf = (c: QuayCranesData['cranes'][number]): string => {
+  const rate = workRate([c])
+  return rate === null ? '–' : count(rate)
+}
+
+const idle = computed(() => props.data.cranes.filter((c) => stateNow(c).id === 'idle').length)
 const waiting = computed(() => props.data.cranes.filter((c) => c.now?.activity === 'box').length)
+/** Waiting for boxes took a tenth or more of the time the cranes had work. */
+const muchWaiting = computed(() => total.value.box > 0 && total.value.box >= 0.1 * workTime(total.value))
 const longest = computed(() => {
   const [worst] = sortCranes(props.data.cranes, 'waiting')
   return worst && worst.split.box > 0 ? worst : null
@@ -36,41 +44,67 @@ const longest = computed(() => {
 </script>
 
 <template>
-  <div data-testid="tt-info-quay-cranes">
-    <p
-      class="lead"
-      data-testid="tt-info-lead"
-    >
-      {{ waiting === 0 ? t('info.sts.noneWaiting') : t('info.sts.someWaiting', { n: waiting, of: data.cranes.length }) }}
-      <template v-if="longest">
-        {{ t('info.sts.longest', { id: longest.id, period: inPeriod(data.periodS), time: minutes(longest.split.box) }) }}
-      </template>
-    </p>
+  <div
+    class="stack"
+    data-testid="tt-info-quay-cranes"
+  >
+    <div class="card status">
+      <p
+        class="lead"
+        data-testid="tt-info-lead"
+      >
+        <span>{{ waiting === 0 ? t('info.sts.noneWaiting') : t('info.sts.someWaiting', { n: waiting, of: data.cranes.length }) }}
+          <template v-if="idle > 0">{{ idle === 1 ? t('info.sts.idleNowOne') : t('info.sts.idleNow', { n: idle }) }}</template>
+          <template v-if="longest">{{ t('info.sts.longest', { id: longest.id, period: inPeriod(data.periodS), time: minutes(longest.split.box) }) }}</template></span>
+      </p>
+    </div>
     <div class="facts">
-      <div>
-        <strong>{{ count(average?.perHour ?? 0) }}</strong>
-        <span>{{ t('info.sts.fact.rateEach', { period }) }}</span>
+      <div class="card">
+        <span class="label">{{ t('info.sts.label.rate') }}</span>
+        <strong>{{ average ? count(average.perHour) : '–' }}</strong>
+        <p class="note">
+          {{ t('info.sts.fact.rateEach', { period }) }}
+        </p>
       </div>
-      <div>
-        <strong :class="{ bad: total.box > 0 }">{{ minutes(total.box) }}</strong>
-        <span>{{ t('info.sts.fact.waitAll', { period, n: data.cranes.length }) }}</span>
+      <div class="card">
+        <span class="label">{{ t('info.sts.label.wait') }}</span>
+        <strong :class="{ bad: muchWaiting }">{{ minutes(total.box) }}</strong>
+        <p class="note">
+          {{ t('info.sts.fact.waitAll', { period, n: data.cranes.length }) }}
+        </p>
       </div>
-      <div>
+      <div class="card">
+        <span class="label">{{ t('info.sts.label.other') }}</span>
         <strong>{{ minutes(total.other) }}</strong>
-        <span>{{ t('info.sts.fact.otherAll', { period, n: data.cranes.length }) }}</span>
+        <p class="note">
+          {{ t('info.sts.fact.otherAll') }}
+        </p>
       </div>
-      <div>
+      <div class="card">
+        <span class="label">{{ t('info.sts.label.idle') }}</span>
+        <strong>{{ minutes(total.idle) }}</strong>
+        <p class="note">
+          {{ t('info.sts.fact.waitAll', { period, n: data.cranes.length }) }}
+        </p>
+      </div>
+      <div class="card">
+        <span class="label">{{ t('info.sts.label.left') }}</span>
         <strong>{{ sum((c) => c.left) }}</strong>
-        <span>{{ t('info.sts.fact.leftAll') }}</span>
+        <p class="note">
+          {{ t('info.sts.fact.leftAll') }}
+        </p>
       </div>
-      <div>
+      <div class="card">
+        <span class="label">{{ t('info.sts.label.twin') }}</span>
         <strong>{{ sum((c) => c.twinLifts) }}</strong>
-        <span>{{ t('info.sts.fact.twinAll') }}</span>
+        <p class="note">
+          {{ t('info.sts.fact.twinAll') }}
+        </p>
       </div>
     </div>
 
     <div class="columns split">
-      <section>
+      <section class="card">
         <div class="title">
           <h3>{{ t('info.sts.every', { period }) }}</h3>
           <TtTabs
@@ -115,30 +149,30 @@ const longest = computed(() => {
             :states="craneStates(c.split)"
             slim
           />
-          <span :aria-label="t('info.sts.rate', { n: count(perHour(c.periodBoxes, data.periodS)) })">{{ count(perHour(c.periodBoxes, data.periodS)) }}</span>
+          <span :aria-label="t('info.sts.rate', { n: rateOf(c) })">{{ rateOf(c) }}</span>
           <span :aria-label="t('info.sts.waited', { time: minutes(c.split.box) })">{{ minutes(c.split.box) }}</span>
         </button>
         <p class="note below">
-          {{ t('info.sts.squareNote') }}
+          {{ t('info.sts.squareNote') }} {{ t('info.sts.idleNote') }}
         </p>
       </section>
 
       <div class="side">
-        <section>
+        <section class="card">
           <h3>{{ t('info.sts.allPeriod', { period }) }}</h3>
           <StateBar
             :states="craneStates(total)"
             legend="shares"
           />
         </section>
-        <section>
+        <section class="card">
           <h3>{{ t('info.sts.hourlyAll') }}</h3>
           <HourBars
             :values="totalHourly(data.cranes)"
             :label="t('info.sts.hourlyAll')"
           />
         </section>
-        <section>
+        <section class="card">
           <h3>{{ t('info.sts.lateFrom') }}</h3>
           <WaitBlocks :blocks="totalWaitBlocks(data.cranes).slice(0, TOP_BLOCKS)" />
           <p class="note below">
@@ -171,10 +205,10 @@ const longest = computed(() => {
   gap: 0.75rem;
   align-items: center;
   width: 100%;
-  min-height: 2.4rem;
-  padding: 0.4rem 0.25rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.5rem;
   border: 0;
-  border-bottom: 1px solid var(--tt-border);
+  border-top: 1px solid var(--tt-border);
   background: none;
   color: var(--tt-text);
   font-size: var(--tt-text-md);
@@ -182,6 +216,8 @@ const longest = computed(() => {
 }
 
 .row.head {
+  min-height: 0;
+  border: 0;
   align-items: end;
   color: var(--tt-text-muted);
   font-size: var(--tt-text-sm);
@@ -209,7 +245,7 @@ button.row:hover {
 
 .side {
   display: grid;
-  gap: 1.5rem;
+  gap: 0.75rem;
   align-content: start;
 }
 

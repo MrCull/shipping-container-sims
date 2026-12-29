@@ -358,7 +358,8 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .state-hatch { --state: var(--tt-state-hatch); }
 .terminal-twin .state-box { --state: var(--tt-state-wait); }
 .terminal-twin .state-other { --state: var(--tt-state-other); }
-.terminal-twin .state-idle { --state: var(--tt-state-idle); }
+/* no work is a gap, not a state of its own weight: thin stripes on the page's own background */
+.terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); }
 
 /* Outline icons (TtIcon.vue) */
 .tt-icon {
