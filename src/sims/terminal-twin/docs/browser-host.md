@@ -367,7 +367,9 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
   incremental reader in the worker plus a pure builder. The answer reaches the page as `data`.
 - Shared parts: `ui/TtButton.vue`, `ui/TtTabs.vue` (tabs, or a choice); in `components/info/` `StateBar` (split and legend),
-  `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `infoPage.css` (import it scoped; lay out with `@container info`).
+  `StateStrip` (what it did in time order), `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `infoPage.css` (cards, facts,
+  the table of a page of them all; import it scoped; lay out with `@container info`). `modules/infoPeriod.ts`: the 2 hours, the
+  whole hours, boxes an hour.
 - **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
   (`.wait-box`). Orange is left free for yard cranes digging (#521).
 
