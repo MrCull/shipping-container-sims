@@ -7,11 +7,13 @@
  *
  * Refuses unless the PR is open, not a draft, free of conflicts and green: the lint/test and browser smoke jobs must have
  * passed, and nothing else may have failed but the Azure preview deploy. Also refuses a PR that was tested against an older
- * engine than main now has (`staleReason`), and any PR while `main` is red, except the one that mends it (`--fixes-main`). Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
+ * engine or an older drawing cost than main now has (`staleReason`), and any PR while `main` is red, except the one that mends
+ * it (`--fixes-main`). Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
  */
 import { spawnSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { loadSelectionInputs, selectGroups } from './smoke-select.mjs'
 
 /** The squash message: the PR title with its number, then each commit's text (merges of main left out) without `Co-authored-by`, session links once at the end. */
 export function squashMessage({ number, title, commits }) {
@@ -39,7 +41,7 @@ export function splitMessage(message) {
 
 /** The jobs every merge needs green, whatever branch protection requires. */
 export const GATES = ['Lint, build and test', 'Browser smoke tests (Terminal Twin)']
-/** Jobs that may fail or still run: the Azure preview, refused when the app is out of preview slots. */
+/** Jobs that may fail or still run: the Azure preview, which no merge waits for. */
 export const OPTIONAL = ['Build and Deploy Job']
 
 /**
@@ -72,12 +74,25 @@ export function notGreen(checks) {
 /**
  * Why a green PR must be synced with main first, or null: main changed the engine of a sim this PR also changes, after
  * the PR's last sync. Its checks then ran against the old engine, and main went red twice that way (#474, #485: a guide the
- * PR changed named the old ENGINE_VERSION). Both lists hold paths changed since the PR and main parted.
+ * PR changed named the old ENGINE_VERSION). The same when both changed what is drawn: each fits the triangle budget alone,
+ * together they may not. Both lists hold paths changed since the PR and main parted.
  */
 export function staleReason(prFiles, mainFiles) {
   const sims = new Set(mainFiles.map((f) => /^src\/sims\/([^/]+)\/engine\//.exec(f)?.[1]).filter(Boolean))
   const sim = [...sims].find((id) => prFiles.some((f) => f.startsWith(`src/sims/${id}/`)))
-  return sim ? `main has a newer ${sim} engine than this PR was tested with: run scripts/sync-main.sh on its branch, push, and wait for CI` : null
+  const why = sim
+    ? `main has a newer ${sim} engine than this PR was tested with`
+    : changesDrawing(prFiles) && changesDrawing(mainFiles)
+      ? 'main has changed what is drawn since this PR was tested, and so does this PR (one triangle budget for both)'
+      : null
+  return why && `${why}: run scripts/sync-main.sh on its branch, push, and wait for CI`
+}
+
+const selection = loadSelectionInputs(fileURLToPath(new URL('..', import.meta.url)))
+
+/** Whether these paths select the render budget test (group `weight` in scripts/smoke-map.txt). */
+function changesDrawing(files) {
+  return selectGroups({ labels: [], files, ...selection }).groups.some((g) => g.group === 'weight')
 }
 
 /**

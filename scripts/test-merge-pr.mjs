@@ -72,6 +72,16 @@ test('a PR of a sim whose engine moved on main is stale; other changes on main a
   assert.equal(staleReason([doc], []), null)
 })
 
+test('a PR that changes what is drawn is stale once main has too; docs, tests and other sims are not', () => {
+  const tt = 'src/sims/terminal-twin/'
+  const drawing = [`${tt}modules/water.ts`]
+  assert.match(staleReason(drawing, [`${tt}assets/models/shc/shc.glb`]), /changed what is drawn.*sync-main/)
+  for (const other of [`${tt}docs/rendering-3d.md`, `${tt}tests/water.test.ts`, 'src/sims/yardshift/modules/board.ts', 'scripts/a.mjs']) {
+    assert.equal(staleReason(drawing, [other]), null)
+    assert.equal(staleReason([other], drawing), null)
+  }
+})
+
 test('main is red by its last finished run; cancelled runs say nothing and a newer one is mentioned', () => {
   const run = (id, status, conclusion) => ({ id, status, conclusion, head_sha: `${id}bcdef0123`, html_url: 'https://x/1' })
   const red = mainState([run(1, 'completed', 'success'), run(2, 'completed', 'failure'), run(3, 'completed', 'cancelled'), run(4, 'in_progress', null)])

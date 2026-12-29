@@ -9,7 +9,9 @@
  *   --only night-yard,quay              some views
  *   --view bow=x,y,z,distance,azimuth,polar[@hours[:dark]]
  *                                       your own camera, repeatable; read the numbers off `window.__tt.cameraPose()`
- *   --scenario <preset>                 another scenario, with `--view` only (the fixed views are the baseline's)
+ *   --view grab=STS01,distance,azimuth,polar@1535.8s
+ *                                       aimed at a machine, vessel or box where it is at that second (`s`) or hour
+ *   --scenario <name>                   another preset or test fixture, with `--view` only (the fixed views are the baseline's)
  *   --base <url>                        a running DEV server (the views need `window.__tt`), else one is started
  *   --software                          software WebGL, as in CI and cloud sessions (slow); default: this machine's GPU
  *
@@ -28,7 +30,7 @@ const CANVAS_ONLY = 'body *{visibility:hidden!important} canvas.tt-canvas{visibi
 
 const LOOKS_DIR = join('.screenshots', 'looks')
 const BASELINE = 'TTI Algeciras baseline'
-const USAGE = `Usage: pnpm run tt:looks <label> [--only a,b] [--view ${VIEW_FORMAT}]... [--scenario preset] [--base url] [--software]
+const USAGE = `Usage: pnpm run tt:looks <label> [--only a,b] [--view ${VIEW_FORMAT}]... [--scenario name] [--base url] [--software]
        pnpm run tt:looks --compare <before> <after>
 Views: ${LOOKS.map((l) => l.name).join(', ')}`
 
@@ -122,13 +124,17 @@ async function main(): Promise<number> {
     for (const look of looks) {
       if (look.at !== now) await page.evaluate((t) => window.__tt!.runTo(t), look.at)
       now = look.at
-      await page.evaluate(
-        ([p, daylight]) => {
-          window.__tt!.lockDaylight(daylight)
-          window.__tt!.setCameraPose(p)
+      const found = await page.evaluate(
+        ([p, daylight, entity]) => {
+          const tt = window.__tt!
+          tt.lockDaylight(daylight)
+          if (entity && !tt.cameraTo(entity)) return false
+          tt.setCameraPose(entity ? { ...p, target: tt.cameraPose()!.target } : p)
+          return true
         },
-        [look.pose, look.daylight] as const,
+        [look.pose, look.daylight, look.entity] as const,
       )
+      if (!found) throw new UsageError(`View ${look.name}: no ${look.entity} in "${values.scenario}" at ${look.at} s`)
       await page.waitForLoadState('networkidle') // models and hero detail load on first sight
       await page.waitForTimeout(1500)
       await page.waitForFunction(() => window.__tt!.heroSettled())

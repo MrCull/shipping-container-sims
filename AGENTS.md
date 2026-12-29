@@ -11,7 +11,7 @@ Package manager: **pnpm**. Stack, versions and scripts: `package.json`.
 ## Verification
 
 - Before handing work back after code changes, run **`pnpm run verify`**: every check, lint and the build, then only the unit tests your changed paths need. PRs to `main` run the same in CI. `pnpm run verify <branch>` compares with an integration branch; `pnpm run verify:all` runs every unit test; `pnpm test:sim <id>` runs one sim; `pnpm run lint:fix` applies ESLint fixes.
-- Browser smoke tests (`pnpm run test:smoke`, Playwright) are not part of `verify`. Run only the groups a change needs: `node scripts/smoke-select.mjs --base <branch> --head HEAD --grep` prints the pattern. Every PR that changes `src/` carries `smoke:<group>` labels.
+- Browser smoke tests (`pnpm run test:smoke`, Playwright) are not part of `verify`. Run only the groups a change needs: `node scripts/smoke-select.mjs --base <branch> --head HEAD --grep` prints the pattern. CI selects the same groups from the changed files: add a `smoke:<group>` label only for a group that selection misses, since every label restarts the PR's CI.
 - Whether `main` is green, which open PRs are ready to merge and which ones collide: `node scripts/pr-status.mjs`. Run it before starting on an area others may be changing.
 - PR branch behind `main`: merge `main` in with `scripts/sync-main.sh`. It settles the `ENGINE_VERSION` and golden clashes that two Terminal Twin PRs always have.
 - pnpm hands a literal `--` to the script: write `pnpm run lint --fix`.
@@ -68,7 +68,7 @@ Read the sim's guide before changing it (architecture, seams, tests, known pitfa
 - **No em dash**: never write the em dash character (U+2014) in any text (code, strings, comments, docs, commits, issues, PR bodies); use a comma, colon, full stop, brackets or "to". `scripts/check-no-em-dash.mjs` (part of `verify` and CI) fails on it.
 - **Volume and mute**: every sim sound plays through the shared audio store, with `gainFor(soundGain, channel)` (one-shot sounds, Web Audio gain nodes) or `followMasterGain(element, soundGain, channel)` (music, narration), never a fixed `volume`; `scripts/check-sim-audio-gain.mjs` (in `verify`) enforces it.
 - **App shell**: before changing audio controls, menu music, the home page, SEO (titles, sitemap, per-sim pages: generated, never hand-edited) or the build stamp, read `docs/agents/app-shell.md`.
-- **Keep the guides current**: a change to tooling, conventions or structure updates its doc in the same change. This file is read in every session, so it holds only rules every task needs and pointers; details go in `docs/agents/` or the sim's guide.
+- **Keep the guides current**: a change to tooling, conventions or structure updates its doc in the same change. This file is loaded in every session (through `CLAUDE.md`, which only imports it), so it holds only rules every task needs and pointers; details go in `docs/agents/` or the sim's guide.
 
 ## Plans
 
