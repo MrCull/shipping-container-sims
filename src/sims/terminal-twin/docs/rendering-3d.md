@@ -99,8 +99,10 @@ history behind the display time (display time never goes back). Ingest details: 
   instanced boxes; beyond about 0.3 m of box per pixel the wear map is not read (one noise read instead of three reads). Do not
   dirty every box: the owner asked for less dirt on 2026-11-12, and for wear that differs from box to box on 2026-12-26. Tests: `tests/box-paint.test.ts`.
 - **Shade between the stacks (`modules/stackShade.ts`, `tests/stack-shade.test.ts`).** `StackMap` is a small map of the yard
-  from above (0.6 m cells: height of the stack, share of the sky its top sees), worked out on the CPU for the cells round a yard
-  box that came or went (spread over frames, about 0.7 ms each on a laptop; the whole map, about 0.3 s, after a load or a jump). `patchStackShade` takes the hidden share from the
+  from above (0.6 m cells: height of the stack, share of the sky its top sees), worked out on the CPU. A yard box that
+  comes or goes changes the heights at once; the sky round it waits its turn, one place a frame, so fast playback costs no more per
+  frame than slow (the shade lags instead). The whole map is made again after a load or a jump, and nothing is worked out while the
+  shade is off. `patchStackShade` takes the hidden share from the
   sky light and reflections of boxes and paved ground: one texture read for a roof or the ground, three for a wall, no render
   pass. `QualityProfile.stackShade`: off on Low. A box in the air is above its cell and stays lit.
 - **Draw order.** Near boxes, far boxes, the rest, the apron, the sea (`renderOrder` in `ContainerInstancer.instanced` and

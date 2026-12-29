@@ -20,15 +20,15 @@ function at(map: StackMap, x: number, z: number): { height: number; sky: number 
 
 function mapOf(boxes: StandingBox[]): StackMap {
   const map = new StackMap(AREA)
-  for (const b of boxes) map.touch(b)
-  while (settle(map, boxes));
+  for (const b of boxes) map.add(b)
+  while (settle(map));
   return map
 }
 
 /** One update; true while it changed something. */
-function settle(map: StackMap, boxes: StandingBox[]): boolean {
+function settle(map: StackMap): boolean {
   const version = map.texture.version
-  map.update(boxes)
+  map.update()
   return map.texture.version !== version
 }
 
@@ -45,26 +45,43 @@ describe('stack shade map', () => {
 
   it('patches a box that came or went, and ends at the map made at once', () => {
     const map = mapOf(YARD)
-    const less = YARD.slice(1)
-    map.touch(YARD[0])
-    while (settle(map, less));
-    expect(at(map, 20, 10).height).toBe(0)
-    const fresh = new StackMap(AREA)
-    for (let i = 0; i < 700; i++) fresh.touch(less[i % less.length]) // so many waiting: the whole map in one update
-    fresh.update(less)
-    expect(settle(fresh, less)).toBe(false)
-    expect(Buffer.from(map.data).equals(Buffer.from(fresh.data))).toBe(true)
+    map.remove(YARD[0])
+    map.update()
+    expect(at(map, 20, 10).height).toBe(0) // the height at once, the sky round it in its turn
+    const back = box(45, 30, 5.8) // a second box on the lone one
+    map.add(back)
+    while (settle(map));
+    expect(Buffer.from(map.data).equals(Buffer.from(mapOf([YARD[1], YARD[2], back]).data))).toBe(true)
+  })
+
+  it('spreads the sky of many changes over the frames, one place a frame', () => {
+    const map = mapOf(YARD)
+    for (const b of YARD) map.remove(b)
+    let frames = 0
+    while (settle(map)) frames++
+    expect(frames).toBe(YARD.length)
+    expect(map.data.every((v, i) => v === (i % 4 === 1 ? 255 : 0))).toBe(true)
+  })
+
+  it('works nothing out while the shade is off, and catches up when it is on again', () => {
+    const map = mapOf(YARD)
+    setStackShade(false)
+    map.remove(YARD[0])
+    expect(settle(map)).toBe(false)
+    setStackShade(true)
+    expect(settle(map)).toBe(true)
+    expect(Buffer.from(map.data).equals(Buffer.from(mapOf(YARD.slice(1)).data))).toBe(true)
   })
 
   it('uploads only the rows round a changed box, and nothing when nothing changed', () => {
     const map = mapOf(YARD)
     map.texture.clearUpdateRanges()
-    map.touch(YARD[2])
-    map.update(YARD)
+    map.remove(YARD[2])
+    map.update()
     const uploaded = map.texture.updateRanges.reduce((n, r) => n + r.count, 0)
     expect(uploaded).toBeGreaterThan(0)
     expect(uploaded).toBeLessThan(map.data.length)
-    expect(settle(map, YARD)).toBe(false)
+    expect(settle(map)).toBe(false)
   })
 
   it('caps the size of the map of a large terminal', () => {
