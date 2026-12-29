@@ -43,4 +43,4 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 
 ## Keeping these docs current
 
-A change to engine behaviour, a strategy default, a KPI, a CLI flag or a renderer updates the matching doc in the same PR and bumps its `Checked against ENGINE_VERSION` line. Reports under `reports/` are records of past measurements: add new sections, do not rewrite old ones.
+A change to engine behaviour, a strategy default, a KPI, a CLI flag or a renderer updates the matching doc in the same PR. A PR that changes `ENGINE_VERSION` also bumps the `Checked against ENGINE_VERSION` line of each doc it changes (`verify` fails otherwise); any other PR leaves the line alone, unless you checked the whole doc against the current engine. Reports under `reports/` are records of past measurements: add new sections, do not rewrite old ones.

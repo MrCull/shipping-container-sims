@@ -1,6 +1,7 @@
 // Tests scripts/merge-pr.mjs: node --test scripts/test-merge-pr.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { sceneFiles, sourcesAt } from './scene-graph.mjs'
 import { describeMain, mainState, GATES, ownCommits, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
@@ -71,23 +72,40 @@ test('the newest run of a job counts, whatever the order, and replaced runs are 
   assert.match(refusal(pr, [check(GATES[1], 'failure'), ...passed]), /failure/)
 })
 
-test('a PR of a sim whose engine moved on main is stale; other changes on main are not', () => {
-  const engine = 'src/sims/terminal-twin/engine/simulation.ts'
-  const doc = 'src/sims/terminal-twin/docs/rendering-3d.md'
-  assert.match(staleReason([doc], [engine]), /newer terminal-twin engine.*sync-main/)
-  assert.equal(staleReason([doc], ['src/sims/terminal-twin/modules/water.ts']), null)
-  assert.equal(staleReason(['src/sims/yardshift/engine/a.ts', 'scripts/a.mjs'], [engine]), null)
-  assert.equal(staleReason([doc], []), null)
+const tt = 'src/sims/terminal-twin/'
+const scene = sceneFiles(sourcesAt('HEAD'))
+const same = { newerEngine: false, scene }
+const newer = { newerEngine: true, scene }
+
+test('a PR of the sim is stale once ENGINE_VERSION or a golden moved on main; other engine changes are not', () => {
+  const engine = `${tt}engine/simulation.ts`
+  const doc = `${tt}docs/rendering-3d.md`
+  assert.match(staleReason([doc], [engine], newer), /newer terminal-twin engine.*sync-main/)
+  assert.match(staleReason([doc], [`${tt}scenario/fixtures/yard-grouped.golden.json`], same), /newer terminal-twin engine/)
+  assert.equal(staleReason([doc], [engine], same), null)
+  assert.equal(staleReason([doc], [`${tt}modules/water.ts`], same), null)
+  assert.equal(staleReason(['src/sims/yardshift/engine/a.ts', 'scripts/a.mjs'], [engine], newer), null)
+  assert.equal(staleReason([doc], [], same), null)
 })
 
 test('a PR that changes what is drawn is stale once main has too; docs, tests and other sims are not', () => {
-  const tt = 'src/sims/terminal-twin/'
   const drawing = [`${tt}modules/water.ts`]
-  assert.match(staleReason(drawing, [`${tt}assets/models/shc/shc.glb`]), /changed what is drawn.*sync-main/)
+  assert.match(staleReason(drawing, [`${tt}assets/models/shc/shc.glb`], same), /changed what is drawn.*sync-main/)
+  for (const f of ['stackShade', 'landsideRenderer']) assert.match(staleReason([`${tt}modules/${f}.ts`], [`${tt}modules/${f}.ts`], same), /changed what is drawn/)
   for (const other of [`${tt}docs/rendering-3d.md`, `${tt}tests/water.test.ts`, 'src/sims/yardshift/modules/board.ts', 'scripts/a.mjs']) {
-    assert.equal(staleReason(drawing, [other]), null)
-    assert.equal(staleReason([other], drawing), null)
+    assert.equal(staleReason(drawing, [other], same), null)
+    assert.equal(staleReason([other], drawing, same), null)
   }
+})
+
+test('a window PR (#511) needs no sync after a drawing PR (#510) or another window PR (#508)', () => {
+  const at = (files) => files.map((f) => tt + f)
+  const cranePlan = at(['components/CranePlanCard.vue', 'components/CranePlanView.vue', 'engine/index.ts', 'i18n/messages.ts', 'modules/cranePlanText.ts', 'modules/cranePlanView.ts', 'modules/craneWork.ts', 'skin.css', 'store/twinStore.ts', 'worker/craneWork.ts', 'worker/engineHost.ts', 'worker/protocol.ts'])
+  const shading = at(['modules/containerInstancer.ts', 'modules/stackShade.ts', 'docs/rendering-3d.md', 'tests/stack-shade.test.ts'])
+  const bookings = at(['TerminalTwin.vue', 'components/GatehousePanel.vue', 'components/OverlayToggles.vue', 'composables/useTwinScene.ts', 'engine/index.ts', 'engine/query.ts', 'modules/escape.ts', 'modules/gateBookings.ts', 'modules/picking.ts', 'store/twinStore.ts', 'worker/engineHost.ts', 'worker/protocol.ts'])
+  assert.equal(staleReason(cranePlan, shading, same), null)
+  assert.equal(staleReason(cranePlan, bookings, same), null)
+  assert.match(staleReason(cranePlan, bookings, newer), /newer terminal-twin engine/)
 })
 
 test('main is red by its last finished run; cancelled runs say nothing and a newer one is mentioned', () => {

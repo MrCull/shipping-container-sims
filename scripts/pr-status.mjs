@@ -9,7 +9,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
-import { api, describeMain, notGreen, pages, pullRequest, readMain, refusal, staleReason } from './merge-pr.mjs'
+import { api, describeMain, mergeFacts, notGreen, pages, pullRequest, readMain, refusal, staleReason } from './merge-pr.mjs'
 
 /** The files git names as conflicted in `git merge-tree --write-tree --name-only` output. */
 export function conflictFiles(output) {
@@ -68,7 +68,7 @@ async function main() {
       const checks = pages(`commits/${head}/check-runs`, (page) => page.check_runs)
       // GitHub only says "blocked" while a required check runs: name the check instead
       const red = notGreen(checks)
-      const why = pr.draft ? 'it is a draft' : conflicts.length ? 'it conflicts with main' : red.length ? `not green: ${red.join(', ')}` : (refusal(pr, checks) ?? staleReason(files, changed(`${head}...${base}`)))
+      const why = pr.draft ? 'it is a draft' : conflicts.length ? 'it conflicts with main' : red.length ? `not green: ${red.join(', ')}` : (refusal(pr, checks) ?? staleReason(files, changed(`${head}...${base}`), mergeFacts({ head, base, parted: git(['merge-base', base, head]).trim() })))
       return { number, title: pr.title, why, behind: Number(git(['rev-list', '--count', `${head}..${base}`])), conflicts, files, head }
     }),
   )

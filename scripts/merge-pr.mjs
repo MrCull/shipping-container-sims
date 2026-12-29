@@ -13,6 +13,8 @@
 import { spawnSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { ENGINE, engineVersionOf } from './check-doc-engine-version.mjs'
+import { sceneFiles, sourcesAt } from './scene-graph.mjs'
 import { loadSelectionInputs, selectGroups } from './smoke-select.mjs'
 
 /** The squash message: the PR title with its number, then each commit's text (merges of main left out) without `Co-authored-by`, session links once at the end. */
@@ -72,27 +74,52 @@ export function notGreen(checks) {
 }
 
 /**
- * Why a green PR must be synced with main first, or null: main changed the engine of a sim this PR also changes, after
- * the PR's last sync. Its checks then ran against the old engine, and main went red twice that way (#474, #485: a guide the
- * PR changed named the old ENGINE_VERSION). The same when both changed what is drawn: each fits the triangle budget alone,
- * together they may not. Both lists hold paths changed since the PR and main parted.
+ * Why a green PR must be synced with main first, or null. Two cases, each of which its own green checks cannot see:
+ * - main has a newer engine (`newerEngine`: ENGINE_VERSION moved, or main changed a golden file) and the PR changes that
+ *   sim, so its checks ran against the old one: main went red twice that way (#474, #485).
+ * - both changed what is drawn: each fits the triangle budget alone, together they may not.
+ * `prFiles` and `mainFiles` hold the paths changed since the PR and main parted; `scene` the files the 3D scene is built
+ * from (`scripts/scene-graph.mjs`), on either side. `mergeFacts` reads the last two from git.
+ * @param {string[]} prFiles
+ * @param {string[]} mainFiles
+ * @param {{ newerEngine: boolean, scene: Set<string> }} facts
  */
-export function staleReason(prFiles, mainFiles) {
-  const sims = new Set(mainFiles.map((f) => /^src\/sims\/([^/]+)\/engine\//.exec(f)?.[1]).filter(Boolean))
-  const sim = [...sims].find((id) => prFiles.some((f) => f.startsWith(`src/sims/${id}/`)))
-  const why = sim
-    ? `main has a newer ${sim} engine than this PR was tested with`
-    : changesDrawing(prFiles) && changesDrawing(mainFiles)
-      ? 'main has changed what is drawn since this PR was tested, and so does this PR (one triangle budget for both)'
-      : null
+export function staleReason(prFiles, mainFiles, { newerEngine, scene }) {
+  const engineMoved = newerEngine || mainFiles.some((f) => f.startsWith(TWIN) && f.endsWith('.golden.json'))
+  const why =
+    engineMoved && prFiles.some((f) => f.startsWith(TWIN))
+      ? 'main has a newer terminal-twin engine than this PR was tested with'
+      : changesDrawing(prFiles, scene) && changesDrawing(mainFiles, scene)
+        ? 'main has changed what is drawn since this PR was tested, and so does this PR (one triangle budget for both)'
+        : null
   return why && `${why}: run scripts/sync-main.sh on its branch, push, and wait for CI`
 }
 
+/** The one sim with an engine version, goldens and a render budget. */
+const TWIN = 'src/sims/terminal-twin/'
 const selection = loadSelectionInputs(fileURLToPath(new URL('..', import.meta.url)))
 
-/** Whether these paths select the render budget test (group `weight` in scripts/smoke-map.txt). */
-function changesDrawing(files) {
-  return selectGroups({ labels: [], files, ...selection }).groups.some((g) => g.group === 'weight')
+/**
+ * Whether these paths can change what is drawn. Narrower than what CI tests: of the paths that select the render budget
+ * test (group `weight` in scripts/smoke-map.txt), a module counts only when the scene uses it, and the engine not at all
+ * (one that behaves differently has a new ENGINE_VERSION).
+ */
+function changesDrawing(files, scene) {
+  const drawn = files.filter((f) => !f.startsWith(`${TWIN}engine/`) && (!f.startsWith(`${TWIN}modules/`) || scene.has(f)))
+  return selectGroups({ labels: [], files: drawn, ...selection }).groups.some((g) => g.group === 'weight')
+}
+
+/** What `staleReason` needs besides the changed paths, for commits this clone has: the PR's head, its base branch's tip and where they parted. */
+export function mergeFacts({ head, base, parted }) {
+  const version = (ref) => engineVersionOf(git(['show', `${ref}:${ENGINE}`]))
+  return { newerEngine: version(parted) !== version(base), scene: new Set([...sceneFiles(sourcesAt(head)), ...sceneFiles(sourcesAt(base))]) }
+}
+
+function git(args) {
+  const r = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 1 << 26 })
+  if (r.error) throw r.error
+  if (r.status !== 0) throw new Error(r.stderr.trim() || `git ${args[0]} failed`)
+  return r.stdout
 }
 
 /**
@@ -150,10 +177,15 @@ export function ownCommits(pr, list = pages) {
   return list(`compare/${pr.base.ref}...${pr.head.sha}`, (page) => page.commits).map(({ commit }) => splitMessage(commit.message))
 }
 
-/** The paths changed on each side since the PR and main parted. */
-function changedSince(pr) {
-  const files = (range) => (api(`compare/${range}`).files ?? []).map((f) => f.filename)
-  return [files(`${pr.base.ref}...${pr.head.sha}`), files(`${pr.head.sha}...${pr.base.ref}`)]
+/** `staleReason` for a PR, its commits fetched first: a cloud session's clone is shallow. */
+function staleNow(pr) {
+  const compare = (range) => api(`compare/${range}`)
+  const own = compare(`${pr.base.ref}...${pr.head.sha}`)
+  const main = compare(`${pr.head.sha}...${pr.base.ref}`)
+  const commits = { head: pr.head.sha, base: own.base_commit.sha, parted: own.merge_base_commit.sha }
+  git(['fetch', '-q', '--no-tags', 'origin', `pull/${pr.number}/head`, commits.base, commits.parted])
+  const names = (c) => (c.files ?? []).map((f) => f.filename)
+  return staleReason(names(own), names(main), mergeFacts(commits))
 }
 
 async function main(argv) {
@@ -167,7 +199,7 @@ async function main(argv) {
   console.log(`${subject}\n\n${body}\n`)
   const main = readMain()
   console.log(describeMain(main))
-  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)) ?? staleReason(...changedSince(pr)) ?? (main.red && !argv.includes('--fixes-main') ? 'main is red: mend it first, or pass --fixes-main when this PR does' : null)
+  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)) ?? staleNow(pr) ?? (main.red && !argv.includes('--fixes-main') ? 'main is red: mend it first, or pass --fixes-main when this PR does' : null)
   if (why) {
     console.error(`merge-pr: refused: #${number}: ${why}`)
     return 1

@@ -1,5 +1,5 @@
-/** The Vite server and the browser with this machine's GPU that `tt:looks` and `tt:frame-bench` share. */
-import { chromium, type Browser } from '@playwright/test'
+/** The Vite server and the browser that `tt:looks`, `tt:window` and `tt:frame-bench` share. */
+import { chromium, type Browser, type Page } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { createServer, type AddressInfo } from 'node:net'
@@ -50,4 +50,12 @@ export async function launch(software: boolean): Promise<Browser> {
   }
   const executablePath = [process.env.CHROMIUM_PATH, '/opt/pw-browsers/chromium'].find((p) => p && existsSync(p))
   return chromium.launch({ executablePath, args })
+}
+
+/** Adds the page's errors, thrown or logged, to `errors` as they come. */
+export function collectErrors(page: Page, errors: string[]): void {
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  page.on('pageerror', (e) => errors.push(e.message))
 }
