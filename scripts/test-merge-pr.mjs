@@ -1,7 +1,7 @@
 // Tests scripts/merge-pr.mjs: node --test scripts/test-merge-pr.mjs
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { describeMain, mainState, GATES, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
+import { describeMain, mainState, GATES, ownCommits, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -25,6 +25,14 @@ test('leaves merges of main out of the message', () => {
 test('splits a REST commit message into headline and body', () => {
   assert.deepEqual(splitMessage(`One\r\n\r\nWhy.\n\n${session}`), { messageHeadline: 'One', messageBody: `Why.\n\n${session}` })
   assert.deepEqual(splitMessage('One'), { messageHeadline: 'One', messageBody: '' })
+})
+
+test('takes the commits main lacks now, not those since the base GitHub last recorded', () => {
+  const asked = []
+  const list = (path, pick) => (asked.push(path), pick({ commits: [{ commit: { message: 'One\n\nWhy.' } }] }))
+  const commits = ownCommits({ base: { ref: 'main', sha: 'old' }, head: { sha: 'abc' } }, list)
+  assert.deepEqual(asked, ['compare/main...abc'])
+  assert.deepEqual(commits, [{ messageHeadline: 'One', messageBody: 'Why.' }])
 })
 
 const pr = { state: 'open', draft: false, merged: false, mergeable_state: 'clean' }
