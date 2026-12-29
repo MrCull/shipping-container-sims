@@ -48,6 +48,27 @@ export interface PlanBand {
   colTo: number
 }
 
+/** How far a bay has slipped: its whole visit as first planned, and when it really ended or should end now. */
+export interface BaySlip {
+  bay: number
+  col: number
+  stsId: string
+  planFromS: number
+  planToS: number
+  toS: number
+  /** Every package of the bay is worked: `toS` really happened. */
+  done: boolean
+  /** Positive = late. */
+  slipS: number
+}
+
+/** The same for a crane: when its last bay was first due, and when it ends now. */
+export interface CraneSlip {
+  dueS: number
+  endS: number
+  slipS: number
+}
+
 export interface PlanConflictMark {
   stsA: string
   stsB: string
@@ -73,6 +94,9 @@ export interface CranePlanModel {
   columns: PlanColumn[]
   bands: PlanBand[]
   bars: PlanBar[]
+  /** One per column. */
+  baySlips: BaySlip[]
+  craneSlips: Record<string, CraneSlip>
   /** Time ticks (s), every hour when the span allows it. */
   ticks: number[]
   conflicts: PlanConflictMark[]
@@ -86,6 +110,9 @@ export interface CranePlanModel {
   finishS: number
   plannedFinishS: number
 }
+
+/** Within this of the first plan reads as on time (s). */
+export const ON_TIME_S = 60
 
 export const CRANE_COLOURS = 8
 
@@ -158,6 +185,30 @@ export function buildCranePlanModel(view: CranePlanView, sizeClass: VesselSizeCl
     }
   })
 
+  const baySlips = columns.map((c, col): BaySlip => {
+    const own = bars.filter((b) => b.col === col)
+    const planToS = Math.max(...own.map((b) => b.details.plannedEndS))
+    const toS = Math.max(...own.map((b) => b.toS))
+    return {
+      bay: c.bay,
+      col,
+      stsId: c.stsId,
+      planFromS: Math.min(...own.map((b) => b.details.plannedStartS)),
+      planToS,
+      toS,
+      done: own.every((b) => b.actual && b.details.actualEndS !== null && b.details.actualEndS <= displayS),
+      slipS: toS - planToS,
+    }
+  })
+  const craneSlips = Object.fromEntries(
+    bands.map((b): [string, CraneSlip] => {
+      const own = baySlips.filter((s) => s.stsId === b.stsId)
+      const dueS = Math.max(...own.map((s) => s.planToS))
+      const endS = Math.max(...own.map((s) => s.toS))
+      return [b.stsId, { dueS, endS, slipS: endS - dueS }]
+    }),
+  )
+
   const conflicts = view.conflicts.map((w) => ({
     stsA: w.stsA,
     stsB: w.stsB,
@@ -184,6 +235,8 @@ export function buildCranePlanModel(view: CranePlanView, sizeClass: VesselSizeCl
     columns,
     bands,
     bars,
+    baySlips,
+    craneSlips,
     ticks: timeTicks(t0, t1),
     conflicts,
     obstacles,

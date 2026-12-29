@@ -48,6 +48,8 @@ export type QueryKind =
   | 'bayView'
   /** `CranePlanView` of one vessel (#288): the crane plan with recalculated times and predicted conflicts, or null. */
   | 'cranePlan'
+  /** `CraneWork[]` of one vessel: when each crane started, its set-downs and its waits, for the Crane plan view's cards. */
+  | 'craneWork'
   /** `PlanAccuracy[]` (#288): predicted against actual per vessel with a plan. */
   | 'planAccuracy'
   /** `VesselStatusInput` of one vessel (spec #126): ETA, berth times, mooring time and moves per STS. */
