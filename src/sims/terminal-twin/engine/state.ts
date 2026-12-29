@@ -569,7 +569,10 @@ export interface Appointment {
   id: string
   windowIndex: number
   arriveAtS: number
+  /** The booked job. */
   transaction: TruckTransactionKind
+  /** The job first asked for, when it could not be done at that time and was swapped while booking (#525). */
+  askedFor?: TruckTransactionKind
 }
 
 export interface AppointmentBook {

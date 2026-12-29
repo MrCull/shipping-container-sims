@@ -49,6 +49,7 @@ describe.each(BIG)('yard mix: %s', (name) => {
     expect(mixed).toEqual([])
   })
 
+  // the imports are the exception: they are spread over every block so their trucks do not all queue for the same few (#525, tests/booked-jobs.test.ts)
   it('keeps a big group to a few blocks (groups form blocks of stacks)', () => {
     const blocksOf = new Map<string, Set<string>>()
     const count = new Map<string, number>()
@@ -56,7 +57,7 @@ describe.each(BIG)('yard mix: %s', (name) => {
       blocksOf.set(key, (blocksOf.get(key) ?? new Set()).add(p.blockId))
       count.set(key, (count.get(key) ?? 0) + 1)
     }
-    const big = [...blocksOf].filter(([key]) => (count.get(key) as number) >= 100)
+    const big = [...blocksOf].filter(([key]) => key !== 'IMP' && (count.get(key) as number) >= 100)
     expect(big.length).toBeGreaterThan(0)
     for (const [, blocks] of big) expect(blocks.size).toBeLessThanOrEqual(11) // #207: 8 before the exports and groups were spread over the blocks (of 16); 11 under tier-first load stowage (#448)
   })

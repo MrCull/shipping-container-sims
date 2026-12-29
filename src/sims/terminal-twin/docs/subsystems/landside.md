@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.82.0.
+Checked against ENGINE_VERSION 0.83.0
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -33,6 +33,7 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | `mix` | dropExport 0.25, pickImport 0.3, dropEmpty 0.1, pickEmpty 0.1, dual 0.25 | transaction weights |
 | `importDwell` | lognormal, median 3 days, sigma 0.6 | time before a stacked box may be collected |
 | `exportWindow` | 1 to 5 days before ETA | when an export may be delivered |
+| `exportsForLaterCalls` | absent (off); on in every preset | exports are for ships calling after the simulated day (#525), below |
 | `gate` | 4 in, 4 out, 40 s in, 20 s out, variation 0 %, OOG lane | `DEFAULT_GATE` |
 | `drive` | vMax 8 m/s, accel 1, decel 1.5 | truck motion |
 | `scripted` | none | `[{atS, transaction}]` fixed arrivals |
@@ -109,7 +110,7 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   change. Each `TruckArrivalDue` schedules the next. Scripted trucks are scheduled at `ScenarioStarted`.
 - **Feasibility** (`feasibleKinds`): `pickImport` / `pickEmpty` need a box in its own slot with `pickupReadyAt <= now`,
   no `truckClaim`, not `allocatedTo` a package (`eligiblePickups`); `dropExport` needs an export vessel
-  (`exportVessels`); `dual` = both; `dropEmpty` is always possible. The mix is restricted to feasible kinds; nothing
+  (`exportVessels`) or `exportsForLaterCalls`; `dual` = both; `dropEmpty` is always possible. The mix is restricted to feasible kinds; nothing
   feasible (or an infeasible scripted or booked kind) falls back to `dropEmpty` (`TruckArrived.fallback`, KPI
   `fallbacks`).
 - **`pickupReadyAt`:** set at `AscStacked` (not a rehandle) to `now + sampleDwell(importDwell)` for a discharged box
@@ -123,6 +124,11 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
 - **Export windows:** legacy and pre-filled starts accept vessels `scheduled` inside `[minBeforeEtaS, maxBeforeEtaS]`
   before ETA with `load > 0` and a free cell. Empty and warm-up starts accept any not-departed vessel with undelivered
   bookings whose window has opened, also after arrival (its load waits for them).
+- **Exports for later calls** (`exportsForLaterCalls`, #525): the ships of a preset all arrive within hours, long after
+  their exports were due, so trucks bring exports for ships of the days after. The box is stored like a pre-filled export
+  (`vesselId 'POOL'`, direction `EXPORT`, outbound vessel unknown, never collectable); its leg has no `vesselId` or
+  `slotId`, and the loads of the run's ships stay as planned. With an empty or warm-up start the bookings of the run's
+  ships still come first.
 - `announcePicks` creates each pick's retrieval `AscJob` at `TruckArrived`, so the block it belongs to is fixed then
   and rehandles may start (once the truck holds a stall, see [yard.md](yard.md#rehandles)).
 
@@ -134,7 +140,12 @@ demand = profile rate at the window's clock hour x window x product of overlappi
 one draw; booked = min(demand, cap); each booking gets a uniform arrival in its window and a transaction from `mix`.
 `appointmentCap` = min(gate `inLanes x windowS / inProcessingS`, stalls `x windowS / stallServiceS`, `maxPerWindow`);
 `windowS` default `DEFAULT_APPOINTMENT_WINDOW_S` 1800, `stallServiceS` default `DEFAULT_STALL_SERVICE_S` 300 [A].
-Rejected demand is counted, never booked. Booked kinds are forced like scripted ones (infeasible falls back).
+**Swap while booking** (`swapImpossibleJobs`, #525): in arrival order, a booking whose job cannot be done at its time gets
+another job of the mix that can, and keeps the first in `askedFor` (KPI `appointments.swapped`). `jobSupply` says what will
+be there: boxes in the yard from `pickupReadyAt`, boxes still aboard from an expected time (berth on arrival, 25 moves per
+crane hour, median dwell), export windows, less the boxes earlier bookings take and the empties vessels load. If no job of
+the mix is possible the booking keeps its job.
+Rejected demand is counted, never booked. Booked kinds are forced like scripted ones (infeasible on arrival falls back, the last resort: no truck in the first 4 h of the peak day).
 `TruckArrivalDue`/`TruckArrived` carry `appointmentId`. Not modelled: ANPR, early or late arrival behaviour.
 
 ## Truck turn
@@ -311,6 +322,10 @@ zeroes `state.kpis.landside` with the other KPIs at `WarmUpEnded` (see [yard.md]
 gate and stalls: [browser-host.md](../browser-host.md), [rendering-3d.md](../rendering-3d.md).
 
 ## Known gaps
+
+- "Small automated" has no stock of empties at the start, so `pickEmpty` is not possible until a delivered or discharged
+  empty has stood its dwell; it has no bookings, so its trucks draw another job.
+- On a full peak day more trucks ask for an import than the yard holds, so evening bookings are swapped, mostly for exports.
 
 - No setup-dialog fields for the landside (use fixtures or `config.landside`).
 - A truck always drives to its holding position even if a stall frees on the way; a truck declined by the stall

@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.82.0.
+Checked against ENGINE_VERSION 0.83.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -53,7 +53,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `cargo` | lines weights, sizeMix, emptyShare, `reeferShare` (drawn by id hash, not an RNG stream) |
 | `endConditions` | `{ vesselsCompleted?, simDurationS?, moves? }`; first met ends the run; none set = all scheduled vessels |
 | `shcs?`, `yard?` | SHC fleet (`{ id, twinCarry? }`: may lift two 20s at once); blocks (+ `ascsPerBlock` 1 or 2, `reserveShare` 0 to `MAX_YARD_RESERVE` 0.5, `loadReleaseAhead` 0 to `MAX_LOAD_RELEASE_AHEAD` 20) |
-| `yardStart?` | `{ mode: 'prefilled' \| 'warmup' \| 'empty', targetPct (60), warmUpS (48 h), mix? }`; absent = legacy start (`scenario/exportYard.ts#planExportYard`) |
+| `yardStart?` | `{ mode: 'prefilled' \| 'warmup' \| 'empty', targetPct (60), warmUpS (48 h), mix?, importsReadyPct? }`; absent = legacy start (`scenario/exportYard.ts#planExportYard`) |
 | `measurementWarmUpS?` | measurement warm-up (s, #311) for any yard start: KPIs and end conditions count only after it; overrides a `warmup` start's `warmUpS`; 0 = none (`measurementWarmUpOf`) |
 | `apron?`, `queueAreas?` | lane-graph geometry overrides; SHC queue areas (see [subsystems/horizontal.md](subsystems/horizontal.md)) |
 | `subsystems?` | `real \| instant \| off` per quay, berth, yard, shc, asc, landside; `boom`: `real \| off` (#298, default `off`). `real` moves STS booms (raise before mooring and unmooring, lower before work, idle cranes boom up, settings in `kinematics.sts.boom*`, see [subsystems/quay.md](subsystems/quay.md)); `off` keeps every boom at the working angle with no boom events. The TTI presets set `boom: 'real'`. |
@@ -88,6 +88,8 @@ block X from `deriveBlockXs`.
 | `TTI Algeciras baseline` (`TTI_PRESET_NAME`), seed 2026 | 850 m, STS101 to STS108, 16 blocks (`TTI_BLOCKS`) x 2 ASC x 8 rows x 45 bays (`TTI_BAYS`) x 5 tiers, 23 SHC, gate 3 in / 3 out + OOG; 4 vessels every 3 h +/- 900 s (size mix ulcv 2, neo-panamax 3, panamax 3, feedermax 2; `TTI_FLOW_MIX` 8/7/85); yard prefilled 60 % with mix import 25 / export 10 / transshipment 65; empty pool 1,200 (max age 7 days); truck scale 1; TTI access road; reefers `TTI_REEFERS` (8 %, rows 1 and 2 powered); load release-ahead 4; yard reserve 0.1 |
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
 | `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
+
+Every preset has `yardStart.importsReadyPct` 75 (`IMPORTS_READY_PCT`, [A]) and `landside.exportsForLaterCalls` (#525).
 
 Preset constants (`scenario/presets.ts` and `terminals/tti-algeciras/constants.ts`, the latter re-exported from presets):
 

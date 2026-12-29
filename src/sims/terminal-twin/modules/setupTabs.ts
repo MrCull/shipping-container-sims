@@ -39,6 +39,7 @@ export const CHECK_KEY_TABS: Record<string, SetupTab> = {
   'setup.check.shcCount': 'yard',
   'setup.check.trucks': 'yard',
   'setup.check.stallReverse': 'yard',
+  'setup.check.importsReady': 'yard',
   'setup.check.startNeedsLandside': 'yard',
   'setup.check.measurementWarmUp': 'yard',
   'setup.check.warmUpOverridden': 'yard',

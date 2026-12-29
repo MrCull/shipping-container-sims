@@ -467,3 +467,41 @@ The baseline to its end (seed 2026, four vessels, 4,624 moves both times) takes 
 At moves scale 1 (seed 1, first 4 h) turnaround falls from 58.0 to 18.1 min. No invariant violations in any run.
 
 **Outcome.** The gate queue was the road. Over 12 h the same trucks are handled either way, so what falls is their wait. In the first 4 h trucks now arrive at the stalls faster than the ASCs clear them, so service there takes longer. Crane moves do not change measurably. The parts (lane, turnaround, rolling corners) were not measured apart.
+
+## Step: booked trucks do the job they booked (#525, ENGINE_VERSION 0.82.0 to 0.83.0)
+
+**Question.** On the peak day 71 % of the trucks brought an empty instead of the job they booked: no ship could take an export and no import was ready. What do truck times look like with the booked mix of jobs?
+
+**Change.** Trucks bring exports for ships calling after the simulated day; 75 % of the starting imports are ready at t = 0; a job that cannot be done is swapped while booking; the starting imports are spread over all blocks.
+
+**Method.** "TTI Algeciras, peak day", moves scale 1, first 4 h, seeds 1 to 7 and 99 on both engines, differences paired by seed with 95 % confidence intervals. The full day (to the fifth vessel) is one seed, 99.
+
+| KPI, first 4 h | 0.82.0 | 0.83.0 | Difference |
+|---|---|---|---|
+| Trucks that brought an empty instead (of 576) | 407 | 0 | -407 +/- 6 |
+| Truck turnaround | 17.3 min | 19.9 min | +2.6 +/- 0.6 min |
+| Trucks out | 561 | 561 | 0 +/- 2 |
+| Longest gate queue | 48 | 41 | -7 +/- 4 |
+| Service at the stall | 178 s | 400 s | +221 +/- 35 s |
+| Boxes dropped / collected | 460 / 107 | 342 / 372 | -118 +/- 6 / +265 +/- 12 |
+| Yard rehandles | 408 | 554 | +146 +/- 29 |
+| Crane moves | 695 | 660 | -35 +/- 23 |
+
+| Full day, seed 99 | 0.82.0 | 0.83.0 |
+|---|---|---|
+| Drop export / dual / pick import / pick empty / drop empty | 0 / 0 / 260 / 182 / 1,186 | 476 / 343 / 368 / 221 / 220 |
+| Brought an empty instead | 1,008 of 1,628 | 0 of 1,628 |
+| Swapped while booking | not possible | 170 (10.4 %), the first at 18:40 |
+| Truck turnaround, mean / longest | 13.7 / 93 min | 15.3 / 66 min |
+| Fifth vessel done | 72.0 h | 71.0 h |
+| Crane moves | 9,163 | 9,163 |
+
+No invariant violations in any run.
+
+**Share of imports ready.** Bookings swapped over the day on seed 99, from the booking plan alone: 33 % at a share of 0, 26 % at 25, 18 % at 50, 10 % at 75, 6 % at 90, 3 % at 100. At 75 the first swap is in the evening. The yard holds fewer imports than the day's trucks ask for, so some swaps remain at any share.
+
+**Where the imports stand.** Grouped, the pre-fill had put almost all of them in B13, B15 and B16. With the booked mix and that yard (seed 99, half the imports ready) turnaround in the first 4 h was 78 min and 334 trucks were still queueing; spread over the 16 blocks it is about 20 min.
+
+**Older figures.** Every peak-day truck time in this file and in `realistic-volume-reports.md` measured before 0.83.0 comes from the skewed mix of mostly empty drop-offs, the 0.80.0, 0.81.0 and 0.82.0 steps above included. Both sides of those comparisons had the same mix, so their direction probably holds, but not their minutes. "TTI Algeciras baseline" had no exports or dual visits either (0 of 351 trucks in 12 h, now 195 of 402).
+
+**Not explained.** The crane moves lost in the first 4 h: the yard cranes now also dig out and hand over 265 more boxes to trucks, which probably delays the quay. Over the full day the same moves are done.

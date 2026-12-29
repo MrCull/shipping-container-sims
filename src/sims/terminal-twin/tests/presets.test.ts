@@ -1,7 +1,7 @@
 /** TT-15: the three presets load, validate cleanly and run headless to their end condition with every invariant passing. */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, validateScenario } from '../engine'
-import { presets, TTI_BAYS, TTI_MOVES_SCALE } from '../scenario/presets'
+import { IMPORTS_READY_PCT, presets, TTI_BAYS, TTI_MOVES_SCALE } from '../scenario/presets'
 
 describe('presets', () => {
   it('offers TTI Algeciras baseline, Small automated and TTI Algeciras, peak day', () => {
@@ -110,6 +110,6 @@ describe('presets', () => {
   }, 120_000)
 
   it('Small automated is pre-filled to 60%', () => {
-    expect(presets['Small automated']().yardStart).toEqual({ mode: 'prefilled', targetPct: 60 })
+    expect(presets['Small automated']().yardStart).toEqual({ mode: 'prefilled', targetPct: 60, importsReadyPct: IMPORTS_READY_PCT })
   })
 })

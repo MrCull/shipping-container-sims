@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.82.0.
+Checked against ENGINE_VERSION 0.83.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -366,7 +366,9 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 - Phases of a visit: queueing, checked in and to the block (`TruckGateStarted` to `TruckAtStall`), at the yard crane (to
   `TruckInterchangeDone`), driving out. On-time card: a late truck that arrived before its slot ended was held up by
   the queue.
-- Job changed (`swapped`): the engine turns a booked job into an empty drop-off when no box or ship is ready for it.
+- Job changed (`swapped`): the engine turns a booked job into an empty drop-off when no box or ship is ready for it. Rare
+  since 0.83.0, because a job that cannot be done is already swapped while booking (#525); the panel shows the job booked
+  then, not the one first asked for (`Appointment.askedFor`). An export for a ship after the run has no ship here.
 - Without `landside.appointments` (the baseline) trucks are not booked: the panel says so and lists arrivals per hour.
 - Tests: `tests/gate-bookings.test.ts`, `tests/components/gatehouse-panel.test.ts`, `tests/picking.test.ts`,
   `tests/browser/gatehouse.smoke.ts`.

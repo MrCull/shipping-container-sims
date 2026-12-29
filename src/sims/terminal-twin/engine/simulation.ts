@@ -85,7 +85,11 @@ import { assertValidScenario } from '../scenario/validate'
 // further from the stalls: trucks reverse into their stall from the lane and no longer hold the road. Every landside ends
 // in the wide turnaround (`landside.teardropLoop` is gone), and trucks take every corner rolling. A truck leaving a
 // holding position backs out along the road before it drives off. Event-log hashes and the landside goldens change.
-export const ENGINE_VERSION = '0.82.0'
+// 0.83.0 (#525): booked trucks do the job they booked. In the presets trucks bring exports for ships calling after the simulated
+// day (`landside.exportsForLaterCalls`) and 75 % of the starting imports are ready at t = 0 (`yardStart.importsReadyPct`); a
+// booking whose job cannot be done at its time is swapped while booking (`Appointment.askedFor`, KPI `appointments.swapped`);
+// a grouped pre-fill spreads the imports over the blocks. Event-log hashes and the goldens with these change.
+export const ENGINE_VERSION = '0.83.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

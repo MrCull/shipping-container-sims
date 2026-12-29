@@ -8,7 +8,8 @@
  * restricted to what the terminal can serve right now (demand consistency):
  *
  *   pickImport / pickEmpty  a box that stands in the yard and whose dwell has elapsed
- *   dropExport              a vessel inside its export window (default 1–5 days before ETA)
+ *   dropExport              a vessel inside its export window (default 1–5 days before ETA), or a ship calling after
+ *                           the simulated day (`exportsForLaterCalls`, #525): the box is only stored in the yard
  *   dropEmpty               always possible; also the fallback when nothing else is
  *   dual                    drop an export and pick an import in one visit
  *
@@ -72,13 +73,13 @@ import { byProfileStowage, loadStowageOf } from '../../scenario/loadBooking'
 import { profileKey, profileOfContainer } from '../../scenario/loadProfile'
 import { makeContainerState } from '../../scenario/containerFactory'
 import { drawContainerProps } from '../../scenario/containerProps'
-import { sampleDwell } from '../../scenario/dwell'
+import { sampleDwell, typicalDwell } from '../../scenario/dwell'
 import { compareKeys, loadSequenceKey } from '../../scenario/exportYard'
-import type { ContainerSize, LandsideConfig, TruckTransactionKind } from '../../scenario/types'
+import type { ContainerSize, LandsideConfig, TruckTransactionKind, VesselConfig } from '../../scenario/types'
 import { DEFAULT_LANDSIDE } from '../../scenario/builder'
 import { vesselClass, vesselSlotId } from '../../scenario/vesselClasses'
 import { robStackFloors } from '../../scenario/stackFloors'
-import { appointmentWindowS, planAppointments } from '../appointments'
+import { appointmentWindowS, planAppointments, type JobSupply } from '../appointments'
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { admittedPicksKeepRoom, rehandleRoomFor } from './rehandle'
 import { TripBuilder, blockRoom, waypoints, type Waypoint } from './shc'
@@ -211,30 +212,75 @@ export function undeliveredBookings(ctx: EngineContext, vesselId: string): Conta
   return found.sort((a, b) => compareKeys(a.key, b.key)).map((f) => f.box)
 }
 
+/** Whether a vessel's export window is open at time `t`; with an empty start it stays open once the vessel has arrived (its load waits for the trucks). */
+function exportWindowOpen(ctx: EngineContext, v: VesselConfig, t: number): boolean {
+  const { minBeforeEtaS, maxBeforeEtaS } = landsideOf(ctx.config).exportWindow
+  const untilEta = v.arrivalS - t
+  return untilEta <= maxBeforeEtaS && (untilEta >= minBeforeEtaS || (trucksDeliverBookings(ctx.config) && untilEta <= 0))
+}
+
+/** #525: trucks may bring exports for ships that call after the simulated day. */
+const exportsForLaterCalls = (ctx: EngineContext): boolean => landsideOf(ctx.config).exportsForLaterCalls === true
+
+/** [A] #525: moves per crane hour assumed when a booking counts on a box that is still aboard (a typical gross crane rate). */
+const EXPECTED_MOVES_PER_STS_HOUR = 25
+
+/**
+ * What the bookings made now may count on later (#525): the boxes in the yard from the time each is ready, the boxes still
+ * to be discharged from the time they are expected (a berth on arrival, the usual crane rate, the usual dwell) and the
+ * vessels' export windows. A box that turns out later than expected leaves the truck the last resort, an empty.
+ */
+function jobSupply(ctx: EngineContext): JobSupply {
+  const { state, config } = ctx
+  const dwellS = typicalDwell(landsideOf(config).importDwell)
+  const vessels = new Map(config.vessels.map((v) => [v.id, v]))
+  const cranes = (v: VesselConfig) => Math.max(1, Math.min(v.maxSts, config.sts.length))
+  const discharged = new Map<string, number>()
+  const readyAt: Record<'full' | 'empty', number[]> = { full: [], empty: [] }
+  for (const c of Object.values(state.containers)) {
+    const list = c.full ? readyAt.full : readyAt.empty
+    if (c.custody.kind === 'yardSlot' && c.pickupReadyAt !== undefined) list.push(c.pickupReadyAt)
+    if (c.custody.kind !== 'vesselSlot') continue
+    const v = vessels.get(c.vesselId) as VesselConfig
+    const nth = (discharged.get(v.id) ?? 0) + 1
+    discharged.set(v.id, nth)
+    if (c.onwardVesselId === undefined) list.push(v.arrivalS + config.quay.mooringS + (nth * HOUR_S) / (EXPECTED_MOVES_PER_STS_HOUR * cranes(v)) + dwellS)
+  }
+  const undelivered = new Map(config.vessels.map((v) => [v.id, undeliveredBookings(ctx, v.id).length]))
+  return {
+    importsReadyAt: readyAt.full,
+    emptiesReadyAt: readyAt.empty,
+    emptiesHeld: Object.values(state.vesselSlots).filter((s) => s.emptyReq).length,
+    takesExport: (t, booked) => {
+      if (exportsForLaterCalls(ctx)) return true
+      const open = config.vessels.filter((v) => exportWindowOpen(ctx, v, t))
+      if (trucksDeliverBookings(config)) return open.reduce((n, v) => n + (undelivered.get(v.id) as number), 0) > booked
+      return open.some((v) => v.load > 0)
+    },
+  }
+}
+
 /**
  * Vessels a truck may deliver an export box for now, with the number of boxes to deliver (weights). Normally the
  * vessels inside their export window that load something; with an empty start, any vessel that still lacks booked
- * boxes and whose window is open (min to max before ETA), or that has arrived (its load waits for the trucks).
+ * boxes and whose window is open (min to max before ETA), or that has arrived (its load waits for the trucks). With
+ * `exportsForLaterCalls` the exports beyond those bookings go to no vessel of the run.
  */
 export function exportVessels(ctx: EngineContext): { vesselId: string; weight: number }[] {
-  const cfg = landsideOf(ctx.config)
   const { state } = ctx
   const out: { vesselId: string; weight: number }[] = []
   if (trucksDeliverBookings(ctx.config)) {
     for (const v of ctx.config.vessels) {
       if (state.vessels[v.id].status === 'departed') continue
       const n = undeliveredBookings(ctx, v.id).length
-      const untilEta = v.arrivalS - state.now
-      // inside the window; once the vessel has arrived its load waits for the remaining boxes, so late trucks still count
-      const inWindow = untilEta <= cfg.exportWindow.maxBeforeEtaS && (untilEta >= cfg.exportWindow.minBeforeEtaS || untilEta <= 0)
-      if (n > 0 && inWindow) out.push({ vesselId: v.id, weight: n })
+      if (n > 0 && exportWindowOpen(ctx, v, state.now)) out.push({ vesselId: v.id, weight: n })
     }
     return out
   }
+  if (exportsForLaterCalls(ctx)) return out
   for (const v of ctx.config.vessels) {
     if (state.vessels[v.id].status !== 'scheduled') continue
-    const untilEta = v.arrivalS - state.now
-    if (v.load > 0 && untilEta >= cfg.exportWindow.minBeforeEtaS && untilEta <= cfg.exportWindow.maxBeforeEtaS && extraLoadCellOf(ctx, v.id, '40'))
+    if (v.load > 0 && exportWindowOpen(ctx, v, state.now) && extraLoadCellOf(ctx, v.id, '40'))
       out.push({ vesselId: v.id, weight: v.load })
   }
   return out
@@ -315,7 +361,7 @@ function newBox(ctx: EngineContext, owner: string, full: boolean, vesselId: stri
       reefer,
       direction: full ? 'EXPORT' : 'STORAGE', // a truck brings either an export (booked to `vesselId`) or an empty for storage
       inbound: { kind: 'truck', id: owner },
-      outboundVesselId: full ? vesselId : undefined,
+      outboundVesselId: full && vesselId !== POOL_VESSEL_ID ? vesselId : undefined, // an export for a later call has no vessel in the run
       arrivalS: state.now,
     }),
   })
@@ -331,7 +377,7 @@ interface Plan {
 /** Which transactions the terminal can serve now. */
 function feasibleKinds(ctx: EngineContext): Record<TruckTransactionKind, boolean> {
   const { state } = ctx
-  const exports = exportVessels(ctx).length > 0
+  const exports = exportsForLaterCalls(ctx) || exportVessels(ctx).length > 0
   const { imports, empties } = hasEligiblePickups(state)
   return { dropExport: exports, pickImport: imports, dropEmpty: true, pickEmpty: empties, dual: exports && imports }
 }
@@ -361,6 +407,11 @@ function makeLegs(ctx: EngineContext, truck: string, transaction: TruckTransacti
   const drop = (purpose: 'export' | 'empty') => {
     if (purpose === 'export') {
       const vessels = exportVessels(ctx)
+      if (vessels.length === 0) {
+        // #525: an export for a ship that calls after the simulated day: stored in the yard, booked to no vessel of the run
+        legs.push({ kind: 'drop', purpose, containerId: newBox(ctx, truck, true, POOL_VESSEL_ID).id, done: false })
+        return
+      }
       const total = vessels.reduce((s, v) => s + v.weight, 0)
       let r = rng() * total
       let chosen = vessels[vessels.length - 1]
@@ -1348,7 +1399,7 @@ export const landsideReactors: ReactorMap = {
     if (state.subsystems.landside === 'off') return
     if (landsideOf(ctx.config).appointments) {
       // TT-R15: appointment windows replace the Poisson arrivals; every booking is one arrival at its time
-      const plan = planAppointments(ctx.config, () => landsideRandom(state))
+      const plan = planAppointments(ctx.config, () => landsideRandom(state), jobSupply(ctx))
       landside(state).appointments = { windowS: appointmentWindowS(ctx.config), capPerWindow: plan.capPerWindow, windows: plan.windows, rejected: plan.rejected, list: plan.appointments }
       for (const a of plan.appointments) ctx.schedule('TruckArrivalDue', a.arriveAtS, {}, { transaction: a.transaction, appointmentId: a.id })
     } else {

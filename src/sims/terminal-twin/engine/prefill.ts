@@ -12,7 +12,7 @@
  * 3. filler boxes until the target % of the yard's cells is reached: imports awaiting truck pickup and (with
  *    `yardStart.mix`, #149) exports and transshipment boxes waiting for a vessel outside the scenario, in the mix's shares.
  *    An import has a dwell that has already partly elapsed: `pickupReadyAt` = its dwell minus its age (> 0 unless the
- *    dwell is 0).
+ *    dwell is 0), or 0 for the share `yardStart.importsReadyPct` that is ready for collection at the start (#525).
  * The booked boxes are always placed, even when they exceed the target.
  * A box goes to the block with the lowest fill (ties: first block) that has a legal slot. Under the `grouped` strategy
  * (#149) the pre-fill stacks like a terminal: every box carries its grouping properties, a box prefers the blocks that
@@ -65,6 +65,8 @@ export interface PrefillPlan {
 /** First serial of pre-filled import boxes (landside trucks use 500000+, the cargo plan stays below). */
 const IMPORT_SERIAL0 = 700000
 const PREFILL_SALT = 0x2f6e2b1
+/** #525: which imports are ready at t = 0 comes from its own stream, so `importsReadyPct` never moves a box of the starting yard. */
+const READY_SALT = 0x51c9a37
 /** A grouped box keeps to the blocks that hold its group until they are this full, then it spills to the emptiest block. */
 const GROUP_BLOCK_MAX_FILL = 0.9
 /** #207: a vessel's booked exports take at most this many times an even share of its cells in one block before a group stops following its own block, and at least `EXPORT_BLOCK_MIN_CELLS`. */
@@ -72,6 +74,9 @@ const EXPORT_BLOCK_SHARE_X = 1
 const EXPORT_BLOCK_MIN_CELLS = 10
 /** #207: a group follows its own block only while that block is within this share of cells of the emptiest block (before, up to `GROUP_BLOCK_MAX_FILL`, which left most blocks at 90 % and a few near empty). */
 const GROUP_BLOCK_FILL_BAND = 0.08
+
+/** #525: the key the filler imports are spread over the blocks under (no vessel has this id). */
+const IMPORT_SPREAD = '*imports'
 
 /** The line a pre-filled import stacks under (#163): imports stack by flow and departure order, not by line. */
 const ANY_LINE = '*'
@@ -130,20 +135,26 @@ export function* prefillSteps(
     spans: new Array<number>(spec.bays * spec.rows).fill(0),
     views: new Array<YardBoxView | null>(spec.bays * spec.rows).fill(null),
     groups: new Map<string, number>(),
-    vesselCells: new Map<string, number>(),
+    spreadCells: new Map<string, number>(),
   }))
   // #207: cells of each vessel's booked exports, so one vessel's exports are spread over the blocks (each ASC gets a share of the load work)
   const exportCells = new Map<string, number>()
   for (const c of plan.containers) if (c.flow === 'load') exportCells.set(c.vesselId, (exportCells.get(c.vesselId) ?? 0) + boxSpan(c.size))
-  const vesselCap = (vesselId: string) => Math.max(EXPORT_BLOCK_MIN_CELLS, Math.ceil(((exportCells.get(vesselId) ?? 0) * EXPORT_BLOCK_SHARE_X) / blocks.length))
+  const spreadCap = (key: string) => Math.max(EXPORT_BLOCK_MIN_CELLS, Math.ceil(((exportCells.get(key) ?? importCells) * EXPORT_BLOCK_SHARE_X) / blocks.length))
+  // #525: cells the filler imports will take: they are spread over the blocks in the same way, so the trucks that collect them do not all queue for the same few blocks
+  let importCells = 0
   const grouped = yardGroupingOn(config)
   if (blocks.length === 0) return out
-  let rngState = seedState((seed ^ PREFILL_SALT) >>> 0)
-  const rng = () => {
-    const [v, next] = nextRandom(rngState)
-    rngState = next
-    return v
+  const stream = (salt: number) => {
+    let state = seedState((seed ^ salt) >>> 0)
+    return () => {
+      const [v, next] = nextRandom(state)
+      state = next
+      return v
+    }
   }
+  const rng = stream(PREFILL_SALT)
+  const readyRng = stream(READY_SALT)
   function* tryPlace(
     box: { id: string; size: ContainerSize; full: boolean; line: string; vesselId: string; reefer?: true; props?: ContainerProps },
     { strict = true, stackOwnGroup = false }: { strict?: boolean; stackOwnGroup?: boolean } = {},
@@ -153,10 +164,10 @@ export function* prefillSteps(
     // lowest fill first (a grouped box: the blocks that hold its group first); a block without a legal slot passes the box on
     const fill = (b: (typeof blocks)[number]) => b.used / b.capacity
     const minFill = Math.min(...blocks.map(fill))
-    const spreadVessel = exportCells.has(box.vesselId)
-    const cells = (b: (typeof blocks)[number]) => (spreadVessel ? (b.vesselCells.get(box.vesselId) ?? 0) : 0)
+    const spreadKey = exportCells.has(box.vesselId) ? box.vesselId : view?.direction === 'IMPORT' ? IMPORT_SPREAD : null
+    const cells = (b: (typeof blocks)[number]) => (spreadKey ? (b.spreadCells.get(spreadKey) ?? 0) : 0)
     const own = (b: (typeof blocks)[number]) =>
-      view && (b.groups.get(key) ?? 0) > 0 && fill(b) < GROUP_BLOCK_MAX_FILL && fill(b) <= minFill + GROUP_BLOCK_FILL_BAND && (!spreadVessel || cells(b) < vesselCap(box.vesselId)) ? 0 : 1
+      view && (b.groups.get(key) ?? 0) > 0 && fill(b) < GROUP_BLOCK_MAX_FILL && fill(b) <= minFill + GROUP_BLOCK_FILL_BAND && (!spreadKey || cells(b) < spreadCap(spreadKey)) ? 0 : 1
     const order = blocks.map((b, i) => ({ b, i })).sort((x, y) => own(x.b) - own(y.b) || cells(x.b) - cells(y.b) || fill(x.b) - fill(y.b) || x.i - y.i)
     for (const { b } of order) {
       const request: YardAllocationRequest = {
@@ -198,7 +209,7 @@ export function* prefillSteps(
       }
       if (view) b.groups.set(key, (b.groups.get(key) ?? 0) + span)
       b.used += span
-      if (spreadVessel) b.vesselCells.set(box.vesselId, (b.vesselCells.get(box.vesselId) ?? 0) + span)
+      if (spreadKey) b.spreadCells.set(spreadKey, cells(b) + span)
       const placement: ExportPlacement = { containerId: box.id, vesselId: box.vesselId, size: box.size, blockId: b.spec.id, slotId, bay: cell.bay, row: cell.row, tier: cell.tier, span }
       out.placements.push(placement)
       return placement
@@ -234,6 +245,9 @@ export function* prefillSteps(
   const ids = new Set(plan.containers.map((c) => c.id))
   let placed = blocks.reduce((s, b) => s + b.used, 0)
   const mix = config.yardStart?.mix
+  if (mix) importCells = ((target - placed) * mix.import) / (mix.import + mix.export + mix.transshipment)
+  else importCells = target - placed
+  const readyShare = (config.yardStart?.importsReadyPct ?? 0) / 100
   for (let serial = IMPORT_SERIAL0; placed < target; serial++) {
     const direction = (mix ? pickWeighted<string>({ IMPORT: mix.import, EXPORT: mix.export, TRANSSHIPMENT: mix.transshipment }, rng) : 'IMPORT') as NonNullable<PrefillImport['direction']>
     let size = pickWeighted<ContainerSize>(config.cargo.sizeMix, rng)
@@ -248,7 +262,7 @@ export function* prefillSteps(
     const propsOf = (sz: ContainerSize) =>
       drawContainerProps(config, seed, { id, size: sz, full: true, line, reefer, direction, inbound: direction === 'EXPORT' ? { kind: 'truck' } : { kind: 'vessel' }, arrivalS: -ageS }) // an import or transshipment box was discharged before the scenario starts, from a vessel outside it; an export came by truck
     // recorded before its placement is announced, so a consumer sees the box together with its slot
-    const imp: PrefillImport = { id, size, line, ageS, props: propsOf(size), ...(direction === 'IMPORT' ? { pickupReadyAt: d - ageS } : { direction }) }
+    const imp: PrefillImport = { id, size, line, ageS, props: propsOf(size), ...(direction === 'IMPORT' ? { pickupReadyAt: readyRng() < readyShare ? 0 : d - ageS } : { direction }) }
     if (reefer) imp.reefer = true
     out.imports.push(imp)
     let p = yield* tryPlace({ id, size, full: true, line, vesselId: POOL_VESSEL_ID, reefer: imp.reefer, props: imp.props })

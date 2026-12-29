@@ -25,6 +25,18 @@ export function sampleDwell(dist: DwellDistribution, rng: () => number): number 
   }
 }
 
+/** The middle of a distribution (s): what a forecast assumes. */
+export function typicalDwell(dist: DwellDistribution): number {
+  switch (dist.kind) {
+    case 'fixed':
+      return dist.s
+    case 'uniform':
+      return (dist.minS + dist.maxS) / 2
+    case 'lognormal':
+      return dist.medianS
+  }
+}
+
 /** Validation messages (empty = valid). */
 export function validateDwell(dist: DwellDistribution): string[] {
   switch (dist.kind) {
