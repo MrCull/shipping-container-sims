@@ -30,13 +30,14 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:assets:check` | `cli/assets/check.ts` -> `cli/assets/budgetCheck.ts#runBudgetCli` | Asset budget check (CI) |
 | `tt:assets:shots` | `cli/assets/screenshots.ts` | Screenshot every asset per LOD in the dev asset viewer |
 | `tt:looks` | `cli/looks.ts` | The same ten views of the TTI baseline (day, dusk, night), or your own cameras, for a before and an after, and the two side by side |
+| `tt:window` | `cli/window.ts` (+ `cli/windowPlan.ts`) | One picture of a window (panel, dialog, tab) over the scene, in any scenario at any time |
 | `tt:frame-report` | `cli/frameReport.ts` | Read one in-app benchmark file, or compare two |
 | `tt:frame-bench` | `cli/frameBench.ts` (+ `cli/frameBenchPlan.ts`, `cli/fullSpeed.ts`) | Build one or more commits, run the in-app benchmark on this machine's GPU, compare and record |
 | `tt:sounds`, `tt:sounds:check` | `cli/sounds/build.ts` (+ `cli/sounds/synth.ts`) | Write or check the synthesized WAV files (CI) |
 | `tt:card` | `scripts/tt-menu-art.mjs --only home` | Regenerate the home page cover |
 | `tt:menu-art` | `scripts/tt-menu-art.mjs` | Regenerate the start screen pictures and the home page cover |
 
-Support files: `cli/browser.ts` (Vite on a free port and a browser with the GPU, for `tt:looks` and `tt:frame-bench`), `cli/handlerSets.ts` (named `--handlers` sets), `cli/snapshotFile.ts` (streamed JSON for huge
+Support files: `cli/browser.ts` (Vite on a free port and a browser, for `tt:looks`, `tt:window` and `tt:frame-bench`), `cli/handlerSets.ts` (named `--handlers` sets), `cli/snapshotFile.ts` (streamed JSON for huge
 snapshots), `cli/assets/glb.ts` (GLB JSON-chunk reader for the budget check).
 
 pnpm passes arguments after the script name straight through: `pnpm run tt:run --fixture x`. A literal `--` is handed
@@ -348,6 +349,11 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
   - Side by side: `tt:looks --compare before after` writes `.screenshots/looks/before-vs-after/<view>.jpg`, both pictures
     labelled, for every view the two runs share. Each side is a label or a folder (another worktree's
     `.screenshots/looks/before`). Parsing and pairing: `cli/looksPlan.ts`, `tests/looks-plan.test.ts`.
+- `tt:window <label> [--open <testid>[,<testid>...]] [--scenario <name>] [--time <seconds>] [--size WxH] [--theme light|dark] [--scale n] [--base <dev server url>]`:
+  loads the scenario (default "TTI Algeciras, peak day"), runs to the time (default 10800), clicks the `data-testid`s in order,
+  draws one frame and writes `.screenshots/windows/<label>.png` (git-ignored, default 1440x900, light, scale 1). About 30 s for
+  the peak day in a cloud session. At phone width open the bottom bar first: `--size 390x844 --open tt-overlays-expand,tt-gatehouse-button`.
+  Exit 1 on a page error or a button it cannot click, 2 usage. Parsing: `tests/window-plan.test.ts`.
 - `tt:sounds` writes the 6 WAVs of `cli/sounds/synth.ts#SYNTHS` (twistlock, landing-thud,
   reverse-beeper, truck-engine, air-brake, harbour-ambience; 16-bit mono PCM at `SAMPLE_RATE` 22050, no randomness)
   to `assets/sounds/`. `tt:sounds:check` (`--check`) regenerates in memory: `Sounds are up to date.` (exit 0) or the
