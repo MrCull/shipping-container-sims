@@ -1,13 +1,15 @@
 /* eslint-disable */
 /**
  * Reference calculation behind the yard view mockup (data.json): one peak-day run stopped at 8 h. Throwaway code: copy the rules, not the style.
- * Run from the repo root (about a minute and a half): node_modules/.bin/tsx .ai/plans/terminal-twin-yard-view/extract.ts /tmp/data.json
+ * The yard crane figures and digging lifts come from the reference data for issue 516, so both sets of pages agree:
+ *   git show 525d17427606f07687bdbd6c879c52a6f4b1da98:.ai/plans/terminal-pages/data.json > /tmp/516.json
+ * Run from the repo root (about a minute and a half): node_modules/.bin/tsx .ai/plans/terminal-twin-yard-view/extract.ts /tmp/data.json /tmp/516.json
  */
 import { createSimulation } from '../../../src/sims/terminal-twin/engine/index.ts'
 import { presets } from '../../../src/sims/terminal-twin/scenario/presets.ts'
 import { blockersOf, computeRetrievalRanks } from '../../../src/sims/terminal-twin/engine/subsystems/rehandle.ts'
 import { yardBoxView, yardGroupBreak } from '../../../src/sims/terminal-twin/engine/decisions/yardGrouping.ts'
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 const cfg: any = (presets as any)['TTI Algeciras, peak day']({}); const H = 8, END = H*3600
 const sim: any = createSimulation(cfg); sim.runUntil({ time: END })
 const st: any = sim.snapshot().state, evs: any[] = sim.eventLog(), ser = sim.kpiSeries().series
@@ -55,4 +57,7 @@ for (const b of ids) B[b].onTop = [0, 0]
 for (const y of Object.values(st.yardSlots) as any[]) { const w = y.tier > 1 && at.get([y.blockId, y.bay, y.row, y.tier - 1].join()); if (!w) continue
   B[y.blockId].onTop[1]++; if (yardGroupBreak(yardBoxView(st.containers[y.containerId]), yardBoxView(st.containers[w.containerId])) !== 'mixed') B[y.blockId].onTop[0]++ }
 for (const b of ids) for (const k of ['lost','truckS']) B[b][k]=B[b][k].map(Math.round)
+const asc = JSON.parse(readFileSync(process.argv[3]!, 'utf8')).asc
+for (const b of ids) { for (const k of [1,2]) { const { now, box, hr, cyc, b2, dig } = asc[`${b}-ASC${k}`]; B[b].cranes[`${b}-ASC${k}`] = { now, box, hr, cyc, b2, dig } }
+  B[b].dig = z().map((_: number, h: number) => asc[`${b}-ASC1`].dig[h] + asc[`${b}-ASC2`].dig[h]) }
 writeFileSync(process.argv[2] ?? 'data.json', JSON.stringify({ ids, blocks: B, ships: vs.map(v=>({ name: names[v], status: st.vessels[v].status, load: st.vessels[v].remainingLoad, dis: st.vessels[v].remainingDischarge })), box }))
