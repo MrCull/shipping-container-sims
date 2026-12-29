@@ -7,7 +7,9 @@ import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
 import { createGateBookReader } from '../modules/gateBookings'
 import { collectQuayCranes } from '../modules/quayCranes'
+import { collectShuttles, shuttlesByCrane } from '../modules/shuttles'
 import { createCraneWorkReader } from './craneWork'
+import { createShuttleWorkReader } from './shuttleWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
 import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, summarizeRun, type EngineEvent, type Simulation } from '../engine'
@@ -135,6 +137,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   /** Truck visits for the gatehouse panel; reads the event log from where it left off, so a new log needs a new reader. */
   let gateBook = createGateBookReader()
   const craneWork = createCraneWorkReader()
+  const shuttleWork = createShuttleWorkReader()
 
   /** Stop predicate of every run: records the first breakpoint an event hits (the run stops after it). */
   function stopAtBreakpoint(ev: EngineEvent): boolean {
@@ -488,8 +491,12 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return s.cranePlan(need())
       case 'craneWork':
         return craneWork.vessel(s.eventLog(), need())
-      case 'quayCranes':
-        return collectQuayCranes(s.query, s.config, craneWork.cranes(s.eventLog()), at ?? s.now)
+      case 'quayCranes': {
+        const nowS = at ?? s.now
+        return collectQuayCranes(s.query, s.config, craneWork.cranes(s.eventLog()), nowS, shuttlesByCrane(s.query, shuttleWork.shuttles(s.eventLog()), nowS))
+      }
+      case 'shuttles':
+        return collectShuttles(s.query, s.config, shuttleWork.shuttles(s.eventLog()), at ?? s.now)
       case 'vesselStatus':
         return collectVesselStatusInput(s.query, s.config, need())
       case 'vesselSlots':
