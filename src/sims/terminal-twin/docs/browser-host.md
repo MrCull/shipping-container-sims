@@ -416,13 +416,25 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
 
 A Bays | Crane plan switch (`tt-bay-mode`) sits at the top of the bay viewer; `store.bayViewMode` keeps it for the run (back to
 Bays at a run start). Crane plan shows the whole vessel: bays across in quay order, time down, a band per crane, a bar per
-package (actual times once started, a dashed ghost where it drifted from the plan), predicted conflicts, neighbouring
-vessels' cranes as obstacle lines and a now line. Solid bars really ran, pale ones are predictions. Over the chart: the
-expected finish, how far that is from the first plan, the predicted conflicts and the strategy (`finishS`,
-`plannedFinishS`). Each crane heads its bays and has a stable colour (`craneColour`: the number in its id modulo 8, as
+package (actual times once started), predicted conflicts, neighbouring vessels' cranes as obstacle lines and a now line.
+Solid bars really ran, pale ones are predictions. Over the chart: the first planned and the expected finish, the slip
+between them (`finishS`, `plannedFinishS`), the share of the cranes' time spent waiting, and the predicted conflicts when
+there are any; the strategy is under the key.
+
+Slip: a slim lane left of each bay's bars holds the bay's first plan (dashed) and, below it, red for how far past that it
+ended (striped: should end), with the time in words under the bay (`baySlips`, `craneSlips` of the model). A card over
+each crane's bays (`CranePlanCard.vue`) says how late it runs, its boxes an hour against what it needs from now to finish
+at its first planned time (`neededPerHour`), its pace per 20 minutes, and its waiting. Waiting is always a share of time:
+the cranes work side by side, so their summed lost hours come to more than the ship is late and only confuse. Its four
+kinds (`WAIT_KINDS`: box to load, room on the quay, hatch cover, another crane) have the `.wait-*` colours of `skin.css`;
+waits of a minute or more are drawn on the bars. Container queries drop detail from slim cards and columns. The expected
+finish assumes no crane waits again, so it is a lower bound.
+
+Data for that: worker query `craneWork` (`worker/craneWork.ts` walks only the new events, in the buckets of
+`engine/stsProductivity.ts`), read at the display time by `modules/craneWork.ts` (tests: `tests/crane-work.test.ts`). Each crane heads its bays and has a stable colour (`craneColour`: the number in its id modulo 8, as
 the `.tt-crane-0..7` classes of `skin.css`, shared with the ship profile). Hovering a crane (head, bar or key entry)
 highlights all its packages; a click pins that and selects the crane in the 3D view (`store.select`). Hovering a bar shows
-its times and brings its ghost to the front. The key gives each crane's
+its times and waiting, and a dashed box where the plan first put it. The key gives each crane's
 boxes to go (its bays of the strip, both plans) and expected end. The columns share the chart's width, slim enough for a
 whole ULCV in the default panel; the chart scrolls under its header and
 opens at the now line. The key sits right of the chart when the content is at least 600 px wide (a container query), else

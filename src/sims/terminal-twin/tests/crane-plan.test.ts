@@ -228,6 +228,23 @@ describe('crane plan: view model and CLI', () => {
     for (const b of model.bars) if (b.actual) expect(b.fromS).toBeLessThanOrEqual(behind)
   })
 
+  it('measures each bay and crane against its first plan', () => {
+    const sim = createSimulation(fixtures['crane-split-4sts'])
+    sim.runUntil({ time: 6000 })
+    const model = buildCranePlanModel(sim.cranePlan('V001')!, sim.config.vessels[0].sizeClass)
+    expect(model.baySlips.map((s) => s.bay)).toEqual(model.columns.map((c) => c.bay))
+    for (const s of model.baySlips) {
+      const own = model.bars.filter((b) => b.bay === s.bay)
+      expect(s.planToS).toBe(Math.max(...own.map((b) => b.details.plannedEndS)))
+      expect(s.slipS).toBe(s.toS - s.planToS)
+      expect(s.done).toBe(own.every((b) => b.status === 'complete'))
+    }
+    // the ship is as late as its last crane, not as all of them together
+    const crane = Object.values(model.craneSlips)
+    expect(Math.max(...crane.map((c) => c.endS))).toBe(model.finishS)
+    expect(Math.max(...crane.map((c) => c.dueS))).toBe(model.plannedFinishS)
+  })
+
   it('tt:plan prints the table, the conflict list and, with --until, the accuracy', () => {
     const out: string[] = []
     expect(runPlanCli(['--fixture', 'crane-split-4sts', '--vessel', 'V001'], (l) => out.push(l))).toBe(0)
