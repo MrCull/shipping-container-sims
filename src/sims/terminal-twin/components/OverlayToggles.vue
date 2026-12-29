@@ -34,6 +34,13 @@ const activeCount = computed(() => toggles.filter((item) => store.overlays[item.
 function toggle(key: keyof OverlayState): void {
   store.setOverlays({ [key]: !store.overlays[key] })
 }
+
+/** On a phone the open bar would lie over the panel, so it folds away. */
+function toggleGatehouse(): void {
+  if (store.gatehouseOpen) return store.closeGatehouse()
+  void store.openGatehouse()
+  if (window.matchMedia('(max-width: 720px)').matches) hud.toggle('overlayBar')
+}
 </script>
 
 <template>
@@ -143,6 +150,19 @@ function toggle(key: keyof OverlayState): void {
         aria-hidden="true"
       />
       {{ t('followNext.label') }}
+    </button>
+    <button
+      v-if="store.config?.landside"
+      type="button"
+      class="toggle view"
+      :class="{ on: store.gatehouseOpen }"
+      :aria-pressed="store.gatehouseOpen"
+      data-testid="tt-gatehouse-button"
+      :title="t('gatehouse.open')"
+      @click="toggleGatehouse()"
+    >
+      <TtIcon name="list" />
+      {{ t('gatehouse.button') }}
     </button>
     <span
       class="sep"

@@ -345,6 +345,24 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   centre as target, distance fitted to the aspect (FOV 45). `K Y G V`, `tt-view-<preset>`, `__tt.viewPreset`; all
   release follow.
 
+## Truck bookings (gatehouse)
+
+`components/GatehousePanel.vue` (popup, floats like the bay viewer). Opens on a click on the gatehouse in 3D or
+`tt-gatehouse-button` in the bottom bar; both exist only with a landside. State: `store.gatehouseOpen`, `gateView`
+(Summary, By time, List; back to Summary on a new scenario), `gateBook`; re-read every second while open.
+
+- Gatehouse hit: `modules/picking.ts#gatehouseBounds` (control office, canopy, kiosks; not the open lanes).
+  `picksGatehouse` gives way to an entity that stands in front of it. Hovering it sets a pointer cursor and a title.
+- Data: query `gateBook`. `modules/gateBookings.ts#createGateBookReader` keeps one `TruckVisit` per booking (or per truck
+  without one) and reads only the events added since the last query; the host makes a new reader with every new log
+  (load, reset, rewind, restore). `buildGateBook` cuts that at the display time, so the panel matches the 3D view and
+  not the engine's lead. A truck still to come shows its slot, never the arrival time the engine has already drawn.
+- Stages: still to come, at the gate (queue and kiosk), on the terminal, been and gone (gate-out). Late = passed the
+  gate, or still waits at it, after its slot ended; the `appointmentsDelayed` KPI counts only those that passed.
+- Without `landside.appointments` (the baseline) trucks are not booked: the panel says so and lists arrivals per hour.
+- Tests: `tests/gate-bookings.test.ts`, `tests/components/gatehouse-panel.test.ts`, `tests/picking.test.ts`,
+  `tests/browser/gatehouse.smoke.ts`.
+
 ## Bay viewer
 
 `components/BayViewer.vue` (popup, not modal, not a HUD region). Opens on a vessel click in 3D or `tt-open-bay-viewer`
@@ -489,7 +507,8 @@ G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). I
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
 - Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: setup dialog (with a scenario
-  loaded, not loading), saves, dashboard, Colour by, Run to, help, bay viewer, inspector, selection (`select(null)`,
+  loaded, not loading), saves, dashboard, Colour by, Run to, help, truck bookings, bay viewer, inspector,
+  selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.
   `AudioControls.vue` swallows the Esc it uses. `tests/escape-order.test.ts`.
 - Camera keys (TT-R03): W/Up S/Down pan forward/back on the ground, A/Left D/Right pan sideways, `FAST_PAN` 2.5 times

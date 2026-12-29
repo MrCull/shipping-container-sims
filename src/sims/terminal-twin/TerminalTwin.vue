@@ -6,6 +6,7 @@ import DashboardHost from './components/DashboardHost.vue'
 import FinalReport from './components/FinalReport.vue'
 import KpiStrip from './components/KpiStrip.vue'
 import BayViewer from './components/BayViewer.vue'
+import GatehousePanel from './components/GatehousePanel.vue'
 import DepartureBanner from './components/DepartureBanner.vue'
 import EventFeedPanel from './components/debug/EventFeedPanel.vue'
 import InspectorPanel from './components/debug/InspectorPanel.vue'
@@ -117,6 +118,7 @@ onBeforeUnmount(() => {
       <EventFeedPanel v-if="store.hasScenario" />
       <InspectorPanel v-if="store.hasScenario" />
       <BayViewer v-if="store.hasScenario && store.bayViewerVesselId" />
+      <GatehousePanel v-if="store.hasScenario && store.gatehouseOpen" />
       <div
         v-if="webglFailed"
         class="notice"

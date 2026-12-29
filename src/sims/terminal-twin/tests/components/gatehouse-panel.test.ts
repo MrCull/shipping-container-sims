@@ -1,0 +1,110 @@
+// @vitest-environment happy-dom
+/**
+ * Component test: the truck bookings panel, with the real store over the engine host in-process. Fixture
+ * `truck-appointment-windows` (30 minute slots, one of them full). Asserts what the user sees in the summary, the slot
+ * chart and the list, and that a group, a bar and a truck lead on to the list and the 3D selection.
+ */
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
+import { createPinia, setActivePinia, type Pinia } from 'pinia'
+import type { EngineResponse } from '../../modules/engineClient'
+import { createEngineHost } from '../../worker/engineHost'
+import type { Delta, EngineInfo, WorkerRequest, WorkerRunCondition } from '../../worker/protocol'
+
+vi.mock('../../modules/engineClient', () => ({
+  EngineClient: class {
+    private host = createEngineHost()
+    private rid = 0
+    async request<T>(req: WorkerRequest): Promise<EngineResponse<T>> {
+      const reply = await this.host.handle({ ...req, rid: ++this.rid })
+      if (!reply.ok) throw new Error(reply.error)
+      return { result: reply.result as T, delta: reply.delta as Delta, info: reply.info as EngineInfo }
+    }
+    dispose() {}
+  },
+}))
+
+const { useTwinStore } = await import('../../store/twinStore')
+const { default: GatehousePanel } = await import('../../components/GatehousePanel.vue')
+
+let pinia: Pinia
+let wrapper: VueWrapper | null = null
+
+async function open(scenario: string, until: WorkerRunCondition): Promise<VueWrapper> {
+  const store = useTwinStore()
+  await store.startScenario({ ...store.choice, name: scenario }, { autoplay: false })
+  await store.controller()!.runUntil(until)
+  store.sync()
+  await store.openGatehouse()
+  wrapper = mount(GatehousePanel, { global: { plugins: [pinia] }, attachTo: document.body })
+  await flushPromises()
+  return wrapper
+}
+const id = (w: VueWrapper, name: string) => w.get(`[data-testid=${name}]`)
+const figure = (w: VueWrapper, name: string): number => Number(id(w, `tt-gate-fact-${name}`).get('strong').text())
+const rows = (w: VueWrapper) => w.findAll('[data-testid=tt-gate-list] tbody tr')
+
+beforeEach(() => {
+  localStorage.clear()
+  pinia = createPinia()
+  setActivePinia(pinia)
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+it('sums the bookings up, and regroups them', async () => {
+  const w = await open('truck-appointment-windows', { time: 3000 })
+  expect(id(w, 'tt-gate-note').text()).toMatch(/30 minute slots, at most 12/)
+  expect(figure(w, 'due') + figure(w, 'gate') + figure(w, 'inside') + figure(w, 'gone')).toBe(figure(w, 'total'))
+  expect(figure(w, 'refused')).toBeGreaterThan(0)
+  expect(id(w, 'tt-gate-groups').text()).toContain('Collect import')
+  await id(w, 'tt-gate-group-block').trigger('click')
+  expect(id(w, 'tt-gate-groups').text()).toContain('B01')
+  expect(id(w, 'tt-gate-groups').text()).toContain('Not given a block yet')
+})
+
+it('a figure, a group and a bar each open the list on their trucks', async () => {
+  const w = await open('truck-appointment-windows', { time: 3000 })
+  const due = figure(w, 'due')
+  await id(w, 'tt-gate-fact-due').trigger('click')
+  expect(rows(w)).toHaveLength(due)
+  expect(rows(w).every((r) => r.attributes('data-stage') === 'due')).toBe(true)
+  await id(w, 'tt-gate-view-slots').trigger('click')
+  await id(w, 'tt-gate-slot-1').trigger('click')
+  expect(rows(w)).toHaveLength(12) // the full slot
+  await id(w, 'tt-gate-filter-group').trigger('click')
+  expect(rows(w).length).toBeGreaterThan(12)
+})
+
+it('searches the list and selects a truck that is here', async () => {
+  const w = await open('truck-appointment-windows', { eventType: 'TruckAtStall' })
+  const store = useTwinStore()
+  await id(w, 'tt-gate-view-list').trigger('click')
+  await id(w, 'tt-gate-filter-stage').setValue('inside')
+  const truck = w.get('[data-testid=tt-gate-list] .link').text()
+  await id(w, 'tt-gate-filter-text').setValue(truck.toLowerCase())
+  expect(rows(w).length).toBeGreaterThan(0)
+  await w.get('[data-testid=tt-gate-list] .link').trigger('click')
+  expect(store.selectedId).toBe(truck)
+  await id(w, 'tt-gate-filter-text').setValue('nothing like this')
+  expect(w.text()).toContain('No trucks match.')
+})
+
+it('says so when the scenario takes no bookings', async () => {
+  const w = await open('truck-gate-queue', { time: 3000 })
+  expect(id(w, 'tt-gate-note').text()).toContain('no booking system')
+  expect(w.find('[data-testid=tt-gate-fact-due]').exists()).toBe(false)
+  expect(figure(w, 'total')).toBeGreaterThan(0)
+})
+
+it('closes, and starts afresh with a new scenario', async () => {
+  const w = await open('truck-appointment-windows', { time: 3000 })
+  const store = useTwinStore()
+  await id(w, 'tt-gatehouse-close').trigger('click')
+  expect(store.gatehouseOpen).toBe(false)
+  await store.startScenario({ ...store.choice, name: 'tracer-1sts-10-boxes' }, { autoplay: false })
+  await store.openGatehouse() // no landside: there is no gatehouse to open
+  expect(store.gatehouseOpen).toBe(false)
+})
