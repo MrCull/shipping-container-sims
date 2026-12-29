@@ -1,0 +1,138 @@
+/* Shared look of the info window's pages (each imports it scoped): cards on a tinted page. */
+h3 {
+  margin: 0 0 0.75rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+
+p {
+  margin: 0;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.card {
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius);
+  background: var(--tt-surface-raised);
+}
+
+/* The one sentence that says how things stand, with a stripe in the colour of the state. */
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+}
+
+.lead {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  max-width: 75ch;
+  font-size: 1.1rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.note {
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+  text-wrap: pretty;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--tt-accent);
+  font: inherit;
+  text-align: inherit;
+}
+
+.link:hover {
+  text-decoration: underline;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 0.75rem;
+}
+
+.facts > div {
+  padding: 0.8rem 1rem;
+}
+
+.facts .label {
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+  font-weight: 550;
+}
+
+.facts strong {
+  display: block;
+  margin: 0.15rem 0 0.1rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.facts strong.bad {
+  color: var(--tt-danger);
+}
+
+/* two in a row on a phone: an odd last one fills its row */
+@container info (max-width: 34rem) {
+  .facts > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+.facts .note {
+  text-wrap: balance;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--tt-text-md);
+}
+
+.list li {
+  padding: 0.45rem 0;
+}
+
+.list li + li {
+  border-top: 1px solid var(--tt-border);
+}
+
+.columns {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+}
+
+.dot {
+  display: inline-block;
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 3px;
+  background: var(--state);
+}
+
+/* a gap needs an edge to show as a square */
+.dot.state-idle {
+  outline: 1px solid var(--tt-border-strong);
+  outline-offset: -1px;
+}
