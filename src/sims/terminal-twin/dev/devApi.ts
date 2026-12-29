@@ -48,6 +48,7 @@ import type { OverlayState } from '../modules/overlays'
 import type { AutoRungName, QualityLevel, QualitySetting } from '../modules/quality'
 import { useAudioStore } from '@/stores/audio'
 import { usePerfStore, type PerfStats } from '../store/perfStore'
+import { useThemeStore, type Theme } from '../store/themeStore'
 import { sceneStateOf } from '../modules/sceneDriver'
 import type { SceneState } from '../modules/sceneState'
 import type { SceneStats } from '../modules/sceneRenderer'
@@ -146,6 +147,8 @@ export interface TwinDevApi {
   display(): DisplaySettings
   /** Change locale and/or units live (like the setup dialog). */
   setDisplay(next: Partial<DisplaySettings>): DisplaySettings
+  /** Light or dark skin, as the top bar's button sets it. */
+  setTheme(theme: Theme): void
   /** The loaded scenario's config (SI) with the current display settings: what a save stores. */
   config(): ScenarioConfig | null
   /** Keyboard-driven UI state. */
@@ -393,6 +396,7 @@ export function installDevApi(store: ReturnType<typeof useTwinStore>): () => voi
       return sceneStateOf(c.model, c.displayTime, { mode: store.colourBy, robDisplay: store.robDisplay }, v ? { liveries: () => v.liveries(), rigs: () => v.rigs() } : null)
     },
     display: () => ({ ...store.display }),
+    setTheme: (theme) => useThemeStore().set(theme),
     setDisplay: (next) => {
       store.setDisplay(next)
       return { ...store.display }

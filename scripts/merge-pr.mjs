@@ -8,7 +8,8 @@
  * Refuses unless the PR is open, not a draft, free of conflicts and green: the lint/test and browser smoke jobs must have
  * passed, and nothing else may have failed but the Azure preview deploy. Also refuses a PR that was tested against an older
  * engine or an older drawing cost than main now has (`staleReason`), and any PR while `main` is red, except the one that mends
- * it (`--fixes-main`). Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
+ * it (`--fixes-main`). Waits up to two minutes when all that is missing is a small job still at work, such as the title and
+ * body check after an edit; never for a gate. Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
  */
 import { spawnSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -61,10 +62,24 @@ export function refusal(pr, checks) {
   return red.length ? `not green: ${red.join(', ')}` : null
 }
 
-/** The jobs that stop a merge, each as "name (conclusion)". */
-export function notGreen(checks) {
+/** The newest run of each job, by name. */
+function newestRuns(checks) {
   const newest = new Map()
   for (const c of checks) if (!newest.has(c.name) || c.id > newest.get(c.name).id) newest.set(c.name, c)
+  return newest
+}
+
+/** Whether both gates passed and nothing failed, but another job is still queued or running: worth a short wait. */
+export function onlySmallJobsRunning(checks) {
+  const newest = newestRuns(checks)
+  const others = [...newest.values()].filter((c) => !GATES.includes(c.name) && !OPTIONAL.includes(c.name))
+  const running = others.filter((c) => c.status !== 'completed')
+  return running.length > 0 && notGreen(checks.filter((c) => !running.includes(newest.get(c.name)))).length === 0
+}
+
+/** The jobs that stop a merge, each as "name (conclusion)". */
+export function notGreen(checks) {
+  const newest = newestRuns(checks)
   const red = GATES.filter((name) => newest.get(name)?.conclusion !== 'success')
   for (const c of newest.values()) {
     if (GATES.includes(c.name) || OPTIONAL.includes(c.name)) continue
@@ -188,18 +203,29 @@ function staleNow(pr) {
   return staleReason(names(own), names(main), mergeFacts(commits))
 }
 
+/** The PR and the check runs of its head, read again while only a small job is still at work: 12 times, 10 s apart. */
+async function settled(number) {
+  for (let left = 12; ; left--) {
+    const pr = await pullRequest(number)
+    const checks = pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)
+    if (pr.state !== 'open' || left === 0 || !onlySmallJobsRunning(checks)) return { pr, checks }
+    console.log(`Waiting for ${notGreen(checks).join(', ')}`)
+    await sleep(10_000)
+  }
+}
+
 async function main(argv) {
   const number = argv.find((a) => /^\d+$/.test(a))
   if (!number) {
     console.error('Usage: node scripts/merge-pr.mjs <number> [--dry-run] [--fixes-main]')
     return 2
   }
-  const pr = await pullRequest(number)
+  const { pr, checks } = await settled(number)
   const { subject, body } = squashMessage({ number: pr.number, title: pr.title, commits: ownCommits(pr) })
   console.log(`${subject}\n\n${body}\n`)
   const main = readMain()
   console.log(describeMain(main))
-  const why = refusal(pr, pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)) ?? staleNow(pr) ?? (main.red && !argv.includes('--fixes-main') ? 'main is red: mend it first, or pass --fixes-main when this PR does' : null)
+  const why = refusal(pr, checks) ?? staleNow(pr) ?? (main.red && !argv.includes('--fixes-main') ? 'main is red: mend it first, or pass --fixes-main when this PR does' : null)
   if (why) {
     console.error(`merge-pr: refused: #${number}: ${why}`)
     return 1

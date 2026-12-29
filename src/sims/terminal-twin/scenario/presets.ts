@@ -131,7 +131,8 @@ export const TTI_YARD_RESERVE = 0.1
 
 /**
  * #423: pace of the TTI layout for the crane plan's time estimates, measured on the peak day (seeds 1 and 2) and the
- * baseline (engine 0.83.0): `docs/reports/crane-plan-report.md`. Measure it again after a change to the yard, the shuttles or the cranes.
+ * baseline (engine 0.83.0): `docs/reports/crane-plan-report.md`. Check it after a change to the yard, the
+ * shuttles or the cranes: "Checking the pace" in that report.
  */
 export const TTI_PLAN_PACE: PlanPaceConfig = {
   liftExtraS: 6,

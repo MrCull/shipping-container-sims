@@ -555,7 +555,7 @@ from production, checked by `terminal-twin.prod.smoke.ts`). All calls are safe f
 | `perf()`, `setQuality(setting)`, `perfOverlay(on)`, `setFrameLoad(ms)`, `drawBreakdown()`, `setAutoThresholds({down,up} \| null)`, `setAutoRung(n)` (`perf()` also has `rung`, `rungName`) | quality and frame stats ([optimising/frame-rate.md](optimising/frame-rate.md)) |
 | `scene()` | rendered counts, LOD splits, asset states, `layers`, `vesselLabels`, frames, render info |
 | `sceneState()` | at display time: `containers` custody, `reservations`, `liveries`, `colour`, and per equipment kind its `sceneKey`/`rigKey` (`sts`/`stsRendered`, `shcs`/`shcRigs`, `ascs`/`ascRigs`, `trucks`/`truckRigs`, `vessels`/`vesselHulls`, `hatchPanels`/`hatchRigs`) |
-| `display()`, `setDisplay(partial)`, `config()` | locale/units; loaded SI config with display |
+| `display()`, `setDisplay(partial)`, `setTheme(theme)`, `config()` | locale/units; light or dark skin; loaded SI config with display |
 | `ui()` | `{ selectedId, following, followNextPending, overlaysVisible, dashboardOpen, helpOpen, reportOpen, feedOpen, inspectorOpen, colourByOpen, runToOpen }` |
 | `atmosphere()` | daylight lock, effects gain (`sfxGain`), sounds played, positional voices, banner, scene lighting and backdrop |
 | `dashboard()`, `openDashboard({ tab?, group?, bucketing? })` | `{ open, tab, group, bucketing, rendered }`; `rendered` = `{ chartLibLoaded, charts[], heatmap, gantt, landside }` |
