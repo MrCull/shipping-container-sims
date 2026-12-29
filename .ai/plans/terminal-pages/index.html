@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terminal pages mockup</title>
+<meta name="claude:search" content="Clickable mockup of linked information pages for a container terminal game: the whole terminal, all equipment, each type of machine, and a page for every quay crane, shuttle and yard crane. Light, dashboard-style pages with breadcrumbs, state bars and hourly charts. Also an equipment dashboard or drill-down.">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#e9eef5;--pan:#fbfcfe;--sunk:#e8edf4;--ink:#14253f;--mut:#46556f;--line:#d3dae6;--acc:#0b5cad;--bad:#a83c0c;--blue:#2f6fd0;--pale:#9dc0ee;--org:#dc6f24;--amb:#f0a350;--pur:#8a63d2;--mid:#a3b0c2;--idle:#d5dce6}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow-x:clip}
+main{max-width:1280px;margin:0 auto;padding:16px}.win{background:var(--pan);border:1px solid var(--line);border-radius:16px;padding:16px 22px 24px}
+a{color:var(--acc);text-decoration:none}a:hover{text-decoration:underline}a:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--acc);outline-offset:1px;border-radius:6px}
+h1{font-size:27px;line-height:1.1;margin:0}h2{font-size:17px;margin:0 0 8px}p{margin:0}.m{color:var(--mut)}.s{font-size:13px}
+.crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;font-weight:500;margin-bottom:4px}.crumb a{padding:10px 0}.crumb i{font-style:normal;color:var(--mut)}
+.top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:10px}.top h1{margin-right:auto}
+button,select{font:inherit;color:inherit;border:1px solid var(--line);background:var(--sunk);border-radius:8px;min-height:44px;padding:0 13px;cursor:pointer}select{font-size:16px}
+.tabs{display:flex;flex-wrap:wrap;gap:3px;background:var(--sunk);border-radius:10px;padding:3px;margin-bottom:14px;width:fit-content;max-width:100%}.tabs a{padding:9px 14px;border-radius:8px;color:var(--ink);font-weight:500;font-size:14px}.tabs [aria-current]{background:var(--acc);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px}.chips a{padding:7px 9px;border-radius:7px;font-size:13px;color:var(--ink);background:var(--sunk);border:2px solid transparent;font-weight:500;min-width:44px;text-align:center}.chips [aria-current]{border-color:var(--ink)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px}
+.lead{font-size:19px;font-weight:600;margin:2px 0 14px;max-width:70ch}
+.fig{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:14px 20px;padding:14px 0;border-block:1px solid var(--line);margin-bottom:18px}.fig b{display:block;font-size:22px;line-height:1.15}.fig span{font-size:13px;color:var(--mut);display:block}
+.chain{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px;margin-bottom:22px}.chain>*{background:var(--sunk);border-radius:12px;padding:12px 13px;color:var(--ink);position:relative;display:flex;flex-direction:column;gap:5px}.chain>*:hover{text-decoration:none;box-shadow:0 0 0 2px var(--acc)}.chain>*+*::before{content:"";position:absolute;left:-15px;top:46px;border:7px solid transparent;border-left-color:var(--mut);border-right:0}.chain b{font-size:26px;line-height:1.1}.chain strong{color:var(--acc)}.chain .st{margin-top:auto}
+@media(max-width:1050px){.chain{grid-template-columns:repeat(3,minmax(0,1fr))}.chain>*+*::before{display:none}}@media(max-width:560px){.chain{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.win{padding:14px}}
+.two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:26px}.tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}@media(max-width:900px){.two,.tri{grid-template-columns:minmax(0,1fr)}}
+.st{display:flex;height:20px;border-radius:5px;overflow:hidden;background:var(--sunk);gap:1px}.st i{height:100%}.leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.row{display:grid;grid-template-columns:92px 1fr 92px 92px;gap:4px 12px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);color:var(--ink);font-size:14px}.row:hover{background:var(--sunk);text-decoration:none}.row b{color:var(--acc)}.row.h{font-size:13px;color:var(--mut);align-items:end}.row.h:hover{background:none}.row>span:nth-child(n+3){text-align:right}@media(max-width:560px){.row{grid-template-columns:78px 1fr 58px 62px;gap:4px 7px;font-size:13px}}
+.li{padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}
+.cols{display:flex;gap:4px;align-items:flex-end;height:78px}.cols div{flex:1;display:flex;flex-direction:column;justify-content:flex-end;height:100%;font-size:13px;text-align:center}.cols i{display:block;border-radius:3px 3px 0 0;min-height:1px}.ax{display:flex;justify-content:space-between}
+.tape{display:flex;height:44px;border-radius:5px;overflow:hidden}.tape i{height:100%}
+.tiles{display:flex;flex-wrap:wrap;gap:4px}.tiles a{width:44px;height:44px;border-radius:6px;display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--ink)}.tiles .k{color:#fff}
+.note{font-size:13px;color:var(--mut);margin:14px 4px;max-width:100ch}
+</style></head><body><main><div class="win" id="v"><p>Loading the terminal…</p></div>
+<p class="note">Mockup only, not in the game. Every figure is from one real peak-day run, frozen 8 hours in. "Last 2 hours" is used for anything that compares machines.</p></main><script>
+{fetch('data.json').then(r=>r.json()).then(D=>{
+const V=document.getElementById('v'),E=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';'),N=n=>Math.round(n).toLocaleString('en-GB'),sum=a=>a.reduce((x,y)=>x+y,0)
+const mins=s=>s<=0?'0 min':s<60?'under 1 min':s<5400?Math.round(s/60)+' min':(s/3600).toFixed(1)+' h',T=D.T
+// one definition per machine type: every page is drawn from these
+const K={
+sts:{slug:'quay-cranes',n:'Quay cranes',one:'Quay crane',code:'STS',D:D.sts,unit:'boxes',
+ st:[['cycle','Moving boxes','--blue'],['hatch','Moving hatch covers','--pale'],['box','Waiting for a box from the yard','--org'],['oth','Other waits (lashing, neighbour crane)','--amb']],
+ now:x=>x.wait?'box':'cycle',split:x=>({cycle:x.b2.cycle,hatch:x.b2.hatch,box:x.b2.box,oth:x.b2.lashing+x.b2.rail}),per:x=>x.m2/2,bad:x=>x.b2.box,badN:'Waited for a box'},
+shc:{slug:'shuttles',n:'Shuttles',one:'Shuttle',code:'SHC',D:D.shc,unit:'boxes',
+ st:[['carry','Carrying a box','--blue'],['fetch','Driving empty or picking up','--pale'],['wait','Standing, waiting for its next job','--mid'],['park','Parked','--idle']],
+ now:x=>x.now,split:x=>x.b2,per:x=>x.j2/2,bad:x=>x.b2.wait+x.b2.park,badN:'Stood still'},
+asc:{slug:'yard-cranes',n:'Yard cranes',one:'Yard crane',code:'ASC',D:D.asc,unit:'jobs',
+ st:[['ship','Ship boxes','--blue'],['truck','Trucks','--pur'],['dig','Digging boxes out','--org'],['aside','Clearing out of the way','--mid'],['free','Free','--idle']],
+ now:x=>x.now,split:x=>x.b2,per:x=>(x.hr[6]+x.hr[7])/2,bad:x=>x.b2.dig,badN:'Digging'}}
+const kinds=['sts','shc','asc'],find=id=>kinds.find(k=>K[k].D[id]),col=(k,s)=>`var(${K[k].st.find(q=>q[0]==s)[2]})`
+const ms=s=>`${Math.floor(s/60)} min ${Math.round(s%60)} s`,nice=i=>i.replace('-ASC1',' WSTP crane').replace('-ASC2',' LSTP crane')
+const job=()=>{const a=Object.values(D.shc);return sum(a.map(z=>z.avg*z.j2))/sum(a.map(z=>z.j2))}
+const tot=k=>{const o={};for(const x of Object.values(K[k].D))for(const[s,v]of Object.entries(K[k].split(x)))o[s]=(o[s]||0)+v;return o}
+const bar=(k,o)=>{const t=sum(Object.values(o));return`<div class="st" role="img" aria-label="${K[k].st.map(q=>q[1]+' '+Math.round(100*(o[q[0]]||0)/t)+'%').join(', ')}">${K[k].st.map(q=>`<i style="width:${100*(o[q[0]]||0)/t}%;background:var(${q[2]})"></i>`).join('')}</div>`}
+const leg=(k,o)=>{const t=o&&sum(Object.values(o));return`<div class="leg">${K[k].st.map(q=>`<span><i class="dot" style="background:var(${q[2]})"></i>${q[1]}${o?' '+Math.round(100*(o[q[0]]||0)/t)+'%':''}</span>`).join('')}</div>`}
+const cols=(a,c)=>{const m=Math.max(...a,1);return`<div class="cols">${a.map(v=>`<div>${N(v)}<i style="height:${v/m*55}px;background:var(${c})"></i></div>`).join('')}</div><div class="ax s m"><span>8 h ago</span><span>now</span></div>`}
+const count=(k,s)=>Object.values(K[k].D).filter(x=>K[k].now(x)==s).length,avg=(k,f)=>{const a=Object.values(K[k].D);return sum(a.map(f))/a.length}
+const blk=b=>`<a href="#yard">block ${b}</a>`,lnk=(id,t)=>`<a href="#${id}">${E(t||id)}</a>`
+const plan=s=>`<a href="#ships">${s}</a>`
+const fig=a=>`<div class="fig">${a.map(([b,s,bad])=>`<div><b${bad?' style="color:var(--bad)"':''}>${b}</b><span>${s}</span></div>`).join('')}</div>`
+const waiting=Object.entries(D.sts).filter(([,x])=>x.wait).sort((a,b)=>b[1].wait-a[1].wait)
+const where=([c,s,at])=>({'in the yard':`still in ${blk(at)}`,'on shuttle':`on ${lnk(at)}`,'by the crane':'on the ground by the crane',staging:'with a yard crane',padded:'at the WSTP, ready for a shuttle',aboard:'still on the ship'}[s]||(at&&at!='?'?`${s} ${blk(at)}`:s))
+const crumb=(...p)=>`<nav class="crumb" aria-label="Where you are">${p.map(([h,n],i)=>i<p.length-1?`<a href="#${h}">${n}</a><i>›</i>`:`<span class="m">${n}</span>`).join('')}</nav>`
+const tabs=(cur,a)=>`<nav class="tabs" aria-label="Same level">${a.map(([h,n,x])=>`<a href="${x?h:'#'+h}"${x?' target="_blank" rel="noopener"':''}${h==cur?' aria-current="page"':''}>${n}${x?' ↗':''}</a>`).join('')}</nav>`
+const lvl=c=>tabs(c,[['terminal','Overview'],['equipment','Equipment'],['yard','Yard'],['ships','Ships and crane plan'],['gate','Gate'],['charts','Charts']])
+const types=c=>tabs(c,[['equipment','All equipment'],...kinds.map(k=>[K[k].slug,K[k].n])])
+const holds=()=>{const o={};for(const x of Object.values(D.sts))for(const[b,s]of x.blocks)o[b]=(o[b]||0)+s;return Object.entries(o).sort((a,b)=>b[1]-a[1])}
+
+function terminal(){const s=D.ships,b=s.filter(q=>q.st=='berthed'),bl=Object.values(D.blk),still=count('shc','wait')+count('shc','park')
+ const st=(h,n,big,t,bars,ext)=>`<a href="${ext?h:'#'+h}"${ext?' target="_blank" rel="noopener"':''}><strong>${n}${ext?' ↗':''}</strong><b>${big}</b><span class="s m">${t}</span>${bars||''}</a>`
+ return`<div class="top"><h1>Terminal</h1></div>${lvl('terminal')}
+ <p class="lead">${waiting.length} of 8 quay cranes are waiting for a box from the yard. ${still} of 23 shuttles are standing still, and ${count('asc','dig')} yard cranes are digging.</p>
+ <div class="chain">${st('ships','Ships',`${b.length} at the quay`,`${s.length-b.length} more waiting at anchor`)}
+ ${st('quay-cranes','Quay cranes',`${waiting.length} of 8 waiting`,`${T.hr[7]} boxes moved in the last hour`,bar('sts',tot('sts')))}
+ ${st('shuttles','Shuttles',`${23-still} of 23 moving`,`${sum(Object.values(D.shc).map(x=>x.hr[7]))} boxes carried in the last hour`,bar('shc',tot('shc')))}
+ ${st('yard-cranes','Yard cranes',`${32-count('asc','free')} of 32 busy`,`${T.digs[7]} digging lifts in the last hour`,bar('asc',tot('asc')))}
+ ${st('yard','Yard blocks',Math.round(sum(bl.map(x=>x.fill))/16)+'% full',`${N(sum(bl.map(x=>x.blocked)))} boxes wanted by ships have others in the way`)}
+ ${st('gate','Trucks and gate',`${T.inside} trucks inside`,`${T.gq} queuing at the gate. ${mins(T.turn[7])} from arriving to leaving`)}</div>
+ <p class="s m" style="margin:-12px 0 20px">Bars show what each type spent the last 2 hours doing. Click any stage to open it.</p>
+ <div class="two"><section><h2>Ships</h2>${s.map(q=>`<div class="li"><div class="ax"><b>${E(q.n)}</b><span>${q.st=='berthed'?`${N(q.done)} of ${N(q.done+q.left)} boxes done`:`waiting for a berth, ${N(q.left)} boxes`}</span></div>${q.st=='berthed'?`<div class="st" style="height:9px;margin:5px 0"><i style="width:${100*q.done/(q.done+q.left)}%;background:var(--blue)"></i></div><span class="s m">Cranes: ${q.sts.map(i=>lnk(i)).join(', ')}</span>`:''}</div>`).join('')}</section>
+ <section><h2>Quay cranes waiting right now</h2>${waiting.map(([i,x])=>`<div class="li">${lnk(i)} for ${mins(x.wait)}<br><span class="s m">Its box is ${where(x.next[0])}</span></div>`).join('')}</section></div>
+ <div class="tri"><section><h2>Boxes moved on and off ships, each hour</h2>${cols(T.hr,'--blue')}</section><section><h2>Minutes quay cranes stood waiting, each hour</h2>${cols(T.boxHr,'--org')}<p class="s m">All cranes added up: two cranes waiting 10 minutes each count as 20.</p></section><section><h2>Trucks leaving, each hour</h2>${cols(T.trOut,'--pur')}</section></div>`}
+
+function equipment(){const h=holds()
+ return`${crumb(['terminal','Terminal'],['equipment','Equipment'])}<div class="top"><h1>All equipment</h1></div>${types('equipment')}
+ <p class="lead">Quay cranes spent ${Math.round(100*tot('sts').box/57600)}% of the last 2 hours waiting for yard boxes. Yard cranes spent ${Math.round(100*tot('asc').dig/sum(Object.values(tot('asc'))))}% digging. Shuttles stood still for ${Math.round(100*(tot('shc').wait+tot('shc').park)/sum(Object.values(tot('shc'))))}%.</p>
+ <div class="tri" style="border:0;padding:0;margin:0">${kinds.map(k=>{const q=K[k],ids=Object.keys(q.D);return`<section><h2>${lnk(q.slug,q.n)} <span class="m s">(${q.code}) ${ids.length}</span></h2><div class="tiles">${ids.map(i=>{const s=q.now(q.D[i]);return`<a class="${['cycle','carry','box','ship','truck','dig'].includes(s)?'k':''}" style="background:${col(k,s)}" href="#${i}" title="${i}: ${q.st.find(z=>z[0]==s)[1]}" aria-label="${i}: ${q.st.find(z=>z[0]==s)[1]}">${short(k,i)}</a>`}).join('')}</div><p class="s m" style="margin:10px 0 3px">Colour is what it is doing now. Last 2 hours:</p>${bar(k,tot(k))}${leg(k,tot(k))}</section>`}).join('')}</div>
+ <div class="tri"><section><h2>Who is waiting for whom</h2>${waiting.map(([i,x])=>`<div class="li">${lnk(i)} is waiting for a box ${where(x.next[0])}</div>`).join('')}</section>
+ <section><h2>Blocks that kept quay cranes waiting</h2>${h.slice(0,5).map(([b,s])=>`<div class="li ax"><span>${blk(b)}</span><span>${mins(s)}, cranes: ${lnk(b+'-ASC1','WSTP')}, ${lnk(b+'-ASC2','LSTP')}</span></div>`).join('')}<p class="s m" style="margin-top:6px">Last 2 hours, all quay cranes added up.</p></section>
+ <section><h2>Work done in the last hour</h2>${kinds.map(k=>`<div class="li ax"><span>${K[k].n}</span><span>${N(sum(Object.values(K[k].D).map(x=>x.hr[7])))} ${K[k].unit}, ${(avg(k,x=>x.hr[7])).toFixed(1)} each</span></div>`).join('')}<p class="s m" style="margin-top:6px">Yard cranes do more jobs than boxes, because digging and trucks count too.</p></section></div>`}
+const short=(k,i)=>k=='asc'?i.slice(1,3)+(i.endsWith('1')?'W':'L'):i.slice(-3).replace(/^C/,'')
+let sort='bad'
+function type(k){const q=K[k],ids=Object.keys(q.D),f=sort=='bad'?q.bad:q.per,r=sort=='id'?ids:[...ids].sort((a,b)=>f(q.D[b])-f(q.D[a])),w=[...ids].sort((a,b)=>q.bad(q.D[b])-q.bad(q.D[a]))[0],x=q.D[w],t=tot(k),all=sum(Object.values(t))
+ const lead={sts:`${waiting.length} of 8 are waiting for a box now. ${w} has waited longest over the last 2 hours: ${mins(q.bad(x))}.`,shc:`${count(k,'wait')+count(k,'park')} of 23 are standing still. ${ids.filter(i=>!q.D[i].jobs).length} have not carried a box all day, while ${ids[0]} has carried ${q.D[ids[0]].jobs}.`,asc:`${count(k,'dig')} of 32 are digging now. ${nice(w)} dug the most over the last 2 hours: ${mins(q.bad(x))}.`}[k]
+ const g={sts:()=>[[N(avg(k,q.per)),'boxes an hour for each crane, last 2 hours'],[mins(t.box),'waiting for yard boxes in the last 2 hours, all 8 added up',1],[mins(t.oth),'other waits: lashing and neighbour cranes'],[N(sum(ids.map(i=>q.D[i].left))),'boxes left for these cranes to move'],[N(sum(ids.map(i=>q.D[i].twin))),'lifts that took two 20 ft boxes at once']],
+ shc:()=>[[avg(k,q.per).toFixed(0),'boxes an hour for each shuttle, last 2 hours'],[ms(job()),'from getting a job to finishing it'],[Math.round(100*sum(ids.map(i=>q.D[i].km[1]))/sum(ids.map(i=>q.D[i].km[0]+q.D[i].km[1])))+'%','of all distance was driven empty'],['0 min','quay cranes spent waiting for ground space, last 2 hours']],
+ asc:()=>[[avg(k,q.per).toFixed(0),'jobs an hour for each crane, last 2 hours'],[N(T.digs[7]),'digging lifts in the last hour',1],[ms(avg(k,z=>z.cyc)),'for an average job, last hour'],[Math.round(100*t.free/all)+'%','of the time free, last 2 hours']]}[k]()
+ const sm={asc:'Each block has two cranes: W works the WSTP end, L works the LSTP end.'}[k]||''
+ return`${crumb(['terminal','Terminal'],['equipment','Equipment'],[q.slug,q.n])}<div class="top"><h1>${q.n}</h1>${pick(k)}</div>${types(q.slug)}<p class="lead">${lead}</p>${fig(g)}
+ <div class="two"><section><div class="top"><h2 style="margin:0 auto 0 0">Every ${q.one.toLowerCase()}, last 2 hours</h2><select id="sort" aria-label="Sort by"><option value="bad">${q.badN} most</option><option value="per">Most ${q.unit} an hour</option><option value="id">In number order</option></select></div>${leg(k)}
+ <div class="row h"><span></span><span>What it spent the time on</span><span>${q.unit[0].toUpperCase()+q.unit.slice(1)} an hour</span><span>${q.badN}</span></div>${r.map(i=>{const x=q.D[i];return`<a class="row" href="#${i}"><b><i class="dot" style="background:${col(k,q.now(x))}"></i>${i.replace('-ASC1',' WSTP').replace('-ASC2',' LSTP')}</b>${bar(k,q.split(x))}<span>${q.per(x).toFixed(0)}</span><span>${mins(q.bad(x))}</span></a>`}).join('')}<p class="s m" style="margin-top:6px">The square by each name is what it is doing now. ${sm}</p></section>
+ <section><h2>All ${q.n.toLowerCase()}, last 2 hours</h2>${bar(k,t)}${leg(k,t)}<h2 style="margin-top:22px">${q.unit[0].toUpperCase()+q.unit.slice(1)} each hour, all together</h2>${cols([0,1,2,3,4,5,6,7].map(h=>sum(ids.map(i=>q.D[i].hr[h]))),'--blue')}
+ ${k=='sts'?`<h2 style="margin-top:22px">Where the late boxes came from</h2>${holds().slice(0,6).map(([b,s])=>`<div class="li ax"><span>${blk(b)}</span><span>${mins(s)}</span></div>`).join('')}`:k=='asc'?`<h2 style="margin-top:22px">Digging lifts each hour</h2>${cols(T.digs,'--org')}`:''}</section></div>`}
+const pick=(k,id)=>{const ids=Object.keys(K[k].D);return`${id?`<button data-go="${ids[(ids.indexOf(id)+ids.length-1)%ids.length]}" aria-label="Previous">‹ Prev</button>`:''}<select id="pick" aria-label="Choose a machine"><option value="${K[k].slug}">All ${K[k].n.toLowerCase()}</option>${ids.map(i=>`<option${i==id?' selected':''}>${i}</option>`).join('')}</select>${id?`<button data-go="${ids[(ids.indexOf(id)+1)%ids.length]}" aria-label="Next">Next ›</button><button data-3d="1">Show in 3D</button>`:''}`}
+function machine(k,id){const q=K[k],x=q.D[id],ids=Object.keys(q.D),b=x.block,other=b&&id.slice(0,-1)+(id.endsWith('1')?2:1),bay=n=>String(4*n+2).padStart(2,'0')
+ const name={sts:id,shc:id,asc:`${b} ${id.endsWith('1')?'WSTP':'LSTP'} crane`}[k],vs=(v,a)=>`Average: ${a}`
+ let lead,g,mid
+ if(k=='sts'){const d=x.kind=='discharge';lead=`${x.wait?`Waiting ${mins(x.wait)} for its next box, which is ${where(x.next[0])}`:d?`Taking boxes off ${E(x.ship)}`:`Loading ${E(x.ship)}`}.`
+  g=[[q.per(x).toFixed(0)+' an hour',`boxes moved, last 2 hours. ${vs(0,avg(k,q.per).toFixed(0))}`],[mins(x.b2.box),`waiting for boxes from the yard, last 2 hours. ${vs(0,mins(avg(k,q.bad)))}`,x.b2.box>avg(k,q.bad)],[N(x.left),`boxes left for it on ${E(x.ship)}`],[`Bay ${bay(x.bay)}`,`${d?'unloading':'loading'} ${x.sec=='deck'?'on deck':'below deck'}. ${plan('Crane plan')} ${plan('Bay view')}`],[N(x.moves),`boxes since it started, ${x.twin} lifts took two at once`]]
+  mid=`<section><h2>Next boxes</h2>${x.next.map(n=>`<div class="li"><b>${n[0]}</b><br><span class="s m">${where(n)}</span></div>`).join('')}</section><section><h2>Blocks that kept it waiting</h2>${x.blocks.length?x.blocks.map(([b,s])=>`<div class="li ax"><span>${blk(b)}</span><span>${mins(s)}</span></div>`).join(''):'<p>None.</p>'}<p class="s m" style="margin-top:6px">Last 2 hours.</p></section>`}
+ if(k=='shc'){const j=x.job;lead=(j?(x.carry?`Carrying ${x.carry} `:`Going for ${j[0]} `)+(j[3]?`from ${blk(j[2])} to ${lnk(j[1])}`:`from ${lnk(j[1])} to ${blk(j[2])}`):x.now=='park'?'Parked, no job':'Standing at a waiting spot, no job yet')+'.'
+  g=[[q.per(x).toFixed(0)+' an hour',`boxes carried, last 2 hours. ${vs(0,avg(k,q.per).toFixed(0))}`],[mins(q.bad(x)),`standing still, last 2 hours. ${vs(0,mins(avg(k,q.bad)))}`],[x.avg?ms(x.avg):'No jobs',`from getting a job to finishing it. ${vs(0,ms(job()))}`],x.jobs?[`${Math.round(100*x.km[1]/(x.km[0]+x.km[1]))}%`,`of its ${N(x.km[0]+x.km[1])} km was driven empty`]:['0 km','driven all day'],[N(x.jobs),'boxes carried so far']]
+  mid=`<section><h2>Last jobs</h2>${x.last.map(l=>`<div class="li"><b>${l[1]}</b><br><span class="s m">${lnk(l[2])} and ${blk(l[3])}, took ${ms(l[4])}</span></div>`).join('')||'<p>None yet.</p>'}</section><section><h2>Quay cranes it served</h2>${x.sts.length?x.sts.map(([s,n])=>`<div class="li ax"><span>${lnk(s)}</span><span>${n} box${n>1?'es':''}</span></div>`).join(''):'<p>None.</p>'}<p class="s m" style="margin-top:6px">Last 2 hours. Shuttles aren't tied to one crane.</p></section>`}
+ if(k=='asc'){const B=D.blk[b],w={ship:'Moving a ship box',truck:'Serving a truck',dig:'Digging out a box',aside:'Clearing out of the way',free:'Free, no job'};lead=`${w[x.now]}${x.box?`, ${x.box}`:''}. Its block kept quay cranes waiting ${mins(B.lost2)} in the last 2 hours.`
+  g=[[q.per(x).toFixed(0)+' an hour',`jobs, last 2 hours. ${vs(0,avg(k,q.per).toFixed(0))}`],[mins(x.b2.dig),`digging, last 2 hours. ${vs(0,mins(avg(k,q.bad)))}`,x.b2.dig>avg(k,q.bad)],[mins(x.b2.free),`free, last 2 hours. ${vs(0,mins(avg(k,z=>z.b2.free)))}`],[ms(x.cyc),`for an average job, last hour. ${vs(0,ms(avg(k,z=>z.cyc)))}`],[`${B.fill}% full`,`${blk(b)}, ${B.blocked} of ${B.wanted} wanted boxes need digging out`]]
+  mid=`<section><h2>Jobs waiting in ${b}</h2>${x.q.length?x.q.map(j=>`<div class="li"><b>${j[0]}</b><br><span class="s m">${{rehandle:'Dig out of the way',retrieve:j[2]?'Fetch for truck '+j[2]:'Fetch for a ship',stack:j[2]?'Unload from truck '+j[2]:'Stack from a ship'}[j[1]]}</span></div>`).join(''):'<p>None.</p>'}<p class="s m" style="margin-top:6px">The WSTP crane takes ship boxes, the LSTP crane takes trucks, and both dig.</p></section><section><h2>Digging lifts, each hour</h2>${cols(x.dig,'--org')}<h2 style="margin-top:18px">Other crane in this block</h2><p>${lnk(other,b+(other.endsWith('1')?' WSTP crane':' LSTP crane'))}, ${K.asc.st.find(z=>z[0]==K.asc.D[other].now)[1].toLowerCase()} now</p>${bar('asc',K.asc.D[other].b2)}</section>`}
+ const o=q.split(x)
+ return`${crumb(['terminal','Terminal'],['equipment','Equipment'],[q.slug,q.n],[id,name])}<div class="top"><h1>${name}</h1>${pick(k,id)}</div>
+ <nav class="chips" aria-label="Every ${q.one.toLowerCase()}">${ids.map(i=>`<a href="#${i}"${i==id?' aria-current="page"':''} title="${q.st.find(z=>z[0]==q.now(q.D[i]))[1]}"><i class="dot" style="background:${col(k,q.now(q.D[i]))}"></i>${short(k,i)}</a>`).join('')}</nav>
+ <p class="lead">${lead}</p>${fig(g)}
+ <section><h2>What it has done, last 2 hours</h2><div class="tape" role="img" aria-label="Minute by minute, oldest on the left">${x.strip.map(([s,n])=>`<i style="width:${n/7.2}%;background:${col(k,s=='rail'?'oth':s)}"></i>`).join('')}</div><div class="ax s m"><span>2 h ago</span><span>1 h ago</span><span>now</span></div>${leg(k,o)}${k=='sts'?'<p class="s m">The strip draws hatch covers and lashing waits as moving boxes. The percentages split them out.</p>':''}
+ <div style="margin-top:12px"><span class="s m">Average ${q.one.toLowerCase()}, for comparison</span>${bar(k,tot(k))}</div></section>
+ <div class="tri">${mid}<section><h2>${q.unit[0].toUpperCase()+q.unit.slice(1)} each hour</h2>${cols(x.hr,'--blue')}</section></div>`}
+const stub=(c,t,p)=>`${crumb(['terminal','Terminal'],[c,t])}<div class="top"><h1>${t}</h1></div>${lvl(c)}<p class="lead">${p}</p>`
+const P={terminal,equipment,yard:()=>stub('yard','Yard','The whole-yard and block pages go here. They have their own issue.'),ships:()=>stub('ships','Ships and crane plan','This opens the existing Bay View and Crane Plan. They have their own issues.'),gate:()=>stub('gate','Gate','This opens the Truck bookings window, already being built. It gets the same path at the top, so you can step back up to Terminal.'),charts:()=>stub('charts','Charts',"This is today's Dashboard: the hourly charts, ship timeline and final report, unchanged. Overview becomes its front page.")}
+for(const k of kinds)P[K[k].slug]=()=>type(k)
+const route=()=>{const h=location.hash.slice(1),k=find(h);V.innerHTML=P[h]?P[h]():k?machine(k,h):terminal();const s=document.getElementById('sort');if(s)s.value=sort}
+V.onchange=e=>{if(e.target.id=='pick')location.hash=e.target.value;if(e.target.id=='sort'){sort=e.target.value;route()}}
+V.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.go)location.hash=b.dataset.go;else b.textContent='Would fly there in the game'}
+addEventListener('hashchange',()=>{route();scrollTo(0,0)});route()
+}).catch(e=>{document.getElementById('v').textContent='The mockup could not load its data. Refresh to try again.';console.error(e)})}
+</script></body></html>
