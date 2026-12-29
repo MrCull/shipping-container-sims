@@ -1,0 +1,73 @@
+/**
+ * The registry of info pages: the only place that knows which pages exist. The window takes everything from it (title,
+ * path, tabs, machine picker, query, component), so a new page is an entry here and nothing in `InfoWindow.vue`:
+ *  - a machine type: an entry in `MACHINE_PAGES`, with its two components, its ids and its worker query;
+ *  - any other page: a case in `infoPageDef` (and a value in `modules/infoPages.ts` if there is none yet).
+ * Links, tabs and path steps to it appear by themselves.
+ */
+import type { Component } from 'vue'
+import type { ScenarioConfig } from '../../scenario/types'
+import type { InfoPage, MachineKind } from '../../modules/infoPages'
+import type { QueryKind } from '../../worker/protocol'
+import { t, type MessageKey } from '../../i18n/messages'
+import QuayCranePage from './QuayCranePage.vue'
+import QuayCranesPage from './QuayCranesPage.vue'
+
+export interface InfoLinkTo {
+  to: InfoPage
+  label: string
+}
+
+export interface InfoPageDef {
+  /** Gets the query's answer as `data`, and `id` on a machine page. */
+  component: Component
+  title: string
+  /** The pages above it, top first. */
+  path: InfoLinkTo[]
+  /** The pages beside it (itself included), as tabs. */
+  tabs: InfoLinkTo[]
+  /** The machine picker: the page of them all, then each in order. */
+  machines: InfoLinkTo[]
+  /** Worker query, asked with the display time as `at`. */
+  query: QueryKind
+  /** What "Show in 3D" flies to. */
+  entityId: string | null
+}
+
+interface MachinePages {
+  /** "Quay cranes", "All quay cranes". */
+  name: MessageKey
+  all: MessageKey
+  ids(config: ScenarioConfig): string[]
+  query: QueryKind
+  type: Component
+  machine: Component
+}
+
+const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
+  sts: {
+    name: 'info.sts.name',
+    all: 'info.sts.all',
+    ids: (c) => c.sts.map((s) => s.id),
+    query: 'quayCranes',
+    type: QuayCranesPage,
+    machine: QuayCranePage,
+  },
+}
+
+/** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */
+export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
+  if (page.page === 'block') return null
+  const entries = Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]
+  const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind : m.ids(config).includes(page.id)))
+  if (!entry) return null
+  const [kind, m] = entry
+  const type: InfoPage = { page: 'type', kind }
+  const base = {
+    query: m.query,
+    machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: id }))],
+  }
+  if (page.page === 'machine') return { ...base, component: m.machine, title: page.id, path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
+  const tabs = entries.filter(([, x]) => x.ids(config).length > 0).map(([k, x]): InfoLinkTo => ({ to: { page: 'type', kind: k }, label: t(x.name) }))
+  return { ...base, component: m.type, title: t(m.name), path: [], tabs, entityId: null }
+}

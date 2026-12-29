@@ -11,7 +11,7 @@ const begin = (vesselId: string, t: number, stsId = 'STS01') => ev('WorkPackageS
 
 describe('crane work: reading the event log', () => {
   it('collects waits and set-downs per vessel, and reads only what is new', () => {
-    const read = createCraneWorkReader()
+    const read = createCraneWorkReader().vessel
     const log = [
       at('StsWaitingForRail', 5), // before its first package: not on this vessel yet
       begin('V001', 10),
@@ -31,7 +31,7 @@ describe('crane work: reading the event log', () => {
   })
 
   it('starts again on another run', () => {
-    const read = createCraneWorkReader()
+    const read = createCraneWorkReader().vessel
     read([begin('V001', 10), at('StsLoaded', 20)], 'V001')
     expect(read([begin('V001', 30)], 'V001')).toMatchObject([{ startS: 30, moveTimes: [] }])
   })
@@ -40,7 +40,7 @@ describe('crane work: reading the event log', () => {
   it.each(['vessel-ordering-pod-weight', 'shc-prepositioning'] as const)('agrees with the STS time breakdown of a real run (%s)', (name) => {
     const sim = createSimulation(fixtures[name])
     sim.runUntil({ time: 6000 })
-    const works = createCraneWorkReader()(sim.eventLog(), 'V001')
+    const works = createCraneWorkReader().vessel(sim.eventLog(), 'V001')
     const report = stsProductivity(sim.eventLog(), sim.now)
     expect(works.length).toBe(report.rows.length)
     let waited = 0
