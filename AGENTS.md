@@ -10,8 +10,8 @@ Package manager: **pnpm**. Stack, versions and scripts: `package.json`.
 
 ## Verification
 
-- Before handing work back after code changes, run **`pnpm run verify`**: every check, lint and the build, then only the unit tests your changed paths need. PRs to `main` run the same in CI. `pnpm run verify <branch>` compares with an integration branch; `pnpm run verify:all` runs every unit test; `pnpm test:sim <id>` runs one sim; `pnpm run lint:fix` applies ESLint fixes.
-- Browser smoke tests (`pnpm run test:smoke`, Playwright) are not part of `verify`. Run only the groups a change needs: `node scripts/smoke-select.mjs --base <branch> --head HEAD --grep` prints the pattern. CI selects the same groups from the changed files: add a `smoke:<group>` label only for a group that selection misses, since every label restarts the PR's CI.
+- Before handing work back after code changes, run **`pnpm run verify`**: every check, lint and the build, then only the unit tests your changed paths need and, when they can change the Terminal Twin 3D view, the triangle limit test in a browser. PRs to `main` run the same in CI. `pnpm run verify <branch>` compares with an integration branch; `pnpm run verify:all` runs every unit test instead; `pnpm test:sim <id>` runs one sim; `pnpm run lint:fix` applies ESLint fixes.
+- The other browser smoke tests (`pnpm run test:smoke`, Playwright) are not part of `verify`, which ends by naming the groups the change selects and the command that runs them. CI selects the same groups from the changed files: add a `smoke:<group>` label only for a group that selection misses, since every label restarts the PR's CI.
 - Whether `main` is green, which open PRs are ready to merge and which ones collide: `node scripts/pr-status.mjs`. Run it before starting on an area others may be changing.
 - PR branch behind `main`: merge `main` in with `scripts/sync-main.sh`. It settles the `ENGINE_VERSION` and golden clashes that two Terminal Twin PRs always have.
 - pnpm hands a literal `--` to the script: write `pnpm run lint --fix`.

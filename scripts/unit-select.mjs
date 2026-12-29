@@ -145,7 +145,7 @@ export function summaryMarkdown({ scope, projects, skipped, reasons }) {
 const git = (root, args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
 
 /** The base to compare against, as test-related.sh picks it: `{ sha, how }`, or throws when it does not resolve. */
-function resolveBase(root, given) {
+export function resolveBase(root, given) {
   let ref = given
   let how = 'given'
   if (!ref) {
@@ -172,7 +172,8 @@ function resolveBase(root, given) {
   return { sha, how }
 }
 
-function changedFiles(root, base) {
+/** Every path changed since `base`: committed, staged, unstaged and untracked. */
+export function changedFiles(root, base) {
   const text = [
     git(root, ['diff', '--name-only', `${base}...HEAD`]),
     git(root, ['diff', '--name-only', 'HEAD']),

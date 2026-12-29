@@ -77,7 +77,7 @@ jobs:
         run: node scripts/check-sim-audio-gain.mjs && node --test scripts/test-check-sim-audio-gain.mjs
 
       - name: Smoke reporter, timing, shards, server, merge, group check, selection and CI script tests
-        run: node --test scripts/test-smoke-budget.mjs scripts/test-smoke-summary-reporter.mjs scripts/test-smoke-jsonl-reporter.mjs scripts/test-smoke-shards.mjs scripts/test-smoke-timing.mjs scripts/test-smoke-server.mjs scripts/test-smoke-merge.mjs scripts/test-check-smoke-groups.mjs scripts/test-smoke-select.mjs scripts/test-smoke-ci.mjs scripts/test-unit-select.mjs scripts/test-merge-pr.mjs scripts/test-scene-graph.mjs scripts/test-pr-status.mjs
+        run: node --test scripts/test-smoke-budget.mjs scripts/test-smoke-summary-reporter.mjs scripts/test-smoke-jsonl-reporter.mjs scripts/test-smoke-shards.mjs scripts/test-smoke-timing.mjs scripts/test-smoke-server.mjs scripts/test-smoke-merge.mjs scripts/test-check-smoke-groups.mjs scripts/test-smoke-select.mjs scripts/test-smoke-ci.mjs scripts/test-unit-select.mjs scripts/test-merge-pr.mjs scripts/test-scene-graph.mjs scripts/test-verify-tests.mjs scripts/test-pr-status.mjs
 
       - name: Lint
         run: pnpm run lint
@@ -274,6 +274,7 @@ jobs:
       # Miss: download Chromium and install its system libraries. Hit: the browser is cached, install the system libraries only.
       - name: Install Chromium
         if: steps.playwright-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 12
         run: pnpm exec playwright install --with-deps chromium
 
       - name: Save Playwright browsers
@@ -284,9 +285,14 @@ jobs:
           path: ~/.cache/ms-playwright
           key: playwright-chromium-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
 
+      # Seconds as a rule, but a frozen package install once held a shard for 14 minutes: 3 minutes a try, two tries. `timeout`
+      # runs under sudo, or it could not stop the root apt it waits for, whose lock would then fail the second try.
       - name: Install Chromium system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: pnpm exec playwright install-deps chromium
+        timeout-minutes: 8
+        run: |
+          install() { sudo timeout -k 10 180 "$(command -v node)" node_modules/@playwright/test/cli.js install-deps chromium; }
+          install || { echo "::warning::Chromium system install failed or took over 3 minutes: trying once more"; sudo timeout -k 10 60 dpkg --configure -a || true; install; }
 
       - name: Download bundles
         uses: actions/download-artifact@v4
