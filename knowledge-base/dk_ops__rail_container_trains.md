@@ -3,7 +3,7 @@ title: Container Trains at a Port Terminal (research notes)
 category: ops
 topic: rail_container_trains
 filename: dk_ops__rail_container_trains.md
-version: 1.1
+version: 1.2
 status: draft
 last_updated: 2026-12-30
 priority: P2
@@ -153,3 +153,18 @@ A small model outside the game, 150 random runs each. [D] Shuttle carriers serve
 - A full train, 35 each way: 2.8 h with 5 carriers. A double-stacked train, 50 each way: 3.9 h with 2 stackers, 2.7 h with 3.
 - At 100 trucks an hour, 8 carriers keep a truck visit under 12 minutes, but are busy 73% of the time.
 - Not in the model: carriers in each other's way, ship work at the yard cranes, truck checks at the gate beyond 80 s.
+
+## 7. A trial of where train boxes stand in the yard
+
+A small model outside the game, 30 random runs of 40 days. [D] 230 imports a day go into 16 blocks, stacked up to 4 high. 28 of them leave on each daily train, 1 to 3 days after they arrive. Trucks fetch the rest in random order, after 5 days on average. All of these are guesses [G].
+
+| How train boxes are stacked | Boxes to move out of the way for one train of 28 |
+|---|---|
+| Mixed with the boxes trucks fetch | about 28, at most 53 |
+| By train, 4 in 10 booked before they are stacked | about 5, at most 13 |
+| By train, 7 in 10 booked before they are stacked | about 2, at most 9 |
+| By train, all booked before they are stacked | close to 0, at most 8 |
+
+- Mixed, a train costs the landside cranes about one extra lift for each box it takes away.
+- Stacking by train costs the trucks nothing here: 1.4 boxes in the way of each truck box in every row. That leaves out a nearly full yard, where a stack kept for one train has to be shared.
+- What matters is how early a box is booked, so a booking should be made while the box is still on the ship.
