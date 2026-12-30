@@ -92,7 +92,7 @@ export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'>): [
   const zsOf = (b: BlockSpec): number[] => {
     const out: number[] = []
     const endZ = b.firstBayZ + (b.bays - 0.5) * 6.7
-    for (let z = b.wtpZ + 7 + 25; z <= endZ; z += 70) out.push(z)
+    for (let z = b.lastPadZ + 7 + 25; z <= endZ; z += 70) out.push(z)
     return out
   }
   for (let i = 0; blocks.length > 0 && i <= blocks.length; i++) {

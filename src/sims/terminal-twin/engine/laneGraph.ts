@@ -15,7 +15,8 @@
  *               SHCs enter a lane at a down spine and leave at an up spine.
  *   westbound apron lane (-X) Z = westboundZ; eastbound (+X) Z = eastboundZ;
  *               crossovers both ways at every apron X (they make the loop).
- *   WTP spurs   eastbound node → pad clear position C → WTP pad P and back.
+ *   WTP spurs   eastbound node → pad clear position C → WTP pad P and back. With more rows of pads (`padRows`) the spur
+ *               goes on over the front pad to the one behind it: the SHC straddles a box that stands there.
  *   parking     (#160) a parking area west of everything, on land inside the terminal apron for any
  *               SHC count: a two-way aisle (`PA:<row>`) runs landside (+Z) from the eastbound lane at
  *               `parkingAisleOffsetM` west of the westmost apron X, and each row has a spot either side
@@ -58,6 +59,9 @@ export const BOX_TURN_CLEAR_M = 20
 /** [A] How far past the box it took (or set down) an SHC turns out of the lane (m). */
 const BOX_EXIT_CLEAR_M = 14
 
+/** Half the length of a WTP pad along Z (m). */
+const PAD_HALF_LENGTH_M = 6.5
+
 /** Offset of a station's up spine from its down spine (m). */
 const UP_SPINE_OFFSET_M = 5
 /** STS lanes start this far before the quay and end this far past it (m). */
@@ -85,6 +89,8 @@ export interface LaneEdge {
   axis: 'x' | 'z'
   kind: LaneEdgeKind
   zone: string | null
+  /** A second zone held along the edge: the pad an SHC drives over on its way to or from the pad behind it. */
+  overZone?: string
 }
 
 export type ConflictZoneKind = 'intersection' | 'stsLane' | 'wtpPad'
@@ -102,7 +108,10 @@ export interface ConflictZone {
 export interface WtpPadLayout {
   id: string
   blockId: string
+  /** Place among the block's pads: the row nearest the quay first. */
   index: number
+  /** Row, 0 = nearest the quay. */
+  row: number
   x: number
   z: number
 }
@@ -150,25 +159,36 @@ export function wtpPadId(blockId: string, index: number): string {
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 const apronId = (dir: 'W' | 'E', x: number) => `A${dir}@${r3(x)}`
 
-/** WTP pads of every block, centred on the block across X. */
+/** Z of a row of WTP pads (0 = nearest the quay). */
+export const padRowZ = (layout: ApronLayout, row: number): number => r3(layout.wtpZ + row * (layout.padRowPitchM ?? 0))
+/** Z of the row of WTP pads nearest the stacks. */
+export const lastPadRowZ = (layout: ApronLayout): number => padRowZ(layout, (layout.padRows ?? 1) - 1)
+
+/** WTP pads of every block, row by row from the quay, centred on the block across X. */
 export function wtpPadLayout(config: ScenarioConfig): WtpPadLayout[] {
   const layout = apronLayout(config)
   const pads: WtpPadLayout[] = []
   for (const b of config.yard?.blocks ?? []) {
-    for (let k = 0; k < b.wtpPads; k++) {
-      pads.push({
-        id: wtpPadId(b.id, k),
-        blockId: b.id,
-        index: k,
-        x: r3(b.x + (k - (b.wtpPads - 1) / 2) * layout.padPitchM),
-        z: layout.wtpZ,
-      })
-    }
+    for (let row = 0; row < (layout.padRows ?? 1); row++)
+      for (let k = 0; k < b.wtpPads; k++) {
+        const index = row * b.wtpPads + k
+        pads.push({
+          id: wtpPadId(b.id, index),
+          blockId: b.id,
+          index,
+          row,
+          x: r3(b.x + (k - (b.wtpPads - 1) / 2) * layout.padPitchM),
+          z: padRowZ(layout, row),
+        })
+      }
   }
   return pads
 }
 
-/** Throws if the STS lanes would run into the apron lanes (too many ground positions for SHCs). */
+/** An SHC drives over a standing box only with its own box, or its empty spreader, above a high cube (m). */
+export const STRADDLE_CARRY_M = 2.9
+
+/** Throws if the STS lanes would run into the apron lanes (too many ground positions for SHCs), or if SHCs cannot drive over the front pads to a second row. */
 export function validateLaneLayout(config: ScenarioConfig): void {
   const layout = apronLayout(config)
   const lanes = Math.max(0, ...config.sts.map((s) => s.groundPositions))
@@ -178,6 +198,13 @@ export function validateLaneLayout(config: ScenarioConfig): void {
       `With SHCs, STS ground lanes must stay clear of the apron: ${lanes} lanes reach Z ${lastZ} m, ` +
         `the westbound apron lane is at Z ${layout.westboundZ} m (use fewer ground positions per STS)`,
     )
+  const { padRows = 1, padRowPitchM = 0, keepClear } = layout
+  if (!Number.isInteger(padRows) || padRows < 1) throw new Error(`apron.padRows must be a whole number from 1, not ${padRows}`)
+  if (padRows === 1) return
+  if (padRowPitchM < 2 * PAD_HALF_LENGTH_M) throw new Error(`apron.padRowPitchM must be at least ${2 * PAD_HALF_LENGTH_M} m, so that two pads do not overlap (it is ${padRowPitchM} m)`)
+  const carryM = config.kinematics.shc?.liftHeightM ?? 0
+  if (!keepClear || carryM < STRADDLE_CARRY_M)
+    throw new Error(`More than one row of WTP pads needs apron.keepClear and SHCs that carry a box at least ${STRADDLE_CARRY_M} m up (kinematics.shc.liftHeightM is ${carryM} m): they drive over the front pads`)
 }
 
 export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
@@ -207,11 +234,11 @@ export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
     nodes[id] = { id, x: r3(x), z: r3(z), kind, zone }
     if (zone === id) zones[id] = { id, kind: 'intersection', x0: x - half, x1: x + half, z0: z - half, z1: z + half }
   }
-  const edge = (from: string, to: string, kind: LaneEdgeKind, zone: string | null = null) => {
+  const edge = (from: string, to: string, kind: LaneEdgeKind, zone: string | null = null, overZone?: string) => {
     const a = nodes[from]
     const b = nodes[to]
     if (a.x !== b.x && a.z !== b.z) throw new Error(`Lane edge ${from} → ${to} is not axis-aligned`)
-    edges.push({ from, to, lengthM: r3(Math.abs(b.x - a.x) + Math.abs(b.z - a.z)), axis: a.z === b.z ? 'x' : 'z', kind, zone })
+    edges.push({ from, to, lengthM: r3(Math.abs(b.x - a.x) + Math.abs(b.z - a.z)), axis: a.z === b.z ? 'x' : 'z', kind, zone, ...(overZone ? { overZone } : {}) })
   }
 
   // Stations along the quay.
@@ -307,11 +334,22 @@ export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
 
   // WTP spurs.
   for (const p of graph.pads) {
-    const c = `C:${p.id}`
     const pad = `P:${p.id}`
+    if (p.row > 0) {
+      const front = graph.pads.find((o) => o.blockId === p.blockId && o.row === p.row - 1 && o.x === p.x)!
+      const frontPad = graph.padNode[front.id]
+      node(pad, p.x, p.z, 'wtpPad', p.id)
+      zones[p.id] = { id: p.id, kind: 'wtpPad', x0: p.x - 1.6, x1: p.x + 1.6, z0: p.z - PAD_HALF_LENGTH_M, z1: p.z + PAD_HALF_LENGTH_M }
+      graph.padNode[p.id] = pad
+      graph.padClearNode[p.id] = graph.padClearNode[front.id]
+      edge(frontPad, pad, 'wtpSpur', p.id, front.id)
+      edge(pad, frontPad, 'wtpSpur', p.id, front.id)
+      continue
+    }
+    const c = `C:${p.id}`
     node(c, p.x, layout.padClearZ, 'padClear', null)
     node(pad, p.x, p.z, 'wtpPad', p.id)
-    zones[p.id] = { id: p.id, kind: 'wtpPad', x0: p.x - 1.6, x1: p.x + 1.6, z0: layout.padClearZ, z1: p.z + 6.5 }
+    zones[p.id] = { id: p.id, kind: 'wtpPad', x0: p.x - 1.6, x1: p.x + 1.6, z0: layout.padClearZ, z1: p.z + PAD_HALF_LENGTH_M }
     graph.padNode[p.id] = pad
     graph.padClearNode[p.id] = c
     edge(apronId('E', p.x), c, 'wtpSpur')
@@ -439,7 +477,7 @@ export function laneZonesAt(graph: LaneGraph, lane: number, x: number, halfLengt
 /** What path finding needs of a graph: waterside lane graph and landside road graph both satisfy it. */
 export interface PathGraph {
   nodes: Record<string, { x: number; z: number }>
-  out: Record<string, { from: string; to: string; lengthM: number; costM?: number; zone: string | null }[]>
+  out: Record<string, { from: string; to: string; lengthM: number; costM?: number; zone: string | null; overZone?: string }[]>
 }
 
 const graphCache = new WeakMap<ScenarioConfig, LaneGraph>()

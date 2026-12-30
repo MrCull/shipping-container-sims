@@ -14,7 +14,7 @@
  */
 import type { BlockConfig, ContainerSize, ScenarioConfig } from '../scenario/types'
 import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
-import { apronLayout } from './laneGraph'
+import { apronLayout, lastPadRowZ } from './laneGraph'
 
 /** Rows across the block, fixed by the 25.4 m ASC span. */
 export const BLOCK_ROWS = 8
@@ -60,8 +60,10 @@ export interface BlockSpec {
   transferStalls: number
   /** Rows with reefer plugs (R19), ascending; empty when the block has none. */
   poweredRows: number[]
-  /** Z of the WTP pad centres. */
+  /** Z of the WTP pad centres; with more rows, of the row nearest the quay. */
   wtpZ: number
+  /** Z of the row of WTP pads nearest the stacks. */
+  lastPadZ: number
   /** Z of the centre of bay 1. */
   firstBayZ: number
   /** Reserved stacks (#184), same indexing as `stackIndex`; empty when the block has no reserve. */
@@ -97,7 +99,9 @@ export function reservedStacksOf(bays: number, rows: number, share: number): boo
 }
 
 export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec {
-  const wtpZ = apronLayout(config).wtpZ
+  const apron = apronLayout(config)
+  const { wtpZ } = apron
+  const lastPadZ = lastPadRowZ(apron)
   return {
     id: block.id,
     x: block.x,
@@ -108,7 +112,8 @@ export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec
     transferStalls: block.transferStalls ?? DEFAULT_TRANSFER_STALLS,
     poweredRows: [...new Set(block.poweredRows ?? [])].sort((a, b) => a - b),
     wtpZ,
-    firstBayZ: wtpZ + FIRST_BAY_GAP_M + BAY_PITCH_M / 2,
+    lastPadZ,
+    firstBayZ: lastPadZ + FIRST_BAY_GAP_M + BAY_PITCH_M / 2,
     reserved: reservedStacksOf(block.bays ?? DEFAULT_BLOCK_BAYS, BLOCK_ROWS, config.yard?.reserveShare ?? 0),
   }
 }

@@ -381,7 +381,7 @@ export class SceneRenderer {
       geo.dispose()
     }
     for (const b of this.model.blockList) {
-      const z0 = b.wtpZ + 7
+      const z0 = b.lastPadZ + 7
       const endZ = b.firstBayZ + (b.bays - 0.5) * YARD_BAY_PITCH_M
       const depth = endZ - z0 + 22
       flat(ASC.span + 3.6, depth, b.x, 0.02, z0 + depth / 2, slab, true)
