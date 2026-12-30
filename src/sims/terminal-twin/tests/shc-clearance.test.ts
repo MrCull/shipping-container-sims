@@ -4,10 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import { startHeadlessRun, type HeadlessRun } from '../cli/headlessPose'
-import { laneGraphOf, STS_LAND_RAIL_Z, STS_WATER_RAIL_Z } from '../engine'
-import { hatchLaydownProblems, laydownEdgeZ } from '../engine/hatch'
-import { validateLaneLayout } from '../engine/laneGraph'
-import { bodiesMeet, SHC_BODY_HALF_WIDTH_M } from '../engine/shcClearance'
+import { bodiesMeet, hatchLaydownProblems, laneGraphOf, laydownEdgeZ, SHC_BODY_HALF_WIDTH_M, STS_LAND_RAIL_Z, STS_WATER_RAIL_Z, validateLaneLayout } from '../engine'
 import { STS_CRANE_CLASSES } from '../scenario/types'
 import { BACKREACH_LAYOUT, PEAK_DAY_PRESET_NAME, presets } from '../scenario/presets'
 

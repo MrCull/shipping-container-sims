@@ -46,3 +46,15 @@ Peak day, 1 h warm-up and 8 h measured, seeds 1 to 8, differences paired by seed
 | 3 | 2,546 s | 6,666 s | 4,988 s |
 
 The first ship finishes at (0.84.0 / 0.85.0): 10.5 / 11.9 h, 12.4 / 12.5 h, 13.5 / 12.4 h and 12.5 / 15.9 h for seeds 99, 1, 2 and 3. Seed 3 of 0.85.0 and seed 2 of 0.84.0 each have hours of cranes waiting for each other on the rail (16,885 s and 9,366 s), which no plan here predicts.
+
+The whole peak day (seed 99, to the fifth vessel; before from [crane-plan-report.md](crane-plan-report.md)):
+
+| Vessel | Finish 0.84.0 | Finish 0.85.0 | Predicted 0.85.0 | Mean start error 0.84.0 / 0.85.0 |
+|---|---|---|---|---|
+| V001 | 10.53 h | 11.88 h | 12.17 h | 1,322 / 880 s |
+| V002 | 32.70 h | 34.95 h | 36.42 h | 1,939 / 3,134 s |
+| V003 | 56.61 h | 60.82 h | 61.96 h | 723 / 1,698 s |
+| V004 | 70.58 h | 75.77 h | 76.01 h | 1,125 / 737 s |
+| V005 | 67.04 h | 71.96 h | 72.89 h | 537 / 1,121 s |
+
+The last ship leaves its berth's work about 5 h (7 %) later. The mean start error over the five ships is 1,514 s against 1,129 s; without a measured pace it was 3,586 s.
