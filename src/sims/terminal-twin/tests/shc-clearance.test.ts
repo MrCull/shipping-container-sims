@@ -62,7 +62,7 @@ describe('the peak day as drawn', () => {
   beforeAll(async () => {
     run = await startHeadlessRun(config)
     await run.runTo(UNTIL)
-  }, 60_000)
+  }, 240_000) // about a minute on a busy CI machine: 60 s was not enough on main at 80f0985
 
   /** Calls `at` for every second with the boxes that an owner of `kind` holds then, by box id. */
   function eachSecond(kind: 'sts' | 'groundPosition', at: (t: number, held: Map<string, string>) => void): void {
