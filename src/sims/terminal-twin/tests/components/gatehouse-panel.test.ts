@@ -87,6 +87,35 @@ it('a figure and a bar each open the list on their trucks', async () => {
   expect(rows(w).length).toBeGreaterThan(12)
 })
 
+it('forecasts the bookings still to come, sorts them and leads to their trucks', async () => {
+  const w = await open('truck-appointment-windows', { time: 1000 })
+  const due = figure(w, 'due')
+  await id(w, 'tt-gate-next').trigger('click')
+  const slots = () => w.findAll('[data-testid=tt-gate-forecast-table] tbody tr').map((r) => r.attributes('data-slot'))
+  expect(slots()).toEqual(['0', '1', '2', '3'])
+  expect(id(w, 'tt-gate-forecast-total').text()).toContain(`${due} trucks`)
+  expect(id(w, 'tt-gate-forecast').text()).toMatch(/There are no bookings after.*Places left/s)
+  await id(w, 'tt-info-sort-trucks').trigger('click')
+  expect(slots()[0]).toBe('1') // the full slot
+  expect(id(w, 'tt-gate-forecast-picked').text()).toContain('12 trucks') // the busiest, until another is tapped
+  await id(w, 'tt-gate-forecast-bar-2').trigger('click')
+  const tapped = Number(w.get('tr.picked').findAll('td')[1].text())
+  expect(id(w, 'tt-gate-forecast-picked').text()).toContain(`${tapped} trucks`)
+  await id(w, 'tt-gate-forecast-list').trigger('click')
+  expect(rows(w)).toHaveLength(tapped)
+  expect(rows(w).every((r) => r.attributes('data-stage') === 'due')).toBe(true)
+})
+
+it('estimates the trucks to come when the scenario takes no bookings', async () => {
+  const w = await open('truck-gate-queue', { time: 60 })
+  await id(w, 'tt-gate-view-forecast').trigger('click')
+  const text = id(w, 'tt-gate-forecast').text()
+  expect(text).toContain('Trucks do not book in this scenario')
+  expect(text).toContain('Likely range')
+  expect(id(w, 'tt-gate-forecast-hour').text()).toMatch(/about \d+ trucks/)
+  expect(w.find('[data-testid=tt-gate-forecast-table] .link').exists()).toBe(false)
+})
+
 it('searches the list and selects a truck that is here', async () => {
   const w = await open('truck-appointment-windows', { eventType: 'TruckAtStall' })
   const store = useTwinStore()
