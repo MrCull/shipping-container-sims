@@ -23,7 +23,8 @@ export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', Rende
   // 359 to 355 (overview) and 128 to 130 (yard close-up), triangles +0.7 to +1.1 %.
   // What the overview pays for: coast, town and port (#474, about 86k triangles), the parked trailers (#476, about 38k) and the
   // parked lorries (#502).
+  // Overview raised on 30 Dec 2026 for the boxes and trailers north of TTI's yard (#562): 532,748 to 564,030 triangles in the same 352 draw calls.
   start: { calls: 870, triangles: 1_216_196 },
-  overview: { calls: 356, triangles: 533_076 },
+  overview: { calls: 352, triangles: 564_030 },
   'yard-closeup': { calls: 149, triangles: 691_454 },
 }

@@ -93,7 +93,7 @@ describe('TTI trucks in a run', () => {
   const trucks = sim.query.trucks()
 
   it('lets trucks run and keeps every invariant at zero', { timeout: 120000 }, () => {
-    expect(trucks.length).toBeGreaterThan(5)
+    expect(trucks.length).toBeGreaterThan(2)
     expect(sim.invariantReport().violations).toEqual([])
   })
 

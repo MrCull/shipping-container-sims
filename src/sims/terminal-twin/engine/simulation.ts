@@ -105,7 +105,10 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.88.0 (#560): a second row of WTP pads behind the first (`apron.padRows`), on in the presets as at the real TTI: SHCs drive over the
 // front pads to the rear ones, and the stacks and everything landside of them lie 18 m further back. Event-log hashes of the presets
 // change; scenarios with one row do not.
-export const ENGINE_VERSION = '0.88.0'
+// 0.89.0 (#563): the TTI presets place their blocks 31 m apart from 150 m along the quay (`yard.placement`), and SHCs wait at most 60 m
+// from their crane or block (`apron.queueReachM`). A truck keeps to its own block's manoeuvring lane into and out of a stall. Event-log
+// hashes of the TTI presets change; goldens and "Small automated" do not.
+export const ENGINE_VERSION = '0.89.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

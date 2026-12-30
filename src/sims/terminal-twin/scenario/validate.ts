@@ -61,7 +61,8 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
         !Number.isInteger(stalls) || stalls < 0 || stalls > lim.stalls
       if (bad)
         err('setup.check.block', { n: i + 1, maxBays: lim.bays.max, maxTiers: lim.tiers.max, maxPads: lim.pads, maxStalls: lim.stalls })
-      if (b.x < 0 || b.x > L) warn('setup.check.blockOffQuay', { n: i + 1 })
+      if (config.yard?.placement && (b.x < BLOCK_FRONTAGE_M / 2 || b.x > L - BLOCK_FRONTAGE_M / 2)) err('setup.check.blockOffQuay', { n: i + 1 })
+      else if (b.x < 0 || b.x > L) warn('setup.check.blockOffQuay', { n: i + 1 })
       if ((b.poweredRows ?? []).some((r) => !Number.isInteger(r) || r < 1 || r > BLOCK_ROWS)) err('setup.check.poweredRows', { n: i + 1, rows: BLOCK_ROWS })
     })
   }

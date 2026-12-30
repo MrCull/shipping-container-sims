@@ -42,7 +42,7 @@ The engine stays generic. Nothing below is a rule of the engine unless the Sim d
 
 ## 2. ASC yard stacking and location naming
 
-- **Layout.** Blocks perpendicular to the quay, each served by 1 to 2 ASCs on a rail, with a waterside transfer end (WTP pads, SHC interchange) and a landside transfer end (truck stalls). [G] This is how the sim lays blocks out. [S]
+- **Layout.** Blocks perpendicular to the quay, each served by 1 to 2 ASCs on a rail, with a waterside transfer end (WTP pads, SHC interchange) and a landside transfer end (truck stalls). [G] This is how the sim lays blocks out. [S] At TTI the 16 blocks stand about 31 m apart, centre to centre (30.5 to 31.2 m at four places); the yard is about 494 m wide and starts about 134 m from the north end of the quay (measured on the aerial photo in `docs/reference/tti-algeciras/`, within about 5 %). The TTI presets use 31 m and a first block centred at 150 m. [S]
 - **Block size.** 8 rows across the ASC span (fixed by the 25.4 m span in the sim), bays of 20 ft along the block, tier limit configurable (commonly 5 to 6 high). [S] TTI block counts, lengths and tier limit: [U], configurable by preset.
 - **Two ASCs per block.** Waterside crane prefers WTP work, landside crane prefers truck work; the cranes cannot pass each other, so a crane steps aside when the other needs the rail. [G] [S]
 - **Stacking policy.** Boxes are grouped to cut rehandles: by vessel/port of discharge for exports, by size (20 and 40 ft not mixed in a stack), empties and reefers apart. [G] Heavier boxes lower is a common rule, but weight stacking is out of scope for the sim. [G] TTI's actual allocation rules: [U].

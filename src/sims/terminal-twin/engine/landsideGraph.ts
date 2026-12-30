@@ -550,9 +550,28 @@ export function landsideGraphOf(config: ScenarioConfig): LandsideGraph {
   return g
 }
 
+/**
+ * How a truck leaves a stall (#563): along the manoeuvring lane for `LANE_OUT_M` (or up to `to`) before it may turn off. With blocks close
+ * together the neighbour's link to the road lies right beside this stall, and a truck taking it swings through the next stall.
+ */
+function firstMetres(graph: LandsideGraph, from: string, to: string): string[] {
+  const stall = graph.stalls.find((s) => graph.stallNode[s.id] === from)
+  if (!stall) return [from]
+  const path = [from, graph.stallJunction[stall.id]]
+  while (path[path.length - 1] !== to) {
+    const at = graph.nodes[path[path.length - 1]]
+    if (at.x >= stall.x + LANE_OUT_M) break
+    const next = (graph.out[at.id] ?? []).find((e) => graph.nodes[e.to].kind === 'lane')
+    if (!next) break
+    path.push(next.to)
+  }
+  return path
+}
+
 /** Route over the landside roads; throws if there is none. */
 export function landsideRoute(graph: LandsideGraph, from: string, to: string): string[] {
-  const path = shortestPath(graph as PathGraph, from, to)
+  const start = firstMetres(graph, from, to)
+  const path = shortestPath(graph as PathGraph, start[start.length - 1], to)
   if (!path) throw new Error(`No landside route ${from} → ${to}`)
-  return path
+  return [...start.slice(0, -1), ...path]
 }

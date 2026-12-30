@@ -22,12 +22,12 @@ import { OverlayLayers, type LabelScreen, type OverlayLayerStats } from './overl
 import { NO_OVERLAYS, type OverlayState } from './overlays'
 
 export type { OverlayState }
-import { ContainerCloseups } from './containerCloseups'
+import { ContainerCloseups, type CloseupSource } from './containerCloseups'
 import { HeroEquipmentLevel, heroPieceAliases, type HeroPiece, type HeroPieceAliases, type HeroPieceInfo } from './heroEquipment'
 import { HeroLevel } from './heroRenderer'
 import type { HeroMarkStep } from './heroMarkings'
 import { ContainerInstancer, type DrawnBox } from './containerInstancer'
-import { describeMarkings } from './containerMarkings'
+import { describeMarkings, type MarkingsInput } from './containerMarkings'
 import { colourContextOf, colourOf, DEFAULT_COLOUR_BY, DEFAULT_ROB_DISPLAY, hexToInt, isTimeBased, type ColourBy, type ColourContext, type RobDisplay } from './colourBy'
 import { liveryBodyColour, loadContainerAssets, type ContainerAssets } from './containerAssets'
 import { boxTone, liveryIndexForBox, toneFraction, tonedColour, type BoxTone } from './boxLivery'
@@ -45,6 +45,7 @@ import { setContactShadows } from './contactShadow'
 import type { Lighting } from './atmosphere'
 import { withGroundDetail } from './groundDetail'
 import { buildGroundWear } from './groundWear'
+import { groundSiteOf, STORED_BOX_TINT, type GroundStore } from './groundStore'
 import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
 import { createWaterMaterial } from './water'
@@ -58,6 +59,8 @@ import { defaultNumberFormat } from '../i18n/format'
 export interface SceneStats extends HeroPieceAliases {
   /** Container instances drawn. */
   containers: number
+  /** Scenery boxes and trailers on the terminal's spare ground (`groundStore.ts`); `containerLods` counts these boxes too. */
+  groundStore: { boxes: number; trailers: number }
   /** Trucks drawn and queued at the gate (TT-13). */
   landside: LandsideStats
   /** Phase 2 infrastructure (TT-28): instanced gate, quay, yard and building models. */
@@ -205,6 +208,11 @@ export class SceneRenderer {
   private readonly stackMap: StackMap | null
   private backdrop: Backdrop
   private scenery: TerminalScenery
+  /** Scenery boxes and trailers on spare ground. The boxes take the container instancer's first keys; the model's box `i` has key `storedBoxes + i`. */
+  private readonly store: GroundStore | null
+  private readonly storedBoxes: number
+  /** The `colourEpoch` they were last painted for. */
+  private storedEpoch = -1
   private infrastructure: InfrastructureScene
   /** Phase 1 procedural quay lines, ASC rails and ground markings: hidden once the phase 2 infrastructure draws. */
   private infraPlaceholders: THREE.Object3D[] = []
@@ -229,6 +237,9 @@ export class SceneRenderer {
     this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight)
     this.scene.add(this.backdrop.group)
     this.addYard()
+    const site = scenery.groundStore && groundSiteOf(model)
+    this.store = (site && scenery.groundStore?.(site)) || null
+    this.storedBoxes = this.store?.boxes.length ?? 0
     this.addWearAndLot()
     this.beacons = new GantryBeacons(this.scene, (thing) => this.track(thing))
     const host: KindRendererHost = { scene: this.scene, model, track: (thing) => this.track(thing), isDisposed: () => this.disposed, beacons: this.beacons }
@@ -261,30 +272,22 @@ export class SceneRenderer {
       const extra = Math.min(2500, Math.ceil(perDay * 0.5) + (config.landside.scripted?.length ?? 0) + 60)
       for (const size of ['20', '40', '40HC'] as const) capacity[size] = (capacity[size] ?? 0) + extra
     }
+    for (const { size } of this.store?.boxes ?? []) capacity[size] = (capacity[size] ?? 0) + 1
     this.containers = new ContainerInstancer(capacity, {}, options.closeups)
     this.containers.setHero(this.hero)
     this.stackMap = this.addStackMap()
-    this.containers.setMarkingsSource((i) => {
+    this.containers.setMarkingsSource((key) => {
+      const stored = this.store?.boxes[key]
+      if (stored) return this.closeupSource({ ...stored, laden: false }, stored.livery, boxTone(stored.id), this.colourBy === 'default' ? -1 : STORED_BOX_TINT)
+      const i = key - this.storedBoxes
       const id = model.containerIds[i]
       const d = model.containerDetail[id]
-      const tone = this.tint[i] >= 0 ? null : (this.containerTone[i] ?? boxTone(id))
-      const markings = describeMarkings({
-        id,
-        size: model.containerSize[id],
-        line: model.containerLine[id],
-        isoType: d?.isoType,
-        laden: d?.laden ?? true,
-        heavy: d?.heavy,
-        liveryIndex: this.tint[i] >= 0 ? undefined : this.containerLivery[i], // a tinted (colour by) box keeps its true line
-      })
-      // the instanced box's tone falls on its lettering as well as its paint
-      markings.side.lineColour = tonedColour(markings.side.lineColour, tone)
-      return {
-        markings,
-        // the default mode's per-box tone too (#362), so the close-up and hero faces keep the instanced box's colour
-        bodyColour: this.tint[i] >= 0 ? `#${this.tint[i].toString(16).padStart(6, '0')}` : tonedColour(liveryBodyColour(this.containerLivery[i]), tone),
-        code: this.tint[i] >= 0 ? 0 : this.containerLivery[i] + toneFraction(tone),
-      }
+      return this.closeupSource(
+        { id, size: model.containerSize[id], line: model.containerLine[id], isoType: d?.isoType, laden: d?.laden ?? true, heavy: d?.heavy },
+        this.containerLivery[i],
+        this.containerTone[i] ?? boxTone(id),
+        this.tint[i],
+      )
     })
     // default-mode tile: the line's livery or a leasing variant, from the box id (#360); colour-by tints use the true line
     this.containerLivery = model.containerIds.map((id) => liveryIndexForBox(id, model.containerLine[id]))
@@ -445,7 +448,33 @@ export class SceneRenderer {
     this.track(wear.material)
     this.scene.add(wear)
     const lot = landside && lotLayout(landside)
-    if (lot) this.scene.add(buildLandsideLot(lot, (thing) => this.track(thing)))
+    const { store } = this
+    if (lot || store) {
+      const parked = { trailerPark: lot?.trailerPark, lines: [...(lot?.lines ?? []), ...(store?.lines ?? [])], trailers: [...(lot?.trailers ?? []), ...(store?.trailers ?? [])] }
+      this.scene.add(buildLandsideLot(parked, (thing) => this.track(thing)))
+    }
+  }
+
+  /** What a box's close-up and hero faces are painted from. `tint` (0xRRGGBB, -1 = none) is its colour-by colour. */
+  private closeupSource(box: Omit<MarkingsInput, 'liveryIndex'>, livery: number, ownTone: BoxTone, tint: number): CloseupSource {
+    const tinted = tint >= 0
+    const tone = tinted ? null : ownTone
+    const markings = describeMarkings({ ...box, liveryIndex: tinted ? undefined : livery }) // a tinted (colour by) box keeps its true line
+    // the instanced box's tone falls on its lettering as well as its paint
+    markings.side.lineColour = tonedColour(markings.side.lineColour, tone)
+    return {
+      markings,
+      // the default mode's per-box tone too (#362), so the close-up and hero faces keep the instanced box's colour
+      bodyColour: tinted ? `#${tint.toString(16).padStart(6, '0')}` : tonedColour(liveryBodyColour(livery), tone),
+      code: tinted ? 0 : livery + toneFraction(tone),
+    }
+  }
+
+  /** Puts the ground store's boxes in the instancer, in their liveries, or in one flat grey while a colour-by mode is on. */
+  private placeStoredBoxes(): void {
+    this.storedEpoch = this.colourEpoch
+    const tint = this.colourBy === 'default' ? -1 : STORED_BOX_TINT
+    this.store?.boxes.forEach((b, key) => this.containers.set(key, b.size, b.x, b.y, b.z, b.livery, b.yaw, tint, b.stacked, boxTone(b.id)))
   }
 
   /** Lane-graph overlay: every one-way edge with a chevron at its midpoint, plus node markers. */
@@ -629,6 +658,7 @@ export class SceneRenderer {
     const colourBucket = timeBased ? Math.floor(t / COLOUR_BUCKET_S) : 0
     const full = this.posedT === null || t < this.posedT || this.posedEpoch !== this.colourEpoch || (timeBased && (colourBucket !== this.posedBucket || this.colourPending))
     if (full) this.colourPending = false
+    if (this.storedEpoch !== this.colourEpoch) this.placeStoredBoxes()
     let visit: Iterable<number>
     if (full) {
       visit = ids.keys()
@@ -646,7 +676,7 @@ export class SceneRenderer {
         }
         // a moving box out of view, and too far from the view to have reached it since it was last posed, is not posed (its cached position stays)
         const reach = POSE_CULL_SLACK_M + MAX_BOX_SPEED_MS * Math.abs(t - (this.posedAt[i] ?? t))
-        if (containers.nearFrustum(i, frustum, reach)) set.add(i)
+        if (containers.nearFrustum(this.storedBoxes + i, frustum, reach)) set.add(i)
       }
       for (let i = this.posedCount; i < ids.length; i++) set.add(i)
       for (const v of model.vesselIds) {
@@ -687,12 +717,12 @@ export class SceneRenderer {
         this.boxVessel[i] = now
       }
       if (!c) {
-        containers.remove(i)
+        containers.remove(this.storedBoxes + i)
         continue
       }
       this.containerLivery[i] ??= liveryIndexForBox(id, model.containerLine[id])
       this.containerTone[i] ??= boxTone(id)
-      containers.set(i, model.containerSize[id], c.x, c.y, c.z, this.containerLivery[i], c.yaw, this.tintOf(i, id, t, colourBudget), c.yard === true, this.containerTone[i])
+      containers.set(this.storedBoxes + i, model.containerSize[id], c.x, c.y, c.z, this.containerLivery[i], c.yaw, this.tintOf(i, id, t, colourBudget), c.yard === true, this.containerTone[i])
       if (c.carriedBy) carried.set(c.carriedBy, CONTAINER_DIMS[model.containerSize[id]].height)
       if (wantsOwners && rest === 0) {
         const owner = model.poseOwner // set by the pose above: no second custody lookup (#257)
@@ -854,7 +884,7 @@ export class SceneRenderer {
 
   /** The boxes the container instancer wrote at the last update (needs `recordDrawnBoxes(true)`): the drawn-box reference test. */
   drawnBoxes(): readonly DrawnBox[] {
-    return this.containers.drawnBoxes()
+    return this.containers.drawnBoxes().flatMap((b) => (b.key < this.storedBoxes ? [] : { ...b, key: b.key - this.storedBoxes }))
   }
 
   recordDrawnBoxes(on: boolean): void {
@@ -867,7 +897,8 @@ export class SceneRenderer {
     const kinds =Object.assign({}, ...this.renderers.map((r) => r.renderer.stats())) as Partial<SceneStats>
     return {
       ...kinds,
-      containers: c.drawn,
+      containers: c.drawn - this.storedBoxes,
+      groundStore: { boxes: this.storedBoxes, trailers: this.store?.trailers.length ?? 0 },
       wakes: this.wakes.visibleIds(),
       infrastructure: this.infrastructure.stats(),
       gantryBeacons: this.beacons.stats(),
@@ -892,7 +923,7 @@ export class SceneRenderer {
   renderedLiveries(): Record<string, RenderedLivery> {
     const out: Record<string, RenderedLivery> = {}
     this.model.containerIds.forEach((id, i) => {
-      const r = this.containers.renderedContainer(i)
+      const r = this.containers.renderedContainer(this.storedBoxes + i)
       const centre = r && this.model.containerCentre(id, this.lastT)
       if (r && centre) out[id] = { index: r.livery, size: r.size, lod: r.lod, tint: r.tint, centre }
     })

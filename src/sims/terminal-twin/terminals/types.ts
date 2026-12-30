@@ -5,6 +5,7 @@
  */
 import type * as THREE from 'three'
 import type { MessageKey } from '../i18n/messages'
+import type { GroundSite, GroundStore } from '../modules/groundStore'
 import type { InfraAssetName } from '../modules/infrastructureAssets'
 
 /** What a scenery builder gets to add its procedural parts with (scene axes: quay along +x, water towards -z). */
@@ -48,6 +49,8 @@ export interface TerminalScenery {
    * pose shows the scenery on the horizon; absent = the generic three-quarter pose from above.
    */
   defaultCameraOffset?: { x: number; y: number; z: number }
+  /** Boxes and trailers standing on the terminal's spare ground; null where the scenario's layout leaves no room. */
+  groundStore?(site: GroundSite): GroundStore | null
   build(ctx: SceneryContext): void
 }
 

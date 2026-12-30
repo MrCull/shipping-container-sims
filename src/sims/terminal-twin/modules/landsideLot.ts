@@ -1,7 +1,7 @@
 /**
  * [A] A strip of empty trailers parked beside the truck roads, one double row. Scenery only: the simulation does not know
- * it, and it never holds a container, so nothing here can be taken for a box the simulation tracks. The strip is
- * narrow on purpose: the ground beyond it belongs to the terminal's own scenery (at TTI a truck park, `PORT_PLOTS`).
+ * it, and it never holds a container, so nothing here can be taken for a box the simulation tracks (a terminal's own ground
+ * store, `groundStore.ts`, may: its trailers are drawn with these). The strip is narrow on purpose: the ground beyond it belongs to the terminal's own scenery (at TTI a truck park, `PORT_PLOTS`).
  * `lotLayout` is a pure function of the landside graph; the scene part is at most four draw calls
  * and one for shadows (`parkedVehicles.ts`).
  */
@@ -17,6 +17,8 @@ export interface Rect {
   x1: number
   z0: number
   z1: number
+  /** Height of its paint, where it differs from the lot's (m). */
+  y?: number
 }
 
 /** The trailer's length lies along z at yaw 0. */
@@ -149,8 +151,8 @@ function nearTrailerGeometry(): THREE.BufferGeometry {
   return merge(parts)
 }
 
-/** The lot as a group; everything it makes goes through `track` for disposal. */
-export function buildLandsideLot(layout: LotLayout, track: <T extends { dispose(): void }>(thing: T) => T): THREE.Group {
+/** The parked trailers of a scene, in one group: the landside lot and those of a terminal's ground store. Everything it makes goes through `track` for disposal. */
+export function buildLandsideLot(layout: Omit<LotLayout, 'trailerPark'> & { trailerPark?: Rect }, track: <T extends { dispose(): void }>(thing: T) => T): THREE.Group {
   const group = new THREE.Group()
   group.name = 'landsideLot'
   const batch = new StaticBatch()
@@ -161,8 +163,8 @@ export function buildLandsideLot(layout: LotLayout, track: <T extends { dispose(
   }
   const asphalt = track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#5d6063', roughness: 0.95 }), 'asphalt'))
   const paint = track(new THREE.MeshStandardMaterial({ color: '#a9aba8', roughness: 0.9 }))
-  flat(layout.trailerPark, 0.04, asphalt)
-  for (const l of layout.lines) flat(l, 0.06, paint)
+  if (layout.trailerPark) flat(layout.trailerPark, 0.04, asphalt)
+  for (const l of layout.lines) flat(l, l.y ?? 0.06, paint)
   for (const m of batch.build(track)) group.add(m)
 
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 })
