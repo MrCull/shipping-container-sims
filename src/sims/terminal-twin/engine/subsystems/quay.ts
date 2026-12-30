@@ -25,8 +25,10 @@
 import { spreadFactor } from '../rng'
 import { occupancySlotCleared, occupancySlotFilled } from '../vesselOccupancy'
 import type { EngineContext, ReactorMap } from '../context'
-import { planSegment, type MotionSegment } from '../kinematics'
-import { stsBoom, stsSafeHoist, type StsDrop, type StsState } from '../state'
+import { planSegment, positionAt, travelTime, type MotionSegment } from '../kinematics'
+import { STS_LAND_RAIL_Z, stsBoom, stsSafeHoist, type StsDrop, type StsState } from '../state'
+import { QUAY_CLEAR_HOIST_M } from '../stsOverlap'
+import { laneCrossedUntil } from '../craneClearance'
 import {
   CONTAINER_HEIGHT_M,
   HALF_OFFSET_M,
@@ -45,7 +47,8 @@ import { prepareNextPackage } from './workPackages'
 import { boomHeld, checkBoomWaits, gantryBlockedBy, needsLowering, passSuperstructure, startBoom } from './boom'
 import { isInstant, planSequence } from './stsMotion'
 import { deckBoxChanged } from './hatch'
-import { laneGraphOf, laneZonesAt } from '../laneGraph'
+import { apronLayout, laneGraphOf, laneZonesAt } from '../laneGraph'
+import { SHC_BODY_HALF_WIDTH_M } from '../shcClearance'
 import { halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M, twinInSeparateLanes } from '../twinPositions'
 import { earliestStart, reserve } from '../reservations'
 
@@ -201,6 +204,35 @@ function spreaderOffset(sts: StsState, containerId: string): number {
   return sts.carrying[0] === containerId ? -HALF_OFFSET_M : HALF_OFFSET_M
 }
 
+/** How far along the lane either side of a set-down or pick the crane holds it: the box, and with `apron.keepClear` half an SHC driving across. */
+const setDownReachM = (config: EngineContext['config'], lengthM: number): number => lengthM / 2 + (apronLayout(config).keepClear ? SHC_BODY_HALF_WIDTH_M : 0)
+
+/**
+ * From when (s into a planned carry) the crane holds the STS lane: from its start, but with the lanes behind the landside rail
+ * (`apron.keepClear`) only once the trolley passes that rail. Until then nothing hangs over the lanes.
+ */
+function laneHeldFrom(ctx: EngineContext, segments: readonly MotionSegment[]): number {
+  if (!apronLayout(ctx.config).keepClear || ctx.config.layout.stsGroundLaneZ0M <= STS_LAND_RAIL_Z) return 0
+  const trolley = segments.find((s) => s.axis === 'trolley')
+  if (!trolley || trolley.from >= STS_LAND_RAIL_Z) return 0
+  let [lo, hi] = [trolley.t0, trolley.t1]
+  while (hi - lo > 0.1) {
+    const mid = (lo + hi) / 2
+    if (positionAt(trolley, mid) < STS_LAND_RAIL_Z) lo = mid
+    else hi = mid
+  }
+  return lo
+}
+
+/** [A] A spreader this high is over any shuttle carrier (9.7 m). */
+const OVER_SHC_M = 10.5
+
+/** With `apron.keepClear`: how long (s) after the unlocking the crane still holds the lane, until its empty spreader is over a shuttle carrier. */
+function spreaderRiseS(ctx: EngineContext, fromM: number): number {
+  if (!apronLayout(ctx.config).keepClear || isInstant(ctx)) return 0
+  return travelTime(OVER_SHC_M - fromM, stsKinematics(ctx).hoistEmpty) * (1 + ctx.config.moveVariationPct / 100)
+}
+
 /** Carry the box (or the two of a twin lift, `drops` in set-down order) to its chosen lane and set it down. */
 function planDrop(ctx: EngineContext, sts: StsState, t0: number, drops: StsDrop[], liftFirst: number): void {
   const drop = drops[0]
@@ -218,18 +250,21 @@ function planDrop(ctx: EngineContext, sts: StsState, t0: number, drops: StsDrop[
   // section is free for the whole carry and set-down (an SHC may still be driving out of it).
   let start = t0
   if (state.subsystems.shc !== 'off') {
-    const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx))
+    const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx), undefined, k.overlap)
     const x = drops.length > 1 ? sts.gantryX : sts.gantryX + spreaderOffset(sts, box.id)
     const lengthM = drops.length > 1 ? TWIN_FOOTPRINT_M : CONTAINER_LENGTH_M[box.size]
-    const windows = laneZonesAt(laneGraphOf(config), gp.lane, x, lengthM / 2).map((zone) => ({
+    const windows = laneZonesAt(laneGraphOf(config), gp.lane, x, setDownReachM(config, lengthM)).map((zone) => ({
       zone,
-      from: 0,
-      to: dry.end + k.unlockS,
+      from: laneHeldFrom(ctx, dry.segments),
+      to: dry.end + k.unlockS + spreaderRiseS(ctx, CONTAINER_HEIGHT_M[box.size]),
     }))
-    start = earliestStart(state, windows, t0)
+    const last = dry.segments[dry.segments.length - 1]
+    const lowering = !last ? 0 : k.overlap ? last.t1 - travelTime(QUAY_CLEAR_HOIST_M - last.to, k.hoistLoaded) * f : last.t0
+    const crossedUntil = laneCrossedUntil(state, config, laneGraphOf(config), x, moves[1].to)
+    start = earliestStart(state, windows, Math.max(t0, crossedUntil - lowering))
     reserve(state, sts.id, windows, start)
   }
-  const { segments, end } = planSequence(sts, start, f, moves, isInstant(ctx))
+  const { segments, end } = planSequence(sts, start, f, moves, isInstant(ctx), undefined, k.overlap)
   drops.forEach((d, i) => {
     d.groundAt = end + k.unlockS
     ctx.schedule('StsGrounded', end + k.unlockS, { equipment: [sts.id], containers: [d.containerId] }, {
@@ -366,19 +401,19 @@ export const quayReactors: ReactorMap = {
     let begin = e.t
     const gantryFrom = gantryStart(ctx, sts)
     if (state.subsystems.shc !== 'off') {
-      const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx), gantryFrom - e.t)
+      const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx), gantryFrom - e.t, k.overlap)
       const lift = isInstant(ctx)
         ? 0
         : planSegment(sts.id, 'hoist', height, stsSafeHoist(config, sts.id), 0, k.hoistLoaded).t1 * (1 + config.moveVariationPct / 100)
-      const windows = laneZonesAt(laneGraphOf(config), gp.lane, targetX, CONTAINER_LENGTH_M[box.size] / 2).map((zone) => ({
+      const windows = laneZonesAt(laneGraphOf(config), gp.lane, targetX, setDownReachM(config, CONTAINER_LENGTH_M[box.size])).map((zone) => ({
         zone,
-        from: 0,
+        from: laneHeldFrom(ctx, dry.segments),
         to: dry.end + k.lockS + lift,
       }))
       begin = earliestStart(state, windows, e.t)
       reserve(state, sts.id, windows, begin)
     }
-    const { segments, end, gantryWaitS } = planSequence(sts, begin, f, moves, isInstant(ctx), gantryFrom)
+    const { segments, end, gantryWaitS } = planSequence(sts, begin, f, moves, isInstant(ctx), gantryFrom, k.overlap)
     countStraddleWait(ctx, sts, gantryWaitS)
     ctx.schedule('StsLoadPicked', end + k.lockS, { equipment: [sts.id], containers: [box.id] }, {
       stsId: sts.id,
@@ -420,7 +455,7 @@ export const quayReactors: ReactorMap = {
       { axis: 'hoist', to: stsSafeHoist(config, sts.id), profile: k.hoistLoaded },
       { axis: 'trolley', to: slotZ(spec, slot.row), profile: k.trolley },
       { axis: 'hoist', to: tierBaseY(spec, slot.tier) + CONTAINER_HEIGHT_M[box.size], profile: k.hoistLoaded },
-    ], isInstant(ctx))
+    ], isInstant(ctx), undefined, k.overlap)
     ctx.schedule('StsLoaded', end + k.unlockS, { equipment: [sts.id], containers: [box.id], vessels: [slot.vesselId] }, {
       stsId: sts.id,
       vesselId: slot.vesselId,
@@ -496,7 +531,7 @@ export const quayReactors: ReactorMap = {
       { axis: 'gantry', to: targetX, profile: k.gantry },
       { axis: 'trolley', to: slotZ(spec, slot.row), profile: k.trolley },
       { axis: 'hoist', to: tierBaseY(spec, slot.tier) + tallest, profile: k.hoistEmpty },
-    ]), isInstant(ctx), gantryStart(ctx, sts))
+    ]), isInstant(ctx), gantryStart(ctx, sts), k.overlap)
     countStraddleWait(ctx, sts, gantryWaitS)
     const twin = ids[1] ? { containerId: ids[1], from: { ...state.containers[ids[1]].custody } } : undefined
     ctx.schedule('StsPicked', end + k.lockS, { equipment: [sts.id], containers: ids, vessels: [vessel.id] }, {

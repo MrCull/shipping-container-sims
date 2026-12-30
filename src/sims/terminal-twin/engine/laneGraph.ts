@@ -50,6 +50,14 @@ export const DEFAULT_APRON_LAYOUT: ApronLayout = {
   queuePitchM: 8,
 }
 
+/**
+ * [A] How far from a box's centre an SHC may turn into or out of its lane: the body swings for about 8 m and must be
+ * straight before its legs pass the box (m).
+ */
+export const BOX_TURN_CLEAR_M = 20
+/** [A] How far past the box it took (or set down) an SHC turns out of the lane (m). */
+const BOX_EXIT_CLEAR_M = 14
+
 /** Offset of a station's up spine from its down spine (m). */
 const UP_SPINE_OFFSET_M = 5
 /** STS lanes start this far before the quay and end this far past it (m). */
@@ -361,10 +369,11 @@ export function laneAccess(graph: LaneGraph, lane: number, x: number, open: Cros
   const list = graph.laneNodes[lane]
   if (!list || list.length === 0) throw new Error(`No STS lane ${lane + 1} in the lane graph`)
   const at = (id: string) => graph.nodes[id].x
+  const { keepClear } = graph.layout
   let entry = 0
-  for (let i = 0; i < list.length; i += 2) if (at(list[i]) <= x - 1 && open(at(list[i]), graph.laneZ[lane])) entry = i
+  for (let i = 0; i < list.length; i += 2) if (at(list[i]) <= x - (keepClear ? BOX_TURN_CLEAR_M : 1) && open(at(list[i]), graph.laneZ[lane])) entry = i
   let exit = list.length - 1
-  for (let i = list.length - 1; i >= 1; i -= 2) if (at(list[i]) >= x + 1 && open(at(list[i]), graph.laneZ[lane])) exit = i
+  for (let i = list.length - 1; i >= 1; i -= 2) if (at(list[i]) >= x + (keepClear ? BOX_EXIT_CLEAR_M : 1) && open(at(list[i]), graph.laneZ[lane])) exit = i
   const walk = list.slice(entry, exit + 1)
   let before = 0
   for (let i = 0; i < walk.length - 1; i++) if (at(walk[i]) <= x) before = i
@@ -380,7 +389,7 @@ export function laneRoute(graph: LaneGraph, from: string, to: string, open: Cros
   const { nodes } = graph
   const J = graph.laneZ.length - 1
   const at = (id: string): { lane: number; i: number } => {
-    const lane = graph.laneZ.indexOf(nodes[id].z)
+    const lane = graph.laneNodes.findIndex((list) => list.includes(id))
     return { lane, i: graph.laneNodes[lane].indexOf(id) }
   }
   const out: string[] = []

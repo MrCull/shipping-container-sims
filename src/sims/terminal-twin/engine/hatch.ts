@@ -26,7 +26,7 @@ import {
 
 /** [A] Half the width of an SHC (m); keep in sync with `SHC.width` in `modules/equipmentDims.ts`. */
 export const SHC_HALF_WIDTH_M = 2.45
-import { STS_LAND_RAIL_Z } from './state'
+import { STS_LAND_RAIL_Z, STS_WATER_RAIL_Z } from './state'
 /** Half the width of a rail beam (m). */
 const RAIL_HALF_M = 0.75
 /** Clearance kept between a laydown panel and any vehicle path, lane or rail (m). */
@@ -63,9 +63,11 @@ export function laydownZFrom(config: ScenarioConfig): number {
 
 /**
  * Z of the near (quay-side) edge of a laydown panel of `widthM`: just landside of the ground lanes if the panel then
- * clears the landside STS rail, else landside of the rail (only fixtures with many ground lanes and no SHCs).
+ * clears the landside STS rail, else landside of the rail (only fixtures with many ground lanes and no SHCs). With the
+ * ground lanes behind the landside rail, the panel lies midway between the rails.
  */
 export function laydownEdgeZ(config: ScenarioConfig, widthM: number): number {
+  if (config.layout.stsGroundLaneZ0M > STS_LAND_RAIL_Z) return (STS_WATER_RAIL_Z + STS_LAND_RAIL_Z - widthM) / 2
   const zLo = laydownZFrom(config)
   const limit = STS_LAND_RAIL_Z - RAIL_HALF_M - LAYDOWN_CLEAR_M
   return zLo + widthM <= limit ? zLo : Math.max(zLo, STS_LAND_RAIL_Z + RAIL_HALF_M + LAYDOWN_CLEAR_M)

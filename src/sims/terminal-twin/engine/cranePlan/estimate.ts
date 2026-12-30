@@ -16,7 +16,7 @@ import type { PackageTime, PlanPackage } from './types'
 export interface EstimatorPace extends PlanPaceConfig {
   sizeClass: VesselSizeClass
   /** STS axis profiles and lock times. */
-  sts: Pick<StsKinematics, 'trolley' | 'hoistLoaded' | 'hoistEmpty' | 'lockS' | 'unlockS'>
+  sts: Pick<StsKinematics, 'trolley' | 'hoistLoaded' | 'hoistEmpty' | 'lockS' | 'unlockS' | 'overlap'>
   /** Height each crane carries at (m), by STS id: a smaller crane class carries lower. */
   safeHoistM: Record<string, number>
   /** Z of the middle ground lane (m). */
@@ -77,7 +77,7 @@ export function workTime(params: EstimatorParams, stsId: string, p: EstimatedPac
     const key = `${c.row}:${c.tier}`
     let one = cycle.get(key)
     if (one === undefined) {
-      one = stsNominalCycle(pace.sts as StsKinematics, safe, { trolleyM: Math.abs(pace.groundZM - slotZ(spec, c.row)), pickHeightM: tierBaseY(spec, c.tier) + CONTAINER_HEIGHT_M['40HC'] }).cycleS
+      one = stsNominalCycle(pace.sts as StsKinematics, safe, { laneZM: pace.groundZM, trolleyM: Math.abs(pace.groundZM - slotZ(spec, c.row)), pickHeightM: tierBaseY(spec, c.tier) + CONTAINER_HEIGHT_M['40HC'] }).cycleS
       cycle.set(key, one)
     }
     s += one + pace.liftExtraS

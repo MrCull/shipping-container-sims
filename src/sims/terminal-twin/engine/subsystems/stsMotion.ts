@@ -5,6 +5,7 @@
 import type { EngineContext } from '../context'
 import { planSegment, type Axis, type AxisProfile, type MotionSegment } from '../kinematics'
 import type { StsState } from '../state'
+import { loweringStart, trolleyStart } from '../stsOverlap'
 
 /** One planned STS axis move. */
 export type StsMove = { axis: Axis; to: number; profile: AxisProfile }
@@ -20,6 +21,7 @@ function scaled(p: AxisProfile, f: number): AxisProfile {
 /**
  * Plan sequential axis moves starting at `t0`; updates the crane's axis
  * positions and live `motion`. Returns the segments and the end time.
+ * With `overlap` a hoist and a trolley move that follow each other run together as far as `stsOverlap.ts` allows.
  * A gantry move starts no earlier than `gantryFrom` (straddles still crossing its path, `craneClearance.ts`).
  */
 export function planSequence(
@@ -29,6 +31,7 @@ export function planSequence(
   moves: StsMove[],
   instant = false,
   gantryFrom = -Infinity,
+  overlap = false,
 ): { segments: MotionSegment[]; end: number; gantryWaitS: number } {
   let gantryWaitS = 0
   const segments: MotionSegment[] = []
@@ -54,10 +57,16 @@ export function planSequence(
       t = gantryFrom
     }
     const seg = planSegment(sts.id, m.axis, sts[key], m.to, t, scaled(m.profile, f))
+    const before = segments[segments.length - 1]
+    if (overlap && !instant && before) {
+      const start = m.axis === 'hoist' && before.axis === 'trolley' ? loweringStart(before, seg) : m.axis === 'trolley' && before.axis === 'hoist' ? trolleyStart(before, seg) : t
+      seg.t1 -= seg.t0 - start
+      seg.t0 = start
+    }
     if (instant) seg.t1 = seg.t0 // quay mode instant: the move happens at once
     segments.push(seg)
     sts[key] = m.to
-    t = seg.t1
+    t = Math.max(t, seg.t1)
   }
   sts.motion = segments
   return { segments, end: t, gantryWaitS }
