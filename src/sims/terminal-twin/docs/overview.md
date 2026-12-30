@@ -27,7 +27,7 @@ Three ways to drive it, all through the same engine API (`engine/index.ts`):
 **TTI Algeciras** (Spain): automated ASC blocks perpendicular to the quay, shuttle carriers (SHCs) for horizontal
 transport, STS cranes on a continuous quay, a road gate with transfer stalls at the landside end of each block.
 Background research, with every figure tagged general [G], sim value [S] or unverified [U]:
-[knowledge-base/dk_ops__tti_algeciras_operations.md](../../../../knowledge-base/dk_ops__tti_algeciras_operations.md).
+[knowledge-base/dk_ops__tti_algeciras_operations.md](../../../../knowledge-base/dk_ops__tti_algeciras_operations.md). How container trains work, for the planned rail feature (#564): [knowledge-base/dk_ops__rail_container_trains.md](../../../../knowledge-base/dk_ops__rail_container_trains.md).
 The engine stays generic: TTI numbers live in presets and in `terminals/tti-algeciras/constants.ts`, never in engine
 code. Generic modules ask the terminal registry (`terminals/index.ts`), never a preset name.
 
