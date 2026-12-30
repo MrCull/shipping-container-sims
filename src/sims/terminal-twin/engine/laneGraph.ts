@@ -281,17 +281,41 @@ export function buildLaneGraph(config: ScenarioConfig): LaneGraph {
     }
     return out
   }
-  const queuePlan: { id: string; kind: 'sts' | 'block'; owner: string; xs: number[] }[] = []
+  // `queueReachM`: the nearest room either way, or no spot; the nearest free place is the wanted one or right beside a taken one
+  const nearestQueueX = (want: number, reachM: number): number | null => {
+    const clearM = layout.queuePitchM * 0.75
+    let best: number | null = null
+    for (const v of [want, ...takenX.flatMap((t) => [t - clearM, t + clearM])]) {
+      const awayM = Math.abs(v - want)
+      if (awayM > reachM || v < 0 || v > config.quay.lengthM || (best !== null && awayM >= Math.abs(best - want))) continue
+      if (takenX.every((t) => Math.abs(t - v) >= clearM - 1e-6)) best = v
+    }
+    return best
+  }
+  const spots = (want: number, count: number): number[] => (layout.queueReachM === undefined ? queueXs(want, count) : [])
+  const queuePlan: { id: string; kind: 'sts' | 'block'; owner: string; want: number; xs: number[] }[] = []
   if (shcs.length > 0 && qa) {
     for (const s of config.sts) {
       const n = qa.stsCapacity ?? 0
-      if (n > 0) queuePlan.push({ id: `QS:${s.id}`, kind: 'sts', owner: s.id, xs: queueXs(s.gantryX + layout.queuePitchM, n) })
+      if (n > 0) queuePlan.push({ id: `QS:${s.id}`, kind: 'sts', owner: s.id, want: s.gantryX + layout.queuePitchM, xs: spots(s.gantryX + layout.queuePitchM, n) })
     }
     for (const b of config.yard?.blocks ?? []) {
       const n = qa.blockCapacity ?? 0
       const east = b.x + (b.wtpPads / 2) * layout.padPitchM + layout.queuePitchM / 2
-      if (n > 0) queuePlan.push({ id: `QB:${b.id}`, kind: 'block', owner: b.id, xs: queueXs(east, n) })
+      if (n > 0) queuePlan.push({ id: `QB:${b.id}`, kind: 'block', owner: b.id, want: east, xs: spots(east, n) })
     }
+  }
+  if (layout.queueReachM !== undefined) {
+    // room is short, so the areas take turns, blocks first: a loaded SHC waits for a pad only at a block's spot, an empty one at any
+    const turns = [...queuePlan.filter((q) => q.kind === 'block'), ...queuePlan.filter((q) => q.kind === 'sts')]
+    for (let k = 0; k < Math.max(qa?.stsCapacity ?? 0, qa?.blockCapacity ?? 0); k++)
+      for (const q of turns) {
+        if (k >= ((q.kind === 'sts' ? qa?.stsCapacity : qa?.blockCapacity) ?? 0)) continue
+        const x = nearestQueueX(q.want, layout.queueReachM)
+        if (x === null) continue
+        q.xs.push(r3(x))
+        takenX.push(x)
+      }
   }
   for (const q of queuePlan) for (const x of q.xs) xs.add(x)
   const sorted = [...xs].sort((a, b) => a - b)

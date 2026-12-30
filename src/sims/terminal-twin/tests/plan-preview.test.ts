@@ -33,9 +33,8 @@ describe('plan preview', () => {
     expect(planOf(withBlockCount(tti, 10)).blocks).toHaveLength(10)
     const fewer = planOf(withBlockCount(tti, 4))
     expect(fewer.blocks).toHaveLength(4)
-    // blocks stay centred on the quay when their number changes
-    const mid = (fewer.blocks[0].x + fewer.blocks[3].x) / 2
-    expect(mid).toBeCloseTo(425, 0)
+    // TTI's yard keeps its place along the quay when the number of blocks changes (#563)
+    expect(fewer.blocks[0].x).toBe(150)
   })
 
   it('matches the 3D scene: STS gantry X, block X and quay length', () => {

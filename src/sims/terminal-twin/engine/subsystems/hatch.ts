@@ -28,6 +28,7 @@ import {
 } from '../hatch'
 import { hatchPanelId, hatchPanelOfRow, vesselClass } from '../../scenario/vesselClasses'
 import { continueWork, stsKinematics, variation, wakeQuayRail } from './quay'
+import { neighbourBaysNear } from './neighbourBays'
 import { isInstant, planSequence } from './stsMotion'
 import { countStraddleWait, gantryStart, inRailReach, railReach, releaseRail, reserveRail } from './rail'
 
@@ -174,15 +175,17 @@ export function startHatchJob(ctx: EngineContext, pkg: WorkPackage): HatchJob {
 
 /**
  * Laydown bay for a panel: the nearest bay to its hatch with room, whose stack holds only panels of the same hatch.
- * Bays inside the crane's `railReach` come first (#365).
+ * Bays inside the crane's `railReach` come first (#365), then, with `quay.workAroundNeighbours`, those that keep a
+ * neighbour out of the fewest bays it still has to work (#563).
  */
 function claimLaydown(ctx: EngineContext, panel: HatchPanelState, sts: StsState): string {
   const { state } = ctx
   const limit = settingsOf(ctx, panel).laydownStackLimit
   const reach = railReach(ctx.config, sts.railIndex)
   const outside = (x: number): number => (inRailReach(reach, x) ? 0 : 1)
+  const near = (x: number): number => (ctx.config.quay.workAroundNeighbours ? neighbourBaysNear(ctx, sts, panel.home.x, x) : 0)
   const sites = laydownSites(ctx.config).sort(
-    (a, b) => outside(a.x) - outside(b.x) || Math.abs(a.x - panel.home.x) - Math.abs(b.x - panel.home.x) || a.x - b.x,
+    (a, b) => outside(a.x) - outside(b.x) || near(a.x) - near(b.x) || Math.abs(a.x - panel.home.x) - Math.abs(b.x - panel.home.x) || a.x - b.x,
   )
   const bySite = new Map<string, HatchPanelState[]>()
   for (const p of Object.values(state.hatchPanels)) if (p.siteId) bySite.set(p.siteId, [...(bySite.get(p.siteId) ?? []), p])
