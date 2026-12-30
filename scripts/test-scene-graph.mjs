@@ -23,8 +23,8 @@ test('an entry point that is gone is an error, not an empty scene', () => {
   assert.throws(() => sceneFiles(new Map()), /sceneRenderer\.ts/)
 })
 
-test('this repo: renderers and rigs are in the scene, the text and data of windows are not', () => {
+test('this repo: renderers and rigs are in the scene, the text and data of windows and the sounds are not', () => {
   const scene = sceneFiles(sourcesAt('HEAD'))
   for (const f of ['stackShade', 'landsideRenderer', 'containerInstancer', 'water', 'vesselHull', 'equipmentKinds/sts']) assert.ok(scene.has(`${tt}modules/${f}.ts`), f)
-  for (const f of ['cranePlanText', 'cranePlanView', 'craneWork', 'gateBookings', 'dashboardModel']) assert.ok(!scene.has(`${tt}modules/${f}.ts`), f)
+  for (const f of ['cranePlanText', 'cranePlanView', 'craneWork', 'gateBookings', 'dashboardModel', 'soundShots']) assert.ok(!scene.has(`${tt}modules/${f}.ts`), f)
 })

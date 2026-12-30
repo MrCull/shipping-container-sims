@@ -15,7 +15,7 @@
     "lint:fix": "eslint . --fix",
     "verify": "pnpm run verify:checks && node scripts/verify-tests.mjs",
     "verify:all": "pnpm run verify:checks && node scripts/verify-tests.mjs --all",
-    "verify:checks": "pnpm run verify:repo && pnpm run lint && pnpm run build",
+    "verify:checks": "node scripts/verify-checks.mjs",
     "verify:repo": "node scripts/check-deps.mjs && node scripts/check-tracked-files.mjs && node scripts/check-no-em-dash.mjs && node scripts/check-no-hex-colours.mjs && node scripts/check-md-line-length.mjs && node scripts/check-commit-trailers.mjs && node scripts/check-no-quarantine.mjs && node scripts/check-doc-engine-version.mjs && node scripts/check-smoke-groups.mjs && node scripts/check-sim-audio-gain.mjs && node scripts/script-tests.mjs",
     "test": "vitest run",
     "test:watch": "vitest",

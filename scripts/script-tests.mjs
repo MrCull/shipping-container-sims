@@ -25,7 +25,7 @@ export function scriptTests(names) {
 
 /** Whether changed paths call for the shell tests; null (no base to compare with) does. Pure. */
 export function needsShellTests(changed) {
-  return changed === null || changed.some((f) => f.startsWith('scripts/') || f.startsWith('.githooks/'))
+  return changed === null || changed.some((f) => f.startsWith('scripts/') || f.startsWith('.githooks/') || f.startsWith('.claude/hooks/'))
 }
 
 function changedPaths() {
