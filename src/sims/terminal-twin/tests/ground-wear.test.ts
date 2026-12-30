@@ -75,7 +75,7 @@ describe('landside lot', () => {
   })
 
   it('leaves the ground beyond its strip to the scenery', () => {
-    // the TTI scenery's truck park starts at z = 493
+    // the TTI scenery's truck park starts at z = 511
     expect(lot.trailerPark.z1).toBeLessThan(PORT_PLOTS.truckPark.z - PORT_PLOTS.truckPark.width / 2)
   })
 

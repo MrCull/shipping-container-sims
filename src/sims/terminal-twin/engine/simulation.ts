@@ -101,7 +101,10 @@ import { assertValidScenario } from '../scenario/validate'
 // scenarios without the settings do not.
 // 0.87.0: with `apron.keepClear`, cranes and shuttle carriers set a box down only after every drive already planned across, into or
 // out of its lane there, and crossings keep 12 m from boxes (`engine/craneClearance.ts`). Event-log hashes of the presets change.
-export const ENGINE_VERSION = '0.87.0'
+// 0.88.0 (#560): a second row of WTP pads behind the first (`apron.padRows`), on in the presets as at the real TTI: SHCs drive over the
+// front pads to the rear ones, and the stacks and everything landside of them lie 18 m further back. Event-log hashes of the presets
+// change; scenarios with one row do not.
+export const ENGINE_VERSION = '0.88.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

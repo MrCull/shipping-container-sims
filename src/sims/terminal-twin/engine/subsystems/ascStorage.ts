@@ -103,7 +103,7 @@ export function freePadFor(ctx: EngineContext, job: AscJob): string | null {
   const free = laneGraphOf(ctx.config).pads.filter(
     (p) => p.blockId === job.blockId && isPlaceFree(state.wtpPads, p.id),
   )
-  free.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x) || (a.id < b.id ? -1 : 1))
+  free.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x) || a.index - b.index)
   return free[0]?.id ?? null
 }
 

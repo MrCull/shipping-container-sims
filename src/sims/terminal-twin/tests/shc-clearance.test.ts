@@ -65,7 +65,7 @@ describe('the peak day as drawn', () => {
   }, 240_000) // about a minute on a busy CI machine: 60 s was not enough on main at 80f0985
 
   /** Calls `at` for every second with the boxes that an owner of `kind` holds then, by box id. */
-  function eachSecond(kind: 'sts' | 'groundPosition', at: (t: number, held: Map<string, string>) => void): void {
+  function eachSecond(kind: 'sts' | 'groundPosition' | 'wtpPad', at: (t: number, held: Map<string, string>) => void): void {
     const { model } = run
     const held = new Map<string, string>()
     for (let t = 0; t < UNTIL; t++) {
@@ -112,10 +112,13 @@ describe('the peak day as drawn', () => {
     expect(hits).toEqual([])
   })
 
-  it('no SHC drives its legs through a box standing in the lanes', () => {
+  it.each([
+    ['in the lanes', 'groundPosition'],
+    ['on the pads', 'wtpPad'],
+  ] as const)('no SHC drives its legs through a box standing %s', (_where, kind) => {
     const hits: string[] = []
     const seen = new Set<string>()
-    eachSecond('groundPosition', (t, standing) => {
+    eachSecond(kind, (t, standing) => {
       for (const c of standing.keys()) {
         seen.add(c)
         const at = run.model.containerPose(c, t)
