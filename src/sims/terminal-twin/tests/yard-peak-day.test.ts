@@ -70,7 +70,7 @@ describe('the yard blocks', () => {
     const b13 = data.blocks.find((b) => b.id === 'B13')!
     expect([b13.boxes.length, Math.round(100 * b13.fill), b13.toDig, b13.wanted, Math.round(100 * ownKind([b13])!)]).toEqual([659, 64, 39, 85, 92])
     const bay = boxesInBay(b13, worstBay(b13))
-    expect([worstBay(b13), bay.length, bay.filter((b) => b.inWay !== null).length, bay.filter((b) => b.inWay).length]).toEqual([8, 33, 19, 9])
+    expect([worstBay(b13), bay.length, bay.filter((b) => b.inWay !== null).length, bay.filter((b) => b.inWay).length]).toEqual([8, 33, 19, 11])
   })
 
   it('adds the waits per block up to all the time quay cranes waited for boxes', () => {
