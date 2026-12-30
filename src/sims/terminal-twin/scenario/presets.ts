@@ -7,7 +7,7 @@ import { NORMAL_ARRIVAL_FILL } from './robBays'
 import { DEFAULT_HOURLY_PROFILE, ScenarioBuilder } from './builder'
 import { deriveBlockXs, deriveSts } from './layout'
 import { TTI_FLOW_MIX, generateVessels } from './vesselGenerator'
-import type { AccessRoadConfig, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, YardStartConfig } from './types'
+import type { AccessRoadConfig, ApronLayout, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, YardStartConfig } from './types'
 import {
   PEAK_DAY_FLOW_MIX,
   PEAK_DAY_PRESET_NAME,
@@ -83,7 +83,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     .clockStart(8 * 3600)
     .quay(spec.quayM, { mooringS: 1800, unmooringS: 1200, ...(spec.planPace ? { planPace: spec.planPace } : {}) })
     .vessels(spec.vessels)
-    .shcs(spec.shc)
+    .shcs(spec.shc, { liftHeightM: CARRY_HEIGHT_M })
     // TT-R12: queue areas near every STS and every block's pads, and chained dispatch. Capacities are assumptions [unverified].
     .queueAreas({ stsCapacity: 3, blockCapacity: 3 })
     .decisions({ points: { shcDispatch: { strategy: 'chained-nearest' }, wtpPadSelection: { strategy: 'balanced' }, transferStallSelection: { strategy: 'spread-drops' } } })
@@ -106,6 +106,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
   if (spec.loadReleaseAhead) b.loadReleaseAhead(spec.loadReleaseAhead)
   if (spec.yardReserve) b.yardReserve(spec.yardReserve)
   if (spec.booms) b.subsystems({ boom: 'real' })
+  b.layout(BACKREACH_LAYOUT).apron(BACKREACH_APRON)
   const base = b.build()
   const sts = deriveSts({ ...base, sts: [{ id: `STS${spec.stsFirst}`, gantryX: 0, groundPositions: 3 }] }, spec.sts, spec.quayM)
   for (const s of sts) {
@@ -131,18 +132,42 @@ export const TTI_YARD_RESERVE = 0.1
 
 /**
  * #423: pace of the TTI layout for the crane plan's time estimates, measured on the peak day (seeds 1 and 2) and the
- * baseline (engine 0.83.0): `docs/reports/crane-plan-report.md`. Check it after a change to the yard, the
- * shuttles or the cranes: "Checking the pace" in that report.
+ * baseline (engine 0.83.0): `docs/reports/crane-plan-report.md`; `loadBoxesPerHour` again with the lanes behind the crane
+ * (engine 0.85.0): `docs/reports/shuttle-lanes-report.md`. Check it after a change to the yard, the shuttles or the cranes:
+ * "Checking the pace" in the first report.
  */
 export const TTI_PLAN_PACE: PlanPaceConfig = {
   liftExtraS: 6,
   loadStartS: 400,
   boxWaitS: 15,
-  loadBoxesPerHour: 130,
+  loadBoxesPerHour: 112,
   dischargeLoadShare: 0.5,
   hatchExtraS: 15,
   lashingWaitS: 110,
 }
+
+/**
+ * The quay side of the presets, as at TTI Algeciras: cranes set boxes down behind their landside legs, under the backreach
+ * ("the backreach lane of the quay crane", TTI's commercial manager, Port Technology 68, 2015), hatch covers go between the
+ * legs, and the yard starts about 80 m from the quay edge (measured on the aerial photo in `docs/reference/tti-algeciras/`).
+ * [A] The number of lanes (3) and their spacing: a shuttle carrier is drawn 5.4 m wide over its walkways,
+ * and the last lane must lie within the 18 m backreach. The two apron lanes lie far enough apart to pass, pads as far
+ * apart as an ASC's trolley reaches.
+ */
+export const BACKREACH_LAYOUT = { stsGroundLaneZ0M: 37.2, stsGroundLaneSpacingM: 5.8 }
+export const BACKREACH_APRON: Partial<ApronLayout> = {
+  westboundZ: 56.2,
+  eastboundZ: 62.4,
+  padClearZ: 75.4,
+  parkingZ: 71.4,
+  parkingPitchM: 7.5,
+  queueZ: 75.4,
+  queuePitchM: 9.5,
+  wtpZ: 86.4,
+  keepClear: true,
+}
+/** [A] A shuttle carrier stacks one over one, so it carries a box just over a standing high-cube (2.9 m). */
+export const CARRY_HEIGHT_M = 3.1
 
 /** Vessel calls for a TTI-style hub: ~85% transshipment, a spread of sizes. */
 function hubVessels(count: number, intervalS: number, jitterS: number, movesScale: number, seed: number, flowMix: FlowMix = TTI_FLOW_MIX): VesselConfig[] {

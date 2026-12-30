@@ -21,11 +21,6 @@ const LOW_SUN = new THREE.Color('#ffdcb0')
 const DUSK_SUN = new THREE.Color('#ffb070')
 const DUSK_HORIZON = new THREE.Color('#e3a47c')
 
-export interface MastLayout {
-  /** Z of the quay-side mast row. */
-  quayZ: number
-}
-
 export interface AtmosphereState {
   mode: Lighting['mode']
   daylight: number
@@ -114,7 +109,6 @@ export class AtmosphereRig {
   constructor(
     scene: THREE.Scene,
     private model: SceneModel,
-    layout: MastLayout,
     /** Fog far distance (m): the scenery's own, so the farthest backdrop piece stays hazy rather than erased. */
     fogFarM = 9000,
   ) {
@@ -128,7 +122,7 @@ export class AtmosphereRig {
     scene.add(this.hemi, this.sun, this.sun.target)
 
     // High-mast poles (always visible) and their glow (night only).
-    const spots = mastSpots({ config: model.config, blocks: model.blockList }, layout.quayZ) // same spots as the phase 2 mast models (TT-28)
+    const spots = mastSpots({ config: model.config, blocks: model.blockList }) // same spots as the phase 2 mast models (TT-28)
     this.mastCount = Math.min(spots.length, MAX_MASTS)
     const poleGeo = new THREE.CylinderGeometry(0.35, 0.6, 30, 6)
     poleGeo.translate(0, 15, 0)

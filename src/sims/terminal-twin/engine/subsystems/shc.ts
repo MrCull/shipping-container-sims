@@ -36,7 +36,8 @@ import type { EventOf, ShcPhasePayload } from '../events'
 import { cornerSpeedCap, planSegment, positionAt, travelTime, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
 import { edgeBetween, laneAccess, laneGraphOf, laneRoute, laneZonesAt, pathLength, shortestPath, type PathGraph, type QueueArea } from '../laneGraph'
 import { crossingOpen } from '../craneClearance'
-import { earliestStart, mergeWindows, reserve, type WindowSpec } from '../reservations'
+import { mergeWindows, reserve, type WindowSpec } from '../reservations'
+import { clearStart } from '../shcClearance'
 import { canTwinCarry, halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M } from '../twinPositions'
 import { HALF_OFFSET_M } from '../../scenario/vesselClasses'
 import type { BlockLoad, ShcDispatchPad } from '../decisions/types'
@@ -403,7 +404,7 @@ function goPark(ctx: EngineContext, shc: ShcState): void {
   trip.driveThrough(waypoints(graph, path).slice(1), scaled(k.driveEmpty, driverFactor(ctx, shc.id)))
   trip.mark('ShcParked')
   const windows = trip.windows()
-  const start = earliestStart(ctx.state, windows, ctx.state.now)
+  const start = clearStart(ctx.state, ctx.config, shc, trip.segments, windows, ctx.state.now)
   const reservations = reserve(ctx.state, shc.id, windows, start)
   install(shc, trip, start)
   shc.nodeId = target
@@ -517,7 +518,7 @@ function goQueue(ctx: EngineContext, shc: ShcState, spot: string, predicted?: Sh
   trip.driveThrough(waypoints(graph, path).slice(1), scaled(k.driveEmpty, driverFactor(ctx, shc.id)))
   trip.mark('ShcQueued')
   const windows = trip.windows()
-  const start = earliestStart(ctx.state, windows, ctx.state.now)
+  const start = clearStart(ctx.state, ctx.config, shc, trip.segments, windows, ctx.state.now)
   const reservations = reserve(ctx.state, shc.id, windows, start)
   install(shc, trip, start)
   shc.nodeId = spot
@@ -979,7 +980,7 @@ function commitTrip(
   const { state } = ctx
   const windows = trip.windows()
   const pickAt = trip.marks.find((m) => m.type === 'ShcPicked')?.at ?? 0
-  const start = earliestStart(state, windows, Math.max(state.now, notBefore - pickAt))
+  const start = clearStart(state, ctx.config, shc, trip.segments, windows, Math.max(state.now, notBefore - pickAt))
   const reservations = reserve(state, shc.id, windows, start)
   install(shc, trip, start)
   shc.nodeId = endNode
@@ -1119,9 +1120,14 @@ function assignLoadJob(ctx: EngineContext, shc: ShcState, job: ShcJob): void {
   trip.mark('ShcUnlocking')
   trip.dwell(k.unlockS)
   trip.mark('ShcDroppedAtGround')
-  trip.driveThrough([{ ...lane[before + 1], edgeZone: dropPoint.edgeZone }, ...lane.slice(before + 2)], empty)
+  // An SHC at rest at the lane exit stands in everyone's way: with `apron.keepClear` it goes on to a queue spot, if one is free.
+  const exit = walk[walk.length - 1]
+  const spot = graph.layout.keepClear && isChained(ctx) ? nearestQueueSpot(ctx, exit, ['sts', 'block']) : null
+  const onward = spot ? waypoints(graph, route(ctx, exit, spot)).slice(1) : []
+  if (spot) state.queueClaims[spot] = shc.id
+  trip.driveThrough([{ ...lane[before + 1], edgeZone: dropPoint.edgeZone }, ...lane.slice(before + 2), ...onward], empty)
   trip.mark('ShcCleared')
-  commitTrip(ctx, shc, job, trip, emptyM, loadedM, padId, walk[walk.length - 1])
+  commitTrip(ctx, shc, job, trip, emptyM, loadedM, padId, spot ?? exit)
 }
 
 /** The SHC gives the second job of a twin carry back to the pool. */

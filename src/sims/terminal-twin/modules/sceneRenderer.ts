@@ -211,7 +211,7 @@ export class SceneRenderer {
   ) {
     const { config } = model
     const scenery = (this.scenery = sceneryFor(config.name))
-    this.atmosphere = new AtmosphereRig(this.scene, model, { quayZ: LAND_RAIL_Z + 6 }, scenery.fogFarM)
+    this.atmosphere = new AtmosphereRig(this.scene, model, scenery.fogFarM)
     this.water = this.track(createWaterMaterial(this.atmosphere.sky))
     this.shadowGround = { minX: -600, maxX: config.quay.lengthM + 600, minZ: -120, maxZ: 900 }
     this.addGround(config)

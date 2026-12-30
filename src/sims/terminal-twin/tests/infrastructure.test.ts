@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { checkAssetLibrary, MODELS_DIR } from '../cli/assets/budgetCheck'
 import { readGlbJson } from '../cli/assets/glb'
-import { blockSpecs, buildLandsideGraph, railEndZ, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, wtpPadLayout, type LandsideGraph } from '../engine'
+import { blockSpecs, buildLandsideGraph, laneGraphOf, railEndZ, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, wtpPadLayout, type LandsideGraph } from '../engine'
 import { backdropModelAssets, buildBackdrop, sceneryFor } from '../modules/backdrop'
 import { INFRA, INFRA_ASSET_NAMES, type InfraAssets, type InfraKey } from '../modules/infrastructureAssets'
 import { BLOCK_FOOTPRINT_HALF_X_M, buildingPlacements, countByKey, gateLaneSlots, gatePlacements, infrastructurePlacements, mastSpots, quayPlacements, type InfraLayoutInput } from '../modules/infrastructureLayout'
@@ -197,7 +197,7 @@ describe('instancing and draw calls', () => {
     expect(last.x + 5 * last.scaleX).toBeCloseTo(tti.quay.lengthM + 40, 6)
     expect(new Set(q.filter((p) => p.key === 'quay-rail').map((p) => p.z))).toEqual(new Set([3, 3 + 30.48]))
     const masts = infrastructurePlacements(input).filter((p) => p.key === 'yard-mast')
-    expect(masts.map((p) => [p.x, p.z])).toEqual(mastSpots(input, 3 + 30.48 + 6))
+    expect(masts.map((p) => [p.x, p.z])).toEqual(mastSpots(input))
   })
 
   describe('V11-03: light masts stay outside the yard blocks', () => {
@@ -206,16 +206,26 @@ describe('instancing and draw calls', () => {
       ...Object.entries(fixtures).filter(([, c]) => (c.yard?.blocks.length ?? 0) > 0),
     ]
     it('a scenario without blocks only gets the quay row', () => {
-      const spots = mastSpots({ config: tti, blocks: [] }, 39.5)
+      const spots = mastSpots({ config: tti, blocks: [] })
       expect(spots.length).toBeGreaterThan(0)
-      expect(spots.every(([, z]) => z === 39.5)).toBe(true)
+      expect(new Set(spots.map(([, z]) => z)).size).toBe(1)
+    })
+    it.each(configs)('%s: no mast base where a shuttle carrier drives', (_name, config) => {
+      if (!config.apron?.keepClear) return
+      const graph = laneGraphOf(config)
+      // half a carrier over its walkways (2.7 m), half a mast base (0.8 m); the lanes and the apron lanes run along x, all else along z
+      const near = 3.5
+      for (const [x, z] of mastSpots(layoutInput(config)).filter(([, at]) => at < graph.layout.padClearZ)) {
+        for (const lane of [...graph.laneZ, graph.layout.westboundZ, graph.layout.eastboundZ]) expect(Math.abs(z - lane), `mast at ${x}, ${z}`).toBeGreaterThanOrEqual(near)
+        for (const n of Object.values(graph.nodes)) if (n.kind === 'laneDown' || n.kind === 'laneUp') expect(Math.abs(n.x - x), `${n.id} and the mast at ${x}, ${z}`).toBeGreaterThanOrEqual(near)
+      }
     })
     it('has presets and fixtures with blocks to check', () => {
       expect(configs.length).toBeGreaterThan(8)
     })
     it.each(configs)('%s: no mast inside any block footprint (block width plus ASC rail span, over all bays)', (_name, config) => {
       const i = layoutInput(config)
-      const spots = mastSpots(i, 3 + 30.48 + 6)
+      const spots = mastSpots(i)
       for (const b of i.blocks) {
         const inside = spots.filter(([x, z]) => Math.abs(x - b.x) < BLOCK_FOOTPRINT_HALF_X_M && z >= b.wtpZ - 16 && z <= railEndZ(b))
         expect(inside, `${b.id}`).toEqual([])
@@ -223,7 +233,7 @@ describe('instancing and draw calls', () => {
     })
     it.each(configs)('%s: every block still has masts along at least one side', (_name, config) => {
       const i = layoutInput(config)
-      const spots = mastSpots(i, 3 + 30.48 + 6)
+      const spots = mastSpots(i)
       for (const b of i.blocks) {
         const beside = spots.filter(([x, z]) => Math.abs(x - b.x) >= BLOCK_FOOTPRINT_HALF_X_M && Math.abs(x - b.x) <= BLOCK_FOOTPRINT_HALF_X_M + 40 && z >= b.wtpZ && z <= railEndZ(b))
         expect(beside.length, `${b.id}`).toBeGreaterThan(0)

@@ -93,7 +93,10 @@ import { assertValidScenario } from '../scenario/validate'
 // `cranePlan` decision in `estimator.pace`, predicts each package lift by lift with the usual waits, and walks the rail so
 // cranes queue for each other. Only predictions change: with the default plan every crane does the same work at the same
 // time. Event-log hashes of the TTI presets change (the request is logged); goldens do not. `hatch-clear` may choose otherwise.
-export const ENGINE_VERSION = '0.84.0'
+// 0.85.0: shuttle carriers keep clear of each other and of standing boxes (`apron.keepClear`, `engine/shcClearance.ts`), and the
+// presets put the STS lanes behind the landside rail as at the real TTI, hatch covers between the legs and the yard 22 m further
+// back. Event-log hashes of the presets change; scenarios with the default layout do the same work at the same time.
+export const ENGINE_VERSION = '0.85.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

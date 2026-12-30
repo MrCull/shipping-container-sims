@@ -25,8 +25,9 @@
 import { spreadFactor } from '../rng'
 import { occupancySlotCleared, occupancySlotFilled } from '../vesselOccupancy'
 import type { EngineContext, ReactorMap } from '../context'
-import { planSegment, type MotionSegment } from '../kinematics'
-import { stsBoom, stsSafeHoist, type StsDrop, type StsState } from '../state'
+import { planSegment, positionAt, type MotionSegment } from '../kinematics'
+import { STS_LAND_RAIL_Z, stsBoom, stsSafeHoist, type StsDrop, type StsState } from '../state'
+import { laneCrossedUntil } from '../craneClearance'
 import {
   CONTAINER_HEIGHT_M,
   HALF_OFFSET_M,
@@ -45,7 +46,8 @@ import { prepareNextPackage } from './workPackages'
 import { boomHeld, checkBoomWaits, gantryBlockedBy, needsLowering, passSuperstructure, startBoom } from './boom'
 import { isInstant, planSequence } from './stsMotion'
 import { deckBoxChanged } from './hatch'
-import { laneGraphOf, laneZonesAt } from '../laneGraph'
+import { apronLayout, laneGraphOf, laneZonesAt } from '../laneGraph'
+import { SHC_BODY_HALF_WIDTH_M } from '../shcClearance'
 import { halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M, twinInSeparateLanes } from '../twinPositions'
 import { earliestStart, reserve } from '../reservations'
 
@@ -201,6 +203,26 @@ function spreaderOffset(sts: StsState, containerId: string): number {
   return sts.carrying[0] === containerId ? -HALF_OFFSET_M : HALF_OFFSET_M
 }
 
+/** How far along the lane either side of a set-down or pick the crane holds it: the box, and with `apron.keepClear` half an SHC driving across. */
+const setDownReachM = (config: EngineContext['config'], lengthM: number): number => lengthM / 2 + (apronLayout(config).keepClear ? SHC_BODY_HALF_WIDTH_M : 0)
+
+/**
+ * From when (s into a planned carry) the crane holds the STS lane: from its start, but with the lanes behind the landside rail
+ * (`apron.keepClear`) only once the trolley passes that rail. Until then nothing hangs over the lanes.
+ */
+function laneHeldFrom(ctx: EngineContext, segments: readonly MotionSegment[]): number {
+  if (!apronLayout(ctx.config).keepClear || ctx.config.layout.stsGroundLaneZ0M <= STS_LAND_RAIL_Z) return 0
+  const trolley = segments.find((s) => s.axis === 'trolley')
+  if (!trolley || trolley.from >= STS_LAND_RAIL_Z) return 0
+  let [lo, hi] = [trolley.t0, trolley.t1]
+  while (hi - lo > 0.1) {
+    const mid = (lo + hi) / 2
+    if (positionAt(trolley, mid) < STS_LAND_RAIL_Z) lo = mid
+    else hi = mid
+  }
+  return lo
+}
+
 /** Carry the box (or the two of a twin lift, `drops` in set-down order) to its chosen lane and set it down. */
 function planDrop(ctx: EngineContext, sts: StsState, t0: number, drops: StsDrop[], liftFirst: number): void {
   const drop = drops[0]
@@ -221,12 +243,14 @@ function planDrop(ctx: EngineContext, sts: StsState, t0: number, drops: StsDrop[
     const dry = planSequence({ ...sts }, 0, f, moves, isInstant(ctx))
     const x = drops.length > 1 ? sts.gantryX : sts.gantryX + spreaderOffset(sts, box.id)
     const lengthM = drops.length > 1 ? TWIN_FOOTPRINT_M : CONTAINER_LENGTH_M[box.size]
-    const windows = laneZonesAt(laneGraphOf(config), gp.lane, x, lengthM / 2).map((zone) => ({
+    const windows = laneZonesAt(laneGraphOf(config), gp.lane, x, setDownReachM(config, lengthM)).map((zone) => ({
       zone,
-      from: 0,
+      from: laneHeldFrom(ctx, dry.segments),
       to: dry.end + k.unlockS,
     }))
-    start = earliestStart(state, windows, t0)
+    const lowering = dry.segments[dry.segments.length - 1]?.t0 ?? 0
+    const crossedUntil = laneCrossedUntil(state, config, laneGraphOf(config), x, moves[1].to)
+    start = earliestStart(state, windows, Math.max(t0, crossedUntil - lowering))
     reserve(state, sts.id, windows, start)
   }
   const { segments, end } = planSequence(sts, start, f, moves, isInstant(ctx))
@@ -370,9 +394,9 @@ export const quayReactors: ReactorMap = {
       const lift = isInstant(ctx)
         ? 0
         : planSegment(sts.id, 'hoist', height, stsSafeHoist(config, sts.id), 0, k.hoistLoaded).t1 * (1 + config.moveVariationPct / 100)
-      const windows = laneZonesAt(laneGraphOf(config), gp.lane, targetX, CONTAINER_LENGTH_M[box.size] / 2).map((zone) => ({
+      const windows = laneZonesAt(laneGraphOf(config), gp.lane, targetX, setDownReachM(config, CONTAINER_LENGTH_M[box.size])).map((zone) => ({
         zone,
-        from: 0,
+        from: laneHeldFrom(ctx, dry.segments),
         to: dry.end + k.lockS + lift,
       }))
       begin = earliestStart(state, windows, e.t)
