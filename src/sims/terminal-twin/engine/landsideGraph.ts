@@ -371,7 +371,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   }
   if (beside)
     for (const s of stalls) {
-      // in at the place before (a truck turns off the road there and sets up past its own place), out straight across the road
+      // in from the road at the place itself, out straight across it to the outbound road
       const id = `ls:LX@${s.x}`
       zone(id, 'road', s.x - 2, s.x + 2, laneZ + 2, roadInZ - 2)
       edge(roadId('I', s.x), laneId(s.x), id)
@@ -556,7 +556,8 @@ export function landsideGraphOf(config: ScenarioConfig): LandsideGraph {
  */
 function firstMetres(graph: LandsideGraph, from: string, to: string): string[] {
   const stall = graph.stalls.find((s) => graph.stallNode[s.id] === from)
-  if (!stall) return [from]
+  // #577: beside the gate a truck pulls straight out of its place and across the road
+  if (!stall || stall.blockId === HANDOVER_ID) return [from]
   const path = [from, graph.stallJunction[stall.id]]
   while (path[path.length - 1] !== to) {
     const at = graph.nodes[path[path.length - 1]]

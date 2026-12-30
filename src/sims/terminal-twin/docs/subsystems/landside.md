@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.89.0
+Checked against ENGINE_VERSION 0.90.0
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -15,7 +15,9 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | Arrivals, transactions, gate, admission, stalls, exit, KPI counters | `engine/subsystems/landside.ts#landsideReactors` |
 | Road graph, gate lanes, stalls, holding spurs, access road, loop | `engine/landsideGraph.ts#buildLandsideGraph`, `#landsideGraphOf` |
 | Appointment booking (pure) | `engine/appointments.ts#planAppointments`, `#appointmentCap` |
-| Gate lane and stall strategies | `engine/decisions/landsideStrategies.ts` |
+| Gate lane, stall and truck shuttle strategies | `engine/decisions/landsideStrategies.ts` |
+| Trucks served beside the gate (`handover`): the shuttles' road, pads and truck places | `engine/landCarrierGraph.ts#landCarrierGraphOf`, `#handoverPlaces`, `#blockPadPlace` |
+| Trucks served beside the gate: the shuttles' work and trips | `engine/subsystems/landCarriers.ts#landCarrierReactors` |
 | Truck trip building, reservations | `engine/subsystems/shc.ts#TripBuilder`, `engine/reservations.ts` |
 | ASC interchange phases | `engine/subsystems/asc.ts` (`AscPickedFromTruck`, `AscDroppedAtStall`) |
 | Rehandle room for picks | `engine/subsystems/rehandle.ts#rehandleRoomFor`, `#admittedPicksKeepRoom` |
@@ -38,6 +40,7 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | `drive` | vMax 8 m/s, accel 1, decel 1.5 | truck motion |
 | `scripted` | none | `[{atS, transaction}]` fixed arrivals |
 | `appointments`, `holding`, `accessRoad` | absent | opt-in features below |
+| `handover` | absent (trucks at the block ends); on in both TTI presets | `{ kind: 'gate-area', places, carriers }`, [Trucks beside the gate](#trucks-beside-the-gate-landsidehandover-577) below; in the setup dialog |
 | `stallReverse` | `{ setupM: 15, reverseSpeedMps: 2, alignPauseS: 10 }` (`DEFAULT_STALL_REVERSE`) | the reverse into a transfer stall, below; validated (`setup.check.stallReverse`: setupM above 0 and at most 100, speed above 0 and at most 10, pause 0 to 600), saved with the config save, not in the setup dialog |
 
 The clock hour comes from `kpi.startTimeOfDayS` (`engine/kpi/clock.ts#kpiClockOf`), so the start time of day changes
@@ -103,6 +106,47 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
 - **Invariant `landside.segregation`:** trucks only on landside nodes and never in the waterside area (now and at every
   motion breakpoint); SHCs only on lane-graph nodes.
 
+## Trucks beside the gate (`landside.handover`, #577)
+
+With `handover` a truck never drives to a block. It reverses into a **truck place** beside the gate, shuttle carriers of their
+own (`SHC101`, `SHC102`, ...) carry its boxes to and from **ground pads at the landside end** of the blocks, and the ASC works
+those pads as it works the waterside ones. Absent, everything above and below about stalls holds unchanged.
+
+```
+  stacks      B01         B02         B03
+  LP pads    ▯▯▯▯▯       ▯▯▯▯▯       ▯▯▯▯▯      `<block>-LP<n>`: under the landside ASC, where the stalls are otherwise
+  <----------+++++-------+++++-------+++++--    northern lane, westbound     nodes `lc:W@<x>`, sections `lc:WS@<x>`
+  >---+++++++++-----++++++-------------------   southern lane, eastbound     nodes `lc:E@<x>`, sections `lc:ES@<x>`
+      truck places  parking of the shuttles     `TH1`.. : trailer towards the shuttles, cab towards the gate
+  === the trucks' roads and the gate
+```
+
+- **Three road graphs that never touch:** the waterside lanes, the trucks' roads and the shuttles' road. A truck stands at the
+  edge of the shuttles' road and never drives on it; a shuttle drives over the trailer and never past the places
+  (`landside.carriers-on-own-road`).
+- **The trucks' roads** (`landsideGraph.ts`) are short: every place has its own way in and out of the road past the gate, so a
+  truck that reverses in does not stop the others. There is no turnaround loop and one manoeuvring lane, along the
+  places. Holding positions still work (west of the places), as on the peak day.
+- **`TransferStallState` of a place** has `blockId: 'TH'` (`HANDOVER_ID`); `transferStallSelection` still picks it, so the
+  strategies see places of one group. `landside.stallReverse` applies to the reverse into a place.
+- **Drop:** `TruckAtStall` makes a `LandJob` per drop leg; `landCarrierDispatch` picks shuttle, box and pad together;
+  `LandCarrierPicked` ends the leg (custody `shc`); `LandCarrierDropped` puts the box on the pad and creates the stacking
+  `AscJob` (`landPad: true`), which may start at `LandCarrierCleared`.
+- **Pick:** the retrieval `AscJob` exists from `TruckArrived`, digging may start once the truck is through the gate
+  (`rehandle.ts#digReady`), and the box comes out to a pad once the truck holds a place; then a `LandJob` of kind `pick`
+  carries it to the truck. A dual gives its drop first: the pick waits until the trailer is empty and no shuttle is over it.
+- **A truck leaves** when all its legs are done and the shuttle has driven clear of the place (`truckPlaceCleared`,
+  `landside.trailer-stands-still`).
+- **Room:** a drop is offered only pads of blocks with room for the box, counting boxes on their way there
+  (`landsideRoomFor`, `incomingLandBoxes`). The rehandle room of a pick counts as promised once its truck holds a place or
+  its digging has begun, not from the gate: promising it to every truck inside locked a nearly full yard.
+- **Trips** are planned whole and reserve their road like an SHC's (`TripBuilder`). A free shuttle drives back to its parking
+  spot (`LandCarrierReturning`, `LandCarrierParked`) and takes a new job as soon as it is free.
+- **Numbers** in the TTI presets, all [A]: 8 places; 5 of the 23 shuttles serve trucks, 8 on the peak day, which also takes at most
+  90 bookings an hour (`maxPerWindow` 45). Why: [reports/gate-handover-report.md](../reports/gate-handover-report.md).
+- Tests: `tests/gate-handover.test.ts`; fixture `trucks-beside-the-gate`. A test about stalls at the blocks on a TTI preset
+  takes `tests/blockEnds.ts#atBlockEnds`.
+
 ## Arrivals and transactions
 
 - **Poisson** (default): `nextPoissonArrival` draws a piecewise-constant Poisson process over the hourly profile from
@@ -159,6 +203,9 @@ TruckArrivalDue -> TruckArrived (queue, FIFO) -> [admission with holding] -> gat
   -> TruckRoutingToExit (drive out forwards, frees the stall) -> TruckGateOut -> TruckDeparted
 with holding: TruckGateIn -> TruckRoutingToHolding -> TruckAtHolding -> (stall decision) -> TruckStallAssigned ...
 ```
+
+With `handover` the middle reads: `TruckAtStall` -> `LandCarrierAssigned` -> `LandCarrierLocking` -> `LandCarrierPicked` ->
+`LandCarrierLowering` -> `LandCarrierDropped` -> `LandCarrierCleared` -> `TruckInterchangeDone`, once per box.
 
 Statuses: `queued in-lane waiting-for-stall routing-to-holding holding routing-to-stall at-stall being-served
 routing-to-exit`. Trips use `TripBuilder` and `reservations.ts` like SHCs.

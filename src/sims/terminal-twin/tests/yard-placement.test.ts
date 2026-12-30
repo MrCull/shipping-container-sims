@@ -12,6 +12,7 @@ import { deriveBlockXs } from '../scenario/layout'
 import { PEAK_DAY_PRESET_NAME, presets, QUEUE_REACH_M, SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../scenario/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { validateScenario } from '../scenario/validate'
+import { atBlockEnds } from './blockEnds'
 
 /** Half an ASC over its decks (m): `asc.meta.json`. */
 const ASC_HALF_WIDTH_M = 14.6
@@ -73,6 +74,7 @@ describe.each([TTI_PRESET_NAME, PEAK_DAY_PRESET_NAME])('%s', (name) => {
   })
 
   it("takes a truck out of its stall by its own block's link, not the neighbour's beside it", () => {
+    const roads = landsideGraphOf(atBlockEnds(config))
     for (const s of roads.stalls) {
       const path = landsideRoute(roads, roads.stallNode[s.id], roads.outLanes[0].kioskNode).map((id) => roads.nodes[id])
       const offLane = path[path.findIndex((n, i) => i > 1 && n.kind !== 'lane') - 1]

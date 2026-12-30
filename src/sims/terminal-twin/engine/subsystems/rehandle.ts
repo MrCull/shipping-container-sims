@@ -14,7 +14,7 @@ import type { RehandleCandidate } from '../decisions/types'
 import { compareKeys, loadSequenceKey } from '../../scenario/exportYard'
 import type { ScenarioConfig } from '../../scenario/types'
 import type { AscJob, SimState, YardSlotState } from '../state'
-import { candidateSlots, reeferFields, stackIndex, type BlockSpec } from '../yardLayout'
+import { blockSpecs, candidateSlots, reeferFields, stackIndex, type BlockSpec } from '../yardLayout'
 import { columnKey, stackSpansOf, yardIndexOf } from '../yardIndex'
 
 /** Columns ("bay-row") a slot covers. */
@@ -189,12 +189,23 @@ export function rehandleCandidates(
 }
 
 /**
- * May the block dig for a truck's pick? Once the truck holds a stall (TT-215); with trucks served beside the gate (#577) once
- * it is through the gate or holds a place, so the box is on top when a landside pad takes it.
+ * Has the block promised a truck's pick its digging? Once the truck holds a stall (TT-215); for a truck served beside the gate
+ * (#577) also once the digging has begun, which may be before it has a place (`digReady`).
  */
 export function pickAdmitted(state: SimState, job: AscJob): boolean {
   const truck = state.trucks[job.truckId ?? '']
-  return truck !== undefined && (truck.stallId !== null || (job.landPad === true && truck.gateInAt !== null))
+  return truck !== undefined && (truck.stallId !== null || (job.landPad === true && job.rehandle !== undefined))
+}
+
+/**
+ * May the block dig a truck's box out now? For a promised pick always; beside the gate (#577) from the moment the truck is
+ * through the gate, if there is room for the boxes above it and the picks promised before keep theirs.
+ */
+export function digReady(state: SimState, config: ScenarioConfig, job: AscJob): boolean {
+  if (pickAdmitted(state, job)) return true
+  if (!job.landPad || state.trucks[job.truckId ?? '']?.gateInAt == null) return false
+  const spec = blockSpecs(config).find((b) => b.id === job.blockId)
+  return spec !== undefined && rehandleRoomFor(state, spec, job) && admittedPicksKeepRoom(state, spec, job.truckId as string)
 }
 
 /**

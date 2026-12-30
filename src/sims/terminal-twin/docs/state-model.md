@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.83.0
+Checked against ENGINE_VERSION 0.90.0
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -63,6 +63,7 @@ strategy that looks at state, debugging a snapshot, or replacing a whole-state s
 | ASC | `B01-ASC1` (1 waterside, 2 landside) | `ascIdOf`, `ascIndexOf` |
 | Transfer stall | `B01-TS1` | `engine/yardLayout.ts#transferStallId` |
 | Container | ISO 6346 with check digit (`scenario/iso6346.ts`); truck-delivered boxes use serials from 500000 | `scenario/bayPlan.ts`, `engine/subsystems/landside.ts` |
+| Shuttle that serves trucks beside the gate (#577) | `SHC101` up; `SHC01` up serve the ships | `engine/landCarrierGraph.ts#landCarrierId`, `#isLandCarrierId` |
 | Truck | `T0001` | `engine/subsystems/landside.ts` |
 | SHC | `SHC01` | `scenario/builder.ts#shcId` |
 
@@ -261,7 +262,9 @@ bypass), lanes, `stallId`, `holdingId`, `holdingAt`, `heldOutside`, `nodeId`, `c
 `LandsideState`: `rngState` (own stream), counters `nextTruck`, `nextBox`, `nextScripted`, `queue` (gate queue),
 `inLanes`, `laneAsking`, `stalls: Record<id, TransferStallState { blockId, x, z, truckId }>`, `stallWaiting`,
 `stallAsking`, `holding: Record<id, HoldingPositionState>`, `appointments?: AppointmentBook` (an `Appointment` swapped while booking keeps its first job in `askedFor`),
-`lastDepartureByLane?`, `fullDrops?` (#184). Details: [subsystems/landside.md](subsystems/landside.md).
+`lastDepartureByLane?`, `fullDrops?` (#184), `gateArea?: GateAreaState` (#577, with `landside.handover`: `carriers` (`LandCarrierState`:
+`status`, `nodeId`, `carrying`, `jobId`, `standingAt`, `motion`, `plan`), `jobs` (`LandJob`: one box between a truck and a landside pad), `asking`).
+The landside pads stand in `state.wtpPads` with ids `<block>-LP<n>`; a truck place is a stall `TH<n>` with `blockId` `TH`. Details: [subsystems/landside.md](subsystems/landside.md).
 
 ## Other state
 

@@ -9,10 +9,12 @@ import { presets, TTI_PRESET_NAME } from '../scenario/presets'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
 import { emptyDelta } from './delta'
+import { atBlockEnds } from './blockEnds'
 
 const cases: [string, () => ScenarioConfig][] = [
   ['landside fixture', () => fixtures['landside-morning-peak']],
   ['TTI preset', () => presets[TTI_PRESET_NAME]()],
+  ['TTI preset at the block ends', () => atBlockEnds(presets[TTI_PRESET_NAME]())],
 ]
 
 describe.each(cases)('entityCentre on the %s', (_name, make) => {
@@ -26,7 +28,8 @@ describe.each(cases)('entityCentre on the %s', (_name, make) => {
     const ids = [
       'T1',
       block.id,
-      transferStallId(block.id, 0),
+      model.landCarriers ? model.landCarriers.pads[0].id : transferStallId(block.id, 0),
+      ...model.landCarrierIds.slice(0, 1),
       model.graph.pads.find((p) => p.blockId === block.id)!.id,
       'gate',
       model.stsIds[0],
@@ -47,7 +50,7 @@ describe.each(cases)('entityCentre on the %s', (_name, make) => {
     expect(b.x).toBeCloseTo(block.x, 6)
     // centre of the stacked bays (bay pitch 6.7 m, bay 1 at firstBayZ)
     expect(b.z).toBeCloseTo(block.firstBayZ + ((block.bays - 1) * 6.7) / 2, 6)
-    const stall = model.landside!.stalls.find((s) => s.blockId === block.id)!
+    const stall = model.landside!.stalls[0]
     const s = model.entityCentre(stall.id, T)!
     expect([s.x, s.z]).toEqual([stall.x, stall.z])
     const pad = model.graph.pads.find((p) => p.blockId === block.id)!

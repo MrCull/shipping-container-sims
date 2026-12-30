@@ -62,7 +62,7 @@ export class OverlayLayers {
     this.free = plate('#10b981')
     this.busy = plate('#ef4444')
     this.gpMat = plate('#f59e0b')
-    for (const pad of model.graph.pads) {
+    for (const pad of model.pads) {
       const m = new THREE.Mesh(this.plane, this.free)
       m.rotation.x = -Math.PI / 2
       m.position.set(pad.x, 0.28, pad.z)

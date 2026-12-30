@@ -210,9 +210,11 @@ export class LandsideScene {
     const inX0 = g.inLanes[0].x
     plane(eastX - inX0 + w / 2, w, (eastX + inX0 - w / 2) / 2, roadInZ, asphalt, 0.05, true)
     const outX0 = g.outLanes[0].x
-    const joinX = eastX - 14 // trucks ease onto the outbound road as far as this
+    // beside the gate (#577) trucks drive straight over to the outbound road; else they ease onto it round the turnaround, as far as this
+    const beside = g.loop.length === 0
+    const joinX = beside ? eastX : eastX - 14
     plane(joinX - outX0 + w / 2, w, (joinX + outX0 - w / 2) / 2, roadOutZ, asphalt, 0.05, true)
-    road([{ x: eastX, z: roadInZ }, ...g.loop, { x: joinX, z: roadOutZ }])
+    if (!beside) road([{ x: eastX, z: roadInZ }, ...g.loop, { x: joinX, z: roadOutZ }])
     // the turn off the outbound road into the eastmost out lane cuts the corner beside the gate pavement
     const lastOut = Math.max(...g.outLanes.map((l) => l.x))
     road([{ x: lastOut + 14, z: roadOutZ }, { x: lastOut, z: roadOutZ }, { x: lastOut, z: roadOutZ + 14 }], false)
@@ -227,13 +229,14 @@ export class LandsideScene {
     plane(joinX - outX0, 0.15, (joinX + outX0) / 2, roadOutZ, line, 0.06)
     // the manoeuvring lanes, off the road: one apron from the bays to the road, and an edge line that opens where trucks turn on and off
     const roadEdgeZ = roadInZ - w / 2
-    const apron = (x0: number, x1: number, z0: number) => plane(x1 - x0, roadEdgeZ - z0, (x0 + x1) / 2, (z0 + roadEdgeZ) / 2, asphalt, 0.05, true)
+    const apron = (x0: number, x1: number, z0: number, z1 = roadEdgeZ) => plane(x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, asphalt, 0.05, true)
     const laneX0 = Math.min(...g.lanes.map((l) => l.inX))
     const laneX1 = Math.max(...g.lanes.map((l) => l.outX))
     apron(laneX0 - 14, laneX1 + 14, Math.max(...g.stalls.map((s) => s.z)) + TRUCK_BAY.frontM)
+    if (beside) apron(laneX0 - 14, laneX1 + 14, roadInZ + w / 2, roadOutZ - w / 2)
     const openings = g.lanes.flatMap((l) => [l.inX, l.outX]).sort((a, b) => a - b)
     let edgeFrom = laneX0 - 14
-    for (const x of [...openings, Infinity]) {
+    for (const x of beside ? [] : [...openings, Infinity]) {
       const to = Math.min(x - 8, laneX1 + 14)
       if (to > edgeFrom) plane(to - edgeFrom, 0.15, (edgeFrom + to) / 2, roadEdgeZ, line, 0.06)
       edgeFrom = Math.max(edgeFrom, x + 8)

@@ -4,8 +4,9 @@
  * `buildGateBook` turns those into what the panel shows at a display time (the engine runs ahead of the display, so
  * anything that happens later than `asOfS` is not known yet). Read-only: no engine state, event or KPI depends on it.
  */
-import type { AppointmentBook, EngineEvent, TruckLegInfo } from '../engine'
+import { HANDOVER_ID, type AppointmentBook, type EngineEvent, type TruckLegInfo } from '../engine'
 import type { TruckTransactionKind } from '../scenario/types'
+import { blockOfPad, createTruckPlacesReader, placesNow, type TruckPlacesData, type TruckPlacesNow } from './truckPlaces'
 
 /** Slot length when the scenario has no booking system: arrivals are counted per hour. */
 export const WALK_IN_SLOT_S = 3600
@@ -43,15 +44,23 @@ export interface GateBookData {
   /** Bookings refused because their slot was full. */
   refused: number
   visits: TruckVisit[]
+  /** Trucks are served beside the gate (#577): the truck places and the shuttles that serve them. Null where they drive to the blocks. */
+  handover?: TruckPlacesData | null
 }
 
-/** Reads only the events added since the last call, so an open panel costs the worker next to nothing. */
-export function createGateBookReader() {
+/**
+ * Reads only the events added since the last call, so an open panel costs the worker next to nothing. `handover`: the ids of
+ * the truck places beside the gate and of the shuttles that serve them, where there are any (#577).
+ */
+export function createGateBookReader(handover: { places: string[]; carriers: string[] } | null = null) {
+  const beside = handover && createTruckPlacesReader(handover.places, handover.carriers)
   let next = 0
   let planned = false
   const visits: TruckVisit[] = []
   const byBooking = new Map<string, TruckVisit>()
   const byTruck = new Map<string, TruckVisit>()
+  /** The visit that brings or collects each box, to learn its block from the machines that work the box. */
+  const byBox = new Map<string, TruckVisit>()
 
   function take(e: EngineEvent, slotS: number): void {
     if (e.type === 'TruckArrived') {
@@ -67,6 +76,17 @@ export function createGateBookReader() {
       v.boxes = p.legs.map((l) => ({ kind: l.kind, containerId: l.containerId, size: l.size }))
       v.vesselId = p.legs.find((l) => l.vesselId)?.vesselId ?? null
       byTruck.set(p.truckId, v)
+      for (const l of p.legs) byBox.set(l.containerId, v)
+      return
+    }
+    beside?.take(e)
+    if (e.type === 'LandCarrierAssigned' || e.type === 'AscJobAssigned') {
+      // beside the gate the truck never goes to a block: its boxes do, and the first one tells which
+      const v = beside && byBox.get(e.payload.containerId)
+      if (v && v.blockId === null) {
+        v.blockId = e.type === 'AscJobAssigned' ? e.payload.blockId : blockOfPad(e.payload.padId)
+        v.blockS = e.t
+      }
       return
     }
     if (e.type !== 'TruckGateStarted' && e.type !== 'TruckGateIn' && e.type !== 'TruckStallAssigned' && e.type !== 'TruckAtStall' && e.type !== 'TruckInterchangeDone' && e.type !== 'TruckGateOut') return
@@ -77,7 +97,7 @@ export function createGateBookReader() {
     else if (e.type === 'TruckAtStall') v.stallS = e.t
     else if (e.type === 'TruckInterchangeDone') v.doneS = e.t
     else if (e.type === 'TruckGateOut') v.outS = e.t
-    else {
+    else if (e.payload.blockId !== HANDOVER_ID) {
       v.blockId = e.payload.blockId
       v.blockS = e.t
     }
@@ -96,7 +116,7 @@ export function createGateBookReader() {
       }
       for (; next < log.length; next++) take(log[next], slotS)
       const lastSlot = visits.reduce((m, v) => Math.max(m, v.slot), -1)
-      return { booked: !!book, slotS, slots: Math.max(book?.windows ?? 0, lastSlot + 1), capPerSlot: book?.capPerWindow ?? null, refused: book?.rejected ?? 0, visits }
+      return { booked: !!book, slotS, slots: Math.max(book?.windows ?? 0, lastSlot + 1), capPerSlot: book?.capPerWindow ?? null, refused: book?.rejected ?? 0, visits, handover: beside?.data ?? null }
     },
   }
 }
@@ -195,6 +215,8 @@ export interface GateBook {
   rows: GateRow[]
   totals: GateTotals
   slots: GateSlot[]
+  /** The truck places beside the gate and their shuttles now (#577), null where trucks drive to the blocks. */
+  handover: TruckPlacesNow | null
 }
 
 const reached = (s: number | null, asOfS: number): boolean => s !== null && s <= asOfS
@@ -275,7 +297,7 @@ export function buildGateBook(data: GateBookData, asOfS: number): GateBook {
   }
   const count = data.booked ? data.slots : nowSlot + 1
   const slots = Array.from({ length: count }, (_, slot) => ({ slot, fromS: slot * data.slotS, toS: (slot + 1) * data.slotS, ...totalsOf(perSlot.get(slot) ?? []) }))
-  return { booked: data.booked, slotS: data.slotS, capPerSlot: data.capPerSlot, refused: data.refused, unbooked, nowS: asOfS, nowSlot, rows, totals: totalsOf(rows), slots }
+  return { booked: data.booked, slotS: data.slotS, capPerSlot: data.capPerSlot, refused: data.refused, unbooked, nowS: asOfS, nowSlot, rows, totals: totalsOf(rows), slots, handover: data.handover ? placesNow(data.handover, asOfS) : null }
 }
 
 export function groupKeyOf(row: GateRow, by: GateGroupBy): string | null {

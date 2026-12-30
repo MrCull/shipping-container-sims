@@ -29,7 +29,7 @@ import { DEFAULT_ASC_KINEMATICS } from '../../scenario/builder'
 import { CONTAINER_HEIGHT_M } from '../../scenario/vesselClasses'
 import { columnKey, indexYardSlotAdded, indexYardSlotRemoved, stackSpansOf, stackTopsOf, yardIndexOf } from '../yardIndex'
 import { yardBoxView, yardGroupBreak, yardGroupKey, yardGroupingOn } from '../decisions/yardGrouping'
-import { blockersOf, nextBlocker, pickAdmitted, rehandleCandidates, retrievalRanks, retrievalSlot } from './rehandle'
+import { blockersOf, nextBlocker, digReady, rehandleCandidates, retrievalRanks, retrievalSlot } from './rehandle'
 import type { AscKinematics } from '../../scenario/types'
 import { landsideGraphOf } from '../landsideGraph'
 
@@ -138,7 +138,7 @@ export function pumpRehandle(ctx: EngineContext, blockId: string): void {
     if (retr.kind !== 'retrieve' || retr.ascId !== null || retr.dispatch === 'asked' || retr.rehandle === 'full') continue
     // TT-215: only a truck that holds a stall is dug for; the digs for queued trucks took the room admitted picks had
     // been promised and shuttled boxes between stacks (a live-lock on rehandle room)
-    if (retr.truckId !== undefined && !pickAdmitted(state, retr)) continue
+    if (retr.truckId !== undefined && !digReady(state, ctx.config, retr)) continue
     const blocker = nextBlocker(state, retr)
     // an earlier export retrieval that is free to go runs before any later dig: otherwise a blocker is shuttled between
     // the stacks of two pending retrievals (each dig buries the other box) and neither is ever retrieved

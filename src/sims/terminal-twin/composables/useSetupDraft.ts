@@ -22,6 +22,8 @@ import { DEFAULT_LOAD_STOWAGE, loadStowageOf } from '../scenario/loadBooking'
 export const copy = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
 
 export type BlockDraft = YardSetup['blocks'][number]
+/** What "beside the gate" starts with where the scenario serves trucks at the blocks. */
+const DEFAULT_HANDOVER = { places: 5, carriers: 3 }
 export const DEFAULT_BLOCK: BlockDraft = { bays: 20, tiers: 5, wtpPads: 5, transferStalls: 5 }
 /** Subsystem modes the dialog edits (V11-10); the rest stay as the scenario has them. */
 export const MODE_ROWS = ['quay', 'berth', 'yard'] as const
@@ -54,6 +56,10 @@ function createSetupDraft() {
   const peakTrucks = ref(0)
   const gateIn = ref(0)
   const gateOut = ref(0)
+  // Where trucks are served (#577); an override only when it differs from the scenario's own.
+  const trucksAt = ref<'gate' | 'blocks'>('blocks')
+  const truckPlaces = ref(DEFAULT_HANDOVER.places)
+  const truckShuttles = ref(DEFAULT_HANDOVER.carriers)
   const decisions = ref<DecisionsConfig>({})
   const modes = ref<Record<(typeof MODE_ROWS)[number], SubsystemMode>>({ quay: 'real', berth: 'real', yard: 'real' })
   // Vessel planning (#447): arrival stow and load stowage; an override only when they differ from the scenario's own.
@@ -77,6 +83,10 @@ function createSetupDraft() {
       peakTrucks.value = peakTrucksPerHour(config)
       gateIn.value = config.landside?.gate.inLanes ?? 0
       gateOut.value = config.landside?.gate.outLanes ?? 0
+      const handover = config.landside?.handover
+      trucksAt.value = handover ? 'gate' : 'blocks'
+      truckPlaces.value = handover?.places ?? DEFAULT_HANDOVER.places
+      truckShuttles.value = handover?.carriers ?? DEFAULT_HANDOVER.carriers
       decisions.value = copy(config.decisions ?? {})
       modes.value = { quay: config.subsystems?.quay ?? 'real', berth: config.subsystems?.berth ?? 'real', yard: config.subsystems?.yard ?? 'real' }
       arrivalStow.value = arrivalStowOf(config)
@@ -198,11 +208,18 @@ function createSetupDraft() {
     ...(scenarioHasLandside.value
       ? { peakTrucksPerHour: peakTrucks.value, gate: { inLanes: gateIn.value, outLanes: gateOut.value } }
       : {}),
+    ...handoverOverride(),
     decisions: decisions.value,
     subsystems: { ...modes.value },
     derive: isPreset.value,
     ...vesselPlanningOverrides(),
   }))
+  function handoverOverride(): Pick<ScenarioOverrides, 'handover'> {
+    if (!scenarioHasLandside.value) return {}
+    const own = resolveScenario(name.value).landside?.handover
+    if (trucksAt.value === 'blocks') return own ? { handover: null } : {}
+    return own?.places === truckPlaces.value && own.carriers === truckShuttles.value ? {} : { handover: { places: truckPlaces.value, carriers: truckShuttles.value } }
+  }
   /** The dialog's arrival stow and load stowage, only where they differ from the scenario's own (so a later default still applies). */
   function vesselPlanningOverrides(): Pick<ScenarioOverrides, 'arrivalStow' | 'loadStowage'> {
     let own: ScenarioConfig
@@ -260,7 +277,7 @@ function createSetupDraft() {
   return reactive({
     catalogue, name, seed, start, selected, startDate, isPreset, reroll,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
-    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, decisions, modes, arrivalStow, loadStowage,
+    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, decisions, modes, arrivalStow, loadStowage,
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,

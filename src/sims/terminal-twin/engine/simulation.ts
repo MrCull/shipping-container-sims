@@ -108,7 +108,10 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.89.0 (#563): the TTI presets place their blocks 31 m apart from 150 m along the quay (`yard.placement`), and SHCs wait at most 60 m
 // from their crane or block (`apron.queueReachM`). A truck keeps to its own block's manoeuvring lane into and out of a stall. Event-log
 // hashes of the TTI presets change; goldens and "Small automated" do not.
-export const ENGINE_VERSION = '0.89.0'
+// 0.90.0 (#577): `landside.handover`: trucks are served in a handover area beside the gate, and land-side shuttle carriers (events
+// `LandCarrier*`, decision point `landCarrierDispatch`) run the boxes to and from ground pads at the landside end of the blocks. On in
+// the TTI presets, whose peak day takes at most 90 bookings an hour; event-log hashes of the TTI presets change, goldens do not.
+export const ENGINE_VERSION = '0.90.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

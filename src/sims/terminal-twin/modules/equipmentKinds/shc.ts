@@ -1,6 +1,6 @@
 /** Shuttle carrier (SHC): bounds, inspector view, dev-API state and its scene renderer (procedural placeholder, then the rigged GLB). */
 import * as THREE from 'three'
-import { shcOperationalState, type ShcJob, type ShcState } from '../../engine'
+import { isLandCarrierId, landCarrierOperationalState, shcOperationalState, type LandCarrierState, type LandJob, type ShcJob, type ShcState } from '../../engine'
 import type { EntityView } from '../entityInspector'
 import { SHC } from '../equipmentDims'
 import { CONTAINER_DIMS } from '../sceneModel'
@@ -177,6 +177,31 @@ function shcView(shc: Readonly<ShcState>, job?: Readonly<ShcJob>, now?: number):
   }
 }
 
+/** A shuttle carrier that serves trucks (#577): it runs between the truck places and the landside pads. */
+function landCarrierView(carrier: Readonly<LandCarrierState>, job?: Readonly<LandJob>): EntityView {
+  const ends = [job?.placeId ?? null, job?.padId ?? null]
+  const [from, to] = job?.kind === 'pick' ? [ends[1], ends[0]] : ends
+  return {
+    kind: 'shc',
+    id: carrier.id,
+    facts: [
+      { label: 'inspector.fact.operationalState', value: landCarrierOperationalState(carrier), token: 'shcState' },
+      { label: 'inspector.fact.status', value: carrier.status },
+      { label: 'inspector.fact.node', value: carrier.nodeId },
+      { label: 'inspector.fact.carrying', value: carrier.carrying, link: carrier.carrying !== null },
+    ],
+    job: job
+      ? [
+          { label: 'inspector.fact.truck', value: job.truckId, link: true },
+          { label: 'inspector.fact.container', value: job.containerId, link: true },
+          { label: 'inspector.fact.fromPosition', value: from },
+          { label: 'inspector.fact.toPosition', value: to },
+        ]
+      : null,
+    custody: [],
+  }
+}
+
 export const shcKind: EquipmentKindDef<'shc'> = {
   kind: 'shc',
   sceneKey: 'shcs',
@@ -189,9 +214,10 @@ export const shcKind: EquipmentKindDef<'shc'> = {
     return { x: p.x, y: height / 2, z: p.z, sx: SHC.length + 1, sy: height, sz: SHC.width + 1, yaw: p.heading === 'z' ? Math.PI / 2 : 0 }
   },
   sceneState: (model, id, t) => ({ status: model.statusAt('shc', id, t), ...model.shcPose(id, t) }),
-  describe: (state, extras) => shcView(state as ShcState, extras.job, extras.now),
+  describe: (state, extras) => (isLandCarrierId((state as { id: string }).id) ? landCarrierView(state as LandCarrierState, extras.landJob as LandJob | undefined) : shcView(state as ShcState, extras.job, extras.now)),
   async loadExtras(state, query) {
-    const jobId = (state as { jobId: string | null }).jobId
+    const { id, jobId } = state as { id: string; jobId: string | null }
+    if (isLandCarrierId(id)) return { landJob: (await query<LandJob[]>('landJobs')).find((j) => j.id === jobId) }
     return { job: (await query<{ id: string }[]>('shcJobs')).find((j) => j.id === jobId) as ShcJob | undefined }
   },
   createRenderer: (host) => new ShcRenderer(host),

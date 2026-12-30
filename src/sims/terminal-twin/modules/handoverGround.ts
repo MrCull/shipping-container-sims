@@ -1,0 +1,55 @@
+/**
+ * The ground of the handover area (#577): the road of the land-side shuttle carriers with its two lanes, the way onto each
+ * truck place and landside pad, the carriers' parking bays and a stop line in front of every truck place. Pure: flat
+ * pieces for the scene to paint. The trucks' side of the area is drawn with the other truck roads (`landsideRenderer.ts`).
+ */
+import type { LandCarrierGraph } from '../engine'
+import { SHC } from './equipmentDims'
+
+export interface GroundPiece {
+  kind: 'paving' | 'line' | 'warning'
+  x: number
+  z: number
+  /** Metres along X and along Z. */
+  w: number
+  d: number
+}
+
+/** Paving beside a carrier's centre line (m): half the machine over its walkways and room to steer. */
+const HALF_LANE_M = SHC.width / 2 + 1.4
+const LINE_M = 0.15
+const DASH_M = 3
+const DASH_GAP_M = 5
+/** Half a trailer place (m): where the carrier's way ends. */
+const HALF_BOX_M = 6.8
+
+export function handoverGround(graph: LandCarrierGraph): GroundPiece[] {
+  const { westboundZ, eastboundZ, x0, x1 } = graph.road
+  const out: GroundPiece[] = []
+  const add = (kind: GroundPiece['kind'], x: number, z: number, w: number, d: number) => out.push({ kind, x, z, w, d })
+  const [north, south] = [westboundZ - HALF_LANE_M, eastboundZ + HALF_LANE_M]
+  const [west, east] = [x0 - 10, x1 + 10]
+  add('paving', (west + east) / 2, (north + south) / 2, east - west, south - north)
+  // the ways onto the places and the parking bays: one paved area as wide as the row
+  const side = (xs: number[], toZ: number) => {
+    const [a, b] = [Math.min(...xs) - HALF_LANE_M, Math.max(...xs) + HALF_LANE_M]
+    add('paving', (a + b) / 2, (south + toZ) / 2, b - a, toZ - south)
+  }
+  const placeZ = graph.places[0].z
+  const parking = Object.values(graph.parkingNode).map((id) => graph.nodes[id])
+  side(graph.places.map((p) => p.x), placeZ + HALF_BOX_M)
+  side(parking.map((p) => p.x), parking[0].z + SHC.length / 2 + 1)
+  add('line', (west + east) / 2, north, east - west, LINE_M)
+  for (let x = west + DASH_M / 2; x < east; x += DASH_M + DASH_GAP_M) add('line', x, (westboundZ + eastboundZ) / 2, DASH_M, LINE_M)
+  // where the drivers' ground begins: nobody walks past this line
+  const placesX = graph.places.map((p) => p.x)
+  add('warning', (Math.min(...placesX) + Math.max(...placesX)) / 2, placeZ - HALF_BOX_M - 1.4, Math.max(...placesX) - Math.min(...placesX) + 6, 0.35)
+  for (const p of parking) {
+    const [w, d] = [SHC.width + 0.8, SHC.length + 1]
+    for (const side of [-1, 1]) {
+      add('line', p.x + (side * w) / 2, p.z, LINE_M, d)
+      add('line', p.x, p.z + (side * d) / 2, w, LINE_M)
+    }
+  }
+  return out
+}

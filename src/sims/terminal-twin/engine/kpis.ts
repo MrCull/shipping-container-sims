@@ -131,6 +131,8 @@ export interface LandsideKpiReport {
   boxesPicked: number
   /** Arrivals that could not get the drawn transaction and came to drop an empty. */
   fallbacks: number
+  /** Per shuttle carrier that serves the trucks beside the gate (only with `config.landside.handover`, #577). `busyPct`: share of the run on a job. */
+  carriers?: Record<string, { jobs: number; emptyDistanceM: number; loadedDistanceM: number; reservationWaitS: number; busyPct: number }>
   /** Appointment system (only with `config.landside.appointments`, TT-R15). */
   appointments?: {
     windowS: number
@@ -508,6 +510,22 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
     boxesDropped: ls.boxesDropped,
     boxesPicked: ls.boxesPicked,
     fallbacks: ls.fallbacks,
+    ...(ls.carriers
+      ? {
+          carriers: Object.fromEntries(
+            Object.entries(ls.carriers).map(([id, k]) => [
+              id,
+              {
+                jobs: k.jobs,
+                emptyDistanceM: r3(k.emptyDistanceM),
+                loadedDistanceM: r3(k.loadedDistanceM),
+                reservationWaitS: r3(k.reservationWaitS),
+                busyPct: measuredS > 0 ? r3((100 * k.busyS) / measuredS) : 0,
+              },
+            ]),
+          ),
+        }
+      : {}),
     ...(state.landside?.appointments ? { appointments: appointmentReport(state.landside.appointments, ls) } : {}),
     ...(state.landside && Object.keys(state.landside.holding).length > 0 ? { holding: holdingReport(state.landside, ls, state.now, measuredS) } : {}),
   }

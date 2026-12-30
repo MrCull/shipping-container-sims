@@ -77,7 +77,12 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000
 /** The handover configuration, or null when trucks are served at the block ends. */
 export const handoverOf = (config: ScenarioConfig): HandoverConfig | null => (config.landside?.handover?.kind === 'gate-area' ? config.landside.handover : null)
 
-export const landCarrierId = (index: number): string => `LSC${String(index + 1).padStart(2, '0')}`
+/** Fleet numbers from 101: shuttle carriers like the ships' (`SHC01`…), told apart by the number on the machine. */
+const FIRST_NUMBER = 101
+
+export const landCarrierId = (index: number): string => `SHC${FIRST_NUMBER + index}`
+
+export const isLandCarrierId = (id: string): boolean => /^SHC1\d\d$/.test(id)
 
 export const isLandPadId = (id: string): boolean => /-LP\d+$/.test(id)
 

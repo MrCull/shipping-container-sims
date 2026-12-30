@@ -1,6 +1,6 @@
 # KPIs, end conditions and reports
 
-Checked against ENGINE_VERSION 0.83.0
+Checked against ENGINE_VERSION 0.90.0
 
 Read this when you need to measure a run (moves per hour, waits, utilisation), stop a run at a condition, read or change
 a golden summary, export KPIs or events, or find out where crane and box time goes (`tt:profile`, `tt:sts`). The dashboard
@@ -110,7 +110,7 @@ busiest SHC (most `shc.jobs`), longest wait (anchorage, ground-position wait or 
 | `ordering` | broken ordering preferences (only with `pod-weight`, the default): discharge `groupSplits`; load `podOnEarlier`, `heavyOnLight` |
 | `loadStowage` | load plan grouping (spec #425; once a vessel's packages were made, `engine/loadStowage.ts`): `loadPackages`, `meanProfilesPerPackage` (distinct **profiles** per load package, key in `scenario/loadProfile.ts`; an empties package counts 1), `loadBoxes` (booked boxes and empties requirements), `freedCellBoxes` and `freedCellPct` (bookings in a cell a discharge box leaves, counted per cell, any shape), per vessel `arrivalFillPct` (cells holding a ROB or discharge box over the class's cells), `filledCells, cells, loadBoxes, freedCellBoxes` |
 | `hatch` | only once a hatch move started (TT-R09): `moves = removes + replaces`, `stsTimeS`, `waitS` (lashing/securing), per STS |
-| `landside` | trucks in/out/inside, gate queue, turn, gate wait, processing, internal drive, total turnaround, road use, stall alloc wait, stall wait, service, transactions, boxes dropped/picked, `appointments` (`swapped`: given another job while booking, #525), `holding` |
+| `landside` | trucks in/out/inside, gate queue, turn, gate wait, processing, internal drive, total turnaround, road use, stall alloc wait, stall wait, service, transactions, boxes dropped/picked, `appointments` (`swapped`: given another job while booking, #525), `holding`, `carriers` (with `handover`, #577: per shuttle that serves trucks its jobs, empty and loaded metres, waits for the road and share of the time on a job) |
 | `dwell[direction]` | `{ count, departed, meanS, maxS }` arrival to departure from terminal custody (or to now), `engine/transit.ts#dwellS`; directions with no arrived box omitted; boxes without `props` (old snapshots) skipped |
 
 Hatch moves are not in `sts.moves` or the rates, but the crane's last move end includes them, so hatch time lowers gross

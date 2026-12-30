@@ -36,7 +36,7 @@ Which doc to read for a change:
 | Berthing, crane split, STS rail and cycle, hatch covers, work packages, vessel ordering, stow sequence, ROB bays | [docs/subsystems/quay.md](docs/subsystems/quay.md) |
 | SHC dispatch, lane graph, reservations, WTP pads, queue areas | [docs/subsystems/horizontal.md](docs/subsystems/horizontal.md) |
 | ASC storage, rail and dispatch, yard allocation, rehandles, load prep, transshipment, empties, yard start modes, yard deadlock | [docs/subsystems/yard.md](docs/subsystems/yard.md) |
-| Trucks, gate, appointments, transfer points, the reverse into a transfer stall (LSTP) | [docs/subsystems/landside.md](docs/subsystems/landside.md) |
+| Trucks, gate, appointments, transfer points, the reverse into a transfer stall (LSTP), trucks served beside the gate | [docs/subsystems/landside.md](docs/subsystems/landside.md) |
 | KPIs, end conditions, summaries, goldens, exports, profiler | [docs/kpis-and-reports.md](docs/kpis-and-reports.md) |
 | Presets, fixtures, layout derivation, validation, saves, snapshots, rewind | [docs/scenarios-and-persistence.md](docs/scenarios-and-persistence.md) |
 | `tt:*` commands and helper scripts | [docs/cli-and-tooling.md](docs/cli-and-tooling.md) |

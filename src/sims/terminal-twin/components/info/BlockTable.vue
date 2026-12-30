@@ -15,6 +15,7 @@ const store = useTwinStore()
 
 const sort = ref<TableSort<BlockColumn>>({ column: 'waited', down: true })
 const rows = computed(() => sortBlocks(props.data.blocks, sort.value.column, sort.value.down))
+const beside = computed(() => props.data.blocks.some((b) => b.landPads.length > 0))
 const reason = (b: YardBlock): string => blockReason(b, props.data.cranes.cranes.filter((c) => c.blockId === b.id))
 function cell(b: YardBlock, c: BlockColumn): string {
   const count = (n: number): string => store.fmt.number(n, 0)
@@ -45,7 +46,7 @@ function cell(b: YardBlock, c: BlockColumn): string {
             :key="c"
             v-model="sort"
             :column="c"
-            :label="t(`info.yard.col.${c}`)"
+            :label="t(c === 'truck' && beside ? 'info.yard.col.boxReady' : `info.yard.col.${c}`)"
             :names-up="['block']"
           />
           <th

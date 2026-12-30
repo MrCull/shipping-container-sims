@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.89.0.
+Checked against ENGINE_VERSION 0.90.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -799,6 +799,9 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   vehicles stand, repaired asphalt and slot drains, all from `wearPieces` (pure, seeded). One mesh, one draw call: near-black quads at
   y = 0.09 with the alpha worked out in the shader, so they darken lit ground by the same share by day and by night. No wear on the
   access road (`ls:AS`), which belongs to the terminal's scenery.
+- **Truck places (`modules/handoverGround.ts`, #577, only with `landside.handover`):** paving, painted places, parking bays, the ground pads at
+  the blocks and a warning line between the trucks and the shuttles. The shuttles are the SHC kind with plates 101 up (`landCarrierView`), the
+  trucks' apron covers both roads and there is no turnaround (`landsideRenderer.ts`).
 - **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no
   room). Scenery only: never put a container in it, a viewer would take it for a box the simulation tracks (the one place for scenery boxes is the
   ground store below). Keep it a strip: the ground

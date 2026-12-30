@@ -48,6 +48,9 @@ const lead = computed(() =>
     .join(' '),
 )
 
+/** Shuttles that only serve trucks (#577) do no ship work, so they are left out here: the gatehouse shows them. */
+const forTrucks = computed(() => store.config?.landside?.handover?.carriers ?? 0)
+
 const facts = computed(() => [
   { id: 'rate', label: t('info.shc.label.rate'), value: orDash(workRate(shuttles.value), count), note: t('info.shc.fact.rate', { period: period.value }) },
   { id: 'each', label: t('info.shc.label.each'), value: few(each.value), note: t('info.shc.fact.each', { period: period.value, n: shuttles.value.length }) },
@@ -69,6 +72,16 @@ const facts = computed(() => [
         data-testid="tt-info-lead"
       >
         <span>{{ lead }}</span>
+      </p>
+      <p
+        v-if="forTrucks > 0"
+        class="note"
+        data-testid="tt-info-for-trucks"
+      >
+        {{ t('info.shc.forTrucks', { n: forTrucks }) }}
+        <InfoLink :to="{ panel: 'gate', view: 'overview' }">
+          {{ t('info.shc.forTrucksLink') }}
+        </InfoLink>
       </p>
     </div>
     <div class="facts">

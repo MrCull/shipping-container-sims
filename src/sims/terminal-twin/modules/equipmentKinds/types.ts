@@ -81,6 +81,6 @@ export interface EquipmentKindDef<K extends string = string> {
   /** Inspector view from the engine's query result. */
   describe(state: unknown, extras: EntityExtras): EntityView
   /** Extra engine query the inspector needs besides the entity's state (SHC: its job; vessel: its status view fields). */
-  loadExtras?(state: unknown, query: <T>(kind: 'shcJobs' | 'vesselStatus', id?: string) => Promise<T>): Promise<EntityExtras>
+  loadExtras?(state: unknown, query: <T>(kind: 'shcJobs' | 'landJobs' | 'vesselStatus', id?: string) => Promise<T>): Promise<EntityExtras>
   createRenderer(host: KindRendererHost): KindRenderer
 }
