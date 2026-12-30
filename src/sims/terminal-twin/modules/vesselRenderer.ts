@@ -54,6 +54,8 @@ export interface VesselHullState {
     origin: Vec3
     holdTopY: number
     bayPitchM: number
+    /** Aft edge of every bay (world x), bridge and funnel gaps included. */
+    bayAftX: number[]
     rowPitchM: number
     tierPitchM: number
     holdTiers: number
@@ -448,6 +450,7 @@ export class VesselHulls {
           origin: { x: o.x, y: o.y, z: o.z },
           holdTopY: o.y + (g.holdTopY - g.origin[1]),
           bayPitchM: g.bayPitchM,
+          bayAftX: g.bayAftX.map((x) => o.x + (x - g.origin[0])),
           rowPitchM: g.rowPitchM,
           tierPitchM: g.tierPitchM,
           holdTiers: g.holdTiers,
