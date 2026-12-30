@@ -59,6 +59,10 @@ function runAlongZ(key: InfraKey, z0: number, z1: number, x: number, segment: nu
 
 /** Half the width of a yard block's footprint across X (m): the ASC rail span plus the leg width. No mast stands inside it. */
 export const BLOCK_FOOTPRINT_HALF_X_M = ASC.span / 2 + ASC.legWidth
+/** Fence line from a block's centre line, beside the ASC rail (m). */
+const FENCE_OFFSET_M = ASC.span / 2 + 2.4
+/** Two fences nearer to each other than this become one (m): a mast with its base must fit between them. */
+const SHARED_FENCE_GAP_M = 2
 /** How far a mast stands outside a block's footprint when there is no neighbour to share the gap with (m). */
 const MAST_SIDE_CLEARANCE_M = 6
 
@@ -219,8 +223,10 @@ export function yardPlacements(input: InfraLayoutInput): InfraPlacement[] {
     const z0 = railStartZ(b)
     const z1 = railEndZ(b)
     for (const dx of [-ASC.span / 2, ASC.span / 2]) out.push(...runAlongZ('yard-asc-rail', z0, z1, b.x + dx, SEGMENT_M))
-    for (const dx of [-ASC.span / 2 - 2.4, ASC.span / 2 + 2.4]) {
-      const x = Math.round((b.x + dx) * 10) / 10
+    for (const side of [-1, 1]) {
+      // blocks close together share one fence halfway, where two would stand under a metre apart (#563)
+      const near = input.blocks.find((o) => (o.x - b.x) * side > 0 && (o.x - b.x) * side < 2 * FENCE_OFFSET_M + SHARED_FENCE_GAP_M)
+      const x = Math.round((near ? (b.x + near.x) / 2 : b.x + side * FENCE_OFFSET_M) * 10) / 10
       if (seenFence.has(x)) continue
       seenFence.add(x)
       out.push(...runAlongZ('yard-fence', z0, z1, x, FENCE_SEGMENT_M))

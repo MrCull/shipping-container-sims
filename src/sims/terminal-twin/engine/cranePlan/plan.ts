@@ -253,6 +253,19 @@ export function maybeReplan(ctx: PlanCtx, vesselId: string): void {
   plan.revision++
 }
 
+/** Move a crane's package before another one of its list (`neighbourBays.ts`): the plan, the crane and the order numbers. */
+export function movePackageUp(state: SimState, sts: StsState, id: string, beforeId: string): void {
+  const ids = cranePackageIds(state, sts).filter((p) => p !== id)
+  ids.splice(ids.indexOf(beforeId), 0, id)
+  sts.packageIds = [...ids]
+  ids.forEach((p, i) => (state.workPackages[p].seq = i))
+  const plan = sts.vesselId ? state.cranePlans?.[sts.vesselId] : undefined
+  const own = plan?.cranes.find((c) => c.stsId === sts.id)
+  if (!plan || !own) return
+  own.packageIds = ids
+  plan.revision++
+}
+
 // ── the plan read ────────────────────────────────────────────────────────
 
 export interface PlanPackageView {

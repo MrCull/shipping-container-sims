@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.86.0.
+Checked against ENGINE_VERSION 0.89.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -14,6 +14,8 @@ ground positions onwards is [horizontal.md](horizontal.md). Terms: [GLOSSARY.md]
 | `engine/subsystems/berth.ts` | Vessel call lifecycle, `berthAllocation` and `cranePlan` requests, `validateSplit`, vessel departure |
 | `engine/subsystems/quay.ts` | STS discharge and load cycles, ground-position requests, twin-20, `predictedGroundings`, quay mode `instant` |
 | `engine/subsystems/rail.ts` | Rail reservations, `wakeRail`, step-aside and bounded yield (`askToYield`) |
+| `engine/subsystems/craneWait.ts` | A ship waits for cranes about to come free (`quay.waitForCranes`) |
+| `engine/subsystems/neighbourBays.ts` | Working around a neighbour (`quay.workAroundNeighbours`): covers laid clear of its bays, another bay first |
 | `engine/subsystems/workPackages.ts` | `createVesselPackages`, `assignPackages`, `workPackageRelease` requests, `prepareNextPackage`, load orders |
 | `engine/subsystems/hatch.ts` | Hatch reactors: lashing, removal, laydown, replacement, securing, waits |
 | `engine/hatch.ts` | Pure hatch part: settings, laydown sites and geometry, `hatchLaydownProblems`, `createHatchPanels` |
@@ -282,6 +284,14 @@ that crane's lanes (`resumeStsWaitingForGroundPosition`), or after the back-off 
 `kpis.horizontal.stsGroundPositionWaitS`. An unknown id in the reply throws; a double-occupied position surfaces as
 `custody.single-owner`.
 
+## Waiting for more cranes (`engine/subsystems/craneWait.ts`)
+
+A ship gets its cranes once, at its crane plan. With `quay.waitForCranes` (both TTI presets, #563; absent = off) `trySplit`
+first asks `worthWaiting`: does the ship finish at least 5 % sooner by waiting until some busy crane is free? It counts the
+cranes side by side that can come without passing one still at work, and takes the busy cranes' remaining package times
+from their plans. No timer: `StsWorkComplete` asks again. Without it the fourth ship of the peak day took the one crane
+that was free and worked 38 hours with it, while four others stood idle. Tests: `tests/crane-wait.test.ts`.
+
 ## STS rail (`engine/subsystems/rail.ts`)
 
 Cranes never pass. Each crane holds `[railLo, railHi]` covering every gantry X of its current motion; neighbours stay
@@ -308,6 +318,18 @@ Cranes never pass. Each crane holds `[railLo, railHi]` covering every gantry X o
    `StsRepositionCompleted`.
 
 A busy crane is never pushed while it carries or works, so a waiting crane may idle until its neighbour finishes.
+With `quay.workAroundNeighbours` (both TTI presets, #563; absent = off) two rules in `neighbourBays.ts` make such waits rarer:
+
+- `claimLaydown` prefers the laydown bays that keep a neighbour out of the fewest bays it still has to work
+  (`neighbourBaysNear`, over the whole stretch from hatch to laydown). Without it the covers of bay 4 lay at 75 m, only
+  20 m from bay 2, and putting them back waited until the neighbour was through with that bay: up to 2.4 hours.
+- `takeOtherBay` (from `prepareNextPackage`): when a neighbour with 8 or more boxes left in its package stands too near for
+  the next package, the crane first takes the opening discharge or hatch removal of its next free bay. `movePackageUp`
+  changes the plan (`revision` goes up). Not while a load box is on its way to the crane: a discharged box would be set
+  down on the same ground position (`custody.single-owner`).
+
+The plan's own walk (`railWalk.ts`, `claimSite`) does not know these rules. Tests: `tests/neighbour-bays.test.ts`.
+
 Invariant `sts.rail-order` (after every event, reads `time`): order, spacing, position inside reservation, on the
 quay. `berth.no-overlap` checks vessels.
 
@@ -493,7 +515,7 @@ Presets run with hatch covers on; most fixtures set `hatch.enabled: false`.
 - **Laydown**: `laydownSites`: one site per lane-graph station, X = -15 + pitch x k + 5 + (pitch - 5)/2 (25 k with the
   default 25 m station spacing: between an up spine and the next down spine), id `LD@<x>`. `claimLaydown` takes the
   nearest site with room whose stack holds only panels of the same hatch (throws when none), sites inside the crane's
-  `railReach` first (#365: a ULCV at 33 m put bay 0's panels at 75 m, below the 81 m STS104 can reach). Z: landside of the last
+  `railReach` first (#365: a ULCV at 33 m put bay 0's panels at 75 m, below the 81 m STS104 can reach), then those clear of the neighbours (`workAroundNeighbours`, STS rail above). Z: landside of the last
   ground lane + `SHC_HALF_WIDTH_M` 2.45 + `LAYDOWN_CLEAR_M` 0.4, below the landside STS rail `STS_LAND_RAIL_Z` 33.48,
   else landside of the rail (only no-SHC scenarios with many lanes). `hatchLaydownProblems(config)` checks every site
   at the widest panel against ground lanes, rails and (with SHCs) lane-graph nodes, edges and zones;

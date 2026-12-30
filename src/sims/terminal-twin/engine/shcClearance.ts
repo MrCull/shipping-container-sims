@@ -23,6 +23,8 @@ const BOX_HALF_WIDTH_M = 1.25
 const STEP_S = 0.5
 /** The drawn body swings into a new heading over this long (`modules/sceneModel.ts#TURN_S`). */
 const TURN_S = 2
+/** Room added all round a body that swings into a new heading (m): halfway round its corners reach past both headings. */
+const TURN_ROOM_M = 0.5
 /** An SHC at the end of its plan is taken to stand there this long (s). */
 const REST_HOLD_S = 30
 /** [A] The same at the clear position of a pad column with more than one row, where an SHC may wait for its way out behind others (s). */
@@ -120,7 +122,9 @@ function plannedTrack(graph: LaneGraph, shc: ShcState): Track {
 export function bodiesMeet(dx: number, dz: number, a: number, b: number): boolean {
   const adx = Math.abs(dx)
   const adz = Math.abs(dz)
-  if (adx >= 2 * BOX_HALF_LENGTH_M || adz >= 2 * BOX_HALF_LENGTH_M) return false
+  const turning = (flags: number): number => ((flags & ALONG_X) && (flags & ALONG_Z) ? TURN_ROOM_M : 0)
+  const room = turning(a) + turning(b)
+  if (adx >= 2 * BOX_HALF_LENGTH_M + room || adz >= 2 * BOX_HALF_LENGTH_M + room) return false
   for (const ha of [ALONG_X, ALONG_Z]) {
     if (!(a & ha)) continue
     for (const hb of [ALONG_X, ALONG_Z]) {
@@ -133,7 +137,7 @@ export function bodiesMeet(dx: number, dz: number, a: number, b: number): boolea
           const wb = boxB ? BOX_HALF_WIDTH_M : SHC_BODY_HALF_WIDTH_M
           const x = (ha === ALONG_X ? la : wa) + (hb === ALONG_X ? lb : wb)
           const z = (ha === ALONG_X ? wa : la) + (hb === ALONG_X ? wb : lb)
-          if (adx < x && adz < z) return true
+          if (adx < x + room && adz < z + room) return true
         }
     }
   }

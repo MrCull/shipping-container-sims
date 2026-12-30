@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.86.0.
+Checked against ENGINE_VERSION 0.89.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -705,6 +705,8 @@ top is clipped over every open bay (needed so a crane never works under a solid 
   where its ASCs travel. Beyond the yard `landsideMastSpots` lines the truck road, the access road, the gate and its queue,
   from the landside graph alone, and leaves out a spot within `MAST_ROAD_CLEARANCE_M` of a line trucks drive.
   `tests/infrastructure.test.ts` asserts all this for every preset and fixture.
+- Neighbouring blocks whose fences would stand under 2 m apart share one halfway (TTI, 31 m, #563), with the masts in line with it: 0.9 m clear of an ASC,
+  which is 29.2 m wide over its decks (`tests/yard-placement.test.ts`).
 - **Far tier (#249):** `modules/farTier.ts`. Yard fences, ASC rails and masts (`FAR_TIER`: 220, 220 and 350 m) draw as
   12-triangle box stand-ins (`standInGeometry`: the source's bounding box, UV of its largest upward-facing triangle, footprint of its lower 60 %, so the same atlas
   swatch and the same material) beyond that 3D distance from the camera. The choice is per instance (`FarTierSelector`,

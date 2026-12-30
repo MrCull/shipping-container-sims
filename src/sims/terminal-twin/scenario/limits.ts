@@ -20,5 +20,5 @@ export const SCALE_LIMITS = {
 /** Above any of these the setup dialog warns that the run is heavier than the peak-day preset. */
 export const STRESS_SCALE = { sts: 12, blocks: 24, bays: 60, shc: 40, vessels: 20, trucksPerHour: 250 } as const
 
-/** Minimum quay frontage one yard block needs (m): the 25.4 m ASC span plus a clearance. */
-export const BLOCK_FRONTAGE_M = 32
+/** Minimum quay frontage one yard block needs (m): an ASC is 29.2 m wide over its decks, so neighbours pass with 1.8 m between them, as at TTI. */
+export const BLOCK_FRONTAGE_M = 31

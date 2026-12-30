@@ -33,7 +33,7 @@ const RUN_EVENTS = 2000
 const POSES: Record<keyof typeof RENDER_BUDGETS, CameraPose> = {
   start: { target: { x: 89.05, y: 8, z: 30 }, distance: 218.4605, azimuth: 0.18822, polar: 1.36332 },
   overview: { target: { x: 425, y: 3, z: 322.5 }, distance: 993.6047, azimuth: 0.46365, polar: 0.72973 },
-  'yard-closeup': { target: { x: 125, y: 3, z: 222.75 }, distance: 10, azimuth: 0.46365, polar: 0.72973 },
+  'yard-closeup': { target: { x: 150, y: 3, z: 222.75 }, distance: 10, azimuth: 0.46365, polar: 0.72973 },
 }
 
 test('TTI baseline on High at fixed cameras stays within the rendering budget @weight', async ({ page }) => {
