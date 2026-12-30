@@ -605,7 +605,7 @@ const en = {
   'inspector.title': 'Inspector',
   'inspector.toggle': 'Inspector (I)',
   'inspector.close': 'Collapse the inspector',
-  'inspector.nothing': 'Click a container, crane, carrier or vessel in the 3D view, or an id in the feed.',
+  'inspector.nothing': 'Click a container, crane, carrier or vessel in the 3D view (on a touch screen, tap it and then its label), or an id in the feed.',
   'inspector.event': 'Event',
   'inspector.eventHeading': '#{id} · {type}',
   'inspector.eventTime': 'At {time} (seq {seq})',

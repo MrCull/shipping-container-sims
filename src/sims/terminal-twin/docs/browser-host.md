@@ -319,7 +319,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 - Event inspector (`modules/eventInspector.ts#describeEvent`): payload (motion segments summarised), clickable subjects,
   decision handler, outcome, request and reply, and `tt-event-locations` (slots in maritime notation) under the raw
   JSON. Cause chain via `op: 'why'`, newest first, ending at `ScenarioStarted` or an injected root; clicking an entry
-  keeps the chain.
+  keeps the chain. Closing the inspector drops the event (the selection stays), so it opens later without an old one.
 - Entity inspector (`modules/entityInspector.ts#describeEntity`): container, or an equipment kind of
   `modules/equipmentKinds/` (sts, shc, asc, truck, vessel, hatch; each `EquipmentKindDef` has `describe`, optional
   `loadExtras` for `shcJobs`/`vesselStatus`, `bounds`, `sceneState`, `createRenderer`). Refreshed every 500 ms while
@@ -331,6 +331,9 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   vessel. Boxes are generous (cranes and hulls enclose what is under them); containers always win, so a carrier is
   picked by its frame. A click is under 5 px and 600 ms; dragging orbits; clicking nothing deselects. Clicking a vessel
   also opens the bay viewer.
+- Touch and pen: a tap opens nothing by itself. `TapLabel.vue` names what was tapped (`store.tapped`, outlined in the
+  view) at the point touched, moving with it, for 6 s; tapping the label opens what a click opens (`store.openTapped`).
+  Every selection clears the label. Only the first finger of a gesture can tap.
 - Follow (`F` or the inspector button): the loop re-aims the orbit target at the selection each frame, keeping the
   offset; it releases when the entity leaves (a truck still to arrive keeps the camera still). Follow next truck (`N`,
   `tt-follow-next-truck`, `store.followNextTruck`): earliest known arrival at or after the display time

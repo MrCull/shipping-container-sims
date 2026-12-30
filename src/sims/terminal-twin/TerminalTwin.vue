@@ -12,6 +12,7 @@ import EventFeedPanel from './components/debug/EventFeedPanel.vue'
 import InspectorPanel from './components/debug/InspectorPanel.vue'
 import PerfReadout from './components/PerfReadout.vue'
 import OverlayToggles from './components/OverlayToggles.vue'
+import TapLabel from './components/TapLabel.vue'
 import TopBar from './components/TopBar.vue'
 import SetupDialog from './components/modals/SetupDialog.vue'
 import SavesDialog from './components/modals/SavesDialog.vue'
@@ -131,6 +132,7 @@ onBeforeUnmount(() => {
       </p>
       <FinalReport v-if="store.hasScenario && store.phase === 'running' && !info.page" />
       <OverlayToggles v-if="store.hasScenario && !webglFailed" />
+      <TapLabel v-if="store.hasScenario" />
       <EventFeedPanel v-if="store.hasScenario" />
       <InspectorPanel v-if="store.hasScenario" />
       <BayViewer v-if="store.hasScenario && store.bayViewerVesselId" />
