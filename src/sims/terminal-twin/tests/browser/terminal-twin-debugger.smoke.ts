@@ -173,12 +173,12 @@ test('Esc closes one thing per press, in order, the inspector included; it never
   await expect.poll(async () => (await ui()).dashboardOpen).toBe(true)
   await expect.poll(ui).toMatchObject({ dashboardOpen: true, colourByOpen: true, runToOpen: true, helpOpen: true, inspectorOpen: true, selectedId: 'SHC01' })
 
-  // One press each: dialog, then popups, then help, then the inspector, then the selection.
+  // One press each, the topmost first.
   const steps: { closes: string; state: Record<string, unknown> }[] = [
-    { closes: 'dashboard', state: { dashboardOpen: false, colourByOpen: true, runToOpen: true, helpOpen: true, inspectorOpen: true, selectedId: 'SHC01' } },
-    { closes: 'Colour by', state: { colourByOpen: false, runToOpen: true, helpOpen: true, inspectorOpen: true, selectedId: 'SHC01' } },
-    { closes: 'Run to', state: { runToOpen: false, helpOpen: true, inspectorOpen: true, selectedId: 'SHC01' } },
-    { closes: 'help', state: { helpOpen: false, inspectorOpen: true, selectedId: 'SHC01' } },
+    { closes: 'Run to', state: { runToOpen: false, helpOpen: true, dashboardOpen: true, colourByOpen: true, inspectorOpen: true, selectedId: 'SHC01' } },
+    { closes: 'help', state: { helpOpen: false, dashboardOpen: true, colourByOpen: true, inspectorOpen: true, selectedId: 'SHC01' } },
+    { closes: 'the Dashboard', state: { dashboardOpen: false, colourByOpen: true, inspectorOpen: true, selectedId: 'SHC01' } },
+    { closes: 'Colour by', state: { colourByOpen: false, inspectorOpen: true, selectedId: 'SHC01' } },
     { closes: 'inspector', state: { inspectorOpen: false, selectedId: 'SHC01' } },
     { closes: 'selection', state: { selectedId: null, inspectorOpen: false } },
   ]

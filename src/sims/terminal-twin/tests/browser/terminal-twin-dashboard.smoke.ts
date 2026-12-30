@@ -140,11 +140,11 @@ test('the final report opens as the dashboard report tab when the scenario ends 
   const errors = collectErrors(page)
   await open(page, ASC, { endConditions: { moves: 4 } })
   await page.evaluate(() => window.__tt!.runUntil())
-  await expect(page.getByTestId('tt-dashboard')).toBeVisible()
-  await expect(page.getByTestId('tt-dashboard-report')).toBeVisible()
-  await page.getByTestId('tt-dashboard-tab-charts').click()
+  await expect(page.getByTestId('tt-info')).toBeVisible()
+  await expect(page.getByTestId('tt-info-report')).toBeVisible()
+  await page.getByTestId('tt-info-main-charts').click()
   await expect(page.getByTestId('tt-dashboard-charts')).toBeVisible()
-  await page.getByTestId('tt-dashboard-tab-report').click()
+  await page.getByTestId('tt-info-main-report').click()
   await expect(page.getByTestId('tt-report-moves')).toHaveText('4')
   // charts keep the run's data after the end
   expect((await page.evaluate(() => window.__tt!.dashboard())).open).toBe(true)
@@ -180,12 +180,12 @@ test('the Dashboard button opens the dashboard with charts after the run ends, a
   await page.evaluate(() => window.__tt!.runUntil())
   await page.waitForFunction(() => window.__tt!.report().reportReady)
   // the end of the run opens the dashboard on its own (report tab); the button toggles it
-  await expect(page.getByTestId('tt-dashboard')).toBeVisible()
+  await expect(page.getByTestId('tt-info')).toBeVisible()
   await page.getByTestId('tt-dashboard-button').click()
-  await expect(page.getByTestId('tt-dashboard')).toBeHidden()
+  await expect(page.getByTestId('tt-info')).toBeHidden()
   await page.getByTestId('tt-dashboard-button').click()
-  await expect(page.getByTestId('tt-dashboard')).toBeVisible()
-  await page.getByTestId('tt-dashboard-tab-charts').click()
+  await expect(page.getByTestId('tt-info')).toBeVisible()
+  await page.getByTestId('tt-info-main-charts').click()
   await expect(page.getByTestId('tt-chart-sts.gross-moves-per-hour')).toBeVisible()
   await page.waitForFunction(() => window.__tt!.dashboard().rendered?.charts.every((c) => c.drawn))
   await expect(page.getByTestId('tt-chart-sts.gross-moves-per-hour').locator('canvas').first()).toBeVisible()
@@ -197,7 +197,7 @@ test.describe('chunk loading', () => {
   // counted and no route.abort fires.
   test.use({ fresh: true })
 
-  test('B opens the dashboard, which loads ECharts only then, and B closes it', { tag: '@analysis' }, async ({ page }) => {
+  test('B opens the overview, its Charts tab loads ECharts only then, and B closes it', { tag: '@analysis' }, async ({ page }) => {
     const errors = collectErrors(page)
     const chartChunks: string[] = []
     page.on('request', (r) => {
@@ -208,27 +208,31 @@ test.describe('chunk loading', () => {
     await page.waitForTimeout(500)
     expect(chartChunks).toEqual([]) // the 3D view never pays for the chart library
     await page.keyboard.press('b')
-    await expect(page.getByTestId('tt-dashboard')).toBeVisible()
+    await expect(page.getByTestId('tt-info-overview')).toBeVisible()
+    await page.waitForTimeout(500)
+    expect(chartChunks).toEqual([]) // nor does the overview
+    await page.getByTestId('tt-info-main-charts').click()
     await expect(page.getByTestId('tt-chart-sts.gross-moves-per-hour')).toBeVisible()
     await page.waitForFunction(() => window.__tt!.dashboard().rendered?.chartLibLoaded === true)
     await page.waitForFunction(() => window.__tt!.dashboard().rendered?.charts.every((c) => c.drawn))
     expect(chartChunks.length).toBeGreaterThan(0)
     await expect(page.getByTestId('tt-chart-sts.gross-moves-per-hour').locator('canvas').first()).toBeVisible()
     await page.keyboard.press('b')
-    await expect(page.getByTestId('tt-dashboard')).toBeHidden()
+    await expect(page.getByTestId('tt-info')).toBeHidden()
     await page.getByTestId('tt-dashboard-button').click()
-    await expect(page.getByTestId('tt-dashboard')).toBeVisible()
+    await expect(page.getByTestId('tt-info')).toBeVisible()
     expect(errors).toEqual([])
   })
 
-  test('a failed dashboard chunk load shows an error with a retry button', { tag: '@analysis' }, async ({ page }) => {
+  test('a failed Charts chunk load shows an error with a retry button', { tag: '@analysis' }, async ({ page }) => {
     await open(page, TWO_VESSELS)
-    await page.route(/DashboardTab/, (route) => route.abort())
+    await page.route(/ChartsTab/, (route) => route.abort())
     await page.getByTestId('tt-dashboard-button').click()
+    await page.getByTestId('tt-info-main-charts').click()
     await expect(page.getByTestId('tt-dashboard-error')).toBeVisible()
     await expect(page.getByTestId('tt-dashboard-retry')).toBeVisible()
     // (a retry in the same page cannot be asserted: Chromium keeps a failed module fetch in its module map)
-    await page.getByTestId('tt-dashboard-close').click()
-    await expect(page.getByTestId('tt-dashboard-pending')).toBeHidden()
+    await page.getByTestId('tt-info-close').click()
+    await expect(page.getByTestId('tt-info')).toBeHidden()
   })
 })

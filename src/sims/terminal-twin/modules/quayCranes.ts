@@ -49,6 +49,8 @@ export interface QuayCrane {
   left: number
   /** Boxes in each of the last whole hours, oldest first; null for an hour in which it had no work at all. */
   hourly: (number | null)[]
+  /** Seconds it waited for boxes in each of those hours; null as above. */
+  hourlyWaitS: (number | null)[]
   /** Seconds of the period it waited for boxes, per yard block they came from (null: the box was in no block), longest first. */
   waitBlocks: { blockId: string | null; s: number }[]
   /** Its next boxes in work order, with who holds each. */
@@ -167,7 +169,7 @@ function nextBox(q: SimQuery, id: string, nowS: number): NextBox {
 function collectCrane(q: SimQuery, id: string, log: CraneLog | undefined, nowS: number, periodS: number, shuttles: string[]): QuayCrane {
   const fromS = nowS - periodS
   const hours = lastHours(nowS)
-  const none: QuayCrane = { id, now: null, vesselId: null, work: null, split: craneSplit(log, fromS, nowS), strip: [], periodBoxes: 0, totalBoxes: 0, twinLifts: 0, left: 0, hourly: hours.map(() => null), waitBlocks: [], next: [], shuttles }
+  const none: QuayCrane = { id, now: null, vesselId: null, work: null, split: craneSplit(log, fromS, nowS), strip: [], periodBoxes: 0, totalBoxes: 0, twinLifts: 0, left: 0, hourly: hours.map(() => null), hourlyWaitS: hours.map(() => null), waitBlocks: [], next: [], shuttles }
   if (!log || log.startS > nowS) return none
 
   const span = lastWhere(log.spans, (s) => s.fromS <= nowS)!
@@ -201,6 +203,10 @@ function collectCrane(q: SimQuery, id: string, log: CraneLog | undefined, nowS: 
     hourly: hours.map(({ fromS: a, toS: b }) => {
       const boxes = boxesMoved(log, a, b)
       return boxes === 0 && craneSplit(log, a, b).idle > b - a - 1 ? null : boxes
+    }),
+    hourlyWaitS: hours.map(({ fromS: a, toS: b }) => {
+      const split = craneSplit(log, a, b)
+      return split.idle > b - a - 1 ? null : split.box
     }),
     waitBlocks: waitBlocks(q, log, fromS, nowS),
     next,
@@ -253,6 +259,9 @@ export const waitingForYard = (q: SimQuery, logs: Iterable<CraneLog>, nowS: numb
 
 /** Boxes of all the cranes in each hour; null for an hour in which none had work. */
 export const totalHourly = (cranes: readonly QuayCrane[]): QuayCrane['hourly'] => addHours(cranes)
+
+/** Seconds all the cranes together waited for boxes in each hour; null for an hour in which none had work. */
+export const totalHourlyWait = (cranes: readonly QuayCrane[]): (number | null)[] => addHours(cranes.map((c) => ({ hourly: c.hourlyWaitS })))
 
 /** The columns the table of quay cranes sorts by. */
 export type CraneColumn = 'number' | 'rate' | 'waiting'

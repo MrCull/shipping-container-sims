@@ -222,7 +222,7 @@ Domain terms used in code, tests, docs and conversations. Most are from **Termin
 
 ## Dashboard (TT-16)
 
-- **Dashboard:** the full-screen tab (B) with the KPI time-series charts, the yard heatmap, the Gantt timeline and the final report. It loads Apache ECharts lazily on first open. *Avoid:* "KPI strip" (that is the small always-visible bar over the 3D view).
+- **Dashboard:** the full-size window over the 3D view (B): the terminal overview first, then tabs for equipment, yard, charts (KPI time series, yard heatmap, Gantt timeline) and the final report. Its Charts tab loads Apache ECharts lazily. *Avoid:* "KPI strip" (that is the small always-visible bar over the 3D view).
 - **KPI group:** a set of KPI charts shown together: Quay, Horizontal transport, Yard, Landside (when it has data) or TOS handlers.
 - **Bucketing:** whether the dashboard charts show one point per clock hour or per 8-hour shift (the same series the collector builds).
 - **Yard heatmap:** yard fill % per block (rows) per hour (columns), plus each block's fill now.

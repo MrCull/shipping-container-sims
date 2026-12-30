@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** How a stretch of time was split between states, as one bar; `legend` names the states under it, with their shares. */
+import { computed } from 'vue'
 import { shareOf } from '../../modules/infoPeriod'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
@@ -11,11 +12,12 @@ export interface BarState {
   value: number
 }
 
-const props = defineProps<{ states: readonly BarState[]; legend?: 'names' | 'shares'; slim?: boolean; hideBar?: boolean }>()
+const props = defineProps<{ states: readonly BarState[]; legend?: 'names' | 'shares'; /** The states the legend names, by id; all by default. */ named?: readonly string[]; slim?: boolean; hideBar?: boolean }>()
 const store = useTwinStore()
 
 const share = (s: BarState): number => shareOf(props.states, s.id)
-const named = (s: BarState): string => t('info.share', { label: s.label, share: store.fmt.number(share(s), 0) })
+const text = (s: BarState): string => t('info.share', { label: s.label, share: store.fmt.number(share(s), 0) })
+const inLegend = computed(() => (props.named ? props.states.filter((s) => props.named!.includes(s.id)) : props.states))
 </script>
 
 <template>
@@ -25,7 +27,7 @@ const named = (s: BarState): string => t('info.share', { label: s.label, share: 
       class="bar"
       :class="{ slim }"
       role="img"
-      :aria-label="states.map(named).join(', ')"
+      :aria-label="states.map(text).join(', ')"
     >
       <template
         v-for="s in states"
@@ -35,7 +37,7 @@ const named = (s: BarState): string => t('info.share', { label: s.label, share: 
           v-if="s.value > 0"
           :class="`state-${s.id}`"
           :style="{ width: `${share(s)}%` }"
-          :title="named(s)"
+          :title="text(s)"
         />
       </template>
     </div>
@@ -45,13 +47,13 @@ const named = (s: BarState): string => t('info.share', { label: s.label, share: 
       :aria-hidden="!hideBar || undefined"
     >
       <li
-        v-for="s in states"
+        v-for="s in inLegend"
         :key="s.id"
       >
         <i
           class="dot"
           :class="`state-${s.id}`"
-        />{{ legend === 'shares' ? named(s) : s.label }}
+        />{{ legend === 'shares' ? text(s) : s.label }}
       </li>
     </ul>
   </div>

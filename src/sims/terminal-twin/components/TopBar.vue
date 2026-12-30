@@ -9,12 +9,14 @@ import { ROB_DISPLAY_MODES } from '../modules/colourBy'
 import PerfPanel from './PerfPanel.vue'
 import { useHudMenu } from '../composables/useHudMenu'
 import { useHudStore } from '../store/hudStore'
+import { useInfoStore } from '../store/infoStore'
 import { useThemeStore } from '../store/themeStore'
 import LocaleDateTimeInput from './LocaleDateTimeInput.vue'
 
 withDefaults(defineProps<{ showGraphics?: boolean }>(), { showGraphics: true })
 
 const store = useTwinStore()
+const info = useInfoStore()
 const hud = useHudStore()
 const themes = useThemeStore()
 const speedRoot = ref<HTMLElement | null>(null)
@@ -275,11 +277,11 @@ async function submitRunTo(): Promise<void> {
         </button>
         <button
           class="action-btn"
-          :class="{ active: store.dashboardOpen }"
-          :aria-pressed="store.dashboardOpen"
+          :class="{ active: info.page !== null }"
+          :aria-pressed="info.page !== null"
           :title="t('topbar.dashboardHint')"
           data-testid="tt-dashboard-button"
-          @click="store.toggleDashboard()"
+          @click="info.toggle()"
         >
           <TtIcon name="chart" /> {{ t('topbar.dashboard') }}
         </button>

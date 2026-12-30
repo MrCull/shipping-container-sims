@@ -243,6 +243,18 @@ export function worstBay(block: Pick<YardBlock, 'boxes' | 'bays'>): number {
 }
 
 /** The mean of a figure over the blocks. */
+/** How full several blocks are together, from 0 to 1. */
+export function yardFill(blocks: readonly Pick<YardBlock, 'fill' | 'bays' | 'rows' | 'tiers'>[]): number {
+  const places = (b: (typeof blocks)[number]): number => b.bays * b.rows * b.tiers
+  return blocks.reduce((n, b) => n + b.fill * places(b), 0) / Math.max(1, blocks.reduce((n, b) => n + places(b), 0))
+}
+
+/** Boxes that ships at the quay want, and how many of them have others in the way. */
+export const totalDigs = (blocks: readonly Pick<YardBlock, 'wanted' | 'toDig'>[]): { wanted: number; toDig: number } => ({
+  wanted: blocks.reduce((n, b) => n + b.wanted, 0),
+  toDig: blocks.reduce((n, b) => n + b.toDig, 0),
+})
+
 export const averageBlock = (data: YardData, of: (b: YardBlock) => number): number => data.blocks.reduce((n, b) => n + of(b), 0) / Math.max(1, data.blocks.length)
 
 /** Share of the stacked boxes that stand on their own kind, or null when none stands on another. */

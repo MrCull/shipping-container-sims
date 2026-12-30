@@ -58,6 +58,8 @@ export type QueryKind =
   | 'shuttles'
   /** `EquipmentData` at sim time `at`: the three kinds of machine together, for the page of all equipment. */
   | 'equipment'
+  /** `OverviewData` at sim time `at`: ships, machines, yard and trucks at a glance, for the Dashboard's front page. */
+  | 'overview'
   /** `YardData` at sim time `at`: every box of every block, what the ships at the quay want of them and what is in the way, for the info window. */
   | 'yard'
   /** `PlanAccuracy[]` (#288): predicted against actual per vessel with a plan. */

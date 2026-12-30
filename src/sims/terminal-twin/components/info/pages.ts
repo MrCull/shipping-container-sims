@@ -14,7 +14,7 @@ import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { t, type MessageKey } from '../../i18n/messages'
 
 /** The components of the pages, by name: `pageComponents.ts` has them, so that a page can import this file for its links. */
-export type PageView = 'EquipmentPage' | 'QuayCranesPage' | 'QuayCranePage' | 'YardCranesPage' | 'YardCranePage' | 'ShuttlesPage' | 'ShuttlePage' | 'YardPage' | 'BlockPage'
+export type PageView = 'OverviewPage' | 'ChartsHost' | 'ReportPage' | 'EquipmentPage' | 'QuayCranesPage' | 'QuayCranePage' | 'YardCranesPage' | 'YardCranePage' | 'ShuttlesPage' | 'ShuttlePage' | 'YardPage' | 'BlockPage'
 
 export interface InfoLinkTo {
   to: InfoPage
@@ -27,12 +27,17 @@ export interface InfoPageDef {
   title: string
   /** The pages above it, top first. */
   path: InfoLinkTo[]
-  /** The pages beside it (itself included), as tabs. */
+  /** The Dashboard's tabs, and the key of the one it belongs to; none on a page of one machine or block. */
   tabs: InfoLinkTo[]
+  tab?: InfoPage
+  /** The pages beside it under that tab (itself included): the machine types. */
+  subTabs?: InfoLinkTo[]
   /** The picker: the page of them all if there is one, then each machine (or block) in order. */
   machines: InfoLinkTo[]
-  /** Worker query, asked with the display time as `at`. */
-  query: QueryKind
+  /** Worker query, asked with the display time as `at`; null when it needs none. */
+  query: QueryKind | null
+  /** Uses the whole width of the screen. */
+  wide?: boolean
   /** What "Show in 3D" flies to. */
   entityId: string | null
 }
@@ -81,11 +86,21 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
 /** The machine types this scenario has. */
 const machineTypes = (config: ScenarioConfig) => (Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]).filter(([, m]) => m.ids(config).length > 0)
 
-/** Side by side at the top: all equipment, each machine type, and the yard. */
+const HOME: InfoLinkTo = { to: { page: 'overview' }, label: t('dashboard.title') }
+const EQUIPMENT: InfoPage = { page: 'equipment' }
+
+/** The Dashboard's tabs: only pages this scenario has. */
 const mainTabs = (config: ScenarioConfig): InfoLinkTo[] => [
-  { to: { page: 'equipment' }, label: t('info.all.name') },
-  ...machineTypes(config).map(([kind, m]): InfoLinkTo => ({ to: { page: 'type', kind }, label: t(m.name) })),
+  { to: HOME.to, label: t('info.overview.tab') },
+  ...(machineTypes(config).length > 0 ? [{ to: EQUIPMENT, label: t('info.all.path') }] : []),
   ...((config.yard?.blocks ?? []).length > 0 ? [{ to: { page: 'yard' }, label: t('info.yard.name') } satisfies InfoLinkTo] : []),
+  { to: { page: 'charts' }, label: t('dashboard.tab.charts') },
+  { to: { page: 'report' }, label: t('dashboard.tab.report') },
+]
+
+const typeTabs = (config: ScenarioConfig): InfoLinkTo[] => [
+  { to: EQUIPMENT, label: t('info.all.name') },
+  ...machineTypes(config).map(([kind, m]): InfoLinkTo => ({ to: { page: 'type', kind }, label: t(m.name) })),
 ]
 
 const blockLinks = (config: ScenarioConfig): InfoLinkTo[] => [
@@ -95,7 +110,7 @@ const blockLinks = (config: ScenarioConfig): InfoLinkTo[] => [
 
 function yardPageDef(config: ScenarioConfig): InfoPageDef | null {
   if ((config.yard?.blocks ?? []).length === 0) return null
-  return { view: 'YardPage', title: t('info.yard.name'), path: [], tabs: mainTabs(config), machines: blockLinks(config), query: 'yard', entityId: null }
+  return { view: 'YardPage', title: t('info.yard.name'), path: [HOME], tabs: mainTabs(config), tab: { page: 'yard' }, machines: blockLinks(config), query: 'yard', entityId: null }
 }
 
 function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig): InfoPageDef | null {
@@ -104,7 +119,7 @@ function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig
   return {
     view: 'BlockPage',
     title: t('info.yard.block', { id: page.id }),
-    path: [{ to: { page: 'yard' }, label: t('info.yard.name') }],
+    path: [HOME, { to: { page: 'yard' }, label: t('info.yard.name') }],
     tabs: [],
     machines: blockLinks(config),
     query: 'yard',
@@ -112,13 +127,21 @@ function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig
   }
 }
 
+function dashboardPageDef(page: InfoPage & { page: 'overview' | 'charts' | 'report' }, config: ScenarioConfig): InfoPageDef {
+  const base = { tabs: mainTabs(config), tab: page, machines: [], entityId: null }
+  if (page.page === 'overview') return { ...base, view: 'OverviewPage', title: HOME.label, path: [], query: 'overview' }
+  if (page.page === 'charts') return { ...base, view: 'ChartsHost', title: t('dashboard.tab.charts'), path: [HOME], query: 'dashboard', wide: true }
+  return { ...base, view: 'ReportPage', title: t('dashboard.tab.report'), path: [HOME], query: null }
+}
+
 /** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */
 export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
   if (page.page === 'yard') return yardPageDef(config)
   if (page.page === 'block') return blockPageDef(page, config)
-  const above: InfoLinkTo = { to: { page: 'equipment' }, label: t('info.all.path') }
+  if (page.page === 'overview' || page.page === 'charts' || page.page === 'report') return dashboardPageDef(page, config)
+  const above: InfoLinkTo[] = [HOME, { to: EQUIPMENT, label: t('info.all.path') }]
   const types = machineTypes(config)
-  if (page.page === 'equipment') return types.length > 0 ? { view: 'EquipmentPage', title: t('info.all.name'), path: [], tabs: mainTabs(config), machines: [], query: 'equipment', entityId: null } : null
+  if (page.page === 'equipment') return types.length > 0 ? { view: 'EquipmentPage', title: t('info.all.name'), path: [HOME], tabs: mainTabs(config), tab: EQUIPMENT, subTabs: typeTabs(config), machines: [], query: 'equipment', entityId: null } : null
   const entry = types.find(([kind, m]) => (page.page === 'type' ? kind === page.kind : m.ids(config).includes(page.id)))
   if (!entry) return null
   const [kind, m] = entry
@@ -128,6 +151,6 @@ export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef
     query: m.query,
     machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: label(id) }))],
   }
-  if (page.page === 'machine') return { ...base, view: m.machine, title: label(page.id), path: [above, { to: type, label: t(m.name) }], tabs: [], entityId: page.id }
-  return { ...base, view: m.type, title: t(m.name), path: [above], tabs: mainTabs(config), entityId: null }
+  if (page.page === 'machine') return { ...base, view: m.machine, title: label(page.id), path: [...above, { to: type, label: t(m.name) }], tabs: [], entityId: page.id }
+  return { ...base, view: m.type, title: t(m.name), path: above, tabs: mainTabs(config), tab: EQUIPMENT, subTabs: typeTabs(config), entityId: null }
 }

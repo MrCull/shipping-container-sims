@@ -28,7 +28,7 @@ const label = (b: YardBlock): string => {
 /** Before the twin's own shortcuts, where the arrow keys move the camera behind this window. */
 function onKey(e: KeyboardEvent): void {
   if (props.current === null || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
-  if (isTypingTarget(e.target) || twin.dashboardOpen || twin.helpOpen || twin.savesOpen) return
+  if (isTypingTarget(e.target) || twin.helpOpen || twin.savesOpen) return
   e.preventDefault()
   e.stopImmediatePropagation()
   open(beside(e.key === 'ArrowLeft' ? -1 : 1))

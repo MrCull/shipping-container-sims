@@ -21,6 +21,7 @@ vi.mock('../modules/engineClient', () => ({
   },
 }))
 
+const { useInfoStore } = await import('../store/infoStore')
 const { useTwinStore } = await import('../store/twinStore')
 
 const TRACER = 'tracer-1sts-10-boxes'
@@ -79,8 +80,8 @@ describe('speed on run start', () => {
     store.togglePause()
     store.newScenario()
     store.cancelSetup()
-    store.toggleDashboard()
-    store.toggleDashboard()
+    useInfoStore().toggle()
+    useInfoStore().toggle()
     store.sync()
     expect(store.speed).toBe(600)
   })
