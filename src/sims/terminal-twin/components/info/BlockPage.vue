@@ -163,6 +163,7 @@ const kinds = computed(() => {
           </h3>
           <ul
             class="places"
+            :style="{ '--per-row': block.padsPerRow }"
             data-testid="tt-info-pads"
           >
             <li
@@ -307,7 +308,7 @@ const kinds = computed(() => {
 
 .places {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--per-row, 5), minmax(0, 1fr));
   gap: 0.3rem;
   margin: 0;
   padding: 0;

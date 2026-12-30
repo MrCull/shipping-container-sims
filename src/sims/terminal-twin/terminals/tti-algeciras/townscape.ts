@@ -169,8 +169,8 @@ function addParking(p: MeshPainter, random: Random, x0: number, x1: number, z: n
 
 /** Ground kept clear by the engine's gate queue, terminal road and Isla Verde road: plots and sheds stay inside these. */
 export const PORT_PLOTS = {
-  truckPark: { x: 300, z: 568, length: 360, width: 150, heading: 0 },
-  scrub: { x: 660, z: 568, length: 280, width: 150, heading: 0 },
+  truckPark: { x: 300, z: 577, length: 360, width: 132, heading: 0 },
+  scrub: { x: 660, z: 577, length: 280, width: 132, heading: 0 },
   southField: { x: 1330, z: 400, length: 620, width: 420, heading: 0 },
   farField: { x: 2450, z: 420, length: 1300, width: 460, heading: 0 },
   northPark: { x: -435, z: 640, length: 250, width: 300, heading: 0 },

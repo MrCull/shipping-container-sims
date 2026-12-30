@@ -122,7 +122,7 @@ export const SURROUNDINGS = {
   tanks: { x: 900, y: 0, z: 780 },
   /**
    * [V] the Isla Verde road and rail run along the landside, parallel to the quay, beyond the gate and parking. Spec #134,
-   * ticket #146: z = 712.4 puts the road clear of a 12-truck gate queue (the queue ends at z = 668); its carriageway, centred
+   * ticket #146: z = 712.4 puts the road clear of a 12-truck gate queue (the queue ends at z = 686); its carriageway, centred
    * 10 m nearer the quay than this origin, is the access road the trucks drive (`TTI_ACCESS_ROAD`). The compressed GLB stores heights in
    * steps of 0.37 m, which puts its road surface at -0.015: y lifts it 0.145 m clear of the apron.
    */

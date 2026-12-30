@@ -114,7 +114,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     const craneClass = spec.stsClasses?.[s.id]
     b.sts(s.id, { gantryX: s.gantryX, groundPositions: s.groundPositions, ...(craneClass ? { craneClass } : {}) })
   }
-  deriveBlockXs(spec.quayM, spec.blocks).forEach((x, i) => b.block(`B${String(i + 1).padStart(2, '0')}`, { x, bays: spec.bays, tiers: spec.tiers, ...(spec.reefers ? { poweredRows: spec.reefers.poweredRows } : {}) }))
+  deriveBlockXs(spec.quayM, spec.blocks).forEach((x, i) => b.block(`B${String(i + 1).padStart(2, '0')}`, { x, wtpPads: WTP_PADS_PER_ROW, bays: spec.bays, tiers: spec.tiers, ...(spec.reefers ? { poweredRows: spec.reefers.poweredRows } : {}) }))
   return b.build()
 }
 
@@ -150,10 +150,10 @@ export const TTI_PLAN_PACE: PlanPaceConfig = {
 /**
  * The quay side of the presets, as at TTI Algeciras: cranes set boxes down behind their landside legs, under the backreach
  * ("the backreach lane of the quay crane", TTI's commercial manager, Port Technology 68, 2015), hatch covers go between the
- * legs, and the yard starts about 80 m from the quay edge (measured on the aerial photo in `docs/reference/tti-algeciras/`).
+ * legs, and the pads start about 80 m from the quay edge (measured on the aerial photo in `docs/reference/tti-algeciras/`).
  * [A] The number of lanes (3) and their spacing: a shuttle carrier is drawn 5.4 m wide over its walkways,
  * and the last lane must lie within the 18 m backreach. The two apron lanes lie far enough apart to pass, pads as far
- * apart as an ASC's trolley reaches.
+ * apart as an ASC's trolley reaches. Two rows of pads 18 m apart, the rear one 8 m from the stacks, as measured on the same photo.
  */
 export const BACKREACH_LAYOUT = { stsGroundLaneZ0M: 37.2, stsGroundLaneSpacingM: 5.8 }
 export const BACKREACH_APRON: Partial<ApronLayout> = {
@@ -165,8 +165,12 @@ export const BACKREACH_APRON: Partial<ApronLayout> = {
   queueZ: 75.4,
   queuePitchM: 9.5,
   wtpZ: 86.4,
+  padRows: 2,
+  padRowPitchM: 18,
   keepClear: true,
 }
+/** [A] WTP pads across a block, in each row. Four, not the default five, so that an SHC finds room to wait between the pads of two blocks. */
+export const WTP_PADS_PER_ROW = 4
 /** [A] A shuttle carrier stacks one over one, so it carries a box just over a standing high-cube (2.9 m). */
 export const CARRY_HEIGHT_M = 3.1
 

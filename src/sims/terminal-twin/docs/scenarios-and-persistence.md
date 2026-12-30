@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.86.0
+Checked against ENGINE_VERSION 0.87.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -55,7 +55,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `shcs?`, `yard?` | SHC fleet (`{ id, twinCarry? }`: may lift two 20s at once); blocks (+ `ascsPerBlock` 1 or 2, `reserveShare` 0 to `MAX_YARD_RESERVE` 0.5, `loadReleaseAhead` 0 to `MAX_LOAD_RELEASE_AHEAD` 20) |
 | `yardStart?` | `{ mode: 'prefilled' \| 'warmup' \| 'empty', targetPct (60), warmUpS (48 h), mix?, importsReadyPct? }`; absent = legacy start (`scenario/exportYard.ts#planExportYard`) |
 | `measurementWarmUpS?` | measurement warm-up (s, #311) for any yard start: KPIs and end conditions count only after it; overrides a `warmup` start's `warmUpS`; 0 = none (`measurementWarmUpOf`) |
-| `apron?`, `queueAreas?` | lane-graph geometry overrides (`keepClear`: SHC trips keep clear of other SHCs and of standing boxes); the TTI presets and Small automated put the lanes behind the crane; SHC queue areas (see [subsystems/horizontal.md](subsystems/horizontal.md)) |
+| `apron?`, `queueAreas?` | lane-graph geometry overrides (`keepClear`: SHC trips keep clear of other SHCs and of standing boxes); the TTI presets and Small automated put the lanes behind the crane and two rows of WTP pads in front of each block (`padRows`, `padRowPitchM`); SHC queue areas (see [subsystems/horizontal.md](subsystems/horizontal.md)) |
 | `subsystems?` | `real \| instant \| off` per quay, berth, yard, shc, asc, landside; `boom`: `real \| off` (#298, default `off`). `real` moves STS booms (raise before mooring and unmooring, lower before work, idle cranes boom up, settings in `kinematics.sts.boom*`, see [subsystems/quay.md](subsystems/quay.md)); `off` keeps every boom at the working angle with no boom events. The TTI presets set `boom: 'real'`. |
 | `decisions?` | async mode, strategy, latency per decision point ([decision-points.md](decision-points.md)) |
 | `transshipment?`, `emptyPool?`, `emptyAllocation?` | dwell distribution (`DEFAULT_TRANSSHIPMENT`: lognormal median 2 days, sigma 0.6), starting empties, `matchLine` |
