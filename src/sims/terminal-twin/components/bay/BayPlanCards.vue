@@ -33,7 +33,7 @@ const pct = (done: number, total: number): string => (total > 0 ? `${Math.round(
       type="button"
       role="radio"
       class="plan-card"
-      :class="[`plan-${p.id}`, { active: store.bayPlan === p.id }]"
+      :class="[`plan-${p.id}`, { active: store.bayPlan === p.id, none: p.total === 0 }]"
       :aria-checked="store.bayPlan === p.id"
       :title="p.title"
       :data-testid="`tt-bay-plan-${p.id}`"
@@ -118,6 +118,11 @@ const pct = (done: number, total: number): string => (total > 0 ? `${Math.round(
 
 .plan-load .plan-bar {
   --to-move: var(--bv-planned-load);
+}
+
+/* A plan without boxes has nothing to go. */
+.none .plan-bar {
+  background: var(--tt-border);
 }
 
 @container (max-width: 760px) {

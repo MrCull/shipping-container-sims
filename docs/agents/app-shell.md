@@ -21,7 +21,7 @@ Everything outside a sim's own folder that a sim or the site relies on. `AGENTS.
 ## Leaving a sim
 
 - `SimPage.vue` asks "Back to the menu?" (`src/components/LeaveSimDialog.vue`) before a game in progress is left, whichever way: the MENU button, a sim's own menu button (`router.push`) or the browser's back button.
-- A sim takes part by exposing `leaveGuard` (`LeaveGuard` in `src/types/sim.ts`) from its root component: when a game is in progress, and how to hold its clock meanwhile. Without one, leaving never asks. A sim's own menu button must not reset the game before routing: the player may stay.
+- A sim takes part by exposing `leaveGuard` (`LeaveGuard` in `src/types/sim.ts`) from its root component: when a game is in progress, and how to hold its clock meanwhile. Without one, leaving never asks. A finished game (a result screen, an ended Terminal Twin run) is not in progress. A sim's own menu button must not reset the game before routing: the player may stay.
 - Theme it through the `--leave-dialog-*` variables on `<body>` (Terminal Twin does, in `skin.css`).
 - Smoke: `src/tests/browser/leave-sim.smoke.ts`.
 

@@ -17,7 +17,10 @@ const text = computed(() => {
   if (picked.id === null) return t('gatehouse.title')
   const model = store.controller()?.model
   const kind = model ? entityKind(model, picked.id) : null
-  return kind ? t('inspector.selectionHeading', { kind: t(`inspector.kind.${kind}` as MessageKey), id: picked.id }) : picked.id
+  if (!kind) return picked.id
+  // a ship by its name, as in the window the label opens
+  const id = (kind === 'vessel' && store.config?.vessels.find((v) => v.id === picked.id)?.name) || picked.id
+  return t('inspector.selectionHeading', { kind: t(`inspector.kind.${kind}` as MessageKey), id })
 })
 </script>
 

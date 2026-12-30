@@ -128,6 +128,10 @@ describe('what the overview says', () => {
     for (const v of later.visits) v.arrivedS = 0
     const clearing = gatePulse(buildGateBook(later, 3600)) // 30 an hour, nothing else to come
     expect(clearing.forecast).toEqual({ kind: 'clearing', inS: (clearing.waiting / (clearing.paceH! - clearing.dueNextH!)) * 3600 })
+    // the same queue, just come: the gate runs freely, and its pace is only what came
+    for (const v of later.visits) if (v.gateStartS === null || v.gateStartS > 3600) v.arrivedS = 3500
+    const free = gatePulse(buildGateBook(later, 3600))
+    expect(free).toMatchObject({ state: 'clear', waiting: clearing.waiting, forecast: null })
   })
 
   it('finds the changed jobs, the punctuality and the worst slot, and each leads to its trucks', () => {

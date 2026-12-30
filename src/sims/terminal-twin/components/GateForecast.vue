@@ -11,7 +11,7 @@ import type { GateBook } from '../modules/gateBookings'
 import type { TableSort } from '../modules/tableSort'
 import type { ScenarioConfig } from '../scenario/types'
 import { useTwinStore } from '../store/twinStore'
-import { t, type MessageKey } from '../i18n/messages'
+import { t, tCount, type MessageKey } from '../i18n/messages'
 
 const props = defineProps<{ book: GateBook; config: ScenarioConfig }>()
 /** List the trucks booked in this slot. */
@@ -21,6 +21,8 @@ const store = useTwinStore()
 const CHART_PX = 150
 /** With more bars than this only the highest carries its number. */
 const LABELLED_BARS = 24
+/** The same on a phone. */
+const PHONE_LABELLED_BARS = 12
 
 const hours = ref<ForecastHours>(12)
 const forecast = computed(() => gateForecast(props.book, props.config, hours.value))
@@ -34,7 +36,7 @@ function clockText(s: number): string {
   return c.day === clockAt(props.book.nowS).day ? c.time : `${c.day} ${c.time}`
 }
 const slotText = (s: ForecastSlot): string => t('gatehouse.slot', { from: s.slot === props.book.nowSlot ? t('gatehouse.now') : clockText(s.fromS), to: clockAt(s.toS).time })
-const trucksText = (n: number): string => t(booked.value ? 'gatehouse.forecast.trucks' : 'gatehouse.forecast.about', { n: num(n) })
+const trucksText = (n: number): string => tCount(booked.value ? 'gatehouse.forecast.trucks' : 'gatehouse.forecast.about', n, { n: num(n) })
 const rangeText = (c: TruckCount): string => (c.range ? t('gatehouse.forecast.range', { low: num(c.range.low), high: num(c.range.high) }) : '')
 
 const facts = computed(() => {
@@ -168,6 +170,7 @@ const details = computed(() => {
           </div>
           <div
             class="plot"
+            :class="{ crowded: forecast.slots.length > PHONE_LABELLED_BARS }"
             data-testid="tt-gate-forecast-chart"
           >
             <span
@@ -181,7 +184,7 @@ const details = computed(() => {
               :key="s.slot"
               type="button"
               class="slot"
-              :class="{ picked: picked?.slot === s.slot }"
+              :class="{ picked: picked?.slot === s.slot, peak: s.slot === forecast.peak?.slot }"
               :aria-pressed="picked?.slot === s.slot"
               :title="barLabel(s)"
               :aria-label="barLabel(s)"
@@ -676,6 +679,11 @@ tfoot td {
 
   .minor {
     visibility: hidden;
+  }
+
+  /* the bars are narrower than their numbers */
+  .crowded .slot:not(.peak) .value {
+    display: none;
   }
 }
 </style>

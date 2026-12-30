@@ -30,11 +30,11 @@ import { quayNote } from './modules/microcopy'
 const store = useTwinStore()
 const info = useInfoStore()
 const soundPanel = ref<InstanceType<typeof AdvancedSounds>>()
-/** Leaving disposes the run: SimPage asks first, with the run paused. */
+/** Leaving disposes the run: SimPage asks first, with the run paused. A run that has ended has nothing left to interrupt. */
 const leaveGuard: LeaveGuard = {
-  inProgress: () => store.hasScenario,
+  inProgress: () => store.hasScenario && !store.runEnded,
   hold: () => {
-    if (store.paused || store.runEnded) return () => {}
+    if (store.paused) return () => {}
     store.pause()
     return () => {
       if (store.paused) store.togglePause()

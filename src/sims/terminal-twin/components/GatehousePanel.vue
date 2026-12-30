@@ -36,7 +36,7 @@ import {
 } from '../modules/gateBookings'
 import { gateForecast } from '../modules/gateForecast'
 import { useTwinStore } from '../store/twinStore'
-import { t, type MessageKey } from '../i18n/messages'
+import { t, tCount, type MessageKey } from '../i18n/messages'
 
 const store = useTwinStore()
 
@@ -112,7 +112,7 @@ const next = computed(() => {
   const f = gateForecast(book.value, store.config, 4)
   if (Math.round(f.total.trucks) === 0) return { title: t('gatehouse.next.none'), peak: '' }
   return {
-    title: t(f.booked ? 'gatehouse.next.booked' : 'gatehouse.next.expected', { n: num(f.total.trucks) }),
+    title: tCount(f.booked ? 'gatehouse.next.booked' : 'gatehouse.next.expected', f.total.trucks, { n: num(f.total.trucks) }),
     peak: f.peak ? t('gatehouse.next.peak', { slot: slotText(f.peak.slot), n: num(f.peak.trucks) }) : '',
   }
 })

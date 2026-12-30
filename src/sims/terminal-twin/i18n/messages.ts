@@ -1014,8 +1014,11 @@ const en = {
   'info.overview.waiting': '{n} of {of} waiting',
   'info.overview.busy': '{n} of {of} busy',
   'info.overview.moved': '{n} boxes moved {when}',
+  'info.overview.moved.one': '1 box moved {when}',
   'info.overview.carried': '{n} boxes carried {when}',
+  'info.overview.carried.one': '1 box carried {when}',
   'info.overview.dug': '{n} digging lifts {when}',
+  'info.overview.dug.one': '1 digging lift {when}',
   'info.overview.blocks': 'Yard blocks',
   'info.overview.full': '{n}% full',
   'info.overview.inWay': '{n} of the {of} boxes ships want have others in the way',
@@ -1456,6 +1459,8 @@ const en = {
   'gatehouse.view.forecast': 'Forecast',
   'gatehouse.next.booked': '{n} trucks are booked for the next 4 hours',
   'gatehouse.next.expected': 'About {n} trucks are expected in the next 4 hours',
+  'gatehouse.next.booked.one': '1 truck is booked for the next 4 hours',
+  'gatehouse.next.expected.one': 'About 1 truck is expected in the next 4 hours',
   'gatehouse.next.none': 'No trucks are expected in the next 4 hours',
   'gatehouse.next.peak': 'Busiest: {slot}, with {n}.',
   'gatehouse.next.open': 'See the forecast',
@@ -1467,7 +1472,9 @@ const en = {
   'gatehouse.forecast.until': 'From now to {time}',
   'gatehouse.forecast.peak': 'Busiest: {slot}',
   'gatehouse.forecast.trucks': '{n} trucks',
+  'gatehouse.forecast.trucks.one': '1 truck',
   'gatehouse.forecast.about': 'about {n} trucks',
+  'gatehouse.forecast.about.one': 'about 1 truck',
   'gatehouse.forecast.range': '{low} to {high}',
   'gatehouse.forecast.chart.booked': 'Trucks booked in each slot, still to come',
   'gatehouse.forecast.chart.expected': 'Trucks expected in each hour',
@@ -1923,4 +1930,12 @@ export function t(key: MessageKey, params?: MessageParams): string {
   const template = active[key]
   if (!params) return template
   return template.replace(/\{(\w+)\}/g, (match, name: string) => (name in params ? String(params[name]) : match))
+}
+
+/** The messages with a form of their own for one (`<key>.one`). */
+export type CountKey = { [K in MessageKey]: `${K}.one` extends MessageKey ? K : never }[MessageKey]
+
+/** `t` for a count: the `.one` form when `n` shows as 1. */
+export function tCount(key: CountKey, n: number, params?: MessageParams): string {
+  return t(Math.round(n) === 1 ? (`${key}.one` as MessageKey) : key, params)
 }

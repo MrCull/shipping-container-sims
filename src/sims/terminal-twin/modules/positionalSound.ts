@@ -119,6 +119,7 @@ export class PositionalSound {
       master.connect(ctx.destination as AudioNode)
       this.ctx = ctx
       this.master = master
+      this.stale = false
     } catch {
       return null // no audio support
     }
@@ -199,7 +200,6 @@ export class PositionalSound {
     this.ctx = null
     this.master = null
     this.running.clear()
-    this.stale = false
     this.ensureContext()
   }
 
