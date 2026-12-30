@@ -141,7 +141,7 @@ describe('landCarrierDispatch', () => {
     padsInUse: { B01: 0, B02: 1 },
   }
 
-  const reply = (name: string, params?: Record<string, number>) => getStrategy('landCarrierDispatch', name, params)({ payload: request } as never) as DecisionReplies['landCarrierDispatch']
+  const reply = (name: string, params?: Record<string, number>) => getStrategy('landCarrierDispatch', name, params)({ payload: request } as never, undefined as never) as DecisionReplies['landCarrierDispatch']
 
   it('takes the box with the least empty driving, less what the wait is worth', () => {
     expect(reply('nearest-job').assignment).toEqual({ carrierId: 'SHC102', jobId: 'L1', padId: 'B02-LP1' })

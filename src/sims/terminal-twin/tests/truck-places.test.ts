@@ -76,7 +76,7 @@ describe('the truck places at the gatehouse', () => {
 
   it('counts the boxes brought out for trucks on the yard page, from the gate to the ground place', () => {
     const ages = startAges(createSimulation(config).query)
-    const yard = collectYard(sim.query, sim.config, createYardCraneReader()(sim.eventLog()), createCraneWorkReader().cranes(sim.eventLog()), ages, sim.now, sim.now + 1)
+    const yard = collectYard(sim.query, sim.config, createYardCraneReader()(sim.eventLog()), createCraneWorkReader().cranes(sim.eventLog()), ages, sim.now)
     const landside = new Set(landCarrierGraphOf(sim.config)!.pads.map((p) => p.id))
     const out = sim.eventLog().filter((e) => e.type === 'AscDroppedAtWtp' && landside.has(e.payload.wtpPadId))
     expect(out.length).toBeGreaterThan(0)
