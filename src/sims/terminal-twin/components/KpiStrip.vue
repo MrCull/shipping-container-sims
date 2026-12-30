@@ -262,6 +262,7 @@ onBeforeUnmount(() => {
   }
 
   .value {
+    min-width: 0 !important; /* the column keeps the figures still here, not the inline width */
     text-align: right;
   }
 
