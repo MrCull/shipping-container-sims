@@ -779,6 +779,11 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   without tone mapping: the horizon equals the fog colour, which three.js blends in display space, so there is no seam. Waves
   and clouds move by real time and stand still while paused (`SceneRenderer.advanceSurface`). No reflection pass, no download: the noise and
   wave textures are made in code (`modules/surfaceTextures.ts`).
+- **Wakes (`modules/vesselWake.ts`):** a ship under way draws a bow wave, a propeller wash, foam along the hull and, while she is pushed
+  alongside or pulled off, the wash of her thrusters. One mesh and one draw call (642 triangles) per ship, in the scene only while she has moved
+  within `WAKE_AGE_S`. The shape comes from asking `SceneModel.vesselPlacement` about those last seconds, so there is no history to keep and a
+  seek or rewind shows the right wake. `createWakeMaterial` is the water shader compiled with `#define WAKE`; the sea's own program is
+  unchanged. Pixels it leaves still are discarded, the rest are shaded twice (sea, then wake). `stats().wakes` names the ships that have one.
 - **Ground (`modules/groundDetail.ts`):** `withGroundDetail(material, 'concrete' | 'grass' | 'asphalt')` patches a lit material's shader with stains
   (concrete: a dark, tyre-stained yard), 7.5 m slab joints or grass patches from the world position. No draw calls.
 - **Ground wear (`modules/groundWear.ts`):** tyre tracks along every edge of both lane graphs, turning arcs at the truck stalls, oil where
