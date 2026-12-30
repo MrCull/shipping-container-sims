@@ -74,6 +74,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   const driver = new SceneDriver((model) => new SceneRenderer(model))
   let view: SceneRenderer | null = null
   let frame = 0
+  let stopSoundListening: (() => void) | null = null
   /** Frames updated, and drawn unless `?render=off` (dev API: proves the view keeps animating). */
   let framesRendered = 0
   /** Draw calls and triangles of the last frame (main + shadow pass). */
@@ -613,11 +614,13 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
       drawBreakdown: () => (view ? view.drawBreakdown(frustum) : null),
       atmosphere: () => view?.atmosphereState() ?? null,
     })
+    stopSoundListening = store.positional.listen()
     frame = requestAnimationFrame(loop)
   })
 
   onBeforeUnmount(() => {
     cancelAnimationFrame(frame)
+    stopSoundListening?.()
     resizeObserver?.disconnect()
     store.attachView(null)
     store.positional.update(ORIGIN, [])

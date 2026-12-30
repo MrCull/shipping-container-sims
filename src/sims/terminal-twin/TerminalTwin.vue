@@ -2,7 +2,6 @@
 import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 'vue'
 import AdvancedSounds from './components/AdvancedSounds.vue'
 import FpsChip from './components/FpsChip.vue'
-import DashboardHost from './components/DashboardHost.vue'
 import FinalReport from './components/FinalReport.vue'
 import KpiStrip from './components/KpiStrip.vue'
 import BayViewer from './components/BayViewer.vue'
@@ -116,7 +115,7 @@ onBeforeUnmount(() => {
       >
         {{ quietNote }}
       </p>
-      <FinalReport v-if="store.hasScenario && store.phase === 'running' && !store.dashboardOpen" />
+      <FinalReport v-if="store.hasScenario && store.phase === 'running' && !info.page" />
       <OverlayToggles v-if="store.hasScenario && !webglFailed" />
       <EventFeedPanel v-if="store.hasScenario" />
       <InspectorPanel v-if="store.hasScenario" />
@@ -158,7 +157,6 @@ onBeforeUnmount(() => {
         {{ store.toast.text }}
       </div>
       <InfoWindow v-if="store.hasScenario && info.page" />
-      <DashboardHost v-if="store.dashboardOpen && store.hasScenario" />
     </div>
     <ShortcutHelp v-if="store.helpOpen && store.phase === 'running'" />
     <SavesDialog v-if="store.savesOpen && (store.phase === 'running' || !store.hasScenario)" />

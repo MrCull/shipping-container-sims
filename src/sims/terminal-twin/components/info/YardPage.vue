@@ -9,10 +9,10 @@ import HourBars from './HourBars.vue'
 import InfoLink from './InfoLink.vue'
 import StateBar from './StateBar.vue'
 import { inPeriod, minutes, periodText } from '../../modules/infoText'
-import { BOX_KINDS, ownKind, sortBlocks, type YardBlock, type YardData } from '../../modules/yardBlocks'
+import { BOX_KINDS, ownKind, sortBlocks, totalDigs, yardFill, type YardBlock, type YardData } from '../../modules/yardBlocks'
 import { daysInYard } from '../../modules/yardBoxColours'
 import { yardStates } from '../../modules/yardCraneText'
-import { averageYardCrane, totalYardHourly } from '../../modules/yardCranes'
+import { averageYardCrane, busyYardCranes, totalYardHourly } from '../../modules/yardCranes'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
@@ -36,14 +36,15 @@ const lead = computed((): string => {
   ].join(' ')
 })
 
-const working = computed(() => props.data.cranes.cranes.filter((c) => c.now.task !== null && c.now.task !== 'clear').length)
+const working = computed(() => busyYardCranes(props.data.cranes.cranes).length)
+const digs = computed(() => totalDigs(props.data.blocks))
 const facts = computed(() => {
   const trucks = total((b) => b.trucks)
   return [
-    { id: 'boxes', label: t('info.yard.label.boxes'), value: count(total((b) => b.boxes.length)), note: t('info.yard.fact.yardFull', { value: percent(total((b) => b.fill * b.bays * b.rows * b.tiers) / total((b) => b.bays * b.rows * b.tiers)) }) },
+    { id: 'boxes', label: t('info.yard.label.boxes'), value: count(total((b) => b.boxes.length)), note: t('info.yard.fact.yardFull', { value: percent(yardFill(props.data.blocks)) }) },
     { id: 'flow', label: t('info.yard.label.flow'), value: t('info.yard.inOut', { in: count(total((b) => b.inHour)), out: count(total((b) => b.outHour)) }), note: t('info.yard.fact.flow') },
     { id: 'come', label: t('info.yard.label.toCome'), value: count(props.data.toCome), note: t('info.yard.fact.toCome') },
-    { id: 'dig', label: t('info.yard.label.dig'), value: t('info.yard.ofWanted', { n: count(total((b) => b.toDig)), of: count(total((b) => b.wanted)) }), note: t('info.yard.fact.lifts', { n: count(total((b) => b.lifts)) }) },
+    { id: 'dig', label: t('info.yard.label.dig'), value: t('info.yard.ofWanted', { n: count(digs.value.toDig), of: count(digs.value.wanted) }), note: t('info.yard.fact.lifts', { n: count(total((b) => b.lifts)) }) },
     { id: 'waited', label: t('info.yard.label.waited'), value: minutes(total((b) => b.waitS)), note: t('info.yard.fact.waitedAll', { period: period.value }) },
     { id: 'cranes', label: t('info.yard.label.cranes'), value: t('info.yard.ofWanted', { n: count(working.value), of: count(props.data.cranes.cranes.length) }), note: t('info.yard.fact.cranes') },
     { id: 'truck', label: t('info.yard.label.truckShort'), value: trucks > 0 ? minutes(total((b) => b.truckS) / trucks) : '–', note: trucks > 0 ? t('info.yard.fact.truckAll', { n: count(trucks), period: period.value }) : t('info.yard.fact.noTrucks', { period: period.value }) },

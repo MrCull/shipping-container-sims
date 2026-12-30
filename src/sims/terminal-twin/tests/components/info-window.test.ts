@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
 /**
- * Component test: the info window with the quay crane (#514), shuttle (#515) yard crane (#516) and yard pages (#521), with the real stores over the engine host in-process.
+ * Component test: the Dashboard (info window) with the quay crane (#514), shuttle (#515), yard crane (#516), yard (#521), all equipment (#517) and overview pages (#518), with the real stores over the engine host in-process.
  * Asserts the ways round it (up, across, back, 3D), what a crane's page says, and that it only asks the engine while open.
  */
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { EngineResponse } from '../../modules/engineClient'
+import type { OverviewData } from '../../modules/infoOverview'
+import type { EquipmentData } from '../../modules/infoEquipment'
 import type { QuayCranesData } from '../../modules/quayCranes'
 import { boxesInBay, worstBay, type YardData } from '../../modules/yardBlocks'
 import type { YardCranesData } from '../../modules/yardCranes'
@@ -56,6 +59,12 @@ const press = async (w: VueWrapper, name: string) => {
   await id(w, name).trigger('click')
   await flushPromises()
 }
+/** One step up the path. */
+const up = async (w: VueWrapper) => {
+  await id(w, 'tt-info-path').findAll('button').at(-1)!.trigger('click')
+  await flushPromises()
+}
+const tabs = (w: VueWrapper) => w.findAll('[data-testid^=tt-info-main-]').map((b) => b.text())
 const title = (w: VueWrapper) => id(w, 'tt-info-title').text()
 const queries = () => asked.filter((r) => r.op === 'query' && r.kind === 'quayCranes')
 
@@ -83,8 +92,7 @@ it('goes from a selected crane to its page, up to them all, across to another, b
   expect(title(w)).toBe('STS02')
   expect(w.find('[data-testid=tt-info-back]').exists()).toBe(false)
 
-  await id(w, 'tt-info-path').get('button').trigger('click')
-  await flushPromises()
+  await up(w)
   expect(title(w)).toBe('Quay cranes')
   expect(w.findAll('[data-testid=tt-info-crane-row]')).toHaveLength(4)
 
@@ -240,8 +248,7 @@ it('names a yard crane by its block and end, and compares it with the cranes at 
   await id(w, 'tt-info-other-crane').get('button').trigger('click')
   await flushPromises()
   expect(title(w)).toBe('B01 LSTP crane')
-  await id(w, 'tt-info-path').get('button').trigger('click')
-  await flushPromises()
+  await up(w)
   expect(title(w)).toBe('Yard cranes')
   expect(w.findAll('[data-testid=tt-info-crane-row]').map((r) => r.attributes('data-id'))).toEqual(['B01-ASC1', 'B01-ASC2'])
   await id(w, 'tt-info-pick').setValue('machine:B01-ASC2')
@@ -295,7 +302,7 @@ it('goes from block to block with the strip, its arrows and the arrow keys, and 
   info.open({ page: 'block', id: 'B01' })
   const w = show(InfoWindow)
   await flushPromises()
-  expect(id(w, 'tt-info-path').get('button').text()).toBe('Yard')
+  expect(id(w, 'tt-info-path').findAll('button').map((b) => b.text())).toEqual(['Dashboard', 'Yard'])
   expect(id(w, 'tt-info-pick').findAll('option').map((o) => o.text())).toEqual(['Whole yard', 'Block B01', 'Block B02'])
   expect(id(w, 'tt-info-next-block').attributes('aria-label')).toBe('Next block, B02')
   await press(w, 'tt-info-next-block')
@@ -332,7 +339,8 @@ it('compares the blocks in a table that sorts both ways, and opens a bay from th
   const w = show(InfoWindow)
   await flushPromises()
   expect(title(w)).toBe('Yard')
-  expect(w.findAll('[data-testid^=tt-info-tab-]').map((b) => b.text())).toEqual(['Quay cranes', 'Yard cranes', 'Shuttles', 'Yard'])
+  expect(tabs(w)).toEqual(['Overview', 'Equipment', 'Yard', 'Charts', 'Final report'])
+  expect(w.findAll('[data-testid^=tt-info-tab-]')).toHaveLength(0)
   expect(w.find('[data-testid=tt-info-next-block]').exists()).toBe(false) // no block on show, so nothing to step from
   const order = () => w.findAll('[data-testid=tt-info-block-row]').map((r) => r.attributes('data-id'))
   await press(w, 'tt-info-sort-block')
@@ -393,14 +401,139 @@ it('shows a block from the side and a bay of it end on, with what a box is', asy
   }
 })
 
-it('sorts the cranes', async () => {
+it('shows all equipment above the types: tiles that open machines, who waits for whom, and work done', async () => {
+  const store = await boot('vessel-ordering-pod-weight', 1)
+  await store.controller()!.runUntil({ eventType: 'StsWaitingForBox' })
+  await store.controller()!.runTo(store.controller()!.displayTime + 65)
+  store.sync()
+  const info = useInfoStore()
+  info.open({ page: 'machine', id: 'STS01' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  await up(w)
+  expect(title(w)).toBe('Quay cranes')
+  await up(w)
+  expect(title(w)).toBe('All equipment')
+  expect(id(w, 'tt-info-path').findAll('button').map((b) => b.text())).toEqual(['Dashboard'])
+  expect(w.findAll('[data-testid^=tt-info-tab-]').map((b) => b.text())).toEqual(['All equipment', 'Quay cranes', 'Shuttles', 'Yard cranes'])
+  expect(id(w, 'tt-info-lead').text()).toMatch(/^Since the start, quay cranes spent \d+% of their time waiting for a box; yard cranes spent \d+% digging boxes out; shuttles had no job for \d+%\.$/)
+  expect(w.text()).not.toMatch(/NaN|undefined|null|\{/)
+
+  const waiting = id(w, 'tt-info-waiting-cranes')
+  expect(waiting.text()).toMatch(/^STS01 has waited 1 min for a box\./)
+  const data = info.data!.value as EquipmentData
+  for (const [kind, machines] of [['sts', data.quay!.cranes], ['shc', data.shuttles!.shuttles], ['asc', data.yard!.cranes]] as const) {
+    expect(id(w, `tt-info-type-${kind}`).findAll('[data-testid^=tt-info-chip-]')).toHaveLength(machines.length)
+  }
+  expect(id(w, 'tt-info-chip-STS01').attributes('aria-label')).toBe('STS01: Waiting for a box')
+  expect(id(w, 'tt-info-type-sts').get('[data-state=box] td').text()).toBe('1')
+  await press(w, 'tt-info-chip-SHC01')
+  expect(title(w)).toBe('SHC01')
+})
+
+it('leaves out the types a scenario does not have', async () => {
+  await boot('crane-split-4sts', 1500)
+  useInfoStore().open({ page: 'equipment' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(w.findAll('[data-testid^=tt-info-type-]').map((s) => s.attributes('data-testid'))).toEqual(['tt-info-type-sts'])
+  expect(id(w, 'tt-info-lead').text()).toMatch(/waiting for a box\.$/)
+  expect(id(w, 'tt-info-work').findAll('tbody tr')).toHaveLength(1)
+  expect(w.text()).not.toContain('kept quay cranes waiting')
+})
+
+it('keeps the registry free of components: in an import circle Vite reloads the app for every edit of a page', () => {
+  expect(readFileSync('src/sims/terminal-twin/components/info/pages.ts', 'utf8')).not.toMatch(/from '.*\.vue'/)
+})
+
+it.each([
+  ['sts', 'crane-split-4sts', ['number', 'rate', 'waiting']],
+  ['asc', 'landside-morning-peak', ['number', 'jobs', 'digging']],
+  ['shc', 'shc-queue-chained', ['number', 'boxes', 'rate', 'idle']],
+] as const)('sorts the %s table by every column', async (kind, scenario, columns) => {
+  await boot(scenario, 900)
+  useInfoStore().open({ page: 'type', kind })
+  const w = show(InfoWindow)
+  await flushPromises()
+  for (const column of columns) {
+    await press(w, `tt-info-sort-${column}`)
+    expect(id(w, `tt-info-sort-${column}`).attributes('aria-pressed')).toBe('true')
+  }
+})
+
+it('opens the Dashboard on the overview, whose stages lead to their pages', async () => {
+  const store = await boot('landside-morning-peak', 3600)
+  const info = useInfoStore()
+  info.toggle()
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(title(w)).toBe('Dashboard')
+  expect(w.find('[data-testid=tt-info-path]').exists()).toBe(false)
+  const data = info.data!.value as OverviewData
+  expect(w.findAll('[data-testid^=tt-info-stage-]').map((s) => s.get('h3').text())).toEqual(['Ships', 'Quay cranes', 'Shuttles', 'Yard cranes', 'Yard blocks', 'Trucks and gate'])
+  expect(w.text()).not.toMatch(/NaN|undefined|null|\{/)
+  // no page yet, so nothing that looks like a link
+  for (const plain of ['ships', 'gate']) expect(id(w, `tt-info-stage-${plain}`).find('button').exists()).toBe(false)
+  expect(id(w, 'tt-info-stage-gate').get('strong').text()).toBe(`${data.gate!.inside} inside`)
+
+  for (const [stage, name] of [['asc', 'Yard cranes'], ['yard', 'Yard']]) {
+    await id(w, `tt-info-stage-${stage}`).get('button').trigger('click')
+    await flushPromises()
+    expect(title(w)).toBe(name)
+    await id(w, 'tt-info-path').get('button').trigger('click')
+    await flushPromises()
+    expect(title(w)).toBe('Dashboard')
+  }
+  info.toggle()
+  expect(info.page).toBeNull()
+  expect(store.config).not.toBeNull()
+})
+
+it('leaves out of the overview what a scenario does not have, and names its ship and cranes', async () => {
+  await boot('crane-split-4sts', 1500)
+  useInfoStore().toggle()
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(tabs(w)).toEqual(['Overview', 'Equipment', 'Charts', 'Final report'])
+  expect(w.findAll('[data-testid^=tt-info-stage-]').map((s) => s.attributes('data-testid'))).toEqual(['tt-info-stage-ships', 'tt-info-stage-sts'])
+  expect(w.findAll('[data-testid^=tt-info-hourly-]').map((s) => s.attributes('data-testid'))).toEqual(['tt-info-hourly-moved', 'tt-info-hourly-waited'])
+  expect(id(w, 'tt-info-ships').text()).toMatch(/\d+ of \d+ boxes done/)
+  await id(w, 'tt-info-ships').get('button').trigger('click')
+  await flushPromises()
+  expect(title(w)).toMatch(/^STS0\d$/)
+})
+
+it('opens the final report when the run ends, once', async () => {
+  const store = await boot('crane-split-4sts', 1500)
+  const info = useInfoStore()
+  info.open({ page: 'report' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(id(w, 'tt-info-report').text()).toContain('appears here when the scenario ends')
+  info.close()
+  await store.controller()!.runTo(100_000)
+  store.sync()
+  await vi.waitFor(() => expect(store.finalReport).not.toBeNull(), { timeout: 5000 })
+  expect(info.page).toEqual({ page: 'report' })
+  await flushPromises()
+  expect(id(w, 'tt-info-report').text()).not.toContain('appears here when the scenario ends')
+  info.close()
+  store.sync()
+  await flushPromises()
+  expect(info.page).toBeNull()
+})
+
+it('sorts the cranes both ways', async () => {
   await boot('crane-split-4sts', 1500)
   useInfoStore().open({ page: 'type', kind: 'sts' })
   const w = show(InfoWindow)
   await flushPromises()
   await press(w, 'tt-info-sort-number')
   expect(id(w, 'tt-info-sort-number').attributes('aria-pressed')).toBe('true')
-  expect(w.findAll('[data-testid=tt-info-crane-row]').map((r) => r.attributes('data-id'))).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
+  const ids = (): (string | undefined)[] => w.findAll('[data-testid=tt-info-crane-row]').map((r) => r.attributes('data-id'))
+  expect(ids()).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
+  await press(w, 'tt-info-sort-number')
+  expect(ids()).toEqual(['STS04', 'STS03', 'STS02', 'STS01'])
 })
 
 it('asks the engine only while it is open, at the time on show, and not again while time stands still', async () => {

@@ -9,6 +9,7 @@ import type { ScenarioConfig } from '../scenario/types'
 import type { CraneLog } from './craneWork'
 import { addHours, byId, lastHours, lastWhere, PERIOD_S, perHour } from './infoPeriod'
 import { blockWaits } from './quayCranes'
+import { sortRows } from './tableSort'
 import { jobNumber, type YardCraneLog, type YardLog, type YardSpan, type YardTask } from './yardCraneWork'
 
 /** What a yard crane spends its time on. `clear` is stepping aside for the block's other crane, `idle` has no work. */
@@ -175,6 +176,9 @@ export function collectYardCranes(q: SimQuery, config: Pick<ScenarioConfig, 'yar
 
 // ---- Figures over several cranes ----
 
+/** The cranes with a job in hand now; stepping aside for the block's other crane is none. */
+export const busyYardCranes = (cranes: readonly YardCrane[]): YardCrane[] => cranes.filter((c) => c.now.task !== null && c.now.task !== 'clear')
+
 export const totalYardSplit = (cranes: readonly YardCrane[]): YardSplit =>
   cranes.reduce((sum, c) => {
     for (const a of YARD_ACTIVITIES) sum[a] += c.split[a]
@@ -209,9 +213,10 @@ export function averageYardCrane(data: YardCranesData, end: YardEnd): { count: n
 /** Jobs, or digging lifts, of all the cranes in each hour; null for an hour in which none had work. */
 export const totalYardHourly = (cranes: readonly YardCrane[], of: 'hourly' | 'hourlyDigs'): (number | null)[] => addHours(cranes.map((c) => ({ hourly: c[of] })))
 
-export const YARD_CRANE_SORTS = ['digging', 'jobs', 'number'] as const
-export type YardCraneSort = (typeof YARD_CRANE_SORTS)[number]
+/** The columns the tables of yard cranes sort by. */
+export type YardCraneColumn = 'number' | 'jobs' | 'digging'
 
-export function sortYardCranes(cranes: readonly YardCrane[], by: YardCraneSort): YardCrane[] {
-  return [...cranes].sort((a, b) => (by === 'digging' ? b.split.dig - a.split.dig : by === 'jobs' ? b.jobs - a.jobs : 0) || byId(a, b))
+export function sortYardCranes(cranes: readonly YardCrane[], by: YardCraneColumn, down = true): YardCrane[] {
+  const figure = { number: null, jobs: (c: YardCrane) => c.jobs, digging: (c: YardCrane) => c.split.dig }[by]
+  return sortRows([...cranes].sort(byId), figure, down)
 }

@@ -39,7 +39,7 @@
 (^|/)engine/(landsideGraph|subsystems/landside)\.ts$ => equipment engine
 (^|/)(vessel|Vessel)[A-Za-z-]*\.(ts|vue|py)$|models/vessel => vessel
 (^|/)(hatch|Hatch)[A-Za-z-]*\.(ts|vue)$ => vessel
-(^|/)(Kpi|kpi|Dashboard|dashboard|FinalReport)[A-Za-z-]*\.(ts|vue)$|engine/kpi/ => analysis
+(^|/)(Kpi|kpi|Dashboard|dashboard|Charts|FinalReport)[A-Za-z-]*\.(ts|vue)$|engine/kpi/ => analysis
 components/debug/ => analysis
 components/info/|(^|/)(info|quayCrane|yardCrane|yardBlock|yardBox|shuttle|tableSort)[A-Za-z-]*\.ts$ => analysis
 (^|/)(gate|Gate)[A-Za-z-]*\.(ts|vue)$|(^|/)picking\.ts$ => analysis

@@ -144,6 +144,36 @@ p {
   outline-offset: -1px;
 }
 
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--tt-text-md);
+}
+
+:is(th, td) {
+  padding: 0.3rem 0 0.3rem 0.75rem;
+  font-weight: inherit;
+  text-align: right;
+}
+
+:is(th, td):first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+thead th {
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+}
+
+thead th::first-letter {
+  text-transform: uppercase;
+}
+
+tbody tr {
+  border-top: 1px solid var(--tt-border);
+}
+
 /* Under a legend or strip: the average machine's bar, to compare with. */
 .compare {
   margin: 1rem 0 0.35rem;
@@ -182,9 +212,12 @@ p {
 .row.head {
   min-height: 0;
   border: 0;
-  align-items: end;
   color: var(--tt-text-muted);
   font-size: var(--tt-text-sm);
+}
+
+.row.head > :first-child {
+  text-align: left;
 }
 
 /* the one row that is no machine: what the others are compared with */

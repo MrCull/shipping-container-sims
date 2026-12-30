@@ -44,7 +44,7 @@ export function useTwinShortcuts(): void {
         store.followNextTruck()
         break
       case 'dashboard':
-        store.toggleDashboard()
+        info.toggle()
         break
       case 'overlays':
         store.toggleOverlays()
@@ -77,7 +77,6 @@ export function useTwinShortcuts(): void {
       hasScenario: store.hasScenario,
       loading: store.loading,
       savesOpen: store.savesOpen,
-      dashboardOpen: store.dashboardOpen,
       colourByOpen: store.colourByOpen,
       runToOpen: store.runToOpen,
       hudMenuOpen: hud.menu !== null,
@@ -97,9 +96,6 @@ export function useTwinShortcuts(): void {
         break
       case 'saves':
         store.closeSaves()
-        break
-      case 'dashboard':
-        store.toggleDashboard()
         break
       case 'colourBy':
         store.setColourByOpen(false)

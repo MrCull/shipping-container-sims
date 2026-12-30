@@ -60,7 +60,7 @@ Requests (`WorkerRequest`):
 
 `QueryKind`: `container containers vessel vessels vesselSlots bayView craneWork quayCranes vesselStatus sts stsList groundPosition shc
 shcList shcJobs wtpPad asc ascList truck trucks hatch hatchList transferStalls yardBlocks yardSlots reservations kpis
-kpiSeries kpiHeadline dashboard summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
+kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
 `dashboard` = `DashboardData { series, timeline (buildTimeline), yard: {id, fillPct}[], landside | null }` in one trip;
 `bayView` = `collectBayViewData`; `vesselStatus` = `collectVesselStatusInput`; `eventLog` = summaries.
 
@@ -148,7 +148,7 @@ Y up, quay edge at Z = 0, sea at -Z, yard at +Z, X along the quay.
 `store/twinStore.ts#useTwinStore` (about 1,250 lines, a known hub). State groups: run (`phase setup|running`, `choice`,
 `config`, `info`, `displayTime`, `speed`, `paused`, `busy`, `error`), UI toggles (`overlays`, `overlaysVisible`,
 `following`, `followNextPending`, `helpOpen`, `feedOpen`, `inspectorOpen`, `colourByOpen`, `runToOpen`, `toast`),
-dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `finalReport`, `reportOpen`), debugger
+charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and on what, is `store/infoStore.ts`), KPIs (`kpi`, `finalReport`, `reportOpen`), debugger
 (`breakpoints`, `breakHit`, `inspectedEvent`, `entityView`, `selectedId`), bay viewer (`bayViewerVesselId`,
 `bayViewerBay`, `bayViewData`, `bayPlan`), colour (`colourBy`, `robDisplay`), saves (`savesOpen`, `saves`, `storage`,
 `versionPrompt`, `rewindPoints`, `rewindIntervalMin` 15), atmosphere (`lockDaylight`, `banner`, `sounds`,
@@ -157,13 +157,12 @@ dashboard (`dashboardOpen/Tab/Data/Group/Bucketing/Rendered`), KPIs (`kpi`, `fin
 - `startScenario(choice)` = `composeScenario(resolveScenario(name), choice)` then `runConfigFor` then `launch`, which
   validates (any error throws `ScenarioValidationError`), sets the checkpoint interval, loads, and resets run UI state
   (feed, KPIs, selection, bay viewer, `bayPlan = 'load'`, cues, `lockDaylight = true`).
-- One `setInterval` at `KPI_POLL_MS` 1000: `kpiHeadline` when the event count changed, `dashboard` while open, and
-  rewind points. When the run has ended it also fetches `kpis` and `kpiSeries` once and opens the dashboard on its
-  report tab (once per run).
+- One `setInterval` at `KPI_POLL_MS` 1000: `kpiHeadline` when the event count changed, and rewind points. When the run has ended it also
+  fetches `kpis` and `kpiSeries` once; `infoStore` then opens the Final report (once per run).
 - Components: `TopBar.vue` (clock, speeds, Step, Run to…, Reset, New Scenario, Save/Load, Dashboard, `?`, and the
   Display menu with the settings: Daylight, theme, Quality, Stats, ROB display), `KpiStrip.vue`, `OverlayToggles.vue` (overlays menu, view
   buttons, Follow next truck, `ColourByMenu.vue`), `debug/EventFeedPanel.vue`, `debug/InspectorPanel.vue`,
-  `BayViewer.vue`, `FinalReport.vue`, `DashboardHost.vue` -> `DashboardTab.vue`, `DepartureBanner.vue`,
+  `BayViewer.vue`, `FinalReport.vue`, `info/InfoWindow.vue` (the Dashboard), `ChartsHost.vue` -> `ChartsTab.vue`, `DepartureBanner.vue`,
   `FpsChip.vue` (teleported into the shared header slot), `PerfPanel.vue` (Quality, Stats), `PerfReadout.vue` (figures and Benchmark), `LocaleDateTimeInput.vue`,
   `modals/SetupDialog.vue`, `modals/SavesDialog.vue`, `modals/ShortcutHelp.vue`, `setup/*` (one section component per
   part plus `*Validation.ts`), `ui/TtIcon.vue`.
@@ -274,16 +273,16 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 - Final report (`FinalReport.vue`): docked panel when the display reaches the end; reason (`modules/endReason.ts`),
   highlights (`modules/highlights.ts`), headline, cranes, vessels, TOS handler table, export buttons (worker `export`,
   file names from `exportFileName`). Closable and reopenable. KPI content: [kpis-and-reports.md](kpis-and-reports.md).
-- Dashboard (`B` or `tt-dashboard-button`; `DashboardTab.vue`): tabs Charts (group Quay, Horizontal transport, Yard,
-  Landside, TOS handlers; hour or shift bucketing) and Final report (`FinalReport` with `embedded`). Landside appears
-  only when its series exist (truck turnaround metrics plus a whole-run table, `buildLandsideSummary`). Reset and New
-  Scenario close it; closing after the end docks the report.
-- Lazy ECharts: `DashboardHost.vue` fetches the `DashboardTab` chunk via `modules/lazyComponent.ts#createLazyComponent`
+- The Dashboard (`B` or `tt-dashboard-button`) is the info window, below. Two of its tabs are here: Charts (`ChartsTab.vue`, query
+  `dashboard`: group Quay, Horizontal transport, Yard, Landside, TOS handlers; hour or shift bucketing) and Final report
+  (`info/ReportPage.vue`: `FinalReport` with `embedded`). Landside appears only when its series exist (truck turnaround metrics
+  plus a whole-run table, `buildLandsideSummary`). Closing after the end docks the report.
+- Lazy ECharts: `ChartsHost.vue` fetches the `ChartsTab` chunk via `modules/lazyComponent.ts#createLazyComponent`
   (`loading | ready | error`; error shows Retry and suggests a reload because Chromium caches a failed module fetch).
-  `DashboardTab` dynamically imports `modules/chartLib.ts`, the only runtime importer of `echarts` (tree-shaken: line,
+  `ChartsTab` dynamically imports `modules/chartLib.ts`, the only runtime importer of `echarts` (tree-shaken: line,
   heatmap, custom; grid, legend, tooltip, dataZoom, visualMap, aria; canvas). Never import either statically
   elsewhere: `tests/dashboard-lazy.test.ts` scans sources, `terminal-twin-dashboard.prod.smoke.ts` checks
-  `chartLib-*.js` is its own chunk fetched on first open.
+  `chartLib-*.js` is its own chunk, fetched when the Charts tab first opens and not by the overview.
 - Pure layers: `engine/kpi/timeline.ts#buildTimeline` (Gantt rows: anchorage, mooring, work, unmooring per vessel, one
   work package per crane-split assignment, open bars closed at now); `modules/dashboardModel.ts` (`KPI_GROUPS`,
   `groupsWithData`, `buildGroupCharts`, `downsampleEvery`, `POINT_BUDGET` 1500, `buildYardHeatmap`, `blockFillPct`);
@@ -345,25 +344,29 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   centre as target, distance fitted to the aspect (FOV 45). `K Y G V`, `tt-view-<preset>`, `__tt.viewPreset`; all
   release follow.
 
-## Info window (#513, #514)
+## Dashboard, or info window (#513, #514, #518)
 
-`components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10, under the dashboard) that shows one
-**page** at a time. Pages today: all quay cranes, all yard cranes, all shuttles, one of each, the whole yard and one yard block. Opens from "Open its page" in the inspector
-(`tt-open-info`, shown when the selected machine has a page). X, Esc, Reset and New scenario close it. `B` still opens the
-Dashboard, over it; #518 turns this window into the Dashboard.
+`components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10) that shows one **page** at a time. It is the
+Dashboard: `B` and the Dashboard button open it on the overview and close it wherever it is; "Open its page" in the inspector
+(`tt-open-info`, shown when the selected machine has a page) opens it on that machine; the end of a run opens it on the Final report.
+X, Esc, `B`, Reset and New scenario close it. Pages today: overview, all equipment, all quay cranes, all yard cranes, all shuttles, one
+of each, the whole yard, one yard block, charts, final report.
 
-- A page is a small value, `InfoPage` (`modules/infoPages.ts`): `{ page: 'type', kind: 'sts' }`, `{ page: 'machine', id }`,
+- A page is a small value, `InfoPage` (`modules/infoPages.ts`): `{ page: 'equipment' }`, `{ page: 'type', kind: 'sts' }`, `{ page: 'machine', id }`,
   `{ page: 'block', id }`.
 - `store/infoStore.ts` (not `twinStore.ts`) holds the history, the page's data and the ways out: `open`, `back`, `close`,
   `showIn3D`, `showBay`. It closes on `twinStore.runCount` (a load or a reset) and on a phase change. Opened again, it has no
   history.
 - `components/info/pages.ts` is the registry, the only file that knows which pages exist. `infoPageDef(page, config)` gives the
-  window everything: component, title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
-  that does not exist.
-- **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two components, its ids, its query); for anything else, a
-  case in `infoPageDef`. Do not edit the window. Tabs show from two types on. `InfoLink` to a page without a definition is
-  plain text and turns into a link once the page is there, so link to blocks already.
-- **Data:** the page's query is asked with `at` = the display time, on opening and then once a second while the window is
+  window everything: view (the component's name), title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
+  that does not exist. `pageComponents.ts` turns the view into its component, and only the window imports it: the pages import the
+  registry for their links, and in an import circle Vite reloads the app, and loses the run, for every edit of a page.
+- **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two views, its ids, its query); for anything else, a
+  case in `infoPageDef`; then the components in `pageComponents.ts`. Do not edit the window. A page that is a tab of the Dashboard also goes in `mainTabs` (`tab` says which one a
+  page belongs to; `subTabs` are the machine types under Equipment). Every path starts at the Dashboard (Dashboard › Equipment ›
+  Quay cranes › STS107). `InfoLink` to a page without a definition is plain text and turns into a link once the page is there, so
+  link to blocks already.
+- **Data:** the page's query (`null` for a page that needs none) is asked with `at` = the display time, on opening and then once a second while the window is
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
   incremental reader in the worker plus a pure builder. The answer reaches the page as `data`.
 - Shared parts: `ui/TtButton.vue`, `ui/TtTabs.vue` (tabs, or a choice); in `components/info/` `StateBar` (split and legend),
@@ -372,6 +375,10 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   column that sorts its table, both ways; rule in `modules/tableSort.ts`), `infoPage.css` (cards, facts,
   the table of a page of them all; import it scoped; lay out with `@container info`). `modules/infoPeriod.ts`: the 2 hours, the
   whole hours, boxes an hour.
+- **Rules for every page**, learnt from using the first ones: a table sorts by each of its figures and by name or number,
+  both ways, from its column heads (`SortHeader`; `list` when the rows are buttons); coloured bars carry a title and a key
+  right where they stand, not in a note further down; what looks like a button or an arrow does something on that page; a
+  thing drawn on a map opens its page.
 - **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
   (`.wait-box`). Orange is digging in the yard, and nothing else.
 
@@ -444,6 +451,27 @@ in the page value), `BlockTable` (every column sorts, both ways: `sortBlocks`).
   (`ownKind`, by `yardGroupKey`) shows only with `grouped`.
 - Tests: `tests/yard-blocks.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`,
   `tests/browser/info-window.smoke.ts`.
+
+All equipment (#517): query `equipment` = `EquipmentData`, the answers of `quayCranes`, `shuttles` and `yardCranes` at one time,
+null for a type the scenario lacks. `modules/infoEquipment.ts` only joins them; it counts nothing itself.
+
+- `modules/infoEquipmentText.ts#equipmentTypes`: each type's machines and states in one shape, for `MachineTypeCard` (tiles by what
+  each does now; per state how many now, and its share of the period). Text on a filled tile: `--on-state`, beside `--state` in `skin.css`.
+- Shares are of the whole period, time without work included, so sentence, table and bar say the same number.
+- Who waits for whom (`waitingCranes`, `yardCause`, drawn by `WaitingCranes`): the box, and the yard crane that digs for it, brings it
+  or has another job first.
+- Work done (`workDone`): the last hour of each type's `hourly`; "each" is over the machines that had work in that hour.
+- Tests: `tests/info-equipment.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`.
+
+Overview (#518): `{ page: 'overview' }`, the Dashboard's front page. Query `overview` = `modules/infoOverview.ts#collectOverview` over the
+answers of `equipment`, `yard` and `gateBook`, so a figure is the same here and on the page it leads to. It counts only a ship's
+boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (`trucksOut`) itself.
+
+- Stages, in the way of a box (`OverviewStage`): ships, quay cranes, shuttles, yard cranes, yard blocks, trucks. A stage the scenario
+  lacks is left out. A stage with `to` is a link as a whole; ships and gate have no page yet, so they are plain cards.
+- A stage's bar is the time split of the period; its key leaves out states under 3 % (`StateBar` `named`).
+- The figures "in the last hour" are the last bar of the hours below or of the machine page.
+- Tests: `tests/info-overview.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`.
 
 ## Truck bookings (gatehouse)
 
@@ -688,7 +716,7 @@ G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). I
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
 - Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: setup dialog (with a scenario
-  loaded, not loading), saves, dashboard, Colour by, Run to, help, info window, truck bookings, bay viewer, inspector,
+  loaded, not loading), saves, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
   selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.
   `AudioControls.vue` swallows the Esc it uses. `tests/escape-order.test.ts`.
@@ -717,7 +745,7 @@ from production, checked by `terminal-twin.prod.smoke.ts`). All calls are safe f
 | `display()`, `setDisplay(partial)`, `setTheme(theme)`, `config()` | locale/units; light or dark skin; loaded SI config with display |
 | `ui()` | `{ selectedId, following, followNextPending, overlaysVisible, dashboardOpen, helpOpen, reportOpen, feedOpen, inspectorOpen, colourByOpen, runToOpen }` |
 | `atmosphere()` | daylight lock, effects gain (`sfxGain`), sounds played, positional voices, banner, scene lighting and backdrop |
-| `dashboard()`, `openDashboard({ tab?, group?, bucketing? })` | `{ open, tab, group, bucketing, rendered }`; `rendered` = `{ chartLibLoaded, charts[], heatmap, gantt, landside }` |
+| `dashboard()`, `openDashboard({ tab?, group?, bucketing? })` | `{ open, tab, group, bucketing, rendered }`, `tab` = the page on show (`overview`, `charts`, …); `openDashboard` opens `charts` or `report`; `rendered` = `{ chartLibLoaded, charts[], heatmap, gantt, landside }` |
 | `exportRun(kind)`, `report()` | export text; `{ ended, open, headline, highlights, reportReady }` |
 | `addBreakpoint(kind, value)`, `removeBreakpoint(id)`, `clearBreakpoints()`, `breakpoints()` | breakpoint list |
 | `inspectEvent(id)`, `debug()` | inspector; `{ breakHit, paused, inspectedEvent { id, type, chain }, entity { kind, id, status } }` |

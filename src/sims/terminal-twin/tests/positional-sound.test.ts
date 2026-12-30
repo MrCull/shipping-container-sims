@@ -51,10 +51,14 @@ class FakeContext {
     this.sources.push(s)
     return s
   }
+  resumes = 0
+  closed = false
   resume(): Promise<void> {
+    this.resumes++
     return Promise.resolve()
   }
   close(): Promise<void> {
+    this.closed = true
     return Promise.resolve()
   }
 }
@@ -247,5 +251,56 @@ describe('PositionalSound', () => {
     gain = 0
     player.update(cam, [harbour])
     expect(player.stats().voices).toEqual([])
+  })
+
+  describe('after switching to another app and back', () => {
+    const truck = [moving('A', 30)]
+    async function playing() {
+      const { player, contexts } = make(() => 1)
+      const page = new EventTarget() as Document
+      let visibilityState = 'visible'
+      Object.defineProperty(page, 'visibilityState', { get: () => visibilityState })
+      const stop = player.listen(page)
+      player.update(cam, truck)
+      await flush()
+      player.update(cam, truck)
+      const show = (state: string) => {
+        visibilityState = state
+        page.dispatchEvent(new Event('visibilitychange'))
+      }
+      return { player, contexts, stop, show, tap: () => page.dispatchEvent(new Event('touchend')) }
+    }
+
+    it("resumes a context that iOS left 'interrupted'", async () => {
+      const { player, contexts } = await playing()
+      contexts[0].state = 'interrupted'
+      player.update(cam, truck)
+      expect(contexts[0].resumes).toBe(1)
+    })
+
+    it("plays again from the first tap even when the old context says 'running' but is silent", async () => {
+      const { player, contexts, show, tap } = await playing()
+      show('hidden')
+      show('visible')
+      expect(contexts).toHaveLength(1)
+      tap()
+      expect(contexts).toHaveLength(2)
+      expect(contexts[0].closed).toBe(true)
+      player.update(cam, truck) // no reload: the decoded sounds carry over
+      expect(contexts[1].sources).toHaveLength(1)
+      expect(player.stats().voices.map((v) => v.key)).toEqual(['truckEngine:A'])
+      tap()
+      expect(contexts).toHaveLength(2)
+    })
+
+    it('leaves a healthy context alone on a tap, and stops listening when told', async () => {
+      const { contexts, stop, show, tap } = await playing()
+      tap()
+      expect(contexts).toHaveLength(1)
+      stop()
+      show('visible')
+      tap()
+      expect(contexts).toHaveLength(1)
+    })
   })
 })

@@ -1,5 +1,5 @@
 /**
- * The info window (#514): which page it shows, the pages before it, and the data of the page on show. Kept apart from
+ * The Dashboard, which is the info window (#514, #518): which page it shows, the pages before it, and the data of the page on show. Kept apart from
  * `twinStore.ts`, which only tells it when the run changes.
  */
 import { defineStore } from 'pinia'
@@ -28,6 +28,12 @@ export const useInfoStore = defineStore('terminal-twin-info', () => {
     if (page.value && samePage(page.value, next)) return
     history.value = [...history.value, next]
     void refresh()
+  }
+
+  /** The Dashboard button and `B`: open it on its front page, or close it wherever it is. */
+  function toggle(): void {
+    if (page.value) close()
+    else open({ page: 'overview' })
   }
 
   function back(): void {
@@ -61,6 +67,8 @@ export const useInfoStore = defineStore('terminal-twin-info', () => {
       // the scenario was replaced meanwhile: the next refresh shows the new state
     } finally {
       busy = false
+      // another page was opened meanwhile
+      if (def.value?.query && def.value.query !== query) void refresh()
     }
   }
 
@@ -83,5 +91,14 @@ export const useInfoStore = defineStore('terminal-twin-info', () => {
   // Reset, a new run and New scenario close the window at once: its machines may not exist in the next run
   watch(() => [twin.runCount, twin.phase], close, { flush: 'sync' })
 
-  return { page, def, canGoBack, data, open, back, close, refresh, showIn3D, showBay }
+  // The run is over: the final report shows itself, once
+  watch(
+    () => twin.finalReport,
+    (report, before) => {
+      if (report && !before) open({ page: 'report' })
+    },
+    { flush: 'sync' },
+  )
+
+  return { page, def, canGoBack, data, open, toggle, back, close, refresh, showIn3D, showBay }
 })

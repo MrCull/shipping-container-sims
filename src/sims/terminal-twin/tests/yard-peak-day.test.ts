@@ -4,11 +4,19 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation } from '../engine'
-import { collectQuayCranes, totalWaitBlocks } from '../modules/quayCranes'
+import { buildGateBook, createGateBookReader } from '../modules/gateBookings'
+import { collectQuayCranes, totalHourly, totalWaitBlocks } from '../modules/quayCranes'
 import { averageBlock, boxesInBay, collectYard, ownKind, startAges, worstBay } from '../modules/yardBlocks'
+import { waitingCranes, workDone } from '../modules/infoEquipment'
+import { equipmentTypes } from '../modules/infoEquipmentText'
+import { collectOverview } from '../modules/infoOverview'
+import { overviewLead } from '../modules/infoOverviewText'
+import { shareOf } from '../modules/infoPeriod'
+import { collectShuttles } from '../modules/shuttles'
 import { averageYardCrane, collectYardCranes, sortYardCranes, totalYardHourly, YARD_ACTIVITIES } from '../modules/yardCranes'
 import { presets } from '../scenario/presets'
 import { createCraneWorkReader } from '../worker/craneWork'
+import { createShuttleWorkReader } from '../worker/shuttleWork'
 import { createYardCraneReader } from '../worker/yardCraneWork'
 
 const NOW_S = 28_800
@@ -70,5 +78,33 @@ describe('the yard blocks', () => {
     expect(Math.round(averageBlock(data, (b) => b.waitS) / 60)).toBe(21)
     // the last two whole hours are the period
     for (const b of data.blocks) expect(b.hourlyWaitS.slice(-2).reduce((n, s) => n + s, 0)).toBeCloseTo(b.waitS, 6)
+  })
+})
+
+describe('all equipment', () => {
+  const quay = collectQuayCranes(sim.query, sim.config, quayLogs, NOW_S)
+  const shuttles = collectShuttles(sim.query, sim.config, createShuttleWorkReader().shuttles(sim.eventLog()), NOW_S)
+  const data = { nowS: NOW_S, periodS: 7200, quay, shuttles, yard: collectYardCranes(sim.query, sim.config, yardLog, quayLogs, NOW_S) }
+
+  it('says who waits, and what each type spent its time on', () => {
+    expect(waitingCranes(quay).map((c) => c.id).sort()).toEqual(['STS101', 'STS102'])
+    const types = equipmentTypes(data)
+    expect(types.map((x) => x.machines.length)).toEqual([8, 23, 32])
+    expect([['sts', 'box'], ['asc', 'dig'], ['shc', 'idle']].map(([kind, id]) => Math.round(shareOf(types.find((x) => x.kind === kind)!.states, id)))).toEqual([35, 18, 70])
+    expect(workDone(data).map((w) => w.total)).toEqual([156, 163, 535])
+  })
+
+  it('comes together in the terminal overview', () => {
+    const yard = collectYard(sim.query, sim.config, yardLog, quayLogs, ages, NOW_S)
+    const book = createGateBookReader().read(sim.eventLog(), sim.query.appointmentBook())
+    const o = collectOverview(sim.query, sim.config, data, yard, book, quayLogs)
+    expect(overviewLead(data, String)).toBe('Right now 2 of 8 quay cranes are waiting for a box, 19 of 23 shuttles have no job and 4 of 32 yard cranes are digging boxes out.')
+    expect(o.ships.filter((s) => s.at === 'quay').map((s) => [s.done, s.boxes])).toEqual([[450, 541], [798, 3901]])
+    expect(o.ships.filter((s) => s.at === 'anchor').map((s) => s.done)).toEqual([0, 0, 0])
+    // every box the cranes have moved is on one of the two ships at the quay
+    expect(o.ships.reduce((n, s) => n + s.done, 0)).toBe(totalHourly(quay.cranes).reduce((n: number, x) => n + (x ?? 0), 0))
+    expect([Math.round(100 * o.yard!.fill), o.yard!.toDig, o.yard!.wanted]).toEqual([67, 378, 1444])
+    expect([o.gate!.inside, o.gate!.queue, Math.round(o.gate!.visitS! / 60)]).toEqual([19, 10, 17])
+    expect(buildGateBook(book, NOW_S).totals.stages.inside).toBe(19)
   })
 })

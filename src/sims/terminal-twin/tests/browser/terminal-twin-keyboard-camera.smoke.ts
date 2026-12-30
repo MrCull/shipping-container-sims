@@ -102,10 +102,10 @@ test('held keys pan, orbit and zoom; release stops; typing is ignored; follow is
 
   // The dashboard is on B, not D.
   await page.keyboard.press('d')
-  await expect(page.getByTestId('tt-dashboard')).toBeHidden()
+  await expect(page.getByTestId('tt-info')).toBeHidden()
   await page.keyboard.press('b')
-  await expect(page.getByTestId('tt-dashboard')).toBeVisible()
+  await expect(page.getByTestId('tt-info')).toBeVisible()
   await page.keyboard.press('b')
-  await expect(page.getByTestId('tt-dashboard')).toBeHidden()
+  await expect(page.getByTestId('tt-info')).toBeHidden()
   expect(errors).toEqual([])
 })

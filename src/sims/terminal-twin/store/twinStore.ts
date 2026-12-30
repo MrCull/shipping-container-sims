@@ -19,7 +19,7 @@ import { presets } from '../scenario/presets'
 import type { YardSetup } from '../scenario/builder'
 import type { ContainerSize, DisplaySettings, EndConditions, ScenarioConfig, ShcKinematics } from '../scenario/types'
 import { EXPORT_FILES, ScenarioValidationError, stsBoom, validateScenario, type ContainerState, type CranePlanView, type PlanAccuracy, type EngineEvent, type SimSnapshot, type ExportKind, type HeadlineKpis, type Highlight, type KpiReport, type KpiSeriesReport, type TruckState, type VesselState } from '../engine'
-import type { BreakpointHit, Checkpoint, DashboardData, Delta, EngineInfo, EventSummary } from '../worker/protocol'
+import type { BreakpointHit, Checkpoint, Delta, EngineInfo, EventSummary } from '../worker/protocol'
 import { parseBreakpointInput, type Breakpoint, type BreakpointKind } from '../modules/breakpoints'
 import type { CraneWork } from '../modules/craneWork'
 import { createLocationNotation } from '../modules/locationNotation'
@@ -51,8 +51,6 @@ import type { AtmosphereState } from '../modules/atmosphereRig'
 import type { BackdropKind } from '../modules/backdrop'
 
 export type TwinPhase = 'setup' | 'running'
-export type DashboardTab = 'charts' | 'report'
-
 /** What the dashboard has rendered (read by the dev API and smoke tests). */
 export interface DashboardRendered {
   chartLibLoaded: boolean
@@ -236,11 +234,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const followNextPending = ref(false)
   let followNextFrom = 0
   const overlaysVisible = ref(true)
-  const dashboardOpen = ref(false)
-  /** Dashboard tab (TT-16): KPI charts, yard heatmap and Gantt, or the final report. */
-  const dashboardTab = ref<DashboardTab>('charts')
-  /** Data the dashboard shows (refreshed while it is open). */
-  const dashboardData = shallowRef<DashboardData | null>(null)
+  /** The Dashboard's Charts tab (TT-16). Which page the Dashboard shows is `infoStore.ts`. */
   const dashboardGroup = ref<KpiGroupId>('quay')
   const dashboardBucketing = ref<Bucketing>('hour')
   const dashboardRendered = shallowRef<DashboardRendered | null>(null)
@@ -457,8 +451,6 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   let kpiTimer: ReturnType<typeof setInterval> | null = null
   let kpiEvents = -1
   let kpiBusy = false
-  let dashEvents = -1
-  let dashBusy = false
 
   function onDelta(delta: Delta): void {
     if (delta.events.length === 0) return
@@ -554,14 +546,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       kpiEvents = eventsAt
       if (c.info.status !== 'ready' && finalReport.value?.eventLogHash !== c.info.eventLogHash) {
         const [kpis, series, planAccuracy] = await Promise.all([c.query<KpiReport>('kpis'), c.query<KpiSeriesReport>('kpiSeries'), c.query<PlanAccuracy[]>('planAccuracy')])
-        const first = finalReport.value === null
         finalReport.value = markRaw({ ...kpi.value, kpis, series, planAccuracy, eventLogHash: c.info.eventLogHash })
-        // the run is over: the final report opens as the dashboard's report tab and stays browsable
-        if (first) {
-          dashboardTab.value = 'report'
-          dashboardOpen.value = true
-          void refreshDashboard()
-        }
       }
     } catch {
       // the scenario was replaced meanwhile: the next poll catches up
@@ -571,35 +556,14 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     }
   }
 
-  /** Fetch the dashboard's data (KPI series, timeline, yard fill) from the engine. */
-  async function refreshDashboard(): Promise<void> {
-    const c = controller
-    if (!c || dashBusy || !c.info) return
-    dashBusy = true
-    try {
-      const eventsAt = c.info.eventsTotal
-      dashboardData.value = markRaw(await c.query<DashboardData>('dashboard'))
-      dashEvents = eventsAt
-    } catch {
-      // the scenario was replaced meanwhile: the next poll catches up
-    } finally {
-      dashBusy = false
-    }
-  }
-
   function startKpiPolling(): void {
     if (kpiTimer) return
     kpiTimer = setInterval(() => {
       const c = controller
       if (!c || c.busy || !c.info) return
       if (c.info.eventsTotal !== kpiEvents) void refreshKpis()
-      if (dashboardOpen.value && c.info.eventsTotal !== dashEvents) void refreshDashboard()
       if (c.info.eventsTotal !== rewindEvents) void refreshRewind()
     }, KPI_POLL_MS)
-  }
-
-  function setDashboardTab(tab: DashboardTab): void {
-    dashboardTab.value = tab
   }
 
   function resetKpis(): void {
@@ -607,10 +571,6 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     finalReport.value = null
     reportOpen.value = true
     kpiEvents = -1
-    dashboardOpen.value = false
-    dashboardTab.value = 'charts'
-    dashboardData.value = null
-    dashEvents = -1
   }
 
   /** Download the KPI report or the event log (JSON or CSV), built by the engine in the worker. */
@@ -1155,11 +1115,6 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     showToast(overlaysVisible.value ? 'twin.toast.overlaysOn' : 'twin.toast.overlaysOff')
   }
 
-  function toggleDashboard(): void {
-    dashboardOpen.value = !dashboardOpen.value
-    if (dashboardOpen.value) void refreshDashboard()
-  }
-
   function setHelpOpen(open: boolean): void {
     helpOpen.value = open
   }
@@ -1284,14 +1239,9 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     followNextPending,
     followNextTruck,
     overlaysVisible,
-    dashboardOpen,
-    dashboardTab,
-    dashboardData,
     dashboardGroup,
     dashboardBucketing,
     dashboardRendered,
-    setDashboardTab,
-    refreshDashboard,
     helpOpen,
     previewingSound,
     enabledSamples,
@@ -1354,7 +1304,6 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     releaseFollow,
     cameraKeys,
     toggleOverlays,
-    toggleDashboard,
     setHelpOpen,
     setViewPreset,
     attachView,
