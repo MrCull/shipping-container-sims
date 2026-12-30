@@ -197,7 +197,6 @@ function toggleGatehouse(): void {
   position: relative;
   max-width: calc(100% - 1.6rem);
   margin-bottom: 0.7rem;
-  /* above the popups (bay viewer 8): the Colour by panel opens upwards from this bar */
   z-index: 9;
   display: flex;
   flex-wrap: wrap;
@@ -211,6 +210,11 @@ function toggleGatehouse(): void {
   box-shadow: var(--tt-shadow);
   font-size: var(--tt-text-sm);
   color: var(--tt-text);
+}
+
+/* While one of its menus is open, above the bay viewer (9, later in the page): they open upwards from this bar. */
+.overlays:has(.overlay-pop, [data-testid='tt-colour-by'][aria-expanded='true']) {
+  z-index: 10;
 }
 
 .overlay-menu {
