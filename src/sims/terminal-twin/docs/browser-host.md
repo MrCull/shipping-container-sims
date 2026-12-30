@@ -348,7 +348,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 ## Info window (#513, #514)
 
 `components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10, under the dashboard) that shows one
-**page** at a time. Pages today: all quay cranes, all yard cranes, all shuttles, and one of each. Opens from "Open its page" in the inspector
+**page** at a time. Pages today: all quay cranes, all yard cranes, all shuttles, one of each, the whole yard and one yard block. Opens from "Open its page" in the inspector
 (`tt-open-info`, shown when the selected machine has a page). X, Esc, Reset and New scenario close it. `B` still opens the
 Dashboard, over it; #518 turns this window into the Dashboard.
 
@@ -368,7 +368,8 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   incremental reader in the worker plus a pure builder. The answer reaches the page as `data`.
 - Shared parts: `ui/TtButton.vue`, `ui/TtTabs.vue` (tabs, or a choice); in `components/info/` `StateBar` (split and legend),
   `StateStrip` (what it did in time order), `HourBars`, `MachineChips`, `WaitBlocks`, `BoxPlace`, `JobText` (a sentence
-  on a shuttle's job, with its links), `CraneBoxesList`, `infoPage.css` (cards, facts,
+  on a shuttle's job, with its links), `CraneBoxesList`, `SortHeader` (a
+  column that sorts its table, both ways; rule in `modules/tableSort.ts`), `infoPage.css` (cards, facts,
   the table of a page of them all; import it scoped; lay out with `@container info`). `modules/infoPeriod.ts`: the 2 hours, the
   whole hours, boxes an hour.
 - **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
@@ -424,6 +425,25 @@ Shuttles (#515): query `shuttles` = `modules/shuttles.ts#collectShuttles` over t
   when a job is given, `totalBoxes` when it is finished.
 - Average job: over all jobs finished in the period, so every job weighs the same. Driven empty: metres as the KPIs count them.
 - Tests: `tests/shuttles.test.ts` (real runs against the engine's KPIs; the engine ahead of the display).
+
+Yard blocks (#521): `{ page: 'block', id }`, query `yard` = `modules/yardBlocks.ts#collectYard`, over the same logs as the yard
+cranes. `{ page: 'yard' }` is the whole yard: `BlockStrip` without its arrows, `BlockMap` (a click opens the block at that bay, `bay`
+in the page value), `BlockTable` (every column sorts, both ways: `sortBlocks`).
+
+- A box is where its custody history had it at the display time. **Wanted**: booked to a ship at the quay then. **In its way**: the
+  boxes above it (`engine#blockersOf`) that leave later or not at all. "To dig out" is what is in the way now, never a forecast.
+- Time in the yard: `startAges` is read when the run starts, because digging a box out resets the engine's `yardSince`.
+- A box lists what is in its way (`over`): pointing at it marks those boxes. "Next boxes to dig out" opens the box's bay.
+- `calledToDig`: boxes of a load work package that is released, so a bay its quay crane loads now or next.
+- In and out in the last hour leave digging out. Truck time is from standing in the bay to the box being off or on.
+- `BlockStrip` (every block as a bar) takes the left and right arrow keys while it is on screen, before `useTwinShortcuts`, where
+  they turn the camera. `BlockBoxes` opens on `worstBay`. `BlockCrane` compares with the cranes at the same end.
+- Box colours: `modules/yardBoxColours.ts` and `--tt-box-*` / `.box-*` in `skin.css`. Orange is digging only, and no box colour is one
+  that a crane's work has on the same page.
+- How boxes are placed: the strategy of the running config (`yardAllocation`, `rehandleTarget`). The share on their own kind
+  (`ownKind`, by `yardGroupKey`) shows only with `grouped`.
+- Tests: `tests/yard-blocks.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`,
+  `tests/browser/info-window.smoke.ts`.
 
 ## Truck bookings (gatehouse)
 

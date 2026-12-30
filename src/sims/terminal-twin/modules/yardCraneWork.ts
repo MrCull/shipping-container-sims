@@ -1,5 +1,5 @@
 /**
- * What the yard cranes have done so far, as the worker reads it from the event log (`worker/yardCraneWork.ts`). Raw times
+ * What happened in the yard so far, as the worker reads it from the event log (`worker/yardCraneWork.ts`). Raw times
  * only; the pages' figures come from `modules/yardCranes.ts`, cut at the time the 3D view shows. Pure types.
  */
 
@@ -26,7 +26,26 @@ export interface YardCraneLog {
   digTimes: number[]
 }
 
+/** A truck's stay in a truck bay of a block (LSTP). Null until it happens. */
+export interface TruckStay {
+  truckId: string
+  blockId: string
+  stallId: string
+  /** The bay was kept for it, it stood there, its last box was done, it drove out. */
+  keptS: number
+  atS: number | null
+  doneS: number | null
+  leftS: number | null
+}
+
 export interface YardLog {
+  /** Per block, when boxes were stacked and taken out for good; digging is neither. */
+  flows: Map<string, { ins: number[]; outs: number[] }>
+  stays: TruckStay[]
+  /** Per ship, when it was made fast and when its work was done. */
+  berthed: Map<string, { fromS: number; toS: number | null }>
+  /** When an empty was given to a ship: before that no ship wanted it. */
+  givenAt: Map<string, number>
   cranes: Map<string, YardCraneLog>
   /** When a shuttle set a box down at a WSTP, and when a truck stood in its bay: from then on a crane can work it. */
   padAt: Map<string, number>
