@@ -79,3 +79,11 @@ Same runs as above: 8 h after 1 h warm-up, seeds 1 to 8, differences from 0.84.0
 **Plan pace checked again.** Mean start error of the first ship (seeds 99, 1, 2, 3, before the spreader hold): 1,352 s at `loadBoxesPerHour` 112, 1,883 s at 122 and 2,717 s at 130, so `TTI_PLAN_PACE` stays as it is.
 
 **Run time.** Three hours of the peak day take about 6 % more CPU time than in 0.84.0.
+
+## Step: no box set down next to a planned drive (ENGINE_VERSION 0.86.0 to 0.87.0)
+
+**Cause of the last leg cases.** The check at a crossing knew the boxes that stood there, but a box could still be set down too close to a drive that was already planned: by a crane, less than 20 m ahead of an SHC about to turn into the lane; by an SHC that delivered a load box; or in the lane next to a turn, which the tail of the SHC swings over. 9.5 m along the lane was also too little beside a turn.
+
+**Change.** Cranes and SHCs set a box down only after such drives (`laneCrossedUntil`), and crossings keep 12 m.
+
+**Outcome.** No SHC leg went through a standing box in 12 runs of 3 h, sampled every 0.5 s (peak day, baseline and Small automated, several seeds; three of them with the vessels of #572, where the old rule gave up to 4 cases). Nor in 8 more runs once #572 was merged, among them seed 6 of the peak day, which had 8 seconds of them in 0.86.0. Gross moves per hour over seeds 1 to 8: 177.1, against 174.9 in 0.86.0 and 175.0 in 0.84.0 (+2.2 +/- 7.1). The whole day with seed 99 ends at 71.8 h (0.86.0: 70.2 h; one run, so within the noise), with a mean plan start error of 1,182 s.

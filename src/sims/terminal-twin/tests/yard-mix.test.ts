@@ -95,4 +95,11 @@ describe.each(BIG)('yard line mix: %s', (name) => {
       for (const [line, n] of lines) expect(n / total, `${block} ${line}`).toBeLessThanOrEqual((2 * (weights[line] ?? 0)) / totalWeight + 0.1)
     }
   })
+
+  it('is mostly the owners’ boxes, with only a few of the lines next door (#561)', () => {
+    const lines = [...(plan?.placements ?? [])].map((p) => lineOf.get(p.containerId) as string)
+    const share = (...of: string[]) => lines.filter((l) => of.includes(l)).length / lines.length
+    expect(share('HMM', 'CMA CGM')).toBeGreaterThan(0.5)
+    expect(share('Maersk', 'Hapag-Lloyd', 'MSC')).toBeLessThan(0.06)
+  })
 })

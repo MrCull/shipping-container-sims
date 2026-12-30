@@ -99,7 +99,9 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.86.0: cranes of the presets hoist and trolley together over the quay (`kinematics.sts.overlap`, `engine/stsOverlap.ts`), and hold
 // the lane until the empty spreader is over a shuttle carrier (`apron.keepClear`). Event-log hashes of the presets change;
 // scenarios without the settings do not.
-export const ENGINE_VERSION = '0.86.0'
+// 0.87.0: with `apron.keepClear`, cranes and shuttle carriers set a box down only after every drive already planned across, into or
+// out of its lane there, and crossings keep 12 m from boxes (`engine/craneClearance.ts`). Event-log hashes of the presets change.
+export const ENGINE_VERSION = '0.87.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

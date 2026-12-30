@@ -8,13 +8,17 @@ import TtIcon from '../ui/TtIcon.vue'
 import { computed, reactive, ref } from 'vue'
 import { t, type MessageKey } from '../../i18n/messages'
 import { makeVesselCall } from '../../scenario/builder'
-import type { VesselConfig, VesselSizeClass } from '../../scenario/types'
+import type { VesselConfig, VesselSizeClass, Weights } from '../../scenario/types'
 import { VESSEL_CLASSES, VESSEL_SIZE_CLASSES } from '../../scenario/vesselClasses'
 import { DEFAULT_CALL_MOVES, flowMixOf, generateVessels, TTI_FLOW_MIX } from '../../scenario/vesselGenerator'
 import { fromLocalInputValue, toLocalInputValue } from '../../modules/time'
 import LocaleDateTimeInput from '../LocaleDateTimeInput.vue'
 
-const props = defineProps<{ startDateTime: Date | null }>()
+const props = defineProps<{
+  startDateTime: Date | null
+  /** The scenario's shipping line mix, for generated vessels; absent = the generic mix. */
+  lineWeights?: Weights<string>
+}>()
 const vessels = defineModel<VesselConfig[]>({ required: true })
 
 const start = computed(() => props.startDateTime ?? new Date(0))
@@ -113,6 +117,7 @@ function generate(): void {
     intervalS: gen.intervalH * 3600,
     jitterS: gen.jitterMin * 60,
     sizeMix: { ...gen.mix },
+    lineWeights: props.lineWeights,
     seed: gen.seed,
     movesScale: gen.movesScale,
   })
