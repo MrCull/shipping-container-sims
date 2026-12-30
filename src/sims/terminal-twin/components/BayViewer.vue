@@ -167,12 +167,12 @@ onBeforeUnmount(() => {
   --bv-planned-discharge: var(--tt-data-discharge);
   --bv-planned-load: var(--tt-data-load);
   --bv-in-progress: var(--tt-data-active);
-  --bv-done: var(--tt-data-done);
+  --bv-done: var(--tt-data-moved);
   --bv-rob: var(--tt-data-rob);
   position: absolute;
   top: 3.6rem;
   left: 0.9rem;
-  z-index: 8;
+  z-index: 9; /* with the overlay bar (9), over it by page order: a moved or enlarged window is not covered */
   display: flex;
   flex-direction: column;
   box-sizing: border-box;

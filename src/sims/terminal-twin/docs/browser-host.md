@@ -521,7 +521,7 @@ component in `components/bay/` that the window picks by `store.bayViewMode`.
   (`vesselProgress`, #427; `data-done`, `data-total`; the whole call in the tooltip).
 - Bay strip (`components/ShipStrip.vue`, `tt-bay-strip`): the ship from its side, bow left. Each bay has a deck stack and
   a hold stack as tall as the boxes the shown plan moves there (`StripEntry.deck`, `hold`; one scale per ship), the part
-  still to move in the plan's colour, the rest grey, and the crane with an active package (`StripEntry.cranes`) over it.
+  still to move in the plan's colour, the rest in the moved colour, and the crane with an active package (`StripEntry.cranes`) over it.
   Under each bay number (`tt-bay-slip-<number>`) how late the bay runs, red from `LATE_S`; empty without a crane plan.
 - Paired panels (#127): the component draws `view.panels`: `fore` (even-1, left) and `aft` (even+1, right) odd bays
   around a 40 ft bay. A 40 is the fore cell plus a paler aft `continuation` (named in the key). Cells (CSS `--cell`)
@@ -536,6 +536,7 @@ component in `components/bay/` that the window picks by `store.bayViewMode`.
   over the scene drags the same way (`tt.report.panel`).
 - Follow (`tt-bay-follow`, `composables/useFollowCrane.ts`): the bay on show stays the one the crane works, until another bay or vessel is picked.
 - The Colour by list (`tt-bay-colour-mode`) is the overlay bar's setting: it colours the 3D view too.
+- The window lies over the overlay bar where they meet, except while one of the bar's menus is open.
 - Limits: a snapshot from before spec #106 shows boxes without properties.
 
 ### This bay against its first plan (#512)
@@ -567,8 +568,10 @@ the bay in This bay (`showBayFromPlan`). In a window the user has sized, the car
   `buildBayView` per bay (24 of them a second on the largest ship); a test holds its cells equal to that view's.
 - Cost: one SVG path per state and bay, never an element per cell. Vue writes a path again only when its text changed, so a
   refresh redraws only the bays that moved.
-- Two 20 ft halves are one square, and the one that says most wins: on a hook, to move, moved. Boxes staying aboard and
-  empty cells look the same. Colour by does not apply here.
+- Two 20 ft halves are one square, and the one that says most wins: on a hook, to move, moved. Colour by does not
+  apply here.
+- One colour per state, in every part of This bay and Whole ship: to move in the plan's own colour, on a hook green, moved pale green
+  (`--tt-data-moved`: cells, ship profile, progress bars), staying aboard grey (`--tt-data-aboard`; striped in This bay), empty an outline.
 
 ### Weight (#512)
 

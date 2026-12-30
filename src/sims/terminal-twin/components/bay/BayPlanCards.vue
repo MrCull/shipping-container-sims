@@ -108,16 +108,16 @@ const pct = (done: number, total: number): string => (total > 0 ? `${Math.round(
 }
 
 .plan-bar {
-  --fill: var(--bv-planned-discharge);
+  --to-move: var(--bv-planned-discharge);
   grid-column: 1 / -1;
   height: 5px;
   margin-top: 0.4rem;
   border-radius: 3px;
-  background: linear-gradient(to right, var(--fill) var(--done), var(--tt-border) var(--done));
+  background: linear-gradient(to right, var(--bv-done) var(--done), var(--to-move) var(--done));
 }
 
 .plan-load .plan-bar {
-  --fill: var(--bv-planned-load);
+  --to-move: var(--bv-planned-load);
 }
 
 @container (max-width: 760px) {

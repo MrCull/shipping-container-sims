@@ -822,7 +822,6 @@ const en = {
   'bayViewer.ship.finished': 'finished',
   'bayViewer.ship.none': 'no work',
   'bayViewer.ship.done': '{done} of {total} boxes done, discharge and load',
-  'bayViewer.ship.rest': 'Staying aboard or empty',
   'bayViewer.times.title': 'This bay against its first plan',
   'bayViewer.times.due': 'due {due}, now expected {end}',
   'bayViewer.times.ended': 'due {due}, finished {end}',

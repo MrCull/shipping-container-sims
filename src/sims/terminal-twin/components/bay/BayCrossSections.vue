@@ -436,7 +436,7 @@ h3 {
   background: var(--bv-rob);
 }
 
-/* State marks that survive any fill: ring = in progress, faded with a tick = done, stripes = ROB, dashed = still to load. */
+/* State marks that survive any fill: ring = in progress, a tick (faded by a property) = done, stripes = ROB, dashed = still to load. */
 .cell.st-planned-load.coloured {
   border: 1px dashed var(--tt-text);
 }
@@ -445,7 +445,7 @@ h3 {
   z-index: 1;
   animation: bv-pulse 0.9s ease-in-out infinite alternate;
 }
-.cell.st-done {
+.cell.st-done.coloured {
   opacity: 0.35;
 }
 .cell.st-rob {
@@ -457,7 +457,7 @@ h3 {
 .cell[data-continuation='true'] {
   opacity: 0.45;
 }
-.cell[data-continuation='true'].st-done,
+.cell[data-continuation='true'].st-done.coloured,
 .cell[data-continuation='true'].st-rob {
   opacity: 0.22;
 }
