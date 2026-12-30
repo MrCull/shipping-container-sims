@@ -438,7 +438,11 @@ cranes. `{ page: 'yard' }` is the whole yard: `BlockStrip` without its arrows, `
 in the page value), `BlockTable` (every column sorts, both ways: `sortBlocks`).
 
 - A box is where its custody history had it at the display time. **Wanted**: booked to a ship at the quay then. **In its way**: the
-  boxes above it (`engine#blockersOf`) that leave later or not at all. "To dig out" is what is in the way now, never a forecast.
+  boxes above it (`engine#blockersOf`) that leave later or not at all.
+  When a box leaves: `modules/loadTimes.ts#loadTimes`, which walks each quay crane through its own work
+  packages from the display time at the pace of its first plan, so cranes and ships load side by side. A box whose truck has come to the gate
+  leaves 20 min after it came (`TRUCK_COLLECTS_S`); a booking names no box before that, so other boxes for trucks count as in the way.
+  The engine's own order for choosing where a dug-out box goes (`retrievalRanks`) is separate and stays as it is.
 - Time in the yard: `startAges` is read when the run starts, because digging a box out resets the engine's `yardSince`.
 - A box lists what is in its way (`over`): pointing at it marks those boxes. "Next boxes to dig out" opens the box's bay.
 - `calledToDig`: boxes of a load work package that is released, so a bay its quay crane loads now or next.

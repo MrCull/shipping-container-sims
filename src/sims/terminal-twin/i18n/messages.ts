@@ -1285,7 +1285,7 @@ const en = {
   'info.yard.stripClear': 'Nothing in the way',
   'info.yard.stripCrane': 'STS',
   'info.yard.stripNote': 'above a bar: this quay crane is waiting for a box from that block',
-  'info.yard.stripCount': 'Under each block: boxes to dig out, of all the boxes wanted. A taller bar is more boxes wanted.',
+  'info.yard.stripCount': 'Under each block: boxes to dig out, of all the boxes wanted. A taller bar is more boxes wanted. A box above that leaves first, by quay crane or truck, is not in the way.',
   'info.yard.stripBlock': 'Block {id}: {n} of {of} wanted boxes need digging out',
   'info.yard.stripWaiting': '{text}. Waiting for a box from it: {cranes}',
   'info.yard.prevBlock': 'Previous block, {id}',

@@ -46,6 +46,8 @@ export interface YardLog {
   berthed: Map<string, { fromS: number; toS: number | null }>
   /** When an empty was given to a ship: before that no ship wanted it. */
   givenAt: Map<string, number>
+  /** When the truck that collects a box came to the gate: it was given that box then. */
+  truckCameAt: Map<string, number>
   cranes: Map<string, YardCraneLog>
   /** When a shuttle set a box down at a WSTP, and when a truck stood in its bay: from then on a crane can work it. */
   padAt: Map<string, number>

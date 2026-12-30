@@ -6,7 +6,7 @@
 import type { EngineEvent } from '../engine'
 import { jobNumber, type TruckStay, type YardCraneLog, type YardLog, type YardSpan, type YardTask } from '../modules/yardCraneWork'
 
-const emptyLog = (): YardLog => ({ cranes: new Map(), padAt: new Map(), stallAt: new Map(), calledAt: new Map(), digs: new Map(), numbers: [], flows: new Map(), stays: [], berthed: new Map(), givenAt: new Map() })
+const emptyLog = (): YardLog => ({ cranes: new Map(), padAt: new Map(), stallAt: new Map(), calledAt: new Map(), digs: new Map(), numbers: [], flows: new Map(), stays: [], berthed: new Map(), givenAt: new Map(), truckCameAt: new Map() })
 
 /** `events`: the live log (a new run or a restore brings a new array). */
 export function createYardCraneReader(): (events: readonly EngineEvent[]) => YardLog {
@@ -46,7 +46,10 @@ export function createYardCraneReader(): (events: readonly EngineEvent[]) => Yar
         }
         break
       case 'TruckArrived':
-        for (const leg of e.payload.legs) if (leg.kind === 'drop') arriving.add(leg.containerId)
+        for (const leg of e.payload.legs) {
+          if (leg.kind === 'drop') arriving.add(leg.containerId)
+          else out.truckCameAt.set(leg.containerId, e.t)
+        }
         break
       case 'TruckAtStall':
         out.stallAt.set(e.payload.truckId, e.t)
