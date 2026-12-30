@@ -75,7 +75,7 @@ export interface ContainerRenderStats {
   heroCost: { drawCalls: number; triangles: number }
   /** Boxes outside the camera frustum, not written to the GPU (0 without a frustum). */
   culled: number
-  /** Bytes the container instance buffers (matrix, livery index, colour) hand to the GPU upload this frame (#246): each buffer flagged for upload counts in full, or only its update ranges once a buffer uses them. Close-up faces are not included. */
+  /** Bytes the container instance buffers (matrix, livery index, colour) hand to the GPU upload this frame (#246): the range of slots written, per buffer. Close-up faces are not included. */
   instanceBytes: number
   assets: 'placeholder' | 'loaded'
 }
@@ -107,13 +107,18 @@ export interface RenderedContainer {
   tint: number
 }
 
-/** What three.js copies to the GPU for a buffer flagged `needsUpdate`: its update ranges if it has any (count in elements), else all of it. */
-function uploadBytes(attribute: THREE.BufferAttribute): number {
-  const ranges = attribute.updateRanges
-  if (ranges.length === 0) return attribute.array.byteLength
-  let elements = 0
-  for (const r of ranges) elements += r.count
-  return elements * attribute.array.BYTES_PER_ELEMENT
+/**
+ * Flags elements `lo` to `hi` (exclusive) of a buffer for upload. A range still there has not reached the GPU (three.js clears
+ * it when it uploads, and not every frame is drawn), so it is widened, never replaced: a dropped range leaves boxes missing.
+ */
+function flagUpload(attribute: THREE.BufferAttribute, lo: number, hi: number): void {
+  for (const r of attribute.updateRanges) {
+    lo = Math.min(lo, r.start)
+    hi = Math.max(hi, r.start + r.count)
+  }
+  attribute.clearUpdateRanges()
+  attribute.addUpdateRange(lo, hi - lo)
+  attribute.needsUpdate = true
 }
 
 /** Size of a box on the ground along x and z. */
@@ -474,8 +479,7 @@ export class ContainerInstancer {
 
     let instanceBytes = 0
     this.layerList.forEach((layer, li) => {
-      const slots = this.layerKeys[li].length
-      layer.mesh.count = slots
+      layer.mesh.count = this.layerKeys[li].length
       const lo = this.layerLo[li]
       const hi = this.layerHi[li]
       this.layerLo[li] = Infinity
@@ -484,12 +488,9 @@ export class ContainerInstancer {
       const attrs: THREE.BufferAttribute[] = [layer.mesh.instanceMatrix]
       if (layer.livery) attrs.push(layer.livery)
       if (layer.mesh.instanceColor) attrs.push(layer.mesh.instanceColor)
-      const whole = hi - lo + 1 > slots / 2
       for (const a of attrs) {
-        a.clearUpdateRanges()
-        if (!whole) a.addUpdateRange(lo * a.itemSize, (hi - lo + 1) * a.itemSize)
-        a.needsUpdate = true
-        instanceBytes += uploadBytes(a)
+        flagUpload(a, lo * a.itemSize, (hi + 1) * a.itemSize)
+        instanceBytes += (hi - lo + 1) * a.itemSize * a.array.BYTES_PER_ELEMENT
       }
     })
     this.stackMap?.update()
