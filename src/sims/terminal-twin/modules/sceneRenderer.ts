@@ -48,6 +48,7 @@ import { buildGroundWear } from './groundWear'
 import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
 import { createWaterMaterial } from './water'
+import { VesselWakes } from './vesselWake'
 import { backdropModelAssets, buildBackdrop, sceneryFor, type Backdrop, type BackdropKind } from './backdrop'
 import type { TerminalScenery } from '../terminals'
 import { InfrastructureScene, type InfrastructureStats } from './infrastructureRenderer'
@@ -77,6 +78,8 @@ export interface SceneStats extends HeroPieceAliases {
   vesselAssets: 'placeholder' | 'loaded'
   /** Visible vessels per hull LOD (placeholders not counted). */
   vesselLods: { lod0: number; lod1: number; lod2: number }
+  /** Ships whose bow wave, wake or berthing wash is on the water (`modules/vesselWake.ts`). */
+  wakes: string[]
   /** Floating status labels shown over vessels that are not yet working (#126), with their text and countdown. */
   vesselLabels: VesselLabelState[]
   overlays: OverlayState
@@ -193,6 +196,8 @@ export class SceneRenderer {
   private disposables: { dispose(): void }[] = []
   /** Every water plane (the sea, a terminal's channel) wears this one material (`modules/water.ts`). */
   private water: THREE.ShaderMaterial
+  /** What ships under way do to it (`modules/vesselWake.ts`). */
+  private readonly wakes: VesselWakes
   /** Ground whose shadows are drawn: the terminal, its aprons and the water beside the ships. */
   private readonly shadowGround: GroundBounds
   private quality: QualityProfile = QUALITY_PROFILES.high
@@ -213,6 +218,12 @@ export class SceneRenderer {
     const scenery = (this.scenery = sceneryFor(config.name))
     this.atmosphere = new AtmosphereRig(this.scene, model, { quayZ: LAND_RAIL_Z + 6 }, scenery.fogFarM)
     this.water = this.track(createWaterMaterial(this.atmosphere.sky))
+    this.wakes = new VesselWakes(
+      model.vesselIds.map((id) => ({ id, hull: model.vesselSpec(id) })),
+      (id, t) => model.vesselPlacement(id, t),
+      this.atmosphere.sky,
+    )
+    this.scene.add(this.wakes.group)
     this.shadowGround = { minX: -600, maxX: config.quay.lengthM + 600, minZ: -120, maxZ: 900 }
     this.addGround(config)
     this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight)
@@ -640,7 +651,7 @@ export class SceneRenderer {
       for (let i = this.posedCount; i < ids.length; i++) set.add(i)
       for (const v of model.vesselIds) {
         const p = model.vesselPlacement(v, t)
-        const sig = p ? `${p.x},${p.zOffset},${p.status}` : '-'
+        const sig = p ? `${p.x},${p.zOffset},${p.yaw},${p.status}` : '-'
         if (this.vesselSig.get(v) === sig) continue
         this.vesselSig.set(v, sig)
         for (const i of this.vesselBoxes.get(v) ?? []) set.add(i)
@@ -649,7 +660,7 @@ export class SceneRenderer {
     }
     if (full) for (const v of model.vesselIds) {
       const p = model.vesselPlacement(v, t)
-      this.vesselSig.set(v, p ? `${p.x},${p.zOffset},${p.status}` : '-')
+      this.vesselSig.set(v, p ? `${p.x},${p.zOffset},${p.yaw},${p.status}` : '-')
     }
     this.posedSeq = model.custodyLogLength()
     for (const i of visit) {
@@ -700,6 +711,7 @@ export class SceneRenderer {
 
     this.lastT = t
     this.atmosphere.update(t)
+    this.wakes.update(t)
     this.infrastructure.update(cameraPosition) // far tier (#249)
     this.sounds.length = 0
     let nearest: SoundSource | undefined
@@ -856,6 +868,7 @@ export class SceneRenderer {
     return {
       ...kinds,
       containers: c.drawn,
+      wakes: this.wakes.visibleIds(),
       infrastructure: this.infrastructure.stats(),
       gantryBeacons: this.beacons.stats(),
       overlays: { ...this.overlays },
@@ -893,6 +906,7 @@ export class SceneRenderer {
     this.heroEquipment.dispose()
     this.atmosphere.dispose()
     this.backdrop.dispose()
+    this.wakes.dispose()
     this.infrastructure.dispose()
     for (const { renderer } of this.renderers) renderer.dispose()
     for (const d of this.disposables) d.dispose()

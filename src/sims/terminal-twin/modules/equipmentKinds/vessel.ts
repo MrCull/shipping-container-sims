@@ -73,7 +73,7 @@ export const vesselKind: EquipmentKindDef<'vessel'> = {
     const centre = model.entityCentre(id, time)
     if (!centre) return null
     const spec = model.vesselSpec(id)
-    return { x: centre.x, y: spec.deckHeightM / 2, z: centre.z - FENDER_GAP_M, sx: spec.loaM + 2, sy: spec.deckHeightM + 14, sz: spec.beamM + 2, yaw: 0 }
+    return { x: centre.x, y: spec.deckHeightM / 2, z: centre.z - FENDER_GAP_M, sx: spec.loaM + 2, sy: spec.deckHeightM + 14, sz: spec.beamM + 2, yaw: model.vesselPlacement(id, time)?.yaw ?? 0 }
   },
   sceneState: (model, id, t) => ({ status: model.statusAt('vessel', id, t) }),
   describe: (state, extras) => vesselView(state as VesselState, extras.vesselStatus as VesselStatusInput | undefined),

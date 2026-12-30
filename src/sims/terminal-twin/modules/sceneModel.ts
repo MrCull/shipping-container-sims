@@ -59,6 +59,7 @@ import { roundedPath, truckOnPath, wrapPi, type PlanPoint, type TruckPath } from
 import { mooringPose, unmooringPose } from './vesselPassage'
 import type { ContainerSize, ScenarioConfig, VesselConfig } from '../scenario/types'
 import {
+  FENDER_GAP_M,
   HATCH_THICKNESS_M,
   hatchPanelId,
   hatchPanelWidthM,
@@ -148,6 +149,21 @@ export interface VesselPlacement {
   status: string
   /** Share of its mooring lines made fast (0..1), above 0 only alongside. */
   lines: number
+  /** Turn about its middle (rad, Y rotation), 0 = bow along +X: `x` and `zOffset` are where it lies before the turn. */
+  yaw: number
+}
+
+/** A point aboard, given where it lies with the bow along +X, turned with the vessel (`VesselPlacement.yaw`). */
+function turnedAboard(p: VesselPlacement, spec: VesselClassSpec, x: number, z: number): { x: number; z: number } {
+  if (p.yaw === 0) return { x, z }
+  const middle = vesselMiddle(p, spec)
+  const [dx, dz, c, s] = [x - middle.x, z - middle.z, Math.cos(p.yaw), Math.sin(p.yaw)]
+  return { x: middle.x + dx * c + dz * s, z: middle.z - dx * s + dz * c }
+}
+
+/** What a vessel turns about: the middle of the hull. */
+export function vesselMiddle(p: { x: number; zOffset: number }, hull: { loaM: number; beamM: number }): { x: number; z: number } {
+  return { x: p.x + hull.loaM / 2, z: p.zOffset - FENDER_GAP_M - hull.beamM / 2 }
 }
 
 const AXES: Axis[] = ['gantry', 'trolley', 'hoist', 'x', 'z', 'lift']
@@ -238,6 +254,8 @@ export interface HatchPanelPose extends Vec3 {
   lengthM: number
   widthM: number
   thicknessM: number
+  /** Turned with its vessel (`VesselPlacement.yaw`), 0 anywhere else. */
+  yaw: number
   /** `lifted`: the crane that holds it. */
   stsId: string | null
 }
@@ -926,7 +944,7 @@ export class SceneModel {
     if (!panel) return null
     const entry = this.hatchEntry(id, time)
     const status = entry?.status ?? 'secured'
-    const base = { status, lengthM: panel.lengthM, widthM: panel.widthM, thicknessM: HATCH_THICKNESS_M }
+    const base = { status, yaw: 0, lengthM: panel.lengthM, widthM: panel.widthM, thicknessM: HATCH_THICKNESS_M }
     const half = HATCH_THICKNESS_M / 2
     if (status === 'lifted' && entry?.stsId) {
       const p = this.stsPose(entry.stsId, time)
@@ -938,13 +956,8 @@ export class SceneModel {
     const placement = this.vesselPlacement(panel.vesselId, time)
     if (!placement) return null
     const spec = this.specs[panel.vesselId]
-    return {
-      ...base,
-      x: slotX(spec, placement.x, panel.bay),
-      y: spec.deckHeightM - half,
-      z: hatchPanelZ(spec, panel.index) + placement.zOffset,
-      stsId: null,
-    }
+    const at = turnedAboard(placement, spec, slotX(spec, placement.x, panel.bay), hatchPanelZ(spec, panel.index) + placement.zOffset)
+    return { ...base, ...at, y: spec.deckHeightM - half, stsId: null, yaw: placement.yaw }
   }
 
   statusAt(kind: 'sts' | 'vessel' | 'shc' | 'asc' | 'truck' | 'hatch', id: string, time: number): string {
@@ -990,14 +1003,14 @@ export class SceneModel {
     if (i < 0) return null
     const { status, berthX, t } = list[i]
     if (ON_QUAY.has(status) && berthX !== null && berthX !== undefined) {
-      if (status === 'berthed') return { x: berthX, zOffset: 0, status, lines: 1 }
+      if (status === 'berthed') return { x: berthX, zOffset: 0, status, lines: 1, yaw: 0 }
       const { mooringS, unmooringS } = this.config.quay
       const anchored = list[i - 1]?.status === 'at-anchorage' && list[i - 1].t < t ? this.anchoragePlacement(id) : null
       const p =
         status === 'mooring'
           ? mooringPose(berthX, time - t, mooringS, anchored && { x: anchored.x, z: anchored.zOffset })
           : unmooringPose(berthX, time - t, unmooringS)
-      return { x: p.x, zOffset: p.z, status, lines: p.lines }
+      return { x: p.x, zOffset: p.z, status, lines: p.lines, yaw: p.yaw }
     }
     if (status === 'at-anchorage') return this.anchoragePlacement(id, status)
     return null
@@ -1005,7 +1018,7 @@ export class SceneModel {
 
   private anchoragePlacement(id: string, status = 'at-anchorage'): VesselPlacement {
     const x = ANCHORAGE_X - (this.anchorageSlot[id] % 4) * ANCHORAGE_SPACING_M
-    return { x, zOffset: ANCHORAGE_Z - Math.floor(this.anchorageSlot[id] / 4) * 120, status, lines: 0 }
+    return { x, zOffset: ANCHORAGE_Z - Math.floor(this.anchorageSlot[id] / 4) * 120, status, lines: 0, yaw: 0 }
   }
 
   vesselVisible(id: string, time: number): boolean {
@@ -1163,8 +1176,9 @@ export class SceneModel {
       this.poseVessel = slot.vesselId
       const placement = this.vesselPlacement(slot.vesselId, time)
       if (!placement) return null
-      const c = slotCentre(this.specs[slot.vesselId], placement.x, slot, this.containerSize[containerId])
-      return { x: c.x, y: c.y, z: c.z + placement.zOffset, yaw: 0 }
+      const spec = this.specs[slot.vesselId]
+      const c = slotCentre(spec, placement.x, slot, this.containerSize[containerId])
+      return { ...turnedAboard(placement, spec, c.x, c.z + placement.zOffset), y: c.y, yaw: placement.yaw }
     }
     if (kind === 'sts') {
       const pose = this.stsPose(id, time)

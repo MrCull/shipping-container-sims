@@ -15,7 +15,7 @@ import type { VesselSizeClass } from '../scenario/types'
 import { aftOffsetM, BAY_PITCH_M, FENDER_GAP_M, ROW_PITCH_M, slotX, slotZ, TIER_PITCH_M } from '../scenario/vesselClasses'
 import { vesselLine } from '../scenario/vesselNames'
 import { liveryMaterial } from './containerAssets'
-import type { SceneModel, Vec3 } from './sceneModel'
+import { vesselMiddle, type SceneModel, type Vec3 } from './sceneModel'
 import { hullMeta, loadHullModel, VESSEL_LIVERY_ATLAS, vesselHullColour, vesselLiveryIndex, type HullModel } from './vesselAssets'
 import { HULL_COAMING_M, holdLinerOutline, hullHatchOpenings, hullWithOpenHatches, openHatchBays } from './hullHatchOpening'
 import { hatchEnabled } from '../engine'
@@ -89,6 +89,7 @@ export class VesselHulls {
   private shared: { dispose(): void }[] = []
   private disposed = false
   private readonly box = new THREE.Box3()
+  private readonly eye = new THREE.Vector3()
   /** Per vessel, the bays whose hatch panels the twin draws itself (TT-R10). */
   private readonly panelBays = new Map<string, Set<number>>()
   /** Per vessel, the bays whose baked covers are cut from the hull at every LOD (#173, `openHatchBays`). */
@@ -383,13 +384,20 @@ export class VesselHulls {
       const p = this.model.vesselPlacement(e.id, t)
       e.root.visible = p !== null
       if (!p) continue
-      e.root.position.set(p.x, 0, p.zOffset)
-      if (!e.hull) continue
       const { loaM, beamM, draftM, airDraftM } = e.meta.dimensions
+      // turned about the middle of the hull; the camera is taken into the unturned hull's frame, so its box stays upright
+      const middle = vesselMiddle(p, { loaM, beamM })
+      const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)]
+      e.root.rotation.y = p.yaw
+      const [dx, dz] = [p.x - middle.x, p.zOffset - middle.z]
+      e.root.position.set(middle.x + dx * c + dz * s, 0, middle.z - dx * s + dz * c)
+      if (!e.hull) continue
+      const [cx, cz] = [cameraPosition.x - middle.x, cameraPosition.z - middle.z]
+      this.eye.set(middle.x + cx * c - cz * s, cameraPosition.y, middle.z + cx * s + cz * c)
       const q = e.meta.waterline.quayLevelAboveWaterlineM
       this.box.min.set(p.x, -q - draftM, p.zOffset - FENDER_GAP_M - beamM)
       this.box.max.set(p.x + loaM, airDraftM - q, p.zOffset - FENDER_GAP_M)
-      const d = this.box.distanceToPoint(cameraPosition)
+      const d = this.box.distanceToPoint(this.eye)
       // Hysteresis: a boundary moves away from the current level, so a level is kept until the distance clearly crosses it.
       const b01 = e.lod >= 1 ? lod1M / hysteresis : lod1M * hysteresis
       const b12 = e.lod >= 2 ? lod2M / hysteresis : lod2M * hysteresis
