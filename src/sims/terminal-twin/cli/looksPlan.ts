@@ -21,14 +21,14 @@ const DEFAULT_HOURS = 3
 export const LOOKS: readonly Look[] = [
   { name: 'quay', at: 3 * HOUR, daylight: true, pose: QUAY },
   { name: 'waterline', at: 3 * HOUR, daylight: true, pose: pose(170, 4, -40, 110, 2.7, 1.45) },
-  { name: 'yard', at: 3 * HOUR, daylight: true, pose: pose(205, 3, 245.15, 45, 0.464, 0.73) },
-  { name: 'stalls', at: 3 * HOUR, daylight: true, pose: pose(119.5, 2, 407.4, 30, 0.464, 1.3) },
-  { name: 'trailer-park', at: 3 * HOUR, daylight: true, pose: pose(330, 2, 497.4, 70, 0.6, 1.25) },
-  { name: 'landside', at: 3 * HOUR, daylight: true, pose: pose(405, 3, 554.4, 297, 0.464, 1.25) },
-  { name: 'overview', at: 3 * HOUR, daylight: true, pose: pose(425, 3, 344.4, 993, 0.464, 0.73) },
+  { name: 'yard', at: 3 * HOUR, daylight: true, pose: pose(205, 3, 263.15, 45, 0.464, 0.73) },
+  { name: 'stalls', at: 3 * HOUR, daylight: true, pose: pose(119.5, 2, 425.4, 30, 0.464, 1.3) },
+  { name: 'trailer-park', at: 3 * HOUR, daylight: true, pose: pose(330, 2, 515.4, 70, 0.6, 1.25) },
+  { name: 'landside', at: 3 * HOUR, daylight: true, pose: pose(405, 3, 572.4, 297, 0.464, 1.25) },
+  { name: 'overview', at: 3 * HOUR, daylight: true, pose: pose(425, 3, 362.4, 993, 0.464, 0.73) },
   { name: 'dusk-quay', at: 11.1 * HOUR, daylight: false, pose: QUAY },
   { name: 'night-quay', at: 14 * HOUR, daylight: false, pose: QUAY },
-  { name: 'night-yard', at: 14 * HOUR, daylight: false, pose: pose(300, 5, 202.4, 330, 0.45, 1.15) },
+  { name: 'night-yard', at: 14 * HOUR, daylight: false, pose: pose(300, 5, 220.4, 330, 0.45, 1.15) },
 ]
 
 /** A mistake in the command line: looks.ts prints it with the usage and exits 2. */

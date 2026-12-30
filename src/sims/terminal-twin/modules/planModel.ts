@@ -5,7 +5,7 @@
  * them against `SceneModel`). Plan coordinates are scene metres: X along the quay,
  * Z from the quay edge (0) towards the yard, the sea at negative Z.
  */
-import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, hasLandside, landsideGraphOf, transferStallLayout, wtpPadLayout, apronLayout } from '../engine'
+import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, hasLandside, landsideGraphOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 
 export interface PlanRect {
@@ -42,7 +42,7 @@ const union = (rects: PlanRect[]): PlanRect => ({
 
 export function planOf(config: ScenarioConfig): PlanModel {
   const quay: PlanRect = { x0: 0, x1: config.quay.lengthM, z0: -SEA_M, z1: 0 }
-  const wtpZ = apronLayout(config).wtpZ
+  const apron = apronLayout(config)
   const specs = blockSpecs(config)
   const pads = wtpPadLayout(config)
   const blocks = specs.map((b) => {
@@ -52,7 +52,7 @@ export function planOf(config: ScenarioConfig): PlanModel {
       id: b.id,
       x: b.x,
       stacks: { x0: b.x - halfW, x1: b.x + halfW, z0: b.firstBayZ - BAY_PITCH_M / 2, z1: b.firstBayZ + (b.bays - 0.5) * BAY_PITCH_M },
-      pads: { x0: Math.min(b.x - halfW, ...padXs), x1: Math.max(b.x + halfW, ...padXs), z0: wtpZ - 3, z1: wtpZ + 3 },
+      pads: { x0: Math.min(b.x - halfW, ...padXs), x1: Math.max(b.x + halfW, ...padXs), z0: apron.wtpZ - 3, z1: lastPadRowZ(apron) + 3 },
     }
   })
   const stalls = specs.flatMap(transferStallLayout).map((s) => ({ id: s.id, x: s.x, z: s.z }))

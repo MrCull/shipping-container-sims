@@ -25,6 +25,8 @@ const STEP_S = 0.5
 const TURN_S = 2
 /** An SHC at the end of its plan is taken to stand there this long (s). */
 const REST_HOLD_S = 30
+/** [A] The same at the clear position of a pad column with more than one row, where an SHC may wait for its way out behind others (s). */
+const COLUMN_HOLD_S = 60
 /** Give up looking for a clear departure after this long (s) and go by the zones alone. */
 const SEARCH_S = 900
 
@@ -38,6 +40,8 @@ interface Track {
   x: number[]
   z: number[]
   flags: number[]
+  /** Steps it is taken to stand at its last place. */
+  hold: number
 }
 
 /** Rest heading by place: along X in the lanes and the parking area, along Z on the pad and queue spurs. */
@@ -55,13 +59,16 @@ function firstSpurX(graph: LaneGraph): number {
   return x
 }
 
+/** Is this the clear position of a pad column with more than one row? An SHC there stands in the way of the other pads of the column. */
+const inPadColumn = (graph: LaneGraph, x: number, z: number): boolean => (graph.layout.padRows ?? 1) > 1 && z === graph.layout.padClearZ && graph.pads.some((p) => p.x === x)
+
 /** The track of `segments` (times from 0 or absolute) for a trip that stands at `at` until its first drive. */
 function trackOf(graph: LaneGraph, segments: readonly MotionSegment[], at: { x: number; z: number }): Track {
   const drives = segments.filter((s) => (s.axis === 'x' || s.axis === 'z') && s.from !== s.to)
   const lifts = segments.filter((s) => s.axis === 'lift')
   const k0 = Math.floor((segments[0]?.t0 ?? 0) / STEP_S)
   const k1 = Math.ceil((segments[segments.length - 1]?.t1 ?? 0) / STEP_S)
-  const track: Track = { k0, x: [], z: [], flags: [] }
+  const track: Track = { k0, x: [], z: [], flags: [], hold: 0 }
   let { x, z } = at
   let heading = restHeading(graph, x, z)
   let i = 0
@@ -92,6 +99,7 @@ function trackOf(graph: LaneGraph, segments: readonly MotionSegment[], at: { x: 
     track.z.push(z)
     track.flags.push(loaded ? flags | LOADED : flags)
   }
+  track.hold = (inPadColumn(graph, x, z) ? COLUMN_HOLD_S : REST_HOLD_S) / STEP_S
   return track
 }
 
@@ -132,13 +140,12 @@ export function bodiesMeet(dx: number, dz: number, a: number, b: number): boolea
   return false
 }
 
-/** Does `track`, shifted by `shift` steps, meet `other`? Both stand at their last place for `REST_HOLD_S` after it. */
-function tracksMeet(track: Track, shift: number, other: Track): boolean {
-  const hold = REST_HOLD_S / STEP_S
+/** Does `track`, shifted by `shift` steps, meet `other`? Both stand at their last place for `REST_HOLD_S` after it; `stays`: `track` for as long as `other` has a plan. */
+function tracksMeet(track: Track, shift: number, other: Track, stays: boolean): boolean {
   const n = track.x.length
   const m = other.x.length
   const base = track.k0 + shift - other.k0
-  const last = Math.min(n - 1 + hold, m - 1 + hold - base)
+  const last = Math.min(stays ? Infinity : n - 1 + track.hold, m - 1 + other.hold - base)
   for (let k = 0; k <= last; k++) {
     const i = Math.min(k, n - 1)
     const j = Math.max(0, Math.min(k + base, m - 1))
@@ -161,6 +168,8 @@ export function clearStart(state: SimState, config: ScenarioConfig, shc: ShcStat
   const others = Object.values(state.shcs)
     .filter((o) => o.id !== shc.id && o.motion.length > 0 && o.motion[o.motion.length - 1].t1 > state.now)
     .map((o) => plannedTrack(graph, o))
+  // with more rows of pads an SHC that stands at a clear position is in the way of the other pads of its column (`columnHolders`)
+  const stays = inPadColumn(graph, track.x[track.x.length - 1], track.z[track.z.length - 1])
   const grid = (t: number): number => Math.ceil(t / STEP_S - 1e-9)
   let k = grid(byZones)
   const limit = k + SEARCH_S / STEP_S
@@ -170,7 +179,7 @@ export function clearStart(state: SimState, config: ScenarioConfig, shc: ShcStat
       k = zoned
       continue
     }
-    const hit = others.findIndex((o) => tracksMeet(track, k, o))
+    const hit = others.findIndex((o) => tracksMeet(track, k, o, stays))
     if (hit < 0) return k * STEP_S
     // the one in the way is likely still in the way half a second later: ask it first
     others.unshift(...others.splice(hit, 1))
