@@ -1,6 +1,6 @@
 # Yard: ASC blocks, allocation, rehandles and yard starts
 
-Checked against ENGINE_VERSION 0.83.0
+Checked against ENGINE_VERSION 0.87.0
 
 Read this when you change how boxes are stacked, retrieved or dug out of an ASC block, touch ASC dispatch or the
 twin-ASC rail, tune a yard strategy (`yardAllocation`, `rehandleTarget`, `ascDispatch`, `emptyAllocation`), work on
@@ -36,7 +36,7 @@ Trucks, the gate and stall choice are in [landside.md](landside.md). Terms: [GLO
 A block lies perpendicular to the quay, centred on its X. Z grows landside.
 
 ```
-  WTP pads (z = wtpZ)  ->  8 m gap  ->  bays 1..N along Z  ->  transfer stalls (last bay + 15 m)
+  WTP pads (z = wtpZ; more rows up to lastPadZ)  ->  8 m gap  ->  bays 1..N along Z  ->  transfer stalls (last bay + 15 m)
   rows 1..8 across X, rail on both sides; the trolley spans the rows and the pads
 ```
 

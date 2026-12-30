@@ -78,6 +78,8 @@ export interface YardBlock {
   onOwnKind: number
   /** The WSTP: per pad, whether a box stands there. */
   pads: boolean[]
+  /** Pads side by side in one row (`pads` runs row by row, the one nearest the quay first). */
+  padsPerRow: number
   /** The LSTP: per truck bay, the truck that has it and since when it stands there (null: it is on its way). */
   truckBays: ({ truckId: string; atS: number | null } | null)[]
   /** Trucks served in the period, and the seconds they stood in the block. */
@@ -225,6 +227,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
       onTop,
       onOwnKind,
       pads: pads.filter((p) => p.blockId === b.id).map((p) => atPad.has(p.id)),
+      padsPerRow: pads.filter((p) => p.blockId === b.id && p.row === 0).length,
       truckBays: stalls
         .filter((s) => s.blockId === b.id)
         .map((stall) => {
