@@ -264,6 +264,9 @@ describe('bay viewer', () => {
     const left = () => cards().reduce((n, c) => n + (Number(/^(\d+) to go$/.exec(c.get('.left').text())?.[1]) || 0), 0)
     expect(left()).toBe(planCount(w, 'discharge') + planCount(w, 'load'))
 
+    const finish = () => w.get('[data-testid=tt-bay-ship-finish]').text()
+    expect(finish()).toMatch(/( (late|early)|^On time)\s*Whole ship: due .*\d{1,2}:\d\d.*, now expected .*\d{1,2}:\d\d/)
+
     // the pictures follow the plan shown; the figures cover both
     const key = () => w.get('[data-testid=tt-bay-ship-key]').text()
     const was = left()
@@ -274,6 +277,7 @@ describe('bay viewer', () => {
 
     await runUntil({ vesselsCompleted: 1 })
     expect(left()).toBe(0)
+    expect(finish()).toContain(', finished ')
     expect(cards().map((c) => c.attributes('data-state')).filter((s) => s === 'finished')).toHaveLength(4)
     const last = cards()[6]
     const number = last.get('.no').text()

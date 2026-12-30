@@ -818,6 +818,8 @@ const en = {
   'bayViewer.colourBy': 'Colour by',
   'bayViewer.mode.status': 'State',
   'bayViewer.mode.weight': 'Weight',
+  'bayViewer.ship.finish': 'Whole ship:',
+  'bayViewer.ship.finishTip': 'When the last crane finishes, against the first plan. As predicted now, it assumes no crane waits again.',
   'bayViewer.ship.toGo': '{n} to go',
   'bayViewer.ship.finished': 'finished',
   'bayViewer.ship.none': 'no work',

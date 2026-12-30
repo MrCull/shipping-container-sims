@@ -21,8 +21,21 @@ const store = useTwinStore()
 const MANY_BAYS = 16
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
-const { model } = useCranePlanModel()
+const { model, at, clockText } = useCranePlanModel()
 const slips = computed(() => new Map(model.value?.baySlips.map((s) => [s.bay, s.slipS])))
+/** The whole ship against its first plan: nothing before the ship has a crane plan with work in it. */
+const finish = computed(() => {
+  const m = model.value
+  if (!m || m.baySlips.length === 0) return null
+  const slipS = m.finishS - m.plannedFinishS
+  const finished = m.baySlips.every((b) => b.done)
+  const end = at(m.finishS).day === at(m.plannedFinishS).day ? at(m.finishS).time : clockText(m.finishS)
+  return {
+    late: isLate(slipS),
+    slip: slipText(slipS, 'card'),
+    text: t(finished ? 'bayViewer.times.ended' : 'bayViewer.times.due', { due: clockText(m.plannedFinishS), end }),
+  }
+})
 const ship = computed(() => buildShipCards(props.data, store.bayPlan, store.robDisplay))
 
 function stateText(c: BayCard): string {
@@ -50,6 +63,16 @@ const keyText = (k: ShipCell): string => {
     :class="`moves-${store.bayPlan}`"
     data-testid="tt-bay-ship"
   >
+    <p
+      v-if="finish"
+      class="finish"
+      data-testid="tt-bay-ship-finish"
+      :title="t('bayViewer.ship.finishTip')"
+    >
+      <strong :class="{ late: finish.late }">{{ finish.slip }}</strong>
+      <span>{{ t('bayViewer.ship.finish') }} {{ finish.text }}</span>
+    </p>
+
     <BayPlanCards :data="data" />
 
     <ul
@@ -145,6 +168,28 @@ const keyText = (k: ShipCell): string => {
 
 .content > * {
   flex: none;
+}
+
+.finish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8rem;
+  margin: 0;
+  color: var(--tt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.finish strong {
+  color: var(--tt-text);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.finish strong.late {
+  color: var(--tt-danger);
 }
 
 .moves-discharge {

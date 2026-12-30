@@ -571,7 +571,8 @@ opening another vessel clears all three.
 
 ### Whole ship (#512)
 
-`components/bay/WholeShip.vue` (`tt-bay-ship`): under the plan cards, a card per bay, bow first (`tt-bay-ship-<number>`; 8 across for more
+`components/bay/WholeShip.vue` (`tt-bay-ship`): the ship's finish against its first plan (`tt-bay-ship-finish`: the crane plan's `finishS`
+and `plannedFinishS`), the plan cards, then a card per bay, bow first (`tt-bay-ship-<number>`; 8 across for more
 than 16 bays, else 5, fewer in a narrow window): how late the bay runs, its cells in the plan shown, a bar and the boxes to go over
 **both** plans ("finished", or "no work" faded), and a green outline with the crane's name while one works there. A click or Enter opens
 the bay in This bay (`showBayFromPlan`). In a window the user has sized, the cards share its height.
