@@ -1,6 +1,6 @@
 # Horizontal transport: SHCs, lane graph, reservations, pads and queues
 
-Checked against ENGINE_VERSION 0.87.0.
+Checked against ENGINE_VERSION 0.88.0.
 
 Read this when you change or tune how shuttle carriers (SHCs) move boxes between the STS ground positions and the WTP
 pads: jobs and dispatch strategies, the waterside lane graph and routing, conflict-zone reservations, pad selection,
@@ -29,7 +29,7 @@ side and load preparation are [yard.md](yard.md). Terms: [GLOSSARY.md](../../../
 | `kinematics.shc` | `DEFAULT_SHC_KINEMATICS` [A]: empty 8.3 m/s (a 1.0, d 1.2), loaded 6.9 m/s (a 0.7, d 0.9), lift 0.4 m/s, `liftHeightM` 1, `lockS` 2, `unlockS` 2 | `scenario/builder.ts` |
 | Cornering `cornerRadiusM`, `maxLateralAccel` | `DEFAULT_SHC_CORNER` 12 m, 1.5 m/s^2: a right-angle turn at about 4.24 m/s (15 km/h); radius 0 = stop at every turn | `scenario/builder.ts` |
 | `driverVariabilityPct` | 0 (presets 10): one factor 1 +/- pct per trip from that SHC's own RNG stream (`shc:<id>`) | `engine/subsystems/shc.ts#driverFactor` |
-| `yard.blocks: [{id, x, wtpPads}]` | `DEFAULT_WTP_PADS` 5 pads per block | `engine/yardLayout.ts` |
+| `yard.blocks: [{id, x, wtpPads}]` | `DEFAULT_WTP_PADS` 5 pads per block, in each row | `engine/yardLayout.ts` |
 | `apron` | `DEFAULT_APRON_LAYOUT` (below) | `engine/laneGraph.ts` |
 | `queueAreas: {stsCapacity?, blockCapacity?, predispatchMarginS?}` | absent = no queue areas; margin `DEFAULT_PREDISPATCH_MARGIN_S` 15 s; TTI presets 3 / 3 [unverified] | `scenario/types.ts`, `scenario/presets.ts` |
 | `subsystems.shc` | `real` when SHCs and blocks exist, else `off` | `engine/state.ts#resolveSubsystemModes` |
@@ -60,7 +60,7 @@ west       parking aisle AE@aisleX <-> PA:1 <-> PA:2 ... (+Z); spots S:<shcId> e
 ```
 
 - Apron X positions are the union of station spines, pad X, the parking aisle X and queue spot X.
-- WTP pads: `<blockId>-WTP<n>` (`wtpPadId`), centred on the block's X at `padPitchM`, at `wtpZ`, boxes along Z.
+- WTP pads: `<blockId>-WTP<n>` (`wtpPadId`), centred on the block's X at `padPitchM`, at `wtpZ`, boxes along Z. More rows: **Two rows of pads** below.
 - Parking (#160): the aisle runs landside from the eastbound lane `parkingAisleOffsetM` west of the westmost apron X;
   row r at `parkingZ + r x parkingPitchM`, two spots per row `parkingSideM` either side (east side first). The area
   grows landside, never west into the sea, for any fleet up to 120 (rows to about Z 410). SHCs drive past parked SHCs
@@ -95,7 +95,9 @@ behind the landside rail, and the whole yard further back (`scenario/presets.ts`
 | 37.2, 43, 48.8 | the three STS lanes (5.8 m apart: two SHCs side by side, 5.4 m each over the walkways); the backreach ends at 51.48 |
 | 56.2 / 62.4 | westbound / eastbound apron lane |
 | 71.4 and on | parking rows |
-| 75.4 / 86.4 | pad clear positions and queue spots / WTP pads |
+| 75.4 | pad clear positions and queue spots |
+| 86.4 / 104.4 | front / rear row of WTP pads |
+| 112.4 and on | stacks |
 
 SHCs carry a box at 3.1 m (`CARRY_HEIGHT_M`), over a standing high cube: they may drive along a lane over standing boxes, as a
 one-over-one shuttle carrier does. The fixtures and `DEFAULT_*` layouts keep the lanes between the rails.
@@ -116,6 +118,26 @@ one-over-one shuttle carrier does. The fixtures and `DEFAULT_*` layouts keep the
 - **No rest at a lane exit**: after a load drop the SHC drives on to a free queue spot in the same trip (chained dispatch).
 
 Figures: [../reports/shuttle-lanes-report.md](../reports/shuttle-lanes-report.md). Test: `tests/shc-clearance.test.ts`.
+
+## Two rows of pads (presets, since 0.88.0, #560)
+
+At TTI the boxes in front of a block stand two deep, about 18 m apart centre to centre (aerial photo). `apron.padRows` (default 1) puts
+that many rows `padRowPitchM` apart from `wtpZ` landwards, in the same columns, numbered on row by row. The
+presets have `WTP_PADS_PER_ROW` 4 [A]: `WTP1` to `WTP4` are the front row, `WTP5` to `WTP8` the rear one; a fifth column would take the room where an SHC waits between two blocks. `BlockSpec.wtpZ` is the front row, `lastPadZ` the one nearest the
+stacks, and `firstBayZ` follows from it.
+
+- **Over the front pad.** The spur goes on `AE -> C -> P(front) -> P(rear)` and back, so an SHC straddles a box that stands in front.
+  `validateLaneLayout` therefore refuses more than one row without `keepClear` or with `kinematics.shc.liftHeightM` under `STRADDLE_CARRY_M` (2.9 m).
+- **Zones.** The edge between the rows has the rear pad's zone and, as `LaneEdge.overZone`, the front pad's: a trip to a rear pad holds both from
+  the front pad until it is back off it, the dwell included. So no ASC lowers onto the front pad under an SHC, and no SHC drives in behind one.
+- **One SHC per column.** After its drop an SHC stands at the column's clear position until its next trip departs, which nobody knows before it is planned. Until
+  then the other pads of the column are offered to no one else (`columnHolders`: the pads read as claimed, a load job there is not open). A trip that ends there waits
+  until no other planned drive passes the spot (`shcClearance.ts`, `stays`), and others count it as standing there for `COLUMN_HOLD_S` 60 s.
+- **Yard cranes.** With the waterside ASC at a front pad there is room for the landside one at a rear pad, so under `waterside-first` it now helps out there.
+- **Choice of row.** No strategy knows about rows. `balanced` and `nearest-box` count the distance, so discharge fills the front row first; an ASC takes the free
+  pad nearest its stack's row, the front one of a column first (`freePadFor`). Rear row first, for either flow, made no measurable difference.
+
+Figures: [../reports/pad-rows-report.md](../reports/pad-rows-report.md). Test: `tests/pad-rows.test.ts`.
 
 ## Keeping clear of the cranes (`engine/craneClearance.ts`, since 0.81.0)
 

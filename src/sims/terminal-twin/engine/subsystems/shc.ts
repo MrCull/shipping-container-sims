@@ -97,6 +97,8 @@ export interface Waypoint {
   zone: string | null
   /** Conflict zone of the stretch from the previous waypoint to this one. */
   edgeZone: string | null
+  /** Second zone of that stretch (`LaneEdge.overZone`). */
+  overZone?: string
 }
 
 /**
@@ -212,6 +214,7 @@ export class TripBuilder<M extends string = PlannedType> {
       for (const p of run) {
         const len = Math.abs(p.x - px) + Math.abs(p.z - pz)
         if (p.edgeZone) this.addVisit(p.edgeZone, this.s, this.s + len)
+        if (p.overZone) this.hold(p.overZone, this.s, this.s + len)
         this.s += len
         if (p.zone) this.addVisit(p.zone, this.s, this.s)
         px = p.x
@@ -293,13 +296,17 @@ export class TripBuilder<M extends string = PlannedType> {
 
 /** Waypoints of a node path, with node and edge zones. */
 export function waypoints(graph: PathGraph & { nodes: Record<string, { zone: string | null}> }, path: string[]): Waypoint[] {
-  return path.map((id, i) => ({
-    nodeId: id,
-    x: graph.nodes[id].x,
-    z: graph.nodes[id].z,
-    zone: graph.nodes[id].zone,
-    edgeZone: i === 0 ? null : edgeBetween(graph, path[i - 1], id).zone,
-  }))
+  return path.map((id, i) => {
+    const edge = i === 0 ? null : edgeBetween(graph, path[i - 1], id)
+    return {
+      nodeId: id,
+      x: graph.nodes[id].x,
+      z: graph.nodes[id].z,
+      zone: graph.nodes[id].zone,
+      edgeZone: edge?.zone ?? null,
+      ...(edge?.overZone ? { overZone: edge.overZone } : {}),
+    }
+  })
 }
 
 /** The route of a trip planned now: clear of every crane's legs (`craneClearance.ts`). */
@@ -614,9 +621,29 @@ export function maybePredispatch(ctx: EngineContext): void {
   }
 }
 
-/** WTP pads with nothing on them and nothing on its way. */
+/**
+ * With more rows of pads: the SHC whose trip ends at the clear position of a pad column, by that node. Nobody knows yet when it will drive
+ * on, and until then it stands in the way of every pad of the column, so no other SHC is sent there. Empty with one row.
+ */
+function columnHolders(ctx: EngineContext): Map<string, string> {
+  const graph = laneGraphOf(ctx.config)
+  const out = new Map<string, string>()
+  if ((graph.layout.padRows ?? 1) === 1) return out
+  for (const shc of Object.values(ctx.state.shcs)) if (graph.nodes[shc.nodeId].kind === 'padClear') out.set(shc.nodeId, shc.id)
+  return out
+}
+
+/** May `shcId` (any SHC when left out) be sent to this pad now, as far as the others in its column go (`columnHolders`)? */
+function wayIn(ctx: EngineContext, padId: string, shcId?: string): boolean {
+  const holder = columnHolders(ctx).get(laneGraphOf(ctx.config).padClearNode[padId])
+  return holder === undefined || holder === shcId
+}
+
+/** WTP pads with nothing on them, nothing on its way, and a free way in. */
 function freePadCount(ctx: EngineContext): number {
-  return laneGraphOf(ctx.config).pads.filter((p) => isPlaceFree(ctx.state.wtpPads, p.id)).length
+  const graph = laneGraphOf(ctx.config)
+  const holders = columnHolders(ctx)
+  return graph.pads.filter((p) => isPlaceFree(ctx.state.wtpPads, p.id) && !holders.has(graph.padClearNode[p.id])).length
 }
 
 // ── Twin discharge: two boxes end to end in one lane ────────────────────────
@@ -640,8 +667,9 @@ function foreBoxGoneAt(state: SimState, job: ShcJob): number {
 }
 
 /** Discharge and load jobs an SHC may be asked to take now. */
-function openJobsOf(state: SimState): ShcJob[] {
-  return Object.values(state.shcJobs).filter((j) => j.shcId === null && j.padWait === undefined && foreBoxGoneAt(state, j) < Infinity)
+function openJobsOf(ctx: EngineContext, shcId?: string): ShcJob[] {
+  const { state } = ctx
+  return Object.values(state.shcJobs).filter((j) => j.shcId === null && j.padWait === undefined && foreBoxGoneAt(state, j) < Infinity && (j.kind !== 'load' || wayIn(ctx, j.wtpPadId as string, shcId)))
 }
 
 /** The aft job this SHC could take together with the fore box of `job`: it can lift two and the aft box is still open. */
@@ -674,7 +702,7 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
   const here = graph.nodes[shc.nodeId]
   const open = crossingOpen(state, ctx.config)
   shc.status = 'waiting-for-dispatch'
-  const jobs = openJobsOf(state)
+  const jobs = openJobsOf(ctx, shc.id)
     .sort((a, b) => a.readyAt - b.readyAt || (a.id < b.id ? -1 : 1))
     .map((j) => {
       if (j.kind === 'load') {
@@ -717,7 +745,7 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
       z: here.z,
       ...(isPaired(ctx) && shc.lastJobKind ? { lastJobKind: shc.lastJobKind } : {}),
       jobs,
-      wtpPads: padOptions(ctx),
+      wtpPads: padOptions(ctx, shc.id),
     },
     { equipment: [shc.id] },
   )
@@ -759,9 +787,12 @@ function blockLoads(state: SimState): Record<string, BlockLoad> {
   return out
 }
 
-/** Every pad with its occupancy and claim now (the pad list of the dispatch and pad-selection requests). A pad of a block with no room reads as claimed. */
-function padOptions(ctx: EngineContext): ShcDispatchPad[] {
+/** Every pad with its occupancy and claim now (the pad list of the dispatch and pad-selection requests). A pad of a block with no room, or behind another SHC (`columnHolders`), reads as claimed. */
+function padOptions(ctx: EngineContext, shcId?: string): ShcDispatchPad[] {
   const { state } = ctx
+  const { padClearNode } = laneGraphOf(ctx.config)
+  const holders = columnHolders(ctx)
+  if (shcId) for (const [node, holder] of holders) if (holder === shcId) holders.delete(node)
   const room = new Map<string, number>()
   return laneGraphOf(ctx.config).pads.map((p) => {
     if (!room.has(p.blockId)) room.set(p.blockId, blockRoom(state, p.blockId))
@@ -771,7 +802,7 @@ function padOptions(ctx: EngineContext): ShcDispatchPad[] {
       x: p.x,
       z: p.z,
       occupiedBy: placeOccupant(state.wtpPads, p.id),
-      claimedBy: state.wtpPads[p.id].claimedBy ?? (room.get(p.blockId)! <= 0 ? 'block-full' : null),
+      claimedBy: state.wtpPads[p.id].claimedBy ?? holders.get(padClearNode[p.id]) ?? (room.get(p.blockId)! <= 0 ? 'block-full' : null),
     }
   })
 }
@@ -824,7 +855,7 @@ function requestPadSelection(ctx: EngineContext, shc: ShcState, job: ShcJob): vo
       groundPositionId: job.groundPositionId,
       x: job.x,
       z: graph.laneZ[state.groundPositions[job.groundPositionId].lane],
-      wtpPads: padOptions(ctx),
+      wtpPads: padOptions(ctx, shc.id),
       blockLoad: blockLoads(state),
     },
     { equipment: [shc.id] },
@@ -842,7 +873,7 @@ export function maybeDispatch(ctx: EngineContext): void {
   refreshPadWaits(ctx)
   serveQueues(ctx)
   const shcs = Object.values(state.shcs)
-  const openJobs = openJobsOf(state)
+  const openJobs = openJobsOf(ctx)
   const open = openJobs.filter((j) => j.kind !== 'load').length
   const openLoad = openJobs.length - open
   const freePads = freePadCount(ctx)
@@ -958,7 +989,7 @@ function assignJob(ctx: EngineContext, shc: ShcState, jobId: string, padId: stri
   trip.mark('ShcUnlocking')
   trip.dwell(k.unlockS)
   trip.mark('ShcDroppedAtWtp')
-  trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty, undefined, { reverseRuns: Infinity })
+  trip.driveThrough(waypoints(graph, route(ctx, pNode, cNode)).slice(1), empty, undefined, { reverseRuns: Infinity })
   trip.mark('ShcCleared')
 
   commitTrip(ctx, shc, job, trip, emptyM, loadedM, pad.id, cNode, { notBefore: pickup.notBefore })
@@ -1067,7 +1098,7 @@ function resumeFromQueue(ctx: EngineContext, shc: ShcState, job: ShcJob, padId: 
   trip.mark('ShcUnlocking')
   trip.dwell(k.unlockS)
   trip.mark('ShcDroppedAtWtp')
-  trip.driveThrough(waypoints(graph, [pNode, cNode]).slice(1), empty, undefined, { reverseRuns: Infinity })
+  trip.driveThrough(waypoints(graph, route(ctx, pNode, cNode)).slice(1), empty, undefined, { reverseRuns: Infinity })
   trip.mark('ShcCleared')
   commitTrip(ctx, shc, job, trip, 0, loadedM, pad.id, cNode, { resumed: true })
 }
@@ -1180,7 +1211,8 @@ export const shcReactors: ReactorMap = {
       }
       const job = ctx.state.shcJobs[reply.jobId]
       if (!job) throw new Error(`shcDispatch handler returned unknown job ${reply.jobId}`)
-      if (job.shcId !== null && e.payload.handler.startsWith('strategy:')) {
+      const taken = job.shcId !== null || (job.kind === 'load' && !wayIn(ctx, job.wtpPadId as string, shc.id))
+      if (taken && e.payload.handler.startsWith('strategy:')) {
         // Two SHCs asked at the same sim time and a built-in strategy named the job the other one took (its request was
         // built before the other's reply): ask again with the jobs that are left. A custom handler is trusted, as ever.
         shc.status = 'available'
@@ -1234,7 +1266,8 @@ export const shcReactors: ReactorMap = {
         goIdle(ctx, shc)
         return
       }
-      if (ctx.state.wtpPads[reply.wtpPadId] && !isPlaceFree(ctx.state.wtpPads, reply.wtpPadId) && e.payload.handler.startsWith('strategy:')) {
+      const taken = ctx.state.wtpPads[reply.wtpPadId] && (!isPlaceFree(ctx.state.wtpPads, reply.wtpPadId) || !wayIn(ctx, reply.wtpPadId, shc.id))
+      if (taken && e.payload.handler.startsWith('strategy:')) {
         // Same race as for jobs: another SHC took the pad a built-in strategy chose from a request built before. Ask again.
         requestPadSelection(ctx, shc, ctx.state.shcJobs[request.jobId])
         return

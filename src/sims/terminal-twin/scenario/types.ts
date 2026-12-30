@@ -114,7 +114,7 @@ export interface BlockConfig {
   id: string
   /** Centre of the block along the quay (m, X axis). */
   x: number
-  /** WTP pads at the block's waterside end (builder default 5). */
+  /** WTP pads at the block's waterside end, in each row of them (`ApronLayout.padRows`; builder default 5). */
   wtpPads: number
   /** 20 ft bays along the block (default 20). */
   bays?: number
@@ -164,8 +164,15 @@ export interface ApronLayout {
   padClearZ: number
   /** Z of the first row of SHC parking spots (#160: later rows lie further landside). */
   parkingZ: number
-  /** Z of the WTP pad centres (boxes lie along Z). */
+  /** Z of the WTP pad centres (boxes lie along Z); with more rows, of the row nearest the quay. */
   wtpZ: number
+  /**
+   * Rows of WTP pads in front of each block, one behind the other in the same columns (default 1). An SHC drives over the front pads
+   * to the rear ones, so more than one row needs `keepClear` and boxes carried over a standing box (`STRADDLE_CARRY_M`).
+   */
+  padRows?: number
+  /** Spacing of the pad rows along Z, centre to centre (m); read only with more than one row. */
+  padRowPitchM?: number
   /** Spacing of WTP pads across a block (m). */
   padPitchM: number
   /** Spacing along X of the spine stations where SHCs enter and leave the STS lanes. */
