@@ -71,7 +71,7 @@ The engine stays generic. Nothing below is a rule of the engine unless the Sim d
 - **Appointments.** Terminals commonly run a truck appointment system of time windows with a capacity per window; trucks outside their window may be delayed or refused. [G] Sim: default window 30 min; capacity is the minimum of gate lanes x window / processing time, transfer stalls x window / stall service time and an optional cap; demand above the cap is rejected. [S] TTI's window length, cap and penalties: [U].
 - **Gate.** Inbound lanes with kiosks (processing time each), outbound lanes and an out-of-gauge lane. Identification uses ANPR in many terminals; TTI's identification and kiosk times: [U].
 - **Holding.** When stalls are busy, trucks wait at a holding position or in a queue area outside rather than blocking the gate lanes. Number of holding positions, overflow policy: [U], configurable (`landside.holding`).
-- **Transfer.** At TTI the interchange is served by a crane at the block end (the sim's stall model) [S]; the real TTI uses a separate handover area beside the gate, served by shuttle carriers: `dk_ops__rail_container_trains.md`, section 4.
+- **Transfer.** TTI uses a separate handover area beside the gate, served by shuttle carriers, and so do the sim's TTI scenarios; the other scenarios let a crane serve the truck at the block end [S]: `dk_ops__rail_container_trains.md`, section 4.
 - **Turnaround.** Gate-in to gate-out, often 30 to 60 min in busy conventional terminals [G]; the sim reports turnaround, gate wait, internal drive time and road use. A TTI target: [U].
 - **Peak day.** The "TTI Algeciras: peak day" preset uses three times the truck traffic with five ships berthing within 40 minutes, a 75% full yard and all 8 STS working. This is a stress scenario, not a measured day. [S]
 
@@ -81,7 +81,7 @@ The engine stays generic. Nothing below is a rule of the engine unless the Sim d
 
 Deliberate differences between the sim and the terminal described above:
 
-1. **Trucks are served beside the gate by SHCs in the TTI scenarios (#577), as here, but the numbers are assumed:** 8 truck places, 5 SHCs for trucks (8 on the peak day). Other scenarios still serve trucks with ASCs at the landside end of the blocks.
+1. **Trucks are served beside the gate by SHCs in the TTI scenarios (#577), as here:** 8 truck places and 5 SHCs for trucks, as published in 2022 (`dk_ops__rail_container_trains.md`, section 4). The peak day's 8 SHCs and its 90 bookings an hour are assumed. Other scenarios still serve trucks with ASCs at the landside end of the blocks.
 2. **Internal slot ids are kept.** Maritime notation is display only; no migration of ids.
 3. **No structural 40-on-20 exception on board.** The sim never stows a 40 on a 20 (`stowage.order`); real stowage allows it where the structure permits.
 4. **No ANPR and no early/late arrival handling.** Trucks arrive in time within their window (or are delayed or rejected by the window cap); identification is a fixed kiosk time.

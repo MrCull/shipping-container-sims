@@ -147,7 +147,7 @@ export const TTI_YARD_RESERVE = 0.1
 export const TTI_SHUTTLES = 23
 export const TTI_LAND_SHUTTLES = 5
 export const PEAK_DAY_LAND_SHUTTLES = 8
-/** [A] Truck places beside TTI's gate (#577). */
+/** Truck places beside TTI's gate (#577): published, 2022 (`knowledge-base/dk_ops__rail_container_trains.md`, section 4). */
 export const TTI_TRUCK_PLACES = 8
 /** [A] Bookings the peak day takes per hour (#577). */
 export const PEAK_DAY_BOOKINGS_PER_HOUR = 90

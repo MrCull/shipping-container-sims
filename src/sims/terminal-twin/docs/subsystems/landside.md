@@ -142,8 +142,8 @@ those pads as it works the waterside ones. Absent, everything above and below ab
   its digging has begun, not from the gate: promising it to every truck inside locked a nearly full yard.
 - **Trips** are planned whole and reserve their road like an SHC's (`TripBuilder`). A free shuttle drives back to its parking
   spot (`LandCarrierReturning`, `LandCarrierParked`) and takes a new job as soon as it is free.
-- **Numbers** in the TTI presets, all [A]: 8 places; 5 of the 23 shuttles serve trucks, 8 on the peak day, which also takes at most
-  90 bookings an hour (`maxPerWindow` 45). Why: [reports/gate-handover-report.md](../reports/gate-handover-report.md).
+- **Numbers** in the TTI presets: 8 places and 5 of the 23 shuttles for trucks, both as published in 2022; [A] 8 shuttles on the peak
+  day, which also takes at most 90 bookings an hour (`maxPerWindow` 45). Why: [reports/gate-handover-report.md](../reports/gate-handover-report.md).
 - Tests: `tests/gate-handover.test.ts`; fixture `trucks-beside-the-gate`. A test about stalls at the blocks on a TTI preset
   takes `tests/blockEnds.ts#atBlockEnds`.
 
