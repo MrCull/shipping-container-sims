@@ -7,11 +7,12 @@ import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
 import { createGateBookReader } from '../modules/gateBookings'
 import type { EquipmentData } from '../modules/infoEquipment'
+import { collectOverview, type OverviewData } from '../modules/infoOverview'
 import { PERIOD_S } from '../modules/infoPeriod'
 import { collectQuayCranes } from '../modules/quayCranes'
 import { collectShuttles, shuttlesByCrane } from '../modules/shuttles'
 import { collectYard, startAges } from '../modules/yardBlocks'
-import { collectYardCranes, yardCraneIds } from '../modules/yardCranes'
+import { collectYardCranes, yardCraneIds, type YardCranesData } from '../modules/yardCranes'
 import { createCraneWorkReader } from './craneWork'
 import { createShuttleWorkReader } from './shuttleWork'
 import { createYardCraneReader } from './yardCraneWork'
@@ -481,14 +482,22 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   const shuttles = (s: Simulation, nowS: number) => collectShuttles(s.query, s.config, shuttleWork.shuttles(s.eventLog()), nowS)
   const yardCranes = (s: Simulation, nowS: number) => collectYardCranes(s.query, s.config, yardCraneWork(s.eventLog()), craneWork.cranes(s.eventLog()), nowS)
 
-  function equipment(s: Simulation, nowS: number): EquipmentData {
+  const yard = (s: Simulation, nowS: number) => collectYard(s.query, s.config, yardCraneWork(s.eventLog()), craneWork.cranes(s.eventLog()), yardAges, nowS)
+
+  /** `cranes`: the yard cranes' data, when the caller has it already. */
+  function equipment(s: Simulation, nowS: number, cranes?: YardCranesData): EquipmentData {
     return {
       nowS,
       periodS: Math.min(PERIOD_S, nowS),
       quay: s.config.sts.length > 0 ? quayCranes(s, nowS) : null,
       shuttles: (s.config.shcs ?? []).length > 0 ? shuttles(s, nowS) : null,
-      yard: yardCraneIds(s.config).length > 0 ? yardCranes(s, nowS) : null,
+      yard: cranes ?? (yardCraneIds(s.config).length > 0 ? yardCranes(s, nowS) : null),
     }
+  }
+
+  function overview(s: Simulation, nowS: number): OverviewData {
+    const blocks = yardCraneIds(s.config).length > 0 ? yard(s, nowS) : null
+    return collectOverview(s.query, s.config, equipment(s, nowS, blocks?.cranes), blocks, gateBook.read(s.eventLog(), s.query.appointmentBook()), craneWork.cranes(s.eventLog()))
   }
 
   function query(s: Simulation, kind: QueryKind, id?: string, at?: number): unknown {
@@ -521,8 +530,10 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return yardCranes(s, at ?? s.now)
       case 'equipment':
         return equipment(s, at ?? s.now)
+      case 'overview':
+        return overview(s, at ?? s.now)
       case 'yard':
-        return collectYard(s.query, s.config, yardCraneWork(s.eventLog()), craneWork.cranes(s.eventLog()), yardAges, at ?? s.now)
+        return yard(s, at ?? s.now)
       case 'vesselStatus':
         return collectVesselStatusInput(s.query, s.config, need())
       case 'vesselSlots':

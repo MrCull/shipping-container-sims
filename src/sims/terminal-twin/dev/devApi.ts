@@ -48,6 +48,7 @@ import type { OverlayState } from '../modules/overlays'
 import type { AutoRungName, QualityLevel, QualitySetting } from '../modules/quality'
 import { useAudioStore } from '@/stores/audio'
 import { usePerfStore, type PerfStats } from '../store/perfStore'
+import { useInfoStore } from '../store/infoStore'
 import { useThemeStore, type Theme } from '../store/themeStore'
 import { sceneStateOf } from '../modules/sceneDriver'
 import type { SceneState } from '../modules/sceneState'
@@ -233,7 +234,8 @@ export interface TwinDebugState {
 
 export interface TwinDashboardState {
   open: boolean
-  tab: 'charts' | 'report'
+  /** The page it shows (`InfoPage['page']`); null while closed. */
+  tab: string | null
   group: string
   bucketing: 'hour' | 'shift'
   rendered: DashboardRendered | null
@@ -288,9 +290,10 @@ export function installDevApi(store: ReturnType<typeof useTwinStore>): () => voi
     }
   }
 
+  const info = useInfoStore
   const dashboardState = (): TwinDashboardState => ({
-    open: store.dashboardOpen,
-    tab: store.dashboardTab,
+    open: info().page !== null,
+    tab: info().page?.page ?? null,
     group: store.dashboardGroup,
     bucketing: store.dashboardBucketing,
     rendered: store.dashboardRendered,
@@ -406,9 +409,8 @@ export function installDevApi(store: ReturnType<typeof useTwinStore>): () => voi
     openDashboard: async (opts = {}) => {
       if (opts.group) store.dashboardGroup = opts.group as typeof store.dashboardGroup
       if (opts.bucketing) store.dashboardBucketing = opts.bucketing
-      store.setDashboardTab(opts.tab ?? 'charts')
-      if (!store.dashboardOpen) store.toggleDashboard()
-      await store.refreshDashboard()
+      info().open({ page: opts.tab ?? 'charts' })
+      await info().refresh()
       return dashboardState()
     },
     atmosphere: () => ({
@@ -424,7 +426,7 @@ export function installDevApi(store: ReturnType<typeof useTwinStore>): () => voi
       following: store.following,
       followNextPending: store.followNextPending,
       overlaysVisible: store.overlaysVisible,
-      dashboardOpen: store.dashboardOpen,
+      dashboardOpen: info().page !== null,
       helpOpen: store.helpOpen,
       reportOpen: store.reportOpen,
       feedOpen: store.feedOpen,

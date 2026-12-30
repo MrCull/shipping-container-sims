@@ -1,5 +1,5 @@
 /**
- * The pages of the info window (#513), as small typed values: what a link points at and what the history holds. Which of
+ * The pages of the Dashboard, the info window (#513, #518), as small typed values: what a link points at and what the history holds. Which of
  * them exist, and what draws them, is the registry's business (`components/info/pages.ts`); a link to a page that does
  * not exist yet shows as plain text.
  */
@@ -8,6 +8,11 @@
 export type MachineKind = 'sts' | 'shc' | 'asc'
 
 export type InfoPage =
+  /** The whole terminal at a glance: the Dashboard's front page. */
+  | { page: 'overview' }
+  /** The KPI charts, and the final report of the run. */
+  | { page: 'charts' }
+  | { page: 'report' }
   /** Every machine of every type. */
   | { page: 'equipment' }
   /** Every machine of one type. */

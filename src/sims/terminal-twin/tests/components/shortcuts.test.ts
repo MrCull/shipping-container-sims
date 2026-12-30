@@ -28,6 +28,7 @@ vi.mock('../../modules/engineClient', () => ({
 }))
 
 const { useTwinStore } = await import('../../store/twinStore')
+const { useInfoStore } = await import('../../store/infoStore')
 const { useTwinShortcuts } = await import('../../composables/useTwinShortcuts')
 const { default: ShortcutHelp } = await import('../../components/modals/ShortcutHelp.vue')
 
@@ -96,9 +97,9 @@ describe('keyboard shortcuts', () => {
   it('B toggles the dashboard, O the overlays, F follows the selection and Esc unwinds inspector then selection', async () => {
     const store = await boot()
     await press('b')
-    expect(store.dashboardOpen).toBe(true)
+    expect((useInfoStore().page !== null)).toBe(true)
     await press('b')
-    expect(store.dashboardOpen).toBe(false)
+    expect((useInfoStore().page !== null)).toBe(false)
     expect(store.overlaysVisible).toBe(true)
     await press('o')
     expect(store.overlaysVisible).toBe(false)
@@ -136,8 +137,8 @@ describe('keyboard shortcuts', () => {
     const store = await boot()
     const field = wrapper!.get('[data-testid=field]').element as HTMLInputElement
     field.focus()
-    const before = { paused: store.paused, speed: store.speed, events: events(), overlays: store.overlaysVisible, help: store.helpOpen, dash: store.dashboardOpen, following: store.following }
+    const before = { paused: store.paused, speed: store.speed, events: events(), overlays: store.overlaysVisible, help: store.helpOpen, dash: (useInfoStore().page !== null), following: store.following }
     for (const key of [' ', '3', '0', '.', 'f', 'b', 'w', 'a', 'o', '?', 'Escape']) await press(key, field)
-    expect({ paused: store.paused, speed: store.speed, events: events(), overlays: store.overlaysVisible, help: store.helpOpen, dash: store.dashboardOpen, following: store.following }).toEqual(before)
+    expect({ paused: store.paused, speed: store.speed, events: events(), overlays: store.overlaysVisible, help: store.helpOpen, dash: (useInfoStore().page !== null), following: store.following }).toEqual(before)
   })
 })

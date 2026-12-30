@@ -176,6 +176,9 @@ export function collectYardCranes(q: SimQuery, config: Pick<ScenarioConfig, 'yar
 
 // ---- Figures over several cranes ----
 
+/** The cranes with a job in hand now; stepping aside for the block's other crane is none. */
+export const busyYardCranes = (cranes: readonly YardCrane[]): YardCrane[] => cranes.filter((c) => c.now.task !== null && c.now.task !== 'clear')
+
 export const totalYardSplit = (cranes: readonly YardCrane[]): YardSplit =>
   cranes.reduce((sum, c) => {
     for (const a of YARD_ACTIVITIES) sum[a] += c.split[a]

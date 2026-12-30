@@ -1,6 +1,6 @@
 /**
- * #169: one ordered Esc. Each press closes only the topmost open thing: setup dialog, saves dialog, dashboard, Colour by,
- * Run to, shortcut help, info window, bay viewer, right inspector, and last the selection. The pure stack in modules/escape.ts.
+ * #169: one ordered Esc. Each press closes only the topmost open thing: setup dialog, saves dialog, Run to,
+ * shortcut help, the Dashboard (info window), Colour by, bay viewer, right inspector, and last the selection. The pure stack in modules/escape.ts.
  */
 import { describe, expect, it } from 'vitest'
 import { escapeTarget, type EscapeState, type EscapeTarget } from '../modules/escape'
@@ -10,7 +10,6 @@ const closed: EscapeState = {
   hasScenario: true,
   loading: false,
   savesOpen: false,
-  dashboardOpen: false,
   colourByOpen: false,
   runToOpen: false,
   hudMenuOpen: false,
@@ -25,7 +24,6 @@ const closed: EscapeState = {
 /** The flag each target clears when Esc closes it (what the shortcut handler does to the store). */
 const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
   saves: 'savesOpen',
-  dashboard: 'dashboardOpen',
   colourBy: 'colourByOpen',
   runTo: 'runToOpen',
   hudMenu: 'hudMenuOpen',
@@ -83,17 +81,12 @@ describe('escapeTarget', () => {
     expect(escapeTarget({ ...closed, inspectorOpen: false, selected: true })).toBe('selection')
   })
 
-  it('needs a scenario for the dashboard', () => {
-    expect(escapeTarget({ ...closed, dashboardOpen: true, hasScenario: false })).toBeNull()
-  })
-
   it('closes every open thing one press at a time, in the spec order', () => {
     const all: EscapeState = {
       phase: 'running',
       hasScenario: true,
       loading: false,
       savesOpen: true,
-      dashboardOpen: true,
       colourByOpen: true,
       runToOpen: true,
       hudMenuOpen: true,
@@ -104,24 +97,26 @@ describe('escapeTarget', () => {
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['saves', 'dashboard', 'colourBy', 'runTo', 'hudMenu', 'help', 'info', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['saves', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
   })
 
-  it('puts the popups before help and the bay viewer, and both before the inspector', () => {
-    expect(escapeTarget({ ...closed, colourByOpen: true, helpOpen: true, bayViewerOpen: true, inspectorOpen: true })).toBe('colourBy')
+  it('puts the popups before the bay viewer, help over them all, and both before the inspector', () => {
+    expect(escapeTarget({ ...closed, colourByOpen: true, helpOpen: true, bayViewerOpen: true, inspectorOpen: true })).toBe('help')
+    expect(escapeTarget({ ...closed, colourByOpen: true, bayViewerOpen: true, inspectorOpen: true })).toBe('colourBy')
     expect(escapeTarget({ ...closed, runToOpen: true, helpOpen: true, bayViewerOpen: true, inspectorOpen: true })).toBe('runTo')
     expect(escapeTarget({ ...closed, helpOpen: true, bayViewerOpen: true, inspectorOpen: true })).toBe('help')
     expect(escapeTarget({ ...closed, bayViewerOpen: true, inspectorOpen: true })).toBe('bayViewer')
   })
 
-  it('closes the info window before what it covers, and after the dashboard and help that open over it', () => {
-    expect(escapeTarget({ ...closed, infoOpen: true, dashboardOpen: true })).toBe('dashboard')
+  it('closes the Dashboard before what it covers, and after the top bar\'s menus and help that open over it', () => {
+    expect(escapeTarget({ ...closed, infoOpen: true, runToOpen: true })).toBe('runTo')
+    expect(escapeTarget({ ...closed, infoOpen: true, hudMenuOpen: true })).toBe('hudMenu')
+    expect(escapeTarget({ ...closed, infoOpen: true, colourByOpen: true })).toBe('info')
     expect(escapeTarget({ ...closed, infoOpen: true, helpOpen: true })).toBe('help')
     expect(escapeTarget({ ...closed, infoOpen: true, gatehouseOpen: true, bayViewerOpen: true, inspectorOpen: true, selected: true })).toBe('info')
   })
 
   it('puts the dialogs before the popups', () => {
     expect(escapeTarget({ ...closed, savesOpen: true, colourByOpen: true, runToOpen: true })).toBe('saves')
-    expect(escapeTarget({ ...closed, dashboardOpen: true, colourByOpen: true, runToOpen: true })).toBe('dashboard')
   })
 })
