@@ -120,11 +120,11 @@ test('the plan preview follows the counts and an impossible configuration cannot
   await dialog.locator('input[name="yard-blocks"]').fill('12')
   await dialog.locator('input[name="yard-blocks"]').dispatchEvent('change')
   await expect(dialog.locator('[data-testid^="tt-plan-block-"]')).toHaveCount(12)
-  // 16 blocks need 512 m of frontage: a 400 m quay is an error and Start is disabled
+  // 16 blocks need 496 m of frontage: a 400 m quay is an error and Start is disabled
   await dialog.locator('input[name="yard-blocks"]').fill('16')
   await dialog.locator('input[name="yard-blocks"]').dispatchEvent('change')
   await dialog.locator('input[name="quayLength"]').fill('400')
-  await expect(dialog.getByText('16 blocks need 512 m of frontage; the quay is 400 m')).toBeVisible()
+  await expect(dialog.getByText('16 blocks need 496 m of frontage; the quay is 400 m')).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Start', exact: true })).toBeDisabled()
   await dialog.locator('input[name="quayLength"]').fill('850')
   await expect(dialog.getByRole('button', { name: 'Start', exact: true })).toBeEnabled()
