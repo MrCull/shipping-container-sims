@@ -26,3 +26,9 @@ export function lastWhere<T>(list: readonly T[], ok: (x: T) => boolean): T | und
 
 /** "STS2" before "STS10". */
 export const byId = (a: { id: string }, b: { id: string }): number => a.id.localeCompare(b.id, 'en', { numeric: true })
+
+/** Share (0 to 100) of one state in a split. */
+export function shareOf(states: readonly { id: string; value: number }[], id: string): number {
+  const total = states.reduce((n, s) => n + s.value, 0)
+  return total > 0 ? (100 * (states.find((s) => s.id === id)?.value ?? 0)) / total : 0
+}

@@ -13,6 +13,7 @@ import { yardCraneIds } from '../../modules/yardCranes'
 import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { t, type MessageKey } from '../../i18n/messages'
 import BlockPage from './BlockPage.vue'
+import EquipmentPage from './EquipmentPage.vue'
 import QuayCranePage from './QuayCranePage.vue'
 import QuayCranesPage from './QuayCranesPage.vue'
 import YardPage from './YardPage.vue'
@@ -54,6 +55,7 @@ interface MachinePages {
   machine: Component
 }
 
+/** In the order a box off a ship meets them, which is the order of the tabs. */
 const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
   sts: {
     name: 'info.sts.name',
@@ -62,6 +64,14 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     query: 'quayCranes',
     type: QuayCranesPage,
     machine: QuayCranePage,
+  },
+  shc: {
+    name: 'info.shc.name',
+    all: 'info.shc.all',
+    ids: (c) => (c.shcs ?? []).map((s) => s.id),
+    query: 'shuttles',
+    type: ShuttlesPage,
+    machine: ShuttlePage,
   },
   asc: {
     name: 'info.asc.name',
@@ -72,19 +82,15 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     type: YardCranesPage,
     machine: YardCranePage,
   },
-  shc: {
-    name: 'info.shc.name',
-    all: 'info.shc.all',
-    ids: (c) => (c.shcs ?? []).map((s) => s.id),
-    query: 'shuttles',
-    type: ShuttlesPage,
-    machine: ShuttlePage,
-  },
 }
 
-/** Side by side at the top: the machine types this scenario has, and the yard. */
+/** The machine types this scenario has. */
+const machineTypes = (config: ScenarioConfig) => (Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]).filter(([, m]) => m.ids(config).length > 0)
+
+/** Side by side at the top: all equipment, each machine type, and the yard. */
 const mainTabs = (config: ScenarioConfig): InfoLinkTo[] => [
-  ...(Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]).filter(([, m]) => m.ids(config).length > 0).map(([kind, m]): InfoLinkTo => ({ to: { page: 'type', kind }, label: t(m.name) })),
+  { to: { page: 'equipment' }, label: t('info.all.name') },
+  ...machineTypes(config).map(([kind, m]): InfoLinkTo => ({ to: { page: 'type', kind }, label: t(m.name) })),
   ...((config.yard?.blocks ?? []).length > 0 ? [{ to: { page: 'yard' }, label: t('info.yard.name') } satisfies InfoLinkTo] : []),
 ]
 
@@ -116,8 +122,10 @@ function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig
 export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
   if (page.page === 'yard') return yardPageDef(config)
   if (page.page === 'block') return blockPageDef(page, config)
-  const entries = Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]
-  const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind && m.ids(config).length > 0 : m.ids(config).includes(page.id)))
+  const above: InfoLinkTo = { to: { page: 'equipment' }, label: t('info.all.path') }
+  const types = machineTypes(config)
+  if (page.page === 'equipment') return types.length > 0 ? { component: EquipmentPage, title: t('info.all.name'), path: [], tabs: mainTabs(config), machines: [], query: 'equipment', entityId: null } : null
+  const entry = types.find(([kind, m]) => (page.page === 'type' ? kind === page.kind : m.ids(config).includes(page.id)))
   if (!entry) return null
   const [kind, m] = entry
   const type: InfoPage = { page: 'type', kind }
@@ -126,6 +134,6 @@ export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef
     query: m.query,
     machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: label(id) }))],
   }
-  if (page.page === 'machine') return { ...base, component: m.machine, title: label(page.id), path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
-  return { ...base, component: m.type, title: t(m.name), path: [], tabs: mainTabs(config), entityId: null }
+  if (page.page === 'machine') return { ...base, component: m.machine, title: label(page.id), path: [above, { to: type, label: t(m.name) }], tabs: [], entityId: page.id }
+  return { ...base, component: m.type, title: t(m.name), path: [above], tabs: mainTabs(config), entityId: null }
 }
