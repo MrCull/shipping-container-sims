@@ -624,8 +624,7 @@ def build_superstructure(h, m, lod):
     z0 = max(z_low, z1 - perimeter / 1.87)       # the funnel region of the atlas keeps its proportions
     cw, cl = fw / 2 + 1.6, fl / 2 + 0.8
     box(m, (fc - cl, -cw, zD), (fc + cl if h.gaps else max(fc + cl, hx0 + 0.1), cw, z0), 'white', ('+x', '-x', '+y', '-y', '+z'))
-    if h.gaps:
-        build_engine_deck(h, m, lod, fc, cl, cw)
+    build_engine_deck(h, m, lod, fc, cl, cw)
     if lod == 0:
         for side in (-1, 1):
             for k in range(max(2, int((z0 - zD) / 5))):
@@ -643,13 +642,18 @@ def build_superstructure(h, m, lod):
 
 
 def build_engine_deck(h, m, lod, fc, cl, cw):
-    """Ventilation houses beside the engine casing, out to the side passages: a tall one against the casing, a low one with
-    fan heads outboard of it."""
+    """Ventilation houses beside the engine casing, out to the side passages: on the biggest ships a tall one against the
+    casing and a low one outboard of it, on the others one low house. Fan heads and a provision crane stand on the low one."""
     zD = h.zD
     edge = h.half_breadth(fc, zD) - 2.6
-    step = cw + 0.5 * (edge - cw)
+    if h.gaps:
+        step, low = cw + 0.5 * (edge - cw), zD + 5.2
+        houses = ((cw, step, zD + 9.0, 0.5), (step, edge, low, 1.2))
+    else:
+        step, low = cw, zD + 3.2
+        houses = ((cw, edge, low, 0.3),)
     for side in (-1, 1):
-        for y0, y1, top, inset in ((cw, step, zD + 9.0, 0.5), (step, edge, zD + 5.2, 1.2)):
+        for y0, y1, top, inset in houses:
             x0, x1 = fc - cl + inset, fc + cl - inset
             ya, yb = sorted((side * y0, side * y1))
             box(m, (x0, ya, zD), (x1, yb, top), 'white', ('+x', '-x', '+z', '+y' if side > 0 else '-y'))
@@ -660,11 +664,21 @@ def build_engine_deck(h, m, lod, fc, cl, cw):
                         plate(m, [(x, ym - w, z), (x, ym + w, z), (x, ym + w, z + 0.45), (x, ym - w, z + 0.45)], 'machinery', (s, 0, 0))
                 railing(m, [(x0 + 0.1, side * y0, top), (x0 + 0.1, side * (y1 - 0.1), top), (x1 - 0.1, side * (y1 - 0.1), top), (x1 - 0.1, side * y0, top)], post_every=5.0)
         if lod == 0:
-            for x in (fc - 2.6, fc + 2.6):
-                for t in (0.3, 0.7):                             # mushroom fan heads
+            reach = min(2.6, cl - 1.6)
+            for x in (fc - reach, fc + reach):
+                for t in (0.3, 0.7) if h.gaps else (0.35,):      # mushroom fan heads
                     y = side * (step + t * (edge - step))
-                    m.cylinder((x, y, zD + 5.2), 0.45, 1.0, 6, sw('white'))
-                    m.cylinder((x, y, zD + 6.2), 0.85, 0.45, 8, sw('white'))
+                    m.cylinder((x, y, low), 0.45, 1.0, 6, sw('white'))
+                    m.cylinder((x, y, low + 1.0), 0.85, 0.45, 8, sw('white'))
+        if lod < 2:
+            # Provision crane: a pedestal at the outboard edge, its jib stowed fore and aft.
+            y, tall, jib = side * (edge - 0.9), 3.4, cl + 0.8
+            beam(m, (fc, y, low), (fc, y, low + tall), 0.8, 'white', 6 if lod == 0 else 4)
+            beam(m, (fc + 0.9, y, low + tall), (fc - jib, y, low + tall + 0.5), 0.5, 'white')
+            if lod == 0:
+                box(m, (fc - 0.5, y - 0.75, low + tall - 0.6), (fc + 1.1, y + 0.75, low + tall + 0.5), 'white', ALL)
+                beam(m, (fc - jib + 0.3, y, low + tall + 0.3), (fc - jib + 0.3, y, low + tall - 0.9), 0.1, 'machinery', 3)
+                beam(m, (fc - jib + 0.3, y, low + tall - 1.3), (fc - jib + 0.3, y, low + tall - 0.9), 0.35, 'lifeboat')
 
 
 def build_lifeboat(m, cx, cy, cz, side, lod):
