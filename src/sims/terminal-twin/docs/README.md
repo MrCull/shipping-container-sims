@@ -41,6 +41,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/crane-plan-report.md](reports/crane-plan-report.md) | Crane plan (#288): peak-day cost against main, predicted against actual finish, conflict and rail wait. |
 | [reports/shuttle-lanes-report.md](reports/shuttle-lanes-report.md) | Lanes behind the crane and shuttles that keep apart: overlaps, moves per hour and plan times before and after (engine 0.84.0 to 0.85.0). |
 | [reports/pad-rows-report.md](reports/pad-rows-report.md) | A second row of WTP pads: moves per hour, overlaps and plan times with one row and two (engine 0.88.0). |
+| [reports/yard-crane-hoist-report.md](reports/yard-crane-hoist-report.md) | Yard cranes at the published hoist speed: quay crane pace against TTI's 28, where a crane's time goes, plan times (#571). |
 | [reports/experiment-pad-selection-report.md](reports/experiment-pad-selection-report.md) | First measured experiment (#318): WTP pad selection `balanced` vs `nearest-box` on the TTI Algeciras baseline, paired over seeds. |
 
 ## Keeping these docs current

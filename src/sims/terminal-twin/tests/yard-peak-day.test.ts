@@ -14,13 +14,18 @@ import { overviewLead } from '../modules/infoOverviewText'
 import { shareOf } from '../modules/infoPeriod'
 import { collectShuttles } from '../modules/shuttles'
 import { averageYardCrane, collectYardCranes, sortYardCranes, totalYardHourly, YARD_ACTIVITIES } from '../modules/yardCranes'
+import { DEFAULT_ASC_KINEMATICS } from '../scenario/builder'
 import { presets } from '../scenario/presets'
 import { createCraneWorkReader } from '../worker/craneWork'
 import { createShuttleWorkReader } from '../worker/shuttleWork'
 import { createYardCraneReader } from '../worker/yardCraneWork'
 
 const NOW_S = 28_800
-const sim = createSimulation(presets['TTI Algeciras, peak day']())
+// the figures were measured with the default yard crane hoist, slower than the preset's (#571): with cranes still waiting for
+// boxes at 8 hours, the waits these pages show have something to count
+const peakDay = presets['TTI Algeciras, peak day']()
+peakDay.kinematics.asc = DEFAULT_ASC_KINEMATICS
+const sim = createSimulation(peakDay)
 const ages = startAges(sim.query)
 sim.runUntil({ time: NOW_S })
 const quayLogs = createCraneWorkReader().cranes(sim.eventLog())

@@ -1,6 +1,6 @@
 /** Spec #116 / #117: the STS time breakdown from an event log, and the peak-day measurement it exists for. */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, STS_TIME_BUCKETS, stsProductivity } from '../engine'
+import { createSimulation, formatStsProductivity, STS_TIME_BUCKETS, stsProductivity } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import type { EngineEvent } from '../engine'
 
@@ -31,6 +31,30 @@ describe('stsProductivity', () => {
     expect(STS_TIME_BUCKETS.reduce((n, b) => n + s1.buckets[b], 0)).toBeCloseTo(s1.windowS)
     expect(r.share.box).toBeCloseTo(200 / 700)
     expect(s1.grossMovesPerHour).toBeCloseTo((2 * 3600) / 700)
+  })
+
+  it('#571: also counts moves per hour with work on a vessel, and the same without hatch covers, lashing and boom moves', () => {
+    const log = [
+      ev(0, 'WorkPackageStarted', { stsId: 'S1', packageId: 'WP1' }),
+      ev(0, 'StsBoomStarted', { stsId: 'S1', op: 'lower', segments: [] }),
+      ev(50, 'StsBoomCompleted', { stsId: 'S1', op: 'lower' }),
+      ev(50, 'StsMoveStarted', { stsId: 'S1' }),
+      ev(100, 'StsGrounded', { stsId: 'S1', containerId: 'A' }),
+      ev(100, 'StsWaitingForHatch', { stsId: 'S1' }),
+      ev(150, 'StsHatchStarted', { stsId: 'S1' }),
+      ev(300, 'StsLoadStarted', { stsId: 'S1' }),
+      ev(300, 'StsWaitingForBox', { stsId: 'S1' }),
+      ev(400, 'StsBoxWaitEnded', { stsId: 'S1' }),
+      ev(500, 'StsLoaded', { stsId: 'S1', containerId: 'B' }),
+      ev(500, 'StsWorkComplete', { stsId: 'S1' }),
+    ]
+    const r = stsProductivity(log, 1000)
+    for (const row of [r.rows[0], r.total]) {
+      expect(row.grossMovesPerHour).toBeCloseTo((2 * 3600) / 1000)
+      expect(row.workingMovesPerHour).toBeCloseTo((2 * 3600) / 500)
+      expect(row.noHatchMovesPerHour).toBeCloseTo((2 * 3600) / (500 - 50 - 50 - 150)) // the box wait still counts
+    }
+    expect(formatStsProductivity(r)).toMatch(/moves\/h +working\/h +no hatch\/h/)
   })
 
   it('#301: boom transitions and boom turns inside a planned cycle (bridge passage) go to the boom bucket', () => {

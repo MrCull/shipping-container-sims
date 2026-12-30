@@ -1,6 +1,7 @@
 /** TT-15: the three presets load, validate cleanly and run headless to their end condition with every invariant passing. */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, validateScenario } from '../engine'
+import { DEFAULT_ASC_KINEMATICS } from '../scenario/builder'
 import { IMPORTS_READY_PCT, presets, TTI_BAYS, TTI_MOVES_SCALE } from '../scenario/presets'
 
 describe('presets', () => {
@@ -23,6 +24,14 @@ describe('presets', () => {
     const ts = c.vessels.reduce((n, v) => n + (v.dischargeTransshipment ?? 0) + v.transshipment, 0)
     expect(ts / boxes).toBeGreaterThan(0.8)
     expect(ts / boxes).toBeLessThan(0.9)
+  })
+
+  it('#571: yard cranes hoist at 36 m/min loaded and 72 m/min empty, their gantry and trolley as by default', () => {
+    for (const make of Object.values(presets)) {
+      const asc = make().kinematics.asc!
+      expect([asc.hoistLoaded.vMax * 60, asc.hoistEmpty.vMax * 60]).toEqual([36, 72])
+      expect(asc).toMatchObject({ gantry: DEFAULT_ASC_KINEMATICS.gantry, trolley: DEFAULT_ASC_KINEMATICS.trolley })
+    }
   })
 
   it.each(['TTI Algeciras baseline', 'TTI Algeciras, peak day'])('#165: %s calls carry the volumes of TTI_MOVES_SCALE (#165, #188)', (name) => {

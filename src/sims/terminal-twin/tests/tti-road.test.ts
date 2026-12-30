@@ -90,10 +90,9 @@ describe('TTI trucks in a run', () => {
   sim.runUntil({ time: 2400 })
   const g = landsideGraphOf(config)
   const log = sim.eventLog()
-  const trucks = sim.query.trucks()
 
   it('lets trucks run and keeps every invariant at zero', { timeout: 120000 }, () => {
-    expect(trucks.length).toBeGreaterThan(5)
+    expect(firstMotion.size).toBeGreaterThan(5) // every truck that came: those still on site depend on how quickly the yard serves them
     expect(sim.invariantReport().violations).toEqual([])
   })
 
