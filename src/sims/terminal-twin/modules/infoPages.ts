@@ -14,8 +14,8 @@ export type InfoPage =
   | { page: 'machine'; id: string }
   /** The whole yard. */
   | { page: 'yard' }
-  /** One yard block, by its id. */
-  | { page: 'block'; id: string }
+  /** One yard block, by its id; `bay` is the one to show end on, else the page picks it. */
+  | { page: 'block'; id: string; bay?: number }
 
 export const pageKey = (p: InfoPage): string => (p.page === 'type' ? `type:${p.kind}` : p.page === 'yard' ? 'yard' : `${p.page}:${p.id}`)
 export const samePage = (a: InfoPage, b: InfoPage): boolean => pageKey(a) === pageKey(b)

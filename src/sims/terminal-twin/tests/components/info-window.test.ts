@@ -248,9 +248,8 @@ it('goes from block to block with the strip, its arrows and the arrow keys, and 
   info.open({ page: 'block', id: 'B01' })
   const w = show(InfoWindow)
   await flushPromises()
-  expect(id(w, 'tt-info-path').text()).toContain('Yard')
-  expect(id(w, 'tt-info-path').find('button').exists()).toBe(false) // the whole yard has no page yet
-  expect(id(w, 'tt-info-pick').findAll('option').map((o) => o.text())).toEqual(['Block B01', 'Block B02'])
+  expect(id(w, 'tt-info-path').get('button').text()).toBe('Yard')
+  expect(id(w, 'tt-info-pick').findAll('option').map((o) => o.text())).toEqual(['Whole yard', 'Block B01', 'Block B02'])
   expect(id(w, 'tt-info-next-block').attributes('aria-label')).toBe('Next block, B02')
   await press(w, 'tt-info-next-block')
   expect(title(w)).toBe('Block B02')
@@ -279,6 +278,35 @@ it('goes from block to block with the strip, its arrows and the arrow keys, and 
   expect(title(w)).toBe('B01 LSTP crane')
 })
 
+it('compares the blocks in a table that sorts both ways, and opens a bay from the map', async () => {
+  const store = await boot('landside-morning-peak', 900)
+  const info = useInfoStore()
+  info.open({ page: 'yard' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(title(w)).toBe('Yard')
+  expect(w.findAll('[data-testid^=tt-info-tab-]').map((b) => b.text())).toEqual(['Quay cranes', 'Yard cranes', 'Yard'])
+  expect(w.find('[data-testid=tt-info-next-block]').exists()).toBe(false) // no block on show, so nothing to step from
+  const order = () => w.findAll('[data-testid=tt-info-block-row]').map((r) => r.attributes('data-id'))
+  await press(w, 'tt-info-sort-block')
+  expect(order()).toEqual(['B01', 'B02'])
+  await press(w, 'tt-info-sort-block')
+  expect(order()).toEqual(['B02', 'B01'])
+  await press(w, 'tt-info-sort-full')
+  const [most, least] = [...(info.data!.value as YardData).blocks].sort((a, b) => b.fill - a.fill)
+  expect(order()[0]).toBe(most.id)
+  expect(id(w, 'tt-info-sort-full').element.closest('th')!.getAttribute('aria-sort')).toBe('descending')
+  await press(w, 'tt-info-sort-full')
+  if (most.fill > least.fill) expect(order()[0]).toBe(least.id)
+
+  // happy-dom has no layout: a map of 1 pixel, clicked three quarters down
+  await id(w, 'tt-info-map-B02').trigger('click', { clientX: 0, clientY: 0.75 })
+  await flushPromises()
+  expect(title(w)).toBe('Block B02')
+  const bays = store.config!.yard!.blocks[1].bays ?? 0
+  expect(id(w, 'tt-info-bay').text()).toBe(`Bay ${Math.ceil(0.75 * bays)} of ${bays}, end on`)
+})
+
 it('shows a block from the side and a bay of it end on, with what a box is', async () => {
   const store = await boot('rehandle-random-yard', 1)
   await store.controller()!.runUntil({ eventType: 'RehandleRequired' })
@@ -292,7 +320,7 @@ it('shows a block from the side and a bay of it end on, with what a box is', asy
   expect(w.findAll('[data-testid^=tt-info-row-] .box')).toHaveLength(block.boxes.length)
   expect(id(w, 'tt-info-to-dig').text()).toContain(`${block.toDig} of ${block.wanted}`)
 
-  const bay = worstBay(block)
+  let bay = worstBay(block)
   expect(id(w, 'tt-info-bay').text()).toBe(`Bay ${bay} of ${block.bays}, end on`)
   const digs = boxesInBay(block, bay).filter((b) => b.inWay)
   expect(digs.length).toBeGreaterThan(0)
@@ -300,7 +328,13 @@ it('shows a block from the side and a bay of it end on, with what a box is', asy
   const cells = w.findAll('.cell').filter((c) => c.text() !== '')
   expect(cells.map((c) => c.text()).sort()).toEqual(digs.map((b) => String(b.inWay)).sort())
   await cells[0].trigger('pointerenter')
-  expect(id(w, 'tt-info-box-says').text()).toMatch(/^\w+\. Row \d, bay [\d-]+, \d up: (20|40) ft, .+ days in the yard\. Wanted, \d in its way\.$/)
+  expect(id(w, 'tt-info-box-says').text()).toMatch(/^\w+\. Row \d, bay [\d-]+, \d up: (20|40) ft, .+ days in the yard\. Wanted by .+, \d in its way: \w+(, \w+)*\.$/)
+  expect(w.findAll('.cell.over').length).toBeGreaterThan(0)
+  await press(w, 'tt-info-next-dig')
+  const first = block.boxes.find((b) => b.id === block.next[0].id)!
+  expect(id(w, 'tt-info-bay').text()).toContain(`Bay ${first.bay} of`)
+  expect(id(w, 'tt-info-box-says').text()).toContain(first.id)
+  bay = first.bay
 
   // no colour of the boxes is one a crane's work has, and the numbers belong to digging only
   await press(w, 'tt-info-box-colour-kind')

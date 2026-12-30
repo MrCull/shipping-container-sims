@@ -15,6 +15,7 @@ import { t, type MessageKey } from '../../i18n/messages'
 import BlockPage from './BlockPage.vue'
 import QuayCranePage from './QuayCranePage.vue'
 import QuayCranesPage from './QuayCranesPage.vue'
+import YardPage from './YardPage.vue'
 import YardCranePage from './YardCranePage.vue'
 import YardCranesPage from './YardCranesPage.vue'
 
@@ -71,6 +72,22 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
   },
 }
 
+/** Side by side at the top: the machine types this scenario has, and the yard. */
+const mainTabs = (config: ScenarioConfig): InfoLinkTo[] => [
+  ...(Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]).filter(([, m]) => m.ids(config).length > 0).map(([kind, m]): InfoLinkTo => ({ to: { page: 'type', kind }, label: t(m.name) })),
+  ...((config.yard?.blocks ?? []).length > 0 ? [{ to: { page: 'yard' }, label: t('info.yard.name') } satisfies InfoLinkTo] : []),
+]
+
+const blockLinks = (config: ScenarioConfig): InfoLinkTo[] => [
+  { to: { page: 'yard' }, label: t('info.yard.all') },
+  ...(config.yard?.blocks ?? []).map((b): InfoLinkTo => ({ to: { page: 'block', id: b.id }, label: t('info.yard.block', { id: b.id }) })),
+]
+
+function yardPageDef(config: ScenarioConfig): InfoPageDef | null {
+  if ((config.yard?.blocks ?? []).length === 0) return null
+  return { component: YardPage, title: t('info.yard.name'), path: [], tabs: mainTabs(config), machines: blockLinks(config), query: 'yard', entityId: null }
+}
+
 function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig): InfoPageDef | null {
   const ids = (config.yard?.blocks ?? []).map((b) => b.id)
   if (!ids.includes(page.id)) return null
@@ -79,7 +96,7 @@ function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig
     title: t('info.yard.block', { id: page.id }),
     path: [{ to: { page: 'yard' }, label: t('info.yard.name') }],
     tabs: [],
-    machines: ids.map((id): InfoLinkTo => ({ to: { page: 'block', id }, label: t('info.yard.block', { id }) })),
+    machines: blockLinks(config),
     query: 'yard',
     entityId: page.id,
   }
@@ -87,7 +104,7 @@ function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig
 
 /** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */
 export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
-  if (page.page === 'yard') return null
+  if (page.page === 'yard') return yardPageDef(config)
   if (page.page === 'block') return blockPageDef(page, config)
   const entries = Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]
   const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind : m.ids(config).includes(page.id)))
@@ -100,6 +117,5 @@ export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef
     machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: label(id) }))],
   }
   if (page.page === 'machine') return { ...base, component: m.machine, title: label(page.id), path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
-  const tabs = entries.filter(([, x]) => x.ids(config).length > 0).map(([k, x]): InfoLinkTo => ({ to: { page: 'type', kind: k }, label: t(x.name) }))
-  return { ...base, component: m.type, title: t(m.name), path: [], tabs, entityId: null }
+  return { ...base, component: m.type, title: t(m.name), path: [], tabs: mainTabs(config), entityId: null }
 }

@@ -53,6 +53,7 @@ describe('the yard blocks', () => {
   it('counts the boxes, and the wanted ones that need digging out', () => {
     expect(data.blocks).toHaveLength(16)
     expect([total((b) => b.boxes.length), total((b) => b.wanted), total((b) => b.toDig), total((b) => b.lifts)]).toEqual([11_353, 1444, 378, 413])
+    expect(data.toCome).toBe(1721)
     expect(Math.round(100 * ownKind(data.blocks)!)).toBe(91)
   })
 

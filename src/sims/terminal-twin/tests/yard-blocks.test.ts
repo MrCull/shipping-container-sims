@@ -35,6 +35,10 @@ describe.each(['rehandle-random-yard', 'yard-grouped', 'transshipment-a-to-b', '
     for (const b of data.blocks) {
       expect(b.boxes.filter((x) => x.inWay !== null)).toHaveLength(b.wanted)
       expect(b.boxes.filter((x) => x.inWay)).toHaveLength(b.toDig)
+      for (const x of b.boxes) {
+        expect(x.over).toHaveLength(x.inWay ?? 0)
+        for (const id of x.over) expect(b.boxes.find((y) => y.id === id)!.tier).toBeGreaterThan(x.tier)
+      }
       expect(b.next.length).toBe(Math.min(5, b.toDig))
       expect(b.fill).toBeCloseTo(b.boxes.reduce((n, x) => n + x.span, 0) / (b.bays * b.rows * b.tiers), 9)
       const most = (bay: number) => boxesInBay(b, bay).filter((x) => x.inWay).length
@@ -54,7 +58,7 @@ it('counts trucks and the boxes they bring as the engine logged them', () => {
 })
 
 describe('the colours', () => {
-  const box = (over: Partial<YardBox>): YardBox => ({ id: 'X', bay: 1, row: 1, tier: 1, span: 1, kind: 'import', sinceS: 0, inWay: null, ...over })
+  const box = (over: Partial<YardBox>): YardBox => ({ id: 'X', bay: 1, row: 1, tier: 1, span: 1, kind: 'import', sinceS: 0, inWay: null, over: [], vesselId: null, ...over })
 
   it('deepens with every box in the way, and has a grey for a box no ship wants', () => {
     expect([null, 0, 1, 3, 7].map((inWay) => boxClass('dig', box({ inWay }), 0))).toEqual(['rest', 'clear', 'dig-1', 'dig-3', 'dig-4'])

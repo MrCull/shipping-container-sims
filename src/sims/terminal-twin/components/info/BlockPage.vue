@@ -1,15 +1,15 @@
 <script setup lang="ts">
 /** One yard block: its two cranes on either side of its boxes, what has to be dug out next, and how long quay cranes waited for it. */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import BlockBoxes from './BlockBoxes.vue'
 import BlockCrane from './BlockCrane.vue'
 import BlockStrip from './BlockStrip.vue'
 import FillStrategy from './FillStrategy.vue'
 import HourBars from './HourBars.vue'
-import InfoLink from './InfoLink.vue'
-import { aroundLink, inPeriod, minutes, periodText } from '../../modules/infoText'
+import { inPeriod, minutes, periodText } from '../../modules/infoText'
 import { averageBlock, ownKind, type DigBox, type YardData } from '../../modules/yardBlocks'
-import { waitingJobText, yardCraneName } from '../../modules/yardCraneText'
+import { waitingJobText } from '../../modules/yardCraneText'
+import { worksJob, type WaitingJob, type YardCrane } from '../../modules/yardCranes'
 import { blockReason } from '../../modules/yardText'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
@@ -21,8 +21,8 @@ const store = useTwinStore()
 
 const block = computed(() => props.data.blocks.find((b) => b.id === props.id)!)
 const cranes = computed(() => props.data.cranes.cranes.filter((c) => c.blockId === props.id))
-const waitingJobs = computed(() => props.data.cranes.blocks.find((b) => b.id === props.id)?.waiting ?? [])
-const working = computed(() => cranes.value.filter((c) => c.now.task !== null && c.now.task !== 'clear'))
+/** A crane plans its digging when it starts on the job; until then, what is in the way now says how much there will be. */
+const waitingFor = (c: YardCrane): WaitingJob[] => (props.data.cranes.blocks.find((b) => b.id === props.id)?.waiting ?? []).filter((j) => worksJob(c.end, j)).map((j) => ({ ...j, toDig: j.toDig || (block.value.boxes.find((b) => b.id === j.boxId)?.inWay ?? 0) }))
 const period = computed(() => periodText(props.data.periodS))
 const count = (n: number): string => store.fmt.number(n, 0)
 const percent = (share: number): string => t('info.yard.percent', { n: count(100 * share) })
@@ -45,8 +45,14 @@ function digFor(d: DigBox): string {
   return d.called ? t('info.yard.nextCalled', { text }) : text
 }
 
+/** The box picked from "Next boxes to dig out": a new object for every click, so that a second click shows it again. */
+const shown = ref<{ id: string } | null>(null)
+function placeOf(id: string): string {
+  const b = block.value.boxes.find((x) => x.id === id)
+  return b ? t('info.yard.nextAt', { bay: b.bay, row: b.row }) : ''
+}
+
 const waitMinutes = computed(() => block.value.hourlyWaitS.map((s) => Math.round(s / 60)))
-const waitTitle = aroundLink('info.asc.waiting')
 const kinds = computed(() => {
   const [own, all] = [ownKind([block.value]), ownKind(props.data.blocks)]
   return own !== null && all !== null ? t('info.yard.ownKind', { n: count(100 * own), of: count(100 * all) }) : null
@@ -130,6 +136,7 @@ const kinds = computed(() => {
         class="boxes"
         :block="block"
         :now-s="data.nowS"
+        :show="shown"
       />
       <BlockCrane
         v-for="c in cranes"
@@ -173,6 +180,34 @@ const kinds = computed(() => {
             </li>
           </ul>
         </template>
+        <h3 class="second">
+          {{ t('info.yard.jobsWaiting') }}
+        </h3>
+        <ul
+          v-if="waitingFor(c).length > 0"
+          class="list"
+          data-testid="tt-info-waiting"
+        >
+          <li
+            v-for="j in waitingFor(c).slice(0, SHOWN_JOBS)"
+            :key="j.boxId"
+            class="job"
+          >
+            <b>{{ j.boxId }}</b><span>{{ minutes(data.nowS - j.sinceS) }}</span><span class="note">{{ waitingJobText(j) }}</span>
+          </li>
+        </ul>
+        <p
+          v-else
+          class="note"
+        >
+          {{ t('info.none') }}
+        </p>
+        <p
+          v-if="waitingFor(c).length > SHOWN_JOBS"
+          class="note"
+        >
+          {{ t('info.asc.more', { n: waitingFor(c).length - SHOWN_JOBS }) }}
+        </p>
       </BlockCrane>
     </div>
 
@@ -188,7 +223,14 @@ const kinds = computed(() => {
             v-for="d in block.next"
             :key="d.id"
           >
-            <b>{{ d.id }}</b> {{ t('info.yard.inWay', { n: d.inWay }) }}
+            <button
+              type="button"
+              class="link"
+              data-testid="tt-info-next-dig"
+              @click="shown = { id: d.id }"
+            >
+              {{ d.id }}
+            </button> {{ t('info.yard.inWay', { n: d.inWay }) }}, {{ placeOf(d.id) }}
             <p class="note">
               {{ digFor(d) }}
             </p>
@@ -202,54 +244,6 @@ const kinds = computed(() => {
         </p>
       </section>
       <section class="card">
-        <h3>{{ t('info.yard.jobs') }}</h3>
-        <ul
-          v-if="working.length > 0"
-          class="list"
-          data-testid="tt-info-jobs"
-        >
-          <li
-            v-for="c in working"
-            :key="c.id"
-          >
-            <b>{{ c.now.boxId }}</b>
-            <p class="note">
-              <InfoLink :to="{ page: 'machine', id: c.id }">
-                {{ yardCraneName(c) }}
-              </InfoLink>: {{ t(`info.yard.jobNow.${c.now.task as Exclude<typeof c.now.task, null | 'clear'>}`, { truck: c.now.truckId ?? '' }) }}
-            </p>
-          </li>
-        </ul>
-        <p v-else>
-          {{ t('info.none') }}
-        </p>
-        <h3 class="second">
-          {{ waitTitle[0] }}{{ t('info.block', { id }) }}{{ waitTitle[1] }}
-        </h3>
-        <ul
-          v-if="waitingJobs.length > 0"
-          class="list"
-          data-testid="tt-info-waiting"
-        >
-          <li
-            v-for="j in waitingJobs.slice(0, SHOWN_JOBS)"
-            :key="j.boxId"
-            class="job"
-          >
-            <b>{{ j.boxId }}</b><span>{{ minutes(data.nowS - j.sinceS) }}</span><span class="note">{{ waitingJobText(j) }}</span>
-          </li>
-        </ul>
-        <p v-else>
-          {{ t('info.none') }}
-        </p>
-        <p
-          v-if="waitingJobs.length > SHOWN_JOBS"
-          class="note"
-        >
-          {{ t('info.asc.more', { n: waitingJobs.length - SHOWN_JOBS }) }}
-        </p>
-      </section>
-      <section class="card">
         <h3>{{ t('info.yard.waitHourly') }}</h3>
         <HourBars
           :values="waitMinutes"
@@ -259,9 +253,9 @@ const kinds = computed(() => {
         <p class="note below">
           {{ t('info.yard.waitHelp') }}
         </p>
-        <h3 class="second">
-          {{ t('info.asc.lifts') }}
-        </h3>
+      </section>
+      <section class="card">
+        <h3>{{ t('info.asc.lifts') }}</h3>
         <HourBars
           :values="block.hourlyDigs"
           :label="t('info.asc.lifts')"

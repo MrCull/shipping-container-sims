@@ -8,18 +8,43 @@ import TtButton from '../ui/TtButton.vue'
 import TtTabs from '../ui/TtTabs.vue'
 import { boxesInBay, worstBay, type YardBlock, type YardBox } from '../../modules/yardBlocks'
 import { BOX_COLOURS, boxClass, boxKey, daysInYard, type BoxColour } from '../../modules/yardBoxColours'
+import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ block: YardBlock; nowS: number }>()
+const props = defineProps<{ block: YardBlock; nowS: number; /** A box to show: its bay end on, and the box marked. */ show?: { id: string } | null }>()
 const store = useTwinStore()
+const info = useInfoStore()
 
 const by = ref<BoxColour>('dig')
 const colours = BOX_COLOURS.map((id) => ({ id, label: t(`info.yard.colour.${id}`) }))
 const key = computed(() => boxKey(by.value, props.block.tiers))
 
 const bay = ref(1)
-watch(() => props.block.id, () => (bay.value = worstBay(props.block)), { immediate: true })
+const bayView = ref<HTMLElement | null>(null)
+/** The box the pointer is on, by id, so that its words follow it from second to second. */
+const pointed = ref<string | null>(null)
+watch(
+  () => props.block.id,
+  () => {
+    const asked = info.page?.page === 'block' ? info.page.bay : undefined
+    bay.value = asked ?? worstBay(props.block)
+    // a bay asked for by name stands far down the page; the window has put a new page at its top by the next frame
+    if (asked !== undefined) requestAnimationFrame(() => bayView.value?.scrollIntoView({ block: 'center' }))
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.show,
+  (show) => {
+    const box = props.block.boxes.find((b) => b.id === show?.id)
+    if (!box) return
+    bay.value = box.bay
+    pointed.value = box.id
+    bayView.value?.scrollIntoView({ block: 'center' })
+  },
+)
 
 const rows = computed(() => {
   const out = Array.from({ length: props.block.rows }, (_, i) => ({ row: i + 1, boxes: [] as YardBox[] }))
@@ -35,11 +60,12 @@ const cells = computed(() => {
   return Array.from({ length: nRows * tiers }, (_, i) => at.get(`${tiers - Math.floor(i / nRows)}:${(i % nRows) + 1}`) ?? null)
 })
 
-// ---- What the pointer is on: kept by id, so its words follow the box from second to second ----
-const pointed = ref<string | null>(null)
 const pointedBox = computed(() => props.block.boxes.find((b) => b.id === pointed.value) ?? null)
+const inItsWay = computed(() => new Set(pointedBox.value?.over ?? []))
+const mark = (b: YardBox) => ({ pointed: b.id === pointed.value, over: inItsWay.value.has(b.id) })
 function say(b: YardBox): string {
-  const wanted = b.inWay === null ? t('info.yard.box.rest') : b.inWay === 0 ? t('info.yard.box.clear') : t('info.yard.box.dig', { n: b.inWay })
+  const ship = store.config?.vessels.find((v) => v.id === b.vesselId)?.name ?? ''
+  const wanted = b.inWay === null ? t('info.yard.box.rest') : b.inWay === 0 ? t('info.yard.box.clear', { ship }) : t('info.yard.box.dig', { ship, n: b.inWay, boxes: b.over.join(', ') })
   return t('info.yard.boxAt', {
     box: b.id,
     row: b.row,
@@ -117,7 +143,7 @@ function point(e: MouseEvent, boxes: readonly YardBox[]): void {
             v-for="b in r.boxes"
             :key="b.id"
             class="box"
-            :class="[colour(b), { pointed: b.id === pointed }]"
+            :class="[colour(b), mark(b)]"
             :x="(b.bay - 1) * 10 + 0.4"
             :y="(block.tiers - b.tier) * 10 + 0.8"
             :width="b.span * 10 - 0.8"
@@ -165,7 +191,10 @@ function point(e: MouseEvent, boxes: readonly YardBox[]): void {
         </TtButton>
       </div>
     </div>
-    <div class="bay-view">
+    <div
+      ref="bayView"
+      class="bay-view"
+    >
       <div
         class="cells"
         :style="{ gridTemplateColumns: `repeat(${block.rows}, minmax(0, 1fr))` }"
@@ -175,7 +204,7 @@ function point(e: MouseEvent, boxes: readonly YardBox[]): void {
           v-for="(b, i) in cells"
           :key="i"
           class="cell"
-          :class="b ? ['full', colour(b), { pointed: b.id === pointed }] : null"
+          :class="b ? ['full', colour(b), mark(b)] : null"
           :title="b ? say(b) : undefined"
           @pointerenter="pointed = b?.id ?? null"
         >
@@ -251,6 +280,13 @@ svg {
   vector-effect: non-scaling-stroke;
 }
 
+.box.over {
+  stroke: var(--tt-text);
+  stroke-dasharray: 3 2;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+
 .bay {
   fill: none;
   stroke: var(--tt-text);
@@ -306,6 +342,10 @@ svg {
 
 .cell.pointed {
   outline: 2px solid var(--tt-text);
+}
+
+.cell.over {
+  outline: 2px dashed var(--tt-text);
 }
 
 .row-name {

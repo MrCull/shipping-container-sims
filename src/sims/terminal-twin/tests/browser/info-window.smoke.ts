@@ -67,6 +67,16 @@ test('info window: from a yard crane to its block, along the blocks with the arr
   const [, bay, of] = /Bay (\d+) of (\d+)/.exec((await page.getByTestId('tt-info-bay').textContent())!)!
   expect(Number(bay)).toBe(Math.ceil(0.75 * Number(of)))
 
+  // up to the whole yard, and from a bay on its map to that bay end on
+  await page.getByTestId('tt-info-path').getByRole('button', { name: 'Yard' }).click()
+  await expect(title).toHaveText('Yard')
+  const map = page.getByTestId('tt-info-map-B02')
+  const area = (await map.boundingBox())!
+  await map.click({ position: { x: area.width / 2, y: area.height * 0.4 } })
+  await expect(title).toHaveText('Block B02')
+  await expect(page.getByTestId('tt-info-bay')).toContainText(`Bay ${Math.ceil(0.4 * Number(of))} of`)
+  await expect(page.getByTestId('tt-info-bay')).toBeInViewport()
+
   await page.getByTestId('tt-info-show-3d').click()
   await expect(page.getByTestId('tt-info')).toBeHidden()
 })

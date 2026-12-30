@@ -30,6 +30,9 @@ export interface YardBox {
   sinceS: number
   /** Boxes that must be moved to reach it, or null when no ship at the quay wants it. */
   inWay: number | null
+  /** Those boxes, and the ship that wants it. */
+  over: string[]
+  vesselId: string | null
 }
 
 export interface DigBox {
@@ -83,6 +86,8 @@ export interface YardData {
   periodS: number
   blocks: YardBlock[]
   cranes: YardCranesData
+  /** Boxes still to come off the ships at the quay. */
+  toCome: number
 }
 
 /** Slot ids repeat from second to second, and reading one is the slowest step of a walk over every box. */
@@ -118,10 +123,12 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
   const yardSlots: Record<string, YardSlotState> = {}
   const byBlock = new Map<string, YardSlotState[]>()
   const atPad = new Set<string>()
+  const aboard = new Set<string>()
   const boxes = new Map<string, ContainerState>()
   for (const box of q.containers()) {
     const at = lastWhere(box.custodyHistory, (r) => r.t <= nowS)?.owner
     if (at?.kind === 'wtpPad') atPad.add(parsePlaceId(at.id).placeId)
+    if (at?.kind === 'vesselSlot') aboard.add(box.id)
     if (at?.kind !== 'yardSlot') continue
     const slot: YardSlotState = { id: at.id, ...cellAt(at.id), span: box.size === '20' ? 1 : 2, containerId: box.id }
     yardSlots[slot.id] = slot
@@ -168,6 +175,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
         if (group(id) === group(below.containerId!)) onOwnKind++
       }
       let inWay: number | null = null
+      let blockers: string[] = []
       const booking = booked.get(id)
       if (booking && atQuay.has(booking.vesselId)) {
         wanted++
@@ -176,10 +184,11 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
           return !other || compareKeys(other.key, booking.key) > 0
         })
         inWay = over.length
-        for (const x of over) inTheWay.add(x.containerId!)
+        blockers = over.map((x) => x.containerId!)
+        for (const other of blockers) inTheWay.add(other)
         if (inWay > 0) digs.push({ id, inWay, vesselId: booking.vesselId, stsId: loading.get(id)?.stsId ?? null, called: loading.get(id)?.called ?? false, key: booking.key })
       }
-      return { id, bay: s.bay, row: s.row, tier: s.tier, span: s.span, kind: kindOf(box), sinceS: ages.get(id) ?? box.custodyHistory.find((r) => r.owner.kind === 'yardSlot')!.t, inWay }
+      return { id, bay: s.bay, row: s.row, tier: s.tier, span: s.span, kind: kindOf(box), sinceS: ages.get(id) ?? box.custodyHistory.find((r) => r.owner.kind === 'yardSlot')!.t, inWay, over: blockers, vesselId: inWay === null ? null : booking!.vesselId }
     })
     digs.sort((x, y) => Number(y.called) - Number(x.called) || compareKeys(x.key, y.key))
     const flow = log.flows.get(b.id)
@@ -215,7 +224,9 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
       truckS: served.reduce((n, s) => n + s.doneS! - s.atS!, 0),
     }
   })
-  return { nowS, periodS, blocks, cranes }
+  let toCome = 0
+  for (const p of q.workPackages()) if (p.kind === 'discharge' && atQuay.has(p.vesselId)) toCome += p.containerIds.filter((id) => aboard.has(id)).length
+  return { nowS, periodS, blocks, cranes, toCome }
 }
 
 // ---- Reading a block ----
@@ -237,4 +248,51 @@ export const averageBlock = (data: YardData, of: (b: YardBlock) => number): numb
 export const ownKind = (blocks: readonly YardBlock[]): number | null => {
   const onTop = blocks.reduce((n, b) => n + b.onTop, 0)
   return onTop > 0 ? blocks.reduce((n, b) => n + b.onOwnKind, 0) / onTop : null
+}
+
+/** The columns of the table of blocks, all of which sort it. */
+export const BLOCK_COLUMNS = ['block', 'waited', 'dig', 'wanted', 'full', 'truck'] as const
+export type BlockColumn = (typeof BLOCK_COLUMNS)[number]
+
+const VALUE: Record<Exclude<BlockColumn, 'block'>, (b: YardBlock) => number> = {
+  waited: (b) => b.waitS,
+  dig: (b) => b.toDig,
+  wanted: (b) => b.wanted,
+  full: (b) => b.fill,
+  truck: (b) => (b.trucks > 0 ? b.truckS / b.trucks : 0),
+}
+
+/** The blocks by one column, `down` from high to low; blocks that are level stay in the order of their numbers. */
+export function sortBlocks(blocks: readonly YardBlock[], by: BlockColumn, down = true): YardBlock[] {
+  const sign = down ? -1 : 1
+  return by === 'block' ? (down ? [...blocks].reverse() : [...blocks]) : [...blocks].sort((a, b) => sign * (VALUE[by](a) - VALUE[by](b)))
+}
+
+/** One stack seen from above. */
+export interface YardStack {
+  bay: number
+  row: number
+  span: 1 | 2
+  /** The box that speaks for the stack: the one with most in its way, else a wanted one, else the top one. */
+  worst: YardBox
+  top: YardBox
+  oldest: YardBox
+}
+
+export function stacksOf(block: Pick<YardBlock, 'boxes'>): YardStack[] {
+  const stacks = new Map<string, YardStack>()
+  const weight = (b: YardBox): number => b.inWay ?? -1
+  for (const b of block.boxes) {
+    const key = `${b.bay}:${b.row}`
+    const s = stacks.get(key)
+    if (!s) {
+      stacks.set(key, { bay: b.bay, row: b.row, span: b.span, worst: b, top: b, oldest: b })
+      continue
+    }
+    if (b.tier > s.top.tier) s.top = b
+    if (b.sinceS < s.oldest.sinceS) s.oldest = b
+    if (weight(b) > weight(s.worst)) s.worst = b
+    if (b.span > s.span) s.span = b.span
+  }
+  return [...stacks.values()]
 }
