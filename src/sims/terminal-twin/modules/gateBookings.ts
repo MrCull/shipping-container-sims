@@ -128,7 +128,7 @@ export type GateStage = (typeof GATE_STAGES)[number]
 export const GATE_GROUPS = ['job', 'slot', 'block', 'vessel'] as const
 export type GateGroupBy = (typeof GATE_GROUPS)[number]
 
-export const GATE_VIEWS = ['overview', 'forecast', 'slots', 'groups', 'list'] as const
+export const GATE_VIEWS = ['overview', 'forecast', 'visits', 'slots', 'groups', 'list'] as const
 export type GateView = (typeof GATE_VIEWS)[number]
 
 /** The parts of a visit, arrival to gate-out: queueing, through the gate and to the stall, being worked, driving out. */
