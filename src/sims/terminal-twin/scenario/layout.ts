@@ -6,13 +6,14 @@
  */
 import { BLOCK_PITCH_M } from './builder'
 import { BLOCK_FRONTAGE_M } from './limits'
-import type { ScenarioConfig, StsConfig } from './types'
+import type { ScenarioConfig, StsConfig, YardPlacement } from './types'
 
-/** Block centres along the quay (m): evenly spaced, centred on the quay, at most `BLOCK_PITCH_M` apart. */
-export function deriveBlockXs(quayLengthM: number, count: number): number[] {
+/** Block centres along the quay (m): as `placement` says, else evenly spaced, centred on the quay, at most `BLOCK_PITCH_M` apart. */
+export function deriveBlockXs(quayLengthM: number, count: number, placement?: YardPlacement): number[] {
   if (count <= 0) return []
-  const pitch = Math.max(BLOCK_FRONTAGE_M, Math.min(BLOCK_PITCH_M, quayLengthM / count))
   const r1 = (n: number) => Math.round(n * 10) / 10
+  if (placement) return Array.from({ length: count }, (_, i) => r1(placement.firstBlockX + i * placement.pitchM))
+  const pitch = Math.max(BLOCK_FRONTAGE_M, Math.min(BLOCK_PITCH_M, quayLengthM / count))
   return Array.from({ length: count }, (_, i) => r1(quayLengthM / 2 + (i - (count - 1) / 2) * pitch))
 }
 
@@ -48,7 +49,7 @@ export function relayoutBlocks(config: ScenarioConfig): ScenarioConfig {
   const next: ScenarioConfig = JSON.parse(JSON.stringify(config))
   const blocks = next.yard?.blocks
   if (!blocks) return next
-  const xs = deriveBlockXs(next.quay.lengthM, blocks.length)
+  const xs = deriveBlockXs(next.quay.lengthM, blocks.length, next.yard?.placement)
   blocks.forEach((b, i) => (b.x = xs[i]))
   return next
 }

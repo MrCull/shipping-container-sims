@@ -2,7 +2,7 @@
  * TTI Algeciras constants: preset names, the capacity-derived yard layout, assumptions of the TTI presets and the
  * figures of its scenery. No THREE here: the engine and the CLI import this file.
  */
-import type { FlowMix, PortRotation, StsCraneClass, Weights } from '../../scenario/types'
+import type { FlowMix, PortRotation, StsCraneClass, Weights, YardPlacement } from '../../scenario/types'
 
 export const TTI_PRESET_NAME = 'TTI Algeciras baseline'
 
@@ -23,6 +23,11 @@ export const TTI_YARD_TEU = 28647
 export const TTI_BLOCKS = 16
 export const TTI_ROWS = 8
 export const TTI_TIERS = 5
+/**
+ * [V] The blocks stand about 31 m apart (30.5 to 31.2 m at four places), the first one's edge about 134 m from the quay's north end:
+ * measured on the aerial photo in `docs/reference/tti-algeciras/`, within about 5 %. South of the yard the quay goes on past open ground.
+ */
+export const TTI_YARD_PLACEMENT: YardPlacement = { firstBlockX: 150, pitchM: 31 }
 /**
  * [A] 20 ft bays per block: derived from the published 28,647 TEU capacity (16 blocks x 8 rows x 5 tiers
  * x bays), rounded. The block layout itself is not published, so the UI marks this as an assumption.
