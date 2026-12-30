@@ -82,7 +82,7 @@ export interface HeadlessScene {
 
 /** A fixture or preset by name, as `__tt.load` resolves it. */
 function resolve(name: string): ScenarioConfig {
-  const config = fixtures[name] ?? presets[name]
+  const config = fixtures[name] ?? presets[name]?.()
   if (!config) throw new Error(`Unknown fixture or preset: ${name}`)
   return config as ScenarioConfig
 }
