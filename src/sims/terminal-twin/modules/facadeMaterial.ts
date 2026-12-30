@@ -4,6 +4,7 @@
  * average tone and never shimmers. After dark some windows are lit.
  */
 import * as THREE from 'three'
+import { patchFloodlight } from './floodlight'
 import { FACADE } from './meshPainter'
 
 /**
@@ -36,8 +37,12 @@ export function createFacadeMaterial(daylight: { value: number }): THREE.MeshLam
   } else if (abs(vFacade.z - ${FACADE.cladding}.0) < 0.5) {
     float rib = fwidth(vFacade.x);
     diffuseColor.rgb *= 1.0 + 0.14 * sin(vFacade.x * 6.2832) * (1.0 - smoothstep(0.2, 0.6, rib));
-  }`)
+  }
+  // no floodlights outside the terminal, but the truck park beside the truck road lies under its lamps
+  float lampLit = floodGlow > 0.0 ? min(1.0, 2.0 * lampHere()) : 0.0;
+  diffuseColor.rgb *= mix(0.35 + 0.65 * facadeDaylight, 1.0, lampLit);`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.68, 0.34) * 0.9 * glass * litPane * (1.0 - facadeDaylight);')
+    patchFloodlight(shader)
   }
   material.customProgramCacheKey = () => 'facade'
   return material

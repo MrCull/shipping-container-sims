@@ -40,7 +40,7 @@ test('vessel status: a mooring vessel counts down to 08:10 and a vessel at ancho
   // the label floats over the mooring vessel only
   await page.waitForFunction(() => (window.__tt!.scene()?.frames ?? 0) > 5)
   await expect.poll(async () => (await labels(page)).map((l) => `${l.id}:${l.phase}`)).toEqual(['V001:mooring'])
-  expect((await labels(page))[0].text).toMatch(/^V001 · Mooring · 0[78]:\d\d$/)
+  expect((await labels(page))[0].text).toMatch(/^.+ · Mooring · 0[78]:\d\d$/)
 
   // V002 arrives at 300 s and waits at the anchorage while V001 still moors
   await page.evaluate(() => window.__tt!.runTo(400))
@@ -59,6 +59,6 @@ test('vessel status: a mooring vessel counts down to 08:10 and a vessel at ancho
   await expect(page.getByTestId('tt-vessel-phase')).toHaveText('Working')
   await expect.poll(async () => (await labels(page)).find((l) => l.id === 'V001')?.phase).toBe('working')
   const working = (await labels(page)).find((l) => l.id === 'V001')!
-  expect(working.text).toMatch(/^V001 · Working · \d+ \/ \d+$/)
+  expect(working.text).toMatch(/^.+ · Working · \d+ \/ \d+$/)
   expect(working.moves!.total).toBeGreaterThan(0)
 })

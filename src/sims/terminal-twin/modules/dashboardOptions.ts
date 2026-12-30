@@ -19,8 +19,12 @@ import {
 
 /** Locale-aware formatting supplied by the component (from the store's formatter). */
 export interface ChartFormat {
-  /** A sim time (s) as an axis label. */
+  /** A sim time (s) to the second, for tooltips. */
   time(s: number): string
+  /** A sim time (s) without seconds, for axes and zoom handles. */
+  axisTime(s: number): string
+  /** The wall-clock time (epoch ms) of sim time 0. */
+  startMs: number
   value(unit: KpiUnit, v: number): string
 }
 
@@ -49,13 +53,26 @@ function chartInk(theme: ChartTheme) {
   }
 }
 
+/**
+ * A time axis counts in wall-clock ms, not in sim seconds, so ECharts puts its ticks on round clock times (a run may
+ * start at any time of day) at every zoom level.
+ */
+function clockAxis(fmt: ChartFormat) {
+  const toMs = (s: number) => fmt.startMs + s * 1000
+  const toS = (ms: number) => (ms - fmt.startMs) / 1000
+  return { toMs, toS, label: (ms: number) => fmt.axisTime(toS(ms)) }
+}
+/** No tick closer than a minute: the labels carry no seconds. */
+const MIN_TICK_MS = 60_000
+
 /** Marker size for line points (>= 8 px per the dataviz spec, smaller on dense lines). */
 const MARKER_PX = 8
 
 export function lineChartOption(chart: KpiChartData, fmt: ChartFormat, theme: ChartTheme = 'dark'): EChartsCoreOption {
   const { TEXT, MUTED, GRID, SURFACE, textStyle, axisCommon, tooltipCommon } = chartInk(theme)
+  const { toMs, toS, label } = clockAxis(fmt)
   const keep = downsampleEvery(chart.x.length, POINT_BUDGET)
-  const x = keep.map((i) => chart.x[i])
+  const x = keep.map((i) => toMs(chart.x[i]))
   const dense = chart.x.length > 48
   return {
     backgroundColor: SURFACE,
@@ -76,15 +93,16 @@ export function lineChartOption(chart: KpiChartData, fmt: ChartFormat, theme: Ch
           const v = p.value[1]
           return `${p.marker}${p.seriesName}: ${v === null ? t('unit.none') : fmt.value(chart.unit, v)}`
         })
-        return [fmt.time(params[0].axisValue), ...rows].join('<br/>')
+        return [fmt.time(toS(params[0].axisValue)), ...rows].join('<br/>')
       },
     },
     xAxis: {
-      type: 'value',
+      type: 'time',
       min: 'dataMin',
       max: 'dataMax',
+      minInterval: MIN_TICK_MS,
       ...axisCommon,
-      axisLabel: { color: MUTED, formatter: (v: number) => fmt.time(v), hideOverlap: true },
+      axisLabel: { color: MUTED, formatter: (v: number) => label(v), hideOverlap: true },
     },
     yAxis: {
       type: 'value',
@@ -101,7 +119,7 @@ export function lineChartOption(chart: KpiChartData, fmt: ChartFormat, theme: Ch
         filterMode: 'none',
         borderColor: GRID,
         textStyle: { color: MUTED },
-        labelFormatter: (v: number) => fmt.time(v),
+        labelFormatter: (v: number) => label(v),
       },
     ],
     series: chart.lines.map((line, i) => {
@@ -153,7 +171,7 @@ export function heatmapOption(heat: YardHeatmap, fmt: ChartFormat, theme: ChartT
     grid: { left: 64, right: 24, top: 12, bottom: 64 },
     xAxis: {
       type: 'category',
-      data: heat.hours.map((h) => fmt.time(h)),
+      data: heat.hours.map((h) => fmt.axisTime(h)),
       ...axisCommon,
       splitArea: { show: false },
       axisLabel: { color: MUTED, hideOverlap: true },
@@ -190,6 +208,8 @@ export function heatmapOption(heat: YardHeatmap, fmt: ChartFormat, theme: ChartT
 export interface GanttRow {
   id: string
   label: string
+  /** Beside the row: a crane's row stands under its ship's, so it leaves the ship out. */
+  axisLabel: string
   kind: 'vessel' | 'crane'
 }
 
@@ -220,21 +240,22 @@ const PHASE_LABELS: Record<TimelinePhase, MessageKey> = {
 
 export const phaseLabelKey = (p: TimelinePhase): MessageKey => PHASE_LABELS[p]
 
-/** Rows: each vessel, followed by one row per crane that worked it. */
-export function buildGanttModel(timeline: TimelineReport): GanttModel {
+/** Rows: each vessel, followed by one row per crane that worked it. `nameOf`: what the ship is called on screen. */
+export function buildGanttModel(timeline: TimelineReport, nameOf: (vesselId: string) => string = (id) => id): GanttModel {
   const rows: GanttRow[] = []
   const bars: GanttBar[] = []
   const push = (row: number, phase: TimelinePhase, startS: number, endS: number, detail: string) => {
     if (endS > startS) bars.push({ row, phase, startS, endS, detail })
   }
   for (const v of timeline.vessels) {
-    const vr = rows.push({ id: v.vesselId, label: v.vesselId, kind: 'vessel' }) - 1
-    push(vr, 'anchorage', v.anchorage.startS, v.anchorage.endS, v.vesselId)
-    push(vr, 'mooring', v.mooring.startS, v.mooring.endS, v.vesselId)
-    push(vr, 'work', v.work.startS, v.work.endS, v.vesselId)
-    push(vr, 'unmooring', v.unmooring.startS, v.unmooring.endS, v.vesselId)
+    const name = nameOf(v.vesselId)
+    const vr = rows.push({ id: v.vesselId, label: name, axisLabel: name, kind: 'vessel' }) - 1
+    push(vr, 'anchorage', v.anchorage.startS, v.anchorage.endS, name)
+    push(vr, 'mooring', v.mooring.startS, v.mooring.endS, name)
+    push(vr, 'work', v.work.startS, v.work.endS, name)
+    push(vr, 'unmooring', v.unmooring.startS, v.unmooring.endS, name)
     for (const p of v.packages) {
-      const cr = rows.push({ id: `${v.vesselId}:${p.stsId}`, label: `${v.vesselId} · ${p.stsId}`, kind: 'crane' }) - 1
+      const cr = rows.push({ id: `${v.vesselId}:${p.stsId}`, label: `${name} · ${p.stsId}`, axisLabel: p.stsId, kind: 'crane' }) - 1
       // #288: the actual work packages of the crane, coloured by kind (what happened across the quay)
       const worked = v.workPackages.filter((w) => w.stsId === p.stsId)
       if (worked.length === 0) push(cr, 'package', p.startS, p.endS, t('dashboard.gantt.bays', { bays: bayRange(p.bays) }))
@@ -258,6 +279,7 @@ export function bayRange(bays: readonly number[]): string {
 
 export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartTheme = 'dark'): EChartsCoreOption {
   const { pal, TEXT, MUTED, GRID, SURFACE, textStyle, axisCommon, tooltipCommon } = chartInk(theme)
+  const { toMs, toS, label } = clockAxis(fmt)
   const phaseName = (p: TimelinePhase) => t(PHASE_LABELS[p])
   return {
     backgroundColor: SURFACE,
@@ -271,7 +293,7 @@ export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartThe
         const [row, start, end, phase, detail] = p.value
         return [
           model.rows[row].label,
-          `${phaseName(phase)}: ${fmt.time(start)} – ${fmt.time(end)}`,
+          `${phaseName(phase)}: ${fmt.time(toS(start))} – ${fmt.time(toS(end))}`,
           detail,
         ].join('<br/>')
       },
@@ -281,21 +303,22 @@ export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartThe
     grid: { left: 120, right: 20, top: 34, bottom: 62 },
     dataZoom: [
       { type: 'inside', xAxisIndex: 0, filterMode: 'weakFilter' },
-      { type: 'slider', xAxisIndex: 0, height: 18, bottom: 8, filterMode: 'weakFilter', borderColor: GRID, textStyle: { color: MUTED }, labelFormatter: (v: number) => fmt.time(v) },
+      { type: 'slider', xAxisIndex: 0, height: 18, bottom: 8, filterMode: 'weakFilter', borderColor: GRID, textStyle: { color: MUTED }, labelFormatter: (v: number) => label(v) },
     ],
     xAxis: {
-      type: 'value',
-      min: 0,
-      max: Math.max(model.endS, 1),
+      type: 'time',
+      min: toMs(0),
+      max: toMs(Math.max(model.endS, 1)),
+      minInterval: MIN_TICK_MS,
       ...axisCommon,
-      axisLabel: { color: MUTED, formatter: (v: number) => fmt.time(v), hideOverlap: true },
+      axisLabel: { color: MUTED, formatter: (v: number) => label(v), hideOverlap: true },
     },
     yAxis: {
       type: 'category',
       inverse: true,
       data: model.rows.map((r) => r.label),
       ...axisCommon,
-      axisLabel: { color: TEXT },
+      axisLabel: { color: TEXT, formatter: (label: string, row: number) => model.rows[row]?.axisLabel ?? label },
     },
     series: (Object.keys(PHASE_COLOURS) as TimelinePhase[]).map((phase) => ({
       name: phaseName(phase),
@@ -320,7 +343,7 @@ export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartThe
       },
       data: model.bars
         .filter((b) => b.phase === phase)
-        .map((b) => [b.row, b.startS, b.endS, b.phase, b.detail]),
+        .map((b) => [b.row, toMs(b.startS), toMs(b.endS), b.phase, b.detail]),
     })),
   }
 }

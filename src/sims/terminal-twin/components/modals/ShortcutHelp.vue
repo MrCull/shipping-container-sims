@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { SHORTCUT_HELP } from '../../modules/shortcuts'
+import { SHORTCUT_HELP, TOUCH_HELP } from '../../modules/shortcuts'
 import { t } from '../../i18n/messages'
 import { useTwinStore } from '../../store/twinStore'
 
 const store = useTwinStore()
+/** A phone or tablet: fingers first, the keyboard folded away for whoever has one attached. */
+const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false
 </script>
 
 <template>
@@ -19,24 +21,48 @@ const store = useTwinStore()
       data-testid="tt-shortcut-help"
     >
       <h2 id="tt-help-title">
-        {{ t('shortcuts.title') }}
+        {{ t(touch ? 'shortcuts.touch.title' : 'shortcuts.title') }}
       </h2>
-      <table>
+      <table
+        v-if="touch"
+        data-testid="tt-touch-help"
+      >
         <tbody>
           <tr
-            v-for="row in SHORTCUT_HELP"
+            v-for="row in TOUCH_HELP"
             :key="row.keys"
           >
             <th scope="row">
-              <kbd>{{ t(row.keys) }}</kbd>
+              {{ t(row.keys) }}
             </th>
             <td>{{ t(row.action) }}</td>
           </tr>
         </tbody>
       </table>
-      <p class="note">
-        {{ t('shortcuts.inputsNote') }}
-      </p>
+      <component
+        :is="touch ? 'details' : 'div'"
+        class="keys"
+      >
+        <summary v-if="touch">
+          {{ t('shortcuts.touch.keyboard') }}
+        </summary>
+        <table>
+          <tbody>
+            <tr
+              v-for="row in SHORTCUT_HELP"
+              :key="row.keys"
+            >
+              <th scope="row">
+                <kbd>{{ t(row.keys) }}</kbd>
+              </th>
+              <td>{{ t(row.action) }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="note">
+          {{ t('shortcuts.inputsNote') }}
+        </p>
+      </component>
       <div class="buttons">
         <button
           type="button"
@@ -128,6 +154,19 @@ kbd {
   text-align: center;
 }
 
+.keys {
+  display: grid;
+  gap: 0.9rem;
+}
+
+summary {
+  min-height: 2.75rem;
+  align-content: center;
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-md);
+  cursor: pointer;
+}
+
 .note {
   color: var(--tt-text-muted);
   font-size: var(--tt-text-sm);
@@ -177,5 +216,11 @@ kbd {
 .btn:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+@media (pointer: coarse) {
+  .btn {
+    height: 2.75rem;
+  }
 }
 </style>

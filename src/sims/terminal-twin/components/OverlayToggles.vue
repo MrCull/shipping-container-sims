@@ -129,7 +129,7 @@ function toggleGatehouse(): void {
       v-for="item in views"
       :key="item.preset"
       type="button"
-      class="toggle view"
+      class="toggle view place"
       :data-testid="`tt-view-${item.preset}`"
       :title="t(item.title)"
       @click="store.setViewPreset(item.preset)"
@@ -301,5 +301,61 @@ function toggleGatehouse(): void {
   background: var(--tt-accent);
   border-color: var(--tt-accent);
   box-shadow: 0 0 0 3px var(--tt-accent-soft);
+}
+
+@media (pointer: coarse) {
+  .toggle,
+  .overlays .collapse {
+    min-height: 2.5rem;
+  }
+}
+
+/* A phone: the whole width, the four views in one row and the rest in pairs under it. */
+@media (max-width: 720px) {
+  .overlays {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    max-width: none;
+    margin-inline: 0.8rem;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.3rem;
+  }
+
+  .sep,
+  .label {
+    display: none;
+  }
+
+  .toggle {
+    width: 100%;
+    justify-content: center;
+    padding: 0 0.4rem;
+    border-color: var(--tt-hairline);
+  }
+
+  .overlays > * {
+    grid-column: span 2;
+  }
+
+  .overlays > .place {
+    grid-column: span 1;
+    order: -1;
+  }
+
+  /* its panel hangs from its right edge */
+  .overlays > :deep(.colour-by) {
+    grid-column: 3 / span 2;
+  }
+
+  .overlays > .collapse {
+    grid-column: 1 / -1;
+    order: 1;
+    min-height: 1.9rem;
+  }
+
+  .overlay-pop .toggle {
+    justify-content: flex-start;
+  }
 }
 </style>

@@ -168,7 +168,9 @@ describe('TTI scenery road and the north land edge', () => {
       } as unknown as InfraAssets
       b.useModels(assets)
       expect(b.models).toBe('glb')
-      expect(road.material).toBe(material)
+      // a copy, dark at night: the terminal's own infrastructure keeps the lit one
+      expect(road.material).not.toBe(material)
+      expect(road.material).toMatchObject({ type: material.type, map: material.map, color: material.color })
       road.geometry.computeBoundingBox()
       const world = road.geometry.boundingBox!.clone().translate(road.position)
       expect(world.min.x).toBeGreaterThanOrEqual(TTI_ROAD_NORTH_END_X - 1e-3)

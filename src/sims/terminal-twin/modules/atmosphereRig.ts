@@ -6,6 +6,7 @@
  */
 import * as THREE from 'three'
 import { setStackDaylight } from './stackShade'
+import { floodMapOf, setFloodGlow, useFloodMap } from './floodlight'
 import { ambientIntensity, type Lighting } from './atmosphere'
 import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
@@ -15,9 +16,12 @@ import { createSkyDome, createSkyUniforms, setDisplayColour } from './skyDome'
 import { aimSunShadow, shadowBoxFor, ShadowSchedule, type GroundBounds } from './sunShadow'
 
 const DAY = { horizon: new THREE.Color('#ccdce8'), zenith: new THREE.Color('#3873bd'), hemiSky: new THREE.Color('#cfe2fa'), hemiGround: new THREE.Color('#5a5248'), sun: new THREE.Color('#ffedd2') }
-const NIGHT = { horizon: new THREE.Color('#0b1424'), zenith: new THREE.Color('#04070f'), hemiSky: new THREE.Color('#7088bd'), hemiGround: new THREE.Color('#454859'), sun: new THREE.Color('#8fa6d6') }
+const NIGHT = { horizon: new THREE.Color('#0b1424'), zenith: new THREE.Color('#04070f'), hemiSky: new THREE.Color('#5c6d92'), hemiGround: new THREE.Color('#3b3a40'), sun: new THREE.Color('#ffe6c4') }
 /** Sunlight through a clear sky: warm against the blue light of the sky. */
 const LOW_SUN = new THREE.Color('#ffdcb0')
+/** Strength of the lamp light on machines and ships at night, and where it comes from. */
+const NIGHT_LAMPS = 1.7
+const LAMPS_FROM = new THREE.Vector3(0.25, 1, 0.45).normalize()
 const DUSK_SUN = new THREE.Color('#ffb070')
 const DUSK_HORIZON = new THREE.Color('#e3a47c')
 
@@ -94,6 +98,7 @@ export class AtmosphereRig {
   private readonly equipPositions: Float32Array
   private equipCount = 0
   private mastCount = 0
+  private readonly spots: [number, number][]
   private lighting: Lighting | null = null
   /** Quality (TT-19): the sun may cast shadows, and how many mast glow points night mode draws. */
   private shadowsAllowed = true
@@ -122,7 +127,8 @@ export class AtmosphereRig {
     scene.add(this.hemi, this.sun, this.sun.target)
 
     // High-mast poles (always visible) and their glow (night only).
-    const spots = mastSpots({ config: model.config, blocks: model.blockList }) // same spots as the phase 2 mast models (TT-28)
+    const spots = mastSpots({ config: model.config, blocks: model.blockList, landside: model.landside }) // same spots as the phase 2 mast models (TT-28)
+    this.spots = spots
     this.mastCount = Math.min(spots.length, MAX_MASTS)
     const poleGeo = new THREE.CylinderGeometry(0.35, 0.6, 30, 6)
     poleGeo.translate(0, 15, 0)
@@ -182,6 +188,7 @@ export class AtmosphereRig {
     this.pmrem = new THREE.PMREMGenerator(renderer)
     const pmrem = this.pmrem
     this.envCache = new EnvironmentCache((mode) => buildSkyTexture(pmrem, mode))
+    this.disposables.push(useFloodMap(floodMapOf(this.spots)))
     if (this.lighting) this.apply(this.lighting)
   }
 
@@ -211,15 +218,16 @@ export class AtmosphereRig {
     this.hemi.intensity = ambientIntensity(d)
     const warm = Math.max(0, 1 - Math.abs(l.sun.y - 40) / 90) * (l.mode === 'dusk' ? 1 : 0)
     this.sun.color.lerpColors(NIGHT.sun, DAY.sun, d).lerp(DUSK_SUN, warm * 0.6)
-    // At night the "sun" is a dim moon: same light, no shadow pass.
-    this.sun.intensity = 1.2 + 7.2 * d
+    // At night the "sun" is the light of all the lamps together, from high above: same light, no shadow pass.
+    this.sun.intensity = NIGHT_LAMPS + (8.4 - NIGHT_LAMPS) * d
     this.sun.color.lerp(LOW_SUN, 0.5 * d)
     setStackDaylight(d)
+    setFloodGlow(l.floodGlow)
     this.sun.castShadow = l.shadows && this.shadowsAllowed
     const p = sunPosition(l)
     this.toSun.set(p.x, p.y, p.z).normalize()
     this.sky.sunDirection.value.copy(this.toSun)
-    if (!this.sun.castShadow) this.sun.position.copy(this.toSun).multiplyScalar(300).add(this.sun.target.position)
+    if (!this.sun.castShadow) this.sun.position.copy(this.toSun).lerp(LAMPS_FROM, 1 - d).multiplyScalar(300).add(this.sun.target.position)
     this.shadowSchedule.invalidate()
     const on = l.floodGlow > 0.02
     this.mastGlow.visible = on

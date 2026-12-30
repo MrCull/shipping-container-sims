@@ -343,8 +343,18 @@ select {
   }
 }
 
-/* on a phone the header does not stay in the way */
+/* on a phone the header does not stay in the way, and Back stands for the path, so the close button keeps its corner */
 @container info (max-width: 34rem) {
+  .path {
+    display: none;
+  }
+
+  h2 {
+    flex: 1;
+    min-width: 0;
+    white-space: normal;
+  }
+
   header {
     position: static;
   }

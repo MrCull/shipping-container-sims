@@ -21,6 +21,7 @@ import { CONTACT_HEIGHT_M, contactShadowUniform } from './contactShadow'
 import { CORRUGATION_PITCH_M, HERO_GENERATOR_CONSTANTS as G } from './closeupGeometry'
 import { paintNoiseTexture } from './hullPaint'
 import { CONTAINER_DIMS } from './sceneModel'
+import { patchFloodlight } from './floodlight'
 import { patchStackShade } from './stackShade'
 
 let wearMap: THREE.Texture | null = null
@@ -330,6 +331,7 @@ export function paintBox(material: THREE.MeshStandardMaterial, level: BoxPaintLe
     before.call(material, shader, renderer)
     shader.uniforms.boxNoise = { value: paintNoiseTexture() }
     shader.uniforms.boxWearMap = { value: wearMapTexture() }
+    patchFloodlight(shader)
     patchStackShade(shader)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${decl}${VARYINGS('out')}${VERTEX_FUNCTIONS}`)

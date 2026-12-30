@@ -1,6 +1,6 @@
 /**
- * Floating status labels over vessels (#126, #427): "V003 · Mooring · 24:52" while waiting for berth or mooring (a
- * vessel that has not arrived is not in the scene, so has no label), then "V003 · Working · 412 / 1,800" over a thin
+ * Floating status labels over vessels (#126, #427): "ONE Clarity" over "Mooring · 24:52" while waiting for berth or mooring (a
+ * vessel that has not arrived is not in the scene, so has no label), then "Working · 412 / 1,800" over a thin
  * progress bar (`--tt-data-active`, the Bay Viewer's progress green) from the first move until it departs. Colours come from the skin tokens (`--tt-*` on `.terminal-twin`); the
  * canvas is redrawn only when the text changes. Three.js objects stay out of Vue reactivity.
  */
@@ -12,7 +12,7 @@ import { buildVesselStatus, formatCountdown, vesselStatusInputFromModel, type Mo
 import { defaultNumberFormat } from '../i18n/format'
 
 const W_PX = 360
-const H_PX = 72
+const H_PX = 104
 const W_M = 40
 const H_M = (W_M * H_PX) / W_PX
 
@@ -26,12 +26,14 @@ export interface VesselLabelState {
   text: string
 }
 
-/** The label's text; `fmt` is the UI locale's number format (`Formatter.number`, GLOSSARY "Display settings"). */
-export function vesselLabelText(id: string, label: VesselLabel, fmt: (n: number) => string = defaultNumberFormat): string {
+/** The second line of the label: what the ship is doing; `fmt` is the UI locale's number format (`Formatter.number`, GLOSSARY "Display settings"). */
+export function vesselLabelStatus(label: VesselLabel, fmt: (n: number) => string = defaultNumberFormat): string {
   const phase = t(`vesselStatus.phase.${label.phase}`)
-  if (label.moves) return t('vesselStatus.labelMoves', { id, phase, done: fmt(label.moves.done), total: fmt(label.moves.total) })
-  return label.countdownS === null ? t('vesselStatus.labelNoCountdown', { id, phase }) : t('vesselStatus.label', { id, phase, countdown: formatCountdown(label.countdownS) })
+  if (label.moves) return t('vesselStatus.labelMoves', { phase, done: fmt(label.moves.done), total: fmt(label.moves.total) })
+  return label.countdownS === null ? t('vesselStatus.labelNoCountdown', { phase }) : t('vesselStatus.label', { phase, countdown: formatCountdown(label.countdownS) })
 }
+
+const labelText = (name: string, status: string): string => `${name} · ${status}`
 
 function token(name: string, fallback: string): string {
   try {
@@ -77,7 +79,7 @@ export class VesselCountdownLabels {
     return e
   }
 
-  private draw(e: Entry, text: string, moves: VesselLabel['moves']): void {
+  private draw(e: Entry, name: string, status: string, moves: VesselLabel['moves']): void {
     // re-read when the skin's theme changes (store/themeStore.ts puts it on <html>)
     const theme = (typeof document === 'undefined' ? undefined : document.documentElement?.dataset?.ttTheme) ?? ''
     if (!this.colours || this.coloursTheme !== theme) {
@@ -99,11 +101,14 @@ export class VesselCountdownLabels {
       ctx.lineWidth = 4
       ctx.strokeRect(2, 2, W_PX - 4, H_PX - 4)
       ctx.fillStyle = this.colours.ink
-      ctx.font = '600 30px sans-serif'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
       const barH = moves ? 8 : 0
-      ctx.fillText(text, W_PX / 2, (H_PX - barH) / 2, W_PX - 16)
+      const lift = moves ? 5 : 0
+      ctx.font = '700 32px sans-serif'
+      ctx.fillText(name, W_PX / 2, 31 - lift, W_PX - 20)
+      ctx.font = '500 29px sans-serif'
+      ctx.fillText(status, W_PX / 2, 72 - lift, W_PX - 20)
       if (moves) {
         const x = 14
         const w = W_PX - 28
@@ -115,7 +120,7 @@ export class VesselCountdownLabels {
       }
     }
     e.texture.needsUpdate = true
-    e.text = text
+    e.text = labelText(name, status)
   }
 
   update(time: number, fmt: (n: number) => string = defaultNumberFormat): void {
@@ -129,8 +134,10 @@ export class VesselCountdownLabels {
         continue
       }
       const entry = existing ?? this.entry(id)
-      const text = vesselLabelText(id, view.label, fmt)
-      if (entry.text !== text) this.draw(entry, text, view.label.moves)
+      const name = this.model.config.vessels.find((v) => v.id === id)?.name ?? id
+      const status = vesselLabelStatus(view.label, fmt)
+      const text = labelText(name, status)
+      if (entry.text !== text) this.draw(entry, name, status, view.label.moves)
       entry.sprite.position.set(b.x, b.y + b.sy / 2 + H_M, b.z)
       entry.sprite.visible = true
       shown.push({ id, phase: view.phase, countdownS: view.label.countdownS, moves: view.label.moves ?? null, text })

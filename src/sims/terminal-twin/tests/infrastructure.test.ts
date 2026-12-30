@@ -12,7 +12,7 @@ import { readGlbJson } from '../cli/assets/glb'
 import { blockSpecs, buildLandsideGraph, laneGraphOf, railEndZ, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, wtpPadLayout, type LandsideGraph } from '../engine'
 import { backdropModelAssets, buildBackdrop, sceneryFor } from '../modules/backdrop'
 import { INFRA, INFRA_ASSET_NAMES, type InfraAssets, type InfraKey } from '../modules/infrastructureAssets'
-import { BLOCK_FOOTPRINT_HALF_X_M, buildingPlacements, countByKey, gateLaneSlots, gatePlacements, infrastructurePlacements, mastSpots, quayPlacements, type InfraLayoutInput } from '../modules/infrastructureLayout'
+import { BLOCK_FOOTPRINT_HALF_X_M, buildingPlacements, countByKey, gateLaneSlots, gatePlacements, distanceToTruckPathM, infrastructurePlacements, landsideMastSpots, MAST_ROAD_CLEARANCE_M, mastSpots, quayPlacements, type InfraLayoutInput } from '../modules/infrastructureLayout'
 import { assetNamesFor, InfrastructureScene } from '../modules/infrastructureRenderer'
 import { presets, TTI_PRESET_NAME } from '../scenario/presets'
 import { fixtures } from '../scenario/fixtures'
@@ -219,6 +219,17 @@ describe('instancing and draw calls', () => {
         for (const lane of [...graph.laneZ, graph.layout.westboundZ, graph.layout.eastboundZ]) expect(Math.abs(z - lane), `mast at ${x}, ${z}`).toBeGreaterThanOrEqual(near)
         for (const n of Object.values(graph.nodes)) if (n.kind === 'laneDown' || n.kind === 'laneUp') expect(Math.abs(n.x - x), `${n.id} and the mast at ${x}, ${z}`).toBeGreaterThanOrEqual(near)
       }
+    })
+    it.each(configs)('%s: the gate and the truck roads are lit, and no mast stands where a truck drives', (_name, config) => {
+      const { landside: g } = layoutInput(config)
+      if (!g) return
+      const spots = landsideMastSpots(g)
+      const lit = (x: number, z: number) => Math.min(...spots.map(([mx, mz]) => Math.hypot(mx - x, mz - z)))
+      expect(lit(g.gate.queueX, g.gate.kioskZ)).toBeLessThan(60)
+      for (const n of Object.values(g.nodes).filter((n) => n.z === g.gate.roadOutZ)) expect(lit(n.x, n.z), n.id).toBeLessThan(75)
+      for (const [x, z] of spots) expect(distanceToTruckPathM(g, x, z), `mast at ${x}, ${z}`).toBeGreaterThanOrEqual(MAST_ROAD_CLEARANCE_M)
+      const buildings = [...gatePlacements(g), ...buildingPlacements(g)].filter((p) => /office|building/.test(p.key))
+      for (const [x, z] of spots) for (const b of buildings) expect(Math.hypot(b.x - x, b.z - z), `${b.key} and the mast at ${x}, ${z}`).toBeGreaterThan(12)
     })
     it('has presets and fixtures with blocks to check', () => {
       expect(configs.length).toBeGreaterThan(8)
