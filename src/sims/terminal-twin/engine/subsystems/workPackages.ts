@@ -22,6 +22,7 @@ import { resolveContainerProps } from '../../scenario/containerProps'
 import { countDischargeSplits, countLoadBreaks, orderDischarge, orderLoad, stowSequenceOf, vesselOrderingOf } from '../vesselOrdering'
 import { continueWork } from './quay'
 import { cranePackageIds, maybeReplan } from '../cranePlan/plan'
+import { takeOtherBay } from './neighbourBays'
 import { pumpLoadPrep } from './loadPrep'
 import { recordLoadStowage } from '../loadStowage'
 import { loadStowageOf } from '../../scenario/loadBooking'
@@ -299,6 +300,24 @@ export function askRelease(ctx: EngineContext, sts: StsState): void {
   )
 }
 
+/** Mark a package released and report it. */
+function releasePackage(ctx: EngineContext, sts: StsState, pkg: WorkPackage, at: number): void {
+  const { state } = ctx
+  pkg.status = 'released'
+  pkg.releasedAt = at
+  state.kpis.workPackages.released++
+  ctx.schedule('WorkPackageReleased', at, { equipment: [sts.id], vessels: [pkg.vesselId] }, {
+    packageId: pkg.id,
+    stsId: sts.id,
+    vesselId: pkg.vesselId,
+    kind: pkg.kind,
+    section: pkg.section,
+    bay: pkg.bay,
+    moves: packageMoves(pkg),
+    ahead: packagesOf(state, sts).filter((p) => p.status === 'released').length - 1,
+  })
+}
+
 /** Where the crane stands in its package sequence. */
 export type PackageStep = 'ready' | 'waiting' | 'done'
 
@@ -327,7 +346,12 @@ export function prepareNextPackage(ctx: EngineContext, sts: StsState, at: number
     })
     pumpLoadPrep(ctx) // the crane may have finished its discharge: load preparation can start
   }
-  const next = packagesOf(state, sts).find((p) => p.status !== 'complete')
+  let next = packagesOf(state, sts).find((p) => p.status !== 'complete')
+  const other = next && ctx.config.quay.workAroundNeighbours ? takeOtherBay(ctx, sts, next) : null
+  if (other) {
+    next = other
+    if (next.status === 'planned') releasePackage(ctx, sts, next, at)
+  }
   if (!next) {
     // the crane is through, but the vessel may not leave while a panel it replaced is not secured yet
     const open = hatchOpenPanel(ctx, sts)

@@ -105,8 +105,10 @@ import { assertValidScenario } from '../scenario/validate'
 // front pads to the rear ones, and the stacks and everything landside of them lie 18 m further back. Event-log hashes of the presets
 // change; scenarios with one row do not.
 // 0.89.0 (#563): the TTI presets place their blocks 31 m apart from 150 m along the quay (`yard.placement`), and SHCs wait at most 60 m
-// from their crane or block (`apron.queueReachM`). A truck keeps to its own block's manoeuvring lane into and out of a stall. Event-log
-// hashes of the TTI presets change; goldens and "Small automated" do not.
+// from their crane or block (`apron.queueReachM`). A truck keeps to its own block's manoeuvring lane into and out of a stall. The TTI
+// quay cranes work around their neighbours (`quay.workAroundNeighbours`)
+// and ships wait for cranes about to come free (`quay.waitForCranes`). Event-log hashes of the TTI presets change; goldens and
+// "Small automated" do not.
 export const ENGINE_VERSION = '0.89.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 

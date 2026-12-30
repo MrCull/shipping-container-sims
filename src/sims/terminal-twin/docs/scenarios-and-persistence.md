@@ -44,7 +44,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `schemaVersion` | `SCENARIO_SCHEMA_VERSION` = 1; migrated by `persistence/saves.ts#migrateScenarioConfig` |
 | `name`, `description`, `seed` | `name` is the technical id (fixture id or preset name); it goes into the event log and goldens, never shown in UI |
 | `startDateTime` | ISO time of sim t = 0. Builder default `2026-01-05T06:00:00Z`; presets `08:00Z`. Changes only the clock, not the run |
-| `quay` | `DEFAULT_QUAY`: lengthM 400, berthGapM 15, mooringS 1800, unmooringS 1200, stsMinSpacingM 27, twinLift true; `planPace?` (#423: `PlanPaceConfig`, measured waits for the crane plan's time estimates, set in the TTI presets; absent = nominal cycles); `twinSeparateLanes?` (off: a twin lift lands in one lane) |
+| `quay` | `DEFAULT_QUAY`: lengthM 400, berthGapM 15, mooringS 1800, unmooringS 1200, stsMinSpacingM 27, twinLift true; `planPace?` (#423: `PlanPaceConfig`, measured waits for the crane plan's time estimates, set in the TTI presets; absent = nominal cycles); `workAroundNeighbours?` and `waitForCranes?` (#563, set in the TTI presets; absent = off, see [quay.md](subsystems/quay.md), STS rail and Waiting for more cranes); `twinSeparateLanes?` (off: a twin lift lands in one lane) |
 | `layout` | `DEFAULT_LAYOUT`: stsGroundLaneZ0M 8, stsGroundLaneSpacingM 3, stsSafeHoistM 50, `stsGroundRetryS` (30) |
 | `kinematics` | `{ sts, shc?, asc? }`: `DEFAULT_STS_KINEMATICS`, `DEFAULT_SHC_KINEMATICS`, `DEFAULT_ASC_KINEMATICS` |
 | `moveVariationPct`, `driverVariabilityPct?` | +/- % random variation per STS move / per SHC trip |

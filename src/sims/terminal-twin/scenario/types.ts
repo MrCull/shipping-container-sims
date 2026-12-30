@@ -536,6 +536,10 @@ export interface QuayConfig {
    * unchanged. It changes predictions only: the engine never waits for a predicted time.
    */
   planPace?: PlanPaceConfig
+  /** Cranes lay hatch covers clear of their neighbours' bays and start another bay when a neighbour holds them up (#563). Absent = off. */
+  workAroundNeighbours?: boolean
+  /** A ship waits for cranes about to come free when that gets it finished sooner than starting with fewer (#563). Absent = off. */
+  waitForCranes?: boolean
 }
 
 /** How discharge boxes are generated. */

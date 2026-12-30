@@ -75,6 +75,8 @@ interface TerminalSpec {
   booms?: boolean
   /** Measured pace for the crane plan's time estimates (#423): see `QuayConfig.planPace`; absent = nominal cycles. */
   planPace?: PlanPaceConfig
+  /** `QuayConfig.workAroundNeighbours` and `waitForCranes`. */
+  cranesCooperate?: boolean
   /** STS class by crane id (#303); cranes not listed are the default class (Malaccamax). */
   stsClasses?: Record<string, StsCraneClass>
 }
@@ -90,7 +92,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     .driverVariability(10)
     .startAt('2026-01-05T08:00:00Z') // daylight start (V11-03); fixtures keep 06:00 so goldens don't change
     .clockStart(8 * 3600)
-    .quay(spec.quayM, { mooringS: 1800, unmooringS: 1200, ...(spec.planPace ? { planPace: spec.planPace } : {}) })
+    .quay(spec.quayM, { mooringS: 1800, unmooringS: 1200, ...(spec.planPace ? { planPace: spec.planPace } : {}), ...(spec.cranesCooperate ? { workAroundNeighbours: true, waitForCranes: true } : {}) })
     .vessels(spec.vessels)
     .shcs(spec.shc, { liftHeightM: CARRY_HEIGHT_M })
     // TT-R12: queue areas near every STS and every block's pads, and chained dispatch. Capacities are assumptions [unverified].
@@ -237,6 +239,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       yardReserve: TTI_YARD_RESERVE,
       booms: true,
       planPace: TTI_PLAN_PACE,
+      cranesCooperate: true,
       stsClasses: TTI_STS_CLASSES,
     }),
   [SMALL_PRESET_NAME]: (opts) =>
@@ -297,6 +300,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       yardReserve: TTI_YARD_RESERVE,
       booms: true,
       planPace: TTI_PLAN_PACE,
+      cranesCooperate: true,
       stsClasses: TTI_STS_CLASSES,
     }),
 }
