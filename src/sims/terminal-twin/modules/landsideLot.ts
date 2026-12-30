@@ -1,7 +1,7 @@
 /**
  * [A] A strip of empty trailers parked beside the truck roads, one double row. Scenery only: the simulation does not know
- * it, and it never holds a container, so nothing here can be taken for a box the simulation tracks (a terminal's own ground store, `groundStore.ts`, may). The strip is
- * narrow on purpose: the ground beyond it belongs to the terminal's own scenery (at TTI a truck park, `PORT_PLOTS`).
+ * it, and it never holds a container, so nothing here can be taken for a box the simulation tracks (a terminal's own ground
+ * store, `groundStore.ts`, may: its trailers are drawn with these). The strip is narrow on purpose: the ground beyond it belongs to the terminal's own scenery (at TTI a truck park, `PORT_PLOTS`).
  * `lotLayout` is a pure function of the landside graph; the scene part is at most four draw calls
  * and one for shadows (`parkedVehicles.ts`).
  */

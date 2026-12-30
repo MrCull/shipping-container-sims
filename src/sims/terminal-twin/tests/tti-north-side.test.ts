@@ -87,6 +87,8 @@ describe("the ground north of TTI's yard", () => {
     expect(after.middle.x0 - after.quay.x1).toBeCloseTo(after.yard.x0 - after.middle.x1, 6)
     expect(after.middle.x0 - after.quay.x1).toBeGreaterThanOrEqual(11)
     for (const c of footprints(northSideStore(moved)!)) expect(c.x1).toBeLessThan(moved.yardX)
+    // #563 moves the first block 25 m the other way
+    for (const c of footprints(northSideStore({ ...site, yardX: site.yardX + 25 })!)) expect(c.x1).toBeLessThan(site.yardX + 25)
     expect(northSideStore({ ...site, yardX: 40 })).toBeNull()
     expect(northSideStore({ ...site, lines: [] })).toBeNull()
   })
