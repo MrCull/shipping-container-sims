@@ -21,7 +21,7 @@ const BOX_HALF_LENGTH_M = 6.1
 const BOX_HALF_WIDTH_M = 1.25
 /** Grid of the check (s). Departures lie on it. */
 const STEP_S = 0.5
-/** The drawn body swings into a new heading over this long (`modules/sceneModel.ts#TURN_S`). */
+/** A body takes the room of both headings this long after a corner: a little longer than the drawn turn (`modules/sceneModel.ts#SHC_TURN_S`). */
 const TURN_S = 2
 /** An SHC at the end of its plan is taken to stand there this long (s). */
 const REST_HOLD_S = 30

@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.83.0
+Checked against ENGINE_VERSION 0.89.0
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -178,10 +178,13 @@ routing-to-exit`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
   `reverse`. From reaching its junction it holds the lane's sections and nodes out to the set-up point until its cab is off the
   lane (`ROAD_HALF_WIDTH_M` 3.5 + `TRUCK_FRONT_M` 9.5 into the spur), and its own stall zone until it is in
   (`TripBuilder.hold`), never a neighbouring stall. It holds no zone of the inbound road while it reverses, so only trucks for
-  the same block wait for it (before 0.82.0 a reverse shut the road, which capped the whole landside on the peak day). Instant mode: the pause and the legs take no
+  the same block wait for it, and with blocks 31 m apart (TTI) those of the next block, whose first stalls lie beside the set-up points (before 0.82.0 a reverse shut the road, which capped the whole landside on the peak day). Instant mode: the pause and the legs take no
   time, the events keep their order. No new KPI: turn time, internal drive time and road use take the extra time
   (about 22 s of internal drive per truck at the defaults). Invariant `landside.stall-reverse-in`: every drive leg
   ending at a stall node is marked reverse and none starting at one is.
+- **Blocks close together (#563):** at 31 m the manoeuvring lanes of neighbours overlap, and a neighbour's link to or from the road can lie beside
+  a stall. So the way in goes to the stall's own junction first, then on to the set-up point, and the way out follows the lane for `LANE_OUT_M`
+  19 m before it may turn off (`landsideGraph.ts#firstMetres`). The shortest way cut through the stall next door (`tests/truck-path.test.ts`).
 - **Exit** (`planExit`): every out lane is planned (forwards out of the stall, roads, out kiosk `outProcessingS`, lane end) and the
   one with the earliest start wins. The stall is freed at `TruckRoutingToExit`. Picked boxes leave with custody
   `external` at `TruckDeparted`; `lastDepartureByLane` is stamped for the exit-wait check.

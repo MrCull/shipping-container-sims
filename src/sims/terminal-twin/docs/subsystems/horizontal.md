@@ -1,6 +1,6 @@
 # Horizontal transport: SHCs, lane graph, reservations, pads and queues
 
-Checked against ENGINE_VERSION 0.88.0.
+Checked against ENGINE_VERSION 0.89.0.
 
 Read this when you change or tune how shuttle carriers (SHCs) move boxes between the STS ground positions and the WTP
 pads: jobs and dispatch strategies, the waterside lane graph and routing, conflict-zone reservations, pad selection,
@@ -68,7 +68,11 @@ west       parking aisle AE@aisleX <-> PA:1 <-> PA:2 ... (+Z); spots S:<shcId> e
   against the land the scene draws (for TTI, the sea channel north of x = -70 m).
 - Queue areas (TT-R12): one per STS (`QS:<stsId>`, starting at the crane's config `gantryX + queuePitchM`, so per
   home position: the gantry moves, the spot does not) and one per block (`QB:<blockId>`, east of its pads). `queueXs`
-  nudges each spot by `queuePitchM` until it is 0.75 x pitch clear of every pad column and earlier spot.
+  nudges each spot by `queuePitchM` until it is 0.75 x pitch clear of every pad column and earlier spot, however far that is.
+- With `apron.queueReachM` (TTI presets, 60 m, #563) a spot takes the nearest such room either way, or is left out. One SHC fits
+  between the pads of two blocks 31 m apart, and only with four pads across, so the areas take turns, blocks first: every block has the gap
+  beside it, most cranes none of their own. An idle SHC waits at any free spot (`nearestQueueSpot`), a loaded one at a block's.
+  Without the reach most spots of the TTI yard would lie some 700 m away, past its south end.
 - `validateLaneLayout` (in `createInitialState` with SHCs and blocks) throws when the last ground lane comes within
   3 m of the westbound apron: 11 or more lanes with the default layout.
 - Size grows with quay length x lanes (a 2 km quay with 3 lanes is about 1,000 nodes).
@@ -106,7 +110,7 @@ one-over-one shuttle carrier does. The fixtures and `DEFAULT_*` layouts keep the
 
 - **Shuttle against shuttle** (`engine/shcClearance.ts#clearStart`): a trip is planned whole, so it departs at the first moment
   at which it holds its conflict zones and its body meets no other SHC's planned body, sampled every 0.5 s. A body is the
-  outline over the walkways (9.2 x 5.4 m) plus the 40 ft box it carries; in a turn it takes the room of both headings. An SHC at the end of
+  outline over the walkways (9.2 x 5.4 m) plus the 40 ft box it carries; in a turn it takes the room of both headings for 2 s, a little longer than the drawn turn (`sceneModel.ts#SHC_TURN_S`, 1.5 s). An SHC at the end of
   its plan counts for 30 s more. After a search of 900 s the zones alone decide. The wait is in `reservationWaitS`.
 - **Shuttle against box** (`craneClearance.ts#crossingOpen`, `laneGraph.ts#laneAccess`): a crossing is closed within 12 m along the lane of a box that
   stands there or in the next lane seaward (the tail of a turning SHC swings over its edge), is on its way there or hangs from a crane that has chosen the lane; an SHC turns into a lane at
