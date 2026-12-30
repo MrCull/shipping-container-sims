@@ -68,8 +68,9 @@ describe('occasional gulls', () => {
         calling = out.length > 0
       }
     }
-    play(0, 600_000)
+    play(0, 3_600_000)
     expect(starts.length).toBeGreaterThanOrEqual(4)
+    expect(starts.length).toBeLessThanOrEqual(12)
     for (let i = 1; i < starts.length; i++) {
       expect(starts[i] - starts[i - 1]).toBeGreaterThanOrEqual(GULL_GAP_MS)
       expect(starts[i] - starts[i - 1]).toBeLessThanOrEqual(GULL_GAP_MS + GULL_SPREAD_MS + 2 * SHOT_MS)

@@ -42,8 +42,8 @@ export class ShotTracker {
 }
 
 /** Quiet wall time (ms) between two gulls: at least this, and up to `GULL_SPREAD_MS` more. */
-export const GULL_GAP_MS = 50_000
-export const GULL_SPREAD_MS = 100_000
+export const GULL_GAP_MS = 300_000
+export const GULL_SPREAD_MS = 300_000
 
 /** An occasional gull over the harbour, on the wall clock so a fast run does not fill the air with them. */
 export class GullCalls {

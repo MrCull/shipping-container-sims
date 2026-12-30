@@ -874,7 +874,7 @@ selects idle and driving. Play previews one sample at the shared effects level w
   `modules/soundMixer.ts#mixSources` (pure) returns at most `MAX_VOICES` 12 voices (loudest, ties by id); `diffVoices`
   gives start / stop / retune. `PositionalSound` (Web Audio, lazy, nothing created at gain 0) loops one buffer per voice
   through one master `GainNode`. The strongest audible rail warning repeats every three beacon flashes during travel.
-  `GullCalls` (`soundShots.ts`) adds an occasional quiet gull every 50 to 150 s of wall clock at any speed.
+  `GullCalls` (`soundShots.ts`) adds an occasional quiet gull every 5 to 10 minutes of wall clock at any speed.
   To check it, approach a moving crane from beyond its range and listen through two repeats, then pause.
   A saved sample list can exclude newer sounds. Select Terminal mix for a full listening test.
   Hoists play one directional run up to six seconds and fade on stop. Release follows a simultaneous impact by 160 ms.
