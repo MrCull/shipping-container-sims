@@ -19,17 +19,18 @@ describe('cues', () => {
     expect(dep).toMatchObject({ kind: 'departed', banner: 'departure', vesselId: 'V1' })
   })
 
-  it('maps casting off and the end of the scenario', () => {
+  it('maps arrival, casting off and the end of the scenario', () => {
     const p = new CuePlanner()
     p.ingest([ev('VesselArrived', 1, 'BIG'), ev('StsLoaded', 3), ev('VesselWorkComplete', 3.5, 'BIG'), ev('ScenarioEnded', 4), ev('StsPicked', 5)])
     const cues = p.drain(4, 1)
     expect(cues.map((c) => c.kind)).toEqual([
+      'horn',
       'landed',
       'horn',
       'complete',
     ])
-    expect(cues.map((c) => !!c.leaving)).toEqual([false, true, false])
-    expect(cues[2].banner).toBe('complete')
+    expect(cues.map((c) => !!c.leaving)).toEqual([false, false, true, false])
+    expect(cues[3].banner).toBe('complete')
   })
 
   it('drops long-past cues after a jump but keeps the completion', () => {
@@ -47,7 +48,7 @@ describe('cues', () => {
   })
 })
 
-describe('arrival horn', () => {
+describe('berthing horn', () => {
   const ship = { vesselId: 'V1', startS: 1000, alongsideS: 1600 }
   /** Display times at which the horn sounds, playing at 60 fps from `from`. */
   const heard = (p: CuePlanner, speed: number, from = 990, to = 1700): number[] => {
