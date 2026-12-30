@@ -461,7 +461,7 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
 One component per view (#512): `BayViewer.vue` is the window (header, view switch, refresh, floating, tooltip) and builds the
 view-model; `components/bay/ThisBay.vue` is This bay, made of `BayPlanCards.vue`, `ShipStrip.vue`,
 `BayTimeStrip.vue`, `BayCrossSections.vue` and,
-in the side column, `BayPackages.vue` or `BayWeightSummary.vue`; `CranePlanView.vue` is the crane plan. A new view is a new
+in the side column, `BayPackages.vue` or `BayWeightSummary.vue`; `components/bay/WholeShip.vue` is the whole ship; `CranePlanView.vue` is the crane plan. A new view is a new
 component in `components/bay/` that the window picks by `store.bayViewMode`.
 
 - Data: worker query `bayView` -> `BayViewData` (`modules/bayViewData.ts#collectBayViewData`: slots, the box in or
@@ -519,6 +519,20 @@ opening another vessel clears all three.
   the expected one (solid once it happened).
 - Red means late by `LATE_S` (30 min, `modules/cranePlanView.ts`) or more, here, on the ship profile and all over the crane plan. Less than that stays grey: the first plan's own start times are 9 to 32 minutes out on the TTI peak day.
 
+### Whole ship (#512)
+
+`components/bay/WholeShip.vue` (`tt-bay-ship`): under the plan cards, a card per bay, bow first (`tt-bay-ship-<number>`; 8 across for more
+than 16 bays, else 5, fewer in a narrow window): how late the bay runs, its cells in the plan shown, a bar and the boxes to go over
+**both** plans ("finished", or "no work" faded), and a green outline with the crane's name while one works there. A click or Enter opens
+the bay in This bay (`showBayFromPlan`). In a window the user has sized, the cards share its height.
+
+- Data: `modules/bayShip.ts#buildShipCards(data, plan)` (pure, tests `tests/bay-ship.test.ts`), one pass over the slots. It does not call
+  `buildBayView` per bay (24 of them a second on the largest ship); a test holds its cells equal to that view's.
+- Cost: one SVG path per state and bay, never an element per cell. Vue writes a path again only when its text changed, so a
+  refresh redraws only the bays that moved.
+- Two 20 ft halves are one square, and the one that says most wins: on a hook, to move, moved. Boxes staying aboard and
+  empty cells look the same. Colour by does not apply here.
+
 ### Weight (#512)
 
 Not a view: it comes with Weight in the Colour by list. Figures: `modules/bayWeight.ts#buildBayWeight(data, bay, plan)` (pure,
@@ -541,8 +555,8 @@ tests `tests/bay-weight.test.ts`), over the display-time data like the rest of t
 
 ### Crane plan view (#288)
 
-A Bays | Crane plan switch (`tt-bay-mode`) sits at the top of the bay viewer; `store.bayViewMode` keeps it for the run (back to
-Bays at a run start). Crane plan shows the whole vessel: bays across in quay order, time down, a band per crane, a bar per
+A This bay | Whole ship | Crane plan switch (`tt-bay-mode`; ids `bays`, `ship`, `crane-plan`) sits at the top of the bay viewer;
+`store.bayViewMode` keeps it for the run (back to This bay at a run start). Crane plan shows the whole vessel: bays across in quay order, time down, a band per crane, a bar per
 package (actual times once started), predicted conflicts, neighbouring vessels' cranes as obstacle lines and a now line.
 Solid bars really ran, pale ones are predictions. Over the chart: the first planned and the expected finish, the slip
 between them (`finishS`, `plannedFinishS`), the share of the cranes' time spent waiting, and the predicted conflicts when
@@ -566,7 +580,7 @@ boxes to go (its bays of the strip, both plans) and expected end. The columns sh
 whole ULCV in the default panel; the chart scrolls under its header and
 opens at the now line. The key sits right of the chart when the content is at least 600 px wide (a container query), else
 under it. Time ticks fall on whole hours of the run when at most 14 fit (`timeTicks`) and read as the time of day; bars
-show their move count when tall enough. The Discharge | Load cards belong to Bays and are
+show their move count when tall enough. The Discharge | Load cards belong to This bay and Whole ship and are
 hidden in Crane plan. A package click calls `showBayFromPlan`. Data: worker query `cranePlan` (read at the viewer's 1 s
 refresh, engine time, not display time); model: `modules/cranePlanView.ts` (tests: `tests/crane-plan.test.ts`, smoke
 `tests/browser/crane-plan.smoke.ts`). The dashboard Gantt draws each crane's packages as bars coloured by kind (phases
