@@ -293,6 +293,18 @@ describe('PositionalSound', () => {
       expect(contexts).toHaveLength(2)
     })
 
+    it('does not replace a context made after the page came back', async () => {
+      const contexts: FakeContext[] = []
+      const player = new PositionalSound(() => 1, { createContext: () => (contexts.push(new FakeContext()), contexts[contexts.length - 1] as never), loadBuffer: () => Promise.resolve({} as AudioBuffer) })
+      const page = new EventTarget() as Document
+      Object.defineProperty(page, 'visibilityState', { get: () => 'visible' })
+      player.listen(page)
+      page.dispatchEvent(new Event('visibilitychange')) // nothing has sounded yet
+      player.update(cam, truck)
+      page.dispatchEvent(new Event('touchend'))
+      expect(contexts).toHaveLength(1)
+    })
+
     it('leaves a healthy context alone on a tap, and stops listening when told', async () => {
       const { contexts, stop, show, tap } = await playing()
       tap()

@@ -41,6 +41,14 @@ test('Terminal Twin asks before a run is left, pauses it meanwhile, and carries 
   await menu(page).click()
   await page.getByTestId('leave-sim-go').click()
   await expect(page).toHaveURL((url) => url.pathname === '/')
+
+  // a run that has ended has nothing to interrupt
+  await page.evaluate(() => window.__appVisit!('/sim/terminal-twin?render=off'))
+  await page.waitForFunction(() => window.__tt !== undefined)
+  await page.evaluate(() => window.__tt!.load('tracer-1sts-10-boxes').then(() => window.__tt!.runTo(1e6)))
+  await page.waitForFunction(() => window.__tt!.report().ended)
+  await menu(page).click()
+  await expect(page).toHaveURL((url) => url.pathname === '/')
 })
 
 test("Box Empire's own menu button keeps the game when the player stays", { tag: '@core' }, async ({ page }) => {

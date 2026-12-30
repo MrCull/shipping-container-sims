@@ -54,6 +54,19 @@ describe('stack shade map', () => {
     expect(Buffer.from(map.data).equals(Buffer.from(mapOf([YARD[1], YARD[2], back]).data))).toBe(true)
   })
 
+  it('uploads the whole map once it was made anew, also when a box came before the next drawn frame', () => {
+    const map = new StackMap(AREA)
+    for (const b of YARD) map.add(b)
+    map.update()
+    map.add(box(45, 30, 5.8))
+    map.update()
+    expect(map.texture.updateRanges).toHaveLength(0) // none: three.js uploads all of it
+    map.texture.onUpdate!(map.texture)
+    map.add(box(45, 10, 2.9))
+    map.update()
+    expect(map.texture.updateRanges.length).toBeGreaterThan(0)
+  })
+
   it('spreads the sky of many changes over the frames, one place a frame', () => {
     const map = mapOf(YARD)
     for (const b of YARD) map.remove(b)
@@ -75,6 +88,7 @@ describe('stack shade map', () => {
 
   it('uploads only the rows round a changed box, and nothing when nothing changed', () => {
     const map = mapOf(YARD)
+    map.texture.onUpdate!(map.texture) // the first upload took the whole map
     map.texture.clearUpdateRanges()
     map.remove(YARD[2])
     map.update()
