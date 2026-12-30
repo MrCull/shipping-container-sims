@@ -10,6 +10,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import SetupDialog from '../../components/modals/SetupDialog.vue'
+import VesselTable from '../../components/setup/VesselTable.vue'
+import { t } from '../../i18n/messages'
+import { DEFAULT_LINE_WEIGHTS } from '../../scenario/lines'
+import { generateVessels } from '../../scenario/vesselGenerator'
+import { TTI_LINE_WEIGHTS } from '../../terminals/tti-algeciras/constants'
 import { useTwinStore } from '../../store/twinStore'
 
 let pinia: Pinia
@@ -226,5 +231,21 @@ describe('start screen', () => {
     expect(w.find('[data-testid=tt-home]').exists()).toBe(false)
     expect(w.find('[data-testid=tt-setup-body]').exists()).toBe(true)
     expect(w.find('[data-testid=tt-setup-back]').exists()).toBe(false)
+  })
+})
+
+describe('Generate vessels', () => {
+  it.each([
+    ['TTI Algeciras baseline', TTI_LINE_WEIGHTS],
+    ['Small automated', DEFAULT_LINE_WEIGHTS],
+  ])('draws the ships of %s from that scenario’s own line mix (#561)', async (scenario, lineWeights) => {
+    useTwinStore().choice.name = scenario
+    const w = await mountDialog()
+    await openTab(w, 'vessels')
+    const table = w.getComponent(VesselTable)
+    await table.findAll('button').find((b) => b.text() === t('vessels.generate.run'))!.trigger('click')
+    const expected = generateVessels({ count: 6, startS: 0, intervalS: 6 * 3600, jitterS: 3600, seed: 1, sizeMix: { panamax: 1, 'neo-panamax': 1 }, lineWeights })
+    const made = table.emitted('update:modelValue')!.at(-1)![0] as { line: string }[]
+    expect(made.map((v) => v.line)).toEqual(expected.map((v) => v.line))
   })
 })

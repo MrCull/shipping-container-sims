@@ -94,16 +94,16 @@ it('the shade runs from light to dark and stops at its ends', () => {
   expect([0, 2_000, 17_000, 32_000, 40_000].map(shadeOf)).toEqual([0, 0, 0.5, 1, 1])
 })
 
-describe('MSC Elena of the TTI baseline', () => {
+describe('the last ship of the TTI baseline (CMA CGM Andalucia)', () => {
   const config = presets[TTI_PRESET_NAME]()
   const data = collectBayViewData(createSimulation(config, {}).query, 'V004', config)
   const bay04 = 8
 
-  it('bay 04 and the ship when she sails (figures of #512)', () => {
+  it('bay 04 and the ship when she sails (measured again when the lines changed, #561)', () => {
     const w = buildBayWeight(data, bay04, 'load')
     const t = (kg: number) => Math.round(kg / 1000)
-    expect([w.bay.totalKg, w.bay.quayKg, w.bay.waterKg].map(t)).toEqual([1129, 655, 474])
-    expect([w.heavyInBay.all, w.heavyOnShip.all, w.marked.size]).toEqual([8, 59, 8])
+    expect([w.bay.totalKg, w.bay.quayKg, w.bay.waterKg].map(t)).toEqual([1085, 529, 557])
+    expect([w.heavyInBay.all, w.heavyOnShip.all, w.marked.size]).toEqual([5, 62, 5])
     // those loaded here are the part that does not rest on the made-up weights of the boxes staying aboard
     const loads = new Set(stowOf(data, 'sails').filter((b) => !b.rob).map((b) => b.slotId))
     expect(w.heavyInBay.loadedHere).toBe([...w.marked.keys()].filter((id) => loads.has(id)).length)
