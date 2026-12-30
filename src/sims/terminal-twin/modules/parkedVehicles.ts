@@ -8,6 +8,8 @@ import * as THREE from 'three'
 export interface ParkedSpot {
   x: number
   z: number
+  /** Height of the ground here, where it differs from the park's (m). */
+  y?: number
   /** Rotation about +Y (rad). */
   yaw: number
 }
@@ -51,7 +53,7 @@ export class ParkedVehicles extends THREE.LOD {
     super()
     this.name = shape.name
     this.isNear = spots.map(() => false)
-    this.matrices = spots.map((s) => new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x, shape.y, s.z))
+    this.matrices = spots.map((s) => new THREE.Matrix4().makeRotationY(s.yaw).setPosition(s.x, s.y ?? shape.y, s.z))
     this.colours = Object.fromEntries(Object.entries(shape.paint).map(([name, of]) => [name, spots.map((_, i) => new THREE.Color(of(i)))]))
     const mesh = (geometry: THREE.BufferGeometry): THREE.InstancedMesh => {
       const m = track(new THREE.InstancedMesh(track(geometry), track(shape.material), spots.length))
@@ -79,7 +81,7 @@ export class ParkedVehicles extends THREE.LOD {
     const near: number[] = []
     const far: number[] = []
     this.spots.forEach((s, i) => {
-      this.sphere.center.set(s.x, this.shape.y, s.z)
+      this.sphere.center.set(s.x, s.y ?? this.shape.y, s.z)
       const distance = this.eye.distanceTo(this.sphere.center)
       this.isNear[i] = distance < NEAR_M * (this.isNear[i] ? HYSTERESIS : 1)
       if (this.frustum.intersectsSphere(this.sphere)) (this.isNear[i] ? near : far).push(i)

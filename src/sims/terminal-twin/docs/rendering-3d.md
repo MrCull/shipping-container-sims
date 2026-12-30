@@ -796,13 +796,21 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   y = 0.09 with the alpha worked out in the shader, so they darken lit ground by the same share by day and by night. No wear on the
   access road (`ls:AS`), which belongs to the terminal's scenery.
 - **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no
-  room). Scenery only: never put a container in it, a viewer would take it for a box the simulation tracks. Keep it a strip: the ground
+  room). Scenery only: never put a container in it, a viewer would take it for a box the simulation tracks (the one place for scenery boxes is the
+  ground store below). Keep it a strip: the ground
   beyond it belongs to the terminal's scenery. At most five draw calls, shadows included.
 - **Parked vehicles (`modules/parkedVehicles.ts`, `tests/parked-trucks.test.ts`):** `ParkedVehicles` draws a whole park with two `InstancedMesh`es:
   the detailed shape within 120 m of the camera, a plain one beyond, nothing for vehicles well out of view, sorted per vehicle when the
   camera moves. It is a `THREE.LOD` so that the renderer calls `update(camera)` before the shadow pass. Shadows come from the plain shape only: the
   far mesh raises its `count` in `onBeforeShadow`. Used by the empty trailers and the parked lorries (`modules/parkedTrucks.ts`: one
   shape built in code, 686 / 100 triangles, with a cab, trailer and stripe colour per truck).
+- **Ground store (`modules/groundStore.ts`, `TerminalScenery.groundStore`, #562, `tests/tti-north-side.test.ts`):** boxes and trailers on a
+  terminal's spare ground, unknown to the simulation. Only TTI has one: `terminals/tti-algeciras/northSide.ts` fills the ground between the yard and
+  the North Quay in three strips after the aerial photo. It places them from `groundSiteOf(model)` (first block, truck road, how far inland
+  shuttles drive or park), so they follow a change of layout; where the driving lanes between the strips would be under 11 m it returns null.
+  No draw call of its own: the boxes take the first keys of the scene's `ContainerInstancer` (the model's box `i` has key `storedBoxes + i`), with every
+  level of detail, and the trailers join the landside lot's mesh. `stats().containers`, picking, `sceneState()` and `drawnBoxes()` leave them out,
+  `containerLods` counts them. While a colour-by mode is on they are one flat grey, so the legend speaks of the simulation's boxes only.
 - **Idle drawing (`modules/drawSchedule.ts`, `tests/draw-schedule.test.ts`):** a second after the last change (sim paused, camera still,
   same overlays, colours and selection, hero detail settled) the view is drawn four times a second instead of every frame,
   shadows included, so an asset that finishes loading still appears. The frame update runs on; Auto ignores idle frames.
