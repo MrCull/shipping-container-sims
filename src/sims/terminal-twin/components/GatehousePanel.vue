@@ -1,12 +1,13 @@
 <script setup lang="ts">
 /**
- * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Four views of the same trucks: an
- * overview (how the gate is coping, where the trucks are, where their time goes, what stands out), a chart per time slot
+ * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Five views of the same trucks: an
+ * overview (how the gate is coping, where the trucks are, where their time goes, what stands out), a forecast of the trucks still to come (`GateForecast.vue`), a chart per time slot
  * with the queueing time under it, a breakdown by job, time slot, yard block or ship, and a list to filter, sort and
  * search. Figures, bars and findings open the list on their trucks; a truck that is here can be picked out in 3D. All
  * counting is in `modules/gateBookings.ts`; this only draws it. Refreshes once a second while open (never per frame).
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import GateForecast from './GateForecast.vue'
 import TtIcon from './ui/TtIcon.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
 import {
@@ -29,6 +30,7 @@ import {
   type GateSort,
   type GateTotals,
 } from '../modules/gateBookings'
+import { gateForecast } from '../modules/gateForecast'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 
@@ -99,6 +101,17 @@ const pulseFacts = computed(() => {
   return out
 })
 const visit = computed(() => (book.value ? meanVisit(book.value) : null))
+
+/** Overview: what is on its way, leading to the forecast. */
+const next = computed(() => {
+  if (!book.value || !store.config) return null
+  const f = gateForecast(book.value, store.config, 4)
+  if (Math.round(f.total.trucks) === 0) return { title: t('gatehouse.next.none'), peak: '' }
+  return {
+    title: t(f.booked ? 'gatehouse.next.booked' : 'gatehouse.next.expected', { n: num(f.total.trucks) }),
+    peak: f.peak ? t('gatehouse.next.peak', { slot: slotText(f.peak.slot), n: num(f.peak.trucks) }) : '',
+  }
+})
 
 /** The findings, each with the trucks it is about. */
 const insights = computed(() => (book.value ? gateInsights(book.value).map((i) => ({ id: i.id, ...insightText(i) })) : []))
@@ -283,6 +296,17 @@ onBeforeUnmount(() => {
           </dl>
         </div>
 
+        <button
+          v-if="next"
+          type="button"
+          class="insight next"
+          data-testid="tt-gate-next"
+          @click="store.setGateView('forecast')"
+        >
+          <strong>{{ next.title }}</strong>
+          <span>{{ next.peak }} <span class="go">{{ t('gatehouse.next.open') }} ›</span></span>
+        </button>
+
         <div
           class="flow"
           role="group"
@@ -372,6 +396,13 @@ onBeforeUnmount(() => {
           </template>
         </p>
       </template>
+
+      <GateForecast
+        v-else-if="store.gateView === 'forecast' && store.config"
+        :book="book"
+        :config="store.config"
+        @slot="(slot) => showList({ stage: 'due', group: { by: 'slot', key: String(slot) } })"
+      />
 
       <template v-else-if="store.gateView === 'slots'">
         <ul class="legend">
@@ -1174,6 +1205,15 @@ h3 span {
   color: var(--tt-text-muted);
   font: inherit;
   text-align: left;
+}
+
+.next {
+  align-items: stretch;
+}
+
+.next .go {
+  color: var(--tt-accent);
+  font-weight: 600;
 }
 
 .insight.warn {

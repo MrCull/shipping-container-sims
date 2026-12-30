@@ -17,6 +17,7 @@ import { useYardshiftStore } from './store/yardshiftStore'
 import { NO_INSETS, screenLayout, type Insets } from './modules/screenLayout'
 import { LABEL_PX } from './modules/yardGeometry'
 import type { Rect } from './types/presentation'
+import type { LeaveGuard } from '@/types/sim'
 
 function rectStyle(r: Rect): Record<string, string> {
   return { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px` }
@@ -28,6 +29,14 @@ const store = useYardshiftStore()
 store.setUnlockAll(unlockAllRequested(window.location.search, import.meta.env.DEV, import.meta.env.MODE))
 // Level 1's intro, or the start choice (continue at the highest unlocked level or start from level 1).
 store.enter()
+const leaveGuard: LeaveGuard = {
+  inProgress: () => store.state.status === 'playing' && store.screen !== 'start' && store.screen !== 'intro',
+  hold: () => {
+    store.setLeaving(true)
+    return () => store.setLeaving(false)
+  },
+}
+defineExpose({ leaveGuard })
 const undo = computed(() => undoView(store.state))
 
 const root = ref<HTMLElement | null>(null)
@@ -60,7 +69,7 @@ const canvasMode = () =>
   redrawMode({
     // Any screen over the yard holds it, the result and fail screens too; during the result delay it settles.
     overlay: store.screen !== null,
-    paused: store.state.pauses.some((p) => p === 'player' || p === 'hidden' || p === 'intro'),
+    paused: store.state.pauses.some((p) => p === 'player' || p === 'hidden' || p === 'intro' || p === 'leaving'),
     playing: store.state.status === 'playing',
   })
 useYardCanvas(canvas, view, move, { reducedMotion: () => store.ui.reducedMotion ?? false, subscribe: store.onYardEvent, mode: canvasMode })

@@ -2,6 +2,16 @@ import type { Component } from 'vue'
 
 export type SimStatus = 'playable' | 'coming-soon' | 'wip'
 
+/** What a sim's root component exposes as `leaveGuard`, so `SimPage.vue` asks before a game in progress is left. */
+export interface LeaveGuard {
+  /** Leaving now would lose something the player is in the middle of. */
+  inProgress: () => boolean
+  /** Stops the game's clock while the question is open; returns the undo (which also runs when the player leaves). */
+  hold: () => () => void
+  /** What leaving costs; a general line when unset. */
+  warning?: string
+}
+
 export interface SimDefinition {
   id: string
   title: string

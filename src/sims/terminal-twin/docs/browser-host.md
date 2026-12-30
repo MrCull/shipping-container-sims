@@ -481,7 +481,7 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
 
 `components/GatehousePanel.vue` (popup, floats like the bay viewer). Opens on a click on the gatehouse in 3D or
 `tt-gatehouse-button` in the bottom bar; both exist only with a landside. State: `store.gatehouseOpen`, `gateView`
-(Overview, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
+(Overview, Forecast, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
 
 - Gatehouse hit: `modules/picking.ts#gatehouseBounds` (control office, canopy, kiosks; not the open lanes).
   `picksGatehouse` gives way to an entity that stands in front of it. Hovering it sets a pointer cursor and a title.
@@ -495,14 +495,20 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour) and
   `gateInsights` (on time, jobs changed, worst slot, slowest block, next peak). Every stage and card opens the List
   with its trucks.
+- Forecast (`GateForecast.vue`, counting in `modules/gateForecast.ts`): the trucks still to come per slot for the next 4, 12
+  or 24 hours, as figures, a chart and a table that sorts by any column. With bookings it counts them, with the places left
+  per slot, and stops where the bookings stop. Without, it is an estimate: the mean of `hourlyProfile` at the usual `mix`
+  (plus scripted trucks) with the 10th to 90th percentile of a Poisson count, never the arrival the engine has drawn; the
+  jobs may differ, as the engine swaps one it cannot do. The Overview's "next 4 hours" card opens it.
 - Phases of a visit: queueing, checked in and to the block (`TruckGateStarted` to `TruckAtStall`), at the yard crane (to
   `TruckInterchangeDone`), driving out. On-time card: a late truck that arrived before its slot ended was held up by
   the queue.
 - Job changed (`swapped`): the engine turns a booked job into an empty drop-off when no box or ship is ready for it. Rare
   since 0.83.0, because a job that cannot be done is already swapped while booking (#525); the panel shows the job booked
   then, not the one first asked for (`Appointment.askedFor`). An export for a ship after the run has no ship here.
-- Without `landside.appointments` (the baseline) trucks are not booked: the panel says so and lists arrivals per hour.
-- Tests: `tests/gate-bookings.test.ts`, `tests/components/gatehouse-panel.test.ts`, `tests/picking.test.ts`,
+- Without `landside.appointments` (the baseline) trucks are not booked: the panel says so, lists arrivals per hour
+  and estimates the ones to come.
+- Tests: `tests/gate-bookings.test.ts`, `tests/gate-forecast.test.ts`, `tests/components/gatehouse-panel.test.ts`, `tests/picking.test.ts`,
   `tests/browser/gatehouse.smoke.ts`.
 
 ## Bay viewer
