@@ -25,16 +25,18 @@ export interface Berthing {
   alongsideS: number
 }
 
-/** The arrival horn sounds this long before she is alongside, in seconds the player hears, whatever the speed. */
+/** The berthing horn sounds this long before she is alongside, in seconds the player hears, whatever the speed. */
 export const HORN_LEAD_S = 5
 
-/** The cue an event makes, or null. The arrival horn comes from `CuePlanner.arrivals`: no event marks the moment. */
+/** The cue an event makes, or null. The berthing horn comes from `CuePlanner.arrivals`: no event marks the moment. */
 export function cueFor(e: EventSummary): Cue | null {
   const vesselId = e.subjects.vessels?.[0]
   switch (e.type) {
     case 'StsGrounded':
     case 'StsLoaded':
       return { t: e.t, kind: 'landed' }
+    case 'VesselArrived': // in the bay; she sounds again just before berthing (`CuePlanner.arrivals`)
+      return { t: e.t, kind: 'horn', vesselId }
     case 'VesselWorkComplete': // she casts off now and is out in the bay by `VesselDeparted`
       return { t: e.t, kind: 'horn', vesselId, leaving: true }
     case 'VesselDeparted':
@@ -54,7 +56,7 @@ const staleTime = (displayTime: number, speed: number): number => displayTime - 
 export class CuePlanner {
   private pending: Cue[] = []
   private seen = new Set<number>()
-  /** Vessels whose arrival horn is settled (sounded, or too long ago). */
+  /** Vessels whose berthing horn is settled (sounded, or too long ago). */
   private arrived = new Set<string>()
 
   ingest(events: readonly EventSummary[]): void {
