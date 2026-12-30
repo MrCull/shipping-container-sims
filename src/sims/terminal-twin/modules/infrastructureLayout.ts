@@ -5,7 +5,7 @@
  * Scene axes: quay along +x, water towards -z, up +y. Gate modules face +Z (the direction a truck drives):
  * inbound and out-of-gauge lanes are yawed pi (trucks drive -Z), outbound lanes are not.
  */
-import { GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railStartZ, transferStallLayout, type BlockSpec, type LandsideGraph } from '../engine'
+import { apronLayout, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railStartZ, transferStallLayout, type BlockSpec, type LandsideGraph } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { ASC, STS } from './equipmentDims'
 import type { InfraKey } from './infrastructureAssets'
@@ -63,14 +63,31 @@ export const BLOCK_FOOTPRINT_HALF_X_M = ASC.span / 2 + ASC.legWidth
 const MAST_SIDE_CLEARANCE_M = 6
 
 /**
+ * The quay row of masts: just behind the landside rail, or, where the STS lanes lie there, between the last of them and the
+ * apron, away from the X where SHCs drive across.
+ */
+export function quayMastRow(config: ScenarioConfig): { z: number; clearX: (x: number) => number } {
+  const { stsGroundLaneZ0M, stsGroundLaneSpacingM } = config.layout
+  if (stsGroundLaneZ0M <= LAND_RAIL_Z) return { z: LAND_RAIL_Z + 6, clearX: (x) => x }
+  const lanes = Math.max(1, ...config.sts.map((s) => s.groundPositions))
+  const { westboundZ, stationSpacingM } = apronLayout(config)
+  return {
+    z: (stsGroundLaneZ0M + (lanes - 1) * stsGroundLaneSpacingM + westboundZ) / 2,
+    // the spines stand 15 m and 10 m before every multiple of the station spacing (`laneGraph.ts`): halfway to the next pair
+    clearX: (x) => Math.round(x / stationSpacingM) * stationSpacingM,
+  }
+}
+
+/**
  * High-mast positions (also used by the atmosphere's night glow): the quay row, then the yard. Yard masts stand only
  * in the gaps between neighbouring blocks (mid-gap) and beside the outermost blocks, never inside a block footprint:
  * a block's centre line is where its ASCs travel (V11-03). Each gap lights both blocks beside it.
  */
-export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'>, quayZ: number): [number, number][] {
+export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'>): [number, number][] {
   const spots: [number, number][] = []
   const quayLen = input.config.quay.lengthM
-  for (let x = -40; x <= quayLen + 40; x += MAST_PITCH_M) spots.push([x, quayZ])
+  const row = quayMastRow(input.config)
+  for (let x = -40; x <= quayLen + 40; x += MAST_PITCH_M) spots.push([row.clearX(x), row.z])
   const blocks = [...input.blocks].sort((a, b) => a.x - b.x)
   const zsOf = (b: BlockSpec): number[] => {
     const out: number[] = []
@@ -166,7 +183,7 @@ export function yardPlacements(input: InfraLayoutInput): InfraPlacement[] {
     for (const st of transferStallLayout(b)) out.push(place('yard-markings:transfer_stall', st.x, st.z, 0, 0.03))
   }
   for (const p of input.pads) out.push(place('yard-markings:wtp_pad', p.x, p.z, 0, 0.03))
-  for (const [x, z] of mastSpots(input, LAND_RAIL_Z + 6)) out.push(place('yard-mast', x, z))
+  for (const [x, z] of mastSpots(input)) out.push(place('yard-mast', x, z))
   return out
 }
 
