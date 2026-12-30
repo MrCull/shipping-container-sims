@@ -11,7 +11,7 @@
  */
 import type { ScenarioConfig } from '../scenario/types'
 import { positionAt, type MotionSegment } from './kinematics'
-import type { LaneGraph } from './laneGraph'
+import { apronLayout, BOX_TURN_CLEAR_M, type LaneGraph } from './laneGraph'
 import { STS_LAND_RAIL_Z, STS_WATER_RAIL_Z, type ShcState, type SimState, type StsState } from './state'
 
 /** [A] Half an SHC's width plus a margin (m): how far a crossing keeps from the crane's buffers. */
@@ -36,10 +36,43 @@ export type CrossingOpen = (x: number, laneZ: number) => boolean
 
 export function crossingOpen(state: SimState, config: ScenarioConfig): CrossingOpen {
   const cranes = Object.values(state.sts)
+  const { keepClear } = apronLayout(config)
+  const boxes = keepClear ? standingBoxes(state, config) : []
+  // a crossing to a lane behind the landside rail meets no legs: only the boxes there matter
+  const behindRail = (laneZ: number): boolean => keepClear === true && laneZ > STS_LAND_RAIL_Z
   return (x, laneZ) => {
     const half = craneClearHalfM(config, laneZ)
-    return cranes.every((s) => x <= s.railLo - half || x >= s.railHi + half)
+    return (
+      (behindRail(laneZ) || cranes.every((s) => x <= s.railLo - half || x >= s.railHi + half)) &&
+      // the lanes between the apron and `laneZ` are driven across, the one at `laneZ` is turned into or out of
+      boxes.every((b) => b.z < laneZ - 0.1 || Math.abs(b.x - x) >= (b.z > laneZ + 0.1 ? BOX_CROSS_CLEAR_M : BOX_TURN_CLEAR_M))
+    )
   }
+}
+
+/** [A] How far along a lane from a standing box's centre an SHC may drive across that lane: half a 40 ft box and half its own width. */
+const BOX_CROSS_CLEAR_M = 9.5
+
+/** Where boxes stand in the STS lanes, are to be set down by an SHC on its way, or hang from a crane that has chosen their lane. */
+function standingBoxes(state: SimState, config: ScenarioConfig): { x: number; z: number }[] {
+  const { stsGroundLaneZ0M: z0, stsGroundLaneSpacingM: dz } = config.layout
+  const z = (gp: { lane: number }): number => z0 + gp.lane * dz
+  const standing = Object.values(state.groundPositions).filter((gp) => gp.containerId !== null)
+  const onTheWay = Object.values(state.shcJobs).filter((j) => j.kind === 'load' && j.shcId !== null)
+  const inTheAir = Object.values(state.sts).flatMap((sts) => sts.drops.map((d) => ({ x: sts.gantryX, z: z(state.groundPositions[d.groundPositionId]) })))
+  return [...inTheAir, ...standing.map((gp) => ({ x: gp.x ?? 0, z: z(gp) })), ...onTheWay.map((j) => ({ x: j.x, z: z(state.groundPositions[j.groundPositionId]) }))]
+}
+
+/** When the last planned SHC drive across (or into) the lane at `laneZ` near `x` is over, or 0: a box is set down there after it. */
+export function laneCrossedUntil(state: SimState, config: ScenarioConfig, graph: LaneGraph, x: number, laneZ: number): number {
+  let until = 0
+  if (!apronLayout(config).keepClear) return until
+  for (const shc of Object.values(state.shcs))
+    for (const s of shc.motion) {
+      if (s.axis !== 'z' || s.t1 <= state.now || Math.min(s.from, s.to) > laneZ + 0.1 || Math.max(s.from, s.to) < laneZ - 0.1) continue
+      if (Math.abs(shcPositionAt(graph, shc, s.t0).x - x) < BOX_CROSS_CLEAR_M) until = Math.max(until, s.t1 + TURN_CLEAR_S)
+    }
+  return until
 }
 
 /** Where an SHC is at `t` (plan view), from its current trip's motion; at rest it is at its node. */

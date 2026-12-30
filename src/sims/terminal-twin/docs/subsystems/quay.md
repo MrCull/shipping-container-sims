@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.84.0.
+Checked against ENGINE_VERSION 0.85.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -495,7 +495,7 @@ Presets run with hatch covers on; most fixtures set `hatch.enabled: false`.
   else landside of the rail (only no-SHC scenarios with many lanes). `hatchLaydownProblems(config)` checks every site
   at the widest panel against ground lanes, rails and (with SHCs) lane-graph nodes, edges and zones;
   `createInitialState` throws on a problem, which with SHCs means more than 3 ground positions per STS: turn hatch
-  covers off for those.
+  covers off for those. With the ground lanes behind the landside rail (the presets, since 0.85.0) the panel lies midway between the rails (`laydownEdgeZ`).
 - **KPIs** `kpiReport().hatch` (once a hatch move started): `moves`, `removes`, `replaces`, `stsTimeS`, `waitS`, per STS
   `{moves, timeS, waitS}`. Hatch moves are not in `sts.*.moves` or moves per hour; `lastMoveEndS` includes them.
 - **Invariants** (tampered-snapshot tests in `tests/hatch.test.ts`): `hatch.no-removal-with-boxes-on-top`,

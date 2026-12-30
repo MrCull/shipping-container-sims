@@ -180,6 +180,11 @@ export interface ApronLayout {
   queueZ: number
   /** Spacing of the spots of one queue area along X. */
   queuePitchM: number
+  /**
+   * SHCs keep the room their bodies fill (`engine/shcClearance.ts`): a trip departs only once it stays clear of every
+   * other SHC's plan, and goes in and out of the STS lanes clear of standing boxes. Absent = conflict zones alone.
+   */
+  keepClear?: boolean
 }
 
 /**
@@ -574,7 +579,10 @@ export interface EndConditions {
 }
 
 export interface LayoutConfig {
-  /** Z of the first STS ground lane (m, yard side positive). */
+  /**
+   * Z of the first STS ground lane (m, yard side positive): between the crane's legs, or behind its landside rail (under
+   * the backreach, as at TTI). Behind the rail, hatch covers go between the legs.
+   */
   stsGroundLaneZ0M: number
   stsGroundLaneSpacingM: number
   /** Spreader travel height for trolley moves (m). */

@@ -169,8 +169,8 @@ function addParking(p: MeshPainter, random: Random, x0: number, x1: number, z: n
 
 /** Ground kept clear by the engine's gate queue, terminal road and Isla Verde road: plots and sheds stay inside these. */
 export const PORT_PLOTS = {
-  truckPark: { x: 300, z: 545, length: 360, width: 150, heading: 0 },
-  scrub: { x: 660, z: 545, length: 280, width: 150, heading: 0 },
+  truckPark: { x: 300, z: 568, length: 360, width: 150, heading: 0 },
+  scrub: { x: 660, z: 568, length: 280, width: 150, heading: 0 },
   southField: { x: 1330, z: 400, length: 620, width: 420, heading: 0 },
   farField: { x: 2450, z: 420, length: 1300, width: 460, heading: 0 },
   northPark: { x: -435, z: 640, length: 250, width: 300, heading: 0 },
@@ -211,7 +211,7 @@ export function portGeometry(): { geometry: THREE.BufferGeometry; fields: THREE.
     }
   }
   // the avenue: trees between the parking and the Isla Verde road, and behind the sheds
-  for (let x = 90; x < 3300; x += 19 + random() * 8) trees.push({ x, z: 650 + random() * 3, y: 0, height: 7 + random() * 3, variety: random() })
+  for (let x = 90; x < 3300; x += 19 + random() * 8) trees.push({ x, z: 672 + random() * 3, y: 0, height: 7 + random() * 3, variety: random() })
   for (let x = 0; x < 3300; x += 24 + random() * 22) trees.push({ x, z: 882 + random() * 12, y: 0, height: 7 + random() * 5, variety: random() })
   return { geometry: p.build(), fields: fields.build(), trees, trucks }
 }

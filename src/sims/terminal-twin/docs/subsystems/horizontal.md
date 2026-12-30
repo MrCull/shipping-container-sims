@@ -1,6 +1,6 @@
 # Horizontal transport: SHCs, lane graph, reservations, pads and queues
 
-Checked against ENGINE_VERSION 0.81.0.
+Checked against ENGINE_VERSION 0.85.0.
 
 Read this when you change or tune how shuttle carriers (SHCs) move boxes between the STS ground positions and the WTP
 pads: jobs and dispatch strategies, the waterside lane graph and routing, conflict-zone reservations, pad selection,
@@ -36,7 +36,8 @@ side and load preparation are [yard.md](yard.md). Terms: [GLOSSARY.md](../../../
 
 `DEFAULT_APRON_LAYOUT` (m): `westboundZ` 40, `eastboundZ` 46, `padClearZ` 52, `parkingZ` 54, `queueZ` 58, `wtpZ` 64,
 `padPitchM` 5.5, `stationSpacingM` 25, `parkingPitchM` 6, `parkingAisleOffsetM` 25, `parkingSideM` 10,
-`zoneClearanceM` 4, `queuePitchM` 8. STS ground lanes sit at Z 8 + 3 j (`DEFAULT_LAYOUT`). TTI presets:
+`zoneClearanceM` 4, `queuePitchM` 8. STS ground lanes sit at Z 8 + 3 j (`DEFAULT_LAYOUT`).
+The presets use the backreach layout instead (**Lanes behind the crane** below). TTI presets:
 `chained-nearest` dispatch, `balanced` pad selection, queue areas 3 / 3, 3 ground positions per STS.
 
 Nominal readout `shcNominalCycle` (300 m empty + 300 m loaded, lift, lower, lock, unlock): about 107 s, 34 per hour.
@@ -83,9 +84,40 @@ an unbounded `Map` keyed `from>to` (also used by the landside road graph). `path
 at least 1 m after it (**Keeping clear of the cranes** below); `walk` = lane nodes in between, the box lies between `walk[before]` and `walk[before + 1]`.
 `laneZonesAt(graph, lane, x, half)`: lane nodes and sections within `half` of x (the STS set-down footprint).
 
+## Lanes behind the crane, and shuttles that keep apart (presets, since 0.85.0)
+
+As at the real TTI (sources: `knowledge-base/dk_ops__tti_algeciras_operations.md`), the presets put the STS lanes in the backreach,
+behind the landside rail, and the whole yard further back (`scenario/presets.ts`: `BACKREACH_LAYOUT`, `BACKREACH_APRON`).
+
+| Z (m) | What |
+|---|---|
+| 3 / 33.48 | STS rails; hatch covers lie midway between them |
+| 37.2, 43, 48.8 | the three STS lanes (5.8 m apart: two SHCs side by side, 5.4 m each over the walkways); the backreach ends at 51.48 |
+| 56.2 / 62.4 | westbound / eastbound apron lane |
+| 71.4 and on | parking rows |
+| 75.4 / 86.4 | pad clear positions and queue spots / WTP pads |
+
+SHCs carry a box at 3.1 m (`CARRY_HEIGHT_M`), over a standing high cube: they may drive along a lane over standing boxes, as a
+one-over-one shuttle carrier does. The fixtures and `DEFAULT_*` layouts keep the lanes between the rails.
+
+`apron.keepClear` switches on, for every SHC trip:
+
+- **Shuttle against shuttle** (`engine/shcClearance.ts#clearStart`): a trip is planned whole, so it departs at the first moment
+  at which it holds its conflict zones and its body meets no other SHC's planned body, sampled every 0.5 s. A body is the
+  outline over the walkways (9.2 x 5.4 m) plus the 40 ft box it carries; in a turn it takes the room of both headings. An SHC at the end of
+  its plan counts for 30 s more. After a search of 900 s the zones alone decide. The wait is in `reservationWaitS`.
+- **Shuttle against box** (`craneClearance.ts#crossingOpen`, `laneGraph.ts#laneAccess`): a crossing is closed within 9.5 m along the lane of a box that
+  stands there, is on its way there or hangs from a crane that has chosen the lane; an SHC turns into a lane at
+  least 20 m before its box and leaves at least 14 m after it. A crossing to a lane behind the rail meets no crane legs, so the rail ranges below do not close it.
+- **Crane against shuttle** (`quay.ts`): the lane sections held for a set-down or pick reach half an SHC past the box, and are held only
+  once the trolley passes the landside rail. A box is set down after every planned drive across that spot (`laneCrossedUntil`).
+- **No rest at a lane exit**: after a load drop the SHC drives on to a free queue spot in the same trip (chained dispatch).
+
+Figures: [../reports/shuttle-lanes-report.md](../reports/shuttle-lanes-report.md). Test: `tests/shc-clearance.test.ts`.
+
 ## Keeping clear of the cranes (`engine/craneClearance.ts`, since 0.81.0)
 
-The lanes run under the cranes between their legs; the spines cross the landside rail, where the legs and bogies stand. A
+With the default layout the lanes run under the cranes between their legs; the spines cross the landside rail, where the legs and bogies stand. A
 crossing is **open** when it is at least `craneClearHalfM` along the rail from the whole rail range `[railLo, railHi]` of every
 crane: `stsMinSpacingM / 2` (half a crane over its buffers) + 3 m [A], + 6 m [A] for the waterside lane, where a turning SHC's
 nose reaches over the waterside bogies.
