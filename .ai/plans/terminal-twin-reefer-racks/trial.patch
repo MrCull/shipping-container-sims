@@ -1,0 +1,268 @@
+diff --git a/src/sims/terminal-twin/engine/decisions/yardStrategies.ts b/src/sims/terminal-twin/engine/decisions/yardStrategies.ts
+index 40ec887..79cf323 100644
+--- a/src/sims/terminal-twin/engine/decisions/yardStrategies.ts
++++ b/src/sims/terminal-twin/engine/decisions/yardStrategies.ts
+@@ -2,6 +2,7 @@
+  * Built-in yardAllocation strategies (TT-06). Each picks a slot from
+  * `candidateSlots(request)`; all are pure (randomness comes from `request.random`).
+  */
++import { hasPlug, zoneStart } from '../yardLayout'
+ import { candidateSlots, type YardCandidate } from '../yardLayout'
+ import { yardGroupBreak, yardGroupKey } from './yardGrouping'
+ import type { YardAllocationReply, YardAllocationRequest } from './types'
+@@ -28,6 +29,7 @@ export interface YardCostParams {
+  * Costs in m of plan distance: a preference, not zoning (every legal slot stays available).
+  */
+ function pairingCost(req: YardAllocationRequest, c: YardCandidate, p: YardCostParams): number {
++  if (req.reeferBays && c.bay >= zoneStart(req.bays, req.reeferBays)) return 0
+   if (c.span === 2) return c.bay % 2 === 1 ? 0 : p.MISALIGNED_40_COST_M
+   if (c.tier > 1) return 0
+   const mate = c.bay % 2 === 1 ? c.bay + 1 : c.bay - 1
+@@ -37,7 +39,7 @@ function pairingCost(req: YardAllocationRequest, c: YardCandidate, p: YardCostPa
+ 
+ /** Cost of a plain box taking a powered row (m of plan distance): plugs stay free for reefers when anything else fits (R19). */
+ function poweredRowCost(req: YardAllocationRequest, c: YardCandidate, p: YardCostParams): number {
+-  return !req.reefer && req.poweredRows?.includes(c.row) ? p.POWERED_ROW_COST_M : 0
++  return !req.reefer && hasPlug(req, c.bay, c.row) ? p.POWERED_ROW_COST_M : 0
+ }
+ 
+ const none: YardAllocationReply = { slotId: null }
+@@ -76,7 +78,7 @@ export function nearestWtpSlot(req: YardAllocationRequest, p: YardCostParams = Y
+ function vesselGroupedSlot(req: YardAllocationRequest, p: YardCostParams): YardAllocationReply {
+   // a plain box keeps out of the powered rows while anything else fits (R19; the pre-fill would otherwise fill the plugs, #114)
+   const all = candidateSlots(req)
+-  const unpowered = req.reefer ? all : all.filter((c) => !req.poweredRows?.includes(c.row))
++  const unpowered = req.reefer ? all : all.filter((c) => !hasPlug(req, c.bay, c.row))
+   const list = unpowered.length > 0 ? unpowered : all
+   const mine = (c: YardCandidate) => c.bayVesselIds.includes(req.vesselId)
+   const own = list.filter((c) => c.bayVesselIds.length > 0 && c.bayVesselIds.every((v) => v === req.vesselId))
+diff --git a/src/sims/terminal-twin/engine/invariants.ts b/src/sims/terminal-twin/engine/invariants.ts
+index d3b435e..1e44028 100644
+--- a/src/sims/terminal-twin/engine/invariants.ts
++++ b/src/sims/terminal-twin/engine/invariants.ts
+@@ -44,7 +44,7 @@ import { blockedByOlderClaim, isRetrievable, isTruckJob } from './subsystems/asc
+ import { gantryPositionAt, inRailReach, railOrder, railReach } from './subsystems/rail'
+ import { craneClearHalfM, railCrossings, shcPositionAt } from './craneClearance'
+ import { truckPositionAt, truckReadyForPick } from './subsystems/landside'
+-import { ASC_MIN_SEPARATION_M, blockSpecs, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
++import { hasPlug, ASC_MIN_SEPARATION_M, blockSpecs, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
+ import type { ScenarioConfig } from '../scenario/types'
+ import { hatchPanelId, hatchPanelOfRow, isCellUsable, isStackBase, vesselClass, vesselSlotId } from '../scenario/vesselClasses'
+ import { hatchSettings } from './hatch'
+@@ -374,7 +374,7 @@ function reeferPowered(state: SimState, config: ScenarioConfig, columns?: Readon
+   for (const s of slotsToCheck(state, columns)) {
+     const box = s.containerId ? state.containers[s.containerId] : undefined
+     if (!box?.reefer) continue
+-    if (!blocks[s.blockId]?.poweredRows.includes(s.row)) messages.push(`reefer ${box.id} at ${s.id} stands in row ${s.row}, which has no reefer plugs`)
++    if (!hasPlug(blocks[s.blockId], s.bay, s.row)) messages.push(`reefer ${box.id} at ${s.id} stands in row ${s.row}, which has no reefer plugs`)
+     if (s.tier > REEFER_MAX_TIERS) messages.push(`reefer ${box.id} at ${s.id} is on tier ${s.tier}, above the reefer limit of ${REEFER_MAX_TIERS}`)
+   }
+   return messages
+diff --git a/src/sims/terminal-twin/engine/prefill.ts b/src/sims/terminal-twin/engine/prefill.ts
+index d0ae89a..d69a344 100644
+--- a/src/sims/terminal-twin/engine/prefill.ts
++++ b/src/sims/terminal-twin/engine/prefill.ts
+@@ -111,6 +111,7 @@ export function yardPlacerOf(config: ScenarioConfig, custom?: DecisionHandler<'y
+   }
+ }
+ 
++export const protoSkipped = { n: 0 }
+ /** Cells (20 ft each) of the whole yard. */
+ export const yardCapacityCells = (config: ScenarioConfig): number =>
+   blockSpecs(config).reduce((n, b) => n + (b.bays * b.rows - b.reserved.filter(Boolean).length) * b.tiers, 0)
+@@ -168,7 +169,14 @@ export function* prefillSteps(
+     const cells = (b: (typeof blocks)[number]) => (spreadKey ? (b.spreadCells.get(spreadKey) ?? 0) : 0)
+     const own = (b: (typeof blocks)[number]) =>
+       view && (b.groups.get(key) ?? 0) > 0 && fill(b) < GROUP_BLOCK_MAX_FILL && fill(b) <= minFill + GROUP_BLOCK_FILL_BAND && (!spreadKey || cells(b) < spreadCap(spreadKey)) ? 0 : 1
+-    const order = blocks.map((b, i) => ({ b, i })).sort((x, y) => own(x.b) - own(y.b) || cells(x.b) - cells(y.b) || fill(x.b) - fill(y.b) || x.i - y.i)
++    const zf = (b: (typeof blocks)[number]) => {
++      const rb = b.spec.reeferBays
++      if (!box.reefer || !rb) return 0
++      let u = 0
++      for (let i = (b.spec.bays - 2 * rb) * b.spec.rows; i < b.heights.length; i++) u += Math.min(4, b.heights[i])
++      return u / (64 * rb)
++    }
++    const order = blocks.map((b, i) => ({ b, i })).sort((x, y) => zf(x.b) - zf(y.b) || own(x.b) - own(y.b) || cells(x.b) - cells(y.b) || fill(x.b) - fill(y.b) || x.i - y.i)
+     for (const { b } of order) {
+       const request: YardAllocationRequest = {
+         containerId: box.id,
+@@ -266,6 +274,7 @@ export function* prefillSteps(
+     if (reefer) imp.reefer = true
+     out.imports.push(imp)
+     let p = yield* tryPlace({ id, size, full: true, line, vesselId: POOL_VESSEL_ID, reefer: imp.reefer, props: imp.props })
++    if (!p && reefer) p = yield* tryPlace({ id, size, full: true, line, vesselId: POOL_VESSEL_ID, reefer: imp.reefer, props: imp.props }, { strict: false })
+     if (!p && boxSpan(size) === 2) {
+       imp.size = '20' // no pair of equal stacks for a 40 ft box: a 20 ft box may still fit
+       imp.props = propsOf('20')
+@@ -273,6 +282,7 @@ export function* prefillSteps(
+     }
+     if (!p) {
+       out.imports.pop()
++      
+       break // the yard is full
+     }
+     placed += p.span
+diff --git a/src/sims/terminal-twin/engine/subsystems/shc.ts b/src/sims/terminal-twin/engine/subsystems/shc.ts
+index a22ff70..b12013e 100644
+--- a/src/sims/terminal-twin/engine/subsystems/shc.ts
++++ b/src/sims/terminal-twin/engine/subsystems/shc.ts
+@@ -30,6 +30,9 @@
+  * Modes: real (kinematics), instant (same events, zero durations), off (no
+  * jobs; boxes stay on the ground positions).
+  */
++import { blockSpecs, zoneStart } from '../yardLayout'
++import { stackSpansOf } from '../yardIndex'
++import type { ContainerSize } from '../../scenario/types'
+ import { spreadFactor } from '../rng'
+ import type { EngineContext, ReactorMap } from '../context'
+ import type { EventOf, ShcPhasePayload } from '../events'
+@@ -759,11 +762,39 @@ function blockLoads(state: SimState): Record<string, BlockLoad> {
+ }
+ 
+ /** Every pad with its occupancy and claim now (the pad list of the dispatch and pad-selection requests). A pad of a block with no room reads as claimed. */
+-function padOptions(ctx: EngineContext): ShcDispatchPad[] {
++/** proto: free 40 ft reefer places of a block (unreserved), less reefers inbound; Infinity without bay layout */
++function reeferRoom(ctx: EngineContext, blockId: string, size: ContainerSize = '40'): { room: number; fill: number } {
++  const { state } = ctx
++  const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)!
++  if (!spec.reeferBays) return { room: Infinity, fill: 0 }
++  const y = state.yardBlocks[blockId]
++  const spans = stackSpansOf(state, blockId)
++  const span = size === '20' ? 1 : 2
++  let same = 0, other = 0
++  const inbound = (id: string) => { const c = state.containers[id]; if (c.reefer) { if ((c.size === '20' ? 1 : 2) === span) same++; else other++ } }
++  for (const j of Object.values(state.ascJobs)) if (j.blockId === blockId && j.kind === undefined && (j.allocation === 'waiting' || j.allocation === 'asked' || j.allocation === 'full')) inbound(j.containerId)
++  for (const j of Object.values(state.shcJobs)) {
++    if (j.kind === 'load' || j.shcId === null || j.wtpPadId === null || state.wtpPads[j.wtpPadId].blockId !== blockId) continue
++    if (state.containers[j.containerId].custody.kind !== 'wtpPad') inbound(j.containerId)
++  }
++  // places on stacks of the box's own length, plus the empty 40 ft footprints; a reefer of the other length on its way may open one
++  let room = 0, used = 0, empty = 0
++  for (let bay = zoneStart(spec.bays, spec.reeferBays); bay < spec.bays; bay += 2) for (let r = 1; r <= spec.rows; r++) {
++    const i = (bay - 1) * spec.rows + r - 1, k = i + spec.rows
++    used += Math.min(4, Math.max(y.heights[i], y.heights[k]))
++    if (spec.reserved[i] || spec.reserved[k]) continue
++    if (spans[i] === 0 && spans[k] === 0) empty++
++    else if (span === 2) { if (spans[i] === 2) room += Math.max(0, 4 - y.heights[i]) }
++    else for (const q of [i, k]) if (spans[q] !== 2) room += Math.max(0, 4 - y.heights[q])
++  }
++  return { room: room + Math.max(0, empty - other) * (span === 1 ? 8 : 4) - same, fill: used / (32 * spec.reeferBays) }
++}
++
++function padOptions(ctx: EngineContext, reefers: ContainerSize[] = []): ShcDispatchPad[] {
+   const { state } = ctx
+   const room = new Map<string, number>()
+   return laneGraphOf(ctx.config).pads.map((p) => {
+-    if (!room.has(p.blockId)) room.set(p.blockId, blockRoom(state, p.blockId))
++    if (!room.has(p.blockId)) room.set(p.blockId, Math.min(blockRoom(state, p.blockId), ...reefers.map((z) => reeferRoom(ctx, p.blockId, z).room - reefers.length + 1)))
+     return {
+       id: p.id,
+       blockId: p.blockId,
+@@ -812,6 +843,7 @@ function requestPadSelection(ctx: EngineContext, shc: ShcState, job: ShcJob): vo
+   shc.jobId = job.id
+   shc.status = 'waiting-for-pad'
+   const second = shc.twinJobId ? state.shcJobs[shc.twinJobId] : null
++  const isR = !!state.containers[job.containerId].reefer || !!(second && state.containers[second.containerId].reefer)
+   ctx.requestDecision(
+     'wtpPadSelection',
+     {
+@@ -823,8 +855,8 @@ function requestPadSelection(ctx: EngineContext, shc: ShcState, job: ShcJob): vo
+       groundPositionId: job.groundPositionId,
+       x: job.x,
+       z: graph.laneZ[state.groundPositions[job.groundPositionId].lane],
+-      wtpPads: padOptions(ctx),
+-      blockLoad: blockLoads(state),
++      wtpPads: padOptions(ctx, [job.containerId, ...(second ? [second.containerId] : [])].map((id) => state.containers[id]).filter((c) => c.reefer).map((c) => c.size)),
++      blockLoad: isR && process.env.REEFERS !== 'rows' ? Object.fromEntries(Object.entries(blockLoads(state)).map(([k, v]) => [k, { ...v, fill: reeferRoom(ctx, k).fill }])) : blockLoads(state),
+     },
+     { equipment: [shc.id] },
+   )
+diff --git a/src/sims/terminal-twin/engine/yardLayout.ts b/src/sims/terminal-twin/engine/yardLayout.ts
+index 0305345..44b919d 100644
+--- a/src/sims/terminal-twin/engine/yardLayout.ts
++++ b/src/sims/terminal-twin/engine/yardLayout.ts
+@@ -60,6 +60,8 @@ export interface BlockSpec {
+   transferStalls: number
+   /** Rows with reefer plugs (R19), ascending; empty when the block has none. */
+   poweredRows: number[]
++  /** proto: number of 40 ft reefer bays at the landside end */
++  reeferBays?: number
+   /** Z of the WTP pad centres. */
+   wtpZ: number
+   /** Z of the centre of bay 1. */
+@@ -96,9 +98,29 @@ export function reservedStacksOf(bays: number, rows: number, share: number): boo
+   return out
+ }
+ 
++export const protoLayout = () => process.env.REEFERS ?? 'rows'
++export function protoBays(id: string): number {
++  const n = Number(id.slice(1)), l = protoLayout()
++  if (l === 'even3') return 3
++  if (l === 'tti') return n >= 7 && n <= 10 ? 6 : 2
++  return 0
++}
++export const zoneStart = (bays: number, reeferBays: number): number => bays - 2 * reeferBays + 1
++/** proto: which cells have plugs */
++export function hasPlug(b: { bays: number; poweredRows?: number[]; reeferBays?: number }, bay: number, row: number): boolean {
++  return b.reeferBays ? bay >= zoneStart(b.bays, b.reeferBays) : !!b.poweredRows?.includes(row)
++}
++function protoReserve(bays: number, rows: number, share: number, rb: number): boolean[] {
++  if (!rb) return reservedStacksOf(bays, rows, share)
++  const plain = reservedStacksOf(bays - 2 * rb, rows, share)
++  return plain.length === 0 ? [] : [...plain, ...reservedStacksOf(2 * rb, rows, share)]
++}
++
+ export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec {
+   const wtpZ = apronLayout(config).wtpZ
++  const rb = (block.poweredRows ?? []).length === 2 && (block.bays ?? 0) === 45 ? protoBays(block.id) : 0
+   return {
++    ...(rb ? { reeferBays: rb } : {}),
+     id: block.id,
+     x: block.x,
+     bays: block.bays ?? DEFAULT_BLOCK_BAYS,
+@@ -106,10 +128,10 @@ export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec
+     tiers: block.tiers ?? DEFAULT_BLOCK_TIERS,
+     wtpPads: block.wtpPads,
+     transferStalls: block.transferStalls ?? DEFAULT_TRANSFER_STALLS,
+-    poweredRows: [...new Set(block.poweredRows ?? [])].sort((a, b) => a - b),
++    poweredRows: rb ? [] : [...new Set(block.poweredRows ?? [])].sort((a, b) => a - b),
+     wtpZ,
+     firstBayZ: wtpZ + FIRST_BAY_GAP_M + BAY_PITCH_M / 2,
+-    reserved: reservedStacksOf(block.bays ?? DEFAULT_BLOCK_BAYS, BLOCK_ROWS, config.yard?.reserveShare ?? 0),
++    reserved: protoReserve(block.bays ?? DEFAULT_BLOCK_BAYS, BLOCK_ROWS, config.yard?.reserveShare ?? 0, rb),
+   }
+ }
+ 
+@@ -236,6 +258,7 @@ export interface YardStacks {
+   reefer?: boolean
+   /** Rows with reefer plugs (R19); absent or empty = none. */
+   poweredRows?: number[]
++  reeferBays?: number
+   /** Reserved stacks (#184), same indexing as `heights`: no placement may use them. Absent = none. Rehandle requests never carry it. */
+   reservedStacks?: boolean[]
+ }
+@@ -246,8 +269,8 @@ export function reserveFields(block: Pick<BlockSpec, 'reserved'>): Pick<YardStac
+ }
+ 
+ /** The request fields a reefer-aware placement needs: spread them into a `YardStacks` (nothing is added without reefers or powered rows). */
+-export function reeferFields(block: Pick<BlockSpec, 'poweredRows'>, reefer: boolean | undefined): Pick<YardStacks, 'reefer' | 'poweredRows'> {
+-  return { ...(reefer ? { reefer: true } : {}), ...(block.poweredRows.length > 0 ? { poweredRows: block.poweredRows.slice() } : {}) }
++export function reeferFields(block: Pick<BlockSpec, 'poweredRows' | 'reeferBays'>, reefer: boolean | undefined): Pick<YardStacks, 'reefer' | 'poweredRows' | 'reeferBays'> {
++  return { ...(block.reeferBays ? { reeferBays: block.reeferBays } : {}), ...(reefer ? { reefer: true } : {}), ...(block.poweredRows.length > 0 ? { poweredRows: block.poweredRows.slice() } : {}) }
+ }
+ 
+ /**
+@@ -275,7 +298,12 @@ export function candidateSlots(stacks: YardStacks): YardCandidate[] {
+       if (h >= stacks.tiers) continue
+       if (stacks.reservedStacks && (stacks.reservedStacks[i] || (span === 2 && stacks.reservedStacks[i + stacks.rows]))) continue
+       // a reefer needs a plug (powered row) and goes at most REEFER_MAX_TIERS high
+-      if (stacks.reefer && (h >= REEFER_MAX_TIERS || !stacks.poweredRows?.includes(row))) continue
++      if (stacks.reefer && (h >= REEFER_MAX_TIERS || !hasPlug(stacks, bay, row))) continue
++      if (stacks.reeferBays) {
++        const z = zoneStart(stacks.bays, stacks.reeferBays)
++        if (bay >= z && !stacks.reefer && process.env.ZONE === 'hard') continue
++        if (span === 2 && bay >= z - 1 && (bay - z) % 2 !== 0) continue
++      }
+       if (span === 2 && stacks.heights[i + stacks.rows] !== h) continue
+       // a stack takes the length of its bottom box: only that length goes on it until it is empty
+       if (stacks.stackSpans[i] !== 0 && stacks.stackSpans[i] !== span) continue
