@@ -28,6 +28,7 @@ import { QUAY_ABOVE_WATER_M } from '../../scenario/vesselClasses'
 import type { SceneryContext, TerminalScenery } from '../types'
 import { NORTH_QUAY_LENGTH_M, ROCK, SURROUNDINGS, TTI_GROUND, TTI_ROAD_NORTH_END_X } from './constants'
 import { landGeometry } from './landscape'
+import { northSideStore } from './northSide'
 import { basinGeometry, PLOT_Y, portGeometry, townGeometry } from './townscape'
 
 /** Built once per page: a reset builds a new scene, and `dispose` only frees the GPU's copy of a geometry. */
@@ -54,6 +55,7 @@ export const TTI_SCENERY: TerminalScenery = {
   fogFarM: 24000,
   // From the apron, a low pose facing the water (about 12 degrees down): the Rock sits on the horizon, 33 degrees wide, in the frame.
   defaultCameraOffset: { x: 40, y: 45, z: 210 },
+  groundStore: northSideStore,
   build(ctx: SceneryContext): void {
     const track = <T extends { dispose(): void }>(thing: T): T => (ctx.track(thing), thing)
     const midX = ctx.quayLengthM / 2
