@@ -15,7 +15,7 @@ import { ORBIT_MIN_DISTANCE_M, sceneCamera } from '../modules/sceneCamera'
 import { MAX_POLAR, maxPolarFor, orbitDamping, pivotAt, SURFACE_MIN_DISTANCE_M, SurfaceDrag, zoomAboutSurface } from '../modules/surfaceCamera'
 import { DOM_DELTA_PIXEL, TRACKPAD_PINCH_GAIN, WHEEL_ANCHOR_RANGE, WheelZoom } from '../modules/wheelZoom'
 import { NO_OVERLAYS } from '../modules/overlays'
-import { containerSurface, gatehouseSurface, pickEntity, picksGatehouse, type Ray } from '../modules/picking'
+import { containerSurface, entitySurface, gatehouseSurface, pickEntity, picksGatehouse, type Ray } from '../modules/picking'
 import { cameraMotion } from '../modules/shortcuts'
 import { stepCameraPose, type CameraPose } from '../modules/cameraKeys'
 import { viewPresetPose, type ViewPresetName } from '../modules/viewPresets'
@@ -28,7 +28,7 @@ import type { SceneModel } from '../modules/sceneModel'
 import { AutoQuality, FpsMeter, markStepForRung, orbitSpeedFor, PAUSED_DETAIL_SETTLE_MS, pausedDetailProfile, profileFor, profileForRung, type QualityProfile } from '../modules/quality'
 import type { HeroMarkStep } from '../modules/markStep'
 import { usePerfStore } from '../store/perfStore'
-import { useTwinStore, type RenderInfo } from '../store/twinStore'
+import { useTwinStore, type Picked, type RenderInfo } from '../store/twinStore'
 import { t } from '../i18n/messages'
 
 function webglAvailable(): boolean {
@@ -43,6 +43,8 @@ function webglAvailable(): boolean {
 const ORIGIN = { x: 0, y: 0, z: 0 }
 /** Ground within this range (m) of the camera is always worth zooming to, however close the orbit target is. */
 const GROUND_RANGE_M = 100
+/** How far ahead (m) a tap label stands when the finger touched nothing solid, inside a crane's box. */
+const TAP_AHEAD_M = 30
 
 export function useTwinScene(host: Ref<HTMLElement | null>) {
   const store = useTwinStore()
@@ -252,7 +254,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   }
 
   /** What a click at a viewport point lands on at the displayed time: an entity, the gatehouse, or nothing. */
-  function hitAt(clientX: number, clientY: number): { id: string | null; gatehouse: boolean } {
+  function hitAt(clientX: number, clientY: number): Picked {
     const controller = store.controller()
     const ray = controller?.model ? rayAt(clientX, clientY) : null
     if (!controller?.model || !ray) return { id: null, gatehouse: false }
@@ -287,21 +289,54 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     return { x: rect.left + ((p.x + 1) / 2) * rect.width, y: rect.top + ((1 - p.y) / 2) * rect.height }
   }
 
-  // A click (little movement, short press) selects; a drag orbits and must not.
+  /** Where the finger met the tapped thing, from its centre (the gatehouse stands still: from the origin). */
+  const tapOffset = new THREE.Vector3()
+  const tapPoint = new THREE.Vector3()
+
+  function tappedCentre(picked: Picked): { x: number; y: number; z: number } | null {
+    const controller = store.controller()
+    return picked.id === null ? ORIGIN : (controller?.model?.entityCentre(picked.id, controller.displayTime) ?? null)
+  }
+
+  /** A finger tapped something: its label stands at the point touched and moves with the machine and the view. */
+  function showTap(e: PointerEvent, picked: Picked): void {
+    const controller = store.controller()
+    const ray = rayAt(e.clientX, e.clientY)
+    const centre = tappedCentre(picked)
+    if (!controller?.model || !camera || !ray || !centre) return
+    const dist = picked.id === null ? gatehouseSurface(controller.model, ray) : entitySurface(controller.model, picked.id, controller.displayTime, ray)
+    const { origin: o, dir: d } = ray
+    // close to a crane the camera is inside its box: take what is under the finger, or a point ahead
+    if (dist && dist > camera.near) tapOffset.set(o.x + d.x * dist, o.y + d.y * dist, o.z + d.z * dist)
+    else tapOffset.copy(surfaceUnder(canvasPoint(e)) ?? { x: o.x + d.x * TAP_AHEAD_M, y: o.y + d.y * TAP_AHEAD_M, z: o.z + d.z * TAP_AHEAD_M })
+    tapOffset.sub(centre)
+    store.showTapped(picked)
+    placeTapLabel()
+  }
+
+  function placeTapLabel(): void {
+    const centre = store.tapped && tappedCentre(store.tapped)
+    if (!centre || !camera || !renderer) return store.placeTapped(null)
+    const p = tapPoint.copy(tapOffset).add(centre).project(camera)
+    if (p.z > 1 || Math.abs(p.x) > 1 || Math.abs(p.y) > 1) return store.placeTapped(null)
+    const { clientWidth: w, clientHeight: h } = renderer.domElement
+    store.placeTapped({ x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h })
+  }
+
+  // A click (little movement, short press) selects; a drag orbits and must not. A finger only names what it touched: on a
+  // tablet a stray touch is easily a tap, so the inspector waits for a tap on the label (TapLabel.vue).
   let pressed: { x: number; y: number; at: number } | null = null
   function onPointerDown(e: PointerEvent): void {
-    pressed = { x: e.clientX, y: e.clientY, at: performance.now() }
+    pressed = e.isPrimary ? { x: e.clientX, y: e.clientY, at: performance.now() } : null // a two-finger gesture never selects
   }
   function onPointerUp(e: PointerEvent): void {
     const p = pressed
     pressed = null
     if (!p || e.button !== 0) return
     if (Math.hypot(e.clientX - p.x, e.clientY - p.y) > 5 || performance.now() - p.at > 600) return
-    const { id, gatehouse } = hitAt(e.clientX, e.clientY)
-    store.select(id)
-    if (gatehouse) void store.openGatehouse()
-    // a click on a vessel also opens the bay viewer (spec #106, #115)
-    if (id && store.controller()?.model?.vesselIds.includes(id)) void store.openBayViewer(id)
+    const picked = hitAt(e.clientX, e.clientY)
+    if (e.pointerType !== 'mouse' && (picked.id !== null || picked.gatehouse)) showTap(e, picked)
+    else store.openPicked(picked)
   }
 
   // Two-finger gestures (phones): map-style pinch and pan from modules/pinchGesture, in place of OrbitControls' own,
@@ -322,7 +357,6 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     if (e.pointerType !== 'touch') return
     touches.set(e.pointerId, { x: e.clientX, y: e.clientY })
     pinchPrev = pinchState()
-    if (touches.size >= 2) pressed = null // a two-finger gesture never selects
     pinchSurface = null
     if (!pinchPrev || !camera || !controls || store.following) return
     pivotOnSurface()
@@ -457,6 +491,9 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     }
     controls?.update()
     camera.updateMatrixWorld()
+    if (store.tapped) placeTapLabel()
+    // the outline shows which machine the label names
+    const outlinedId = store.tapped?.id ?? store.selectedId
     // Auto, paused, camera stopped: nothing moves, so frame time is free and the close-up detail goes up (#still)
     const poseKey = `${camera.position.x},${camera.position.y},${camera.position.z},${camera.quaternion.x},${camera.quaternion.y},${camera.quaternion.z}`
     const cameraMoved = poseKey !== lastPoseKey
@@ -482,7 +519,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
       hour: hourOfDay(store.choice.startDateTime, controller.displayTime),
       lockDaylight: store.lockDaylight,
       live: !controller.paused,
-      selectedId: store.selectedId,
+      selectedId: outlinedId,
       cameraPosition: camera.position,
       frustum,
       screen: { camera, width: host.value?.clientWidth || 1, height: host.value?.clientHeight || 1 },
@@ -500,7 +537,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     // `?render=off` (#322): the whole update above still runs; only the draw is skipped (`renderOnce` draws on demand)
     // Paused with nothing changing, the draws thin out; the few that remain redraw the shadows too, so a model that has just loaded gets its shadow
     if (!controller.paused) view.advanceSurface(dt)
-    const contentKey = `${controller.displayTime}|${store.overlaysVisible}|${JSON.stringify(store.overlays)}|${store.colourBy}|${store.robDisplay}|${store.lockDaylight}|${store.selectedId}`
+    const contentKey = `${controller.displayTime}|${store.overlaysVisible}|${JSON.stringify(store.overlays)}|${store.colourBy}|${store.robDisplay}|${store.lockDaylight}|${outlinedId}`
     const moving = !controller.paused || cameraMoved || contentKey !== lastContentKey || !view.heroSettled() || perf.benchmark !== null
     lastContentKey = contentKey
     const wasIdle = drawSchedule.idle

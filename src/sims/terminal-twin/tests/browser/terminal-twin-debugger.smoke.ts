@@ -114,9 +114,6 @@ test('the cause chain reaches the root event and equals the engine why; each lin
   const log = await page.evaluate(() => window.__tt!.query<{ id: number; type: string }[]>('eventLog'))
   const target = log[log.length - 1]
   await page.evaluate((id) => window.__tt!.inspectEvent(id), target.id)
-  await page.keyboard.press('i').catch(() => {})
-  const ui = await page.evaluate(() => window.__tt!.ui())
-  if (!ui.inspectorOpen) await page.keyboard.press('i')
 
   const why = await page.evaluate((id) => window.__tt!.why(id), target.id)
   const debug = await page.evaluate(() => window.__tt!.debug())
