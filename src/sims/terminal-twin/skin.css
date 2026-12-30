@@ -247,6 +247,13 @@ body:has(.terminal-twin) {
   --audio-popover-active-border: var(--tt-warn-border);
   --audio-popover-active-bg: var(--tt-warn-bg);
   --audio-popover-font: var(--tt-font);
+  /* The shared leave question (src/components/LeaveSimDialog.vue), also outside `.terminal-twin`. */
+  --leave-dialog-bg: var(--tt-surface);
+  --leave-dialog-border: var(--tt-border-strong);
+  --leave-dialog-text: var(--tt-text);
+  --leave-dialog-muted: var(--tt-text-muted);
+  --leave-dialog-accent: var(--tt-accent);
+  --leave-dialog-on-accent: var(--tt-on-accent);
 }
 
 /* Panel: one class for every floating surface over the 3D view. */

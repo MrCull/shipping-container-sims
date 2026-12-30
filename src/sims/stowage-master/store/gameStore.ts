@@ -22,6 +22,8 @@ interface StoredProgress {
 export const useGameStore = defineStore('stowage-master-game', () => {
   const globalSettings = useGlobalSettingsStore()
   const phase = ref<GamePhase>('start')
+  /** The level clock stands still (the leave question is open). */
+  const held = ref(false)
   const currentLevel = ref(0)
   const score = ref(0)
   const moveCount = ref(0)
@@ -272,6 +274,7 @@ export const useGameStore = defineStore('stowage-master-game', () => {
   }
 
   function tickTimer(deltaSeconds: number): 'expired' | 'warn30pct' | 'warn15pct' | null {
+    if (held.value) return null
     if (
       phase.value !== 'selecting' &&
       phase.value !== 'animating' &&
@@ -629,7 +632,7 @@ export const useGameStore = defineStore('stowage-master-game', () => {
   }
 
   return {
-    phase, currentLevel, score, moveCount, containers,
+    phase, held, currentLevel, score, moveCount, containers,
     currentContainerIndex, grid, shipConfig, shipList, currentPorts,
     shipTrim, shipVCG, events, disasterType, lastPlacement,
     perfectScore, targetScore, totalSlots,
