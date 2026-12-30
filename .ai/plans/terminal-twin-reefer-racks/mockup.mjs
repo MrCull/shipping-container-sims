@@ -8,7 +8,7 @@ const text = (x, y, s, size, o = '') => `<text x="${x}" y="${y}" font-size="${si
 /** A block seen from above, truck end at x = 0, quay to the right. */
 function block(y, racks, rowsMode, fill = 0.93) {
   let s = ''
-  const bays = racks === 3 ? 44 : 45, len = 45 * BAY + RACK
+  const len = 45 * BAY + RACK
   let x = 0, k = 0; const pairs = racks * 2
   while (x < len - 1) {
     const reefer = k < pairs
