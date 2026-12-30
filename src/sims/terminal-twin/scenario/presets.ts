@@ -7,7 +7,7 @@ import { NORMAL_ARRIVAL_FILL } from './robBays'
 import { DEFAULT_HOURLY_PROFILE, ScenarioBuilder } from './builder'
 import { deriveBlockXs, deriveSts } from './layout'
 import { TTI_FLOW_MIX, generateVessels } from './vesselGenerator'
-import type { AccessRoadConfig, ApronLayout, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, Weights, YardStartConfig } from './types'
+import type { AccessRoadConfig, ApronLayout, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, Weights, YardPlacement, YardStartConfig } from './types'
 import {
   PEAK_DAY_CALL_LINES,
   PEAK_DAY_FLOW_MIX,
@@ -23,6 +23,7 @@ import {
   TTI_REEFERS,
   TTI_STS_CLASSES,
   TTI_TIERS,
+  TTI_YARD_PLACEMENT,
 } from '../terminals/tti-algeciras/constants'
 
 // The TTI Algeciras constants live in the terminal folder; re-exported for the code that already imports them from here.
@@ -45,6 +46,8 @@ interface TerminalSpec {
   blocks: number
   bays: number
   tiers: number
+  /** Where the blocks stand along the quay (#563), and how near its crane or block an SHC waits; absent = centred on the quay. */
+  yardPlacement?: YardPlacement
   shc: number
   gate: { inLanes: number; outLanes: number }
   vessels: VesselConfig[]
@@ -112,14 +115,15 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
   if (spec.loadReleaseAhead) b.loadReleaseAhead(spec.loadReleaseAhead)
   if (spec.yardReserve) b.yardReserve(spec.yardReserve)
   if (spec.booms) b.subsystems({ boom: 'real' })
-  b.layout(BACKREACH_LAYOUT).apron(BACKREACH_APRON)
+  b.layout(BACKREACH_LAYOUT).apron({ ...BACKREACH_APRON, ...(spec.yardPlacement ? { queueReachM: QUEUE_REACH_M } : {}) })
   const base = b.build()
   const sts = deriveSts({ ...base, sts: [{ id: `STS${spec.stsFirst}`, gantryX: 0, groundPositions: 3 }] }, spec.sts, spec.quayM)
   for (const s of sts) {
     const craneClass = spec.stsClasses?.[s.id]
     b.sts(s.id, { gantryX: s.gantryX, groundPositions: s.groundPositions, ...(craneClass ? { craneClass } : {}) })
   }
-  deriveBlockXs(spec.quayM, spec.blocks).forEach((x, i) => b.block(`B${String(i + 1).padStart(2, '0')}`, { x, wtpPads: WTP_PADS_PER_ROW, bays: spec.bays, tiers: spec.tiers, ...(spec.reefers ? { poweredRows: spec.reefers.poweredRows } : {}) }))
+  deriveBlockXs(spec.quayM, spec.blocks, spec.yardPlacement).forEach((x, i) => b.block(`B${String(i + 1).padStart(2, '0')}`, { x, wtpPads: WTP_PADS_PER_ROW, bays: spec.bays, tiers: spec.tiers, ...(spec.reefers ? { poweredRows: spec.reefers.poweredRows } : {}) }))
+  if (spec.yardPlacement) b.yardPlacement(spec.yardPlacement)
   return b.build()
 }
 
@@ -176,6 +180,8 @@ export const BACKREACH_APRON: Partial<ApronLayout> = {
 }
 /** [A] WTP pads across a block, in each row. Four, not the default five, so that an SHC finds room to wait between the pads of two blocks. */
 export const WTP_PADS_PER_ROW = 4
+/** [A] How far from its crane or block an SHC may wait (m): the next two gaps between blocks 31 m apart. */
+export const QUEUE_REACH_M = 60
 /** [A] A shuttle carrier stacks one over one, so it carries a box just over a standing high-cube (2.9 m). */
 export const CARRY_HEIGHT_M = 3.1
 
@@ -216,6 +222,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       blocks: TTI_BLOCKS,
       bays: TTI_BAYS,
       tiers: TTI_TIERS,
+      yardPlacement: TTI_YARD_PLACEMENT,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
       vessels: hubVessels(4, 3 * 3600, 900, opts?.movesScale ?? TTI_MOVES_SCALE, 11, TTI_CALL_LINES),
@@ -270,6 +277,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       blocks: TTI_BLOCKS,
       bays: TTI_BAYS,
       tiers: TTI_TIERS,
+      yardPlacement: TTI_YARD_PLACEMENT,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
       vessels: hubVessels(5, 600, 300, opts?.movesScale ?? TTI_MOVES_SCALE, 21, PEAK_DAY_CALL_LINES, PEAK_DAY_FLOW_MIX),

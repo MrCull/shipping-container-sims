@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.88.0
+Checked against ENGINE_VERSION 0.89.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -136,8 +136,11 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 
 `scenario/layout.ts`, pure. Presets and the setup dialog derive positions from counts; fixtures keep hand-placed layouts.
 
-- `deriveBlockXs(quayM, n)`: block centres evenly spaced and centred on the quay at pitch
-  `max(BLOCK_FRONTAGE_M 32, min(BLOCK_PITCH_M 40, quayM / n))`, rounded to 0.1 m.
+- `deriveBlockXs(quayM, n, placement?)`: block centres evenly spaced and centred on the quay at pitch
+  `max(BLOCK_FRONTAGE_M 31, min(BLOCK_PITCH_M 40, quayM / n))`, rounded to 0.1 m. With `yard.placement` (`{firstBlockX, pitchM}`, #563)
+  they start there at that pitch, and block count and quay length leave them in place. The TTI presets set it to 150 and 31 m
+  (`TTI_YARD_PLACEMENT`, from the aerial photo). It measures from the quay's end, not from the paved corner 70 m further north, which TTI
+  does not have: from there the peak day's gate would stand in the water.
 - `deriveSts(config, n, lengthM)`: crane i at `(i + 0.5) x lengthM / n`, keeping the first crane's ground positions
   (default 3) and numbering (`stsIdFor`: `STS101`.. when the first id is >= 100, else `STS01`..).
 - `relayoutBlocks(config)`: a copy with block X re-derived from quay length and block count.
@@ -169,8 +172,9 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 | no vessels; more than 60 | `setup.check.noVessels`; `setup.check.tooManyVessels` | no; yes |
 | duplicate id, negative counts, transshipment-in > discharge, bad arrival, maxSts < 1 | `duplicateId counts tsIn arrival maxSts` | no |
 | boxes > `cellCapacity(spec)` (hull profile) | `setup.check.capacity` | no |
-| blocks > 40; blocks x 32 m > quay | `setup.check.blocks`; `setup.check.frontage` | yes |
+| blocks > 40; blocks x 31 m > quay | `setup.check.blocks`; `setup.check.frontage` | yes |
 | per block: bays 1 to 80, tiers 1 to 6, pads 1 to 5, stalls 0 to 5 (25.4 m ASC span at 5.5 m pad and 4.5 m stall pitch) | `setup.check.block` | yes |
+| with `yard.placement`: a block that reaches past an end of the quay | `setup.check.blockOffQuay` | no |
 | powered row outside 1 to `BLOCK_ROWS`; reefers with no powered rows | `poweredRows`; `reeferNoPower`, `reeferShare` | no |
 | yard reserve outside 0 to 0.5; release-ahead not integer 0 to 20 | `yardReserve`; `loadReleaseAhead` | yes |
 | SHC > 120; peak trucks/h > 600 | `shcCount`; `trucks` | yes |

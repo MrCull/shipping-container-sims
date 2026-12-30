@@ -275,7 +275,8 @@ Domain terms used in code, tests, docs and conversations. Most are from **Termin
 
 - **Preset:** a named full scenario (TTI Algeciras baseline, Small automated, TTI Algeciras, peak day); every value stays overridable. Listed on the Scenarios list of the setup dialog's Scenario tab, with chips and a layout sketch derived from its config. The test scenarios are **engine test fixtures**, listed as **test benches**.
 - **Derived layout:** block and STS positions computed from the counts and the quay length, in the TTI functional order (quay, STS rail, apron and WTP pads, blocks, stalls, roads, gate).
-- **Frontage:** the quay length a block needs (32 m); blocks need count x 32 m.
+- **Yard placement:** a fixed first block and distance between blocks (`yard.placement`), kept when the block count changes. The TTI presets have one, 31 m apart from 150 m along the quay; without it the blocks are centred on the quay.
+- **Frontage:** the quay length a block needs (31 m); blocks need count x 31 m.
 - **Scale limits / peak-day scale:** hard maxima (errors) and the softer size above which the dialog warns the run may be slow.
 - **Nominal cycle:** the derived cycle time and moves per hour of one crane from its kinematics, without variation or waiting.
 
