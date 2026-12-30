@@ -32,6 +32,7 @@ class HatchRenderer implements KindRenderer {
   private readonly ids: string[]
   private readonly drawn = new Map<string, HatchRigState>()
   private readonly matrix = new THREE.Matrix4()
+  private readonly size = new THREE.Vector3()
   private readonly hidden = new THREE.Matrix4().makeScale(0, 0, 0)
 
   constructor(private host: KindRendererHost) {
@@ -61,7 +62,7 @@ class HatchRenderer implements KindRenderer {
         mesh.setMatrixAt(i, this.hidden)
         continue
       }
-      this.matrix.makeScale(pose.lengthM, pose.thicknessM, pose.widthM).setPosition(pose.x, pose.y, pose.z)
+      this.matrix.makeRotationY(pose.yaw).scale(this.size.set(pose.lengthM, pose.thicknessM, pose.widthM)).setPosition(pose.x, pose.y, pose.z)
       mesh.setMatrixAt(i, this.matrix)
       this.drawn.set(id, { status: pose.status, x: pose.x, y: pose.y, z: pose.z, lengthM: pose.lengthM, widthM: pose.widthM, thicknessM: pose.thicknessM })
     }
@@ -110,7 +111,7 @@ export const hatchKind: EquipmentKindDef<'hatch'> = {
   bounds(model, id, time) {
     const p = model.hatchPanelPose(id, time)
     if (!p) return null
-    return { x: p.x, y: p.y, z: p.z, sx: p.lengthM + SELECT_MARGIN_M, sy: p.thicknessM + SELECT_MARGIN_M, sz: p.widthM + SELECT_MARGIN_M, yaw: 0 }
+    return { x: p.x, y: p.y, z: p.z, sx: p.lengthM + SELECT_MARGIN_M, sy: p.thicknessM + SELECT_MARGIN_M, sz: p.widthM + SELECT_MARGIN_M, yaw: p.yaw }
   },
   sceneState: (model, id, t) => {
     const p = model.hatchPanelPose(id, t)
