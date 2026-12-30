@@ -807,15 +807,15 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 15968,
+      "triangles": 16512,
       "material": "vessel_livery"
     },
     "LOD1": {
-      "triangles": 2878,
+      "triangles": 2910,
       "material": "vessel_livery"
     },
     "LOD2": {
-      "triangles": 468,
+      "triangles": 500,
       "material": "vessel_livery"
     }
   },

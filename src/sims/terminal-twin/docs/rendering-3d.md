@@ -672,7 +672,9 @@ wall-clock flash phase (`BEACON_PERIOD_MS` 800). A paused sim is never gantrying
 **V-shaped holds, rendering side (#131).** Below deck the holds narrow towards the keel per `VesselClassSpec.holdRows`
 (engine side and the "never enumerate `0..spec.rows` for a hold tier" rule: [state-model.md](state-model.md)). In 3D the
 hold liner under each open hatch (`modules/hullHatchOpening.ts#holdLinerOutline`, extruded by `VesselHulls.holdLiners`)
-is the same stepped V. The bay viewer marks out-of-profile cells `BayCell.absent`. The outer hull skin (`vessels.py`,
+is the same stepped V. Holds of the three largest classes reach below the
+waterline, where the plane of the sea runs through the hull: `VesselHulls.seaLid` puts an invisible sheet that only writes depth just
+above it in each open pit, drawn after the pit's contents and before the sea (one draw call per ship). The bay viewer marks out-of-profile cells `BayCell.absent`. The outer hull skin (`vessels.py`,
 `section_fore`) is faired round the same profile at the bow.
 
 **Hatch cover cutting (TT-R10, #173).** The GLB's `hatch_covers` are static, so for every LOD `VesselHulls` cuts its copy

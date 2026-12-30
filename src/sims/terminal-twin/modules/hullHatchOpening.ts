@@ -176,3 +176,13 @@ export function hullWithOpenHatches(meta: HullMeta, lod: 0 | 1 | 2, mesh: HullMe
   })
   return result
 }
+
+/** How far a hold liner reaches at height `y`, `[min z, max z]`; null where the pit does not go down to `y`. */
+export function holdLinerSpanAt(outline: readonly [number, number][], y: number): [number, number] | null {
+  const zs: number[] = []
+  outline.forEach(([za, ya], i) => {
+    const [zb, yb] = outline[(i + 1) % outline.length]!
+    if (ya < y !== yb < y) zs.push(za + ((zb - za) * (y - ya)) / (yb - ya))
+  })
+  return zs.length < 2 ? null : [Math.min(...zs), Math.max(...zs)]
+}

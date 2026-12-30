@@ -539,7 +539,7 @@ def build_superstructure(h, m, lod):
                 for side in (-1, 1):
                     box(m, (ax - 1.3, side * w_up, z0 - 0.14), (hx1 - 0.4, side * (w_up + 1.15), z0), 'white', ALL)
                     y = side * (w_up + 1.1)
-                    railing(m, [(hx1 - 0.45, side * w_up, z0), (hx1 - 0.45, y, z0), (ax - 1.25, y, z0)])
+                    railing(m, [(hx1 - 0.45, side * w_up, z0), (hx1 - 0.45, y, z0), (ax - 1.25, y, z0)], post_every=4.4 if h.gaps else 2.4)
                 box(m, (ax - 1.3, -w_up, z0 - 0.14), (ax, w_up, z0), 'white', ('-x', '+z', '-z'))
         box(m, (hx0, -w_low, z_low - 0.14), (hx1 + 0.12, w_low, z_low), 'white', ALL if lod == 0 else ('+z',))
         if lod == 0:
@@ -614,15 +614,18 @@ def build_superstructure(h, m, lod):
         ea, eb = h.gap('funnel')
         hx0 = eb                                 # the casing no longer leans on the house
     fl = min(12.0, max(4.6, 0.19 * h.B), hx0 - 4.2)
+    fw = min(fl * 0.85, 9.5)
     if h.gaps:
         fl = min(fl, eb - ea - 3.6)
-    fw = min(fl * 0.85, 9.5)
+        fw = 0.24 * h.B                          # the biggest ships: wide across the ship, short along it
     fc = (ea + eb) / 2 if h.gaps else max(fl / 2 + 2.6, hx0 - fl / 2 - 0.9)
     z1 = zb + 4.5
-    perimeter = math.pi * (fl + fw) / 2 * 1.06
+    perimeter = math.pi * (fl + min(fl * 0.85, 9.5)) / 2 * 1.06   # the marks sit on the sides, which `fw` leaves alone
     z0 = max(z_low, z1 - perimeter / 1.87)       # the funnel region of the atlas keeps its proportions
     cw, cl = fw / 2 + 1.6, fl / 2 + 0.8
     box(m, (fc - cl, -cw, zD), (fc + cl if h.gaps else max(fc + cl, hx0 + 0.1), cw, z0), 'white', ('+x', '-x', '+y', '-y', '+z'))
+    if h.gaps:
+        build_engine_deck(h, m, lod, fc, cl, cw)
     if lod == 0:
         for side in (-1, 1):
             for k in range(max(2, int((z0 - zD) / 5))):
@@ -637,6 +640,31 @@ def build_superstructure(h, m, lod):
         railing(m, [(rx, -cw + 0.1, z0)] + edge + [(rx, cw - 0.1, z0)] + ([(rx, -cw + 0.1, z0)] if h.gaps else []))
     build_funnel(h, m, lod, fc, fl, fw, z0, z1)
     return {'house': house, 'wheelhouseTop': z_roof, 'mastTop': zb + 9.0, 'funnel': (fc - cl, fc + cl), 'funnelTop': z1 + 1.4}
+
+
+def build_engine_deck(h, m, lod, fc, cl, cw):
+    """Ventilation houses beside the engine casing, out to the side passages: a tall one against the casing, a low one with
+    fan heads outboard of it."""
+    zD = h.zD
+    edge = h.half_breadth(fc, zD) - 2.6
+    step = cw + 0.5 * (edge - cw)
+    for side in (-1, 1):
+        for y0, y1, top, inset in ((cw, step, zD + 9.0, 0.5), (step, edge, zD + 5.2, 1.2)):
+            x0, x1 = fc - cl + inset, fc + cl - inset
+            ya, yb = sorted((side * y0, side * y1))
+            box(m, (x0, ya, zD), (x1, yb, top), 'white', ('+x', '-x', '+z', '+y' if side > 0 else '-y'))
+            if lod == 0:
+                for x, s in ((x0 - 0.03, -1), (x1 + 0.03, 1)):   # air intakes fore and aft
+                    ym, w = (ya + yb) / 2, 0.3 * (yb - ya)
+                    for z in (top - 2.6, top - 1.9, top - 1.2):
+                        plate(m, [(x, ym - w, z), (x, ym + w, z), (x, ym + w, z + 0.45), (x, ym - w, z + 0.45)], 'machinery', (s, 0, 0))
+                railing(m, [(x0 + 0.1, side * y0, top), (x0 + 0.1, side * (y1 - 0.1), top), (x1 - 0.1, side * (y1 - 0.1), top), (x1 - 0.1, side * y0, top)], post_every=5.0)
+        if lod == 0:
+            for x in (fc - 2.6, fc + 2.6):
+                for t in (0.3, 0.7):                             # mushroom fan heads
+                    y = side * (step + t * (edge - step))
+                    m.cylinder((x, y, zD + 5.2), 0.45, 1.0, 6, sw('white'))
+                    m.cylinder((x, y, zD + 6.2), 0.85, 0.45, 8, sw('white'))
 
 
 def build_lifeboat(m, cx, cy, cz, side, lod):

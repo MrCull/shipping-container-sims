@@ -25,15 +25,15 @@ Peak day on High at 1280x720, mean of eight moments between 2 h and 7.25 h after
 
 | Camera | Draw calls, before | After | Triangles, before | After |
 |---|---|---|---|---|
-| Opening view | 648 | 676 | 1,549,492 | 1,603,360 |
-| Overview | 407 | 409 | 1,090,506 | 1,090,461 |
-| The 400 m ship from the sea | 477 | 476 | 1,249,471 | 1,248,002 |
-| The 400 m ship from the quay | 792 | 743 | 1,670,542 | 1,658,478 |
-| Its bow | 727 | 704 | 1,610,173 | 1,610,372 |
-| Its stern | 746 | 721 | 1,418,016 | 1,420,047 |
-| From above | 545 | 509 | 892,417 | 881,351 |
+| Opening view | 648 | 678 | 1,549,492 | 1,604,528 |
+| Overview | 407 | 410 | 1,090,506 | 1,090,577 |
+| The 400 m ship from the sea | 477 | 477 | 1,249,471 | 1,249,138 |
+| The 400 m ship from the quay | 792 | 746 | 1,670,542 | 1,659,728 |
+| Its bow | 727 | 707 | 1,610,173 | 1,611,622 |
+| Its stern | 746 | 722 | 1,418,016 | 1,421,183 |
+| From above | 545 | 510 | 892,417 | 881,463 |
 
-The opening view looks along the quay at the stern of the 400 m ship and now has 4 % more to draw. The other views are level or lighter. Single moments differ by up to 121 draw calls either way, because the cranes stand elsewhere. The render budget (TTI baseline) measures the same counts before and after and is not raised.
+The opening view has 4 % more to draw because of a crane, not the ship: the aft bays now reach further aft, so STS104 works 30 m nearer the camera, inside the 250 m where a crane is drawn in full detail. With that distance at 235 m the extra goes, but so do the crane's stairs and ladders, which are plain to see from there, so it stays at 250 m. The other views are level or lighter. Single moments differ by up to 121 draw calls either way, because the cranes stand elsewhere. The render budget (TTI baseline) measures the same counts before and after and is not raised.
 
 **Not measured:** the frame rate on a real graphics card. `pnpm run tt:frame-bench` needs one.
 
@@ -41,3 +41,4 @@ The opening view looks along the quay at the stern of the 400 m ship and now has
 
 - The crane time split (`stsProductivity`) did not count boom moves within a cycle: it looked for them on `StsMoveStarted`, which does not carry them. Now it reads the pick and load events.
 - A shuttle carrier that turned into a pad spur at speed was drawn with its corner through its neighbour on the next pad for a second. It also happened on 0.88.0 (seeds 1 and 4 of seeds 1 to 4, 2 h). The drawn turn is now done 4.5 m into the spur.
+- The sea showed at the bottom of open holds that reach below the waterline (`panamax` and larger), on 0.88.0 too. An invisible sheet in each open pit now keeps it out, for one draw call per ship. It is in the figures above.

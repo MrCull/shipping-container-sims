@@ -8,7 +8,7 @@ import { planCargo } from '../scenario/bayPlan'
 import { fixtures } from '../scenario/fixtures'
 import { presets } from '../scenario/presets'
 import { buildBayView, type BayViewData } from '../modules/bayView'
-import { holdLinerOutline, hullHatchOpenings } from '../modules/hullHatchOpening'
+import { holdLinerOutline, holdLinerSpanAt, hullHatchOpenings } from '../modules/hullHatchOpening'
 import type { HullMeta } from '../modules/vesselHull'
 import { validateOverrides } from '../scenario/overrides'
 import type { ScenarioConfig } from '../scenario/types'
@@ -149,5 +149,11 @@ describe('3D hold liner follows the profile', () => {
     expect(widthAt(floor)).toBeCloseTo(4 * g.rowPitchM, 6)
     expect(widthAt(g.holdTopY)).toBeCloseTo(o.zQuay - o.zSea, 6)
     expect(widthAt(floor)).toBeLessThan(widthAt(g.holdTopY))
+  })
+  it('knows how wide the pit is at a height, for the sheet that keeps the sea out of deep holds', () => {
+    const outline: [number, number][] = [[2, -4], [2, -1], [5, -1], [5, 3], [-5, 3], [-5, -1], [-2, -1], [-2, -4]]
+    expect(holdLinerSpanAt(outline, 0.05)).toEqual([-5, 5])
+    expect(holdLinerSpanAt(outline, -2)).toEqual([-2, 2])
+    expect(holdLinerSpanAt(outline, -4.5)).toBeNull()
   })
 })
