@@ -5,5 +5,6 @@ Pictures of the mockup of the 400 m and 366 m classes with the bridge forward an
 - `ships.jpg`: the 3D view now and in the mockup, peak day at 3 h
 - `funnel.jpg`: the engine casing and funnel from the sea
 - `bay-viewer.png`: the ship strip now and in the mockup
+- `built.jpg`: the 400 m ship as built, peak day at 3 h
 
 Built in engine 0.89.0; the measurements are in `src/sims/terminal-twin/docs/reports/bridge-forward-report.md`.
