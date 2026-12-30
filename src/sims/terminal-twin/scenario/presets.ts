@@ -83,6 +83,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
   const b = new ScenarioBuilder(spec.name, spec.description)
     .seed(spec.seed)
     .stsKinematics({ overlap: true })
+    .ascKinematics({ hoistLoaded: PRESET_ASC_HOIST.loaded, hoistEmpty: PRESET_ASC_HOIST.empty })
     .moveVariation(10)
     .driverVariability(10)
     .startAt('2026-01-05T08:00:00Z') // daylight start (V11-03); fixtures keep 06:00 so goldens don't change
@@ -178,6 +179,15 @@ export const BACKREACH_APRON: Partial<ApronLayout> = {
 export const WTP_PADS_PER_ROW = 4
 /** [A] A shuttle carrier stacks one over one, so it carries a box just over a standing high-cube (2.9 m). */
 export const CARRY_HEIGHT_M = 3.1
+
+/**
+ * Yard crane hoist of the presets (#571): 36 m/min loaded and 72 m/min empty, as published for the ASCs of Rotterdam, Antwerp
+ * and Hamburg (Port Technology 44). TTI publishes no figure. The loaded acceleration is Kalmar's 0.35 m/s²; the empty one is [A].
+ */
+export const PRESET_ASC_HOIST = {
+  loaded: { vMax: 0.6, accel: 0.35, decel: 0.35 },
+  empty: { vMax: 1.2, accel: 0.5, decel: 0.5 },
+}
 
 /** Vessel calls for a TTI-style hub: ~85% transshipment, a spread of sizes. */
 function hubVessels(count: number, intervalS: number, jitterS: number, movesScale: number, seed: number, callLines: readonly string[], flowMix: FlowMix = TTI_FLOW_MIX): VesselConfig[] {

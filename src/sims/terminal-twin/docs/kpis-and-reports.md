@@ -241,7 +241,10 @@ at a time (`STS_TIME_BUCKETS`):
 | `boom` | `StsBoomStarted` (until `StsBoomCompleted`, then back to `done` after the last move, else `cycle`) | boom mode real (#301): parking the spreader and turning the boom; also the boom turns planned inside a work cycle to pass a vessel's bridge (#302), moved out of `cycle`. Always 0 with boom mode off |
 | `done` | `StsWorkComplete` | no more work on its vessel |
 
-`StsProductivityReport { endS, rows[{ stsId, startS, windowS, buckets, moves, grossMovesPerHour }], total, share }`;
+`StsProductivityReport { endS, rows[{ stsId, startS, windowS, buckets, moves, grossMovesPerHour, workingMovesPerHour,
+noHatchMovesPerHour }], total, share }`. Three rates (#571): per hour of the window (`moves/h`), per hour with work on a vessel
+(`working/h`, without `done`), and that without `hatch`, `lashing` and `boom` (`no hatch/h`), the one to compare with a port's
+published crane rate;
 `formatStsProductivity` prints it. Command: `pnpm run tt:sts <events.jsonl> [--until <s>]` (default: last event time;
 exit 2 without a file). Make the log with
 `pnpm run tt:run --preset "TTI Algeciras, peak day" --until time:7200 --events /tmp/peak.jsonl` (1 to 4 minutes).

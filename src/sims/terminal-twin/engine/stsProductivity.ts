@@ -39,13 +39,17 @@ export interface StsTimeRow {
   moves: number
   /** `moves` per hour of the window. */
   grossMovesPerHour: number
+  /** `moves` per hour with work on a vessel (the window without `done`). */
+  workingMovesPerHour: number
+  /** The same without hatch covers, lashing and boom moves, as ports publish crane rates (#571). */
+  noHatchMovesPerHour: number
 }
 
 export interface StsProductivityReport {
   endS: number
   rows: StsTimeRow[]
   /** Sum over the rows. */
-  total: { windowS: number; buckets: Record<StsTimeBucket, number>; moves: number; grossMovesPerHour: number }
+  total: Omit<StsTimeRow, 'stsId' | 'startS'>
   /** Seconds per bucket as a share (0..1) of `total.windowS`. */
   share: Record<StsTimeBucket, number>
 }
@@ -83,6 +87,17 @@ interface CraneTally {
   boomInCycle: number
 }
 
+/** `moves` per hour, counted three ways. */
+function rates(moves: number, windowS: number, b: Record<StsTimeBucket, number>) {
+  const perHour = (s: number) => (s > 0 ? (moves * 3600) / s : 0)
+  const workingS = windowS - b.done
+  return {
+    grossMovesPerHour: perHour(windowS),
+    workingMovesPerHour: perHour(workingS),
+    noHatchMovesPerHour: perHour(workingS - b.hatch - b.lashing - b.boom),
+  }
+}
+
 /** The crane time breakdown of `events` (sim-time order) up to `endS`. */
 export function stsProductivity(events: readonly EngineEvent[], endS: number): StsProductivityReport {
   const cranes = new Map<string, CraneTally>()
@@ -115,7 +130,7 @@ export function stsProductivity(events: readonly EngineEvent[], endS: number): S
       c.buckets.cycle -= turned
       c.buckets.boom += turned
       const windowS = endS - c.startS
-      return { stsId, startS: c.startS, windowS, buckets: c.buckets, moves: c.moves, grossMovesPerHour: windowS > 0 ? (c.moves * 3600) / windowS : 0 }
+      return { stsId, startS: c.startS, windowS, buckets: c.buckets, moves: c.moves, ...rates(c.moves, windowS, c.buckets) }
     })
     .sort((a, b) => a.stsId.localeCompare(b.stsId))
   const buckets = zero()
@@ -128,17 +143,23 @@ export function stsProductivity(events: readonly EngineEvent[], endS: number): S
   }
   const share = zero()
   for (const b of STS_TIME_BUCKETS) share[b] = windowS > 0 ? buckets[b] / windowS : 0
-  return { endS, rows, total: { windowS, buckets, moves, grossMovesPerHour: windowS > 0 ? (moves * 3600) / windowS : 0 }, share }
+  return { endS, rows, total: { windowS, buckets, moves, ...rates(moves, windowS, buckets) }, share }
 }
 
 /** Plain-text table of a report (the `tt:sts` output). */
 export function formatStsProductivity(r: StsProductivityReport): string {
   const pad = (s: string, n: number) => s.padStart(n)
-  const head = ['STS', 'from s', 'moves', 'moves/h', ...STS_TIME_BUCKETS]
+  const head = ['STS', 'from s', 'moves', 'moves/h', 'working/h', 'no hatch/h', ...STS_TIME_BUCKETS]
   const lines = [head.map((h, i) => (i === 0 ? h.padEnd(7) : pad(h, 11))).join('')]
-  const line = (name: string, startS: string, moves: number, mph: number, b: Record<StsTimeBucket, number>, windowS: number) =>
-    [name.padEnd(7), pad(startS, 11), pad(String(moves), 11), pad(mph.toFixed(1), 11), ...STS_TIME_BUCKETS.map((k) => pad(`${((100 * b[k]) / (windowS || 1)).toFixed(0)}%`, 11))].join('')
-  for (const row of r.rows) lines.push(line(row.stsId, String(Math.round(row.startS)), row.moves, row.grossMovesPerHour, row.buckets, row.windowS))
-  lines.push(line('ALL', '', r.total.moves, r.total.grossMovesPerHour, r.total.buckets, r.total.windowS))
+  const line = (name: string, startS: string, r: Omit<StsTimeRow, 'stsId' | 'startS'>) =>
+    [
+      name.padEnd(7),
+      pad(startS, 11),
+      pad(String(r.moves), 11),
+      ...[r.grossMovesPerHour, r.workingMovesPerHour, r.noHatchMovesPerHour].map((v) => pad(v.toFixed(1), 11)),
+      ...STS_TIME_BUCKETS.map((k) => pad(`${((100 * r.buckets[k]) / (r.windowS || 1)).toFixed(0)}%`, 11)),
+    ].join('')
+  for (const row of r.rows) lines.push(line(row.stsId, String(Math.round(row.startS)), row))
+  lines.push(line('ALL', '', r.total))
   return lines.join('\n')
 }

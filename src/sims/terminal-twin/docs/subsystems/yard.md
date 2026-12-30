@@ -73,7 +73,9 @@ A block lies perpendicular to the quay, centred on its X. Z grows landside.
   `engine/state.ts#ascIdOf`, `#ascIndexOf`, `engine/yardLayout.ts#ascStartZ`. `config.yard.ascsPerBlock` is 1 (default)
   or 2; the TTI presets use 2.
 - **Kinematics** `DEFAULT_ASC_KINEMATICS` (`scenario/builder.ts`) [A]: gantry 4 m/s (accel 0.4, decel 0.5), trolley
-  1 m/s (0.4/0.4), hoist loaded 0.5 m/s (0.3/0.3), hoist empty 1 m/s (0.5/0.5), lock 2 s, unlock 2 s. Override with
+  1 m/s (0.4/0.4), hoist loaded 0.5 m/s (0.3/0.3), hoist empty 1 m/s (0.5/0.5), lock 2 s, unlock 2 s. The presets hoist at 0.6 m/s
+  loaded (0.35/0.35) and 1.2 m/s empty (`PRESET_ASC_HOIST`, #571): 36 and 72 m/min, published for
+  [Rotterdam, Antwerp and Hamburg](https://www.porttechnology.org/wp-content/uploads/2019/05/PT44-10.pdf). Override with
   `kinematics.asc` or builder `.ascKinematics()`.
 
 ## Stacking rules: `candidateSlots`
