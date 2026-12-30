@@ -9,6 +9,18 @@ cannot. Terms: [GLOSSARY.md](../../../../GLOSSARY.md), section **Experiments**. 
 [cli-and-tooling.md](cli-and-tooling.md), **tt:experiment**. Code: `cli/experiment.ts` (core: plan, statistics, report),
 `cli/experimentCli.ts` (CLI, workers, cost guard, heavy lock).
 
+## Did my change help? This checkout against another commit
+
+```
+pnpm run tt:experiment src/sims/terminal-twin/experiments/peak-day-change.json --before origin/main --dry-run
+```
+
+`--before <ref>` (a commit, a branch or `pr/<number>`) checks that commit out beside this one and runs the file's one
+config, or the bare base, on both: `before` is the baseline, `after` this checkout, uncommitted edits included. Each side
+uses its own engine **and** its own presets, so it measures a layout or preset change as well as an engine change. Use it
+instead of a script of your own that pairs `tt:run` logs. The example covers the first 12 hours of the peak day; copy it for another base,
+horizon or KPI. To compare an open PR with others merged in, merge them in a worktree and run it there.
+
 ## Quick start
 
 Copy one of the checked-in examples in `experiments/`:
@@ -16,6 +28,7 @@ Copy one of the checked-in examples in `experiments/`:
 | File | Question | Size |
 |---|---|---|
 | [`experiments/pad-selection-baseline.json`](../experiments/pad-selection-baseline.json) | Strategy study: `wtpPadSelection` `balanced` (the preset's choice) against `nearest-box` on the TTI Algeciras baseline preset. Primary `grossMovesPerHour`, guard `truckTurnaroundS` within 5 %. | 2 configs x 10 seeds x (2 h warm-up + 24 h) |
+| [`experiments/peak-day-change.json`](../experiments/peak-day-change.json) | For `--before`: gross moves per hour on the peak day, guards on truck turnaround and SHC driving. | 2 sides x 8 seeds x 12 h |
 | [`experiments/yard-shc-grid.json`](../experiments/yard-shc-grid.json) | Grid: `yardAllocation` (`nearest-wtp`, `grouped`) x two or four SHCs on the short `shc-paired-dual-cycle` fixture, each against the fixture as it is. `warmUpS: 0`, because the default 2 h warm-up would use up the fixture's whole workload. | 5 configs x 3 seeds x 1 h, about 2 s |
 
 ```
@@ -24,7 +37,7 @@ pnpm run tt:experiment src/sims/terminal-twin/experiments/yard-shc-grid.json --o
 ```
 
 `--dry-run` validates the file, prints the expanded configs, the replicate count and the wall-time estimate, and runs
-nothing. Run it first. `tests/experiment-examples.test.ts` keeps both examples valid and runs the grid one for real.
+nothing. Run it first. `tests/experiment-examples.test.ts` keeps the examples valid and runs the grid one for real.
 
 ## The file
 

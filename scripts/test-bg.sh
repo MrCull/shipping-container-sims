@@ -31,6 +31,8 @@ repo=$(git rev-parse --show-toplevel); wt="$d/wt"
 git -C "$repo" worktree add -q --detach "$wt" HEAD 2>/dev/null || wt=""
 [ -n "$wt" ] && cp "$here/bg.sh" "$wt/scripts/bg.sh"
 stamp="$d/stamps"; : > "$stamp"
+# seen <pattern> <log>: wait up to 20 s for it, so a busy machine (`verify` beside other work) is not a failure
+seen() { local _; for _ in $(seq 1 80); do grep -q "$1" "$2" 2>/dev/null && return 0; sleep 0.25; done; return 1; }
 mk() { printf 'echo start >> %s; sleep 2; echo end >> %s' "$stamp" "$stamp"; }
 "$here/bg.sh" run --heavy "$d/h1.log" bash -c "$(mk)" >/dev/null
 sleep 0.5
@@ -38,14 +40,15 @@ if [ -n "$wt" ]; then "$wt/scripts/bg.sh" run --heavy "$d/h2.log" bash -c "$(mk)
 else "$here/bg.sh" run --heavy "$d/h2.log" bash -c "$(mk)" >/dev/null; fi
 sleep 0.5
 "$here/bg.sh" run "$d/l.log" bash -c 'echo light' >/dev/null
-sleep 1; grep -q '^EXIT 0$' "$d/l.log"; check "light starts at once" "$?" 0
-grep -q 'waiting for heavy lock' "$d/h2.log"; check "waiting line" "$?" 0
+seen '^EXIT 0$' "$d/l.log"; check "light runs" "$?" 0
+grep -q 'waiting for heavy lock' "$d/l.log"; check "light does not queue" "$?" 1
+seen 'waiting for heavy lock' "$d/h2.log"; check "waiting line" "$?" 0
 "$here/bg.sh" wait "$d/h1.log" 30 >/dev/null; "$here/bg.sh" wait "$d/h2.log" 30 >/dev/null
 check "no overlap" "$(tr '\n' ' ' < "$stamp")" "start end start end "
 # killed heavy job frees the lock
 pid=$("$here/bg.sh" run --heavy "$d/k1.log" bash -c 'sleep 60')
 sleep 1; "$here/bg.sh" run --heavy "$d/k2.log" bash -c 'echo ran' >/dev/null
-sleep 1; grep -q 'waiting for heavy lock' "$d/k2.log"; check "k2 waits" "$?" 0
+seen 'waiting for heavy lock' "$d/k2.log"; check "k2 waits" "$?" 0
 "$here/bench-preflight.sh" >/dev/null 2>&1; check "preflight busy" "$?" 1
 kill "$pid"; "$here/bg.sh" wait "$d/k2.log" 30 >/dev/null; check "killed frees lock" "$?" 0
 "$here/bench-preflight.sh" >/dev/null 2>&1; check "preflight free" "$?" 0

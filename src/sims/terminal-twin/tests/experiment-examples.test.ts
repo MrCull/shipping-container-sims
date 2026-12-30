@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { planExperiment, runExperiment, type ExperimentFile } from '../cli/experiment'
+import { planBeforeAfter, planExperiment, runExperiment, type ExperimentFile } from '../cli/experiment'
 
 /** The checked-in example experiments (#318), read as a user would pass them to `tt:experiment`. */
 function example(name: string): ExperimentFile {
@@ -33,5 +33,11 @@ describe('example experiments (#318)', () => {
     expect(plan.baseline).toBe('balanced')
     expect(plan.replicates).toHaveLength(20)
     expect(plan.replicates[10].scenario.decisions!.points!.wtpPadSelection).toMatchObject({ strategy: 'nearest-box' })
+  })
+
+  it('the peak day example plans this checkout against another one', () => {
+    const plan = planBeforeAfter(example('peak-day-change.json'), { dir: '/x', commit: 'abc1234' })
+    expect(plan.configs.map((c) => c.name)).toEqual(['before', 'after'])
+    expect(plan.replicates).toHaveLength(16)
   })
 })
