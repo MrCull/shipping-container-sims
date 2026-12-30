@@ -187,6 +187,13 @@ p {
   font-size: var(--tt-text-sm);
 }
 
+/* the one row that is no machine: what the others are compared with */
+.row.average {
+  border-radius: var(--tt-radius-sm);
+  background: var(--tt-surface-sunken);
+  color: var(--tt-text-muted);
+}
+
 button.row:hover {
   background: var(--tt-control-hover);
 }

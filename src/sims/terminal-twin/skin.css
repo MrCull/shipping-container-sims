@@ -356,9 +356,9 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .wait-rail { --wait: var(--tt-data-4); }
 
 /* What a machine is doing, in the info window's bars, strips and squares. */
-.terminal-twin .state-move { --state: var(--tt-state-move); }
-.terminal-twin .state-hatch { --state: var(--tt-state-hatch); }
-.terminal-twin .state-box { --state: var(--tt-state-wait); }
+.terminal-twin :is(.state-move, .state-carry) { --state: var(--tt-state-move); }
+.terminal-twin :is(.state-hatch, .state-fetch) { --state: var(--tt-state-hatch); }
+.terminal-twin :is(.state-box, .state-wait) { --state: var(--tt-state-wait); }
 .terminal-twin .state-other { --state: var(--tt-state-other); }
 /* yard cranes: ship boxes and trucks are both moving boxes, so two blues */
 .terminal-twin .state-ship { --state: var(--tt-state-move); }

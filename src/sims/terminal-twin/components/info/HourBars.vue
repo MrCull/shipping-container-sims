@@ -35,7 +35,7 @@ const text = (n: number | null): string => (n === null ? t('info.noWork') : stor
       </div>
     </div>
     <p class="axis">
-      <span>{{ t('info.hoursAgo', { n: values.length }) }}</span><span>{{ t('info.now') }}</span>
+      <span>{{ store.displayTime < 3600 ? t('info.start') : t('info.hoursAgo', { n: values.length }) }}</span><span>{{ t('info.now') }}</span>
     </p>
   </div>
 </template>

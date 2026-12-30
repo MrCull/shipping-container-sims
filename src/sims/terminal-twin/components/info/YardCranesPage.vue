@@ -241,13 +241,6 @@ const waitBlocks = computed(() =>
   min-height: 2.3rem;
 }
 
-/* the one row that is no crane: what the others are compared with */
-.row.average {
-  border-radius: var(--tt-radius-sm);
-  background: var(--tt-surface-sunken);
-  color: var(--tt-text-muted);
-}
-
 @container info (min-width: 56rem) {
   .ends {
     grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -216,6 +216,9 @@ header {
   position: sticky;
   z-index: 2;
   top: 0;
+  display: grid;
+  gap: 0.7rem;
+  justify-items: start;
   margin: 0 calc(-1 * var(--pad));
   padding: 0.7rem var(--pad);
   background: var(--tt-bg);
@@ -230,6 +233,7 @@ header {
 
 .top {
   gap: 0.5rem 0.75rem;
+  width: 100%;
 }
 
 .path {

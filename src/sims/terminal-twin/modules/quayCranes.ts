@@ -52,6 +52,8 @@ export interface QuayCrane {
   waitBlocks: { blockId: string | null; s: number }[]
   /** Its next boxes in work order, with who holds each. */
   next: NextBox[]
+  /** The shuttles on a job for it now. */
+  shuttles: string[]
 }
 
 export interface NextBox {
@@ -161,10 +163,10 @@ function nextBox(q: SimQuery, id: string, nowS: number): NextBox {
   return { id, at, holderId: at === 'shc' || at === 'truck' ? owner!.id : null }
 }
 
-function collectCrane(q: SimQuery, id: string, log: CraneLog | undefined, nowS: number, periodS: number): QuayCrane {
+function collectCrane(q: SimQuery, id: string, log: CraneLog | undefined, nowS: number, periodS: number, shuttles: string[]): QuayCrane {
   const fromS = nowS - periodS
   const hours = lastHours(nowS)
-  const none: QuayCrane = { id, now: null, vesselId: null, work: null, split: craneSplit(log, fromS, nowS), strip: [], periodBoxes: 0, totalBoxes: 0, twinLifts: 0, left: 0, hourly: hours.map(() => null), waitBlocks: [], next: [] }
+  const none: QuayCrane = { id, now: null, vesselId: null, work: null, split: craneSplit(log, fromS, nowS), strip: [], periodBoxes: 0, totalBoxes: 0, twinLifts: 0, left: 0, hourly: hours.map(() => null), waitBlocks: [], next: [], shuttles }
   if (!log || log.startS > nowS) return none
 
   const span = lastWhere(log.spans, (s) => s.fromS <= nowS)!
@@ -204,10 +206,10 @@ function collectCrane(q: SimQuery, id: string, log: CraneLog | undefined, nowS: 
   }
 }
 
-/** Every quay crane of the scenario, as it stands at `nowS` (at most the engine's own time). */
-export function collectQuayCranes(q: SimQuery, config: Pick<ScenarioConfig, 'sts'>, logs: ReadonlyMap<string, CraneLog>, nowS: number): QuayCranesData {
+/** Every quay crane of the scenario, as it stands at `nowS` (at most the engine's own time). `shuttles`: those on a job for each (`shuttlesByCrane`). */
+export function collectQuayCranes(q: SimQuery, config: Pick<ScenarioConfig, 'sts'>, logs: ReadonlyMap<string, CraneLog>, nowS: number, shuttles: ReadonlyMap<string, string[]> = new Map()): QuayCranesData {
   const periodS = Math.min(PERIOD_S, nowS)
-  return { nowS, periodS, cranes: config.sts.map((s) => collectCrane(q, s.id, logs.get(s.id), nowS, periodS)) }
+  return { nowS, periodS, cranes: config.sts.map((s) => collectCrane(q, s.id, logs.get(s.id), nowS, periodS, shuttles.get(s.id) ?? [])) }
 }
 
 // ---- Figures over several cranes ----

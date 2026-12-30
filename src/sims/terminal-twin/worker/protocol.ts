@@ -54,6 +54,8 @@ export type QueryKind =
   | 'quayCranes'
   /** `YardCranesData` at sim time `at`: what every yard crane is doing, its last 2 hours and the jobs waiting in its block, for the info window. */
   | 'yardCranes'
+  /** `ShuttlesData` at sim time `at`: what every shuttle is doing, its last 2 hours, its jobs and its driving, for the info window. */
+  | 'shuttles'
   /** `PlanAccuracy[]` (#288): predicted against actual per vessel with a plan. */
   | 'planAccuracy'
   /** `VesselStatusInput` of one vessel (spec #126): ETA, berth times, mooring time and moves per STS. */
