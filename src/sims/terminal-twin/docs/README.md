@@ -1,6 +1,6 @@
 # Terminal Twin docs index
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.86.0.
 
 Written for AI agents that need to learn the Terminal Twin quickly and help decide what to change or optimise. Each file answers one question and can be read alone. Code references are `path#symbol` relative to `src/sims/terminal-twin/` (no line numbers: grep the symbol). Domain terms: [GLOSSARY.md](../../../../GLOSSARY.md). Commands that prove a change: "How to prove a change works" in [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
 
@@ -39,6 +39,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/realistic-volume-reports.md](reports/realistic-volume-reports.md) | Measured runs per `TTI_MOVES_SCALE` step (run lines, KPIs, profiles, failure analyses). |
 | [reports/throughput-and-speed-report.md](reports/throughput-and-speed-report.md) | Measured CPU profile and sim-time breakdown of the peak day (engine 0.52.0, scale 0.5). |
 | [reports/crane-plan-report.md](reports/crane-plan-report.md) | Crane plan (#288): peak-day cost against main, predicted against actual finish, conflict and rail wait. |
+| [reports/shuttle-lanes-report.md](reports/shuttle-lanes-report.md) | Lanes behind the crane and shuttles that keep apart: overlaps, moves per hour and plan times before and after (engine 0.84.0 to 0.85.0). |
 | [reports/experiment-pad-selection-report.md](reports/experiment-pad-selection-report.md) | First measured experiment (#318): WTP pad selection `balanced` vs `nearest-box` on the TTI Algeciras baseline, paired over seeds. |
 
 ## Keeping these docs current

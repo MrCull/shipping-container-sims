@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.82.0.
+Checked against ENGINE_VERSION 0.86.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -595,6 +595,8 @@ Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two slidi
 - Hoist (`equipmentKinds/shc.ts`): carrying, it follows the engine's `lift` exactly. Empty, it is raised while driving or
   parked and lowered otherwise, eased at `EMPTY_HOIST_MPS` 1.5 m/s of display time, so it never snaps. Corners are
   visual only: the engine plans rest-to-rest legs, so the 2 s swing happens at the start of the next leg.
+- Width: `ShcRig` draws the GLB (and the hero body under it) at `SHC_WIDTH_SCALE` 0.8 of its width, 5.4 m over the walkways instead of 6.7 m, so SHCs on pads 5.5 m
+  apart do not run into each other; the `spreader` node is scaled back, since it must fit the box.
 - Fleet number plates ("SHC 01" to "SHC 120"): `shcPlateMaterial()` gives each `ShcRig` its own material copy with UVs
   offset to the id's tile (`SHC07` is 7; grid from `meta.branding.fleetNumbers`); `ShcRig.dispose()` frees it.
 

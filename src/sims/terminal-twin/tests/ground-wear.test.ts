@@ -5,6 +5,7 @@ import { blockSpecs, landsideGraphOf, laneGraphOf } from '../engine'
 import { buildGroundWear, createWearMaterial, laneRuns, wearPieces, type WearPiece } from '../modules/groundWear'
 import { buildLandsideLot, lotLayout } from '../modules/landsideLot'
 import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { PORT_PLOTS } from '../terminals/tti-algeciras/townscape'
 
 const config = presets[TTI_PRESET_NAME]()
 const graph = laneGraphOf(config)
@@ -74,8 +75,8 @@ describe('landside lot', () => {
   })
 
   it('leaves the ground beyond its strip to the scenery', () => {
-    // the TTI scenery's truck park starts at z = 470
-    expect(lot.trailerPark.z1).toBeLessThan(470)
+    // the TTI scenery's truck park starts at z = 493
+    expect(lot.trailerPark.z1).toBeLessThan(PORT_PLOTS.truckPark.z - PORT_PLOTS.truckPark.width / 2)
   })
 
   it('parks every trailer on its asphalt, apart from the next', () => {

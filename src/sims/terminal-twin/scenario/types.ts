@@ -25,6 +25,8 @@ export interface StsKinematics {
   lockS: number
   /** Spreader twist-lock unlock time (s). */
   unlockS: number
+  /** Hoist and trolley together where nothing is in the way (`engine/stsOverlap.ts`). Default off: one after the other. */
+  overlap?: boolean
   /** Boom raise or lower time, each way (s; #298, boom mode real). Default `DEFAULT_STS_BOOM.transitionS`. */
   boomTransitionS?: number
   /** Boom angle while working (degrees above horizontal). Default `DEFAULT_STS_BOOM.workingDeg`. */
@@ -180,6 +182,11 @@ export interface ApronLayout {
   queueZ: number
   /** Spacing of the spots of one queue area along X. */
   queuePitchM: number
+  /**
+   * SHCs keep the room their bodies fill (`engine/shcClearance.ts`): a trip departs only once it stays clear of every
+   * other SHC's plan, and goes in and out of the STS lanes clear of standing boxes. Absent = conflict zones alone.
+   */
+  keepClear?: boolean
 }
 
 /**
@@ -574,7 +581,10 @@ export interface EndConditions {
 }
 
 export interface LayoutConfig {
-  /** Z of the first STS ground lane (m, yard side positive). */
+  /**
+   * Z of the first STS ground lane (m, yard side positive): between the crane's legs, or behind its landside rail (under
+   * the backreach, as at TTI). Behind the rail, hatch covers go between the legs.
+   */
   stsGroundLaneZ0M: number
   stsGroundLaneSpacingM: number
   /** Spreader travel height for trolley moves (m). */
