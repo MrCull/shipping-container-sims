@@ -28,6 +28,15 @@ export interface AscPhasePayload {
   segments: MotionSegment[]
 }
 
+/** Common payload of the land-side carriers' trip events (#577). `segments` = the motion that led up to the event. */
+export interface LandCarrierPhasePayload {
+  carrierId: string
+  jobId: string
+  truckId: string
+  containerId: string
+  segments: MotionSegment[]
+}
+
 /** A truck's leg as announced on arrival (see `TruckLeg` in state.ts). */
 export interface TruckLegInfo {
   kind: 'drop' | 'pick'
@@ -330,6 +339,24 @@ export interface EventPayloads {
   TruckGateOut: { truckId: string; laneId: string; turnS: number; segments: MotionSegment[] }
   /** The truck has driven off the terminal. */
   TruckDeparted: { truckId: string; segments: MotionSegment[] }
+  /**
+   * #577: a land-side carrier took a box: off the truck at `placeId` to the landside pad `padId` (`drop`), or from the pad
+   * onto the truck (`pick`). The whole trip is planned and its road reserved; it departs at `departAt`.
+   */
+  LandCarrierAssigned: { carrierId: string; jobId: string; kind: 'drop' | 'pick'; truckId: string; containerId: string; placeId: string; padId: string; departAt: number; distanceM: number; reservations: Reservation[] }
+  /** The carrier stands over the box; twist-locks closing. */
+  LandCarrierLocking: LandCarrierPhasePayload
+  /** Box lifted: custody truck (or landside pad) → carrier. `from` = the truck place or the pad. */
+  LandCarrierPicked: LandCarrierPhasePayload & { from: string }
+  /** The carrier has driven clear of the truck place or landside pad `placeId`. */
+  LandCarrierCleared: { carrierId: string; placeId: string; segments: MotionSegment[] }
+  /** The carrier stands where the box goes and lowers it. */
+  LandCarrierLowering: LandCarrierPhasePayload
+  /** Box released: custody carrier → landside pad (or truck). `to` = the pad or the truck place. */
+  LandCarrierDropped: LandCarrierPhasePayload & { to: string }
+  /** No work: the carrier drives back to its parking spot. */
+  LandCarrierReturning: { carrierId: string; departAt: number; reservations: Reservation[] }
+  LandCarrierParked: { carrierId: string; nodeId: string; segments: MotionSegment[] }
   /** Spreader up, gantry and trolley heading for the truck's chassis (drop). */
   AscRoutingToTruck: AscPhasePayload
   /** Over the chassis; the hoist lowers the spreader onto the box. */

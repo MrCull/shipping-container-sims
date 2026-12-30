@@ -83,6 +83,8 @@ import { appointmentWindowS, planAppointments, type JobSupply } from '../appoint
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { admittedPicksKeepRoom, rehandleRoomFor } from './rehandle'
 import { TripBuilder, blockRoom, waypoints, type Waypoint } from './shc'
+import { HANDOVER_ID } from '../landCarrierGraph'
+import { incomingLandBoxes, placeBusy, startHandover } from './landCarriers'
 
 type PlannedType = TruckPlannedEvent['type']
 
@@ -807,11 +809,15 @@ function roadDistance(graph: LandsideGraph, from: string, to: string): number {
   return d
 }
 
+/** #577: trucks are served in the handover area beside the gate, not at the blocks. */
+const gateAreaOn = (state: SimState): boolean => state.landside?.gateArea !== undefined
+
 /** Block of a yard-slot id. */
 const blockOfSlot = (slotId: string): string => parseYardSlotId(slotId).blockId
 
 /** The blocks whose stalls a truck may use: the block holding the box it picks (an ASC only reaches the stalls of its own block); every block for a drop. */
 function legalBlocks(ctx: EngineContext, truck: TruckState): Set<string> | null {
+  if (gateAreaOn(ctx.state)) return null // #577: a place beside the gate serves every block
   const blocks = new Set<string>()
   for (const leg of truck.legs) {
     if (leg.kind !== 'pick') continue
@@ -874,6 +880,7 @@ function roomReader(ctx: EngineContext): (blockId: string, box: ContainerState) 
  * box would meet "full" with the truck standing at the stall.
  */
 function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room: (blockId: string, box: ContainerState) => number): boolean {
+  if (gateAreaOn(ctx.state)) return placeLegal(ctx, truck, room)
   if (truck.legs.some((l) => l.kind === 'pick')) {
     const blocks = legalBlocks(ctx, truck)
     if (blocks !== null && !blocks.has(blockId)) return false
@@ -903,6 +910,41 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
   return Math.min(blockRoom(ctx.state, blockId), legal) - committed >= dropCells(ctx.state, truck)
 }
 
+/**
+ * #577: may `truck` take a place beside the gate? A pick-only truck when its block has room to dig its box out, a drop-only
+ * truck when the yard has room for its box after the drops of the trucks already at a place or driving to one (which block
+ * takes it is decided when a carrier takes the box). The rules are those of `stallLegal`, over all blocks for a drop.
+ */
+function placeLegal(ctx: EngineContext, truck: TruckState, room: (blockId: string, box: ContainerState) => number): boolean {
+  const { state } = ctx
+  const specs = blockSpecs(ctx.config)
+  if (truck.legs.every((l) => l.kind === 'pick'))
+    return Object.values(state.ascJobs).every((job) => {
+      if (job.truckId !== truck.id) return true
+      const spec = specs.find((b) => b.id === job.blockId)
+      return !spec || (rehandleRoomFor(state, spec, job) && admittedPicksKeepRoom(state, spec, truck.id))
+    })
+  if (truck.legs.some((l) => l.kind === 'pick')) return true
+  let committed = 0
+  for (const other of Object.values(state.trucks)) if (other.id !== truck.id && other.stallId !== null) committed += dropCells(state, other)
+  let free = 0
+  for (const b of specs) free += Math.max(0, landRoom(ctx, b.id, state.containers[truck.legs[0].containerId], room))
+  return free - committed >= dropCells(state, truck)
+}
+
+/** #577: cells of the block a box like `box` may still take, less the boxes carriers are bringing. */
+function landRoom(ctx: EngineContext, blockId: string, box: ContainerState, room: (blockId: string, box: ContainerState) => number): number {
+  const { state } = ctx
+  const coming = incomingLandBoxes(state, blockId).reduce((n, id) => n + cellsOfSize(state.containers[id].size), 0)
+  return Math.min(blockRoom(state, blockId), room(blockId, box) - coming)
+}
+
+/** #577: may a carrier bring `box` to a landside pad of the block? The digs the block has promised keep their room. */
+export function landsideRoomFor(ctx: EngineContext, blockId: string, box: ContainerState): boolean {
+  const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
+  return spec !== undefined && landRoom(ctx, blockId, box, (id, c) => legalCells(ctx, id, c)) >= cellsOfSize(box.size) && admittedPicksKeepRoom(ctx.state, spec, box.truckClaim ?? '')
+}
+
 const cellsOfSize = (size: ContainerState['size']): number => (size === '20' ? 1 : 2)
 
 /** Stack cells the drop legs of `truck` still need. */
@@ -929,6 +971,7 @@ function askStall(ctx: EngineContext, truck: TruckState): void {
   const ls = landside(state)
   const room = roomReader(ctx)
   const blockLoad: Record<string, number> = Object.fromEntries(blockSpecs(ctx.config).map((b) => [b.id, 0]))
+  if (gateAreaOn(state)) blockLoad[HANDOVER_ID] = 0
   for (const st of Object.values(ls.stalls)) if (st.truckId !== null) blockLoad[st.blockId]++
   for (const other of ls.stallWaiting.includes(truck.id) ? ls.stallWaiting : [...ls.stallWaiting, truck.id]) {
     const b = legalBlocks(ctx, state.trucks[other])
@@ -1208,7 +1251,7 @@ function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): 
   const reservations = reserve(state, truck.id, windows, start)
   install(truck, trip, start)
   truck.nodeId = graph.stallNode[stallId]
-  for (const job of Object.values(state.ascJobs)) if (job.truckId === truckId && job.kind === 'retrieve') job.stallId = stallId
+  for (const job of Object.values(state.ascJobs)) if (job.truckId === truckId && job.kind === 'retrieve' && !job.landPad) job.stallId = stallId
   const waited = state.now - (truck.gateInAt as number)
   const k = counters(state)
   k.stallAllocWaitSumS += waited
@@ -1221,7 +1264,13 @@ function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): 
     waitedS: r3(waited),
     reservations,
   })
-  if (preRetrievalOn(ctx.config)) maybeDispatchAsc(ctx, stall.blockId) // the box may be fetched before the truck arrives
+  if (gateAreaOn(state)) dispatchPicks(ctx, truck) // #577: its box may come out onto a landside pad
+  else if (preRetrievalOn(ctx.config)) maybeDispatchAsc(ctx, stall.blockId) // the box may be fetched before the truck arrives
+}
+
+/** Have the blocks of the truck's picks look at their work again. */
+function dispatchPicks(ctx: EngineContext, truck: TruckState): void {
+  for (const b of new Set(Object.values(ctx.state.ascJobs).filter((j) => j.truckId === truck.id).map((j) => j.blockId))) maybeDispatchAsc(ctx, b)
 }
 
 /** Plan and reserve the trip from the kiosk to the truck's holding position (reserved at admission). */
@@ -1323,6 +1372,10 @@ function newJobId(state: SimState): string {
 /** The truck stands in its stall: its drop legs and pick legs become ASC work. */
 function startInterchange(ctx: EngineContext, truck: TruckState): void {
   const { state } = ctx
+  if (gateAreaOn(state)) {
+    startHandover(ctx, truck)
+    return
+  }
   const blocks = new Set<string>()
   const stall = landside(state).stalls[truck.stallId as string]
   for (const leg of truck.legs) {
@@ -1368,6 +1421,7 @@ function announcePicks(ctx: EngineContext, truck: TruckState): void {
       ascId: null,
       kind: 'retrieve',
       truckId: truck.id,
+      ...(gateAreaOn(state) ? { landPad: true as const } : {}),
     }
     state.ascJobs[job.id] = job
   }
@@ -1385,11 +1439,23 @@ export function legDone(ctx: EngineContext, truckId: string, containerId: string
     delete state.containers[containerId].truckClaim // the box is in the yard now: other trucks may collect it later
   } else k.boxesPicked++
   if (truck.legs.every((l) => l.done)) {
-    truck.interchangeDoneAt = state.now
-    const serviceS = state.now - (truck.atStallAt as number)
-    k.serviceSumS += serviceS
-    ctx.schedule('TruckInterchangeDone', state.now, { equipment: [truck.id] }, { truckId, stallId: truck.stallId as string, serviceS: r3(serviceS) })
+    // #577: a carrier still stands over the trailer: the truck may go once it has driven clear (`truckPlaceCleared`)
+    if (!placeBusy(state, truck.stallId as string)) finishInterchange(ctx, truck)
   }
+}
+
+function finishInterchange(ctx: EngineContext, truck: TruckState): void {
+  const { state } = ctx
+  truck.interchangeDoneAt = state.now
+  const serviceS = state.now - (truck.atStallAt as number)
+  counters(state).serviceSumS += serviceS
+  ctx.schedule('TruckInterchangeDone', state.now, { equipment: [truck.id] }, { truckId: truck.id, stallId: truck.stallId as string, serviceS: r3(serviceS) })
+}
+
+/** #577: the carrier that worked the truck at `placeId` has driven clear of its trailer. */
+export function truckPlaceCleared(ctx: EngineContext, placeId: string): void {
+  const truck = ctx.state.trucks[landside(ctx.state).stalls[placeId]?.truckId ?? '']
+  if (truck && truck.atStallAt !== null && truck.interchangeDoneAt === null && truck.legs.every((l) => l.done)) finishInterchange(ctx, truck)
 }
 
 export const landsideReactors: ReactorMap = {
@@ -1506,6 +1572,7 @@ export const landsideReactors: ReactorMap = {
     kIn.gateProcSumS += e.payload.processingS
     kIn.gateProcMaxS = Math.max(kIn.gateProcMaxS, e.payload.processingS)
     const ls = landside(state)
+    if (gateAreaOn(state)) dispatchPicks(ctx, truck) // #577: through the gate: the block may start digging its box out
     if (holdingOn(ctx)) {
       // TT-R16: the stall was reserved before the gate (go to it) or a holding position was (go and wait there)
       if (truck.stallId !== null) {
@@ -1592,6 +1659,20 @@ export const landsideReactors: ReactorMap = {
     const truck = state.trucks[truckId]
     if (truck.serviceStartedAt !== null) return
     if (e.payload.early) return // TT-R17: the ASC fetches the box ahead of the truck; service starts when the truck is at its stall
+    truck.serviceStartedAt = e.payload.departAt
+    truck.status = 'being-served'
+    const waited = e.payload.departAt - (truck.atStallAt as number)
+    const k = counters(state)
+    k.stallWaitSumS += waited
+    k.stallWaitMaxS = Math.max(k.stallWaitMaxS, waited)
+    k.stallWaitCount++
+  },
+
+  /** #577: a land-side carrier took a box of the truck: the wait at its place ends when the first one sets off. */
+  LandCarrierAssigned: (e, ctx) => {
+    const { state } = ctx
+    const truck = state.trucks[e.payload.truckId]
+    if (truck.serviceStartedAt !== null) return
     truck.serviceStartedAt = e.payload.departAt
     truck.status = 'being-served'
     const waited = e.payload.departAt - (truck.atStallAt as number)
