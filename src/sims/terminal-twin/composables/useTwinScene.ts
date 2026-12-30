@@ -8,7 +8,7 @@
 import { onBeforeUnmount, onMounted, ref, type Ref } from 'vue'
 import * as THREE from 'three'
 import { useFilmTone } from '../modules/filmTone'
-import { useSteadyShadowEdges } from '../modules/sunShadow'
+import { startUploadFrame, useSteadyShadowEdges } from '../modules/sunShadow'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { applyPinchStep, groundPointUnder, type CanvasPoint, type PinchLimits } from '../modules/pinchGesture'
 import { ORBIT_MIN_DISTANCE_M, sceneCamera } from '../modules/sceneCamera'
@@ -424,6 +424,7 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     camera.updateMatrixWorld()
     renderer.shadowMap.needsUpdate = view.updateShadow(camera, `${lastPoseKey}|${lastContentKey}`, withShadows)
     if (perf.benchmark !== null) gpuTimer?.begin()
+    startUploadFrame(renderer)
     renderer.render(view.scene, camera)
     gpuTimer?.end()
     lastRender = { calls: renderer.info.render.calls, triangles: renderer.info.render.triangles }

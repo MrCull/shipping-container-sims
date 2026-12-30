@@ -66,11 +66,11 @@ const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(
 onMounted(() => panels.value && sizes?.observe(panels.value))
 onBeforeUnmount(() => sizes?.disconnect())
 
-/** `default` shows the state of each cell; every other mode is the Colour by menu's. */
-const stateMode = computed(() => store.colourBy === 'default')
+/** `default` shows the state of each cell; every other mode is one of the Colour by menu's. */
+const stateMode = computed(() => store.bayColourBy === 'default')
 
 function legendText(key: string): string {
-  return stateMode.value ? statusText(key as CellStatus, store.bayPlan) : colourKeyLabel(store.colourBy, key)
+  return stateMode.value ? statusText(key as CellStatus, store.bayPlan) : colourKeyLabel(store.bayColourBy, key)
 }
 </script>
 
@@ -265,9 +265,6 @@ function legendText(key: string): string {
         />
         {{ t('bayViewer.legendContinuation') }}
       </li>
-      <li v-if="weight">
-        {{ t('bayViewer.weight.key3d') }}
-      </li>
     </ul>
     <label
       class="colour-by"
@@ -276,8 +273,8 @@ function legendText(key: string): string {
       {{ t('bayViewer.colourBy') }}
       <select
         data-testid="tt-bay-colour-mode"
-        :value="store.colourBy"
-        @change="store.setColourBy(($event.target as HTMLSelectElement).value as ColourBy)"
+        :value="store.bayColourBy"
+        @change="store.setBayColourBy(($event.target as HTMLSelectElement).value as ColourBy)"
       >
         <option
           v-for="m in COLOUR_BY_MODES"
@@ -436,7 +433,7 @@ h3 {
   background: var(--bv-rob);
 }
 
-/* State marks that survive any fill: ring = in progress, faded with a tick = done, stripes = ROB, dashed = still to load. */
+/* State marks that survive any fill: ring = in progress, a tick (faded by a property) = done, stripes = ROB, dashed = still to load. */
 .cell.st-planned-load.coloured {
   border: 1px dashed var(--tt-text);
 }
@@ -445,7 +442,7 @@ h3 {
   z-index: 1;
   animation: bv-pulse 0.9s ease-in-out infinite alternate;
 }
-.cell.st-done {
+.cell.st-done.coloured {
   opacity: 0.35;
 }
 .cell.st-rob {
@@ -457,7 +454,7 @@ h3 {
 .cell[data-continuation='true'] {
   opacity: 0.45;
 }
-.cell[data-continuation='true'].st-done,
+.cell[data-continuation='true'].st-done.coloured,
 .cell[data-continuation='true'].st-rob {
   opacity: 0.22;
 }

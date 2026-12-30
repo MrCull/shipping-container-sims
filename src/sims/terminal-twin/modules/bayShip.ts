@@ -4,11 +4,12 @@
  * cranes at work there. How late each bay runs comes from the crane plan model.
  */
 import { isCellUsable, VESSEL_CLASSES } from '../scenario/vesselClasses'
+import { DEFAULT_ROB_DISPLAY, type RobDisplay } from './colourBy'
 import { dataForPlan, slotStatus, stripOf, type BayPlan, type BayViewData, type CellStatus } from './bayView'
 
-/** What a cell of a card says: still to move in the plan shown, on a crane's hook, moved, or not for this plan (staying aboard or empty). */
-export type ShipCell = 'toMove' | 'hook' | 'done' | 'rest'
-export const SHIP_CELLS: readonly ShipCell[] = ['toMove', 'hook', 'done', 'rest']
+/** What a cell of a card says: still to move in the plan shown, on a crane's hook, moved, staying aboard, or empty. */
+export type ShipCell = 'toMove' | 'hook' | 'done' | 'aboard' | 'empty'
+export const SHIP_CELLS: readonly ShipCell[] = ['toMove', 'hook', 'done', 'aboard', 'empty']
 
 export interface BayCard {
   /** Internal bay index. */
@@ -40,16 +41,17 @@ const HATCH_GAP = 0.7
 const SIDE = 0.84
 
 /** Two 20 ft halves are one square: the one that says most about the work wins. */
-const RANK: Record<CellStatus, number> = { 'in-progress': 3, 'planned-discharge': 2, 'planned-load': 2, done: 1, rob: 0, empty: 0 }
-const CELL_OF: Record<CellStatus, ShipCell> = { 'in-progress': 'hook', 'planned-discharge': 'toMove', 'planned-load': 'toMove', done: 'done', rob: 'rest', empty: 'rest' }
+const RANK: Record<CellStatus, number> = { 'in-progress': 3, 'planned-discharge': 2, 'planned-load': 2, done: 1, rob: 0, empty: -1 }
+const CELL_OF: Record<CellStatus, ShipCell> = { 'in-progress': 'hook', 'planned-discharge': 'toMove', 'planned-load': 'toMove', done: 'done', rob: 'aboard', empty: 'empty' }
 
-/** State of every worked position, by `bay:row:tier`; a position not in it is staying aboard or empty. */
-export function shipStatuses(raw: BayViewData, plan: BayPlan): Map<string, CellStatus> {
+/** State of every position with a box or a job, by `bay:row:tier`; a position not in it is empty. `hide` leaves out the boxes staying aboard, as in the one-bay view. */
+export function shipStatuses(raw: BayViewData, plan: BayPlan, rob: RobDisplay = DEFAULT_ROB_DISPLAY): Map<string, CellStatus> {
   const data = dataForPlan(raw, plan)
   const out = new Map<string, CellStatus>()
+  if (rob !== 'hide') for (const b of data.robBoxes) out.set(`${b.bay}:${b.row}:${b.tier}`, 'rob')
   for (const s of data.slots) {
     const status = slotStatus(s, data.boxes[s.id], plan)
-    if (RANK[status] === 0) continue
+    if (status === 'empty') continue
     const k = `${s.bay}:${s.row}:${s.tier}`
     const was = out.get(k)
     if (was === undefined || RANK[status] > RANK[was]) out.set(k, status)
@@ -57,13 +59,13 @@ export function shipStatuses(raw: BayViewData, plan: BayPlan): Map<string, CellS
   return out
 }
 
-export function buildShipCards(data: BayViewData, plan: BayPlan): ShipCards {
+export function buildShipCards(data: BayViewData, plan: BayPlan, rob?: RobDisplay): ShipCards {
   const spec = VESSEL_CLASSES[data.sizeClass]
-  const statuses = shipStatuses(data, plan)
+  const statuses = shipStatuses(data, plan, rob)
   const tiers = spec.holdTiers + spec.deckTiers
   const other = new Map(stripOf(data, plan === 'load' ? 'discharge' : 'load').map((e) => [e.bay, e]))
   const cards = stripOf(data, plan).map((e): BayCard => {
-    const paths: Record<ShipCell, string> = { toMove: '', hook: '', done: '', rest: '' }
+    const paths: Record<ShipCell, string> = { toMove: '', hook: '', done: '', aboard: '', empty: '' }
     for (let tier = 0; tier < tiers; tier++) {
       const y = +(tiers - 1 - tier + (tier < spec.holdTiers ? HATCH_GAP : 0)).toFixed(1)
       for (let row = 0; row < spec.rows; row++) {
