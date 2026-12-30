@@ -128,7 +128,7 @@ export type GateStage = (typeof GATE_STAGES)[number]
 export const GATE_GROUPS = ['job', 'slot', 'block', 'vessel'] as const
 export type GateGroupBy = (typeof GATE_GROUPS)[number]
 
-export const GATE_VIEWS = ['overview', 'slots', 'groups', 'list'] as const
+export const GATE_VIEWS = ['overview', 'forecast', 'slots', 'groups', 'list'] as const
 export type GateView = (typeof GATE_VIEWS)[number]
 
 /** The parts of a visit, arrival to gate-out: queueing, through the gate and to the stall, being worked, driving out. */
@@ -361,6 +361,18 @@ export interface GatePulse {
   forecast: { kind: 'growing' } | { kind: 'clearing'; inS: number } | null
 }
 
+/** Bookings due within `spanS` of now; a slot that is only partly inside counts for that part. */
+export function bookedWithin(book: GateBook, spanS: number): number {
+  let n = 0
+  for (const r of book.rows) {
+    if (r.stage !== 'due') continue
+    const from = Math.max(book.nowS, r.slot * book.slotS)
+    const to = (r.slot + 1) * book.slotS
+    if (to > from) n += Math.min(1, Math.max(0, (book.nowS + spanS - from) / (to - from)))
+  }
+  return Math.round(n)
+}
+
 export function gatePulse(book: GateBook): GatePulse {
   const now = book.nowS
   const queue = book.rows.filter((r) => r.stage === 'gate' && r.gateStartS === null)
@@ -368,17 +380,7 @@ export function gatePulse(book: GateBook): GatePulse {
   const spanS = Math.min(HOUR_S, now)
   const started = book.rows.filter((r) => r.gateStartS !== null && r.gateStartS > now - spanS).length
   const paceH = spanS >= PACE_MIN_S ? (started * HOUR_S) / spanS : null
-  let dueNextH: number | null = null
-  if (book.booked) {
-    dueNextH = 0
-    for (const r of book.rows) {
-      if (r.stage !== 'due') continue
-      const from = Math.max(now, r.slot * book.slotS)
-      const to = (r.slot + 1) * book.slotS
-      if (to > from) dueNextH += Math.min(1, Math.max(0, (now + HOUR_S - from) / (to - from)))
-    }
-    dueNextH = Math.round(dueNextH)
-  }
+  const dueNextH = book.booked ? bookedWithin(book, HOUR_S) : null
   let forecast: GatePulse['forecast'] = null
   if (queue.length >= QUEUE_MIN && paceH !== null && paceH > 0 && dueNextH !== null) {
     const gain = paceH - dueNextH
