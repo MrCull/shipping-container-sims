@@ -8,6 +8,7 @@ import { blockersOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, y
 import { compareKeys, loadSequenceKey } from '../scenario/exportYard'
 import type { ScenarioConfig } from '../scenario/types'
 import type { CraneLog } from './craneWork'
+import { loadTimes } from './loadTimes'
 import { lastHours, lastWhere, PERIOD_S } from './infoPeriod'
 import { blockWaits, waitingForYard } from './quayCranes'
 import { sortRows } from './tableSort'
@@ -15,6 +16,8 @@ import type { YardLog } from './yardCraneWork'
 import { collectYardCranes, totalYardHourly, type YardCranesData } from './yardCranes'
 
 const NEXT_BOXES = 5
+/** [A] A truck has its box this long after it came to the gate, about the average visit on the peak day (17 min). */
+const TRUCK_COLLECTS_S = 1200
 
 export const BOX_KINDS = ['import', 'export', 'transhipment', 'empty'] as const
 export type BoxKind = (typeof BOX_KINDS)[number]
@@ -29,7 +32,7 @@ export interface YardBox {
   kind: BoxKind
   /** Since when it stands in the yard (negative: before the start). */
   sinceS: number
-  /** Boxes that must be moved to reach it, or null when no ship at the quay wants it. */
+  /** Boxes that must be moved to reach it, less those that leave before it anyway; null when no ship at the quay wants it. */
   inWay: number | null
   /** Those boxes, and the ship that wants it. */
   over: string[]
@@ -139,15 +142,25 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
     else byBlock.set(slot.blockId, [slot])
   }
 
-  // which ship each is booked to, and its place in the load order: a box that leaves before the wanted one is not in its way
-  const vesselIndex = new Map(config.vessels.map((v, i) => [v.id, i]))
+  // which ship each is booked to, and its place in that ship's stow
   const booked = new Map<string, { vesselId: string; key: number[] }>()
   for (const s of q.vesselSlots()) {
     const id = s.plannedContainerId
     if (!id || !boxes.has(id) || (log.givenAt.get(id) ?? 0) > nowS) continue
-    booked.set(id, { vesselId: s.vesselId, key: [vesselIndex.get(s.vesselId) ?? 0, ...loadSequenceKey(s)] })
+    booked.set(id, { vesselId: s.vesselId, key: loadSequenceKey(s) })
   }
   const atQuay = new Set([...log.berthed].filter(([, b]) => b.fromS <= nowS && (b.toS === null || b.toS > nowS)).map(([id]) => id))
+  // when each leaves its stack for good: a box that does so before the wanted one is not in its way. Only a truck that has
+  // come counts: a booking names no box, the truck gets one when it arrives
+  const leavesAt = loadTimes(q, atQuay, aboard, nowS)
+  for (const [id, t] of log.truckCameAt) if (t <= nowS) leavesAt.set(id, Math.max(nowS, t + TRUCK_COLLECTS_S))
+  const leaveS = (id: string): number => leavesAt.get(id) ?? Infinity
+  const leavesFirst = (id: string, wantedId: string): boolean => {
+    if (leaveS(id) !== leaveS(wantedId)) return leaveS(id) < leaveS(wantedId)
+    // no crane plan yet: the ship's own stow order
+    const [a, b] = [booked.get(id), booked.get(wantedId)]
+    return a !== undefined && b !== undefined && a.vesselId === b.vesselId && compareKeys(a.key, b.key) < 0
+  }
   const loading = new Map<string, { stsId: string; called: boolean }>()
   for (const p of q.workPackages()) if (p.kind === 'load') for (const id of p.containerIds) loading.set(id, { stsId: p.stsId, called: p.releasedAt !== null && p.releasedAt <= nowS })
 
@@ -180,10 +193,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
       const booking = booked.get(id)
       if (booking && atQuay.has(booking.vesselId)) {
         wanted++
-        const over = blockersOf({ yardSlots }, s).filter((x) => {
-          const other = booked.get(x.containerId!)
-          return !other || compareKeys(other.key, booking.key) > 0
-        })
+        const over = blockersOf({ yardSlots }, s).filter((x) => !leavesFirst(x.containerId!, id))
         inWay = over.length
         blockers = over.map((x) => x.containerId!)
         for (const other of blockers) inTheWay.add(other)
@@ -191,7 +201,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
       }
       return { id, bay: s.bay, row: s.row, tier: s.tier, span: s.span, kind: kindOf(box), sinceS: ages.get(id) ?? box.custodyHistory.find((r) => r.owner.kind === 'yardSlot')!.t, inWay, over: blockers, vesselId: inWay === null ? null : booking!.vesselId }
     })
-    digs.sort((x, y) => Number(y.called) - Number(x.called) || compareKeys(x.key, y.key))
+    digs.sort((x, y) => Number(y.called) - Number(x.called) || (leaveS(x.id) === leaveS(y.id) ? compareKeys(x.key, y.key) : leaveS(x.id) - leaveS(y.id)))
     const flow = log.flows.get(b.id)
     const served = log.stays.filter((s) => s.blockId === b.id && s.atS !== null && s.doneS !== null && s.doneS > nowS - periodS && s.doneS <= nowS)
     return {
