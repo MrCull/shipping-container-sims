@@ -212,9 +212,12 @@ tbody tr {
 .row.head {
   min-height: 0;
   border: 0;
-  align-items: end;
   color: var(--tt-text-muted);
   font-size: var(--tt-text-sm);
+}
+
+.row.head > :first-child {
+  text-align: left;
 }
 
 /* the one row that is no machine: what the others are compared with */

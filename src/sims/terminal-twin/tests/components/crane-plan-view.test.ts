@@ -197,7 +197,7 @@ describe('crane plan view', () => {
     expect(w.get('[data-testid^=tt-crane-plan-pkg-][data-sts=STS01]').classes()).not.toContain('dim')
   })
 
-  it('a package click opens its bay in the Bays view', async () => {
+  it('a package click opens its bay in This bay', async () => {
     const w = await openCranePlan()
     await w.get('[data-testid^=tt-crane-plan-pkg-]').trigger('click')
     expect(w.get('[data-testid=tt-bay-mode]').attributes('data-mode')).toBe('bays')

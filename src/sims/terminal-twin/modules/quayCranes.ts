@@ -8,6 +8,7 @@ import type { CustodyKind, SimQuery, StsTimeBucket } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import type { CraneLog } from './craneWork'
 import { addHours, byId, lastHours, lastWhere, PERIOD_S, perHour } from './infoPeriod'
+import { sortRows } from './tableSort'
 
 const NEXT_BOXES = 6
 
@@ -253,9 +254,10 @@ export const waitingForYard = (q: SimQuery, logs: Iterable<CraneLog>, nowS: numb
 /** Boxes of all the cranes in each hour; null for an hour in which none had work. */
 export const totalHourly = (cranes: readonly QuayCrane[]): QuayCrane['hourly'] => addHours(cranes)
 
-export const CRANE_SORTS = ['waiting', 'rate', 'number'] as const
-export type CraneSort = (typeof CRANE_SORTS)[number]
+/** The columns the table of quay cranes sorts by. */
+export type CraneColumn = 'number' | 'rate' | 'waiting'
 
-export function sortCranes(cranes: readonly QuayCrane[], by: CraneSort): QuayCrane[] {
-  return [...cranes].sort((a, b) => (by === 'waiting' ? b.split.box - a.split.box : by === 'rate' ? (workRate([b]) ?? -1) - (workRate([a]) ?? -1) : 0) || byId(a, b))
+export function sortCranes(cranes: readonly QuayCrane[], by: CraneColumn, down = true): QuayCrane[] {
+  const figure = { number: null, rate: (c: QuayCrane) => workRate([c]), waiting: (c: QuayCrane) => c.split.box }[by]
+  return sortRows([...cranes].sort(byId), figure, down)
 }

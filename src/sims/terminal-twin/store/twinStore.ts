@@ -322,7 +322,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     bayViewMode.value = mode
   }
 
-  /** A package of the Crane plan view was clicked: land on its bay in the Bays view. */
+  /** A package of the Crane plan or a card of Whole ship was clicked: land on its bay in This bay. */
   function showBayFromPlan(bay: number): void {
     bayViewerBay.value = bay
     bayViewMode.value = 'bays'

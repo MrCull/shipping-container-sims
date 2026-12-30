@@ -227,6 +227,43 @@ describe('bay viewer', () => {
     expect(w.get('[data-testid=tt-bay-plan]').attributes('data-plan')).toBe('load')
   })
 
+  it('shows the whole ship as a card per bay, and a card opens its bay in This bay', async () => {
+    const store = await boot({ eventType: 'StsPicked' })
+    const w = await openViewer()
+    expect(w.findAll('[data-testid=tt-bay-mode] button').map((b) => b.text())).toEqual(['This bay', 'Whole ship', 'Crane plan'])
+    await w.get('[data-testid=tt-bay-mode-ship]').trigger('click')
+    expect(w.find('[data-testid=tt-bay-strip]').exists()).toBe(false)
+    const cards = () => w.findAll('.card')
+    expect(cards()).toHaveLength(7)
+    expect(cards().filter((c) => c.attributes('data-state') === 'none').map((c) => c.get('.left').text())).toEqual(['no work', 'no work', 'no work'])
+
+    const worked = cards().filter((c) => c.classes('worked'))
+    expect(worked.length).toBeGreaterThan(0)
+    for (const c of worked) {
+      expect(c.get('.crane').text()).toMatch(/^STS\d+/)
+      expect(c.get('.slip').text()).toMatch(/late$|early$|^on time$/i)
+    }
+    const left = () => cards().reduce((n, c) => n + (Number(/^(\d+) to go$/.exec(c.get('.left').text())?.[1]) || 0), 0)
+    expect(left()).toBe(planCount(w, 'discharge') + planCount(w, 'load'))
+
+    // the pictures follow the plan shown; the figures cover both
+    const key = () => w.get('[data-testid=tt-bay-ship-key]').text()
+    const was = left()
+    expect(key()).toContain('Planned discharge')
+    await w.get('[data-testid=tt-bay-plan-load]').trigger('click')
+    expect(key()).toContain('Planned load')
+    expect(left()).toBe(was)
+
+    await runUntil({ vesselsCompleted: 1 })
+    expect(left()).toBe(0)
+    expect(cards().map((c) => c.attributes('data-state')).filter((s) => s === 'finished')).toHaveLength(4)
+    const last = cards()[6]
+    const number = last.get('.no').text()
+    await last.trigger('click')
+    expect(store.bayViewMode).toBe('bays')
+    expect(heading(w)).toContain(number)
+  })
+
   it('follows a crane along the ship until another bay is picked', async () => {
     const store = await boot({ eventType: 'StsPicked' })
     const w = await openViewer()

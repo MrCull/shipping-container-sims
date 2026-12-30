@@ -3,6 +3,7 @@
  * Component test: the info window with the quay crane (#514), shuttle (#515) yard crane (#516), yard (#521) and all equipment pages (#517), with the real stores over the engine host in-process.
  * Asserts the ways round it (up, across, back, 3D), what a crane's page says, and that it only asks the engine while open.
  */
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
@@ -438,14 +439,36 @@ it('leaves out the types a scenario does not have', async () => {
   expect(w.text()).not.toContain('kept quay cranes waiting')
 })
 
-it('sorts the cranes', async () => {
+it('keeps the registry free of components: in an import circle Vite reloads the app for every edit of a page', () => {
+  expect(readFileSync('src/sims/terminal-twin/components/info/pages.ts', 'utf8')).not.toMatch(/from '.*\.vue'/)
+})
+
+it.each([
+  ['sts', 'crane-split-4sts', ['number', 'rate', 'waiting']],
+  ['asc', 'landside-morning-peak', ['number', 'jobs', 'digging']],
+  ['shc', 'shc-queue-chained', ['number', 'boxes', 'rate', 'idle']],
+] as const)('sorts the %s table by every column', async (kind, scenario, columns) => {
+  await boot(scenario, 900)
+  useInfoStore().open({ page: 'type', kind })
+  const w = show(InfoWindow)
+  await flushPromises()
+  for (const column of columns) {
+    await press(w, `tt-info-sort-${column}`)
+    expect(id(w, `tt-info-sort-${column}`).attributes('aria-pressed')).toBe('true')
+  }
+})
+
+it('sorts the cranes both ways', async () => {
   await boot('crane-split-4sts', 1500)
   useInfoStore().open({ page: 'type', kind: 'sts' })
   const w = show(InfoWindow)
   await flushPromises()
   await press(w, 'tt-info-sort-number')
   expect(id(w, 'tt-info-sort-number').attributes('aria-pressed')).toBe('true')
-  expect(w.findAll('[data-testid=tt-info-crane-row]').map((r) => r.attributes('data-id'))).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
+  const ids = (): (string | undefined)[] => w.findAll('[data-testid=tt-info-crane-row]').map((r) => r.attributes('data-id'))
+  expect(ids()).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
+  await press(w, 'tt-info-sort-number')
+  expect(ids()).toEqual(['STS04', 'STS03', 'STS02', 'STS01'])
 })
 
 it('asks the engine only while it is open, at the time on show, and not again while time stands still', async () => {

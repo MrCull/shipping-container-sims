@@ -358,10 +358,12 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   `showIn3D`, `showBay`. It closes on `twinStore.runCount` (a load or a reset) and on a phase change. Opened again, it has no
   history.
 - `components/info/pages.ts` is the registry, the only file that knows which pages exist. `infoPageDef(page, config)` gives the
-  window everything: component, title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
-  that does not exist.
-- **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two components, its ids, its query); for anything else, a
-  case in `infoPageDef`. Do not edit the window. Tabs, in the order of `MACHINE_PAGES`, start with All equipment, which is also the top of every path (Equipment › Quay cranes › STS107). `InfoLink` to a page without a definition is
+  window everything: view (the component's name), title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
+  that does not exist. `pageComponents.ts` turns the view into its component, and only the window imports it: the pages import the
+  registry for their links, and in an import circle Vite reloads the app, and loses the run, for every edit of a page.
+- **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two views, its ids, its query); for anything else, a
+  case in `infoPageDef`; then the components in `pageComponents.ts`. Do not edit the window. Tabs, in the order of `MACHINE_PAGES`, start with All equipment, which is also the top of every path (Equipment ›
+  Quay cranes › STS107). `InfoLink` to a page without a definition is
   plain text and turns into a link once the page is there, so link to blocks already.
 - **Data:** the page's query is asked with `at` = the display time, on opening and then once a second while the window is
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
@@ -372,6 +374,10 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   column that sorts its table, both ways; rule in `modules/tableSort.ts`), `infoPage.css` (cards, facts,
   the table of a page of them all; import it scoped; lay out with `@container info`). `modules/infoPeriod.ts`: the 2 hours, the
   whole hours, boxes an hour.
+- **Rules for every page**, learnt from using the first ones: a table sorts by each of its figures and by name or number,
+  both ways, from its column heads (`SortHeader`; `list` when the rows are buttons); coloured bars carry a title and a key
+  right where they stand, not in a note further down; what looks like a button or an arrow does something on that page; a
+  thing drawn on a map opens its page.
 - **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
   (`.wait-box`). Orange is digging in the yard, and nothing else.
 
@@ -492,7 +498,7 @@ in the vessel inspector; X or Esc closes; a new scenario closes it. Text: `bayVi
 One component per view (#512): `BayViewer.vue` is the window (header, view switch, refresh, floating, tooltip) and builds the
 view-model; `components/bay/ThisBay.vue` is This bay, made of `BayPlanCards.vue`, `ShipStrip.vue`,
 `BayTimeStrip.vue`, `BayCrossSections.vue` and,
-in the side column, `BayPackages.vue` or `BayWeightSummary.vue`; `CranePlanView.vue` is the crane plan. A new view is a new
+in the side column, `BayPackages.vue` or `BayWeightSummary.vue`; `components/bay/WholeShip.vue` is the whole ship; `CranePlanView.vue` is the crane plan. A new view is a new
 component in `components/bay/` that the window picks by `store.bayViewMode`.
 
 - Data: worker query `bayView` -> `BayViewData` (`modules/bayViewData.ts#collectBayViewData`: slots, the box in or
@@ -550,6 +556,20 @@ opening another vessel clears all three.
   the expected one (solid once it happened).
 - Red means late by `LATE_S` (30 min, `modules/cranePlanView.ts`) or more, here, on the ship profile and all over the crane plan. Less than that stays grey: the first plan's own start times are 9 to 32 minutes out on the TTI peak day.
 
+### Whole ship (#512)
+
+`components/bay/WholeShip.vue` (`tt-bay-ship`): under the plan cards, a card per bay, bow first (`tt-bay-ship-<number>`; 8 across for more
+than 16 bays, else 5, fewer in a narrow window): how late the bay runs, its cells in the plan shown, a bar and the boxes to go over
+**both** plans ("finished", or "no work" faded), and a green outline with the crane's name while one works there. A click or Enter opens
+the bay in This bay (`showBayFromPlan`). In a window the user has sized, the cards share its height.
+
+- Data: `modules/bayShip.ts#buildShipCards(data, plan)` (pure, tests `tests/bay-ship.test.ts`), one pass over the slots. It does not call
+  `buildBayView` per bay (24 of them a second on the largest ship); a test holds its cells equal to that view's.
+- Cost: one SVG path per state and bay, never an element per cell. Vue writes a path again only when its text changed, so a
+  refresh redraws only the bays that moved.
+- Two 20 ft halves are one square, and the one that says most wins: on a hook, to move, moved. Boxes staying aboard and
+  empty cells look the same. Colour by does not apply here.
+
 ### Weight (#512)
 
 Not a view: it comes with Weight in the Colour by list. Figures: `modules/bayWeight.ts#buildBayWeight(data, bay, plan)` (pure,
@@ -572,8 +592,8 @@ tests `tests/bay-weight.test.ts`), over the display-time data like the rest of t
 
 ### Crane plan view (#288)
 
-A Bays | Crane plan switch (`tt-bay-mode`) sits at the top of the bay viewer; `store.bayViewMode` keeps it for the run (back to
-Bays at a run start). Crane plan shows the whole vessel: bays across in quay order, time down, a band per crane, a bar per
+A This bay | Whole ship | Crane plan switch (`tt-bay-mode`; ids `bays`, `ship`, `crane-plan`) sits at the top of the bay viewer;
+`store.bayViewMode` keeps it for the run (back to This bay at a run start). Crane plan shows the whole vessel: bays across in quay order, time down, a band per crane, a bar per
 package (actual times once started), predicted conflicts, neighbouring vessels' cranes as obstacle lines and a now line.
 Solid bars really ran, pale ones are predictions. Over the chart: the first planned and the expected finish, the slip
 between them (`finishS`, `plannedFinishS`), the share of the cranes' time spent waiting, and the predicted conflicts when
@@ -597,7 +617,7 @@ boxes to go (its bays of the strip, both plans) and expected end. The columns sh
 whole ULCV in the default panel; the chart scrolls under its header and
 opens at the now line. The key sits right of the chart when the content is at least 600 px wide (a container query), else
 under it. Time ticks fall on whole hours of the run when at most 14 fit (`timeTicks`) and read as the time of day; bars
-show their move count when tall enough. The Discharge | Load cards belong to Bays and are
+show their move count when tall enough. The Discharge | Load cards belong to This bay and Whole ship and are
 hidden in Crane plan. A package click calls `showBayFromPlan`. Data: worker query `cranePlan` (read at the viewer's 1 s
 refresh, engine time, not display time); model: `modules/cranePlanView.ts` (tests: `tests/crane-plan.test.ts`, smoke
 `tests/browser/crane-plan.smoke.ts`). The dashboard Gantt draws each crane's packages as bars coloured by kind (phases

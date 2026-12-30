@@ -10,6 +10,7 @@ import type { ScenarioConfig } from '../scenario/types'
 import type { CraneLog } from './craneWork'
 import { lastHours, lastWhere, PERIOD_S } from './infoPeriod'
 import { blockWaits, waitingForYard } from './quayCranes'
+import { sortRows } from './tableSort'
 import type { YardLog } from './yardCraneWork'
 import { collectYardCranes, totalYardHourly, type YardCranesData } from './yardCranes'
 
@@ -254,18 +255,18 @@ export const ownKind = (blocks: readonly YardBlock[]): number | null => {
 export const BLOCK_COLUMNS = ['block', 'waited', 'dig', 'wanted', 'full', 'truck'] as const
 export type BlockColumn = (typeof BLOCK_COLUMNS)[number]
 
-const VALUE: Record<Exclude<BlockColumn, 'block'>, (b: YardBlock) => number> = {
+const VALUE: Record<BlockColumn, ((b: YardBlock) => number | null) | null> = {
+  block: null,
   waited: (b) => b.waitS,
   dig: (b) => b.toDig,
   wanted: (b) => b.wanted,
   full: (b) => b.fill,
-  truck: (b) => (b.trucks > 0 ? b.truckS / b.trucks : 0),
+  truck: (b) => (b.trucks > 0 ? b.truckS / b.trucks : null),
 }
 
 /** The blocks by one column, `down` from high to low; blocks that are level stay in the order of their numbers. */
 export function sortBlocks(blocks: readonly YardBlock[], by: BlockColumn, down = true): YardBlock[] {
-  const sign = down ? -1 : 1
-  return by === 'block' ? (down ? [...blocks].reverse() : [...blocks]) : [...blocks].sort((a, b) => sign * (VALUE[by](a) - VALUE[by](b)))
+  return sortRows(blocks, VALUE[by], down)
 }
 
 /** One stack seen from above. */

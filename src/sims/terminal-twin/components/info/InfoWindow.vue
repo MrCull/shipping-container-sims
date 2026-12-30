@@ -6,6 +6,7 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import InfoLink from './InfoLink.vue'
+import { PAGE_COMPONENTS } from './pageComponents'
 import TtButton from '../ui/TtButton.vue'
 import TtTabs from '../ui/TtTabs.vue'
 import { pageKey } from '../../modules/infoPages'
@@ -169,7 +170,7 @@ watch(current, async () => {
           />
         </header>
         <component
-          :is="def.component"
+          :is="PAGE_COMPONENTS[def.view]"
           v-if="data"
           :id="id"
           :data="data"

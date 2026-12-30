@@ -6,6 +6,7 @@
 import type { SimQuery } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { addHours, byId, lastHours, lastWhere, PERIOD_S, perHour } from './infoPeriod'
+import { sortRows } from './tableSort'
 
 /**
  * What a shuttle spends its time on: the states of `engine/shcStates.ts`, except that standing still is split by whether
@@ -251,9 +252,10 @@ export const totalHourly = (shuttles: readonly Shuttle[]): Shuttle['hourly'] => 
 /** Boxes taken to or from each quay crane, all the shuttles added up, most first. */
 export const totalCranes = (shuttles: readonly Shuttle[]): CraneBoxes[] => addCranes(shuttles.flatMap((s) => s.cranes))
 
-export const SHUTTLE_SORTS = ['boxes', 'idle', 'number'] as const
-export type ShuttleSort = (typeof SHUTTLE_SORTS)[number]
+/** The columns the table of shuttles sorts by. */
+export type ShuttleColumn = 'number' | 'boxes' | 'rate' | 'idle'
 
-export function sortShuttles(shuttles: readonly Shuttle[], by: ShuttleSort): Shuttle[] {
-  return [...shuttles].sort((a, b) => (by === 'boxes' ? b.periodBoxes - a.periodBoxes : by === 'idle' ? b.split.idle - a.split.idle : 0) || byId(a, b))
+export function sortShuttles(shuttles: readonly Shuttle[], by: ShuttleColumn, down = true): Shuttle[] {
+  const figure = { number: null, boxes: (s: Shuttle) => s.periodBoxes, rate: (s: Shuttle) => workRate([s]), idle: (s: Shuttle) => s.split.idle }[by]
+  return sortRows([...shuttles].sort(byId), figure, down)
 }

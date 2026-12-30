@@ -7,7 +7,8 @@ import { join } from 'node:path'
 
 export interface ViteServer {
   base: string
-  stop: () => void
+  /** Resolves when the server has ended, so its folder can go. */
+  stop: () => Promise<void>
 }
 
 /** Vite on a free port: the dev server, or `preview` of the production build in `cwd`. */
@@ -22,8 +23,10 @@ export async function startVite(command: 'dev' | 'preview' = 'dev', cwd = proces
   })
   const vite = spawn(process.execPath, [join(cwd, 'node_modules', 'vite', 'bin', 'vite.js'), command, '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore', cwd })
   const base = `http://127.0.0.1:${port}`
-  const stop = (): void => {
-    if (vite.exitCode === null) vite.kill('SIGTERM')
+  const ended = new Promise<void>((resolve) => vite.once('exit', () => resolve()))
+  const stop = (): Promise<void> => {
+    vite.kill('SIGTERM')
+    return ended
   }
   for (const deadline = Date.now() + 60_000; Date.now() < deadline; ) {
     try {
@@ -33,7 +36,7 @@ export async function startVite(command: 'dev' | 'preview' = 'dev', cwd = proces
     }
     await new Promise((r) => setTimeout(r, 250))
   }
-  stop()
+  await stop()
   throw new Error('Timed out waiting for the Vite server')
 }
 

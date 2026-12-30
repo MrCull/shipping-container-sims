@@ -118,11 +118,12 @@ describe('all cranes', () => {
     expect(totalHourly(data.cranes)).toHaveLength(data.cranes[0].hourly.length)
   })
 
-  it('sorts by waiting, rate or number', () => {
+  it('sorts by waiting, rate or number, both ways', () => {
     const waits = sortCranes(data.cranes, 'waiting').map((c) => c.split.box)
     expect(waits).toEqual([...waits].sort((a, b) => b - a))
     const rates = sortCranes(data.cranes, 'rate').map((c) => workRate([c]) ?? -1)
     expect(rates).toEqual([...rates].sort((a, b) => b - a))
-    expect(sortCranes(data.cranes, 'number').map((c) => c.id)).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
+    expect(sortCranes(data.cranes, 'waiting', false).map((c) => c.split.box)).toEqual([...waits].reverse())
+    expect(sortCranes(data.cranes, 'number', false).map((c) => c.id)).toEqual(['STS01', 'STS02', 'STS03', 'STS04'])
   })
 })
