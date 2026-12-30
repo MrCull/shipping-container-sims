@@ -13,14 +13,15 @@ check() { # check <description> <condition-exit-status>
 }
 
 tt=src/sims/terminal-twin
-vf=$tt/engine/simulation.ts gf=$tt/scenario/fixtures/x.golden.json db=$tt/tests/drawn-boxes.reference.json doc=$tt/docs/a.md
+vf=$tt/engine/simulation.ts gf=$tt/scenario/fixtures/x.golden.json db=$tt/tests/drawn-boxes.reference.json pd=$tt/tests/yard-peak-day.reference.json doc=$tt/docs/a.md
 mkdir -p "$scratch/bin"
 cat > "$scratch/bin/pnpm" <<EOF
 #!/usr/bin/env bash
 [ "\${FAKE_PNPM_FAIL:-}" = 1 ] && exit 1
 case "\$*" in
   "run tt:golden --update") echo regenerated > $gf ;;
-  "exec vitest run --project terminal-twin drawn-boxes") [ "\${UPDATE_DRAWN_BOXES:-}" = 1 ] && echo regenerated > $db ;;
+  "exec vitest run --project terminal-twin drawn-boxes yard-peak-day")
+    [ "\${UPDATE_DRAWN_BOXES:-}\${UPDATE_PEAK_DAY:-}" = 11 ] && echo regenerated | tee $db > $pd ;;
 esac
 exit 0
 EOF
@@ -39,7 +40,7 @@ make_repo() { # make_repo <name>: $r is a clone on main; branch_off then starts 
   git -C "$r" config push.negotiate false # a global push.negotiate=true warns on these local remotes
   mkdir -p "$r/scripts"
   cp "$here/sync-main.sh" "$here/merge-ticket.sh" "$here/check-engine-version.sh" "$r/scripts/"
-  write "$vf=// 1.0.0: base\nexport const ENGINE_VERSION = '1.0.0'" "$gf=base" "$db=base" "$doc=Checked against ENGINE_VERSION 1.0.0.\n\ntext" base.txt=base
+  write "$vf=// 1.0.0: base\nexport const ENGINE_VERSION = '1.0.0'" "$gf=base" "$db=base" "$pd=base" "$doc=Checked against ENGINE_VERSION 1.0.0.\n\ntext" base.txt=base
   git -C "$r" push -q origin main
   git -C "$r" checkout -q -b pr
 }
@@ -50,12 +51,12 @@ at() { git -C "$r" rev-parse "$1"; }
 
 # Case 1: both PRs took 1.1.0 and moved the same goldens and doc line.
 make_repo clash
-write "$vf=// 1.0.0: base\n// 1.1.0: this PR\nexport const ENGINE_VERSION = '1.1.0'" "$gf=pr" "$db=pr" "$doc=Checked against ENGINE_VERSION 1.1.0.\n\ntext of this PR"
+write "$vf=// 1.0.0: base\n// 1.1.0: this PR\nexport const ENGINE_VERSION = '1.1.0'" "$gf=pr" "$db=pr" "$pd=pr" "$doc=Checked against ENGINE_VERSION 1.1.0.\n\ntext of this PR"
 tip="$(at pr)"
-on_main "$vf=// 1.0.0: base\n// 1.1.0: other PR\nexport const ENGINE_VERSION = '1.1.0'" "$gf=main" "$db=main" "$doc=Checked against ENGINE_VERSION 1.1.0.\n\ntext"
+on_main "$vf=// 1.0.0: base\n// 1.1.0: other PR\nexport const ENGINE_VERSION = '1.1.0'" "$gf=main" "$db=main" "$pd=main" "$doc=Checked against ENGINE_VERSION 1.1.0.\n\ntext"
 sync; check "a version and golden clash is settled" $?
 check "both changelog comments, this PR's last and renumbered" "$([ "$(show $vf)" = "$(printf '%s\n' '// 1.0.0: base' '// 1.1.0: other PR' '// 1.2.0: this PR' "export const ENGINE_VERSION = '1.2.0'")" ]; echo $?)"
-check "goldens and drawn boxes are regenerated" "$([ "$(show $gf)$(show $db)" = regeneratedregenerated ]; echo $?)"
+check "goldens, drawn boxes and peak day figures are regenerated" "$([ "$(show $gf)$(show $db)$(show $pd)" = regeneratedregeneratedregenerated ]; echo $?)"
 check "the PR's doc is checked against 1.2.0 and keeps its text" "$(show $doc | grep -qxF 'Checked against ENGINE_VERSION 1.2.0.' && show $doc | grep -q 'of this PR'; echo $?)"
 check "one merge commit: main first, the old tip second" "$([ "$(at pr^1)" = "$(at origin/main)" ] && [ "$(at pr^2)" = "$tip" ]; echo $?)"
 check "on the branch, tree clean" "$([ "$(git -C "$r" symbolic-ref --short HEAD)" = pr ] && [ -z "$(git -C "$r" status --porcelain)" ]; echo $?)"
@@ -105,6 +106,21 @@ make_repo window
 write "$doc=Checked against ENGINE_VERSION 1.0.0.\n\ntext of this PR"
 on_main "$vf=export const ENGINE_VERSION = '1.1.0'"
 sync; check "a PR without an engine change keeps its doc's version line" "$([ $? -eq 0 ] && show $doc | grep -qxF 'Checked against ENGINE_VERSION 1.0.0.' && show $vf | grep -q "'1.1.0'"; echo $?)"
+
+# Case 7: a table row from each side is kept, main's first, beside a version line clash; a row both sides edited is not.
+make_repo rows
+head='Checked against ENGINE_VERSION' tail='\n\ntext\n\n| a | b |\n|---|---|\n| old | 1 |'
+write "$doc=$head 1.0.0.$tail"
+git -C "$r" push -q origin pr:main
+write "$vf=export const ENGINE_VERSION = '1.1.0'" "$doc=$head 1.1.0.$tail\n| pr | 3 |"
+on_main_from() { git -C "$r" checkout -q main && git -C "$r" pull -q origin main; write "$@"; git -C "$r" push -q origin main; git -C "$r" checkout -q pr; }
+on_main_from "$vf=export const ENGINE_VERSION = '1.1.0' // main" "$doc=$head 1.1.1.$tail\n| main | 2 |"
+sync; check "rows added on both sides are settled" $?
+check "both rows are in, main's first, the version line once" "$([ "$(show $doc)" = "$(printf "$head 1.2.0.$tail\n| main | 2 |\n| pr | 3 |\n")" ]; echo $?)"
+write "$doc=$head 1.2.0.\n\n| old | pr |"
+on_main_from "$doc=$head 1.2.0.\n\n| old | main |"
+sync; check "a row both sides changed is left for a person" "$([ $? -eq 1 ] && grep -qx "$doc" "$scratch/log"; echo $?)"
+check "with git's own markers in it" "$(grep -q '^<<<<<<< ' "$r/$doc"; echo $?)"
 
 echo "$fails failing"
 [ "$fails" -eq 0 ]

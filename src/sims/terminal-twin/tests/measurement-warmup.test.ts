@@ -1,7 +1,7 @@
 /**
  * #311: a measurement warm-up (`ScenarioConfig.measurementWarmUpS`) for any yard start mode, through the headless
  * engine API, the scenario validator and the CLI. `yardStart.mode: 'warmup'` is an empty start plus a measurement
- * warm-up of `warmUpS`; its event logs are pinned to the hashes they had before the refactor.
+ * warm-up of `warmUpS`: both give the same event log.
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, type EngineEvent, type Simulation } from '../engine'
@@ -69,21 +69,16 @@ describe('measurement warm-up on a pre-filled start', () => {
 })
 
 describe('yard warm-up start is an empty start plus a measurement warm-up', () => {
-  // event-log hashes of these runs before #311, re-pinned for the RNG stream split (#310, ENGINE_VERSION 0.59.0) the cranePlan decision record (#355, 0.63.0, again for its laydown field), grouped load stowage (#430, 0.65.0), one band per load package (#425 review, 0.69.0) grouped load shares set against discharge (#437, 0.70.0) the full-width discharge stow (#439, 0.71.0) tier-first load stowage (#448, 0.73.0) trucks reversing into their stall (#455, 0.75.0), stalls 4.5 m apart (0.76.0), the road set back from them (0.77.0) twin lifts landing in one lane (0.78.0) and SHCs keeping clear of the cranes (0.81.0)
-  const PINNED: [ScenarioConfig['endConditions'], string][] = [
-    [{ simDurationS: HOUR }, '1bc58cecd91d2e'],
-    [{ moves: 3 }, '1982c17ca3569b'],
-  ]
-  for (const [endWhen, hash] of PINNED) {
-    it(`keeps its event log byte-identical (${JSON.stringify(endWhen)})`, () => {
-      const warm = createSimulation(scenario({ mode: 'warmup', warmUpS: 3 * HOUR }, endWhen))
-      warm.runUntil()
-      expect(warm.eventLogHash()).toBe(hash)
-      const empty = createSimulation({ ...scenario({ mode: 'empty' }, endWhen), measurementWarmUpS: 3 * HOUR })
-      empty.runUntil()
-      expect(empty.eventLogHash()).toBe(hash)
-    })
-  }
+  // The two runs are compared with each other; what the engine does with a run is pinned by the goldens.
+  const ends: ScenarioConfig['endConditions'][] = [{ simDurationS: HOUR }, { moves: 3 }]
+  it.each(ends)('gives the same event log (%j)', (endWhen) => {
+    const warm = createSimulation(scenario({ mode: 'warmup', warmUpS: 3 * HOUR }, endWhen))
+    warm.runUntil()
+    const empty = createSimulation({ ...scenario({ mode: 'empty' }, endWhen), measurementWarmUpS: 3 * HOUR })
+    empty.runUntil()
+    expect(warm.eventLog().length).toBeGreaterThan(100)
+    expect(warm.eventLogHash()).toBe(empty.eventLogHash())
+  })
 })
 
 describe('both a yard warm-up and a measurement warm-up', () => {

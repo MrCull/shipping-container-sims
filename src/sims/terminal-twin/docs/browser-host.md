@@ -431,8 +431,8 @@ Yard cranes (#516): query `yardCranes` = `modules/yardCranes.ts#collectYardCrane
   from when its job number, or a higher one, was first seen. `sinceS` is that time. An idle crane beside waiting jobs says whether
   they are for its end (`worksJob`).
 - The crane buttons stand in two rows, WSTP over LSTP, one column per block (`MachineChips` `pairs`); on a phone they slide sideways.
-- Tests: `tests/yard-cranes.test.ts` (small runs), `tests/yard-peak-day.test.ts` (the measured figures; a run of about a
-  minute), `tests/components/info-window.test.ts`.
+- Tests: `tests/yard-cranes.test.ts` (small runs), `tests/yard-peak-day.test.ts` (the figures measured on the peak day, kept in
+  `yard-peak-day.reference.json`; a run of about a minute), `tests/components/info-window.test.ts`.
 
 Shuttles (#515): query `shuttles` = `modules/shuttles.ts#collectShuttles` over the logs of `worker/shuttleWork.ts`.
 
