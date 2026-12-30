@@ -96,8 +96,9 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.85.0: shuttle carriers keep clear of each other and of standing boxes (`apron.keepClear`, `engine/shcClearance.ts`), and the
 // presets put the STS lanes behind the landside rail as at the real TTI, hatch covers between the legs and the yard 22 m further
 // back. Event-log hashes of the presets change; scenarios with the default layout do the same work at the same time.
-// 0.86.0: cranes of the presets hoist and trolley together over the quay (`kinematics.sts.overlap`, `engine/stsOverlap.ts`). Event-log
-// hashes of the presets change; scenarios without the setting do not.
+// 0.86.0: cranes of the presets hoist and trolley together over the quay (`kinematics.sts.overlap`, `engine/stsOverlap.ts`), and hold
+// the lane until the empty spreader is over a shuttle carrier (`apron.keepClear`). Event-log hashes of the presets change;
+// scenarios without the settings do not.
 export const ENGINE_VERSION = '0.86.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 

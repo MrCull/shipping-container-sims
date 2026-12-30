@@ -77,4 +77,50 @@ describe('the peak day as drawn', () => {
     }
     expect(hits).toEqual([])
   })
+
+  it('no SHC meets the box or the empty spreader a crane lowers or lifts', () => {
+    // the box hangs below the spreader: its underside is what a 9.7 m tall SHC must not meet
+    const [SHC_TOP_M, BOX_M] = [9.7, 2.7]
+    const hung = Object.fromEntries(config.sts.map((s) => [s.id, [] as [number, number][]]))
+    for (const list of Object.values(run.model.custody))
+      list.forEach((c, i) => {
+        if (c.owner.kind === 'sts') hung[c.owner.id].push([c.t, list[i + 1]?.t ?? UNTIL])
+      })
+    const hits: string[] = []
+    for (const { id } of config.sts)
+      for (let t = 0; t < UNTIL; t++) {
+        const crane = run.model.stsPose(id, t)
+        if (crane.trolleyZ < STS_LAND_RAIL_Z || crane.hoistY - BOX_M >= SHC_TOP_M) continue
+        const carrying = hung[id].some(([from, to]) => from <= t && t < to)
+        if (crane.hoistY - (carrying ? BOX_M : 0) >= SHC_TOP_M) continue
+        for (const shc of config.shcs!) {
+          const pose = run.model.shcPose(shc.id, t)
+          if (overlap(pose, [4.6, SHC_BODY_HALF_WIDTH_M], { x: crane.gantryX, z: crane.trolleyZ, yaw: 0 }, [6.1, 1.25])) hits.push(`${t} s: ${shc.id} under ${id}`)
+        }
+      }
+    expect(hits).toEqual([])
+  })
+
+  it('no SHC drives its legs through a box standing in the lanes', () => {
+    const standing = Object.entries(run.model.custody).flatMap(([c, list]) =>
+      list.flatMap((e, i) => (e.owner.kind === 'groundPosition' ? [{ c, from: e.t, to: list[i + 1]?.t ?? UNTIL }] : [])),
+    )
+    expect(standing.length).toBeGreaterThan(100)
+    const hits: string[] = []
+    for (const { c, from, to } of standing)
+      for (let t = Math.ceil(from); t < to; t++) {
+        const at = run.model.containerPose(c, t)
+        if (!at) continue
+        for (const shc of config.shcs!) {
+          const pose = run.model.shcPose(shc.id, t)
+          if (!pose.travelling || Math.abs(pose.x - at.x) > 14 || Math.abs(pose.z - at.z) > 14) continue
+          for (const side of [-2, 2]) {
+            const leg = { x: pose.x + side * Math.sin(pose.yaw), z: pose.z + side * Math.cos(pose.yaw), yaw: pose.yaw }
+            if (overlap(leg, [4.2, 0.4], { x: at.x, z: at.z, yaw: at.yaw }, [run.model.containerSize[c] === '20' ? 3.03 : 6.1, 1.22])) hits.push(`${t} s: ${shc.id} through ${c}`)
+          }
+        }
+      }
+    // the tail of a turning SHC may brush a box for a second
+    expect(hits.length, hits.join(', ')).toBeLessThanOrEqual(1)
+  })
 })

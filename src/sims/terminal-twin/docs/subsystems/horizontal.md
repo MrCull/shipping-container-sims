@@ -110,7 +110,8 @@ one-over-one shuttle carrier does. The fixtures and `DEFAULT_*` layouts keep the
   stands there, is on its way there or hangs from a crane that has chosen the lane; an SHC turns into a lane at
   least 20 m before its box and leaves at least 14 m after it. A crossing to a lane behind the rail meets no crane legs, so the rail ranges below do not close it.
 - **Crane against shuttle** (`quay.ts`): the lane sections held for a set-down or pick reach half an SHC past the box, and are held only
-  once the trolley passes the landside rail. A box is set down after every planned drive across that spot (`laneCrossedUntil`).
+  once the trolley passes the landside rail. After a set-down they stay held until the empty spreader is over a shuttle carrier
+  (`spreaderRiseS`, 10.5 m). A box is set down after every planned drive across that spot (`laneCrossedUntil`).
 - **No rest at a lane exit**: after a load drop the SHC drives on to a free queue spot in the same trip (chained dispatch).
 
 Figures: [../reports/shuttle-lanes-report.md](../reports/shuttle-lanes-report.md). Test: `tests/shc-clearance.test.ts`.

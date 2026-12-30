@@ -67,9 +67,15 @@ Same runs as above: 8 h after 1 h warm-up, seeds 1 to 8, differences from 0.84.0
 
 | | 0.84.0 | 0.85.0 | 0.86.0 | 0.86.0 against 0.84.0 |
 |---|---|---|---|---|
-| Gross moves per hour | 175.0 | 169.1 | 173.8 | -1.2 +/- 6.9 |
-| Net moves per hour | 243.8 | 223.2 | 256.1 | +12.3 +/- 1.3 |
-| Last of 5 ships done | 70.6 h | 75.8 h | 71.1 h | +0.5 h |
-| Mean plan start error, 5 ships | 1,129 s | 1,514 s | 1,327 s | +198 s |
+| Gross moves per hour | 175.0 | 169.1 | 174.9 | -0.1 +/- 5.2 |
+| Net moves per hour | 243.8 | 223.2 | 255.6 | +11.8 +/- 1.3 |
+| Last of 5 ships done | 70.6 h | 75.8 h | 70.2 h | -0.4 h |
+| Mean plan start error, 5 ships | 1,129 s | 1,514 s | 1,512 s | +383 s |
 
-**Outcome.** The throughput of 0.84.0 is back within the noise. The cranes are now faster than before, and more of their time goes into waiting for boxes from the yard. Overlaps as drawn (first 4 h, seed 99): SHC legs through a standing box 2 cases, 2 s; no SHC through another. The shorter times are in the plan estimate (`stsNominalCycle`), and `TTI_PLAN_PACE` is unchanged.
+**Outcome.** The throughput of 0.84.0 is back. The cranes are now faster than before, and more of their time goes into waiting for boxes from the yard. The shorter times are in the plan estimate (`stsNominalCycle`).
+
+**SHCs and what hangs from a crane** (first 3 h, seed 99, once a second): an SHC met a hanging box or an empty spreader in 228 seconds in 0.84.0. With overlap alone 17 s were left: an SHC drove in under the empty spreader while it was still rising from the box. The crane now holds the lane until the spreader is at 10.5 m, and none are left. SHC legs through a standing box: 1 s on the peak day, 3 s on the baseline and none on Small automated.
+
+**Plan pace checked again.** Mean start error of the first ship (seeds 99, 1, 2, 3, before the spreader hold): 1,352 s at `loadBoxesPerHour` 112, 1,883 s at 122 and 2,717 s at 130, so `TTI_PLAN_PACE` stays as it is.
+
+**Run time.** Three hours of the peak day take about 6 % more CPU time than in 0.84.0.

@@ -224,6 +224,15 @@ function laneHeldFrom(ctx: EngineContext, segments: readonly MotionSegment[]): n
   return lo
 }
 
+/** [A] A spreader this high is over any shuttle carrier (9.7 m). */
+const OVER_SHC_M = 10.5
+
+/** With `apron.keepClear`: how long (s) after the unlocking the crane still holds the lane, until its empty spreader is over a shuttle carrier. */
+function spreaderRiseS(ctx: EngineContext, fromM: number): number {
+  if (!apronLayout(ctx.config).keepClear || isInstant(ctx)) return 0
+  return travelTime(OVER_SHC_M - fromM, stsKinematics(ctx).hoistEmpty) * (1 + ctx.config.moveVariationPct / 100)
+}
+
 /** Carry the box (or the two of a twin lift, `drops` in set-down order) to its chosen lane and set it down. */
 function planDrop(ctx: EngineContext, sts: StsState, t0: number, drops: StsDrop[], liftFirst: number): void {
   const drop = drops[0]
@@ -247,7 +256,7 @@ function planDrop(ctx: EngineContext, sts: StsState, t0: number, drops: StsDrop[
     const windows = laneZonesAt(laneGraphOf(config), gp.lane, x, setDownReachM(config, lengthM)).map((zone) => ({
       zone,
       from: laneHeldFrom(ctx, dry.segments),
-      to: dry.end + k.unlockS,
+      to: dry.end + k.unlockS + spreaderRiseS(ctx, CONTAINER_HEIGHT_M[box.size]),
     }))
     const last = dry.segments[dry.segments.length - 1]
     const lowering = !last ? 0 : k.overlap ? last.t1 - travelTime(QUAY_CLEAR_HOIST_M - last.to, k.hoistLoaded) * f : last.t0
