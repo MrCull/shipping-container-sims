@@ -64,6 +64,21 @@ describe('the peak day as drawn', () => {
     await run.runTo(UNTIL)
   }, 60_000)
 
+  /** Calls `at` for every second with the boxes that an owner of `kind` holds then, by box id. */
+  function eachSecond(kind: 'sts' | 'groundPosition', at: (t: number, held: Map<string, string>) => void): void {
+    const { model } = run
+    const held = new Map<string, string>()
+    for (let t = 0; t < UNTIL; t++) {
+      for (const i of model.custodyChanges(t === 0 ? -Infinity : t - 1, t, model.custodyLogLength())) {
+        const id = model.containerIds[i]
+        const owner = model.custodyAt(id, t)
+        if (owner?.kind === kind) held.set(id, owner.id)
+        else held.delete(id)
+      }
+      at(t, held)
+    }
+  }
+
   it('no two SHCs overlap', () => {
     const hits: string[] = []
     for (let t = 0; t < UNTIL; t++) {
@@ -81,45 +96,42 @@ describe('the peak day as drawn', () => {
   it('no SHC meets the box or the empty spreader a crane lowers or lifts', () => {
     // the box hangs below the spreader: its underside is what a 9.7 m tall SHC must not meet
     const [SHC_TOP_M, BOX_M] = [9.7, 2.7]
-    const hung = Object.fromEntries(config.sts.map((s) => [s.id, [] as [number, number][]]))
-    for (const list of Object.values(run.model.custody))
-      list.forEach((c, i) => {
-        if (c.owner.kind === 'sts') hung[c.owner.id].push([c.t, list[i + 1]?.t ?? UNTIL])
-      })
     const hits: string[] = []
-    for (const { id } of config.sts)
-      for (let t = 0; t < UNTIL; t++) {
+    eachSecond('sts', (t, held) => {
+      const loaded = new Set(held.values())
+      for (const { id } of config.sts) {
         const crane = run.model.stsPose(id, t)
         if (crane.trolleyZ < STS_LAND_RAIL_Z || crane.hoistY - BOX_M >= SHC_TOP_M) continue
-        const carrying = hung[id].some(([from, to]) => from <= t && t < to)
-        if (crane.hoistY - (carrying ? BOX_M : 0) >= SHC_TOP_M) continue
+        if (crane.hoistY - (loaded.has(id) ? BOX_M : 0) >= SHC_TOP_M) continue
         for (const shc of config.shcs!) {
           const pose = run.model.shcPose(shc.id, t)
           if (overlap(pose, [4.6, SHC_BODY_HALF_WIDTH_M], { x: crane.gantryX, z: crane.trolleyZ, yaw: 0 }, [6.1, 1.25])) hits.push(`${t} s: ${shc.id} under ${id}`)
         }
       }
+    })
     expect(hits).toEqual([])
   })
 
   it('no SHC drives its legs through a box standing in the lanes', () => {
-    const standing = Object.entries(run.model.custody).flatMap(([c, list]) =>
-      list.flatMap((e, i) => (e.owner.kind === 'groundPosition' ? [{ c, from: e.t, to: list[i + 1]?.t ?? UNTIL }] : [])),
-    )
-    expect(standing.length).toBeGreaterThan(100)
     const hits: string[] = []
-    for (const { c, from, to } of standing)
-      for (let t = Math.ceil(from); t < to; t++) {
+    const seen = new Set<string>()
+    eachSecond('groundPosition', (t, standing) => {
+      for (const c of standing.keys()) {
+        seen.add(c)
         const at = run.model.containerPose(c, t)
         if (!at) continue
+        const box: [number, number] = [run.model.containerSize[c] === '20' ? 3.03 : 6.1, 1.22]
         for (const shc of config.shcs!) {
           const pose = run.model.shcPose(shc.id, t)
           if (!pose.travelling || Math.abs(pose.x - at.x) > 14 || Math.abs(pose.z - at.z) > 14) continue
           for (const side of [-2, 2]) {
             const leg = { x: pose.x + side * Math.sin(pose.yaw), z: pose.z + side * Math.cos(pose.yaw), yaw: pose.yaw }
-            if (overlap(leg, [4.2, 0.4], { x: at.x, z: at.z, yaw: at.yaw }, [run.model.containerSize[c] === '20' ? 3.03 : 6.1, 1.22])) hits.push(`${t} s: ${shc.id} through ${c}`)
+            if (overlap(leg, [4.2, 0.4], at, box)) hits.push(`${t} s: ${shc.id} through ${c}`)
           }
         }
       }
+    })
+    expect(seen.size).toBeGreaterThan(100)
     // the tail of a turning SHC may brush a box for a second
     expect(hits.length, hits.join(', ')).toBeLessThanOrEqual(1)
   })
