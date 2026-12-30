@@ -1,6 +1,6 @@
 # Overview: what the Terminal Twin models
 
-Checked against ENGINE_VERSION 0.61.0.
+Checked against ENGINE_VERSION 0.90.0.
 
 Read this when you are new to the Terminal Twin and need the big picture before touching code: what is simulated,
 at what fidelity, which real terminal it is modelled on, where it deliberately differs from reality and what it does
@@ -10,7 +10,7 @@ not model at all. Every later doc assumes this one. Terms: [GLOSSARY.md](../../.
 
 An event-driven digital twin of a large automated container terminal, built as a **TOS test bench** (spec: GitHub
 issue #24). The engine simulates equipment physics and flow; every operational decision a Terminal Operating System
-would take is a swappable **decision point** (12 of them, see [decision-points.md](decision-points.md)). A run is
+would take is a swappable **decision point** (13 of them, see [decision-points.md](decision-points.md)). A run is
 fully deterministic for a given scenario config and seed, so two strategies, two seeds or two code versions can be
 compared event by event (`tt:diff`, [engine-core.md](engine-core.md#run-diff)).
 
@@ -25,7 +25,7 @@ Three ways to drive it, all through the same engine API (`engine/index.ts`):
 ## Reference terminal
 
 **TTI Algeciras** (Spain): automated ASC blocks perpendicular to the quay, shuttle carriers (SHCs) for horizontal
-transport, STS cranes on a continuous quay, a road gate with transfer stalls at the landside end of each block.
+transport, STS cranes on a continuous quay, a road gate, and truck places beside it where shuttle carriers bring and fetch the boxes (#577).
 Background research, with every figure tagged general [G], sim value [S] or unverified [U]:
 [knowledge-base/dk_ops__tti_algeciras_operations.md](../../../../knowledge-base/dk_ops__tti_algeciras_operations.md). How container trains work, for the planned rail feature (#564): [knowledge-base/dk_ops__rail_container_trains.md](../../../../knowledge-base/dk_ops__rail_container_trains.md).
 The engine stays generic: TTI numbers live in presets and in `terminals/tti-algeciras/constants.ts`, never in engine
@@ -35,9 +35,9 @@ Presets (`scenario/presets.ts#presets`):
 
 | Preset | Layout | Start |
 |---|---|---|
-| `TTI Algeciras baseline` | 850 m quay, 8 STS (STS101 to STS108), 16 blocks x 2 ASC x 8 rows x 45 bays x 5 tiers, 23 SHC, gate 3 in / 3 out + OOG, about 85 % transshipment, 4 vessels 3 h apart | pre-filled to 60 % |
+| `TTI Algeciras baseline` | 850 m quay, 8 STS (STS101 to STS108), 16 blocks x 2 ASC x 8 rows x 45 bays x 5 tiers, 18 SHC for the ships and 5 for the trucks, gate 3 in / 3 out + OOG, about 85 % transshipment, 4 vessels 3 h apart | pre-filled to 60 % |
 | `Small automated` | 400 m quay, 3 STS, 6 blocks (4 tiers), 8 SHC, gate 2 / 2 | pre-filled to 60 % |
-| `TTI Algeciras, peak day` | TTI layout, 5 vessels within 40 min, about 3x truck traffic, 89 % transshipment, 30 % ROB bays | pre-filled to 75 % |
+| `TTI Algeciras, peak day` | TTI layout, 5 vessels within 40 min, about 3x truck traffic, 89 % transshipment, 15 SHC for the ships and 8 for the trucks | pre-filled to 75 % |
 
 `TTI_BAYS` (45) is derived from 28,647 TEU / (16 x 8 x 5): an assumption (`terminals/tti-algeciras/constants.ts`).
 Vessel volumes scale with `scenario/presets.ts#TTI_MOVES_SCALE` (1 since #222), which needs
@@ -56,7 +56,8 @@ Vessel volumes scale with `scenario/presets.ts#TTI_MOVES_SCALE` (1 since #222), 
 | WTP pad | `WtpPadState` | waterside handover between SHC and ASC |
 | Yard block / slot | `YardBlockState`, `YardSlotState` | 8 rows, 20 ft bays, tier limit; 40 ft box spans 2 bays |
 | ASC | `AscState` | 1 or 2 per block on a shared rail; waterside pads and landside stalls |
-| Truck | `TruckState` | gate queue, kiosk, holding positions, transfer stall, exit |
+| Truck | `TruckState` | gate queue, kiosk, holding positions, transfer stall or truck place, exit |
+| Truck shuttle | `LandCarrierState` | with `landside.handover` (#577): between truck places and landside pads, on a road of its own |
 
 Full shapes: [state-model.md](state-model.md).
 
@@ -65,7 +66,7 @@ Full shapes: [state-model.md](state-model.md).
 ```
 IMPORT / TRANSSHIPMENT DISCHARGE
   vessel slot -> STS (StsPicked) -> ground position (StsGrounded) -> SHC -> WTP pad (ShcDroppedAtWtp)
-  -> ASC -> yard slot (AscStacked) -> [import] truck pick at a transfer stall -> external
+  -> ASC -> yard slot (AscStacked) -> [import] truck pick at a transfer stall, or landside pad -> truck shuttle -> truck place -> external
                                      [transshipment] dwell -> TransshipmentReady -> load flow below
 
 EXPORT LOAD (also empties once allocated, and transshipment boxes after their dwell)
@@ -74,6 +75,7 @@ EXPORT LOAD (also empties once allocated, and transshipment boxes after their dw
 
 LANDSIDE
   TruckArrivalDue -> gate queue -> lane + kiosk -> stall (or holding position) -> ASC drop/pick -> exit lane -> gone
+  with truck places beside the gate (TTI presets): ... -> truck place -> truck shuttle <-> landside pad <-> ASC
   transactions: dropExport, pickImport, dropEmpty, pickEmpty, dual
 ```
 
@@ -107,7 +109,8 @@ work packages per crane (deck discharge, hatch removal, hold discharge, hold loa
 
 From the knowledge base "Sim deviations" section, plus engine rules that are simplifications by design:
 
-1. Trucks are served by ASCs at landside transfer stalls, not at an SHC-served interchange area.
+1. Without `landside.handover` trucks are served by ASCs at transfer stalls. The TTI presets have the real terminal's way: shuttle carriers
+   serve them beside the gate (#577). How many places and shuttles is assumed.
 2. Internal slot ids stay (`B01:03-5-2` yard, `V001:03-04-05a` vessel); maritime notation is display only
    (`modules/locationNotation.ts`).
 3. No 40-on-20 exception on board: the sim never stows a 40 on a 20 (`stowage.order` invariant).
@@ -130,7 +133,7 @@ From the knowledge base "Sim deviations" section, plus engine rules that are sim
 - `ContainerProps.holds` is carried on every box but never created or enforced.
 - Equipment breakdowns, maintenance, battery or fuel, weather and wind stops: no code exists for them.
 - Reefer plug monitoring, power cuts, temperature events, vessel reefer plugs.
-- SHC-served truck interchange; separate hatch-cover devices (the STS lifts every panel).
+- Separate hatch-cover devices (the STS lifts every panel).
 - Customs, inspections and holds; staff, shifts and labour (shifts exist only as KPI buckets, `engine/kpi/clock.ts`).
 - ROB bays are display only: never worked, no slots, hatch covers stay closed (`scenario/robBays.ts`).
 

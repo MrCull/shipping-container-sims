@@ -1,8 +1,6 @@
 /** #577: trucks served in a handover area beside the gate by land-side shuttle carriers. */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, defaultHandlers, landCarrierGraphOf, landCarrierPositionAt, landsideGraphOf, type EventOf, type EventType, type Simulation } from '../engine'
-import { longestWaitLandJob, nearestLandJob } from '../engine/decisions/landsideStrategies'
-import type { LandCarrierDispatchRequest } from '../engine/decisions/types'
+import { createSimulation, defaultHandlers, getStrategy, landCarrierGraphOf, landCarrierPositionAt, landsideGraphOf, type DecisionReplies, type DecisionRequests, type EventOf, type EventType, type Simulation } from '../engine'
 import { ScenarioBuilder } from '../scenario/builder'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
 import type { HandoverConfig, ScenarioConfig, TruckTransactionKind } from '../scenario/types'
@@ -133,7 +131,7 @@ describe('a full small yard', () => {
 })
 
 describe('landCarrierDispatch', () => {
-  const request: LandCarrierDispatchRequest = {
+  const request: DecisionRequests['landCarrierDispatch'] = {
     carriers: ['SHC101', 'SHC102'],
     jobs: [
       { jobId: 'L1', kind: 'drop', truckId: 'T1', containerId: 'A', size: '40', placeId: 'TH1', waitedS: 300, pads: [{ padId: 'B01-LP1', blockId: 'B01', distanceM: 60 }, { padId: 'B02-LP1', blockId: 'B02', distanceM: 100 }], emptyM: { SHC101: 200, SHC102: 180 } },
@@ -143,13 +141,15 @@ describe('landCarrierDispatch', () => {
     padsInUse: { B01: 0, B02: 1 },
   }
 
+  const reply = (name: string, params?: Record<string, number>) => getStrategy('landCarrierDispatch', name, params)({ payload: request } as never) as DecisionReplies['landCarrierDispatch']
+
   it('takes the box with the least empty driving, less what the wait is worth', () => {
-    expect(nearestLandJob(request).assignment).toEqual({ carrierId: 'SHC102', jobId: 'L1', padId: 'B02-LP1' })
-    expect(nearestLandJob(request, { WAIT_M_PER_S: 0, SPREAD_FILL_M: 6000, SPREAD_TRUCK_M: 60 }).assignment).toEqual({ carrierId: 'SHC101', jobId: 'L2', padId: 'B02-LP2' })
+    expect(reply('nearest-job').assignment).toEqual({ carrierId: 'SHC102', jobId: 'L1', padId: 'B02-LP1' })
+    expect(reply('nearest-job', { WAIT_M_PER_S: 0 }).assignment).toEqual({ carrierId: 'SHC101', jobId: 'L2', padId: 'B02-LP2' })
   })
 
   it('or the truck that has stood longest', () => {
-    expect(longestWaitLandJob(request).assignment).toMatchObject({ jobId: 'L1', carrierId: 'SHC102' })
+    expect(reply('longest-wait').assignment).toMatchObject({ jobId: 'L1', carrierId: 'SHC102' })
   })
 
   it('refuses an answer that was not offered', () => {

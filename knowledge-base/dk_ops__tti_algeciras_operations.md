@@ -81,7 +81,7 @@ The engine stays generic. Nothing below is a rule of the engine unless the Sim d
 
 Deliberate differences between the sim and the terminal described above:
 
-1. **Trucks are served by ASCs at the landside transfer stalls (LSTP)**, not at a separate interchange area served by SHCs. SHC-served interchange is out of scope.
+1. **Trucks are served beside the gate by SHCs in the TTI scenarios (#577), as here, but the numbers are assumed:** 8 truck places, 5 SHCs for trucks (8 on the peak day). Other scenarios still serve trucks with ASCs at the landside end of the blocks.
 2. **Internal slot ids are kept.** Maritime notation is display only; no migration of ids.
 3. **No structural 40-on-20 exception on board.** The sim never stows a 40 on a 20 (`stowage.order`); real stowage allows it where the structure permits.
 4. **No ANPR and no early/late arrival handling.** Trucks arrive in time within their window (or are delayed or rejected by the window cap); identification is a fixed kiosk time.
