@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** How a stretch of time was split between states, as one bar; `legend` names the states under it, with their shares. */
-import { computed } from 'vue'
+import { shareOf } from '../../modules/infoPeriod'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
@@ -14,8 +14,7 @@ export interface BarState {
 const props = defineProps<{ states: readonly BarState[]; legend?: 'names' | 'shares'; slim?: boolean; hideBar?: boolean }>()
 const store = useTwinStore()
 
-const total = computed(() => props.states.reduce((n, s) => n + s.value, 0))
-const share = (s: BarState): number => (total.value > 0 ? (100 * s.value) / total.value : 0)
+const share = (s: BarState): number => shareOf(props.states, s.id)
 const named = (s: BarState): string => t('info.share', { label: s.label, share: store.fmt.number(share(s), 0) })
 </script>
 

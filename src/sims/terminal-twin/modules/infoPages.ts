@@ -8,6 +8,8 @@
 export type MachineKind = 'sts' | 'shc' | 'asc'
 
 export type InfoPage =
+  /** Every machine of every type. */
+  | { page: 'equipment' }
   /** Every machine of one type. */
   | { page: 'type'; kind: MachineKind }
   /** One machine, by its id. */
@@ -17,5 +19,5 @@ export type InfoPage =
   /** One yard block, by its id; `bay` is the one to show end on, else the page picks it. */
   | { page: 'block'; id: string; bay?: number }
 
-export const pageKey = (p: InfoPage): string => (p.page === 'type' ? `type:${p.kind}` : p.page === 'yard' ? 'yard' : `${p.page}:${p.id}`)
+export const pageKey = (p: InfoPage): string => (p.page === 'type' ? `type:${p.kind}` : 'id' in p ? `${p.page}:${p.id}` : p.page)
 export const samePage = (a: InfoPage, b: InfoPage): boolean => pageKey(a) === pageKey(b)

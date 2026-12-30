@@ -6,9 +6,14 @@ import { describe, expect, it } from 'vitest'
 import { createSimulation } from '../engine'
 import { collectQuayCranes, totalWaitBlocks } from '../modules/quayCranes'
 import { averageBlock, boxesInBay, collectYard, ownKind, startAges, worstBay } from '../modules/yardBlocks'
+import { waitingCranes, workDone } from '../modules/infoEquipment'
+import { equipmentTypes } from '../modules/infoEquipmentText'
+import { shareOf } from '../modules/infoPeriod'
+import { collectShuttles } from '../modules/shuttles'
 import { averageYardCrane, collectYardCranes, sortYardCranes, totalYardHourly, YARD_ACTIVITIES } from '../modules/yardCranes'
 import { presets } from '../scenario/presets'
 import { createCraneWorkReader } from '../worker/craneWork'
+import { createShuttleWorkReader } from '../worker/shuttleWork'
 import { createYardCraneReader } from '../worker/yardCraneWork'
 
 const NOW_S = 28_800
@@ -70,5 +75,19 @@ describe('the yard blocks', () => {
     expect(Math.round(averageBlock(data, (b) => b.waitS) / 60)).toBe(21)
     // the last two whole hours are the period
     for (const b of data.blocks) expect(b.hourlyWaitS.slice(-2).reduce((n, s) => n + s, 0)).toBeCloseTo(b.waitS, 6)
+  })
+})
+
+describe('all equipment', () => {
+  const quay = collectQuayCranes(sim.query, sim.config, quayLogs, NOW_S)
+  const shuttles = collectShuttles(sim.query, sim.config, createShuttleWorkReader().shuttles(sim.eventLog()), NOW_S)
+  const data = { nowS: NOW_S, periodS: 7200, quay, shuttles, yard: collectYardCranes(sim.query, sim.config, yardLog, quayLogs, NOW_S) }
+
+  it('says who waits, and what each type spent its time on', () => {
+    expect(waitingCranes(quay).map((c) => c.id).sort()).toEqual(['STS101', 'STS102'])
+    const types = equipmentTypes(data)
+    expect(types.map((x) => x.machines.length)).toEqual([8, 23, 32])
+    expect([['sts', 'box'], ['asc', 'dig'], ['shc', 'idle']].map(([kind, id]) => Math.round(shareOf(types.find((x) => x.kind === kind)!.states, id)))).toEqual([35, 18, 70])
+    expect(workDone(data).map((w) => w.total)).toEqual([156, 163, 535])
   })
 })

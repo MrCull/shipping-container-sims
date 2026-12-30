@@ -94,6 +94,7 @@ body:has(.terminal-twin) {
   --tt-state-other: #3fb8c4;
   --tt-state-idle: #3d4d68;
   --tt-state-dig: #e07a2c;
+  --tt-on-state-light: #14253f; /* text on the light ones: all but moving, waiting and no work */
   /* Boxes in the yard (info window). Orange deepens with every box to dig out; no colour here may also mean something a crane does. */
   --tt-box-text: #14253f;
   --tt-box-rest: #3d4b61;
@@ -380,16 +381,16 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .wait-rail { --wait: var(--tt-data-4); }
 
 /* What a machine is doing, in the info window's bars, strips and squares. */
-.terminal-twin :is(.state-move, .state-carry) { --state: var(--tt-state-move); }
-.terminal-twin :is(.state-hatch, .state-fetch) { --state: var(--tt-state-hatch); }
-.terminal-twin :is(.state-box, .state-wait) { --state: var(--tt-state-wait); }
-.terminal-twin .state-other { --state: var(--tt-state-other); }
+.terminal-twin :is(.state-move, .state-carry) { --state: var(--tt-state-move); --on-state: #ffffff; }
+.terminal-twin :is(.state-hatch, .state-fetch) { --state: var(--tt-state-hatch); --on-state: var(--tt-on-state-light); }
+.terminal-twin :is(.state-box, .state-wait) { --state: var(--tt-state-wait); --on-state: var(--tt-surface-raised); }
+.terminal-twin .state-other { --state: var(--tt-state-other); --on-state: var(--tt-on-state-light); }
 /* yard cranes: ship boxes and trucks are both moving boxes, so two blues */
-.terminal-twin .state-ship { --state: var(--tt-state-move); }
-.terminal-twin .state-truck { --state: var(--tt-state-hatch); }
+.terminal-twin .state-ship { --state: var(--tt-state-move); --on-state: #ffffff; }
+.terminal-twin .state-truck { --state: var(--tt-state-hatch); --on-state: var(--tt-on-state-light); }
 .terminal-twin .state-jobs { --state: var(--tt-text-muted); }
-.terminal-twin .state-dig { --state: var(--tt-state-dig); }
-.terminal-twin .state-clear { --state: var(--tt-state-other); }
+.terminal-twin .state-dig { --state: var(--tt-state-dig); --on-state: var(--tt-on-state-light); }
+.terminal-twin .state-clear { --state: var(--tt-state-other); --on-state: var(--tt-on-state-light); }
 /* yard boxes, by the colouring chosen on the yard pages (`modules/yardBoxColours.ts`) */
 .terminal-twin .box-rest { --box: var(--tt-box-rest); }
 .terminal-twin .box-clear { --box: var(--tt-box-clear); }
@@ -407,7 +408,7 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .box-transhipment { --box: var(--tt-box-transhipment); }
 .terminal-twin .box-empty { --box: var(--tt-box-empty); }
 /* no work is a gap, not a state of its own weight: thin stripes on the page's own background */
-.terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); }
+.terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); --on-state: var(--tt-text); }
 
 /* Outline icons (TtIcon.vue) */
 .tt-icon {

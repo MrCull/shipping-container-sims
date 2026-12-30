@@ -4,7 +4,7 @@ import { nextTick, ref, watch } from 'vue'
 import { useInfoStore } from '../../store/infoStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ machines: readonly { id: string; state: string; stateLabel: string; /** Both default to the id: on the button its number. */ name?: string; short?: string }[]; current: string; label: string; /** Two rows instead, in pairs from the top down; they slide sideways where they do not fit. */ pairs?: boolean }>()
+const props = defineProps<{ machines: readonly { id: string; state: string; stateLabel: string; /** Both default to the id: on the button its number. */ name?: string; short?: string }[]; /** The machine on show. */ current?: string; label: string; /** Filled with the colour of the state, in a grid, instead of a square beside the number. */ tiles?: boolean; /** Two rows instead, in pairs from the top down; they slide sideways where they do not fit. */ pairs?: boolean }>()
 const info = useInfoStore()
 /** "107" for STS107: the type is in the title above. */
 const short = (id: string): string => /\d+$/.exec(id)?.[0] ?? id
@@ -26,7 +26,7 @@ watch(
   <nav
     ref="root"
     class="chips"
-    :class="{ pairs }"
+    :class="{ pairs, tiles }"
     :aria-label="label"
   >
     <button
@@ -37,9 +37,11 @@ watch(
       :aria-label="t('info.chip', { id: m.name ?? m.id, state: m.stateLabel })"
       :title="t('info.chip', { id: m.name ?? m.id, state: m.stateLabel })"
       :data-testid="`tt-info-chip-${m.id}`"
+      :class="tiles && `state-${m.state}`"
       @click="info.open({ page: 'machine', id: m.id })"
     >
       <i
+        v-if="!tiles"
         class="dot"
         :class="`state-${m.state}`"
       />{{ m.short ?? short(m.id) }}
@@ -86,6 +88,29 @@ watch(
 
 .chips button:hover {
   border-color: var(--tt-border-strong);
+}
+
+.chips.tiles {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr)); /* even, so that the two cranes of a yard block stay side by side */
+}
+
+@container info (min-width: 34.01rem) and (max-width: 55.99rem) {
+  .chips.tiles {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+  }
+}
+
+.chips.tiles button {
+  min-width: 0;
+  padding: 0;
+  border-radius: var(--tt-radius-sm);
+  background: var(--state);
+  color: var(--on-state);
+}
+
+.chips.tiles button:hover {
+  border-color: var(--tt-text);
 }
 
 .chips [aria-current] {

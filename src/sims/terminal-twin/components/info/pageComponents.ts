@@ -5,6 +5,7 @@
 import type { Component } from 'vue'
 import type { PageView } from './pages'
 import BlockPage from './BlockPage.vue'
+import EquipmentPage from './EquipmentPage.vue'
 import QuayCranePage from './QuayCranePage.vue'
 import QuayCranesPage from './QuayCranesPage.vue'
 import ShuttlePage from './ShuttlePage.vue'
@@ -13,4 +14,4 @@ import YardCranePage from './YardCranePage.vue'
 import YardCranesPage from './YardCranesPage.vue'
 import YardPage from './YardPage.vue'
 
-export const PAGE_COMPONENTS: Record<PageView, Component> = { BlockPage, QuayCranePage, QuayCranesPage, ShuttlePage, ShuttlesPage, YardCranePage, YardCranesPage, YardPage }
+export const PAGE_COMPONENTS: Record<PageView, Component> = { BlockPage, EquipmentPage, QuayCranePage, QuayCranesPage, ShuttlePage, ShuttlesPage, YardCranePage, YardCranesPage, YardPage }
