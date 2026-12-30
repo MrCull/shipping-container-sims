@@ -23,10 +23,23 @@ import { ALIGNER_PERFECT_BAND, ALIGNER_SEAT_BAND } from './modules/guidance'
 import { S } from './modules/strings'
 import type { Rect, ViewLayout } from './modules/viewLayout'
 import { useLockAndLoadStore } from './store/lockAndLoadStore'
+import type { LeaveGuard } from '@/types/sim'
 
 const store = useLockAndLoadStore()
 useLockAndLoadAudio(store, { cleanStreak: () => store.view.cleanStreak, haptics: () => store.settings.haptics })
 store.enter()
+const leaveGuard: LeaveGuard = {
+  inProgress: () => {
+    const st = store.engineState()
+    return store.screen === 'play' && !store.demo && st.running && !st.done
+  },
+  hold: () => {
+    if (store.engineState().paused) return () => {}
+    store.setPaused(true)
+    return () => store.setPaused(false)
+  },
+}
+defineExpose({ leaveGuard })
 const canvas = ref<HTMLCanvasElement | null>(null)
 const devApiEnabled = import.meta.env.DEV || import.meta.env.MODE === 'smoke'
 let scene: CraneScene | null = null

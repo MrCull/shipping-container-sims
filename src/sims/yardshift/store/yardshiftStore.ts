@@ -399,6 +399,13 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     }
   }
 
+  /** Holds the shift while the page asks about leaving it. */
+  function setLeaving(leaving: boolean): void {
+    shift.dispatch({ type: leaving ? 'pause' : 'resume', reason: 'leaving' })
+    lastFrame = null
+    sync()
+  }
+
   /** The tab was hidden or shown: hold or release the `hidden` pause. */
   function setHidden(hidden: boolean): void {
     shift.dispatch({ type: hidden ? 'pause' : 'resume', reason: 'hidden' })
@@ -556,6 +563,7 @@ export const useYardshiftStore = defineStore('yardshift', () => {
     setUnlockAll,
     frame,
     setHidden,
+    setLeaving,
     setReducedMotion,
   }
 })

@@ -15,6 +15,7 @@ import TimerBar from './components/ui/TimerBar.vue'
 import { useContainerStackStore } from './store/gameStore'
 import { playStackSound } from './modules/audioPlayer'
 import { useGameMusic } from './composables/useGameMusic'
+import type { LeaveGuard } from '@/types/sim'
 
 useGameMusic()
 
@@ -22,6 +23,17 @@ const store = useContainerStackStore()
 const { phase } = storeToRefs(store)
 
 const pauseOpen = ref(false)
+
+const leaveGuard: LeaveGuard = {
+  inProgress: () => !['start', 'gameOver', 'levelFailed'].includes(phase.value),
+  hold: () => {
+    store.held = true
+    return () => {
+      store.held = false
+    }
+  },
+}
+defineExpose({ leaveGuard })
 
 function onKey(e: KeyboardEvent): void {
   if (e.code !== 'Escape') return

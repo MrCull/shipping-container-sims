@@ -79,7 +79,7 @@ function confirmSpawn(): void {
 }
 
 function goToMenu(): void {
-  store.resetToMenu()
+  // No reset here: SimPage may ask first and the player may stay. BoxEmpire resets when it next mounts.
   router.push('/')
 }
 </script>

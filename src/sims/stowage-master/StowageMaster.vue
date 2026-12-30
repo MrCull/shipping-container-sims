@@ -4,6 +4,7 @@ import { useGameStore } from './store/gameStore'
 import { useJevStore } from './store/jevStore'
 import { useGodModeHotkey } from '@/composables/useGodModeHotkey'
 import { useGameMusic } from './composables/useGameMusic'
+import type { LeaveGuard } from '@/types/sim'
 import GameCanvas from './components/GameCanvas.vue'
 import TopBar from './components/TopBar.vue'
 import ContainerInfo from './components/ContainerInfo.vue'
@@ -32,6 +33,17 @@ const store = useGameStore()
 const jev = useJevStore()
 useGameMusic()
 useGodModeHotkey()
+
+const leaveGuard: LeaveGuard = {
+  inProgress: () => !['start', 'briefing', 'complete', 'failed', 'disaster'].includes(store.phase),
+  hold: () => {
+    store.held = true
+    return () => {
+      store.held = false
+    }
+  },
+}
+defineExpose({ leaveGuard })
 
 onMounted(() => {
   // Reset to the start screen every time this component mounts, handles

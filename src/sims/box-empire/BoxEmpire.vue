@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useGameStore } from './store/gameStore'
 import { useGodModeHotkey } from '@/composables/useGodModeHotkey'
+import type { LeaveGuard } from '@/types/sim'
 import GameCanvas from './components/GameCanvas.vue'
 import TopBar from './components/TopBar.vue'
 import EventFeed from './components/EventFeed.vue'
@@ -21,6 +22,16 @@ import ColorByMenu from './components/ui/ColorByMenu.vue'
 
 const store = useGameStore()
 useGodModeHotkey()
+
+const leaveGuard: LeaveGuard = {
+  inProgress: () => store.gamePhase !== 'menu',
+  hold: () => {
+    const scale = store.timeScale
+    store.setTimeScale(0)
+    return () => store.setTimeScale(scale)
+  },
+}
+defineExpose({ leaveGuard })
 
 const showSandboxOnboarding = ref(false)
 

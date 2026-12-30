@@ -49,6 +49,8 @@ const FirstLevel = 1
 
 export const useContainerStackStore = defineStore('container-stack-game', () => {
   const phase = ref<GamePhase>('start')
+  /** Timers and wobble stand still (the leave question is open). */
+  const held = ref(false)
   const hasStartedGame = ref(false)
   const layers = ref<TowerLayer[]>([])
   const centerOfMass = ref(new Vector3())
@@ -436,6 +438,7 @@ export const useContainerStackStore = defineStore('container-stack-game', () => 
 
   function tickPhysics(dt: number): 'ok' | 'collapsed' {
     if (
+      held.value ||
       phase.value === 'collapsing' ||
       phase.value === 'gameOver' ||
       phase.value === 'start' ||
@@ -544,6 +547,7 @@ export const useContainerStackStore = defineStore('container-stack-game', () => 
 
   return {
     phase,
+    held,
     hasStartedGame,
     layers,
     centerOfMass,
