@@ -2,12 +2,13 @@
 /** All yard cranes: who digs, and how each spent the last 2 hours. The two ends of the blocks have their own lists, as they do different work. */
 import { computed, ref } from 'vue'
 import HourBars from './HourBars.vue'
+import SortHeader from './SortHeader.vue'
 import StateBar from './StateBar.vue'
 import WaitBlocks from './WaitBlocks.vue'
-import TtTabs from '../ui/TtTabs.vue'
 import { inPeriod, minutes, minutesSeconds, periodText } from '../../modules/infoText'
-import { averageYardCrane, sortYardCranes, totalYardHourly, totalYardSplit, YARD_CRANE_SORTS, yardJobRate, yardJobTime, type YardCranesData, type YardCraneSort } from '../../modules/yardCranes'
+import { averageYardCrane, sortYardCranes, totalYardHourly, totalYardSplit, yardJobRate, yardJobTime, type YardCraneColumn, type YardCranesData } from '../../modules/yardCranes'
 import { yardActivityLabel, yardCraneName, yardStates } from '../../modules/yardCraneText'
+import type { TableSort } from '../../modules/tableSort'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
@@ -18,15 +19,14 @@ const props = defineProps<{ data: YardCranesData }>()
 const store = useTwinStore()
 const info = useInfoStore()
 
-const sort = ref<YardCraneSort>('digging')
-const sorts = YARD_CRANE_SORTS.map((id) => ({ id, label: t(`info.asc.sort.${id}`) }))
+const sort = ref<TableSort<YardCraneColumn>>({ column: 'digging', down: true })
 
 const period = computed(() => periodText(props.data.periodS))
 const count = (n: number): string => store.fmt.number(n, 0)
 const lists = computed(() =>
   (['wstp', 'lstp', null] as const).flatMap((end) => {
     const cranes = props.data.cranes.filter((c) => c.end === end)
-    return cranes.length > 0 ? [{ end, key: end ?? ('only' as const), rows: sortYardCranes(cranes, sort.value), total: totalYardSplit(cranes), average: averageYardCrane(props.data, end) }] : []
+    return cranes.length > 0 ? [{ end, key: end ?? ('only' as const), rows: sortYardCranes(cranes, sort.value.column, sort.value.down), total: totalYardSplit(cranes), average: averageYardCrane(props.data, end) }] : []
   }),
 )
 
@@ -115,12 +115,6 @@ const waitBlocks = computed(() =>
 
     <div class="title lists">
       <h3>{{ t('info.asc.everyCrane', { period }) }}</h3>
-      <TtTabs
-        v-model="sort"
-        :options="sorts"
-        :label="t('info.sort')"
-        testid="tt-info-sort"
-      />
     </div>
     <div
       class="columns"
@@ -141,14 +135,27 @@ const waitBlocks = computed(() =>
           legend="names"
           hide-bar
         />
-        <div
-          class="row head"
-          aria-hidden="true"
-        >
-          <span />
+        <div class="row head">
+          <SortHeader
+            v-model="sort"
+            list
+            column="number"
+            :label="t('info.yard.col.block')"
+            :names-up="['number']"
+          />
           <span class="spent">{{ t('info.col.spent') }}</span>
-          <span>{{ t('info.asc.col.jobs') }}</span>
-          <span>{{ t('info.asc.col.dig') }}</span>
+          <SortHeader
+            v-model="sort"
+            list
+            column="jobs"
+            :label="t('info.asc.col.jobs')"
+          />
+          <SortHeader
+            v-model="sort"
+            list
+            column="digging"
+            :label="t('info.asc.col.dig')"
+          />
         </div>
         <div
           v-if="l.average"

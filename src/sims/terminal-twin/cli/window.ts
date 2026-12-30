@@ -9,7 +9,7 @@
  *   pnpm run tt:window bays --select V001 --open tt-open-bay-viewer --theme light,dark --size 1440x900,390x844
  *                         a window opened from the inspector of a machine, ship or box; four pictures
  *   pnpm run tt:window crane --select STS107 --open tt-open-info --time 28800 --hold
- *                         keeps the page: the next picture of that scenario, time and size takes seconds, not the run again
+ *                         keeps the page: the next picture of that scenario, time and width takes seconds, not the run again
  *   pnpm run tt:window crane --select STS107 --open tt-open-info --before origin/main
  *                         `crane.png` of the working tree and `crane-before.png` of that commit
  *   --select <id>         entity to select before the clicks

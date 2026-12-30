@@ -54,6 +54,7 @@ export async function stillLoaded({ page, at }: TwinPage): Promise<boolean> {
 /** Opens the window and takes a picture in each theme. Returns the files. */
 export async function photograph({ page }: TwinPage, shot: WindowShot, size: WindowSize): Promise<string[]> {
   mkdirSync(OUT_DIR, { recursive: true })
+  await page.setViewportSize(size.viewport)
   await page.mouse.move(0, 0)
   for (let i = 0; i < ESCAPES; i++) await page.keyboard.press('Escape')
   if (shot.select) await page.evaluate((id) => window.__tt!.select(id), shot.select)

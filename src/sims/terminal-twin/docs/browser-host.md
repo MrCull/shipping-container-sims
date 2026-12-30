@@ -358,10 +358,11 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   `showIn3D`, `showBay`. It closes on `twinStore.runCount` (a load or a reset) and on a phase change. Opened again, it has no
   history.
 - `components/info/pages.ts` is the registry, the only file that knows which pages exist. `infoPageDef(page, config)` gives the
-  window everything: component, title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
-  that does not exist.
-- **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two components, its ids, its query); for anything else, a
-  case in `infoPageDef`. Do not edit the window. Tabs show from two types on. `InfoLink` to a page without a definition is
+  window everything: view (the component's name), title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
+  that does not exist. `pageComponents.ts` turns the view into its component, and only the window imports it: the pages import the
+  registry for their links, and in an import circle Vite reloads the app, and loses the run, for every edit of a page.
+- **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two views, its ids, its query); for anything else, a
+  case in `infoPageDef`; then the components in `pageComponents.ts`. Do not edit the window. Tabs show from two types on. `InfoLink` to a page without a definition is
   plain text and turns into a link once the page is there, so link to blocks already.
 - **Data:** the page's query is asked with `at` = the display time, on opening and then once a second while the window is
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
@@ -372,6 +373,10 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   column that sorts its table, both ways; rule in `modules/tableSort.ts`), `infoPage.css` (cards, facts,
   the table of a page of them all; import it scoped; lay out with `@container info`). `modules/infoPeriod.ts`: the 2 hours, the
   whole hours, boxes an hour.
+- **Rules for every page**, learnt from using the first ones: a table sorts by each of its figures and by name or number,
+  both ways, from its column heads (`SortHeader`; `list` when the rows are buttons); coloured bars carry a title and a key
+  right where they stand, not in a note further down; what looks like a button or an arrow does something on that page; a
+  thing drawn on a map opens its page.
 - **Colours** of what a machine does: `--tt-state-*` and `.state-*` in `skin.css`. Waiting is ink, as in the crane plan
   (`.wait-box`). Orange is digging in the yard, and nothing else.
 

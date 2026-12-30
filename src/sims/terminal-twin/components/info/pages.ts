@@ -2,24 +2,19 @@
  * The registry of info pages: the only place that knows which pages exist. The window takes everything from it (title,
  * path, tabs, machine picker, query, component), so a new page is an entry here and nothing in `InfoWindow.vue`:
  *  - a machine type: an entry in `MACHINE_PAGES`, with its two components, its ids and its worker query;
+ *  - its components: a name in `PageView` and an import in `pageComponents.ts`;
  *  - any other page: a case in `infoPageDef` (and a value in `modules/infoPages.ts` if there is none yet).
  * Links, tabs and path steps to it appear by themselves.
  */
-import type { Component } from 'vue'
 import type { ScenarioConfig } from '../../scenario/types'
 import type { InfoPage, MachineKind } from '../../modules/infoPages'
 import type { QueryKind } from '../../worker/protocol'
 import { yardCraneIds } from '../../modules/yardCranes'
 import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { t, type MessageKey } from '../../i18n/messages'
-import BlockPage from './BlockPage.vue'
-import QuayCranePage from './QuayCranePage.vue'
-import QuayCranesPage from './QuayCranesPage.vue'
-import YardPage from './YardPage.vue'
-import YardCranePage from './YardCranePage.vue'
-import YardCranesPage from './YardCranesPage.vue'
-import ShuttlePage from './ShuttlePage.vue'
-import ShuttlesPage from './ShuttlesPage.vue'
+
+/** The components of the pages, by name: `pageComponents.ts` has them, so that a page can import this file for its links. */
+export type PageView = 'QuayCranesPage' | 'QuayCranePage' | 'YardCranesPage' | 'YardCranePage' | 'ShuttlesPage' | 'ShuttlePage' | 'YardPage' | 'BlockPage'
 
 export interface InfoLinkTo {
   to: InfoPage
@@ -28,7 +23,7 @@ export interface InfoLinkTo {
 
 export interface InfoPageDef {
   /** Gets the query's answer as `data`, and `id` on a machine page. */
-  component: Component
+  view: PageView
   title: string
   /** The pages above it, top first. */
   path: InfoLinkTo[]
@@ -50,8 +45,8 @@ interface MachinePages {
   /** What a machine is called on screen, when that is not its id. */
   label?(id: string, config: ScenarioConfig): string
   query: QueryKind
-  type: Component
-  machine: Component
+  type: PageView
+  machine: PageView
 }
 
 const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
@@ -60,8 +55,8 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     all: 'info.sts.all',
     ids: (c) => c.sts.map((s) => s.id),
     query: 'quayCranes',
-    type: QuayCranesPage,
-    machine: QuayCranePage,
+    type: 'QuayCranesPage',
+    machine: 'QuayCranePage',
   },
   asc: {
     name: 'info.asc.name',
@@ -69,16 +64,16 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     ids: (c) => yardCraneIds(c).map((x) => x.id),
     label: yardCraneNameOf,
     query: 'yardCranes',
-    type: YardCranesPage,
-    machine: YardCranePage,
+    type: 'YardCranesPage',
+    machine: 'YardCranePage',
   },
   shc: {
     name: 'info.shc.name',
     all: 'info.shc.all',
     ids: (c) => (c.shcs ?? []).map((s) => s.id),
     query: 'shuttles',
-    type: ShuttlesPage,
-    machine: ShuttlePage,
+    type: 'ShuttlesPage',
+    machine: 'ShuttlePage',
   },
 }
 
@@ -95,14 +90,14 @@ const blockLinks = (config: ScenarioConfig): InfoLinkTo[] => [
 
 function yardPageDef(config: ScenarioConfig): InfoPageDef | null {
   if ((config.yard?.blocks ?? []).length === 0) return null
-  return { component: YardPage, title: t('info.yard.name'), path: [], tabs: mainTabs(config), machines: blockLinks(config), query: 'yard', entityId: null }
+  return { view: 'YardPage', title: t('info.yard.name'), path: [], tabs: mainTabs(config), machines: blockLinks(config), query: 'yard', entityId: null }
 }
 
 function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig): InfoPageDef | null {
   const ids = (config.yard?.blocks ?? []).map((b) => b.id)
   if (!ids.includes(page.id)) return null
   return {
-    component: BlockPage,
+    view: 'BlockPage',
     title: t('info.yard.block', { id: page.id }),
     path: [{ to: { page: 'yard' }, label: t('info.yard.name') }],
     tabs: [],
@@ -126,6 +121,6 @@ export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef
     query: m.query,
     machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: label(id) }))],
   }
-  if (page.page === 'machine') return { ...base, component: m.machine, title: label(page.id), path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
-  return { ...base, component: m.type, title: t(m.name), path: [], tabs: mainTabs(config), entityId: null }
+  if (page.page === 'machine') return { ...base, view: m.machine, title: label(page.id), path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
+  return { ...base, view: m.type, title: t(m.name), path: [], tabs: mainTabs(config), entityId: null }
 }

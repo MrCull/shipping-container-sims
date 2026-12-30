@@ -2,12 +2,13 @@
 /** All quay cranes: who is waiting, how each spent the last 2 hours, and which blocks the late boxes came from. */
 import { computed, ref } from 'vue'
 import HourBars from './HourBars.vue'
+import SortHeader from './SortHeader.vue'
 import StateBar from './StateBar.vue'
 import WaitBlocks from './WaitBlocks.vue'
-import TtTabs from '../ui/TtTabs.vue'
 import { inPeriod, minutes, periodText } from '../../modules/infoText'
-import { averageCrane, CRANE_SORTS, sortCranes, totalHourly, totalSplit, totalWaitBlocks, workRate, workTime, type CraneSort, type QuayCranesData } from '../../modules/quayCranes'
+import { averageCrane, sortCranes, totalHourly, totalSplit, totalWaitBlocks, workRate, workTime, type CraneColumn, type QuayCranesData } from '../../modules/quayCranes'
 import { craneStates, stateNow } from '../../modules/quayCraneText'
+import type { TableSort } from '../../modules/tableSort'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
@@ -18,11 +19,10 @@ const props = defineProps<{ data: QuayCranesData }>()
 const store = useTwinStore()
 const info = useInfoStore()
 
-const sort = ref<CraneSort>('waiting')
-const sorts = CRANE_SORTS.map((id) => ({ id, label: t(`info.sts.sort.${id}`) }))
+const sort = ref<TableSort<CraneColumn>>({ column: 'waiting', down: true })
 
 const period = computed(() => periodText(props.data.periodS))
-const rows = computed(() => sortCranes(props.data.cranes, sort.value))
+const rows = computed(() => sortCranes(props.data.cranes, sort.value.column, sort.value.down))
 const total = computed(() => totalSplit(props.data.cranes))
 const average = computed(() => averageCrane(props.data))
 const count = (n: number): string => store.fmt.number(n, 0)
@@ -107,26 +107,33 @@ const longest = computed(() => {
       <section class="card">
         <div class="title">
           <h3>{{ t('info.sts.every', { period }) }}</h3>
-          <TtTabs
-            v-model="sort"
-            :options="sorts"
-            :label="t('info.sort')"
-            testid="tt-info-sort"
-          />
         </div>
         <StateBar
           :states="craneStates(total)"
           legend="names"
           hide-bar
         />
-        <div
-          class="row head"
-          aria-hidden="true"
-        >
-          <span />
+        <div class="row head">
+          <SortHeader
+            v-model="sort"
+            list
+            column="number"
+            :label="t('info.sts.col.crane')"
+            :names-up="['number']"
+          />
           <span class="spent">{{ t('info.col.spent') }}</span>
-          <span>{{ t('info.sts.col.rate') }}</span>
-          <span>{{ t('info.sts.col.waited') }}</span>
+          <SortHeader
+            v-model="sort"
+            list
+            column="rate"
+            :label="t('info.sts.col.rate')"
+          />
+          <SortHeader
+            v-model="sort"
+            list
+            column="waiting"
+            :label="t('info.sts.col.waited')"
+          />
         </div>
         <button
           v-for="c in rows"
@@ -185,3 +192,10 @@ const longest = computed(() => {
 </template>
 
 <style scoped src="./infoPage.css"></style>
+<style scoped>
+@container info (min-width: 34.01rem) {
+  .row {
+    grid-template-columns: 6rem minmax(0, 1fr) 7rem 5.5rem;
+  }
+}
+</style>

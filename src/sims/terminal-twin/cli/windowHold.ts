@@ -67,9 +67,13 @@ export async function hold(): Promise<void> {
       pages.clear()
       stamp = now
     }
+    const inUse = new Set<string>()
     const taken = await Promise.all(
       shot.sizes.map(async (size) => {
-        const key = JSON.stringify([shot.scenario, shot.time, size.viewport, shot.scale])
+        // the HUD lays itself out for the width only, so a page serves any height
+        let key = JSON.stringify([shot.scenario, shot.time, size.viewport.width, shot.scale])
+        while (inUse.has(key)) key += '+'
+        inUse.add(key)
         let held = pages.get(key)
         // an edit saved just before this command: give Vite time to reach the page
         if (held) await held.page.waitForTimeout(700)

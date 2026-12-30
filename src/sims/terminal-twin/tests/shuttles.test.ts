@@ -130,12 +130,14 @@ describe('all shuttles', () => {
     expect(totalHourly(data.shuttles)).toHaveLength(data.shuttles[0].hourly.length)
   })
 
-  it('sorts by boxes, time without a job or number', () => {
+  it('sorts by boxes, rate, time without a job or number', () => {
     const boxes = sortShuttles(data.shuttles, 'boxes').map((s) => s.periodBoxes)
     expect(boxes).toEqual([...boxes].sort((a, b) => b - a))
     const idle = sortShuttles(data.shuttles, 'idle').map((s) => s.split.idle)
     expect(idle).toEqual([...idle].sort((a, b) => b - a))
-    expect(sortShuttles(data.shuttles, 'number').map((s) => s.id)).toEqual(data.shuttles.map((s) => s.id))
+    const rates = sortShuttles(data.shuttles, 'rate', false).flatMap((s) => workRate([s]) ?? [])
+    expect(rates).toEqual([...rates].sort((a, b) => a - b))
+    expect(sortShuttles(data.shuttles, 'number', false).map((s) => s.id)).toEqual(data.shuttles.map((s) => s.id))
     expect(workTime(data.shuttles[0].split)).toBeGreaterThan(0)
   })
 })
