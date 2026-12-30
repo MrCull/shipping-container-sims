@@ -9,7 +9,7 @@ import * as THREE from 'three'
 import { terminalForScenario } from '../terminals'
 import type { SceneryContext, TerminalScenery } from '../terminals/types'
 import { jaggedRidge, ridge } from './backdropGeometry'
-import { unlitAtNight } from './floodlight'
+import { landAtNight } from './floodlight'
 import { withGroundDetail } from './groundDetail'
 import { clipMeshToHalfSpace } from './meshClip'
 import type { InfraAssetName, InfraAssets } from './infrastructureAssets'
@@ -87,7 +87,7 @@ export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number, wat
   group.name = `backdrop-${scenery.kind}`
   const disposables: { dispose(): void }[] = []
   const flat = (color: string) => {
-    const m = unlitAtNight(new THREE.MeshLambertMaterial({ color, flatShading: true }))
+    const m = landAtNight(new THREE.MeshLambertMaterial({ color, flatShading: true }))
     disposables.push(m)
     return m
   }
@@ -119,7 +119,7 @@ export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number, wat
     models: 'procedural',
     useModels: (assets) => {
       if (modelParts.length === 0 || backdrop.models === 'glb') return
-      const material = unlitAtNight(assets.material.clone()) // the terminal's own infrastructure stays lit
+      const material = landAtNight(assets.material.clone()) // the terminal's own infrastructure stays lit
       disposables.push(material)
       for (const [part, asset] of modelParts) {
         const mesh = group.getObjectByName(part) as THREE.Mesh | undefined

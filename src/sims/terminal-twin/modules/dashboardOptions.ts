@@ -19,8 +19,12 @@ import {
 
 /** Locale-aware formatting supplied by the component (from the store's formatter). */
 export interface ChartFormat {
-  /** A sim time (s) as an axis label. */
+  /** A sim time (s) to the second, for tooltips. */
   time(s: number): string
+  /** A sim time (s) without seconds, for axes and zoom handles. */
+  axisTime(s: number): string
+  /** The wall-clock time (epoch ms) of sim time 0. */
+  startMs: number
   value(unit: KpiUnit, v: number): string
 }
 
@@ -49,13 +53,26 @@ function chartInk(theme: ChartTheme) {
   }
 }
 
+/**
+ * A time axis counts in wall-clock ms, not in sim seconds, so ECharts puts its ticks on round clock times (a run may
+ * start at any time of day) at every zoom level.
+ */
+function clockAxis(fmt: ChartFormat) {
+  const toMs = (s: number) => fmt.startMs + s * 1000
+  const toS = (ms: number) => (ms - fmt.startMs) / 1000
+  return { toMs, toS, label: (ms: number) => fmt.axisTime(toS(ms)) }
+}
+/** No tick closer than a minute: the labels carry no seconds. */
+const MIN_TICK_MS = 60_000
+
 /** Marker size for line points (>= 8 px per the dataviz spec, smaller on dense lines). */
 const MARKER_PX = 8
 
 export function lineChartOption(chart: KpiChartData, fmt: ChartFormat, theme: ChartTheme = 'dark'): EChartsCoreOption {
   const { TEXT, MUTED, GRID, SURFACE, textStyle, axisCommon, tooltipCommon } = chartInk(theme)
+  const { toMs, toS, label } = clockAxis(fmt)
   const keep = downsampleEvery(chart.x.length, POINT_BUDGET)
-  const x = keep.map((i) => chart.x[i])
+  const x = keep.map((i) => toMs(chart.x[i]))
   const dense = chart.x.length > 48
   return {
     backgroundColor: SURFACE,
@@ -76,15 +93,16 @@ export function lineChartOption(chart: KpiChartData, fmt: ChartFormat, theme: Ch
           const v = p.value[1]
           return `${p.marker}${p.seriesName}: ${v === null ? t('unit.none') : fmt.value(chart.unit, v)}`
         })
-        return [fmt.time(params[0].axisValue), ...rows].join('<br/>')
+        return [fmt.time(toS(params[0].axisValue)), ...rows].join('<br/>')
       },
     },
     xAxis: {
-      type: 'value',
+      type: 'time',
       min: 'dataMin',
       max: 'dataMax',
+      minInterval: MIN_TICK_MS,
       ...axisCommon,
-      axisLabel: { color: MUTED, formatter: (v: number) => fmt.time(v), hideOverlap: true },
+      axisLabel: { color: MUTED, formatter: (v: number) => label(v), hideOverlap: true },
     },
     yAxis: {
       type: 'value',
@@ -101,7 +119,7 @@ export function lineChartOption(chart: KpiChartData, fmt: ChartFormat, theme: Ch
         filterMode: 'none',
         borderColor: GRID,
         textStyle: { color: MUTED },
-        labelFormatter: (v: number) => fmt.time(v),
+        labelFormatter: (v: number) => label(v),
       },
     ],
     series: chart.lines.map((line, i) => {
@@ -153,7 +171,7 @@ export function heatmapOption(heat: YardHeatmap, fmt: ChartFormat, theme: ChartT
     grid: { left: 64, right: 24, top: 12, bottom: 64 },
     xAxis: {
       type: 'category',
-      data: heat.hours.map((h) => fmt.time(h)),
+      data: heat.hours.map((h) => fmt.axisTime(h)),
       ...axisCommon,
       splitArea: { show: false },
       axisLabel: { color: MUTED, hideOverlap: true },
@@ -261,6 +279,7 @@ export function bayRange(bays: readonly number[]): string {
 
 export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartTheme = 'dark'): EChartsCoreOption {
   const { pal, TEXT, MUTED, GRID, SURFACE, textStyle, axisCommon, tooltipCommon } = chartInk(theme)
+  const { toMs, toS, label } = clockAxis(fmt)
   const phaseName = (p: TimelinePhase) => t(PHASE_LABELS[p])
   return {
     backgroundColor: SURFACE,
@@ -274,7 +293,7 @@ export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartThe
         const [row, start, end, phase, detail] = p.value
         return [
           model.rows[row].label,
-          `${phaseName(phase)}: ${fmt.time(start)} – ${fmt.time(end)}`,
+          `${phaseName(phase)}: ${fmt.time(toS(start))} – ${fmt.time(toS(end))}`,
           detail,
         ].join('<br/>')
       },
@@ -284,14 +303,15 @@ export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartThe
     grid: { left: 120, right: 20, top: 34, bottom: 62 },
     dataZoom: [
       { type: 'inside', xAxisIndex: 0, filterMode: 'weakFilter' },
-      { type: 'slider', xAxisIndex: 0, height: 18, bottom: 8, filterMode: 'weakFilter', borderColor: GRID, textStyle: { color: MUTED }, labelFormatter: (v: number) => fmt.time(v) },
+      { type: 'slider', xAxisIndex: 0, height: 18, bottom: 8, filterMode: 'weakFilter', borderColor: GRID, textStyle: { color: MUTED }, labelFormatter: (v: number) => label(v) },
     ],
     xAxis: {
-      type: 'value',
-      min: 0,
-      max: Math.max(model.endS, 1),
+      type: 'time',
+      min: toMs(0),
+      max: toMs(Math.max(model.endS, 1)),
+      minInterval: MIN_TICK_MS,
       ...axisCommon,
-      axisLabel: { color: MUTED, formatter: (v: number) => fmt.time(v), hideOverlap: true },
+      axisLabel: { color: MUTED, formatter: (v: number) => label(v), hideOverlap: true },
     },
     yAxis: {
       type: 'category',
@@ -323,7 +343,7 @@ export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartThe
       },
       data: model.bars
         .filter((b) => b.phase === phase)
-        .map((b) => [b.row, b.startS, b.endS, b.phase, b.detail]),
+        .map((b) => [b.row, toMs(b.startS), toMs(b.endS), b.phase, b.detail]),
     })),
   }
 }

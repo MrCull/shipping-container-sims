@@ -287,7 +287,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   work package per crane-split assignment, open bars closed at now); `modules/dashboardModel.ts` (`KPI_GROUPS`,
   `groupsWithData`, `buildGroupCharts`, `downsampleEvery`, `POINT_BUDGET` 1500, `buildYardHeatmap`, `blockFillPct`);
   `modules/dashboardOptions.ts` (option builders, `import type` only from echarts, `ChartFormat` from `store.fmt`,
-  `buildGanttModel`); `modules/dashboardPalette.ts`.
+  `buildGanttModel`; time axes count in wall-clock ms, so their ticks fall on round clock times); `modules/dashboardPalette.ts`.
 - Charts: one line per entity, at most `MAX_SERIES` 8 (rest counted "N more not shown"), `sampling: 'lttb'`, inside and
   slider zoom, an HTML "Table view" of run totals per chart. Heatmap: block x hour of `yard.fill-pct`, one-hue blue
   ramp 0 to 100 %, plus a live "now" fill per block. Gantt: custom series per phase with an HTML legend.
@@ -744,7 +744,7 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
 
 ## Keyboard shortcuts and keyboard camera
 
-`modules/shortcuts.ts` (`shortcutFor`, `SHORTCUT_HELP`, rendered by `ShortcutHelp.vue`; add new keys there) ->
+`modules/shortcuts.ts` (`shortcutFor`, `SHORTCUT_HELP`, rendered by `ShortcutHelp.vue`, which on a touch device puts `TOUCH_HELP` first and folds the keys away; add new keys there) ->
 `composables/useTwinShortcuts.ts`. Space pause/resume (`preventDefault`), `0` pause, `.` step (repeat allowed), `F`
 follow, `N` follow next truck, Esc, `B` dashboard, `O` overlays master, `L` feed, `I` inspector, `P` perf overlay, `K Y
 G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). Ignored with Ctrl/Meta/Alt, in typing

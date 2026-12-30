@@ -92,18 +92,42 @@ export function patchFloodlight(shader: Shader): void {
   Object.assign(shader.uniforms, uniforms)
   shader.fragmentShader = shader.fragmentShader
     .replace('#include <common>', '#include <common>\nuniform sampler2D floodMap;\nuniform vec4 floodFrame;\nuniform float floodGlow;')
+    // in front of `main`, where the position in view space is declared
+    .replace(
+      'void main() {',
+      /* glsl */ `float lampHere() {
+  vec3 at = cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition;
+  return texture2D( floodMap, ( at.xz - floodFrame.xy ) * floodFrame.zw ).r;
+}
+void main() {`,
+    )
     .replace(
       '#include <lights_fragment_end>',
       /* glsl */ `#include <lights_fragment_end>
   if ( floodGlow > 0.0 ) {
     mat3 floodWorld = transpose( mat3( viewMatrix ) );
-    vec3 floodAt = cameraPosition - floodWorld * vViewPosition;
-    float lamp = texture2D( floodMap, ( floodAt.xz - floodFrame.xy ) * floodFrame.zw ).r;
+    float lamp = lampHere();
     // the lamps stand all round, so a wall gets about half of what level ground does
     float facing = 0.5 + 0.5 * max( 0.0, ( floodWorld * normal ).y );
     reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 1.0, 0.86, 0.66 ) * ( 1.35 * floodGlow * lamp * facing );
   }`,
     )
+}
+
+/** Land that runs from under the masts out into the dark (truck park, access road, verges): lit where a lamp reaches it. */
+export function patchLandAtNight(shader: Shader): void {
+  patchFloodlight(shader)
+  shader.fragmentShader = shader.fragmentShader.replace(
+    '#include <color_fragment>',
+    '#include <color_fragment>\n  if ( floodGlow > 0.0 ) diffuseColor.rgb *= 1.0 - 0.88 * floodGlow * ( 1.0 - min( 1.0, 2.0 * lampHere() ) );',
+  )
+}
+
+/** `patchLandAtNight` for a plain material with no patch of its own. */
+export function landAtNight<T extends THREE.Material>(material: T): T {
+  material.onBeforeCompile = patchLandAtNight
+  material.customProgramCacheKey = () => 'land-at-night'
+  return material
 }
 
 /** The land outside the fence has no lamps: it goes dark, so the terminal stands out. */

@@ -127,7 +127,7 @@ export class AtmosphereRig {
     scene.add(this.hemi, this.sun, this.sun.target)
 
     // High-mast poles (always visible) and their glow (night only).
-    const spots = mastSpots({ config: model.config, blocks: model.blockList }) // same spots as the phase 2 mast models (TT-28)
+    const spots = mastSpots({ config: model.config, blocks: model.blockList, landside: model.landside }) // same spots as the phase 2 mast models (TT-28)
     this.spots = spots
     this.mastCount = Math.min(spots.length, MAX_MASTS)
     const poleGeo = new THREE.CylinderGeometry(0.35, 0.6, 30, 6)

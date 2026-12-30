@@ -16,6 +16,8 @@ const info = useInfoStore()
 const twin = useTwinStore()
 
 const most = computed(() => Math.max(1, ...props.blocks.map((b) => b.wanted)))
+/** Room above the bars for the most cranes that wait for one block (a line each), never less than two, so the bars rarely move. */
+const waitingLines = computed(() => Math.max(2, ...props.blocks.map((b) => b.waitingSts.length)))
 const at = computed(() => props.blocks.findIndex((b) => b.id === props.current))
 const beside = (by: number): string => props.blocks[(at.value + by + props.blocks.length) % props.blocks.length].id
 const open = (id: string): void => info.open({ page: 'block', id })
@@ -81,6 +83,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
       <div
         ref="bars"
         class="bars"
+        :style="{ '--waiting-lines': waitingLines }"
       >
         <button
           v-for="b in blocks"
@@ -185,10 +188,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   font-size: var(--tt-text-sm);
 }
 
-/* a waiting quay crane, by name; two of them take a line each */
+/* the waiting quay cranes, by name, a line each */
 .waiting {
   display: grid;
-  height: 2.2rem;
+  height: calc(var(--waiting-lines) * 1.1em + 0.6rem);
   color: var(--tt-danger);
   font-size: 0.72rem;
   font-weight: 650;

@@ -426,6 +426,17 @@ const en = {
 
   // Keyboard shortcuts (help overlay)
   'shortcuts.title': 'Keyboard shortcuts',
+  'shortcuts.touch.title': 'Touch controls',
+  'shortcuts.touch.keyboard': 'With a mouse or keyboard',
+  'shortcuts.touch.drag': 'Drag',
+  'shortcuts.touch.pinch': 'Pinch',
+  'shortcuts.touch.twoFingers': 'Two fingers',
+  'shortcuts.touch.tap': 'Tap',
+  'shortcuts.touch.tapName': 'Tap the name',
+  'shortcuts.touch.doubleTap': 'Double tap',
+  'shortcuts.touch.zoom': 'Zoom in and out',
+  'shortcuts.touch.name': 'Show the name of a ship, crane, vehicle or container',
+  'shortcuts.touch.inspect': 'Open its details',
   'shortcuts.close': 'Close',
   'shortcuts.inputsNote': 'Shortcuts are ignored while typing in a field.',
   'shortcuts.key.space': 'Space',

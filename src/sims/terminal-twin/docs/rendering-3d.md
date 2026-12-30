@@ -702,7 +702,9 @@ top is clipped over every open bay (needed so a crane never works under a solid 
   the quay). `yard-markings.glb` holds two markings side by side; the loader re-centres the parts.
 - Masts (`mastSpots`, shared with the night glow; at most `MAX_MASTS` 400) stand only mid-gap between neighbouring blocks
   and beside the outermost blocks, never inside a block footprint (`BLOCK_FOOTPRINT_HALF_X_M`): a block's centre line is
-  where its ASCs travel. `tests/infrastructure.test.ts` asserts this for every preset and fixture.
+  where its ASCs travel. Beyond the yard `landsideMastSpots` lines the truck road, the access road, the gate and its queue,
+  from the landside graph alone, and leaves out a spot within `MAST_ROAD_CLEARANCE_M` of a line trucks drive.
+  `tests/infrastructure.test.ts` asserts all this for every preset and fixture.
 - **Far tier (#249):** `modules/farTier.ts`. Yard fences, ASC rails and masts (`FAR_TIER`: 220, 220 and 350 m) draw as
   12-triangle box stand-ins (`standInGeometry`: the source's bounding box, UV of its largest upward-facing triangle, footprint of its lower 60 %, so the same atlas
   swatch and the same material) beyond that 3D distance from the camera. The choice is per instance (`FarTierSelector`,
@@ -833,7 +835,9 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   `floodMapOf(mastSpots)` works out once per scenario how bright every 4 m cell is; the concrete, asphalt and box materials
   read that map once (`patchFloodlight`, no draw call), scaled by `floodGlow`. Cranes, shuttles and ships are lit by the
   sun light, which at night stands for all lamps together (`NIGHT_LAMPS`, warm, from high above). Land outside the terminal goes
-  dark: `patchUnlitAtNight` / `unlitAtNight` on grass, country, the backdrop's plain and GLB materials, and the facade material.
+  dark: `unlitAtNight` on the trees. Land that runs out from under the masts into the dark (grass,
+  country, the backdrop's plain and GLB materials with the port road, the truck park of the facade material) is lit where
+  a lamp reaches it (`patchLandAtNight`, `landAtNight`).
 - **Daylight on entry (#171, #192):** every run launch sets `store.lockDaylight = true` (`launch` in
   `store/twinStore.ts`), for fixtures and presets alike; Reset turns it back on. The top-bar Daylight toggle changes it
   for that run only. Presets start at 08:00 local (`clockStart(8 * 3600)`; the setup dialog's default is Monday 08:00);

@@ -5,7 +5,7 @@
  * gets fields, scrub and dark tree clumps.
  */
 import type * as THREE from 'three'
-import { patchFloodlight, patchUnlitAtNight } from './floodlight'
+import { patchFloodlight, patchLandAtNight } from './floodlight'
 import { patchStackShade } from './stackShade'
 import { surfaceTextures } from './surfaceTextures'
 
@@ -57,7 +57,7 @@ export function withGroundDetail<T extends THREE.Material>(material: T, kind: Gr
     if (kind === 'concrete' || kind === 'asphalt') {
       patchFloodlight(shader)
       patchStackShade(shader)
-    } else patchUnlitAtNight(shader) // outside the terminal
+    } else patchLandAtNight(shader) // outside the terminal, or on its edge
   }
   material.customProgramCacheKey = () => `ground-${kind}`
   return material

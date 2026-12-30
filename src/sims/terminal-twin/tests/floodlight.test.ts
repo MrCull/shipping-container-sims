@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { floodMapOf, lampLight, patchFloodlight, patchUnlitAtNight, type FloodMap } from '../modules/floodlight'
+import { floodMapOf, lampLight, patchFloodlight, patchLandAtNight, patchUnlitAtNight, type FloodMap } from '../modules/floodlight'
 
 const at = (m: FloodMap, x: number, z: number): number => m.data[Math.floor((z - m.frame[1]) / m.cellM) * m.cols + Math.floor((x - m.frame[0]) / m.cellM)]!
 
@@ -25,11 +25,12 @@ describe('light under the high masts', () => {
   })
 })
 
-it.each(['standard', 'lambert'] as const)('both patches find their places in the %s shader of this three.js', (name) => {
-  for (const [patch, added] of [[patchFloodlight, 'texture2D( floodMap'], [patchUnlitAtNight, '* floodGlow']] as const) {
+it.each(['standard', 'lambert'] as const)('the patches find their places in the %s shader of this three.js', (name) => {
+  for (const [patch, added] of [[patchFloodlight, 'texture2D( floodMap'], [patchUnlitAtNight, '* floodGlow'], [patchLandAtNight, '* lampHere() )']] as const) {
     const shader = { uniforms: {}, fragmentShader: THREE.ShaderLib[name].fragmentShader }
     patch(shader)
     expect(shader.fragmentShader).toContain('uniform float floodGlow;')
     expect(shader.fragmentShader).toContain(added)
+    expect(shader.fragmentShader.split('float lampHere()').length - 1).toBe(patch === patchUnlitAtNight ? 0 : 1)
   }
 })
