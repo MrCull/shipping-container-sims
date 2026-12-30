@@ -1,13 +1,14 @@
 <script setup lang="ts">
 /**
  * Bay viewer popup (spec #106, #115): the window round the views of one vessel, picked with the switch at the top right:
- * This bay (`bay/ThisBay.vue`) or the crane plan (`CranePlanView.vue`). All the grouping and status logic is the pure
+ * This bay (`bay/ThisBay.vue`), the whole ship (`bay/WholeShip.vue`) or the crane plan (`CranePlanView.vue`). All the grouping and status logic is the pure
  * view-model in `modules/bayView.ts`; the components only draw it. Refreshes once a second while open (never per frame).
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import CranePlanView from './CranePlanView.vue'
 import BayCellTip from './bay/BayCellTip.vue'
 import ThisBay from './bay/ThisBay.vue'
+import WholeShip from './bay/WholeShip.vue'
 import TtIcon from './ui/TtIcon.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
 import { useFollowCrane } from '../composables/useFollowCrane'
@@ -127,6 +128,11 @@ onBeforeUnmount(() => {
     </p>
 
     <CranePlanView v-else-if="store.bayViewMode === 'crane-plan'" />
+
+    <WholeShip
+      v-else-if="store.bayViewData && store.bayViewMode === 'ship'"
+      :data="store.bayViewData"
+    />
 
     <ThisBay
       v-else-if="store.bayViewData"
