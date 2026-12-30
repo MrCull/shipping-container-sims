@@ -206,6 +206,8 @@ export interface ReplicatePlan {
   scenario: ScenarioConfig
   /** The `tt:run` command line that reproduces this replicate. */
   command: string
+  /** Set by `--before`: run this replicate with the code (engine, presets, fixtures) of the checkout in `dir`. */
+  before?: { dir: string; file: ExperimentFile; options: ExperimentOptions }
 }
 
 export interface ReplicateResult {
@@ -608,6 +610,24 @@ export function planExperiment(file: ExperimentFile, options: ExperimentOptions 
       replicates.push({ config: config.name, seed, scenario, command: commandFor(base.flag, config, seed, length) })
   }
   return { file, warnings, configs, seeds, baseline: file.baseline ?? configs[0].name, ...length, base: file.base, replicates }
+}
+
+/** Names of the two configs of a `--before` experiment. */
+export const BEFORE = 'before'
+export const AFTER = 'after'
+
+/**
+ * Turns an experiment into "this checkout against another one" (`tt:experiment --before`): its one config, or the bare
+ * base, runs with the other commit's code as `before` (the baseline) and with this code as `after`.
+ */
+export function planBeforeAfter(file: ExperimentFile, before: { dir: string; commit: string }, options: ExperimentOptions = {}): ExperimentPlan {
+  const own = expandConfigs(file)
+  if (own.length > 1) throw new ExperimentError(`--before compares two commits on one config; this file has ${own.length}: ${own.map((c) => c.name).join(', ')}`)
+  const plan = planExperiment({ ...file, grid: undefined, configs: [BEFORE, AFTER].map((name) => ({ ...own[0], name })), baseline: BEFORE }, options)
+  const replicates = plan.replicates.map((r) =>
+    r.config === BEFORE ? { ...r, command: `${r.command} # at ${before.commit}`, before: { dir: before.dir, file: plan.file, options } } : r,
+  )
+  return { ...plan, replicates }
 }
 
 /** Run one replicate; an executor that throws gives an `invalid: error` result instead of ending the experiment. */

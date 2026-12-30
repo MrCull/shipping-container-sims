@@ -110,12 +110,14 @@ equals that slice of the uninterrupted run. Handlers are not in snapshots: pass 
 Guide, example files and how to read the report: [experiments.md](experiments.md). This section is the flag and field reference.
 
 ```
-pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
+pnpm run tt:experiment <experiment.json> [--before REF] [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
 ```
 
 Runs every config of an experiment file on every seed, then compares each config with the baseline config seed by
 seed. Flags (#317):
 
+- `--before REF`: compares this checkout with another commit on the file's one config (guide: experiments.md, **Did my change help?**).
+  The other commit runs from a temporary worktree (`cli/refWorktree.ts`), its replicates through `cli/experimentBefore.ts`.
 - `--jobs N` (default the CPU count): replicates run at once, each in a forked worker process
   (`cli/experimentWorker.ts`, under the tsx loader). `--jobs 1` runs them in process, one after another. Results come
   back in plan order, so the report does not depend on scheduling (`tests/experiment-parallel.test.ts`).

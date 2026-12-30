@@ -1,7 +1,7 @@
 /**
  * `tt:experiment` CLI (logic; `experimentRun.ts` is the process entry point).
  *
- *   pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--yes] [--dry-run]
+ *   pnpm run tt:experiment <experiment.json> [--before REF] [--jobs N] [--out DIR] [--yes] [--dry-run]
  *
  * Validates and plans the experiment, prints the configs and a wall-time estimate, takes the machine-wide heavy lock
  * (as `scripts/bg.sh run --heavy` does; skipped under `BG_HEAVY_HELD=1`), runs the replicates in up to `--jobs` worker
@@ -23,6 +23,7 @@ import {
   EXPERIMENT_SWEEP_EVERY,
   ExperimentError,
   assembleReport,
+  planBeforeAfter,
   executeReplicateHeadless,
   executeSafely,
   planExperiment,
@@ -36,11 +37,15 @@ import {
   type ReplicateResult,
 } from './experiment'
 import { acquireHeavyLock } from './heavyLock'
+import { UsageError as RefError } from './looksPlan'
+import { addWorktree, removeWorktrees, resolveRef, worktreeRoot } from './refWorktree'
 import { ARRIVAL_STOWS, isArrivalStow } from '../scenario/robBays'
 
-export const EXPERIMENT_USAGE = `Usage: pnpm run tt:experiment <experiment.json> [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
+export const EXPERIMENT_USAGE = `Usage: pnpm run tt:experiment <experiment.json> [--before REF] [--jobs N] [--out DIR] [--arrival-stow NAME] [--yes] [--dry-run]
 
   <experiment.json>  Experiment file (format terminal-twin-experiment, version 1)
+  --before <ref>     Compare this checkout with another commit (a commit, a branch or pr/<number>) on the file's one config:
+                     "before" runs that commit's engine and scenarios, "after" the ones here
   --jobs <n>         Replicates run at once, in worker processes (default the CPU count; 1 runs them in process)
   --out <dir>        Output directory (default .tt-experiments/<timestamp>/): report.json, report.md and
                      replicates/<config>/<seed>.summary.json
@@ -274,11 +279,15 @@ export async function runExperimentCli(
   print: (line: string) => void = console.log,
   options: ExperimentCliOptions = {},
 ): Promise<number> {
+  /** `--before`: the temporary folder, and the worktrees made in it so far. */
+  let root = ''
+  const worktrees: string[] = []
   try {
     const { values, positionals } = parseArgs({
       args: argv,
       options: {
         out: { type: 'string' },
+        before: { type: 'string' },
         jobs: { type: 'string' },
         'arrival-stow': { type: 'string' },
         yes: { type: 'boolean', default: false },
@@ -304,9 +313,11 @@ export async function runExperimentCli(
     }
     const arrivalStow = values['arrival-stow']
     if (arrivalStow !== undefined && !isArrivalStow(arrivalStow)) throw new UsageError(`Bad --arrival-stow "${arrivalStow}" (${ARRIVAL_STOWS.join(' | ')})`)
-    const plan = planExperiment(file, { arrivalStow })
+    const commit = values.before === undefined ? null : resolveRef(values.before)
+    if (commit !== null) root = worktreeRoot()
+    const plan = commit === null ? planExperiment(file, { arrivalStow }) : planBeforeAfter(file, { dir: join(root, 'before'), commit: commit.slice(0, 7) }, { arrivalStow })
     for (const w of plan.warnings) print(`Warning: ${w}`)
-    const inProcess = Boolean(options.executeReplicate) || jobs === 1
+    const inProcess = Boolean(options.executeReplicate) || (jobs === 1 && commit === null)
     const estimate = estimateExperiment(plan, inProcess ? 1 : jobs, options.perfBaseline)
     print(`Experiment "${file.name}"`)
     print(`Configs (${plan.configs.length}): ${plan.configs.map((c) => (c.name === plan.baseline ? `${c.name} (baseline)` : c.name)).join(', ')}`)
@@ -335,6 +346,11 @@ export async function runExperimentCli(
         ? null
         : await acquireHeavyLock({ holder: `tt:experiment ${out}`, onWait: (m) => print(`tt:experiment: ${m}`) })
     try {
+      if (commit !== null) {
+        print(`Checking out ${values.before} (${commit.slice(0, 7)}) as "before"`)
+        worktrees.push('before')
+        addWorktree(commit, root, 'before')
+      }
       const startedAt = new Date().toISOString()
       const started = Date.now()
       const total = plan.replicates.length
@@ -385,11 +401,13 @@ export async function runExperimentCli(
       print(`Error: ${err.message}`)
       return 2
     }
-    if (err instanceof UsageError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
+    if (err instanceof UsageError || err instanceof RefError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
       print(`Error: ${(err as Error).message}`)
       print(EXPERIMENT_USAGE)
       return 2
     }
     throw err
+  } finally {
+    if (root) removeWorktrees(root, worktrees)
   }
 }

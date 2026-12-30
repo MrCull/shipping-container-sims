@@ -1,0 +1,37 @@
+{
+  "format": "terminal-twin-experiment",
+  "version": 1,
+  "name": "Peak day, this checkout against another commit",
+  "description": "For a change to the engine, the layout or a preset: run it with --before origin/main.",
+  "base": {
+    "preset": "TTI Algeciras, peak day"
+  },
+  "warmUpS": 0,
+  "horizonS": 43200,
+  "seeds": {
+    "count": 8,
+    "from": 1
+  },
+  "primary": {
+    "kpi": "grossMovesPerHour"
+  },
+  "guards": [
+    {
+      "kpi": "truckTurnaroundS",
+      "tolerance": {
+        "pct": 5
+      }
+    },
+    {
+      "kpi": "shcBusyPct",
+      "tolerance": {
+        "abs": 2
+      }
+    }
+  ],
+  "configs": [
+    {
+      "name": "as it is"
+    }
+  ]
+}
