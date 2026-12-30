@@ -157,6 +157,7 @@ test('leaving keeps the stored sound choice untouched', { tag: '@yard' }, async 
   await open(page, TRACER, '2026-10-26T13:00:00.000Z')
   expect((await atmosphere(page)).soundGain).toBeCloseTo(0.4)
   await page.locator('.back-btn').click()
+  await page.getByTestId('leave-sim-go').click()
   await page.waitForURL((url) => url.pathname === '/')
   // the entry unmute is a hold: nothing is written to storage
   const stored = await page.evaluate(() => JSON.parse(window.localStorage.getItem('shipping-container-sims') ?? '{}').global?.soundMuted)

@@ -55,7 +55,7 @@ export type ShiftStatus = 'playing' | 'complete' | 'failed'
  * `intro` (the intro modal), `player` (the pause menu), `animation` (a crane move is playing), `hidden` (the tab),
  * `ready` (the short "3, 2, 1, Go" cue after a screen closes, owner round 8).
  */
-export type PauseReason = 'intro' | 'player' | 'animation' | 'hidden' | 'ready'
+export type PauseReason = 'intro' | 'player' | 'animation' | 'hidden' | 'ready' | 'leaving'
 
 /** `timeout`: the shift clock ran out. `blocked`: no legal move exists (including a mandatory receipt with no space). */
 export type FailureReason = 'timeout' | 'blocked'

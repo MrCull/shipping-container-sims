@@ -44,6 +44,7 @@ const en = {
   'sounds.hornLarge': 'Vessel horn',
   'sounds.complete': 'Scenario complete',
   // Root view
+  'twin.leaveWarning': 'This run will end. Anything you have not saved is lost.',
   'twin.webglUnavailable': '3D view unavailable: WebGL could not start in this browser. The simulation still runs.',
   'twin.runningFlatOut': 'Running flat out…',
   'twin.scenarioComplete': 'Scenario complete · {reason} · {moves} moves',

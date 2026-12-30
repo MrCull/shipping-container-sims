@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onUnmounted, shallowRef } from 'vue'
-import { useRouter } from 'vue-router'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import AudioControls from '@/components/AudioControls.vue'
+import LeaveSimDialog from '@/components/LeaveSimDialog.vue'
+import { useLeaveConfirm } from '@/composables/useLeaveConfirm'
 import { useSimRegistry } from '@/composables/useSimRegistry'
 import { watchSimHead } from '@/composables/useSiteHead'
 import { useGameStore as useStowageMasterStore } from '@/sims/stowage-master/store/gameStore'
 import { useSimsStore } from '@/stores/sims'
+import type { LeaveGuard } from '@/types/sim'
 import { rememberLastPlayed } from '@/utils/lastPlayed'
+import { RESET_PATH } from '@/utils/smokeReset'
 
 const props = defineProps<{
   simId: string
@@ -23,7 +27,10 @@ if (store.sims.length === 0) {
 
 const sim = computed(() => store.getById(props.simId))
 
-const activeSim = shallowRef<{ advancedAudio?: { label: string; open: () => void } }>()
+const activeSim = shallowRef<{ advancedAudio?: { label: string; open: () => void }; leaveGuard?: LeaveGuard }>()
+const { asking, warning, confirmLeave, answer } = useLeaveConfirm(() => activeSim.value?.leaveGuard)
+// Every way out asks: the MENU button, a sim's own menu button and the browser's back button or swipe.
+onBeforeRouteLeave((to) => to.path === RESET_PATH || confirmLeave())
 const asyncComponent = computed(() => {
   if (!sim.value || sim.value.status !== 'playable') return null
   return defineAsyncComponent(sim.value.component)
@@ -39,9 +46,9 @@ function goHome() {
   router.push({ name: 'home' })
 }
 
-function handleMenuClick() {
+async function handleMenuClick() {
   if (props.simId === 'stowage-master' && stowageStore.phase !== 'start') {
-    stowageStore.returnToStartMenu()
+    if (await confirmLeave()) stowageStore.returnToStartMenu()
     return
   }
   goHome()
@@ -168,6 +175,12 @@ onUnmounted(() => {
         </button>
       </div>
     </main>
+
+    <LeaveSimDialog
+      v-if="asking"
+      :warning="warning"
+      @answer="answer"
+    />
   </div>
 </template>
 
