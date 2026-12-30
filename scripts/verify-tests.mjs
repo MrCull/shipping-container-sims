@@ -7,7 +7,7 @@
  * Unit tests: those the changed paths need (`unit-select.mjs --run [base]`), or every one with `--all`. Then, when
  * smoke-select picks the `weight` group for the same paths, the render budget smoke (draw calls and triangles at fixed
  * cameras, about half a minute with its build): it is the one browser test a change to the 3D view often breaks unseen
- * (#509). The other selected groups are only named, with the command that runs them. No browser: a warning, not a failure.
+ * (#509). It runs after a failed unit test too, so that one run names both. The other selected groups are only named, with the command that runs them. No browser: a warning, not a failure.
  *
  * Test: node --test scripts/test-verify-tests.mjs
  */
@@ -40,7 +40,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = fileURLToPath(new URL('..', import.meta.url))
   const run = (cmd, args, env = {}) => {
     const { status } = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: { ...process.env, ...env } })
-    if (status !== 0) process.exit(status ?? 1)
+    if (status !== 0) process.exitCode = status ?? 1
   }
   const args = process.argv.slice(2).filter((a) => a !== '--all')
   if (args.length < process.argv.length - 2) run('pnpm', ['test'])
@@ -58,4 +58,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   // `verify:checks` has just built dist/, so the run's second server serves that instead of building it again
   if (plan.run) run('pnpm', ['run', 'test:smoke', '--project=dev', '--grep', '@weight', '--trace', 'off'], { SMOKE_PROD_PREBUILT: '1', SMOKE_PROD_DIR: 'dist' })
   for (const line of plan.lines) console.log(line)
+  if (process.exitCode) console.error('verify: FAILED, see above')
 }

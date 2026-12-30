@@ -4,8 +4,9 @@
 #
 # Settled by the script (the resolvers of scripts/merge-ticket.sh): ENGINE_VERSION (the higher side, minor +1) with both
 # changelog comments, this branch's renumbered; when this branch changes the version, the "Checked against ENGINE_VERSION"
-# line of each doc it changed;
-# *.golden.json and tests/drawn-boxes.reference.json, regenerated on the merged tree. Any other conflict stops with
+# line of each doc it changed; table rows both sides added at one place of a Terminal Twin doc, main's first;
+# *.golden.json, tests/drawn-boxes.reference.json and tests/yard-peak-day.reference.json, regenerated on the merged tree
+# (yard-peak-day.test.ts itself is left alone: only its figures move). Any other conflict stops with
 # exit 1 and its file names: resolve and `git add` them, then --continue.
 #
 # The merge is made on top of origin/main (main is its first parent, so `verify` checks this PR's changes), and the
@@ -13,7 +14,7 @@
 # Nothing is pushed. Test: scripts/test-sync-main.sh
 set -euo pipefail
 
-drawn=src/sims/terminal-twin/tests/drawn-boxes.reference.json
+references=(src/sims/terminal-twin/tests/drawn-boxes.reference.json src/sims/terminal-twin/tests/yard-peak-day.reference.json)
 
 # Reads "<branch> <regenerate 0|1>", written when the merge starts.
 load_state() {
@@ -21,13 +22,37 @@ load_state() {
   read -r branch regenerate < "$state"
 }
 
-# A doc whose conflict hunks hold nothing but "Checked against" lines keeps this branch's; bump_doc_versions corrects it.
-resolve_checked_line() {
-  awk '/^<<<<<<< /{f=1; next} /^>>>>>>> /{f=0; next}
-       f && !/^=======$/ && !/^Checked against ENGINE_VERSION [0-9.]+\.?$/ {bad=1} END {exit bad}' "$1" || return 1
-  awk '/^<<<<<<< /{side=1; next} side && /^=======$/{side=2; next} side && /^>>>>>>> /{side=0; next} side != 1' "$1" > "$1.tmp"
-  mv "$1.tmp" "$1"
-  git add -- "$1"
+# A doc is settled when each of its conflict hunks is one of two kinds:
+# - nothing but "Checked against" lines: this branch's is kept, and bump_doc_versions corrects it;
+# - table rows that both sides added and neither had before (every report adds one to docs/README.md): both are kept.
+resolve_doc() {
+  local tmp status=0
+  tmp="$(mktemp -d)"
+  if ! { git show ":2:$1" > "$tmp/main" && git show ":1:$1" > "$tmp/base" && git show ":3:$1" > "$tmp/branch"; } 2>/dev/null; then
+    rm -rf "$tmp"
+    return 1 # added or deleted on one side
+  fi
+  git merge-file -p --diff3 "$tmp/main" "$tmp/base" "$tmp/branch" > "$tmp/merged" 2>/dev/null || true
+  awk '/^<<<<<<< /{side=1; main=base=branch=""; checked=rows=1; next}
+       side && /^\|\|\|\|\|\|\| /{side=2; next}
+       side && /^=======$/{side=3; next}
+       side && /^>>>>>>> /{
+         if (checked) printf "%s", branch
+         else if (rows && base == "") printf "%s%s", main, branch
+         else bad=1
+         side=0; next }
+       side {
+         if (!/^Checked against ENGINE_VERSION [0-9.]+\.?$/) checked=0
+         if (!/^\|/) rows=0
+         if (side == 1) main=main $0 "\n"; else if (side == 2) base=base $0 "\n"; else branch=branch $0 "\n"
+         next }
+       {print} END {exit bad}' "$tmp/merged" > "$tmp/settled" || status=1
+  if [ "$status" = 0 ]; then
+    cat "$tmp/settled" > "$1"
+    git add -- "$1"
+  fi
+  rm -rf "$tmp"
+  return "$status"
 }
 
 resolve_known_conflicts() {
@@ -35,11 +60,11 @@ resolve_known_conflicts() {
   while IFS= read -r f; do
     if [ "$f" = "$engine" ]; then
       if resolve_engine_version; then regenerate=1; fi
-    elif [[ "$f" == src/sims/terminal-twin/*.golden.json || "$f" == "$drawn" ]]; then
+    elif [[ "$f" == src/sims/terminal-twin/*.golden.json || " ${references[*]} " == *" $f "* ]]; then
       # a file one side deleted has no version to take: left for a person
       if git checkout -q --theirs -- "$f" 2>/dev/null; then git add -- "$f"; regenerate=1; fi
-    elif [[ "$f" == src/sims/terminal-twin/docs/*.md ]]; then
-      resolve_checked_line "$f" || true
+    elif [[ "$f" == src/sims/terminal-twin/docs/*.md || "$f" == src/sims/terminal-twin/terminal-twin-AGENTS.md ]]; then
+      resolve_doc "$f" || true
     fi
   done < <(git diff --name-only --diff-filter=U)
   echo "$branch $regenerate" > "$state"
@@ -61,8 +86,8 @@ finish() {
   if [ "$regenerate" = 1 ]; then
     git diff --quiet "$branch" HEAD -- pnpm-lock.yaml || pnpm install --frozen-lockfile
     pnpm run tt:golden --update
-    UPDATE_DRAWN_BOXES=1 pnpm exec vitest run --project terminal-twin drawn-boxes
-    git add -u -- ':(glob)src/sims/terminal-twin/**/*.golden.json' "$drawn"
+    UPDATE_DRAWN_BOXES=1 UPDATE_PEAK_DAY=1 pnpm exec vitest run --project terminal-twin drawn-boxes yard-peak-day
+    git add -u -- ':(glob)src/sims/terminal-twin/**/*.golden.json' "${references[@]}"
     git diff --cached --quiet || fold_into_merge "Regenerate goldens on the merged tree"
   fi
   scripts/check-engine-version.sh "$before"
@@ -73,8 +98,7 @@ finish() {
   rm -f "$state"
   echo "OK: origin/main merged into $branch. Next: pnpm run verify, then git push."
   if [ "$regenerate" = 1 ]; then
-    echo "Goldens regenerated: check that the change is the one this PR intends: git diff origin/main HEAD -- '*.golden.json'"
-    echo "Hashes pinned inside a test (measurement-warmup.test.ts) are not regenerated: verify names any that moved."
+    echo "Goldens regenerated: check that the change is the one this PR intends: git diff origin/main HEAD -- '*.golden.json' '*.reference.json'"
   fi
 }
 
