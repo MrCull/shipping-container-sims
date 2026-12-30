@@ -77,6 +77,9 @@ export class StackMap {
     this.texture = new THREE.DataTexture(this.data, this.cols, this.rows)
     this.texture.minFilter = this.texture.magFilter = THREE.LinearFilter
     this.texture.needsUpdate = true
+    this.texture.onUpdate = () => {
+      this.wholeDue = false
+    }
   }
 
   /** The cells whose centre lies in a rectangle (m), or null when there are none. */
@@ -94,6 +97,8 @@ export class StackMap {
   private changed: StandingBox[] = []
   private readonly waiting = new Map<string, StandingBox>()
   private stale = true
+  /** The whole map still has to reach the GPU. three.js uploads only the ranges when there are any, and not every update is drawn, so none may be added until then. */
+  private wholeDue = true
 
   private static square(x: number, z: number): number {
     return (Math.floor(x / FILE_CELL_M) + 32768) * 65536 + Math.floor(z / FILE_CELL_M) + 32768
@@ -156,6 +161,7 @@ export class StackMap {
   }
 
   private upload([c0, c1, r0, r1]: Cells): void {
+    if (this.wholeDue) return
     for (let r = r0; r <= r1; r++) this.texture.addUpdateRange((r * this.cols + c0) * 4, (c1 - c0 + 1) * 4)
   }
 
@@ -164,6 +170,7 @@ export class StackMap {
     const all: Cells = [0, this.cols - 1, 0, this.rows - 1]
     for (const there of this.filed.values()) for (const b of there) this.raise(all, b)
     this.setSky(all)
+    this.wholeDue = true
     this.texture.clearUpdateRanges()
     this.texture.needsUpdate = true
   }

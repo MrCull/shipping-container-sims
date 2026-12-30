@@ -102,7 +102,7 @@ history behind the display time (display time never goes back). Ingest details: 
   from above (0.6 m cells: height of the stack, share of the sky its top sees), worked out on the CPU. A yard box that
   comes or goes changes the heights at once; the sky round it waits its turn, one place a frame, so fast playback costs no more per
   frame than slow (the shade lags instead). The whole map is made again after a load or a jump, and nothing is worked out while the
-  shade is off. `patchStackShade` takes the hidden share from the
+  shade is off. Until that whole map is on the GPU no update ranges are added: three.js would then upload only those. `patchStackShade` takes the hidden share from the
   sky light and reflections of boxes and paved ground: one texture read for a roof or the ground, three for a wall, no render
   pass. `QualityProfile.stackShade`: off on Low. A box in the air is above its cell and stays lit.
 - **Draw order.** Near boxes, far boxes, the rest, the apron, the sea (`renderOrder` in `ContainerInstancer.instanced` and

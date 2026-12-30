@@ -14,7 +14,7 @@ import { minutes, periodText } from '../../modules/infoText'
 import { totalHourly, totalHourlyWait } from '../../modules/quayCranes'
 import { busyYardCranes, totalYardHourly } from '../../modules/yardCranes'
 import { useTwinStore } from '../../store/twinStore'
-import { t } from '../../i18n/messages'
+import { t, tCount } from '../../i18n/messages'
 
 const props = defineProps<{ data: OverviewData }>()
 const store = useTwinStore()
@@ -52,13 +52,14 @@ const stages = computed((): Stage[] => {
   const types = equipmentTypes(equipment.value)
   const done = workDone(equipment.value)
   const machines = (kind: MachineKind, main: string, note: string): Stage => ({ id: kind, title: t(`info.${kind}.name`), to: { page: 'type', kind }, main, note, states: types.find((x) => x.kind === kind)!.states })
-  const total = (kind: MachineKind): string => count(done.find((w) => w.kind === kind)!.total)
+  const total = (kind: MachineKind): number => done.find((w) => w.kind === kind)!.total
+  const dug = yard ? (totalYardHourly(yard.cranes, 'hourlyDigs').slice(-1)[0] ?? 0) : 0
   const { gate, yard: blocks } = props.data
   return [
     { id: 'ships', title: t('info.overview.ships'), jump: props.data.ships.length > 0, main: t('info.overview.atQuay', { n: count(props.data.ships.filter((s) => s.at === 'quay').length) }), note: shipNote.value },
-    ...(quay ? [machines('sts', t('info.overview.waiting', { n: count(quay.cranes.filter((c) => c.now?.activity === 'box').length), of: count(quay.cranes.length) }), t('info.overview.moved', { n: total('sts'), when: lastHour.value }))] : []),
-    ...(shuttles ? [machines('shc', t('info.overview.busy', { n: count(shuttles.shuttles.filter((s) => s.now.activity !== 'idle').length), of: count(shuttles.shuttles.length) }), t('info.overview.carried', { n: total('shc'), when: lastHour.value }))] : []),
-    ...(yard ? [machines('asc', t('info.overview.busy', { n: count(busyYardCranes(yard.cranes).length), of: count(yard.cranes.length) }), t('info.overview.dug', { n: count(totalYardHourly(yard.cranes, 'hourlyDigs').slice(-1)[0] ?? 0), when: lastHour.value }))] : []),
+    ...(quay ? [machines('sts', t('info.overview.waiting', { n: count(quay.cranes.filter((c) => c.now?.activity === 'box').length), of: count(quay.cranes.length) }), tCount('info.overview.moved', total('sts'), { n: count(total('sts')), when: lastHour.value }))] : []),
+    ...(shuttles ? [machines('shc', t('info.overview.busy', { n: count(shuttles.shuttles.filter((s) => s.now.activity !== 'idle').length), of: count(shuttles.shuttles.length) }), tCount('info.overview.carried', total('shc'), { n: count(total('shc')), when: lastHour.value }))] : []),
+    ...(yard ? [machines('asc', t('info.overview.busy', { n: count(busyYardCranes(yard.cranes).length), of: count(yard.cranes.length) }), tCount('info.overview.dug', dug, { n: count(dug), when: lastHour.value }))] : []),
     ...(blocks ? [{ id: 'yard', title: t('info.overview.blocks'), to: { page: 'yard' }, main: t('info.overview.full', { n: count(100 * blocks.fill) }), note: t('info.overview.inWay', { n: count(blocks.toDig), of: count(blocks.wanted) }) } satisfies Stage] : []),
     ...(gate
       ? [{ id: 'gate', title: t('info.overview.gate'), to: { panel: 'gate', view: 'overview' }, main: t('info.overview.inside', { n: count(gate.inside) }), note: [t('info.overview.queue', { n: count(gate.queue) }), gate.visitS === null ? '' : t('info.overview.visit', { time: minutes(gate.visitS) })].filter(Boolean).join(' ') } satisfies Stage]

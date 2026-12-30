@@ -506,8 +506,8 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   not the engine's lead. A truck still to come shows its slot, never the arrival time the engine has already drawn.
 - Stages: still to come, at the gate (queue and kiosk), on the terminal, been and gone (gate-out). Late = passed the
   gate, or still waits at it, after its slot ended; the `appointmentsDelayed` KPI counts only those that passed.
-- Overview: `gatePulse` (clear, busy or backed up from the longest wait now, pace let in against the bookings of the
-  next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour) and
+- Overview: `gatePulse` (clear, busy or backed up from the longest wait now; unless clear, pace let in against the bookings
+  of the next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour) and
   `gateInsights` (on time, jobs changed, worst slot, slowest block, next peak). Every stage and card opens the List
   with its trucks.
 - Forecast (`GateForecast.vue`, counting in `modules/gateForecast.ts`): the trucks still to come per slot for the next 4, 12
@@ -723,7 +723,7 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
 
 ## Locale, units and the message catalogue
 
-- Catalogue: every user-visible string in `.vue` files comes from `i18n/messages.ts` via `t(key, params)`
+- Catalogue: every user-visible string in `.vue` files comes from `i18n/messages.ts` via `t(key, params)`, or `tCount(key, n, params)` for a count with a form of its own for one (`<key>.one`)
   (`{name}` placeholders; English only). `tests/message-catalogue.test.ts` parses every SFC and fails on hard-coded
   text. Add the key first. Ids, fixture names and engine values are data, not text.
 - `DisplaySettings { locale, units }`: `store.display`, `store.fmt` (`i18n/format.ts#createFormatter`),
