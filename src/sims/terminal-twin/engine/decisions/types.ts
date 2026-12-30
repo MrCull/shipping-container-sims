@@ -336,7 +336,7 @@ export interface CranePlanRequest {
     outOfReach?: true
     unreachableBays?: number[]
   }[]
-  /** Inputs of the plan time estimator: STS cycle, hatch cover cycle (s) and gantry kinematics. */
+  /** Inputs of the plan time estimator: STS cycle, hatch cover cycle (s), gantry kinematics and, where a bridge or funnel is in a crane's way, the time to pass it (#568). */
   estimator: EstimatorParams
   /** Where removed hatch covers lie on the quay and how high they stack. */
   laydown: CranePlanLaydown

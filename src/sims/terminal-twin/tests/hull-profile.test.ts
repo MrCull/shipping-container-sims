@@ -137,7 +137,7 @@ describe('bay viewer draws the V', () => {
 
 describe('3D hold liner follows the profile', () => {
   it('is a stepped V: the keel tier is as narrow as its rows, the top tier as wide as the opening', () => {
-    const g = { origin: [0, 0, 11.5], holdTopY: 20, bays: 7, rows: 8, holdTiers: 4, deckTiers: 3, bayPitchM: 14, rowPitchM: 2.55, tierPitchM: 2.896, halfOffsetM: 3.067 }
+    const g = { origin: [0, 0, 11.5], holdTopY: 20, bays: 7, rows: 8, holdTiers: 4, deckTiers: 3, bayPitchM: 14, bayAftX: [0], rowPitchM: 2.55, tierPitchM: 2.896, halfOffsetM: 3.067 }
     const meta = { sizeClass: 'feeder', bayGrid: g } as unknown as HullMeta
     const [o] = hullHatchOpenings(meta, [0])
     const pts = holdLinerOutline(meta, o, 0)

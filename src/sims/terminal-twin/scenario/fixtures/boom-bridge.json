@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "boom-bridge",
-  "description": "One ULCV, two STS, booms real: the aft crane raises to pass the bridge",
+  "description": "One ULCV, two STS, booms real: one raises to pass the funnel, one to pass the bridge",
   "seed": 5,
   "startDateTime": "2026-01-05T06:00:00Z",
   "quay": {

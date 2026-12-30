@@ -5,7 +5,7 @@
  * now line. The component only draws it.
  */
 import type { CranePlanView, PlanPackageView } from '../engine'
-import { VESSEL_CLASSES } from '../scenario/vesselClasses'
+import { VESSEL_CLASSES, type SuperstructureKind } from '../scenario/vesselClasses'
 import type { VesselSizeClass } from '../scenario/types'
 import { vesselBayNumber } from './locationNotation'
 
@@ -16,6 +16,10 @@ export interface PlanColumn {
   /** Bay number in maritime notation. */
   number: number
   x: number
+  /** What stands between this bay and the column before it (#568), aft to fore; empty for neighbours without a gap. */
+  gaps: SuperstructureKind[]
+  /** Gaps left of this column in all. */
+  gapsLeft: number
 }
 
 export interface PlanBar {
@@ -132,6 +136,13 @@ export function craneColour(stsId: string): number {
   return h % CRANE_COLOURS
 }
 
+/** Gaps left of a fractional column position (part of one when it lies between two columns with a gap). */
+export function gapsAt(columns: readonly PlanColumn[], col: number): number {
+  const at = (i: number): number => columns[Math.max(0, Math.min(columns.length - 1, i))]?.gapsLeft ?? 0
+  const i = Math.floor(col)
+  return at(i) + (col - i) * (at(i + 1) - at(i))
+}
+
 /** Hour ticks when at most 14 fit, else the next coarser step. */
 export function timeTicks(t0: number, t1: number): number[] {
   const span = t1 - t0
@@ -152,10 +163,21 @@ export function buildCranePlanModel(view: CranePlanView, sizeClass: VesselSizeCl
   const spec = VESSEL_CLASSES[sizeClass]
   const bays = [...new Set(view.cranes.flatMap((c) => c.bays))].sort((a, b) => (view.bayX[a] ?? 0) - (view.bayX[b] ?? 0))
   const owner = new Map(view.cranes.flatMap((c) => c.bays.map((b) => [b, c.stsId] as const)))
-  const columns: PlanColumn[] = bays.map((bay) => ({ stsId: owner.get(bay) as string, bay, number: vesselBayNumber(bay, spec.bays, null), x: view.bayX[bay] ?? 0 }))
+  let gapsLeft = 0
+  const columns: PlanColumn[] = bays.map((bay, i) => {
+    const gaps = (spec.bayGaps ?? []).filter((g) => i > 0 && g.beforeBay > bays[i - 1] && g.beforeBay <= bay).map((g) => g.kind)
+    gapsLeft += gaps.length
+    return { stsId: owner.get(bay) as string, bay, number: vesselBayNumber(bay, spec.bays, null), x: view.bayX[bay] ?? 0, gaps, gapsLeft }
+  })
   const colOf = new Map(columns.map((c, i) => [c.bay, i]))
   const pitch = columns.length > 1 ? (columns[columns.length - 1].x - columns[0].x) / (columns.length - 1) : view.minSpacingM || 1
-  const colAt = (x: number): number => (columns.length ? (x - columns[0].x) / pitch : 0)
+  /** Between two bays by their own distance (a gap, or bays without work, makes it longer); beyond them by the mean. */
+  const colAt = (x: number): number => {
+    const next = columns.findIndex((c) => c.x >= x)
+    if (next > 0) return next - (columns[next].x - x) / (columns[next].x - columns[next - 1].x)
+    if (next === 0 || columns.length === 0) return columns.length ? (x - columns[0].x) / pitch : 0
+    return columns.length - 1 + (x - columns[columns.length - 1].x) / pitch
+  }
 
   const bands: PlanBand[] = []
   const bars: PlanBar[] = []

@@ -2,7 +2,7 @@
 /**
  * The bay strip drawn as the ship from its side, bow left: a deck stack and a hold stack per bay, as tall as the boxes
  * the shown plan moves there, the part still to move in the plan's colour and the rest in the moved boxes' colour. The crane at work stands
- * over its bay. Under each bay number: how late the bay runs (`slips`, seconds by bay; a bay without one has no crane
+ * over its bay. A ship with its bridge forward shows bridge and funnel between the bays they stand between (#568). Under each bay number: how late the bay runs (`slips`, seconds by bay; a bay without one has no crane
  * plan). A click picks the bay. Data: `stripOf` in `modules/bayView.ts`.
  */
 import { computed } from 'vue'
@@ -33,6 +33,17 @@ const slipLabels = computed(() => new Map([...(props.slips ?? [])].map(([bay, s]
 
 /** The fullest stack of the ship fills its space; the others are drawn to the same scale. */
 const tallest = computed(() => Math.max(1, ...props.strip.flatMap((e) => [e.deck.total, e.hold.total])))
+/** What stands in a gap between two bays, on a hull that runs on under it. */
+const GAP_SHAPE = {
+  bridge: 'M0 36h30v36H0zM5 36V9H2V3h22v6h1v27z',
+  funnel: 'M0 36h30v36H0zM6 36V22h18v14zM9 21V4h12v17z',
+} as const
+/** The stern: bare when the bridge stands between the bays, else with bridge and funnel. */
+const stern = computed(() =>
+  props.strip.some((e) => e.gap)
+    ? { box: '0 0 22 72', path: 'M0 36h20l-3 28q-1 8-7 8H0z' }
+    : { box: '0 0 48 72', path: 'M0 36h46l-4 28q-1 8-9 8H0zM6 36V8H4V4h20v4h-2v28zM29 36V18h9v18z' },
+)
 const stackStyle = (c: MovesCount): Record<string, string> => ({
   height: `${Math.round((100 * c.total) / tallest.value)}%`,
   '--left': `${Math.round((100 * (c.total - c.done)) / Math.max(1, c.total))}%`,
@@ -69,57 +80,70 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
         data-testid="tt-bay-strip"
         :aria-label="t('bayViewer.strip')"
       >
-        <li
+        <template
           v-for="e in strip"
           :key="e.bay"
         >
-          <button
-            type="button"
-            class="bay"
-            :class="[`state-${e.state}`, { current: e.bay === bay }]"
-            :data-testid="`tt-bay-strip-${e.bay}`"
-            :data-state="e.state"
-            :aria-current="e.bay === bay ? 'true' : undefined"
-            :title="title(e)"
-            @click="emit('go', e.bay)"
-          >
-            <span class="over">
+          <li>
+            <button
+              type="button"
+              class="bay"
+              :class="[`state-${e.state}`, { current: e.bay === bay }]"
+              :data-testid="`tt-bay-strip-${e.bay}`"
+              :data-state="e.state"
+              :aria-current="e.bay === bay ? 'true' : undefined"
+              :title="title(e)"
+              @click="emit('go', e.bay)"
+            >
+              <span class="over">
+                <span
+                  v-if="e.cranes.length > 0"
+                  class="crane"
+                  :class="`tt-crane-${craneColour(e.cranes[0])}`"
+                >{{ e.cranes.join(' ') }}</span>
+                <TtIcon
+                  v-else-if="e.state === 'complete'"
+                  class="tick"
+                  name="check"
+                />
+              </span>
+              <span class="deck"><span
+                v-if="e.deck.total > 0"
+                class="stack"
+                :style="stackStyle(e.deck)"
+              /></span>
+              <span class="hold"><span
+                v-if="e.hold.total > 0"
+                class="stack"
+                :style="stackStyle(e.hold)"
+              /></span>
+              <span class="no">{{ pad2(e.number) }}</span>
               <span
-                v-if="e.cranes.length > 0"
-                class="crane"
-                :class="`tt-crane-${craneColour(e.cranes[0])}`"
-              >{{ e.cranes.join(' ') }}</span>
-              <TtIcon
-                v-else-if="e.state === 'complete'"
-                class="tick"
-                name="check"
-              />
-            </span>
-            <span class="deck"><span
-              v-if="e.deck.total > 0"
-              class="stack"
-              :style="stackStyle(e.deck)"
-            /></span>
-            <span class="hold"><span
-              v-if="e.hold.total > 0"
-              class="stack"
-              :style="stackStyle(e.hold)"
-            /></span>
-            <span class="no">{{ pad2(e.number) }}</span>
-            <span
-              class="slip"
-              :class="{ late: slipLabels.get(e.bay)?.late }"
-              :data-testid="`tt-bay-slip-${e.number}`"
-            ><span>{{ slipLabels.get(e.bay)?.time }}</span> <span>{{ slipLabels.get(e.bay)?.word }}</span></span>
-          </button>
-        </li>
+                class="slip"
+                :class="{ late: slipLabels.get(e.bay)?.late }"
+                :data-testid="`tt-bay-slip-${e.number}`"
+              ><span>{{ slipLabels.get(e.bay)?.time }}</span> <span>{{ slipLabels.get(e.bay)?.word }}</span></span>
+            </button>
+          </li>
+          <li
+            v-if="e.gap"
+            class="gap"
+            :data-testid="`tt-bay-strip-${e.gap}`"
+            :title="t(`bayViewer.gap.${e.gap}`)"
+          >
+            <svg
+              viewBox="0 0 30 72"
+              aria-hidden="true"
+            ><path :d="GAP_SHAPE[e.gap]" /></svg>
+          </li>
+        </template>
       </ol>
       <svg
         class="end"
-        viewBox="0 0 48 72"
+        :viewBox="stern.box"
         aria-hidden="true"
       >
-        <path d="M0 36h46l-4 28q-1 8-9 8H0zM6 36V8H4V4h20v4h-2v28zM29 36V18h9v18z" />
+        <path :d="stern.path" />
       </svg>
     </div>
     <button
@@ -212,6 +236,17 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
 .bays li {
   flex: 1 0 1.5rem;
   min-width: 0;
+}
+
+.bays li.gap {
+  flex: 0 0 30px;
+}
+
+.gap svg {
+  display: block;
+  height: calc(2 * var(--half));
+  margin-top: var(--over);
+  fill: var(--tt-border);
 }
 
 .bay {

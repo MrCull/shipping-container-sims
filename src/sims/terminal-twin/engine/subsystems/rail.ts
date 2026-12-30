@@ -18,9 +18,11 @@
 import type { EngineContext } from '../context'
 import { gantryClearAt } from '../craneClearance'
 import { laneGraphOf } from '../laneGraph'
-import { planSegment, positionAt } from '../kinematics'
+import { positionAt } from '../kinematics'
 import type { SimState, StsState } from '../state'
 import type { ScenarioConfig } from '../../scenario/types'
+import { crossing, gantryBlockedBy, raiseMoves } from './boom'
+import { isInstant, planSequence } from './stsMotion'
 
 const EPS = 1e-6
 
@@ -88,19 +90,23 @@ export const gantryStart = (ctx: EngineContext, sts: StsState): number => gantry
 /**
  * Start a planned reposition (StsRepositionStarted reactor): gantry to `toX`,
  * holding `[from, to]` of the rail until StsRepositionCompleted. Trusts the
- * caller's reservation; a bad one surfaces as an `sts.rail-order` violation.
+ * caller's reservation; a bad one surfaces as an `sts.rail-order` violation. A crane whose boom is down raises it first
+ * when a bridge or funnel is on the way (#568) and stays boom up: its next work lowers it.
  */
 export function startReposition(ctx: EngineContext, sts: StsState, toX: number): void {
   sts.railLo = Math.min(sts.gantryX, toX)
   sts.railHi = Math.max(sts.gantryX, toX)
-  const start = gantryStart(ctx, sts)
-  countStraddleWait(ctx, sts, start - ctx.state.now)
-  const seg = planSegment(sts.id, 'gantry', sts.gantryX, toX, start, ctx.config.kinematics.sts.gantry)
-  if (ctx.state.subsystems.quay === 'instant') seg.t1 = seg.t0 // quay mode instant: no travel time
-  sts.gantryX = toX
-  sts.motion = [seg]
+  const { segments, end, gantryWaitS } = planSequence(
+    sts,
+    ctx.state.now,
+    1,
+    [...(crossing(ctx, sts, toX) ? raiseMoves(ctx, sts) : []), { axis: 'gantry', to: toX, profile: ctx.config.kinematics.sts.gantry }],
+    isInstant(ctx),
+    gantryStart(ctx, sts),
+  )
+  countStraddleWait(ctx, sts, gantryWaitS)
   sts.status = 'repositioning'
-  ctx.schedule('StsRepositionCompleted', seg.t1, { equipment: [sts.id] }, { stsId: sts.id, gantryX: toX, segments: [seg] })
+  ctx.schedule('StsRepositionCompleted', end, { equipment: [sts.id] }, { stsId: sts.id, gantryX: toX, segments })
 }
 
 /**
@@ -130,12 +136,13 @@ function askToYield(ctx: EngineContext, blocker: StsState, waiter: StsState, tar
   const priority = blocker.railYieldFrom ?? blocker.railIndex
   let target: number
   if (blocker.status === 'waiting-for-rail' && (against(current) || against(also))) {
-    if (waiter.railIndex > priority) return false
+    if (waiter.railIndex > priority || gantryBlockedBy(ctx, blocker, edge)) return false
     target = edge
     blocker.railAlsoX = null
   } else {
     target = current === null ? edge : goRight ? Math.max(current, edge) : Math.min(current, edge)
   }
+  if (gantryBlockedBy(ctx, blocker, target)) return false // it cannot step aside past a bridge or funnel with its boom down
   if (blocker.status === 'waiting-for-rail' && current === target && also === (blocker.railAlsoX ?? null)) return false
   blocker.status = 'waiting-for-rail'
   blocker.railTargetX = target

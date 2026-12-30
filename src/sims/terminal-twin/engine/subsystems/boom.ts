@@ -4,7 +4,8 @@
  *
  *   t0: every crane boom up (stowed); a crane assigned at t0 (a pre-filled working vessel) starts boom down.
  *   BerthAllocated: every crane over the vessel raises if down; VesselBerthed = later of mooring and those booms up.
- *   First move on a vessel: the crane lowers its boom (`continueWork` in quay.ts).
+ *   First move on a vessel: the crane lowers its boom (`continueWork` in quay.ts), or gantries first and lowers at its
+ *   bay when a bridge or funnel stands under it or on the way (#568).
  *   StsWorkComplete: the crane, now idle, raises (idle cranes stay up until assigned).
  *   VesselWorkComplete: every crane over the vessel raises if down; unmooring ends `unmooringS` after all are up.
  *
@@ -19,7 +20,7 @@
 import type { EngineContext, ReactorMap } from '../context'
 import type { AxisProfile } from '../kinematics'
 import { stsBoom, stsLimits, stsParkPose, type StsState, type VesselState } from '../state'
-import { vesselClass } from '../../scenario/vesselClasses'
+import { vesselClass, type SuperstructureKind } from '../../scenario/vesselClasses'
 import { isInstant, planSequence, type StsMove } from './stsMotion'
 
 export const boomReal = (ctx: Pick<EngineContext, 'state'>): boolean => ctx.state.subsystems.boom === 'real'
@@ -58,9 +59,7 @@ function parkMoves(ctx: EngineContext, sts: StsState): StsMove[] {
  */
 export function startBoom(ctx: EngineContext, sts: StsState, at: number, op: 'raise' | 'lower'): void {
   const b = stsBoom(ctx.config)
-  const profile = configuredBoomProfile(ctx)
-  const moves: StsMove[] =
-    op === 'raise' ? [...parkMoves(ctx, sts), { axis: 'boom', to: b.stowedDeg, profile }] : [{ axis: 'boom', to: b.workingDeg, profile }]
+  const moves: StsMove[] = op === 'raise' ? raiseMoves(ctx, sts) : [{ axis: 'boom', to: b.workingDeg, profile: configuredBoomProfile(ctx) }]
   const live = sts.motion
   const { segments, end } = planSequence(sts, at, 1, moves, isInstant(ctx))
   // the motion still under way (a cycle's last hoist) stays live; the boom segments follow it, so the angle before them is known
@@ -164,61 +163,90 @@ export function releaseBoomHolds(ctx: EngineContext, vesselId: string, resume: (
 
 const ON_QUAY = new Set(['mooring', 'berthed', 'unmooring'])
 
+/** A stretch of the quay where a crane may not stand or travel with its boom down: a bridge or funnel under it (#302, #568). */
+export interface BoomObstacle {
+  vesselId: string
+  kind: SuperstructureKind
+  fromX: number
+  toX: number
+}
+
 /**
- * #302: the first vessel on the quay whose superstructure (accommodation block X range) lies on the gantry path
- * `[fromX, toX]` and is taller than the lowered boom can clear (boom underside below air draft plus clearance), or
- * null. The boom is taken as a line at the gantry position [A].
+ * The bridges and funnels of the vessels on the quay that the lowered boom of a crane cannot clear (boom underside below
+ * their top plus the clearance). Each is an obstacle of its own: the crane works between them with its boom down.
  */
+export function boomObstacles(ctx: Pick<EngineContext, 'state' | 'config'>, stsId: string): BoomObstacle[] {
+  // #303: each crane class has its own boom underside height.
+  const reachM = stsLimits(ctx.config, stsId).boomUndersideM - stsBoom(ctx.config).superstructureClearanceM
+  const out: BoomObstacle[] = []
+  for (const v of Object.values(ctx.state.vessels)) {
+    if (v.berthX === null || !ON_QUAY.has(v.status)) continue
+    for (const s of vesselClass(v.sizeClass).superstructures)
+      if (reachM < s.topM) out.push({ vesselId: v.id, kind: s.kind, fromX: v.berthX + s.fromM, toX: v.berthX + s.toM })
+  }
+  return out
+}
+
+/** The first obstacle on the gantry path `[fromX, toX]`, or null. The boom is taken as a line at the gantry position [A]. */
 export function superstructureOnPath(
   ctx: Pick<EngineContext, 'state' | 'config'>,
   fromX: number,
   toX: number,
-  stsId?: string,
-): VesselState | null {
-  const b = stsBoom(ctx.config)
-  // #303: each crane class has its own boom underside height.
-  const undersideM = stsId === undefined ? b.undersideM : stsLimits(ctx.config, stsId).boomUndersideM
+  stsId: string,
+): BoomObstacle | null {
   const lo = Math.min(fromX, toX)
   const hi = Math.max(fromX, toX)
-  for (const v of Object.values(ctx.state.vessels)) {
-    if (v.berthX === null || !ON_QUAY.has(v.status)) continue
-    const s = vesselClass(v.sizeClass).superstructure
-    if (undersideM >= s.airDraftM + b.superstructureClearanceM) continue
-    if (lo <= v.berthX + s.houseToM && hi >= v.berthX + s.houseFromM) return v
-  }
-  return null
+  return boomObstacles(ctx, stsId).find((o) => lo <= o.toX && hi >= o.fromX) ?? null
+}
+
+/** Boom mode real: the obstacle a lowered boom would hit on the gantry move to `targetX`, or null. */
+const obstacleTo = (ctx: EngineContext, sts: StsState, targetX: number): BoomObstacle | null =>
+  boomReal(ctx) ? superstructureOnPath(ctx, sts.gantryX, targetX, sts.id) : null
+
+/** #302: the obstacle on the gantry move to `targetX` of a crane whose boom is down, or null. */
+export const crossing = (ctx: EngineContext, sts: StsState, targetX: number): BoomObstacle | null =>
+  needsLowering(ctx, sts) ? null : obstacleTo(ctx, sts, targetX)
+
+/** Trolley parked, then the boom up: what comes before the gantry move of a crossing. */
+export function raiseMoves(ctx: EngineContext, sts: StsState): StsMove[] {
+  return [...parkMoves(ctx, sts), { axis: 'boom', to: stsBoom(ctx.config).stowedDeg, profile: configuredBoomProfile(ctx) }]
 }
 
 /**
- * #302: a work cycle's moves (spreader to travel height first, then the gantry move) adjusted for a superstructure on
- * the gantry path: park the trolley, raise, gantry boom up, lower, then the rest. Boom mode off, a boom not at the
- * working angle or a clear path: the moves unchanged.
+ * #302: a work cycle's moves (spreader to travel height first, then the gantry move) adjusted for a bridge or funnel on
+ * the gantry path: park the trolley, raise, gantry boom up, lower, then the rest. A crane that comes with its boom still
+ * up (`lowersLater`) gantries first and lowers there. Boom mode off or a clear path: the moves unchanged.
  */
 export function passSuperstructure(ctx: EngineContext, sts: StsState, moves: StsMove[]): StsMove[] {
   const g = moves.findIndex((m) => m.axis === 'gantry')
-  if (g < 0 || !crossing(ctx, sts, moves[g].to)) return moves
-  const b = stsBoom(ctx.config)
-  const profile = configuredBoomProfile(ctx)
-  return [
-    ...moves.slice(0, g),
-    ...parkMoves(ctx, sts),
-    { axis: 'boom', to: b.stowedDeg, profile },
-    moves[g],
-    { axis: 'boom', to: b.workingDeg, profile },
-    ...moves.slice(g + 1),
-  ]
+  if (g < 0) return moves
+  const lower: StsMove = { axis: 'boom', to: stsBoom(ctx.config).workingDeg, profile: configuredBoomProfile(ctx) }
+  // hoist and trolley wait until the boom is down
+  if (needsLowering(ctx, sts)) return [moves[g], lower, ...moves.slice(0, g), ...moves.slice(g + 1)]
+  if (!crossing(ctx, sts, moves[g].to)) return moves
+  return [...moves.slice(0, g), ...raiseMoves(ctx, sts), moves[g], lower, ...moves.slice(g + 1)]
 }
 
-/** #302: the superstructure a lowered boom would hit on the gantry move to `targetX` (boom mode real, boom down), or null. */
-function crossing(ctx: EngineContext, sts: StsState, targetX: number): VesselState | null {
-  if (!boomReal(ctx) || needsLowering(ctx, sts)) return null
-  return superstructureOnPath(ctx, sts.gantryX, targetX, sts.id)
-}
+/**
+ * #568: a crane whose boom is up keeps it up on the way to its next work at `targetX` when it stands over a bridge or
+ * funnel, or has one on its way: lowering here would hit it, or only mean raising again.
+ */
+export const lowersLater = (ctx: EngineContext, sts: StsState, targetX: number): boolean =>
+  stsBoom(ctx.config).canGantryWithBoomRaised && obstacleTo(ctx, sts, targetX) !== null
 
-/** #302: the vessel whose superstructure blocks the gantry move to `targetX` when `canGantryWithBoomRaised` is false, or null. */
-export function gantryBlockedBy(ctx: EngineContext, sts: StsState, targetX: number): string | null {
-  if (stsBoom(ctx.config).canGantryWithBoomRaised) return null
-  return crossing(ctx, sts, targetX)?.id ?? null
+/** #568: may the crane stand at `x` with its boom down (no bridge or funnel under it)? */
+export const canLowerAt = (ctx: EngineContext, sts: StsState, x: number): boolean => clearBetween(ctx, sts, x, x)
+
+/** #568: may the crane travel between the two positions with its boom down? */
+export const clearBetween = (ctx: EngineContext, sts: StsState, a: number, b: number): boolean => !boomReal(ctx) || superstructureOnPath(ctx, a, b, sts.id) === null
+
+/**
+ * #302: with `canGantryWithBoomRaised` false, the vessel whose bridge or funnel blocks the gantry move from `fromX` to
+ * `targetX`, or the lowering of a raised boom where the crane stands. Else null.
+ */
+export function gantryBlockedBy(ctx: EngineContext, sts: StsState, targetX: number, fromX = sts.gantryX): string | null {
+  if (stsBoom(ctx.config).canGantryWithBoomRaised || !boomReal(ctx)) return null
+  return superstructureOnPath(ctx, fromX, needsLowering(ctx, sts) ? fromX : targetX, sts.id)?.vesselId ?? null
 }
 
 /** StsBoomCompleted lives in quay.ts (it resumes the crane's work), so this file never imports quay.ts. */

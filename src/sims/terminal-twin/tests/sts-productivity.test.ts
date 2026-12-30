@@ -39,7 +39,9 @@ describe('stsProductivity', () => {
       ev(100, 'WorkPackageStarted', { stsId: 'S1', packageId: 'WP1' }),
       ev(100, 'StsBoomStarted', { stsId: 'S1', op: 'lower', segments: [] }),
       ev(250, 'StsBoomCompleted', { stsId: 'S1', op: 'lower' }),
-      ev(250, 'StsMoveStarted', { stsId: 'S1', segments: [seg('hoist', 250, 270), seg('boom', 270, 420), seg('gantry', 420, 480), seg('boom', 480, 630)] }),
+      ev(250, 'StsMoveStarted', { stsId: 'S1', segments: [] }),
+      // the pick's event carries the way there
+      ev(650, 'StsPicked', { stsId: 'S1', segments: [seg('hoist', 250, 270), seg('boom', 270, 420), seg('gantry', 420, 480), seg('boom', 480, 630)] }),
       ev(700, 'StsWorkComplete', { stsId: 'S1' }),
       ev(700, 'StsBoomStarted', { stsId: 'S1', op: 'raise', segments: [] }),
       ev(900, 'StsBoomCompleted', { stsId: 'S1', op: 'raise' }),
@@ -65,6 +67,15 @@ describe('stsProductivity', () => {
     const simOff = createSimulation(off)
     simOff.runUntil()
     expect(stsProductivity(simOff.eventLog(), simOff.now).total.buckets.boom).toBe(0)
+  })
+
+  it('#568: passing the funnel or the bridge once adds a raise and a lowering', () => {
+    const sim = createSimulation(fixtures['boom-bridge'])
+    sim.runUntil()
+    for (const row of stsProductivity(sim.eventLog(), sim.now).rows) {
+      // a raise and a lowering on the way past, and the last raise (the first lowering of STS01 comes before its first package)
+      expect(row.buckets.boom, row.stsId).toBeGreaterThanOrEqual(3 * 150)
+    }
   })
 
   it('ignores cranes that never started a package', () => {
