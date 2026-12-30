@@ -10,7 +10,7 @@
  * Hold tiers stack down from `holdTopY`.
  */
 import type { ContainerSize, VesselSizeClass } from '../scenario/types'
-import { CONTAINER_HEIGHT_M, FENDER_GAP_M, type SlotPosition } from '../scenario/vesselClasses'
+import { CONTAINER_HEIGHT_M, FENDER_GAP_M, type SlotPosition, type SuperstructureKind } from '../scenario/vesselClasses'
 
 export interface HullBayGrid {
   /** [x, y, z] in the asset frame: aft edge of bay 0, quay-side edge of row 0, deck-stack base. */
@@ -21,7 +21,10 @@ export interface HullBayGrid {
   rows: number
   holdTiers: number
   deckTiers: number
+  /** Length of a bay (m). */
   bayPitchM: number
+  /** Aft edge of every bay (asset x), bridge and funnel gaps included (#568). */
+  bayAftX: number[]
   rowPitchM: number
   tierPitchM: number
   /** Distance from a 40 ft cell centre to each 20 ft half's centre. */
@@ -48,6 +51,8 @@ export interface HullMeta {
   dimensions: { loaM: number; beamM: number; draftM: number; airDraftM: number }
   waterline: { y: number; quayLevelAboveWaterlineM: number }
   bayGrid: HullBayGrid
+  /** Bridge and funnel, aft to fore: X range and highest point (asset frame). */
+  superstructures: { kind: SuperstructureKind; fromX: number; toX: number; topY: number }[]
   attachPoints: HullAttachPoint[]
   lods: Record<string, { triangles: number }>
 }
@@ -64,11 +69,11 @@ export const HULL_ASSET_FILES: Record<VesselSizeClass, string> = {
 /** Centre of a container of `size` in a slot, in the hull's asset frame. */
 export function hullSlotCentre(meta: HullMeta, slot: SlotPosition, size: ContainerSize): { x: number; y: number; z: number } {
   const g = meta.bayGrid
-  const [ox, oy, oz] = g.origin
+  const [, oy, oz] = g.origin
   const half = slot.half === 'aft' ? -g.halfOffsetM : slot.half === 'fore' ? g.halfOffsetM : 0
   const base = slot.tier < g.holdTiers ? g.holdTopY - (g.holdTiers - slot.tier) * g.tierPitchM : oy + (slot.tier - g.holdTiers) * g.tierPitchM
   return {
-    x: ox + (slot.bay + 0.5) * g.bayPitchM + half,
+    x: g.bayAftX[slot.bay] + g.bayPitchM / 2 + half,
     y: base + CONTAINER_HEIGHT_M[size] / 2,
     z: oz - (slot.row + 0.5) * g.rowPitchM,
   }

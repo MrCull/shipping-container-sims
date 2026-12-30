@@ -3,7 +3,7 @@
  * path per state (a ULCV has about 10,000 cells, too many for an element each), its boxes to go over both plans, and the
  * cranes at work there. How late each bay runs comes from the crane plan model.
  */
-import { isCellUsable, VESSEL_CLASSES } from '../scenario/vesselClasses'
+import { isCellUsable, VESSEL_CLASSES, type SuperstructureKind } from '../scenario/vesselClasses'
 import { DEFAULT_ROB_DISPLAY, type RobDisplay } from './colourBy'
 import { dataForPlan, slotStatus, stripOf, type BayPlan, type BayViewData, type CellStatus } from './bayView'
 
@@ -32,8 +32,13 @@ export interface ShipCards {
   height: number
   /** Where the hatch covers are, between deck and hold. */
   hatchY: number
-  cards: BayCard[]
+  /** The cards bow first, a group per run of neighbouring bays (#568): one, or three on a ship with its bridge forward. */
+  groups: { heading: ShipGroup | null; cards: BayCard[] }[]
 }
+
+/** Where a run of bays lies on a ship that has bridge and funnel between its bays. */
+export type ShipGroup = 'beforeBridge' | 'between' | 'behindFunnel'
+const AFT_OF: Record<SuperstructureKind, ShipGroup> = { bridge: 'between', funnel: 'behindFunnel' }
 
 /** Room for the hatch covers between deck and hold, in cells. */
 const HATCH_GAP = 0.7
@@ -64,7 +69,9 @@ export function buildShipCards(data: BayViewData, plan: BayPlan, rob?: RobDispla
   const statuses = shipStatuses(data, plan, rob)
   const tiers = spec.holdTiers + spec.deckTiers
   const other = new Map(stripOf(data, plan === 'load' ? 'discharge' : 'load').map((e) => [e.bay, e]))
-  const cards = stripOf(data, plan).map((e): BayCard => {
+  const strip = stripOf(data, plan)
+  const groups: ShipCards['groups'] = [{ heading: strip.some((e) => e.gap) ? 'beforeBridge' : null, cards: [] }]
+  for (const e of strip) {
     const paths: Record<ShipCell, string> = { toMove: '', hook: '', done: '', aboard: '', empty: '' }
     for (let tier = 0; tier < tiers; tier++) {
       const y = +(tiers - 1 - tier + (tier < spec.holdTiers ? HATCH_GAP : 0)).toFixed(1)
@@ -76,7 +83,8 @@ export function buildShipCards(data: BayViewData, plan: BayPlan, rob?: RobDispla
     const o = other.get(e.bay)!
     const done = e.done + o.done
     const total = e.total + o.total
-    return { bay: e.bay, number: e.number, state: total === 0 ? 'none' : done === total ? 'finished' : 'toGo', done, total, cranes: e.cranes, paths }
-  })
-  return { width: spec.rows - 1 + SIDE, height: tiers - 1 + HATCH_GAP + SIDE, hatchY: spec.deckTiers - (1 - SIDE) + HATCH_GAP / 2, cards }
+    groups[groups.length - 1].cards.push({ bay: e.bay, number: e.number, state: total === 0 ? 'none' : done === total ? 'finished' : 'toGo', done, total, cranes: e.cranes, paths })
+    if (e.gap) groups.push({ heading: AFT_OF[e.gap], cards: [] })
+  }
+  return { width: spec.rows - 1 + SIDE, height: tiers - 1 + HATCH_GAP + SIDE, hatchY: spec.deckTiers - (1 - SIDE) + HATCH_GAP / 2, groups }
 }

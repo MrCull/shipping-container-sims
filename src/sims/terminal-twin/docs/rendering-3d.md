@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.86.0.
+Checked against ENGINE_VERSION 0.89.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -586,7 +586,7 @@ Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two slidi
 - Attach point `container_attach` = top of the carried box, 6.0 m above ground at hoist 0: `hoist = (lift + box height) - 6.0`.
   Lowest travel puts the plane at 2.9 m, the top of a 40HC on the ground.
 - Pose (`SceneModel.shcPose`, pure, `tests/shc-pose.test.ts`): wheel roll = -odometerM / tyre radius (reversing rolls
-  backwards); at a corner the yaw swings over 2 s (shorter on short legs, smoothstep) and `steerRad` follows
+  backwards); at a corner the yaw swings over 2 s (shorter on short legs, and done 4.5 m into a pad spur, clear of the neighbour; smoothstep) and `steerRad` follows
   sin(PI * progress) up to +-35 deg, rear pair opposite. A leg the engine marks `reverse` (#454: a truck backing into a
   transfer stall (#455) or out of a holding position, an SHC clearing a WTP pad) is driven in reverse whatever its angle, tail first
   (heading kept on a straight leg); an unmarked leg falls back to the old rule, a reversal over 135 deg is driven in
@@ -648,7 +648,7 @@ wall-clock flash phase (`BEACON_PERIOD_MS` 800). A paused sim is never gantrying
 
 - Five class GLBs (`vessel-feeder|feedermax|panamax|neo-panamax|ulcv`). Frame (`modules/vesselHull.ts`, pure, shared with
   Node tests): stern at x = 0, bow +X, y = 0 at the waterline, z = 0 centreline, +Z the quay side (row 0). The sidecar
-  `bayGrid` (origin, `holdTopY`, bays, rows, tiers, pitches) maps slots: `hullSlotCentre` and `hullPlacement` match the
+  `bayGrid` (origin, `holdTopY`, bays, rows, tiers, pitches, and `bayAftX`, the aft edge of every bay with the bridge and funnel gaps of the two largest classes, #568) maps slots: `hullSlotCentre` and `hullPlacement` match the
   engine's `slotCentre` (`tests/vessel-hulls.test.ts` cross-checks every class).
 - `VesselHulls` draws a procedural placeholder at once, then loads only the classes the scenario uses. Livery: hull UVs
   authored for tile 0, shifted per line (`vesselLiveryIndex`); line from `VesselConfig.line` or the name's style

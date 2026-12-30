@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.86.0.
+Checked against ENGINE_VERSION 0.89.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -122,8 +122,8 @@ report. Each package carries `predictedStartS` / `predictedEndS` (set once, neve
   engine reads a crane's next package from the plan, `packagesOf`); `readCranePlan` (the plan read: times of the
   remaining packages recalculated lazily from each crane's position and active package, planned times kept beside them);
   `planAccuracy`; the re-plan hook `maybeReplan` called at `WorkPackageCompleted` (v1 policy `keepPolicy`: keep).
-- `estimate.ts`: `estimateTimes`: moves x nominal STS cycle, hatch cycle for a hatch package, gantry travel between bays.
-  An optimistic lower bound (no horizontal transport delay), used where the scenario has no `quay.planPace`. With one
+- `estimate.ts`: `estimateTimes`: moves x nominal STS cycle, hatch cycle for a hatch package, gantry travel between bays, and
+  raising and lowering the boom past a bridge or funnel (#568). An optimistic lower bound (no horizontal transport delay), used where the scenario has no `quay.planPace`. With one
   (`PlanPaceConfig`, the TTI presets: `presets.ts#TTI_PLAN_PACE`, #423) `workTime` adds up every lift: the nominal cycle to
   its own cell at the crane's own safe hoist, a twin-20 pair as one lift, plus the measured waits (extra per lift, first
   boxes of a load package, box per load lift, hatch cover, lashing release) and the securing time before a deck load.
@@ -571,30 +571,36 @@ TTI presets and the `boom-berthing` fixture.
   ones held as above) and `VesselDeparted` fires `unmooringS` after the last of them is up (the vessel is `unmooring` from
   `VesselWorkComplete`).
 - **Raise:** the spreader hoists to the crane's lift height and the trolley parks on its backreach
-  (`stsParkPose`: landside rail Z + the class's `backreachM`, 18 m [A], so Z 51.48), then the boom turns. A bridge
-  passage (#302) parks the same way. Hoist and trolley never move while the boom is off the working angle (invariant
+  (`stsParkPose`: landside rail Z + the class's `backreachM`, 18 m [A], so Z 51.48), then the boom turns. Passing a
+  bridge or funnel parks the same way. Hoist and trolley never move while the boom is off the working angle (invariant
   `sts.boom-working`). Rail order, reservations and `stsMinSpacingM` ignore the boom angle.
-- **Passing a bridge (#302):** each vessel class has a `superstructure` (`VesselClassSpec`: accommodation block X range
-  `houseFromM` to `houseToM` from the stern, and `airDraftM`, mast top above the quay; mirrored from the hull sidecars and
-  cross-checked in `tests/vessel-hulls.test.ts`). When a work cycle's gantry move (`StsMoveStarted`, `StsLoadStarted`)
-  crosses a vessel on the quay whose house X range lies on the path, and the lowered boom's underside
-  (`boomUndersideM`, default 55.6 m [A], the Malaccamax hinge; per crane class since #303, 46.6 m on a Super
-  Post-Panamax, `stsLimits(config, id).boomUndersideM`) is below its air draft plus
-  `boomSuperstructureClearanceM` (2 m [A]), `passSuperstructure` (boom.ts) makes the cycle: hoist to travel height,
-  park the trolley, raise, gantry boom up, lower, then the rest of the cycle, all in one planned sequence (no overlap).
-  Otherwise the crane gantries boom down; a step to the next clear bay never raises. Only the ULCV (air draft 59.1 m)
-  needs it with the default underside; the Neo-Panamax (51.3 m) and smaller clear. With `canGantryWithBoomRaised`
-  false the move is not started: `StsGantryBlocked` (`{stsId, vesselId, targetX}`) reports it and the crane idles where
-  it stands (the crane split is unchanged). The boom is taken as a line at the gantry position [A]. Fixture
-  `boom-bridge` (ULCV, STS01 starts aft of the house) and `tests/boom-bridge.test.ts`.
+- **Bridge and funnel (#302, #568):** each vessel class lists its `superstructures` (`VesselClassSpec`: kind, X range `fromM` to
+  `toM` from the stern, `topM` above the quay; mirrored from the hull sidecars, cross-checked in
+  `tests/vessel-hulls.test.ts`). The ULCV and the Neo-Panamax have their bridge forward and their funnel aft, each in a
+  gap between two bays (`bayGaps`); `bayAftM` is the one source of bay positions. The smaller classes have one row of bays with
+  the bridge behind it. `boomObstacles(ctx, stsId)` lists those on the quay that the crane's lowered boom does not clear:
+  underside (`boomUndersideM`, 55.6 m [A] on a Malaccamax; per crane class since #303, 46.6 m on a Super Post-Panamax) below the
+  top plus `boomSuperstructureClearanceM` (2 m [A]). So a Malaccamax raises for the ULCV's bridge (59.1 m) and
+  funnel (56.0 m) and clears the Neo-Panamax (51.3 m, 48.2 m); a Super Post-Panamax raises for all four. The boom is
+  taken as a line at the gantry position [A].
+- **Passing one:** a gantry move of a work cycle or a hatch move with an obstacle on its path becomes (`passSuperstructure`,
+  boom.ts): hoist to travel height, park the trolley, raise, gantry boom up, lower, then the rest, in one planned sequence.
+  Otherwise the crane gantries boom down; it works between bridge and funnel without raising. A crane that comes with its
+  boom up (first bay, or after a berthing neighbour) keeps it up when it stands over an obstacle or has one on its way to
+  its next bay (`lowersLater`), and lowers there. A crane that steps aside past one raises first and stays boom up until its next
+  work (`rail.ts#startReposition`). A hatch cover goes to a laydown bay on its own side of the obstacles when one has room, and
+  never beside one (`claimLaydown`). Invariant `sts.boom-clear` checks it all.
+- With `canGantryWithBoomRaised` false the move is not started: `StsGantryBlocked` (`{stsId, vesselId, targetX}`) reports it and the
+  crane idles where it stands (the crane split is unchanged); such a crane does not step aside past an obstacle either.
+- **In the crane plan (#568):** `EstimatorParams.boom` (per crane its obstacles and `passS`: raise, lower, trolley out and back)
+  adds the time to the package behind the obstacle, in `estimateTimes` and the rail walk. The crane split does not avoid
+  crossings. Fixture `boom-bridge` (ULCV: STS01 crosses the funnel, STS02 the bridge) and `tests/boom-bridge.test.ts`.
 - **Seen from outside (#301):** the entity inspector shows the boom fact (state and angle at the view time, from the
   crane's boom segments; boom mode real only), STS productivity and the KPI report JSON have a `boom` bucket
   ([kpis-and-reports.md](../kpis-and-reports.md)), and bounds, picking and the sun shadow follow a raised boom
   ([rendering-3d.md](../rendering-3d.md)).
-- **Limits (until later tickets of spec #297):** cranes working another vessel are never raised for a neighbour's
-  mooring. Bridge passage covers work-cycle gantry moves only: a rail
-  reposition (step aside, `StsRepositionStarted`) gantries boom down even past a house, and a crane assigned while
-  parked boom up over a house lowers there before its first move.
+- **Limits:** the funnel of the three smaller classes is no obstacle of its own: it stands right behind the bridge, lower and past the
+  last bay.
 
 ## Decision points used here
 

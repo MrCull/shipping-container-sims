@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.81.0.
+Checked against ENGINE_VERSION 0.89.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in
@@ -47,6 +47,7 @@ below).
 | `sts.class-limits` | STS class limits (#303): no hoist segment ends above the crane's lift height and no trolley segment ends seaward of its outreach from the waterside rail. It checks planned segment ends only, so it reads `equipment`, not `time`. Test: `tests/sts-classes.test.ts` | equipment | no |
 | `shc.clear-of-cranes` | an SHC never crosses the crane rails where a crane stands or gantries: at every planned crossing still to come, every crane is clear of it (`engine/craneClearance.ts`). Skipped in quay mode `instant`. Test: `tests/crane-clearance.test.ts` | equipment | yes: pairs with an SHC or crane the event named |
 | `sts.boom-working` | STS booms (#298): no hoist or trolley motion still under way unless the boom is at its working angle, and no gantry segment overlapping a boom transition. Early exit: returns at once in boom mode off, and skips a crane with no boom segment whose boom is at the working angle. Test: `tests/boom.test.ts` | time | no |
+| `sts.boom-clear` | a crane never stands, gantries or lowers its boom over a bridge or funnel its lowered boom cannot clear unless the boom is fully up (#302, #568), now and in the rest of its planned motion. A vessel still mooring is left out: the cranes raise meanwhile. Returns at once in boom mode off, skips a crane parked boom up. Test: `tests/boom-bridge.test.ts` | time | no |
 | `stowage.order` | no box on board above an empty cell; a 20 ft never on a 40 ft; a 40 ft rests on a 40 ft or two filled 20 ft halves; a ROB box below counts (#446) | vessel, container | yes: touched vessels |
 | `rob.floor` | no slot is booked and no box stowed at or below a ROB box of its stack (bay, row, hold or deck) (#446). Test: `tests/layered-arrival-stow.test.ts` | vessel, container | yes: touched boxes in vessel slots; a sweep checks every slot |
 | `rob.no-deck-over-opened-hatch` | no deck ROB box stands on a hatch panel the call opens (#446; restows out of scope). Test: `tests/layered-arrival-stow.test.ts` (a forced open hatch under deck ROB fires it) | vessel | yes: touched vessels |
@@ -135,7 +136,7 @@ check. Helpers that make scoped checks cheap:
 - `panelsToCheck(state, scope)`: hatch panels named in the event's equipment.
 - `roadZonesOf(graph)` (TT-176) and `blockSpecsById(config)`: caches per landside graph and per config (WeakMap).
 
-Invariants that read `time` (`asc.wtp-handover`, `sts.rail-order`, `sts.rail-reachable`, `sts.boom-working`, `landside.waiting-off-road`,
+Invariants that read `time` (`asc.wtp-handover`, `sts.rail-order`, `sts.rail-reachable`, `sts.boom-working`, `sts.boom-clear`, `landside.waiting-off-road`,
 `landside.stranded-truck`, `yard.no-progress`) run after every checked event and are not scoped: positions move with the
 clock.
 

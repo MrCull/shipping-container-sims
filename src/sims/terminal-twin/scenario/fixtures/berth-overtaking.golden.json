@@ -3,9 +3,9 @@
   "seed": 11,
   "status": "ended",
   "endReason": "vesselsCompleted >= 3",
-  "eventLogHash": "161d9aede16ecf",
+  "eventLogHash": "09ebe642f43586",
   "kpis": {
-    "simTimeS": 7145.78,
+    "simTimeS": 7268.446,
     "eventsProcessed": 327,
     "movesCompleted": 32,
     "vesselsCompleted": 3,
@@ -14,7 +14,7 @@
         "moves": 24,
         "cycles": 21,
         "twinLifts": 3,
-        "grossMovesPerHour": 14.579,
+        "grossMovesPerHour": 14.284,
         "railWaitS": 0
       },
       "STS02": {
@@ -32,8 +32,8 @@
         "anchorageWaitS": 0,
         "berthX": 0,
         "berthedAtS": 600,
-        "departedAtS": 3211.84,
-        "turnaroundS": 2611.84,
+        "departedAtS": 3254.507,
+        "turnaroundS": 2654.507,
         "sts": [
           "STS01"
         ]
@@ -41,11 +41,11 @@
       "V002": {
         "sizeClass": "ulcv",
         "arrivedAtS": 600,
-        "anchorageWaitS": 2611.84,
+        "anchorageWaitS": 2654.507,
         "berthX": 0,
-        "berthedAtS": 3811.84,
-        "departedAtS": 7145.78,
-        "turnaroundS": 3333.94,
+        "berthedAtS": 3854.507,
+        "departedAtS": 7268.446,
+        "turnaroundS": 3413.94,
         "sts": [
           "STS01"
         ]
@@ -66,12 +66,12 @@
     "quay": {
       "vesselsWaited": 1,
       "anchorageWaitS": {
-        "total": 2611.84,
-        "mean": 870.613,
-        "max": 2611.84
+        "total": 2654.507,
+        "mean": 884.836,
+        "max": 2654.507
       },
       "berthTimeS": {
-        "total": 7750.793,
+        "total": 7873.46,
         "vessels": 3
       }
     },
@@ -165,8 +165,8 @@
       "IMPORT": {
         "count": 30,
         "departed": 0,
-        "meanS": 4255.365,
-        "maxS": 6445.321
+        "meanS": 4332.076,
+        "maxS": 6546.654
       },
       "STORAGE": {
         "count": 2,
@@ -179,8 +179,8 @@
       "released": 28,
       "started": 28,
       "completed": 28,
-      "leadTimeMeanS": 366.031,
-      "leadTimeMaxS": 804.973,
+      "leadTimeMeanS": 374.793,
+      "leadTimeMaxS": 863.639,
       "boxesLoaded": 0
     },
     "ordering": {

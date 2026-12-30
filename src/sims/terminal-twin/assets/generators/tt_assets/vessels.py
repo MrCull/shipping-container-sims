@@ -70,7 +70,10 @@ class Hull:
         self.q = grid['quayAboveWaterM']
         self.T = DRAFT_M[key]
         self.gx0 = self.L - self.bays * self.BP - grid['bowM']       # aft edge of bay 0
-        self.gx1 = self.gx0 + self.bays * self.BP                    # fore edge of the last bay
+        self.gaps = {g['kind']: g for g in cls.get('bayGaps') or []}  # bridge and funnel between the bays (two largest classes)
+        self.gx0 -= sum(g['lengthM'] for g in self.gaps.values())
+        self.gx1 = self.L - grid['bowM']                             # fore edge of the last bay
+        self.run_x = max(self.gx0, 0.11 * self.L)                    # the stern's fairing keeps its length whatever the bays do
         self.rows_half = self.rows * self.RP / 2
         self.zH = cls['deckHeightM'] + self.q                        # deck-stack base (hatch top)
         self.hold_top = self.zH - COVER_T
@@ -88,6 +91,20 @@ class Hull:
         side = self.HB - DECAL_OFFSET
         tiers = [(self.hold_bottom + t * self.TP - 0.2, min(side, n * self.RP / 2 + 0.4)) for t, n in enumerate(cls['holdRows'])]
         self.fore_points = [(-self.T, 0.7 * tiers[0][1])] + tiers + [(self.zD, side)]
+
+    def bay_x(self, bay):
+        """Aft edge of a bay, past the gaps aft of it (`bayAftM` in scenario/vesselClasses.ts)."""
+        return self.gx0 + bay * self.BP + sum(g['lengthM'] for g in self.gaps.values() if bay >= g['beforeBay'])
+
+    def gap(self, kind):
+        """Aft and fore end of the gap that holds the bridge or the funnel."""
+        x1 = self.bay_x(self.gaps[kind]['beforeBay'])
+        return x1 - self.gaps[kind]['lengthM'], x1
+
+    def bay_groups(self):
+        """The runs of neighbouring bays, as (first, end) indices."""
+        cuts = sorted(g['beforeBay'] for g in self.gaps.values())
+        return list(zip([0] + cuts, cuts + [self.bays]))
 
     # --- shape ---------------------------------------------------------
     def z_top(self, x):
@@ -140,11 +157,12 @@ class Hull:
             up = min(1.0, max(0.0, z / self.zF))
             up = up ** 0.8
             w *= max(0.0, 1 - u ** (1.2 + 0.9 * up)) ** (1.1 - 0.55 * up)
-        if x < self.gx0 - 1:
+        if x < self.run_x - 1:
             up = min(1.0, max(0.0, (z - COUNTER_Z) / (self.zD - COUNTER_Z)))
             below = min(1.0, max(0.0, (COUNTER_Z - z) / (self.T + COUNTER_Z)))
-            narrow = 0.32 + (0.09 - 0.32) * up ** 0.7 + 0.6 * below
-            w *= 1 - narrow * (1 - smoothstep(-0.25, 1.0, x / (self.gx0 - 1)))
+            deck = 0.05 if self.gaps else 0.09        # with bays right up to the stern the deck stays wider than their outer rows
+            narrow = 0.32 + (deck - 0.32) * up ** 0.7 + 0.6 * below
+            w *= 1 - narrow * (1 - smoothstep(-0.25, 1.0, x / (self.run_x - 1)))
         return w
 
     def skin(self, x, z):
@@ -182,7 +200,7 @@ class Hull:
 
     @property
     def stern_end(self):
-        return self.gx0 + 0.5 * self.BP
+        return self.run_x + 0.5 * self.BP
 
     def section_x(self, station, z):
         kind, v = station
@@ -487,6 +505,10 @@ def build_superstructure(h, m, lod):
     L_acc = min(16.0, max(8.0, 0.4 * h.gx0))
     hx1 = h.gx0 - 1.5
     hx0 = hx1 - L_acc
+    if h.gaps:
+        a, b = h.gap('bridge')
+        hx0, hx1 = a + 1.5, b - 1.5
+        L_acc = hx1 - hx0
     zD, zb = h.zD, h.z_bridge
     decks = max(3, round((zb - zD) / VL.WINDOW_DECK_M))
     dh = (zb - zD) / decks
@@ -586,15 +608,21 @@ def build_superstructure(h, m, lod):
         # Enclosed lifeboats in their davits on the boat deck, outboard of the tower.
         for side in (-1, 1):
             build_lifeboat(m, hx0 + 0.45 * L_acc + 0.6, side * (w_low - 0.9), z_low + 1.7, side, lod)
-    # Engine casing behind the house, the funnel on top of it.
+    house = (hx0, hx1)
+    # Engine casing behind the house, or in its own gap between the bays, with the funnel on top of it.
+    if h.gaps:
+        ea, eb = h.gap('funnel')
+        hx0 = eb                                 # the casing no longer leans on the house
     fl = min(12.0, max(4.6, 0.19 * h.B), hx0 - 4.2)
+    if h.gaps:
+        fl = min(fl, eb - ea - 3.6)
     fw = min(fl * 0.85, 9.5)
-    fc = max(fl / 2 + 2.6, hx0 - fl / 2 - 0.9)
+    fc = (ea + eb) / 2 if h.gaps else max(fl / 2 + 2.6, hx0 - fl / 2 - 0.9)
     z1 = zb + 4.5
     perimeter = math.pi * (fl + fw) / 2 * 1.06
     z0 = max(z_low, z1 - perimeter / 1.87)       # the funnel region of the atlas keeps its proportions
     cw, cl = fw / 2 + 1.6, fl / 2 + 0.8
-    box(m, (fc - cl, -cw, zD), (max(fc + cl, hx0 + 0.1), cw, z0), 'white', ('+x', '-x', '+y', '-y', '+z'))
+    box(m, (fc - cl, -cw, zD), (fc + cl if h.gaps else max(fc + cl, hx0 + 0.1), cw, z0), 'white', ('+x', '-x', '+y', '-y', '+z'))
     if lod == 0:
         for side in (-1, 1):
             for k in range(max(2, int((z0 - zD) / 5))):
@@ -605,9 +633,10 @@ def build_superstructure(h, m, lod):
                     plate(m, [(fc - 1.6, side * (cw + 0.03), za + j * 0.4), (fc + 1.6, side * (cw + 0.03), za + j * 0.4),
                               (fc + 1.6, side * (cw + 0.03), za + j * 0.4 + 0.24), (fc - 1.6, side * (cw + 0.03), za + j * 0.4 + 0.24)], 'machinery', (0, side, 0))
         edge = [(fc - cl + 0.1, -cw + 0.1, z0), (fc - cl + 0.1, cw - 0.1, z0)]
-        railing(m, [(hx0, -cw + 0.1, z0)] + edge + [(hx0, cw - 0.1, z0)])
+        rx = fc + cl if h.gaps else hx0
+        railing(m, [(rx, -cw + 0.1, z0)] + edge + [(rx, cw - 0.1, z0)] + ([(rx, -cw + 0.1, z0)] if h.gaps else []))
     build_funnel(h, m, lod, fc, fl, fw, z0, z1)
-    return {'house': (hx0, hx1), 'wheelhouseTop': z_roof, 'mastTop': zb + 9.0, 'funnel': (fc, fl, fw)}
+    return {'house': house, 'wheelhouseTop': z_roof, 'mastTop': zb + 9.0, 'funnel': (fc - cl, fc + cl), 'funnelTop': z1 + 1.4}
 
 
 def build_lifeboat(m, cx, cy, cz, side, lod):
@@ -742,7 +771,7 @@ def build_hatches(h, m, lod):
     panels = max(1, round(h.rows / 6))
     gap = 0.06
     for bay in range(h.bays):
-        x0 = h.gx0 + bay * h.BP + HATCH_GAP / 2
+        x0 = h.bay_x(bay) + HATCH_GAP / 2
         x1 = x0 + h.BP - HATCH_GAP
         if lod == 0:
             box(m, (x0 + 0.1, -(yw - 0.1), h.zD), (x1 - 0.1, yw - 0.1, h.hold_top), 'hatch', faces=('+x', '-x', '+y', '-y'))
@@ -763,7 +792,9 @@ def build_lashing_bridges(h, m, lod):
     yw = h.rows_half + 0.1
     top = h.zH + h.lash_levels * h.TP
     for k in range(1, h.bays):
-        x = h.gx0 + k * h.BP
+        x = h.bay_x(k)
+        if any(g['beforeBay'] == k for g in h.gaps.values()):
+            continue
         x0, x1 = x - LASHING_W / 2, x + LASHING_W / 2
         if lod > 0:
             posts = max(2, round(h.rows / 8)) + 1
@@ -871,7 +902,8 @@ def build_vessel(key, cls, grid, atlas_image):
             build_lashing_bridges(h, m, 1)
         else:
             yw = h.rows_half + 0.25
-            box(m, (h.gx0 + HATCH_GAP / 2, -yw, h.zD), (h.gx1 - HATCH_GAP / 2, yw, h.zH), 'hatch')
+            for b0, b1 in h.bay_groups():
+                box(m, (h.bay_x(b0) + HATCH_GAP / 2, -yw, h.zD), (h.bay_x(b1 - 1) + h.BP - HATCH_GAP / 2, yw, h.zH), 'hatch')
         bake_occlusion([m])
         m.to_object(f'hull_lod{lod}', mat, parent)
         tris[f'LOD{lod}'] = m.triangles
@@ -918,12 +950,18 @@ def sidecar(key, cls, grid, info):
             'origin': origin,
             'holdTopY': round(h.hold_top, 4),
             'bays': h.bays, 'rows': h.rows, 'holdTiers': h.hold_tiers, 'deckTiers': h.deck_tiers,
+            'bayAftX': [round(h.bay_x(b), 4) for b in range(h.bays)],
             'bayPitchM': h.BP, 'rowPitchM': h.RP, 'tierPitchM': h.TP, 'halfOffsetM': h.half_offset,
             'axes': {'bay': '+X', 'row': '-Z', 'tier': '+Y'},
             'description': 'origin = aft edge of bay 0, quay-side edge of row 0, deck-stack base (hatch-cover top); '
+                           'bay b starts at bayAftX[b] (gaps for a bridge or funnel between bays included); '
                            'deck tier t stacks from origin.y + (t - holdTiers) * tierPitch, hold tier t from '
                            'holdTopY - (holdTiers - t) * tierPitch; same grid as scenario/vesselClasses.ts',
         },
+        'superstructures': [
+            {'kind': kind, 'fromX': round(x0, 3), 'toX': round(x1, 3), 'topY': round(top, 3), 'tag': 'A'}
+            for kind, (x0, x1), top in sorted((('bridge', s['house'], s['mastTop']), ('funnel', s['funnel'], s['funnelTop'])), key=lambda e: e[1])
+        ],
         'nodes': [
             {'name': 'LOD0', 'parent': info['name'], 'role': 'lod', 'description': 'detailed, near the camera'},
             {'name': 'hull', 'parent': 'LOD0', 'role': 'mesh',
@@ -951,8 +989,9 @@ def sidecar(key, cls, grid, info):
             {'fact': 'bay grid (pitches, aft offset, row margins, tier heights) is the engine bay plan', 'tag': 'V',
              'source': 'scenario/vesselClasses.ts slotX/slotZ/tierBaseY'},
             {'fact': f'draft {h.T} m, bilge radius, bulbous bow, raked stem and transom stern', 'tag': 'A'},
-            {'fact': 'aft accommodation and funnel (the bay grid leaves no room for a forward bridge)', 'tag': 'M',
-             'reason': 'the engine bay plan is contiguous from the aft offset to 20 m from the bow'},
+            {'fact': 'bridge forward and engine casing with funnel aft, each in its own gap between the bays', 'tag': 'A',
+             'source': 'scenario/vesselClasses.ts bayGaps'} if h.gaps else
+            {'fact': 'aft accommodation and funnel behind one unbroken row of bays', 'tag': 'A', 'source': 'scenario/vesselClasses.ts'},
             {'fact': 'wheelhouse floor 2 m above the top of a full deck stack (line of sight)', 'tag': 'A'},
             {'fact': 'hatch covers 0.5 m thick, coaming 1.7 m, 1.4 m gap between hatches for lashing bridges', 'tag': 'A'},
             {'fact': 'above the holds the hull keeps its full beam over the whole bay grid; below, the entrance follows the hold profile', 'tag': 'M', 'reason': 'every bay has the full row count on deck in the engine'},

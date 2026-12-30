@@ -4,7 +4,8 @@
  * same place for all of them. Pure, SI units.
  *
  * Vessel frame: `berthX` is the stern (aft end of LOA) along the quay. Bays
- * are 40 ft bays numbered from aft (bay 0) forward; rows from the quay side
+ * are 40 ft bays numbered from aft (bay 0) forward, in one row or with gaps
+ * for the bridge and the funnel (`bayGaps`, positions: `bayAftM`); rows from the quay side
  * (row 0) seaward; tiers from the bottom of the hold (tier 0) up. Tiers below
  * `holdTiers` are in the hold; the rest are on deck (on the hatch covers).
  * A cell holds one 40 ft box or two 20 ft boxes (aft and fore half).
@@ -38,21 +39,39 @@ export interface VesselClassSpec {
   deckHeightM: number
   /** Hatch covers over each 40 ft bay (TT-R09). */
   hatch: HatchClassSpec
-  /** Accommodation block and air draft (#302): what a lowered STS boom must clear. */
-  superstructure: SuperstructureSpec
+  /** What stands above the deck, aft to fore (#302, #568): each on its own is what a lowered STS boom must clear. */
+  superstructures: readonly SuperstructureSpec[]
+  /**
+   * Breaks in the row of bays, aft to fore (#568): on the two largest classes the bridge stands forward and the engine
+   * casing aft, each with bays on both sides. Absent = one unbroken row of bays with the bridge behind it.
+   */
+  bayGaps?: readonly BayGapSpec[]
+}
+
+export type SuperstructureKind = 'bridge' | 'funnel'
+
+/** A stretch of the ship between two bays that holds no boxes (#568, [A]). */
+export interface BayGapSpec {
+  /** What stands in it. */
+  kind: SuperstructureKind
+  /** The bay just forward of the gap (internal index, 0 = aft). */
+  beforeBay: number
+  lengthM: number
 }
 
 /**
- * The accommodation block of a vessel class (#302, all [A]), mirrored from the hull generator's sidecar
- * (`assets/models/vessels/vessel-<class>.meta.json`, cross-checked in `tests/vessel-hulls.test.ts`).
+ * A block a lowered boom may not pass through (#302, #568, all [A]), mirrored from the hull generator's sidecar
+ * (`assets/models/vessels/vessel-<class>.meta.json`, cross-checked in `tests/vessel-hulls.test.ts`). The three smaller
+ * classes list only the bridge: their funnel stands right behind it and is lower, past the last bay.
  */
 export interface SuperstructureSpec {
-  /** Aft end of the accommodation block, measured forward from the stern (m). */
-  houseFromM: number
-  /** Fore end of the accommodation block (wheelhouse front), measured forward from the stern (m). */
-  houseToM: number
-  /** Air draft: mast top above quay level (m; the sidecar's `airDraftM` is above the waterline). */
-  airDraftM: number
+  kind: SuperstructureKind
+  /** Aft end, measured forward from the stern (m). */
+  fromM: number
+  /** Fore end, measured forward from the stern (m). */
+  toM: number
+  /** Highest point above quay level (m): the mast top of a bridge, the exhaust pipes of a funnel. */
+  topM: number
 }
 
 /**
@@ -90,11 +109,11 @@ const HATCH_DEFAULTS = {
 
 /** [A] Size classes, smallest first. */
 export const VESSEL_CLASSES: Record<VesselSizeClass, VesselClassSpec> = {
-  feeder: { label: 'Feeder', loaM: 140, beamM: 23, bays: 7, rows: 8, holdRows: [4, 6, 6, 8], holdTiers: 4, deckTiers: 3, deckHeightM: 12, hatch: { ...HATCH_DEFAULTS, panels: 2, panelWeightT: 12 }, superstructure: { houseFromM: 11.7, houseToM: 20.5, airDraftM: 31.688 } },
-  feedermax: { label: 'Feedermax', loaM: 180, beamM: 28, bays: 10, rows: 10, holdRows: [4, 6, 8, 8, 10], holdTiers: 5, deckTiers: 4, deckHeightM: 14, hatch: { ...HATCH_DEFAULTS, panels: 2, panelWeightT: 16 }, superstructure: { houseFromM: 10.5, houseToM: 18.5, airDraftM: 36.584 } },
-  panamax: { label: 'Panamax', loaM: 294, beamM: 32.3, bays: 17, rows: 12, holdRows: [6, 8, 8, 10, 10, 12, 12], holdTiers: 7, deckTiers: 5, deckHeightM: 18, hatch: { ...HATCH_DEFAULTS, panels: 2, panelWeightT: 24 }, superstructure: { houseFromM: 20.1, houseToM: 34.5, airDraftM: 43.48 } },
-  'neo-panamax': { label: 'Neo-Panamax', loaM: 366, beamM: 48.2, bays: 20, rows: 18, holdRows: [8, 10, 12, 14, 14, 16, 18, 18], holdTiers: 8, deckTiers: 7, deckHeightM: 20, hatch: { ...HATCH_DEFAULTS, panels: 3, panelWeightT: 28 }, superstructure: { houseFromM: 48.5, houseToM: 64.5, airDraftM: 51.272 } },
-  ulcv: { label: 'ULCV', loaM: 400, beamM: 61.5, bays: 24, rows: 23, holdRows: [11, 13, 15, 17, 17, 19, 21, 21, 23, 23], holdTiers: 10, deckTiers: 9, deckHeightM: 22, hatch: { ...HATCH_DEFAULTS, panels: 4, panelWeightT: 32 }, superstructure: { houseFromM: 26.5, houseToM: 42.5, airDraftM: 59.064 } },
+  feeder: { label: 'Feeder', loaM: 140, beamM: 23, bays: 7, rows: 8, holdRows: [4, 6, 6, 8], holdTiers: 4, deckTiers: 3, deckHeightM: 12, hatch: { ...HATCH_DEFAULTS, panels: 2, panelWeightT: 12 }, superstructures: [{ kind: 'bridge', fromM: 11.7, toM: 20.5, topM: 31.688 }] },
+  feedermax: { label: 'Feedermax', loaM: 180, beamM: 28, bays: 10, rows: 10, holdRows: [4, 6, 8, 8, 10], holdTiers: 5, deckTiers: 4, deckHeightM: 14, hatch: { ...HATCH_DEFAULTS, panels: 2, panelWeightT: 16 }, superstructures: [{ kind: 'bridge', fromM: 10.5, toM: 18.5, topM: 36.584 }] },
+  panamax: { label: 'Panamax', loaM: 294, beamM: 32.3, bays: 17, rows: 12, holdRows: [6, 8, 8, 10, 10, 12, 12], holdTiers: 7, deckTiers: 5, deckHeightM: 18, hatch: { ...HATCH_DEFAULTS, panels: 2, panelWeightT: 24 }, superstructures: [{ kind: 'bridge', fromM: 20.1, toM: 34.5, topM: 43.48 }] },
+  'neo-panamax': { label: 'Neo-Panamax', loaM: 366, beamM: 48.2, bays: 20, rows: 18, holdRows: [8, 10, 12, 14, 14, 16, 18, 18], holdTiers: 8, deckTiers: 7, deckHeightM: 20, hatch: { ...HATCH_DEFAULTS, panels: 3, panelWeightT: 28 }, superstructures: [{ kind: 'funnel', fromM: 90.621, toM: 101.379, topM: 48.172 }, { kind: 'bridge', fromM: 247.5, toM: 260.5, topM: 51.272 }], bayGaps: [{ kind: 'funnel', beforeBay: 4, lengthM: 20 }, { kind: 'bridge', beforeBay: 14, lengthM: 16 }] },
+  ulcv: { label: 'ULCV', loaM: 400, beamM: 61.5, bays: 24, rows: 23, holdRows: [11, 13, 15, 17, 17, 19, 21, 21, 23, 23], holdTiers: 10, deckTiers: 9, deckHeightM: 22, hatch: { ...HATCH_DEFAULTS, panels: 4, panelWeightT: 32 }, superstructures: [{ kind: 'funnel', fromM: 71, toM: 83, topM: 55.964 }, { kind: 'bridge', fromM: 281.5, toM: 294.5, topM: 59.064 }], bayGaps: [{ kind: 'funnel', beforeBay: 4, lengthM: 14 }, { kind: 'bridge', beforeBay: 18, lengthM: 16 }] },
 }
 
 export const VESSEL_SIZE_CLASSES = Object.keys(VESSEL_CLASSES) as VesselSizeClass[]
@@ -176,14 +195,24 @@ export function cellCapacity(spec: VesselClassSpec): number {
   return spec.bays * cellsPerBay(spec)
 }
 
-/** Distance from the stern to the aft edge of bay 0 (engine room / accommodation). */
+/** Distance from the stern to the aft edge of bay 0 (stern deck; on the smaller classes engine room and accommodation). */
 export function aftOffsetM(spec: VesselClassSpec): number {
-  return spec.loaM - spec.bays * BAY_PITCH_M - BOW_M
+  return spec.loaM - spec.bays * BAY_PITCH_M - BOW_M - (spec.bayGaps ?? []).reduce((m, g) => m + g.lengthM, 0)
+}
+
+/** Distance from the stern to the aft edge of a bay: the one source of bay positions (the hull sidecar's `bayAftX` mirrors it). */
+export function bayAftM(spec: VesselClassSpec, bay: number): number {
+  return aftOffsetM(spec) + bay * BAY_PITCH_M + (spec.bayGaps ?? []).reduce((m, g) => m + (bay >= g.beforeBay ? g.lengthM : 0), 0)
+}
+
+/** What stands in the gap just aft of a bay, or null when the bay aft of it is its direct neighbour. */
+export function gapBefore(spec: VesselClassSpec, bay: number): SuperstructureKind | null {
+  return spec.bayGaps?.find((g) => g.beforeBay === bay)?.kind ?? null
 }
 
 /** X of a bay's centre (or of a 20 ft half) for a vessel berthed at `berthX`. */
 export function slotX(spec: VesselClassSpec, berthX: number, bay: number, half: CellHalf = null): number {
-  const centre = berthX + aftOffsetM(spec) + (bay + 0.5) * BAY_PITCH_M
+  const centre = berthX + bayAftM(spec, bay) + BAY_PITCH_M / 2
   return half === 'aft' ? centre - HALF_OFFSET_M : half === 'fore' ? centre + HALF_OFFSET_M : centre
 }
 

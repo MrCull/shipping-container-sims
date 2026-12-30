@@ -38,11 +38,11 @@ export interface HullHatchOpening {
 /** The openings of `bays` for a hull sidecar. */
 export function hullHatchOpenings(meta: HullMeta, bays: Iterable<number>): HullHatchOpening[] {
   const g = meta.bayGrid
-  const [ox, , oz] = g.origin
+  const oz = g.origin[2]
   const width = g.rows * g.rowPitchM
   return [...bays].map((bay) => ({
-    x0: ox + bay * g.bayPitchM + HULL_HATCH_GAP_M / 2 + COAMING_INSET_M,
-    x1: ox + (bay + 1) * g.bayPitchM - HULL_HATCH_GAP_M / 2 - COAMING_INSET_M,
+    x0: g.bayAftX[bay] + HULL_HATCH_GAP_M / 2 + COAMING_INSET_M,
+    x1: g.bayAftX[bay] + g.bayPitchM - HULL_HATCH_GAP_M / 2 - COAMING_INSET_M,
     // `oz` is the quay-side edge of row 0; the rows run towards -z and the coaming stands just outside them
     zQuay: oz + COAMING_OUTSIDE_M,
     zSea: oz - width - COAMING_OUTSIDE_M,

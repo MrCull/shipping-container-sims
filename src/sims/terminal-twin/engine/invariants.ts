@@ -41,6 +41,7 @@ import {
 import { ascPoseAt } from './subsystems/asc'
 import { ascHoistAt } from './subsystems/ascReservations'
 import { blockedByOlderClaim, isRetrievable, isTruckJob } from './subsystems/ascStorage'
+import { boomObstacles } from './subsystems/boom'
 import { gantryPositionAt, inRailReach, railOrder, railReach } from './subsystems/rail'
 import { craneClearHalfM, railCrossings, shcPositionAt } from './craneClearance'
 import { truckPositionAt, truckReadyForPick } from './subsystems/landside'
@@ -1007,6 +1008,39 @@ export const INVARIANTS: Invariant[] = [
           // a move that is over (ended by now) is history: the boom may have been planned up after it
           if ((m.axis === 'hoist' || m.axis === 'trolley') && (during || (m.t1 > state.now + 1e-9 && Math.abs(angleAt((m.t0 + m.t1) / 2) - working) > 1e-9)))
             messages.push(`${s.id} ${m.axis} moves at ${m.t0.toFixed(1)} s with the boom off its working angle`)
+        }
+      }
+      return messages
+    },
+  },
+  {
+    id: 'sts.boom-clear',
+    reads: ['time'],
+    description:
+      'STS booms (#302, #568): a crane never stands, gantries or lowers its boom over the bridge or funnel of a vessel on the ' +
+      'quay that its lowered boom cannot clear, unless the boom is fully up. Mode off never raises or lowers one: not checked.',
+    check(state, config) {
+      const messages: string[] = []
+      if (state.subsystems.boom !== 'real') return messages
+      const { stowedDeg, workingDeg } = stsBoom(config)
+      const { now } = state
+      for (const s of Object.values(state.sts)) {
+        const booms = s.motion.filter((m) => m.axis === 'boom' && m.t1 > m.t0)
+        if (booms.length === 0 && s.boomDeg === stowedDeg) continue
+        // a vessel still mooring is not alongside yet: the cranes over its berth raise their booms meanwhile
+        const obstacles = boomObstacles({ state, config }, s.id).filter((o) => state.vessels[o.vesselId].status !== 'mooring')
+        if (obstacles.length === 0) continue
+        const standsAt = (t: number) => ({ t, from: gantryPositionAt(s, t), to: gantryPositionAt(s, t) })
+        const places = [standsAt(now), ...booms.filter((b) => b.t1 > now).map((b) => standsAt(b.t1))]
+        for (const g of s.motion) {
+          if (g.axis !== 'gantry' || g.t1 <= now) continue
+          const t = Math.max(g.t0, now)
+          places.push({ t, from: gantryPositionAt(s, t), to: g.to })
+        }
+        for (const { t, from, to } of places) {
+          if (boomAngleAt(booms, t, s.boomDeg ?? workingDeg) === stowedDeg) continue
+          const hit = obstacles.find((o) => Math.min(from, to) <= o.toX && Math.max(from, to) >= o.fromX)
+          if (hit) messages.push(`${s.id} has its boom down over the ${hit.kind} of ${hit.vesselId} (X ${from.toFixed(1)} to ${to.toFixed(1)} m) at ${t.toFixed(1)} s`)
         }
       }
       return messages

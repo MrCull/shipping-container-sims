@@ -12,7 +12,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { VesselSizeClass } from '../scenario/types'
-import { aftOffsetM, BAY_PITCH_M, FENDER_GAP_M, ROW_PITCH_M, slotX, slotZ, TIER_PITCH_M } from '../scenario/vesselClasses'
+import { BAY_PITCH_M, FENDER_GAP_M, ROW_PITCH_M, slotX, slotZ, TIER_PITCH_M } from '../scenario/vesselClasses'
 import { vesselLine } from '../scenario/vesselNames'
 import { liveryMaterial } from './containerAssets'
 import { vesselMiddle, type SceneModel, type Vec3 } from './sceneModel'
@@ -183,14 +183,14 @@ export class VesselHulls {
     const hull = new THREE.Mesh(hullGeo, this.track(new THREE.MeshStandardMaterial({ color: hullColour, roughness: 0.6 })))
     hull.position.set(0, -draft, -FENDER_GAP_M)
     hull.castShadow = true
-    const aft = aftOffsetM(spec)
-    const bridgeL = Math.min(14, aft - 4)
-    const bridgeH = spec.deckTiers * TIER_PITCH_M + 8
-    const bridge = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(bridgeL, bridgeH, spec.beamM - 2)),
-      this.track(new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.6 })),
-    )
-    bridge.position.set(aft - bridgeL / 2 - 2, mainDeck + bridgeH / 2, -FENDER_GAP_M - spec.beamM / 2)
+    const white = this.track(new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.6 }))
+    for (const s of spec.superstructures) {
+      const height = spec.deckTiers * TIER_PITCH_M + 8
+      const width = s.kind === 'bridge' ? spec.beamM - 2 : spec.beamM / 4
+      const block = new THREE.Mesh(this.track(new THREE.BoxGeometry(s.toM - s.fromM, height, width)), white)
+      block.position.set((s.fromM + s.toM) / 2, mainDeck + height / 2, -FENDER_GAP_M - spec.beamM / 2)
+      group.add(block)
+    }
     const hatchMat = this.track(new THREE.MeshStandardMaterial({ color: '#5b6470', roughness: 0.8 }))
     const hatchGeo = this.track(new THREE.BoxGeometry(BAY_PITCH_M - 1.2, 0.8, spec.rows * ROW_PITCH_M))
     for (let bay = 0; bay < spec.bays; bay++) {
@@ -199,7 +199,7 @@ export class VesselHulls {
       hatch.position.set(slotX(spec, 0, bay), spec.deckHeightM - 0.4, slotZ(spec, (spec.rows - 1) / 2))
       group.add(hatch)
     }
-    group.add(hull, bridge)
+    group.add(hull)
     return group
   }
 

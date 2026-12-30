@@ -70,9 +70,9 @@ function stayAt(path: Timed[], s: number): { x: number; untilS: number } | null 
  * Predicted seconds cranes wait to set down or pick up hatch covers. The laydown bays are simulated with the engine's
  * rule (each panel to the nearest laydown bay with room that holds only panels of its hatch, freed when the hatch is
  * back on), and a crane that must reach a laydown bay within the minimum spacing of a neighbour standing on that side
- * waits until that neighbour's package ends.
+ * waits until that neighbour's package ends. `obstacles`: per crane, the bridges and funnels it cannot pass boom down.
  */
-export function hatchCost(paths: Timed[][], spacingM: number, laydown: CranePlanLaydown): number {
+export function hatchCost(paths: Timed[][], spacingM: number, laydown: CranePlanLaydown, obstacles: readonly (readonly [number, number][])[] = []): number {
   const evs: { s: number; k: number; p: Timed }[] = []
   paths.forEach((path, k) => {
     for (const p of path) if (p.kind === 'hatch-remove' || p.kind === 'hatch-replace') evs.push({ s: p.startS, k, p })
@@ -84,7 +84,7 @@ export function hatchCost(paths: Timed[][], spacingM: number, laydown: CranePlan
   for (const { s, k, p } of evs) {
     let site: number
     if (p.kind === 'hatch-remove') {
-      site = claimSite(sites, { hatch: String(p.bay), x: p.x }, laydown)
+      site = claimSite(sites, { hatch: String(p.bay), x: p.x }, laydown, obstacles[k])
       const at = sites.get(site) ?? { hatch: String(p.bay), count: 0 }
       at.count++
       sites.set(site, at)
@@ -118,6 +118,7 @@ export function hatchClearPlan(req: CranePlanRequest, params: HatchClearParams =
   const rail = new Map(req.cranes.map((c) => [c.stsId, c]))
   const cranes = [...base.cranes].sort((a, b) => (rail.get(a.stsId)?.railIndex ?? 0) - (rail.get(b.stsId)?.railIndex ?? 0))
 
+  const obstacles = cranes.map((c) => req.estimator.boom?.[c.stsId]?.obstacles ?? [])
   const timedOf = (c: Crane, ids: string[]) => {
     const list = ids.map((id) => pkg.get(id) as { p: PlanPackage; x: number })
     const from = { x: rail.get(c.stsId)?.gantryX ?? list[0]?.x ?? 0, s: 0, stsId: c.stsId }
@@ -140,6 +141,7 @@ export function hatchClearPlan(req: CranePlanRequest, params: HatchClearParams =
         timed.map((all, k) => all[pick(k)]),
         req.stsMinSpacingM,
         req.laydown,
+        obstacles,
       )
       for (let k = 0; k + 1 < n; k++) sum += spacingCost(timed[k][pick(k)], timed[k + 1][pick(k + 1)], req.stsMinSpacingM)
     }

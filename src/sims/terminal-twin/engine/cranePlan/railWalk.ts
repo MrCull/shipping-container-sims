@@ -7,7 +7,7 @@
 import type { CranePlanLaydown } from '../decisions/types'
 import type { PlanPaceConfig } from '../../scenario/types'
 import { travelTime, type AxisProfile } from '../kinematics'
-import { boxWait, estimateTimes, isHatch, workTime, type EstimatedPackage, type EstimatorParams } from './estimate'
+import { boxWait, estimateTimes, isHatch, passTime, workTime, type EstimatedPackage, type EstimatorParams } from './estimate'
 import { claimSite, laydownX, type LaydownSites } from './laydown'
 import type { ConflictWindow, PackageTime, PlanPackage } from './types'
 
@@ -15,8 +15,10 @@ export interface RailCrane {
   stsId: string
   railIndex: number
   x: number
-  /** When it can start its first package (s). */
+  /** When it can start its first package (s), its boom down. */
   readyS: number
+  /** Its boom is up now: a bridge or funnel on its first trip costs no raise. */
+  boomUp?: boolean
   /** Pace of its work: the estimator inputs of its vessel. */
   params: EstimatorParams
   packages: readonly (EstimatedPackage & Pick<PlanPackage, 'bayX'>)[]
@@ -58,6 +60,8 @@ interface Walker {
   pace: number
   /** When the reservation shrinks to `x` (null: it already has). */
   releaseS: number | null
+  /** Boom up: seconds its next trip still spends on lowering it (null = boom down). */
+  lowerS: number | null
   waitFrom: number | null
   waitFor: Walker | null
   /** Where the work it waits to start reaches (its bay, and the laydown bay of a hatch cover). */
@@ -90,7 +94,7 @@ export interface LoadSupply extends Pick<PlanPaceConfig, 'loadBoxesPerHour' | 'd
 export function walkRail(gantry: AxisProfile, supply: LoadSupply, spacingM: number, laydown: CranePlanLaydown, cranes: readonly RailCrane[], laid: readonly LaidPanel[] = []): RailWalk {
   const line: Walker[] = [...cranes]
     .sort((a, b) => a.railIndex - b.railIndex)
-    .map((c) => ({ crane: c, x: c.x, lo: c.x, hi: c.x, next: 0, freeS: c.readyS, loadLiftS: 0, boxWaitS: 0, dischargePerHour: 0, pace: 1, releaseS: null, waitFrom: null, waitFor: null, wantLo: c.x, wantHi: c.x, startS: c.readyS }))
+    .map((c) => ({ crane: c, x: c.x, lo: c.x, hi: c.x, next: 0, freeS: c.readyS, loadLiftS: 0, boxWaitS: 0, dischargePerHour: 0, pace: 1, releaseS: null, lowerS: c.boomUp ? 0 : null, waitFrom: null, waitFor: null, wantLo: c.x, wantHi: c.x, startS: c.readyS }))
   const out: RailWalk = { times: Object.fromEntries(cranes.map((c) => [c.stsId, []])), waits: [] }
   const sites: LaydownSites = new Map()
   const stacks = new Map<string, number[]>()
@@ -131,7 +135,10 @@ export function walkRail(gantry: AxisProfile, supply: LoadSupply, spacingM: numb
     }
     w.lo = Math.min(w.x, edge)
     w.hi = Math.max(w.x, edge)
-    w.freeS = w.releaseS = now + travelTime(edge - w.x, gantry)
+    // past a bridge or funnel it raises its boom and keeps it up until its next work
+    const passS = w.lowerS === null ? passTime(w.crane.params, w.crane.stsId, w.x, edge) : 0
+    if (passS > 0) w.lowerS = passS / 2
+    w.freeS = w.releaseS = now + travelTime(edge - w.x, gantry) + passS / 2
     w.x = edge
   }
 
@@ -140,7 +147,7 @@ export function walkRail(gantry: AxisProfile, supply: LoadSupply, spacingM: numb
     const p = w.crane.packages[w.next]
     const hatch = hatchKey(w.crane.vesselId, p.bay)
     let site: number | null = null
-    if (p.kind === 'hatch-remove') site = claimSite(sites, { hatch, x: p.bayX }, laydown)
+    if (p.kind === 'hatch-remove') site = claimSite(sites, { hatch, x: p.bayX }, laydown, w.crane.params.boom?.[w.crane.stsId]?.obstacles)
     else if (p.kind === 'hatch-replace') site = stacks.get(hatch)?.slice(-1)[0] ?? null
     const also = site === null ? p.bayX : laydownX(laydown, site)
     const lo = Math.min(w.x, p.bayX, also)
@@ -167,7 +174,9 @@ export function walkRail(gantry: AxisProfile, supply: LoadSupply, spacingM: numb
       if (p.kind === 'hatch-remove') setDown(hatch, site)
       else pickUp(hatch, site)
     }
-    const travel = Math.abs(p.bayX - w.x) > EPS ? travelTime(p.bayX - w.x, gantry) : 0
+    const boomS = w.lowerS ?? passTime(w.crane.params, w.crane.stsId, w.x, p.bayX)
+    w.lowerS = null
+    const travel = (Math.abs(p.bayX - w.x) > EPS ? travelTime(p.bayX - w.x, gantry) : 0) + boomS
     const work = workTime(w.crane.params, w.crane.stsId, p, w.crane.packages[w.next - 1])
     const end = now + travel + work
     w.loadLiftS = p.kind === 'load' && p.moves > 0 ? work / p.moves : 0
@@ -236,7 +245,7 @@ export function walkRail(gantry: AxisProfile, supply: LoadSupply, spacingM: numb
   for (const w of line) {
     const mine = out.times[w.crane.stsId]
     if (mine.length < w.crane.packages.length)
-      mine.push(...estimateTimes(w.crane.params, { x: w.x, s: w.freeS, stsId: w.crane.stsId }, w.crane.packages.slice(mine.length)))
+      mine.push(...estimateTimes(w.crane.params, { x: w.x, s: w.freeS, stsId: w.crane.stsId, boomUp: w.lowerS !== null }, w.crane.packages.slice(mine.length)))
   }
   return out
 }
