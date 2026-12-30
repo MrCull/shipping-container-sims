@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation } from '../engine'
 import { collectQuayCranes, totalWaitBlocks } from '../modules/quayCranes'
+import { averageBlock, boxesInBay, collectYard, ownKind, startAges, worstBay } from '../modules/yardBlocks'
 import { averageYardCrane, collectYardCranes, sortYardCranes, totalYardHourly, YARD_ACTIVITIES } from '../modules/yardCranes'
 import { presets } from '../scenario/presets'
 import { createCraneWorkReader } from '../worker/craneWork'
@@ -12,6 +13,7 @@ import { createYardCraneReader } from '../worker/yardCraneWork'
 
 const NOW_S = 28_800
 const sim = createSimulation(presets['TTI Algeciras, peak day']())
+const ages = startAges(sim.query)
 sim.runUntil({ time: NOW_S })
 const quayLogs = createCraneWorkReader().cranes(sim.eventLog())
 const yardLog = createYardCraneReader()(sim.eventLog())
@@ -41,5 +43,32 @@ describe('the yard cranes', () => {
     const waits = new Map(totalWaitBlocks(collectQuayCranes(sim.query, sim.config, quayLogs, NOW_S).cranes).map((w) => [w.blockId, w.s]))
     for (const b of data.blocks) expect(b.waitS).toBeCloseTo(waits.get(b.id) ?? 0, 6)
     expect(['B12', 'B02', 'B08'].map((id) => Math.round(data.blocks.find((b) => b.id === id)!.waitS / 60))).toEqual([84, 50, 45])
+  })
+})
+
+describe('the yard blocks', () => {
+  const data = collectYard(sim.query, sim.config, yardLog, quayLogs, ages, NOW_S)
+  const total = (of: (b: (typeof data.blocks)[number]) => number) => data.blocks.reduce((n, b) => n + of(b), 0)
+
+  it('counts the boxes, and the wanted ones that need digging out', () => {
+    expect(data.blocks).toHaveLength(16)
+    expect([total((b) => b.boxes.length), total((b) => b.wanted), total((b) => b.toDig), total((b) => b.lifts)]).toEqual([11_353, 1444, 378, 413])
+    expect(data.toCome).toBe(1721)
+    expect(Math.round(100 * ownKind(data.blocks)!)).toBe(91)
+  })
+
+  it('has the figures of B13, and opens it on the bay with most to dig out', () => {
+    const b13 = data.blocks.find((b) => b.id === 'B13')!
+    expect([b13.boxes.length, Math.round(100 * b13.fill), b13.toDig, b13.wanted, Math.round(100 * ownKind([b13])!)]).toEqual([659, 64, 23, 85, 92])
+    const bay = boxesInBay(b13, worstBay(b13))
+    expect([worstBay(b13), bay.length, bay.filter((b) => b.inWay !== null).length, bay.filter((b) => b.inWay).length]).toEqual([8, 33, 19, 9])
+  })
+
+  it('adds the waits per block up to all the time quay cranes waited for boxes', () => {
+    const waits = totalWaitBlocks(collectQuayCranes(sim.query, sim.config, quayLogs, NOW_S).cranes).filter((w) => w.blockId !== null)
+    expect(total((b) => b.waitS)).toBeCloseTo(waits.reduce((n, w) => n + w.s, 0), 6)
+    expect(Math.round(averageBlock(data, (b) => b.waitS) / 60)).toBe(21)
+    // the last two whole hours are the period
+    for (const b of data.blocks) expect(b.hourlyWaitS.slice(-2).reduce((n, s) => n + s, 0)).toBeCloseTo(b.waitS, 6)
   })
 })

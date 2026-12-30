@@ -94,6 +94,23 @@ body:has(.terminal-twin) {
   --tt-state-other: #3fb8c4;
   --tt-state-idle: #3d4d68;
   --tt-state-dig: #e07a2c;
+  /* Boxes in the yard (info window). Orange deepens with every box to dig out; no colour here may also mean something a crane does. */
+  --tt-box-text: #14253f;
+  --tt-box-rest: #3d4b61;
+  --tt-box-clear: #3f9a70;
+  --tt-box-dig-1: #f7cf9b;
+  --tt-box-dig-2: #f0a350;
+  --tt-box-dig-3: #dc6f24;
+  --tt-box-dig-4: #a83c0c;
+  --tt-box-step-1: #4a3a78;
+  --tt-box-step-2: #6b54a8;
+  --tt-box-step-3: #8f78cf;
+  --tt-box-step-4: #b7a5e6;
+  --tt-box-step-5: #e2d9f8;
+  --tt-box-import: #c9b63e;
+  --tt-box-export: #d9627a;
+  --tt-box-transhipment: #8f78cf;
+  --tt-box-empty: #8a97ab;
   --tt-ramp-0: #9ed0f0;
   --tt-ramp-1: #5aa9e0;
   --tt-ramp-2: #2f7fc8;
@@ -196,6 +213,13 @@ html[data-tt-theme='light'] body:has(.terminal-twin) {
   --tt-state-wait: #14253f;
   --tt-state-idle: #cfd6e1;
   --tt-state-dig: #d9691e;
+  --tt-box-rest: #c6ced9;
+  --tt-box-clear: #4fae83;
+  --tt-box-step-1: #e2d9f8;
+  --tt-box-step-2: #bda9ea;
+  --tt-box-step-3: #9a7be0;
+  --tt-box-step-4: #7150bd;
+  --tt-box-step-5: #482b88;
 
   --tt-plan-quay: #1c3a5a;
   --tt-plan-line: #6b7280;
@@ -366,6 +390,22 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .state-jobs { --state: var(--tt-text-muted); }
 .terminal-twin .state-dig { --state: var(--tt-state-dig); }
 .terminal-twin .state-clear { --state: var(--tt-state-other); }
+/* yard boxes, by the colouring chosen on the yard pages (`modules/yardBoxColours.ts`) */
+.terminal-twin .box-rest { --box: var(--tt-box-rest); }
+.terminal-twin .box-clear { --box: var(--tt-box-clear); }
+.terminal-twin .box-dig-1 { --box: var(--tt-box-dig-1); }
+.terminal-twin .box-dig-2 { --box: var(--tt-box-dig-2); }
+.terminal-twin .box-dig-3 { --box: var(--tt-box-dig-3); }
+.terminal-twin .box-dig-4 { --box: var(--tt-box-dig-4); --tt-box-text: #ffffff; }
+.terminal-twin .box-step-1 { --box: var(--tt-box-step-1); }
+.terminal-twin .box-step-2 { --box: var(--tt-box-step-2); }
+.terminal-twin .box-step-3 { --box: var(--tt-box-step-3); }
+.terminal-twin .box-step-4 { --box: var(--tt-box-step-4); }
+.terminal-twin .box-step-5 { --box: var(--tt-box-step-5); }
+.terminal-twin .box-import { --box: var(--tt-box-import); }
+.terminal-twin .box-export { --box: var(--tt-box-export); }
+.terminal-twin .box-transhipment { --box: var(--tt-box-transhipment); }
+.terminal-twin .box-empty { --box: var(--tt-box-empty); }
 /* no work is a gap, not a state of its own weight: thin stripes on the page's own background */
 .terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); }
 

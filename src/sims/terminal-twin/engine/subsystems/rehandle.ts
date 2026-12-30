@@ -21,7 +21,7 @@ export const columnsOfSlot = (s: Pick<YardSlotState, 'bay' | 'row' | 'span'>): s
   s.span === 1 ? [`${s.bay}-${s.row}`] : [`${s.bay}-${s.row}`, `${s.bay + 1}-${s.row}`]
 
 /** Boxes standing on `slot` (any bay it covers), top first (tier ↓, then bay, row). */
-export function boxesAbove(state: SimState, slot: YardSlotState): YardSlotState[] {
+export function boxesAbove(state: Pick<SimState, 'yardSlots'>, slot: YardSlotState): YardSlotState[] {
   const { byColumn } = yardIndexOf(state)
   const found = new Set<YardSlotState>()
   for (let k = 0; k < slot.span; k++)
@@ -33,7 +33,7 @@ export function boxesAbove(state: SimState, slot: YardSlotState): YardSlotState[
  * Everything that must leave before `slot` can be lifted, top first: the boxes on it, and
  * the boxes on those (a 40 ft box lying across two stacks drags in the boxes of its other bay).
  */
-export function blockersOf(state: SimState, slot: YardSlotState): YardSlotState[] {
+export function blockersOf(state: Pick<SimState, 'yardSlots'>, slot: YardSlotState): YardSlotState[] {
   const seen = new Map<string, YardSlotState>()
   const queue = [slot]
   while (queue.length > 0) {

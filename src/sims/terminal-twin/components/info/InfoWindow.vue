@@ -25,9 +25,9 @@ const id = computed(() => (info.page && 'id' in info.page ? info.page.id : undef
 const data = computed(() => (def.value && info.data?.query === def.value.query ? info.data.value : null))
 const tabs = computed(() => (def.value?.tabs ?? []).map((x) => ({ id: pageKey(x.to), label: x.label })))
 
-/** The machine `by` places along; the first entry of the picker is the page of them all. */
+/** The machine or block `by` places along; the page of them all in the picker is passed over. */
 function step(by: number): void {
-  const list = def.value?.machines.slice(1) ?? []
+  const list = def.value?.machines.filter((m) => m.to.page === info.page?.page) ?? []
   const at = list.findIndex((m) => pageKey(m.to) === current.value)
   const next = list[(at + by + list.length) % list.length]
   if (next) info.open(next.to)

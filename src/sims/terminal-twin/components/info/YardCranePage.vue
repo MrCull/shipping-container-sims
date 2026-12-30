@@ -7,8 +7,8 @@ import MachineChips from './MachineChips.vue'
 import StateBar from './StateBar.vue'
 import StateStrip from './StateStrip.vue'
 import { aroundLink, minutes, minutesSeconds, periodText } from '../../modules/infoText'
-import { averageYardCrane, yardJobRate, yardJobTime, worksJob, type WaitingJob, type YardCrane, type YardCranesData } from '../../modules/yardCranes'
-import { yardActivityLabel, yardCraneName, yardCraneShort, yardStates } from '../../modules/yardCraneText'
+import { averageYardCrane, yardJobRate, yardJobTime, worksJob, type YardCranesData } from '../../modules/yardCranes'
+import { waitingJobText, yardActivityLabel, yardCraneDoing, yardCraneName, yardCraneShort, yardStates } from '../../modules/yardCraneText'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
@@ -29,11 +29,6 @@ const blockAverage = computed(() => props.data.blocks.reduce((n, b) => n + b.wai
 const count = (n: number): string => store.fmt.number(n, 0)
 const chips = computed(() => props.data.cranes.map((c) => ({ id: c.id, state: c.now.activity, stateLabel: yardActivityLabel(c.now.activity), name: yardCraneName(c), short: yardCraneShort(c) })))
 
-function doing({ now }: YardCrane): string {
-  if (now.task === null) return t('info.asc.doing.idle', { time: minutes(props.data.nowS - now.sinceS) })
-  const params = { box: now.boxId ?? '', truck: now.truckId ?? '', wanted: now.forBoxId ?? '' }
-  return t(now.task === 'dig' && now.forBoxId ? 'info.asc.doing.digFor' : `info.asc.doing.${now.task}`, params)
-}
 /** An idle crane beside waiting jobs looks wrong: say whose jobs they are. */
 const whyIdle = computed((): string => {
   if (crane.value.now.task !== null || block.value.waiting.length === 0) return ''
@@ -45,10 +40,6 @@ const whyIdle = computed((): string => {
 const note = (value: string | null, key: 'info.asc.fact.rate' | 'info.asc.fact.average' = 'info.asc.fact.average'): string =>
   value === null ? period.value : t(key, { period: period.value, average: t(`info.asc.average.${end.value}`, { value }) })
 
-const jobText = (j: WaitingJob): string => {
-  const job = t(`info.asc.job.${j.task}`, { truck: j.truckId ?? '' })
-  return j.toDig > 0 ? t('info.asc.job.dig', { job, n: j.toDig }) : job
-}
 const strip = computed(() => crane.value.strip.map((s) => ({ state: s.activity, label: yardActivityLabel(s.activity), fromS: s.fromS, toS: s.toS, waits: s.activity === 'clear' })))
 const quayNote = computed(() => aroundLink('info.asc.fact.quay', { period: period.value, value: minutes(blockAverage.value) }))
 const waitingTitle = aroundLink('info.asc.waiting')
@@ -75,7 +66,7 @@ const waitingTitle = aroundLink('info.asc.waiting')
           class="dot"
           :class="`state-${crane.now.activity}`"
         />
-        <span>{{ doing(crane) }} {{ whyIdle }}</span>
+        <span>{{ yardCraneDoing(crane, data.nowS) }} {{ whyIdle }}</span>
       </p>
     </div>
 
@@ -184,7 +175,7 @@ const waitingTitle = aroundLink('info.asc.waiting')
             :key="j.boxId"
             class="job"
           >
-            <b>{{ j.boxId }}</b><span>{{ minutes(data.nowS - j.sinceS) }}</span><span class="note">{{ jobText(j) }}</span>
+            <b>{{ j.boxId }}</b><span>{{ minutes(data.nowS - j.sinceS) }}</span><span class="note">{{ waitingJobText(j) }}</span>
           </li>
         </ul>
         <p
@@ -239,7 +230,7 @@ const waitingTitle = aroundLink('info.asc.waiting')
           <InfoLink :to="{ page: 'machine', id: other.id }">
             {{ yardCraneName(other) }}
           </InfoLink>
-          <span class="note">{{ doing(other) }}</span>
+          <span class="note">{{ yardCraneDoing(other, data.nowS) }}</span>
         </p>
         <StateBar
           :states="yardStates(other.split, other.end)"

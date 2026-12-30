@@ -243,6 +243,13 @@ export function totalWaitBlocks(cranes: readonly Pick<QuayCrane, 'waitBlocks'>[]
 export const blockWaits = (q: SimQuery, logs: Iterable<CraneLog>, fromS: number, toS: number): QuayCrane['waitBlocks'] =>
   totalWaitBlocks([...logs].map((log) => ({ waitBlocks: waitBlocks(q, log, fromS, toS) })))
 
+/** The quay cranes that wait for a yard box at `nowS`, each with the block it comes from (null: from no block). */
+export const waitingForYard = (q: SimQuery, logs: Iterable<CraneLog>, nowS: number): { stsId: string; blockId: string | null }[] =>
+  [...logs].flatMap((log) => {
+    const boxId = lastWhere(log.spans, (s) => s.fromS <= nowS)?.boxId
+    return boxId === undefined ? [] : [{ stsId: log.stsId, blockId: blockOf(q, boxId, nowS) }]
+  })
+
 /** Boxes of all the cranes in each hour; null for an hour in which none had work. */
 export const totalHourly = (cranes: readonly QuayCrane[]): QuayCrane['hourly'] => addHours(cranes)
 

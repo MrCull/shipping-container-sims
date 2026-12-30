@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /**
- * Component test: the info window with the quay crane (#514), shuttle (#515) and yard crane pages (#516), with the real stores over the engine host in-process.
+ * Component test: the info window with the quay crane (#514), shuttle (#515) yard crane (#516) and yard pages (#521), with the real stores over the engine host in-process.
  * Asserts the ways round it (up, across, back, 3D), what a crane's page says, and that it only asks the engine while open.
  */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -8,6 +8,7 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import type { EngineResponse } from '../../modules/engineClient'
 import type { QuayCranesData } from '../../modules/quayCranes'
+import { boxesInBay, worstBay, type YardData } from '../../modules/yardBlocks'
 import type { YardCranesData } from '../../modules/yardCranes'
 import type { ShuttlesData } from '../../modules/shuttles'
 import type { TwinView } from '../../store/twinStore'
@@ -126,7 +127,7 @@ it('offers no page for something that has none', async () => {
   expect(useInfoStore().page).toBeNull()
 })
 
-it('goes from a shuttle to its quay crane and back to the shuttle, with the block as text', async () => {
+it('goes from a shuttle to its quay crane and back to the shuttle, with a link to the block', async () => {
   const store = await boot('shc-queue-chained', 1)
   await store.controller()!.runUntil({ eventType: 'ShcPicked' })
   await store.controller()!.runTo(store.controller()!.displayTime + 1)
@@ -145,7 +146,7 @@ it('goes from a shuttle to its quay crane and back to the shuttle, with the bloc
   await flushPromises()
   const lead = id(w, 'tt-info-lead')
   expect(lead.text()).toMatch(/^Carrying \w+ from STS\d+ to block B\d+\.$/)
-  expect(lead.findAll('button').map((b) => b.text())).toEqual([shuttle.job!.craneId])
+  expect(lead.findAll('button').map((b) => b.text())).toEqual([shuttle.job!.craneId, `block ${shuttle.job!.blockId}`])
   await lead.get('button').trigger('click')
   await flushPromises()
   expect(title(w)).toBe(shuttle.job!.craneId)
@@ -171,7 +172,7 @@ it('says so in words when a shuttle has not had a job yet', async () => {
   expect(title(w)).toBe('Quay cranes')
 })
 
-it('says what a waiting crane waits for, with the block as text until blocks have a page', async () => {
+it('says what a waiting crane waits for, with a link to the block', async () => {
   const store = await boot('vessel-ordering-pod-weight', 1)
   await store.controller()!.runUntil({ eventType: 'StsWaitingForBox' })
   await store.controller()!.runTo(store.controller()!.displayTime + 65)
@@ -181,10 +182,13 @@ it('says what a waiting crane waits for, with the block as text until blocks hav
   await flushPromises()
   const lead = id(w, 'tt-info-lead')
   expect(lead.text()).toMatch(/^Waiting 1 min for its next box, which is (still in block B\d+|with a yard crane in block B\d+|at the WSTP, ready for a shuttle|on SHC\d+)\.$/)
-  expect(lead.find('button').exists()).toBe(false)
+  if (/block/.test(lead.text())) expect(lead.get('button').text()).toMatch(/^block B\d+$/)
   expect(id(w, 'tt-info-waited').text()).toContain('since the start')
   expect(id(w, 'tt-info-next').findAll('li')).toHaveLength(6)
   expect(id(w, 'tt-info-wait-blocks').text()).toMatch(/block B\d+\s*1 min/)
+  await id(w, 'tt-info-wait-blocks').get('button').trigger('click')
+  await flushPromises()
+  expect(title(w)).toMatch(/^Block B\d+$/)
 })
 
 it('shows no work as a gap, not as a wait', async () => {
@@ -283,6 +287,110 @@ it('says whose jobs wait in the block when a yard crane has no work', async () =
   }
   await flushPromises()
   expect(id(w, 'tt-info-lead').text()).toMatch(/^No work for .+\. The jobs waiting in its block are for the crane at the other end\.$/)
+})
+
+it('goes from block to block with the strip, its arrows and the arrow keys, and round at the ends', async () => {
+  await boot('landside-morning-peak', 900)
+  const info = useInfoStore()
+  info.open({ page: 'block', id: 'B01' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(id(w, 'tt-info-path').get('button').text()).toBe('Yard')
+  expect(id(w, 'tt-info-pick').findAll('option').map((o) => o.text())).toEqual(['Whole yard', 'Block B01', 'Block B02'])
+  expect(id(w, 'tt-info-next-block').attributes('aria-label')).toBe('Next block, B02')
+  await press(w, 'tt-info-next-block')
+  expect(title(w)).toBe('Block B02')
+  await press(w, 'tt-info-block-B01')
+  expect(title(w)).toBe('Block B01')
+  expect(id(w, 'tt-info-block-B01').attributes('aria-current')).toBe('page')
+
+  // the camera behind the window has the same keys: it must not hear them
+  const camera = vi.fn()
+  window.addEventListener('keydown', camera)
+  const key = async (name: string, target: EventTarget = document.body) => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }))
+    await flushPromises()
+  }
+  await key('ArrowLeft')
+  expect(title(w)).toBe('Block B02')
+  await key('ArrowRight')
+  expect(title(w)).toBe('Block B01')
+  expect(camera).not.toHaveBeenCalled()
+  await key('ArrowRight', id(w, 'tt-info-pick').element) // the picker keeps its own
+  expect(title(w)).toBe('Block B01')
+  window.removeEventListener('keydown', camera)
+
+  await id(w, 'tt-info-crane-lstp').get('button').trigger('click')
+  await flushPromises()
+  expect(title(w)).toBe('B01 LSTP crane')
+})
+
+it('compares the blocks in a table that sorts both ways, and opens a bay from the map', async () => {
+  const store = await boot('landside-morning-peak', 900)
+  const info = useInfoStore()
+  info.open({ page: 'yard' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  expect(title(w)).toBe('Yard')
+  expect(w.findAll('[data-testid^=tt-info-tab-]').map((b) => b.text())).toEqual(['Quay cranes', 'Yard cranes', 'Shuttles', 'Yard'])
+  expect(w.find('[data-testid=tt-info-next-block]').exists()).toBe(false) // no block on show, so nothing to step from
+  const order = () => w.findAll('[data-testid=tt-info-block-row]').map((r) => r.attributes('data-id'))
+  await press(w, 'tt-info-sort-block')
+  expect(order()).toEqual(['B01', 'B02'])
+  await press(w, 'tt-info-sort-block')
+  expect(order()).toEqual(['B02', 'B01'])
+  await press(w, 'tt-info-sort-full')
+  const [most, least] = [...(info.data!.value as YardData).blocks].sort((a, b) => b.fill - a.fill)
+  expect(order()[0]).toBe(most.id)
+  expect(id(w, 'tt-info-sort-full').element.closest('th')!.getAttribute('aria-sort')).toBe('descending')
+  await press(w, 'tt-info-sort-full')
+  if (most.fill > least.fill) expect(order()[0]).toBe(least.id)
+
+  // happy-dom has no layout: a map of 1 pixel, clicked three quarters down
+  await id(w, 'tt-info-map-B02').trigger('click', { clientX: 0, clientY: 0.75 })
+  await flushPromises()
+  expect(title(w)).toBe('Block B02')
+  const bays = store.config!.yard!.blocks[1].bays ?? 0
+  expect(id(w, 'tt-info-bay').text()).toBe(`Bay ${Math.ceil(0.75 * bays)} of ${bays}, end on`)
+})
+
+it('shows a block from the side and a bay of it end on, with what a box is', async () => {
+  const store = await boot('rehandle-random-yard', 1)
+  await store.controller()!.runUntil({ eventType: 'RehandleRequired' })
+  store.sync()
+  const info = useInfoStore()
+  info.open({ page: 'block', id: 'B01' })
+  const w = show(InfoWindow)
+  await flushPromises()
+  const block = (info.data!.value as YardData).blocks[0]
+  expect(w.findAll('[data-testid^=tt-info-row-]')).toHaveLength(block.rows)
+  expect(w.findAll('[data-testid^=tt-info-row-] .box')).toHaveLength(block.boxes.length)
+  expect(id(w, 'tt-info-to-dig').text()).toContain(`${block.toDig} of ${block.wanted}`)
+
+  let bay = worstBay(block)
+  expect(id(w, 'tt-info-bay').text()).toBe(`Bay ${bay} of ${block.bays}, end on`)
+  const digs = boxesInBay(block, bay).filter((b) => b.inWay)
+  expect(digs.length).toBeGreaterThan(0)
+  expect(id(w, 'tt-info-bay-counts').text()).toContain(`${digs.length} to dig out`)
+  const cells = w.findAll('.cell').filter((c) => c.text() !== '')
+  expect(cells.map((c) => c.text()).sort()).toEqual(digs.map((b) => String(b.inWay)).sort())
+  await cells[0].trigger('pointerenter')
+  expect(id(w, 'tt-info-box-says').text()).toMatch(/^\w+\. Row \d, bay [\d-]+, \d up: (20|40) ft, .+ days in the yard\. Wanted by .+, \d in its way: \w+(, \w+)*\.$/)
+  expect(w.findAll('.cell.over').length).toBeGreaterThan(0)
+  await press(w, 'tt-info-next-dig')
+  const first = block.boxes.find((b) => b.id === block.next[0].id)!
+  expect(id(w, 'tt-info-bay').text()).toContain(`Bay ${first.bay} of`)
+  expect(id(w, 'tt-info-box-says').text()).toContain(first.id)
+  bay = first.bay
+
+  // no colour of the boxes is one a crane's work has, and the numbers belong to digging only
+  await press(w, 'tt-info-box-colour-kind')
+  expect(id(w, 'tt-info-box-key').text()).toContain('Transhipment')
+  expect(w.findAll('.cell').every((c) => c.text() === '')).toBe(true)
+  if (bay < block.bays) {
+    await press(w, 'tt-info-bay-next')
+    expect(id(w, 'tt-info-bay').text()).toContain(`Bay ${bay + 1} of`)
+  }
 })
 
 it('sorts the cranes', async () => {

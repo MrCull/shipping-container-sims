@@ -129,7 +129,7 @@ export type {
   YardAllocationRequest,
   YardBoxView,
 } from './decisions/types'
-export { yardGroupKey, yardGroupBreak, yardGroupingOn, yardViewOfProps } from './decisions/yardGrouping'
+export { yardGroupKey, yardGroupBreak, yardGroupingOn, yardBoxView, yardViewOfProps } from './decisions/yardGrouping'
 export type { YardGroupBreak } from './decisions/yardGrouping'
 export { strategies, getStrategy, resolveStrategyParams } from './decisions/strategies'
 export { asTodayOrder } from './decisions/quayStrategies'
