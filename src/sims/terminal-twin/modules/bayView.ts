@@ -39,9 +39,9 @@ const byStatus = (mode: ColourMode): boolean => mode === 'status' || mode === 'd
 export type BayPlan = 'load' | 'discharge'
 export const BAY_PLANS: readonly BayPlan[] = ['discharge', 'load']
 
-/** Bays | Crane plan (#288): the bay viewer shows one bay at a time, or the whole vessel's crane plan. */
-export type BayViewMode = 'bays' | 'crane-plan'
-export const BAY_VIEW_MODES: readonly BayViewMode[] = ['bays', 'crane-plan']
+/** This bay | Whole ship | Crane plan (#288, #512): one bay at a time, every bay at once, or the vessel's crane plan. */
+export type BayViewMode = 'bays' | 'ship' | 'crane-plan'
+export const BAY_VIEW_MODES: readonly BayViewMode[] = ['bays', 'ship', 'crane-plan']
 
 /** The statuses a plan shows, in legend order: its own move's planned, in progress and done, then ROB. */
 export function planStatuses(plan: BayPlan): CellStatus[] {
