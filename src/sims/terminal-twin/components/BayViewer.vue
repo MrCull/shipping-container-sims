@@ -7,8 +7,10 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import CranePlanView from './CranePlanView.vue'
 import BayCellTip from './bay/BayCellTip.vue'
+import CranePages from './bay/CranePages.vue'
 import ThisBay from './bay/ThisBay.vue'
 import WholeShip from './bay/WholeShip.vue'
+import PanelBack from './info/PanelBack.vue'
 import TtIcon from './ui/TtIcon.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
 import { useFollowCrane } from '../composables/useFollowCrane'
@@ -79,6 +81,7 @@ onBeforeUnmount(() => {
         class="grip"
         name="grip"
       />
+      <PanelBack panel="ship" />
       <h2 data-testid="tt-bay-heading">
         {{ view ? vesselName : t('bayViewer.title') }}
         <span
@@ -119,6 +122,11 @@ onBeforeUnmount(() => {
         <TtIcon name="close" />
       </button>
     </header>
+
+    <CranePages
+      v-if="view && store.bayViewData"
+      :packages="store.bayViewMode === 'bays' ? view.packages : store.bayViewData.packages"
+    />
 
     <p
       v-if="!view"

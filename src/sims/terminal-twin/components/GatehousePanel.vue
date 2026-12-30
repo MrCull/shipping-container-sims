@@ -6,11 +6,15 @@
  * search. Figures, bars and findings open the list on their trucks; a truck that is here can be picked out in 3D. All
  * counting is in `modules/gateBookings.ts`; this only draws it. Refreshes once a second while open (never per frame).
  */
+import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import GateForecast from './GateForecast.vue'
+import InfoLink from './info/InfoLink.vue'
+import PanelBack from './info/PanelBack.vue'
 import TtIcon from './ui/TtIcon.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
 import {
+  ALL_TRUCKS,
   filterRows,
   gateInsights,
   gatePulse,
@@ -136,7 +140,7 @@ const groupBy = ref<GateGroupBy>('job')
 const groups = computed(() => (book.value ? groupRows(book.value.rows, groupBy.value) : []))
 const groupMax = computed(() => Math.max(1, ...groups.value.map((g) => g.total)))
 
-const filter = ref<GateFilter>({ stage: 'all', group: null, text: '' })
+const { gateFilter: filter } = storeToRefs(store)
 const sort = ref<GateSort>('now')
 const limit = ref(PAGE)
 watch([filter, sort], () => (limit.value = PAGE), { deep: true })
@@ -147,7 +151,7 @@ const longestS = computed(() => Math.max(600, ...shown.value.map((r) => r.totalS
 const journeyText = (r: GateRow): string => (r.phases ? GATE_PHASES.filter((p) => r.phases![p] > 0).map((p) => `${t(`gatehouse.phase.${p}`)}: ${durText(r.phases![p])}`).join('\n') : '')
 
 function showList(next: Partial<GateFilter>): void {
-  filter.value = { stage: 'all', group: null, text: '', ...next }
+  filter.value = { ...ALL_TRUCKS, ...next }
   store.setGateView('list')
 }
 const canShow = (r: GateRow): boolean => r.truckId !== null && r.stage !== 'gone'
@@ -226,7 +230,15 @@ onBeforeUnmount(() => {
         class="grip"
         name="grip"
       />
-      <h2>{{ t('gatehouse.title') }}</h2>
+      <PanelBack panel="gate" />
+      <h2>
+        <span class="up"><InfoLink
+          :to="{ page: 'overview' }"
+          from="gate"
+          data-testid="tt-gate-dashboard"
+        >{{ t('dashboard.title') }}</InfoLink> ›</span>
+        {{ t('gatehouse.title') }}
+      </h2>
       <div
         class="modes"
         role="radiogroup"
@@ -828,7 +840,18 @@ onBeforeUnmount(() => {
                     {{ durText(r.totalS) }}
                   </span>
                 </td>
-                <td>{{ r.blockId ?? t('inspector.none') }}</td>
+                <td>
+                  <InfoLink
+                    v-if="r.blockId"
+                    :to="{ page: 'block', id: r.blockId }"
+                    from="gate"
+                  >
+                    {{ r.blockId }}
+                  </InfoLink>
+                  <template v-else>
+                    {{ t('inspector.none') }}
+                  </template>
+                </td>
                 <td>{{ r.boxes.map((b) => b.containerId).join(', ') || t('inspector.none') }}</td>
               </tr>
             </tbody>
@@ -940,6 +963,13 @@ h2 {
   font-weight: 750;
   letter-spacing: -0.03em;
   line-height: 1.2;
+}
+
+.up {
+  color: var(--tt-text-muted);
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .modes {

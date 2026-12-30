@@ -358,7 +358,7 @@ of each, the whole yard, one yard block, charts, final report.
 - A page is a small value, `InfoPage` (`modules/infoPages.ts`): `{ page: 'equipment' }`, `{ page: 'type', kind: 'sts' }`, `{ page: 'machine', id }`,
   `{ page: 'block', id }`.
 - `store/infoStore.ts` (not `twinStore.ts`) holds the history, the page's data and the ways out: `open`, `back`, `close`,
-  `showIn3D`, `showBay`. It closes on `twinStore.runCount` (a load or a reset) and on a phase change. Opened again, it has no
+  `showIn3D`. It closes on `twinStore.runCount` (a load or a reset) and on a phase change. Opened again, it has no
   history.
 - `components/info/pages.ts` is the registry, the only file that knows which pages exist. `infoPageDef(page, config)` gives the
   window everything: view (the component's name), title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
@@ -369,6 +369,17 @@ of each, the whole yard, one yard block, charts, final report.
   page belongs to; `subTabs` are the machine types under Equipment). Every path starts at the Dashboard (Dashboard › Equipment ›
   Quay cranes › STS107). `InfoLink` to a page without a definition is plain text and turns into a link once the page is there, so
   link to blocks already.
+- **Links to the other windows (#519):** the bay viewer (with the crane plan) and the truck bookings are steps of the same history:
+  `InfoPanel` in `modules/infoPages.ts`, `{ panel: 'ship', vesselId, mode, bay, plan }` or `{ panel: 'gate', view, filter }`.
+  `InfoLink` leads to them like to a page. While one is the last step the Dashboard is hidden and the window has a Back button
+  (`PanelBack.vue`). A link inside such a window says so with `from="ship"` or `from="gate"`: Back then returns to it as it was left (bay,
+  view, plan, list filter). The page opens over it, so Esc closes the page first and then the window. Closing the window (X, Esc) ends
+  the way back. Opened from 3D or the bottom bar it has no history and no Back. By a link, one of the two takes the place of the other.
+  - From the Dashboard: quay crane page to This bay and Crane plan; a ship in the overview to Whole ship; the overview's truck
+    stage to the bookings; a block to its trucks in the bookings' list, and to the quay cranes that wait for its boxes.
+  - To the Dashboard: `bay/CranePages.vue` (the cranes of the bay, or of the ship); the block of a truck in the bookings' list; the
+    bookings' title, up to the overview.
+  - Tests: `tests/components/window-links.test.ts` (also: the same figure in two windows), `tests/browser/info-window.smoke.ts`.
 - **Data:** the page's query (`null` for a page that needs none) is asked with `at` = the display time, on opening and then once a second while the window is
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
   incremental reader in the worker plus a pure builder. The answer reaches the page as `data`.
@@ -475,7 +486,8 @@ answers of `equipment`, `yard` and `gateBook`, so a figure is the same here and 
 boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (`trucksOut`) itself.
 
 - Stages, in the way of a box (`OverviewStage`): ships, quay cranes, shuttles, yard cranes, yard blocks, trucks. A stage the scenario
-  lacks is left out. A stage with `to` is a link as a whole; ships and gate have no page yet, so they are plain cards.
+  lacks is left out. A stage with `to` is a link as a whole. The ships have no page: their stage goes to the list of ships on the
+  page, whose names open the bay viewer. The truck stage opens the truck bookings.
 - A stage's bar is the time split of the period; its key leaves out states under 3 % (`StateBar` `named`).
 - The figures "in the last hour" are the last bar of the hours below or of the machine page.
 - Tests: `tests/info-overview.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`.
@@ -483,7 +495,7 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
 ## Truck bookings (gatehouse)
 
 `components/GatehousePanel.vue` (popup, floats like the bay viewer). Opens on a click on the gatehouse in 3D or
-`tt-gatehouse-button` in the bottom bar; both exist only with a landside. State: `store.gatehouseOpen`, `gateView`
+`tt-gatehouse-button` in the bottom bar; both exist only with a landside. State: `store.gatehouseOpen`, `gateFilter`, `gateView`
 (Overview, Forecast, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
 
 - Gatehouse hit: `modules/picking.ts#gatehouseBounds` (control office, canopy, kiosks; not the open lanes).

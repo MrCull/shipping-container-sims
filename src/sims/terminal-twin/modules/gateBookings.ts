@@ -309,6 +309,8 @@ export interface GateFilter {
   text: string
 }
 
+export const ALL_TRUCKS: Readonly<GateFilter> = { stage: 'all', group: null, text: '' }
+
 export function filterRows(rows: readonly GateRow[], f: GateFilter): GateRow[] {
   const text = f.text.trim().toLowerCase()
   return rows.filter((r) => {

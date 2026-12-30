@@ -1,22 +1,23 @@
 <script setup lang="ts">
-/** One stage of the way of a box: a figure, a short line, and for machines their time split. The whole card opens its page, where there is one. */
+/** One stage of the way of a box: a figure, a short line, and for machines their time split. The whole card opens its page, or with `jump` asks to show its list further down. */
 import { computed } from 'vue'
 import InfoLink from './InfoLink.vue'
 import StateBar, { type BarState } from './StateBar.vue'
-import type { InfoPage } from '../../modules/infoPages'
+import type { InfoTarget } from '../../modules/infoPages'
 import { shareOf } from '../../modules/infoPeriod'
 
 /** States with less than this share (%) are left out of the key; the bar's own tooltip still names them. */
 const KEY_FROM = 3
 
-const props = defineProps<{ title: string; to?: InfoPage; main: string; note: string; states?: readonly BarState[]; period: string }>()
+const props = defineProps<{ title: string; to?: InfoTarget; jump?: boolean; main: string; note: string; states?: readonly BarState[]; period: string }>()
+defineEmits<{ jump: [] }>()
 const key = computed(() => (props.states ?? []).filter((s) => shareOf(props.states!, s.id) >= KEY_FROM).map((s) => s.id))
 </script>
 
 <template>
   <section
     class="card stage"
-    :class="{ opens: to }"
+    :class="{ opens: to || jump }"
   >
     <h3>
       <InfoLink
@@ -25,6 +26,14 @@ const key = computed(() => (props.states ?? []).filter((s) => shareOf(props.stat
       >
         {{ title }}
       </InfoLink>
+      <button
+        v-else-if="jump"
+        type="button"
+        class="link"
+        @click="$emit('jump')"
+      >
+        {{ title }}
+      </button>
       <template v-else>
         {{ title }}
       </template>
@@ -62,7 +71,7 @@ h3 {
 }
 
 /* the whole card is the link */
-.opens h3 :deep(.link)::after {
+.opens h3 :is(.link, :deep(.link))::after {
   position: absolute;
   inset: 0;
   border-radius: var(--tt-radius);

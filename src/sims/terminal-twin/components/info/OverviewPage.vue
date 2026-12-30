@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /** The Dashboard's front page: the way of a box from ship to gate, one card a stage, then the ships and the last hours. */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import HourBars from './HourBars.vue'
 import OverviewShips from './OverviewShips.vue'
 import OverviewStage from './OverviewStage.vue'
 import WaitingCranes from './WaitingCranes.vue'
-import type { InfoPage, MachineKind } from '../../modules/infoPages'
+import type { InfoTarget, MachineKind } from '../../modules/infoPages'
 import { workDone } from '../../modules/infoEquipment'
 import { equipmentTypes, type EquipmentType } from '../../modules/infoEquipmentText'
 import type { OverviewData } from '../../modules/infoOverview'
@@ -28,8 +28,10 @@ const lastHour = computed(() => t(props.data.nowS < 3600 ? 'info.sinceStart' : '
 interface Stage {
   id: string
   title: string
-  /** The page it opens; without one it is plain. */
-  to?: InfoPage
+  /** What it opens; without one it is plain. */
+  to?: InfoTarget
+  /** Leads to its list on this page instead. */
+  jump?: boolean
   main: string
   note: string
   states?: EquipmentType['states']
@@ -53,16 +55,23 @@ const stages = computed((): Stage[] => {
   const total = (kind: MachineKind): string => count(done.find((w) => w.kind === kind)!.total)
   const { gate, yard: blocks } = props.data
   return [
-    { id: 'ships', title: t('info.overview.ships'), main: t('info.overview.atQuay', { n: count(props.data.ships.filter((s) => s.at === 'quay').length) }), note: shipNote.value },
+    { id: 'ships', title: t('info.overview.ships'), jump: props.data.ships.length > 0, main: t('info.overview.atQuay', { n: count(props.data.ships.filter((s) => s.at === 'quay').length) }), note: shipNote.value },
     ...(quay ? [machines('sts', t('info.overview.waiting', { n: count(quay.cranes.filter((c) => c.now?.activity === 'box').length), of: count(quay.cranes.length) }), t('info.overview.moved', { n: total('sts'), when: lastHour.value }))] : []),
     ...(shuttles ? [machines('shc', t('info.overview.busy', { n: count(shuttles.shuttles.filter((s) => s.now.activity !== 'idle').length), of: count(shuttles.shuttles.length) }), t('info.overview.carried', { n: total('shc'), when: lastHour.value }))] : []),
     ...(yard ? [machines('asc', t('info.overview.busy', { n: count(busyYardCranes(yard.cranes).length), of: count(yard.cranes.length) }), t('info.overview.dug', { n: count(totalYardHourly(yard.cranes, 'hourlyDigs').slice(-1)[0] ?? 0), when: lastHour.value }))] : []),
     ...(blocks ? [{ id: 'yard', title: t('info.overview.blocks'), to: { page: 'yard' }, main: t('info.overview.full', { n: count(100 * blocks.fill) }), note: t('info.overview.inWay', { n: count(blocks.toDig), of: count(blocks.wanted) }) } satisfies Stage] : []),
     ...(gate
-      ? [{ id: 'gate', title: t('info.overview.gate'), main: t('info.overview.inside', { n: count(gate.inside) }), note: [t('info.overview.queue', { n: count(gate.queue) }), gate.visitS === null ? '' : t('info.overview.visit', { time: minutes(gate.visitS) })].filter(Boolean).join(' ') }]
+      ? [{ id: 'gate', title: t('info.overview.gate'), to: { panel: 'gate', view: 'overview' }, main: t('info.overview.inside', { n: count(gate.inside) }), note: [t('info.overview.queue', { n: count(gate.queue) }), gate.visitS === null ? '' : t('info.overview.visit', { time: minutes(gate.visitS) })].filter(Boolean).join(' ') } satisfies Stage]
       : []),
   ]
 })
+
+/** From the stage to the ships themselves, each a link to its bays. */
+const shipsEl = ref<HTMLElement | null>(null)
+function toShips(): void {
+  shipsEl.value?.scrollIntoView({ block: 'center' })
+  shipsEl.value?.querySelector('button')?.focus({ preventScroll: true })
+}
 
 const toMinutes = (s: number | null): number | null => (s === null ? null : Math.round(s / 60))
 const hours = computed(() => {
@@ -102,17 +111,22 @@ const hours = computed(() => {
         :data-testid="`tt-info-stage-${s.id}`"
         :title="s.title"
         :to="s.to"
+        :jump="s.jump"
         :main="s.main"
         :note="s.note"
         :states="s.states"
         :period="periodText(data.periodS)"
+        @jump="toShips"
       />
     </div>
     <div
       class="columns"
       :class="{ split: equipment.quay }"
     >
-      <section class="card">
+      <section
+        ref="shipsEl"
+        class="card"
+      >
         <h3>{{ t('info.overview.shipsHere') }}</h3>
         <OverviewShips :ships="data.ships" />
       </section>

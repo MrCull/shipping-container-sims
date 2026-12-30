@@ -25,7 +25,7 @@ import type { CraneWork } from '../modules/craneWork'
 import { createLocationNotation } from '../modules/locationNotation'
 import { defaultBay, type BayPlan, type BayViewData, type BayViewMode } from '../modules/bayView'
 import { bayViewDataAt } from '../modules/bayViewScene'
-import { buildGateBook, type GateBook, type GateBookData, type GateView } from '../modules/gateBookings'
+import { ALL_TRUCKS, buildGateBook, type GateBook, type GateBookData, type GateFilter, type GateView } from '../modules/gateBookings'
 import { loadColourBySettings, saveColourBySettings, type ColourBy, type RobDisplay } from '../modules/colourBySettings'
 import { describeEntity, entityKind, entityQueryKind, transitWorldOf, type EntityExtras, type EntityView } from '../modules/entityInspector'
 import { EQUIPMENT_KINDS } from '../modules/equipmentKinds'
@@ -355,6 +355,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /** Truck bookings panel, opened from the gatehouse; the view is kept for the run like the bay viewer's. */
   const gatehouseOpen = ref(false)
   const gateView = ref<GateView>('overview')
+  /** Which trucks the panel's list shows; all of them again when it opens anew. */
+  const gateFilter = ref<GateFilter>({ ...ALL_TRUCKS })
   const gateBook = shallowRef<GateBook | null>(null)
   let gateBusy = false
 
@@ -381,6 +383,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
 
   function closeGatehouse(): void {
     gatehouseOpen.value = false
+    gateFilter.value = { ...ALL_TRUCKS }
     gateBook.value = null
   }
 
@@ -1267,6 +1270,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     refreshEntity,
     gatehouseOpen,
     gateView,
+    gateFilter,
     gateBook,
     refreshGatehouse,
     openGatehouse,
