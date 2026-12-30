@@ -151,6 +151,8 @@ export interface RenderInfo {
 }
 
 const RECENT_EVENTS_CAP = FEED_BUFFER_CAP
+/** Below this window width (CSS px) the event feed and the inspector are not open together: they would leave the 3D view a strip. */
+const TWO_SIDE_PANELS_PX = 1100
 const TOAST_MS = 1600
 const KPI_POLL_MS = 1000
 
@@ -266,6 +268,14 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const breakHit = shallowRef<BreakpointHit | null>(null)
   const feedOpen = ref(false)
   const inspectorOpen = ref(false)
+  // there is room for one of the two beside the 3D view: the one opened last stays
+  const oneSidePanel = (): boolean => typeof window !== 'undefined' && window.innerWidth < TWO_SIDE_PANELS_PX
+  watch(inspectorOpen, (open) => {
+    if (open && oneSidePanel()) feedOpen.value = false
+  })
+  watch(feedOpen, (open) => {
+    if (open && oneSidePanel()) closeInspector()
+  })
   const feedFilter = ref('')
   const inspectedEvent = shallowRef<InspectedEvent | null>(null)
   /** Counts requests to show or clear an event: an answer that arrives after a later one is dropped. */
@@ -870,9 +880,19 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     feedOpen.value = !feedOpen.value
   }
 
+  function closeInspector(): void {
+    inspectorOpen.value = false
+    clearInspectedEvent() // or it would be back, out of date, the next time the inspector opens
+  }
+
   function toggleInspector(): void {
-    inspectorOpen.value = !inspectorOpen.value
-    if (!inspectorOpen.value) clearInspectedEvent() // or it would be back, out of date, the next time the inspector opens
+    if (inspectorOpen.value) closeInspector()
+    else inspectorOpen.value = true
+  }
+
+  /** What a ship is called on screen: her name, or the id of one without. */
+  function vesselName(id: string): string {
+    return config.value?.vessels.find((v) => v.id === id)?.name || id
   }
 
   // ---- Saves and rewind (TT-17) ----
@@ -1313,6 +1333,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     resume,
     toggleFeed,
     toggleInspector,
+    vesselName,
     overlays,
     setOverlays,
     display,

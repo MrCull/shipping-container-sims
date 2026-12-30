@@ -134,3 +134,26 @@ it('shows the tapped machine, not an event opened earlier', async () => {
   await flushPromises()
   expect(eventHeading()).toBeNull()
 })
+
+it('keeps one side panel open on a narrow window, and both on a wide one', async () => {
+  const store = useTwinStore()
+  const wide = window.innerWidth
+  try {
+    window.innerWidth = 820
+    store.toggleFeed()
+    await flushPromises()
+    store.select('V001')
+    await flushPromises()
+    expect([store.feedOpen, store.inspectorOpen]).toEqual([false, true])
+    expect(document.querySelector('[data-testid="tt-entity-heading"]')!.textContent).toContain('HMM Tarifa (V001)')
+    store.toggleFeed()
+    await flushPromises()
+    expect([store.feedOpen, store.inspectorOpen]).toEqual([true, false])
+    window.innerWidth = 1440
+    store.toggleInspector()
+    await flushPromises()
+    expect([store.feedOpen, store.inspectorOpen]).toEqual([true, true])
+  } finally {
+    window.innerWidth = wide
+  }
+})

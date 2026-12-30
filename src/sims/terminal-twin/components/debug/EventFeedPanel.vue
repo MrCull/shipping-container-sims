@@ -480,4 +480,47 @@ code {
 .filter {
   width: 100%;
 }
+
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .tab,
+  .btn,
+  .icon-btn {
+    min-width: 2.75rem;
+    min-height: 2.5rem;
+  }
+
+  .row {
+    padding: 0.45rem 0.3rem;
+  }
+}
+
+/* On a phone the panel is a sheet over the lower part of the view, as wide as the screen. */
+@media (max-width: 720px) {
+  .feed {
+    position: static;
+    z-index: auto; /* a grid item stacks by it even so, and would hold the sheet under the bar */
+  }
+
+  .tab {
+    position: relative;
+    z-index: 7;
+  }
+
+  .body {
+    position: absolute;
+    z-index: 9; /* over the overlay bar, which comes before it; under the windows, which come after */
+    inset: auto 0 0;
+    width: auto;
+    max-height: 70%;
+    border-top: 1px solid var(--tt-border-strong);
+    border-right: none;
+    border-radius: var(--tt-radius) var(--tt-radius) 0 0;
+    box-shadow: var(--tt-shadow-lg);
+  }
+
+  .head .tt-icon {
+    transform: rotate(-90deg); /* it closes downwards */
+  }
+}
 </style>

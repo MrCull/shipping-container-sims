@@ -426,6 +426,17 @@ const en = {
 
   // Keyboard shortcuts (help overlay)
   'shortcuts.title': 'Keyboard shortcuts',
+  'shortcuts.touch.title': 'Touch controls',
+  'shortcuts.touch.keyboard': 'With a mouse or keyboard',
+  'shortcuts.touch.drag': 'Drag',
+  'shortcuts.touch.pinch': 'Pinch',
+  'shortcuts.touch.twoFingers': 'Two fingers',
+  'shortcuts.touch.tap': 'Tap',
+  'shortcuts.touch.tapName': 'Tap the name',
+  'shortcuts.touch.doubleTap': 'Double tap',
+  'shortcuts.touch.zoom': 'Zoom in and out',
+  'shortcuts.touch.name': 'Show the name of a ship, crane, vehicle or container',
+  'shortcuts.touch.inspect': 'Open its details',
   'shortcuts.close': 'Close',
   'shortcuts.inputsNote': 'Shortcuts are ignored while typing in a field.',
   'shortcuts.key.space': 'Space',
@@ -624,6 +635,7 @@ const en = {
   'inspector.reply': 'Reply',
   'inspector.selection': 'Selection',
   'inspector.selectionHeading': '{kind} {id}',
+  'inspector.nameAndId': '{name} ({id})',
   'inspector.kind.container': 'Container',
   'inspector.kind.sts': 'STS crane',
   'inspector.kind.shc': 'Shuttle carrier',
@@ -747,9 +759,9 @@ const en = {
   'vesselStatus.moves': 'Moves',
   'vesselStatus.movesValue': '{done} done, {remaining} remaining',
   'vesselStatus.perSts': '{id}: {done} done, {remaining} remaining',
-  'vesselStatus.label': '{id} · {phase} · {countdown}',
-  'vesselStatus.labelNoCountdown': '{id} · {phase}',
-  'vesselStatus.labelMoves': '{id} · {phase} · {done} / {total}',
+  'vesselStatus.label': '{phase} · {countdown}',
+  'vesselStatus.labelNoCountdown': '{phase}',
+  'vesselStatus.labelMoves': '{phase} · {done} / {total}',
 
   // Bay viewer (spec #106, #115)
   'bayViewer.title': 'Bay viewer',

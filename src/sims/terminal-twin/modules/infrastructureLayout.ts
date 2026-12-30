@@ -81,9 +81,10 @@ export function quayMastRow(config: ScenarioConfig): { z: number; clearX: (x: nu
 /**
  * High-mast positions (also used by the atmosphere's night glow): the quay row, then the yard. Yard masts stand only
  * in the gaps between neighbouring blocks (mid-gap) and beside the outermost blocks, never inside a block footprint:
- * a block's centre line is where its ASCs travel (V11-03). Each gap lights both blocks beside it.
+ * a block's centre line is where its ASCs travel (V11-03). Each gap lights both blocks beside it. Last the truck roads
+ * and the gate (`landsideMastSpots`).
  */
-export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'>): [number, number][] {
+export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'> & { landside?: LandsideGraph | null }): [number, number][] {
   const spots: [number, number][] = []
   const quayLen = input.config.quay.lengthM
   const row = quayMastRow(input.config)
@@ -105,7 +106,51 @@ export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'>): [
     const zs = new Set<number>([...(west ? zsOf(west) : []), ...(east ? zsOf(east) : [])])
     for (const z of [...zs].sort((a, b) => a - b)) spots.push([x, z])
   }
+  if (input.landside) spots.push(...landsideMastSpots(input.landside))
   return spots.slice(0, MAX_MASTS)
+}
+
+/** Kept between a mast and the line a truck drives (m): half a lane, half the mast's base and some room. */
+export const MAST_ROAD_CLEARANCE_M = 4
+/** From the middle of the outer lane to the row of masts beside it (m). */
+const MAST_ROADSIDE_M = 7
+
+/** Distance from a point to the nearest line a truck can drive (m). */
+export function distanceToTruckPathM(g: LandsideGraph, x: number, z: number): number {
+  let best = Infinity
+  for (const e of g.edges) {
+    const a = g.nodes[e.from]
+    const b = g.nodes[e.to]
+    const dx = b.x - a.x
+    const dz = b.z - a.z
+    const len2 = dx * dx + dz * dz
+    const f = len2 > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / len2)) : 0
+    best = Math.min(best, Math.hypot(a.x + f * dx - x, a.z + f * dz - z))
+  }
+  return best
+}
+
+/** Middles of equal stretches of about a mast pitch between `x0` and `x1`. */
+function evenly(x0: number, x1: number): number[] {
+  const n = Math.max(1, Math.round((x1 - x0) / MAST_PITCH_M))
+  return Array.from({ length: n }, (_, i) => x0 + ((i + 0.5) * (x1 - x0)) / n)
+}
+
+/**
+ * Masts of the landside: along the outer side of the truck road and of the access road, and both sides of the gate and
+ * its queue. They follow the landside graph, whatever its layout; a spot too near a line trucks drive is left out.
+ */
+export function landsideMastSpots(g: LandsideGraph): [number, number][] {
+  const spots: [number, number][] = []
+  const lanesX = gateLaneSlots(g).map((s) => s.x)
+  const west = Math.min(...lanesX) - MAST_ROADSIDE_M
+  const east = Math.max(...lanesX) + MAST_ROADSIDE_M
+  // from behind the kiosks out along the queue, to the access road where there is one
+  const outerZ = g.access ? g.access.z - MAST_ROADSIDE_M : g.gate.queueHeadZ + MAST_PITCH_M
+  for (let z = g.gate.queueHeadZ; z <= outerZ; z += MAST_PITCH_M) spots.push([west, z], [east, z])
+  for (const x of evenly(east, g.gate.eastX)) spots.push([x, g.gate.roadOutZ + MAST_ROADSIDE_M])
+  if (g.access) for (const x of evenly(east, g.access.fromX)) spots.push([x, g.access.z + MAST_ROADSIDE_M])
+  return spots.filter(([x, z]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M)
 }
 
 /** One gate cluster lane as laid out: what the assembly is built from. */

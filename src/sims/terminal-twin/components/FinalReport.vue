@@ -547,8 +547,18 @@ thead th {
 </style>
 
 <style scoped>
-.report.shifted,
-.reopen.shifted {
-  right: 24rem;
+/* on a phone the inspector is a sheet at the bottom, not a column at the side */
+@media (min-width: 721px) {
+  .report.shifted,
+  .reopen.shifted {
+    right: 24rem;
+  }
+}
+
+/* a phone has no room to leave free at its right */
+@media (max-width: 720px) {
+  .report:not(.embedded) {
+    right: 0.8rem;
+  }
 }
 </style>

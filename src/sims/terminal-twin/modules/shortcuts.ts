@@ -28,6 +28,16 @@ export interface ShortcutHelpRow {
   action: MessageKey
 }
 
+/** What fingers do in the 3D view (`useTwinScene`): the help overlay shows these first where a finger is the main pointer. */
+export const TOUCH_HELP: readonly ShortcutHelpRow[] = [
+  { keys: 'shortcuts.touch.drag', action: 'shortcuts.mouseOrbit' },
+  { keys: 'shortcuts.touch.pinch', action: 'shortcuts.touch.zoom' },
+  { keys: 'shortcuts.touch.twoFingers', action: 'shortcuts.mousePan' },
+  { keys: 'shortcuts.touch.tap', action: 'shortcuts.touch.name' },
+  { keys: 'shortcuts.touch.tapName', action: 'shortcuts.touch.inspect' },
+  { keys: 'shortcuts.touch.doubleTap', action: 'shortcuts.mouseGoTo' },
+]
+
 /** The help overlay rows, in display order; the mouse rows are handled by `useTwinScene`. */
 export const SHORTCUT_HELP: readonly ShortcutHelpRow[] = [
   { keys: 'shortcuts.key.mouseOrbit', action: 'shortcuts.mouseOrbit' },

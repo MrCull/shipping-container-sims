@@ -20,6 +20,7 @@ function boxes(list: Box[]): THREE.BufferGeometry {
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { jaggedRidge, ridge } from '../../modules/backdropGeometry'
+import { unlitAtNight } from '../../modules/floodlight'
 import { withGroundDetail } from '../../modules/groundDetail'
 import { createFacadeMaterial } from '../../modules/facadeMaterial'
 import { buildParkedTrucks } from '../../modules/parkedTrucks'
@@ -91,7 +92,7 @@ export const TTI_SCENERY: TerminalScenery = {
     ctx.add('fields', port.fields, field, 0, 0, 0)
     const trees = new THREE.Group()
     trees.name = 'trees'
-    const leaves = track(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }))
+    const leaves = track(unlitAtNight(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })))
     // the port's, the north shore's and the inland ones apart: a camera facing the sea draws neither of the last two
     const isNorth = (t: TreeSpot) => t.x < -TTI_GROUND.greenStartM
     for (const spots of [port.trees, town.trees.filter(isNorth), town.trees.filter((t) => !isNorth(t))]) {

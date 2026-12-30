@@ -63,7 +63,7 @@ const BUCKETS: Bucketing[] = ['hour', 'shift']
 
 const charts = computed(() => (data.value ? buildGroupCharts(data.value.series, group.value, bucketing.value) : []))
 const heatmap = computed(() => (data.value ? buildYardHeatmap(data.value.series) : null))
-const gantt = computed(() => (data.value ? buildGanttModel(data.value.timeline) : null))
+const gantt = computed(() => (data.value ? buildGanttModel(data.value.timeline, store.vesselName) : null))
 const liveFill = computed(() => data.value?.yard ?? [])
 
 const showYard = computed(() => group.value === 'yard')
@@ -81,6 +81,11 @@ const chartFormat = computed<ChartFormat>(() => {
       const c = f.clock(start, s)
       return `${c.day} ${c.time}`
     },
+    axisTime: (s) => {
+      const c = f.shortClock(start, s)
+      return `${c.day} ${c.time}`
+    },
+    startMs: new Date(start).getTime(),
     value: (unit, v) => {
       switch (unit) {
         case 'moves/h':
@@ -493,6 +498,7 @@ h3 {
 
 .seg {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 1px;
   padding: 2px;
   background: var(--tt-surface-sunken);
@@ -511,6 +517,7 @@ h3 {
   font: inherit;
   font-size: var(--tt-text-sm);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .seg-btn:hover {

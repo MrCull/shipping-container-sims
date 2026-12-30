@@ -9,7 +9,8 @@ import { SERIES_COLOURS, SERIES_SYMBOLS } from '../modules/dashboardPalette'
 import { buildTimeline, createSimulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 
-const fmt: ChartFormat = { time: (s) => `t${s}`, value: (u, v) => `${v}${u}` }
+const START_MS = Date.parse('2026-01-05T08:00:00Z')
+const fmt: ChartFormat = { time: (s) => `t${s}`, axisTime: (s) => `a${s}`, startMs: START_MS, value: (u, v) => `${v}${u}` }
 
 function chart(points: number, lines = 3): KpiChartData {
   return {
@@ -47,9 +48,16 @@ describe('line chart option', () => {
     expect(long.series[0].sampling).toBe('lttb')
   })
 
+  it('counts its time axis in wall-clock time, so ticks fall on round clock times, and labels it without seconds', () => {
+    const x = opt.xAxis as { type: string; axisLabel: { formatter: (v: number) => string } }
+    expect(x.type).toBe('time')
+    expect((opt.series[0].data as [number, number][])[2][0]).toBe(START_MS + 2 * 3_600_000)
+    expect(x.axisLabel.formatter(START_MS + 7_200_000)).toBe('a7200')
+  })
+
   it('tooltip formatter tolerates params without a data point', () => {
     const f = (opt.tooltip as { formatter: (p: unknown) => string }).formatter
-    expect(f([{ axisValue: 3600, marker: '', seriesName: 'x', value: undefined }])).toBe('t3600')
+    expect(f([{ axisValue: START_MS + 3_600_000, marker: '', seriesName: 'x', value: undefined }])).toBe('t3600')
   })
 })
 
@@ -69,6 +77,14 @@ describe('heatmap and gantt options', () => {
     expect(o.series).toHaveLength(7)
     expect(o.yAxis.data).toEqual(model.rows.map((r) => r.label))
     expect(model.rows.filter((r) => r.kind === 'vessel')).toHaveLength(2)
+  })
+
+  it('calls a ship by her name, and leaves it out beside the rows of her cranes', () => {
+    const sim = createSimulation(fixtures['hatch-cover-cycle'])
+    sim.runUntil()
+    const { rows } = buildGanttModel(buildTimeline(sim.eventLog(), sim.now), () => 'ONE Clarity')
+    expect(rows[0]).toMatchObject({ id: 'V001', label: 'ONE Clarity', axisLabel: 'ONE Clarity' })
+    expect(rows[1]).toMatchObject({ label: 'ONE Clarity · STS01', axisLabel: 'STS01' })
   })
 
   it('draws each crane package as its own bar, coloured by kind (#288)', () => {

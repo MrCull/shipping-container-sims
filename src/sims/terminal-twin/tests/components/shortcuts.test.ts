@@ -133,6 +133,20 @@ describe('keyboard shortcuts', () => {
     expect(wrapper!.find('[data-testid=tt-shortcut-help]').exists()).toBe(false)
   })
 
+  it('on a touch device the help shows the finger gestures, with the keys folded away', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)', addEventListener() {}, removeEventListener() {} }))
+    try {
+      await boot()
+      await press('?')
+      const help = wrapper!.get('[data-testid=tt-shortcut-help]')
+      expect(help.get('h2').text()).toBe('Touch controls')
+      expect(help.get('[data-testid=tt-touch-help]').text()).toContain('Pinch')
+      expect((help.get('details').element as HTMLDetailsElement).open).toBe(false)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('typing in a field triggers nothing', async () => {
     const store = await boot()
     const field = wrapper!.get('[data-testid=field]').element as HTMLInputElement
