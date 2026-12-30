@@ -118,6 +118,16 @@ export class ShadowSchedule {
 }
 
 /**
+ * Call right before `renderer.render` when the shadow map is not drawn every frame. three.js uploads changed buffers once per
+ * `info.render.frame`, and counts that up between the main pass's upload and the shadow pass. So a shadow pass uses up the
+ * upload of the NEXT frame's main pass; with no shadow pass there either, that frame draws the old instance buffers
+ * (containers missing or in the wrong place). A new number here gives every frame its own upload.
+ */
+export function startUploadFrame(renderer: { info: { render: { frame: number } } }): void {
+  renderer.info.render.frame++
+}
+
+/**
  * three.js smooths a shadow's edge with five taps turned by a different angle in every pixel, which shows as grain along the
  * edge (worst on a phone). Four fixed taps, each already averaging four texels in hardware, give a smooth edge for less work.
  * Call before the first draw.
