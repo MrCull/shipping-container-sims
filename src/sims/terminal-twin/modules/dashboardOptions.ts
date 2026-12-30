@@ -190,6 +190,8 @@ export function heatmapOption(heat: YardHeatmap, fmt: ChartFormat, theme: ChartT
 export interface GanttRow {
   id: string
   label: string
+  /** Beside the row: a crane's row stands under its ship's, so it leaves the ship out. */
+  axisLabel: string
   kind: 'vessel' | 'crane'
 }
 
@@ -220,21 +222,22 @@ const PHASE_LABELS: Record<TimelinePhase, MessageKey> = {
 
 export const phaseLabelKey = (p: TimelinePhase): MessageKey => PHASE_LABELS[p]
 
-/** Rows: each vessel, followed by one row per crane that worked it. */
-export function buildGanttModel(timeline: TimelineReport): GanttModel {
+/** Rows: each vessel, followed by one row per crane that worked it. `nameOf`: what the ship is called on screen. */
+export function buildGanttModel(timeline: TimelineReport, nameOf: (vesselId: string) => string = (id) => id): GanttModel {
   const rows: GanttRow[] = []
   const bars: GanttBar[] = []
   const push = (row: number, phase: TimelinePhase, startS: number, endS: number, detail: string) => {
     if (endS > startS) bars.push({ row, phase, startS, endS, detail })
   }
   for (const v of timeline.vessels) {
-    const vr = rows.push({ id: v.vesselId, label: v.vesselId, kind: 'vessel' }) - 1
-    push(vr, 'anchorage', v.anchorage.startS, v.anchorage.endS, v.vesselId)
-    push(vr, 'mooring', v.mooring.startS, v.mooring.endS, v.vesselId)
-    push(vr, 'work', v.work.startS, v.work.endS, v.vesselId)
-    push(vr, 'unmooring', v.unmooring.startS, v.unmooring.endS, v.vesselId)
+    const name = nameOf(v.vesselId)
+    const vr = rows.push({ id: v.vesselId, label: name, axisLabel: name, kind: 'vessel' }) - 1
+    push(vr, 'anchorage', v.anchorage.startS, v.anchorage.endS, name)
+    push(vr, 'mooring', v.mooring.startS, v.mooring.endS, name)
+    push(vr, 'work', v.work.startS, v.work.endS, name)
+    push(vr, 'unmooring', v.unmooring.startS, v.unmooring.endS, name)
     for (const p of v.packages) {
-      const cr = rows.push({ id: `${v.vesselId}:${p.stsId}`, label: `${v.vesselId} · ${p.stsId}`, kind: 'crane' }) - 1
+      const cr = rows.push({ id: `${v.vesselId}:${p.stsId}`, label: `${name} · ${p.stsId}`, axisLabel: p.stsId, kind: 'crane' }) - 1
       // #288: the actual work packages of the crane, coloured by kind (what happened across the quay)
       const worked = v.workPackages.filter((w) => w.stsId === p.stsId)
       if (worked.length === 0) push(cr, 'package', p.startS, p.endS, t('dashboard.gantt.bays', { bays: bayRange(p.bays) }))
@@ -295,7 +298,7 @@ export function ganttOption(model: GanttModel, fmt: ChartFormat, theme: ChartThe
       inverse: true,
       data: model.rows.map((r) => r.label),
       ...axisCommon,
-      axisLabel: { color: TEXT },
+      axisLabel: { color: TEXT, formatter: (label: string, row: number) => model.rows[row]?.axisLabel ?? label },
     },
     series: (Object.keys(PHASE_COLOURS) as TimelinePhase[]).map((phase) => ({
       name: phaseName(phase),

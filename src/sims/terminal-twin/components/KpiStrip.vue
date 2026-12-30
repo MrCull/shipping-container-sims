@@ -195,7 +195,9 @@ onBeforeUnmount(() => {
   align-items: baseline;
   gap: 0.4rem;
   padding: 0.32rem 0.65rem;
-  box-shadow: inset -1px 0 0 var(--tt-hairline);
+  /* on its left side, where the strip's edge cuts it off for the first of every row */
+  margin-left: -1px;
+  border-left: 1px solid var(--tt-hairline);
 }
 
 .label {
@@ -232,6 +234,43 @@ onBeforeUnmount(() => {
   .kpi.pulse {
     animation: none;
     background: var(--tt-accent-soft);
+  }
+}
+
+@media (pointer: coarse) {
+  .kpi-collapse .hud-pill {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    margin-block: -0.4rem; /* the row stays as slim as the others */
+  }
+}
+
+/* A phone: two columns over the whole width, under the tabs of the side panels. */
+@media (max-width: 720px) {
+  .kpi-strip {
+    grid-column: 1 / -1;
+    justify-self: stretch;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    margin-top: 3.6rem;
+  }
+
+  .kpi {
+    justify-content: space-between;
+    margin-top: -1px;
+    border-top: 1px solid var(--tt-hairline);
+  }
+
+  .value {
+    text-align: right;
+  }
+
+  .kpi-collapse {
+    justify-content: flex-end;
+  }
+
+  .kpi-collapse:nth-child(odd) {
+    grid-column: 1 / -1;
   }
 }
 </style>

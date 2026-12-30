@@ -192,4 +192,18 @@ onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown,
   border-radius: 2px;
   border: 1px solid var(--tt-border-strong);
 }
+
+@media (pointer: coarse) {
+  .toggle,
+  .select {
+    min-height: 2.5rem;
+  }
+}
+
+@media (max-width: 720px) {
+  .toggle {
+    justify-content: center;
+    width: 100%;
+  }
+}
 </style>

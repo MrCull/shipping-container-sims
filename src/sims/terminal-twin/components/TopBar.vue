@@ -847,4 +847,18 @@ async function submitRunTo(): Promise<void> {
   }
 
 }
+
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .speed-btn {
+    min-width: 2.3rem;
+    height: 2.5rem;
+  }
+
+  .action-btn,
+  .topbar-toggle {
+    min-width: 2.5rem;
+    height: 2.5rem;
+  }
+}
 </style>

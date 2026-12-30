@@ -624,6 +624,7 @@ const en = {
   'inspector.reply': 'Reply',
   'inspector.selection': 'Selection',
   'inspector.selectionHeading': '{kind} {id}',
+  'inspector.nameAndId': '{name} ({id})',
   'inspector.kind.container': 'Container',
   'inspector.kind.sts': 'STS crane',
   'inspector.kind.shc': 'Shuttle carrier',
@@ -747,9 +748,9 @@ const en = {
   'vesselStatus.moves': 'Moves',
   'vesselStatus.movesValue': '{done} done, {remaining} remaining',
   'vesselStatus.perSts': '{id}: {done} done, {remaining} remaining',
-  'vesselStatus.label': '{id} · {phase} · {countdown}',
-  'vesselStatus.labelNoCountdown': '{id} · {phase}',
-  'vesselStatus.labelMoves': '{id} · {phase} · {done} / {total}',
+  'vesselStatus.label': '{phase} · {countdown}',
+  'vesselStatus.labelNoCountdown': '{phase}',
+  'vesselStatus.labelMoves': '{phase} · {done} / {total}',
 
   // Bay viewer (spec #106, #115)
   'bayViewer.title': 'Bay viewer',

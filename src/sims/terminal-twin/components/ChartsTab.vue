@@ -63,7 +63,7 @@ const BUCKETS: Bucketing[] = ['hour', 'shift']
 
 const charts = computed(() => (data.value ? buildGroupCharts(data.value.series, group.value, bucketing.value) : []))
 const heatmap = computed(() => (data.value ? buildYardHeatmap(data.value.series) : null))
-const gantt = computed(() => (data.value ? buildGanttModel(data.value.timeline) : null))
+const gantt = computed(() => (data.value ? buildGanttModel(data.value.timeline, store.vesselName) : null))
 const liveFill = computed(() => data.value?.yard ?? [])
 
 const showYard = computed(() => group.value === 'yard')

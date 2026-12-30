@@ -71,6 +71,14 @@ describe('heatmap and gantt options', () => {
     expect(model.rows.filter((r) => r.kind === 'vessel')).toHaveLength(2)
   })
 
+  it('calls a ship by her name, and leaves it out beside the rows of her cranes', () => {
+    const sim = createSimulation(fixtures['hatch-cover-cycle'])
+    sim.runUntil()
+    const { rows } = buildGanttModel(buildTimeline(sim.eventLog(), sim.now), () => 'ONE Clarity')
+    expect(rows[0]).toMatchObject({ id: 'V001', label: 'ONE Clarity', axisLabel: 'ONE Clarity' })
+    expect(rows[1]).toMatchObject({ label: 'ONE Clarity · STS01', axisLabel: 'STS01' })
+  })
+
   it('draws each crane package as its own bar, coloured by kind (#288)', () => {
     const sim = createSimulation(fixtures['hatch-cover-cycle'])
     sim.runUntil()

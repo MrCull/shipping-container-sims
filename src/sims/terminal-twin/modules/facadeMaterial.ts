@@ -36,7 +36,8 @@ export function createFacadeMaterial(daylight: { value: number }): THREE.MeshLam
   } else if (abs(vFacade.z - ${FACADE.cladding}.0) < 0.5) {
     float rib = fwidth(vFacade.x);
     diffuseColor.rgb *= 1.0 + 0.14 * sin(vFacade.x * 6.2832) * (1.0 - smoothstep(0.2, 0.6, rib));
-  }`)
+  }
+  diffuseColor.rgb *= 0.35 + 0.65 * facadeDaylight; // no floodlights outside the terminal`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3(1.0, 0.68, 0.34) * 0.9 * glass * litPane * (1.0 - facadeDaylight);')
   }
   material.customProgramCacheKey = () => 'facade'

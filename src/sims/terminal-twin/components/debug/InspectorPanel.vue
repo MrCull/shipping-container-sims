@@ -42,6 +42,13 @@ const payloadLocations = computed(() => {
 
 const recent = computed(() => (store.selectedId ? eventsInvolving(store.recentEvents, store.selectedId, 12) : []))
 
+/** A ship by her name and id, anything else by its id. */
+const selectionId = computed(() => {
+  const id = view.value?.id ?? ''
+  const name = view.value?.kind === 'vessel' ? store.vesselName(id) : id
+  return name === id ? id : t('inspector.nameAndId', { name, id })
+})
+
 function factText(f: Fact): string {
   if (f.value === null) return t('inspector.none')
   if (f.owner) return store.locations.owner(f.owner.kind, f.owner.id, f.owner.size)
@@ -50,7 +57,7 @@ function factText(f: Fact): string {
   if (typeof f.value === 'number' && f.unit === 'mass') return t('inspector.kg', { n: store.fmt.number(f.value, 0) })
   if (typeof f.value === 'number' && f.unit === 'duration') return store.fmt.duration(f.value)
   if (typeof f.value === 'number' && f.unit === 'time') return t('inspector.seconds', { n: store.fmt.number(f.value, 0) })
-  return String(f.value)
+  return f.link ? store.vesselName(String(f.value)) : String(f.value)
 }
 
 /** Hover text of the selected container: its key stored properties (the same facts the list below shows). */
@@ -248,7 +255,7 @@ onBeforeUnmount(() => {
           data-testid="tt-entity-heading"
           :title="tooltipText"
         >
-          {{ t('inspector.selectionHeading', { kind: t(`inspector.kind.${view.kind}` as MessageKey), id: view.id }) }}
+          {{ t('inspector.selectionHeading', { kind: t(`inspector.kind.${view.kind}` as MessageKey), id: selectionId }) }}
         </p>
         <div class="buttons">
           <button
@@ -709,5 +716,49 @@ pre {
   font-family: var(--tt-font);
   text-transform: uppercase;
   font-size: 0.65rem;
+}
+
+/* A finger needs more room than a pointer. */
+@media (pointer: coarse) {
+  .tab,
+  .btn,
+  .icon-btn {
+    min-width: 2.75rem;
+    min-height: 2.5rem;
+  }
+
+  .chip {
+    min-height: 2rem;
+    padding: 0.1rem 0.6rem;
+  }
+}
+
+/* On a phone the panel is a sheet over the lower part of the view, as wide as the screen. */
+@media (max-width: 720px) {
+  .inspector {
+    position: static;
+    z-index: auto; /* a grid item stacks by it even so, and would hold the sheet under the bar */
+  }
+
+  .tab {
+    position: relative;
+    z-index: 7;
+  }
+
+  .body {
+    position: absolute;
+    z-index: 9; /* over the overlay bar, which comes before it; under the windows, which come after */
+    inset: auto 0 0;
+    width: auto;
+    max-height: 55%;
+    border-top: 1px solid var(--tt-border-strong);
+    border-left: none;
+    border-radius: var(--tt-radius) var(--tt-radius) 0 0;
+    box-shadow: var(--tt-shadow-lg);
+  }
+
+  .head .tt-icon {
+    transform: rotate(90deg); /* it closes downwards */
+  }
 }
 </style>

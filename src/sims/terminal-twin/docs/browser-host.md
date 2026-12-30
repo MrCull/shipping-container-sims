@@ -304,6 +304,8 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 
 - Panels: `L` toggles the left `EventFeedPanel` (Step, Continue, breakpoints, filter, feed), `I` the right
   `InspectorPanel`. Both start collapsed, overlay the canvas, and open on a click or a breakpoint hit.
+  Below 1,100 px (`TWO_SIDE_PANELS_PX` in `store/twinStore.ts`) only one is open at a time: the one opened last. Below 720 px it is a
+  sheet over the lower part of the view, as wide as the screen. Buttons grow for a finger under `@media (pointer: coarse)`.
 - Breakpoints (`modules/breakpoints.ts`): kinds `eventType`, `container` (in `subjects.containers`), `equipment` (in
   `subjects.equipment`), `decision` (`DecisionRequested/Resolved/Failed` of that point). The list goes to the worker,
   where `firstBreakpointHit` is the stop predicate of every advance, run and step, so the engine stops right after the
@@ -711,7 +713,7 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
   `Vessel*` events; `SceneModel.vesselMoves(id, t)`), else the planned call size before the crane split. The popup builds the view with `store.displayTime`, so the
   countdown ticks between 500 ms refreshes. Test ids `tt-vessel-status` (`data-phase`), `tt-vessel-phase`,
   `tt-vessel-eta`, `tt-vessel-ops-start`, `tt-vessel-countdown`, `tt-vessel-moves`, `tt-vessel-sts-moves`.
-- Floating label: `modules/vesselCountdownLabels.ts` (one sprite per vessel, skin colours, redrawn on text change)
+- Floating label: `modules/vesselCountdownLabels.ts` (ship's name over her status, one sprite per vessel, skin colours, redrawn on text change)
   shows "V001 · Mooring · 24:52" while waiting or mooring, then "V001 · Working · 412 / 1,800" over a thin
   `--tt-data-active` bar until departure (#427), independent of the Labels overlay; `scene().vesselLabels` (with
   `moves`). The numbers use the UI locale (`Formatter.number`, passed in as `SceneFrameInput.formatNumber`; en-US

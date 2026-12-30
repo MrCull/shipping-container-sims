@@ -829,6 +829,11 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   Not covered: close-up marking decals and the vessel hull. Before and after screenshots: `docs/prototypes/248/`.
 - Night is the cheaper mode: no shadow pass, no extra real lights. High-mast poles (instanced) get additive glow points
   (up to `nightLights`) and every STS, ASC and SHC gets one glow point that follows it: 2 draw calls in all.
+- **Floodlights (`modules/floodlight.ts`, `tests/floodlight.test.ts`):** after dark the ground and the boxes lie in pools of light under the masts.
+  `floodMapOf(mastSpots)` works out once per scenario how bright every 4 m cell is; the concrete, asphalt and box materials
+  read that map once (`patchFloodlight`, no draw call), scaled by `floodGlow`. Cranes, shuttles and ships are lit by the
+  sun light, which at night stands for all lamps together (`NIGHT_LAMPS`, warm, from high above). Land outside the terminal goes
+  dark: `patchUnlitAtNight` / `unlitAtNight` on grass, country, the backdrop's plain and GLB materials, and the facade material.
 - **Daylight on entry (#171, #192):** every run launch sets `store.lockDaylight = true` (`launch` in
   `store/twinStore.ts`), for fixtures and presets alike; Reset turns it back on. The top-bar Daylight toggle changes it
   for that run only. Presets start at 08:00 local (`clockStart(8 * 3600)`; the setup dialog's default is Monday 08:00);

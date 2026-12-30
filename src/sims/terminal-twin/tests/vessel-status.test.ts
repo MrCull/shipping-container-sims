@@ -6,7 +6,7 @@ import { SceneModel } from '../modules/sceneModel'
 import { emptyDelta } from './delta'
 import { createEngineHost } from '../worker/engineHost'
 import type { WorkerRequest } from '../worker/protocol'
-import { vesselLabelText } from '../modules/vesselCountdownLabels'
+import { vesselLabelStatus } from '../modules/vesselCountdownLabels'
 import { createFormatter } from '../i18n/format'
 
 const base: VesselStatusInput = {
@@ -172,10 +172,10 @@ describe('the working label counts moves from the scene model (#427)', async () 
       expect(s.label!.moves!.done, `at ${s.t}`).toBe(s.engineDone)
     }
     expect(working.at(-1)!.label!.moves!.done).toBeGreaterThan(working[0].label!.moves!.done)
-    expect(vesselLabelText('V001', { phase: 'working', countdownS: null, moves: { done: 412, total: 1800 } })).toBe('V001 · Working · 412 / 1,800')
+    expect(vesselLabelStatus({ phase: 'working', countdownS: null, moves: { done: 412, total: 1800 } })).toBe('Working · 412 / 1,800')
     // the UI locale's number format (GLOSSARY "Display settings"), not a fixed en-US
     const de = createFormatter({ locale: 'de-DE', units: 'metric' })
-    expect(vesselLabelText('V001', { phase: 'working', countdownS: null, moves: { done: 412, total: 1800 } }, (n) => de.number(n, 0))).toBe('V001 · Working · 412 / 1.800')
+    expect(vesselLabelStatus({ phase: 'working', countdownS: null, moves: { done: 412, total: 1800 } }, (n) => de.number(n, 0))).toBe('Working · 412 / 1.800')
   })
 
   it('hides on departure, with every planned move counted', () => {

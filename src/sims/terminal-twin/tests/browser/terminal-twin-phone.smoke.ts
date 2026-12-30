@@ -159,4 +159,12 @@ test('touch: a tap on a machine only shows its name; the inspector opens from th
   await label.tap()
   await expect.poll(ui).toMatchObject({ inspectorOpen: true, selectedId: at!.id })
   await expect(label).toBeHidden()
+
+  // the inspector is a sheet as wide as the screen; the event feed takes its place instead of pushing it off the edge
+  const width = () => page.evaluate(() => innerWidth)
+  const sheet = async (id: string) => (await page.getByTestId(id).locator('section').first().boundingBox())!
+  expect(await sheet('tt-inspector')).toMatchObject({ x: 0, width: await width() })
+  await page.getByTestId('tt-feed-toggle').tap()
+  await expect.poll(ui).toMatchObject({ inspectorOpen: false })
+  expect(await sheet('tt-feed-panel')).toMatchObject({ x: 0, width: await width() })
 })
