@@ -651,7 +651,7 @@ export class SceneRenderer {
       for (let i = this.posedCount; i < ids.length; i++) set.add(i)
       for (const v of model.vesselIds) {
         const p = model.vesselPlacement(v, t)
-        const sig = p ? `${p.x},${p.zOffset},${p.status}` : '-'
+        const sig = p ? `${p.x},${p.zOffset},${p.yaw},${p.status}` : '-'
         if (this.vesselSig.get(v) === sig) continue
         this.vesselSig.set(v, sig)
         for (const i of this.vesselBoxes.get(v) ?? []) set.add(i)
@@ -660,7 +660,7 @@ export class SceneRenderer {
     }
     if (full) for (const v of model.vesselIds) {
       const p = model.vesselPlacement(v, t)
-      this.vesselSig.set(v, p ? `${p.x},${p.zOffset},${p.status}` : '-')
+      this.vesselSig.set(v, p ? `${p.x},${p.zOffset},${p.yaw},${p.status}` : '-')
     }
     this.posedSeq = model.custodyLogLength()
     for (const i of visit) {

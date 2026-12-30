@@ -5,17 +5,22 @@ import { createSkyUniforms } from '../modules/skyDome'
 import { mooringPose, unmooringPose } from '../modules/vesselPassage'
 import { WAKE_AGE_S, WAKE_VERTICES, wakeGeometry, wakeIndex, type WakeGeometry, type WakePlacement } from '../modules/vesselWake'
 import { createWakeMaterial, createWaterMaterial } from '../modules/water'
-import { FENDER_GAP_M, QUAY_ABOVE_WATER_M } from '../scenario/vesselClasses'
+import { vesselMiddle } from '../modules/sceneModel'
+import { QUAY_ABOVE_WATER_M } from '../scenario/vesselClasses'
 
 const HULL = { loaM: 366, beamM: 48.2 }
-const STERN_Z = -FENDER_GAP_M - HULL.beamM / 2
+/** A point on her centreline, metres forward of her middle. */
+const onCentreline = (p: WakePlacement, forward: number) => {
+  const middle = vesselMiddle(p, HULL)
+  return { x: middle.x + forward * Math.cos(p.yaw), z: middle.z - forward * Math.sin(p.yaw) }
+}
 const mooring = (t: number): WakePlacement => {
   const p = mooringPose(300, t, 1800, null)
-  return { x: p.x, zOffset: p.z }
+  return { x: p.x, zOffset: p.z, yaw: p.yaw }
 }
 const leaving = (t: number): WakePlacement => {
   const p = unmooringPose(300, t, 1200)
-  return { x: p.x, zOffset: p.z }
+  return { x: p.x, zOffset: p.z, yaw: p.yaw }
 }
 
 /** The vertices of one part of the patch, each with its place and what it says. */
@@ -33,15 +38,14 @@ describe('the wake of a ship', () => {
     const t = 200
     const wake = wakeGeometry(HULL, mooring, t)!
     expect([...wake.position.filter((_, i) => i % 3 === 1)].every((y) => Math.abs(y + QUAY_ABOVE_WATER_M) < 1e-6)).toBe(true)
-    const now = mooring(t)
-    for (const [kind, fromStern] of [[0, HULL.loaM], [1, HULL.loaM * 0.01]] as const) {
+    expect(mooring(t).yaw).toBeLessThan(-0.3) // she is turning in
+    for (const [kind, forward] of [[0, HULL.loaM / 2], [1, -0.49 * HULL.loaM]] as const) {
       const middle = part(wake, kind).filter((p) => p.flow[0] === 0)
-      expect(middle[0].x).toBeCloseTo(now.x + fromStern, 3)
-      expect(middle[0].z).toBeCloseTo(now.zOffset + STERN_Z, 3)
+      expect(middle[0].flow[3]).toBe(0)
       for (const p of middle) {
-        const then = mooring(t - p.flow[3])
-        expect(p.x).toBeCloseTo(then.x + fromStern, 2)
-        expect(p.z).toBeCloseTo(then.zOffset + STERN_Z, 2)
+        const then = onCentreline(mooring(t - p.flow[3]), forward)
+        expect(p.x).toBeCloseTo(then.x, 2)
+        expect(p.z).toBeCloseTo(then.z, 2)
       }
       expect(strongest(wake, kind)).toBeGreaterThan(0.3)
     }
@@ -64,7 +68,7 @@ describe('the wake of a ship', () => {
   })
 
   it('is there only for a ship that moves, and outlives one that has left the picture', () => {
-    expect(wakeGeometry(HULL, () => ({ x: -650, zOffset: -700 }), 5000)).toBeNull()
+    expect(wakeGeometry(HULL, () => ({ x: -650, zOffset: -700, yaw: 0 }), 5000)).toBeNull()
     expect(wakeGeometry(HULL, () => null, 5000)).toBeNull()
     const gone = wakeGeometry(HULL, (t) => (t > 1200 ? null : leaving(t)), 1220)!
     expect(strongest(gone, 1)).toBeGreaterThan(0.3)

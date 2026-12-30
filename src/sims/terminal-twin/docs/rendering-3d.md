@@ -664,7 +664,8 @@ wall-clock flash phase (`BEACON_PERIOD_MS` 800). A paused sim is never gantrying
   gets its lines out. During `unmooring` the lines come in over the first quarter (at most 300 s), it comes off the quay and steams away
   ahead. A vessel there from the start opens the run sailing in. Boxes, hatch panels, ROB, label and picking follow
   `SceneModel.vesselPlacement`; a vessel under way poses its boxes every frame. The anchorage lies before the quay's start, so
-  every passage runs ahead (+X). Engine times and results are untouched; with mooring time 0 the vessel appears alongside.
+  every passage runs ahead (+X). Under way the bow points along the track (`VesselPlacement.yaw`, a turn about the middle of the hull,
+  `vesselMiddle`), and it is back to 0 before the push alongside. Engine times and results are untouched; with mooring time 0 the vessel appears alongside.
 
 **V-shaped holds, rendering side (#131).** Below deck the holds narrow towards the keel per `VesselClassSpec.holdRows`
 (engine side and the "never enumerate `0..spec.rows` for a hold tier" rule: [state-model.md](state-model.md)). In 3D the
@@ -782,8 +783,10 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - **Wakes (`modules/vesselWake.ts`):** a ship under way draws a bow wave, a propeller wash, foam along the hull and, while she is pushed
   alongside or pulled off, the wash of her thrusters. One mesh and one draw call (642 triangles) per ship, in the scene only while she has moved
   within `WAKE_AGE_S`. The shape comes from asking `SceneModel.vesselPlacement` about those last seconds, so there is no history to keep and a
-  seek or rewind shows the right wake. `createWakeMaterial` is the water shader compiled with `#define WAKE`; the sea's own program is
-  unchanged. Pixels it leaves still are discarded, the rest are shaded twice (sea, then wake). `stats().wakes` names the ships that have one.
+  seek or rewind shows the right wake. `createWakeMaterial` (`modules/water.ts`) lays foam, pale water and the light the waves add or take over the
+  sea, premultiplied; the sea below is not shaded again and its own program is unchanged. `stats().wakes` names the ships that have one.
+  Software WebGL, 1280x720, High, the same frame with and without: +4 % sailing in, +6 % berthing, +27 % with the camera 170 m from the wake.
+  Its textures are read with `textureLod`: `textureGrad` with anisotropy made it several times dearer.
 - **Ground (`modules/groundDetail.ts`):** `withGroundDetail(material, 'concrete' | 'grass' | 'asphalt')` patches a lit material's shader with stains
   (concrete: a dark, tyre-stained yard), 7.5 m slab joints or grass patches from the world position. No draw calls.
 - **Ground wear (`modules/groundWear.ts`):** tyre tracks along every edge of both lane graphs, turning arcs at the truck stalls, oil where

@@ -3,33 +3,68 @@
  * sun, and takes the sun's shadows (a ship darkens the water beside it). One material for every water plane, one draw
  * call each, no reflection pass. Display colours like the sky, so far water meets the horizon without a seam.
  *
- * `createWakeMaterial` is the same water, disturbed: the patch drawn over the sea round a ship under way (`vesselWake.ts`).
- * Its shading is compiled in by `#define WAKE`, so the sea itself pays nothing for it.
+ * `createWakeMaterial` draws what a ship under way does to it, as a thin layer over the sea (`vesselWake.ts`): only the foam, the
+ * pale water and the light her waves add or take away. The sea below is not shaded again, and its own program knows nothing of it.
  */
 import * as THREE from 'three'
 import { SKY_GLSL, type SkyUniforms } from './skyDome'
 import { surfaceTextures } from './surfaceTextures'
 
+const SEA_GLSL = /* glsl */ `
+void main() {
+  vec3 view = cameraPosition - vWorld;
+  float away = length(view);
+  view /= away;
+  // small waves near the camera; from afar only long ones, so the tiles do not show as a pattern
+  float far = smoothstep(250.0, 1100.0, away);
+  vec2 small = texture2D(waveMap, vWorld.xz / 31.0 + surfaceTime * vec2(0.018, 0.011)).rg - 0.5;
+  vec2 medium = texture2D(waveMap, vWorld.zx / 143.0 - surfaceTime * vec2(0.006, 0.009)).rg - 0.5;
+  vec2 large = texture2D(waveMap, mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz / 911.0 + surfaceTime * 0.002).rg - 0.5;
+  float gust = texture2D(noiseMap, vWorld.xz / 1900.0).r;
+  vec2 slope = (small * 0.5 * (1.0 - far) + medium * 0.6 * (1.0 - 0.88 * far) + large * 0.22 * far) * (0.35 + 0.75 * gust);
+  vec3 normal = normalize(vec3(slope.x, 1.0, slope.y));
+
+  float mirror = min(0.03 + 0.97 * pow(1.0 - max(dot(normal, view), 0.0), 5.0), 0.72);
+  vec3 bounce = reflect(-view, normal);
+  bounce.y = abs(bounce.y) + 0.02;
+  bounce = normalize(bounce);
+  float lit = getShadowMask();
+  vec3 deep = mix(vec3(0.07, 0.25, 0.35), vec3(0.12, 0.36, 0.44), gust) * mix(0.12, 1.0, skyDaylight) * mix(0.6, 1.0, lit);
+  vec3 colour = mix(deep, skyColour(bounce) * 0.94, mirror);
+  colour += lit * skyDaylight * vec3(0.55, 0.51, 0.43) * pow(max(dot(bounce, sunDirection), 0.0), 220.0);
+  colour = mix(colour, skyHorizon, 0.85 * smoothstep(1500.0, 14000.0, away));
+  gl_FragColor = vec4(colour, 1.0);
+}`
+
 /**
  * What a ship does to the water at a pixel: adds to the waves' slope and says how much foam and stirred-up pale water
- * lies there, and how much of it all shows. `kind` picks the part of the patch; the attributes are `vesselWake.ts`'s.
+ * lies there. `kind` picks the part of the patch; the attributes are `vesselWake.ts`'s.
  */
 const WAKE_GLSL = /* glsl */ `
 varying float vKind;
 varying vec4 vFlow;
 varying vec4 vShape;
-struct Wake { vec2 slope; float foam; float pale; float cover; };
+struct Wake { vec2 slope; float foam; float pale; };
 
-/** One train of waves: its slope along the way it runs, gone where a wave is too small on screen to draw. */
-float waveTrain(float metres, float lengthM) {
-  float phase = metres * 6.2832 / lengthM;
-  return cos(phase) * (1.0 - smoothstep(0.7, 2.4, fwidth(phase)));
+/** One train of waves: its slope along the way it runs, gone where a wave is too small on screen to draw (grain: metres of water per pixel). */
+float waveTrain(float metres, float lengthM, float grain) {
+  float turn = 6.2832 / lengthM;
+  return cos(metres * turn) * (1.0 - smoothstep(0.7, 2.4, grain * turn));
 }
 
-Wake wakeAt(vec2 at) {
-  Wake wake = Wake(vec2(0.0), 0.0, 0.0, 0.0);
-  float broken = texture2D(noiseMap, at / 47.0 + surfaceTime * 0.002).r;
+/** A tiling map laid over so many metres of water. The mip level is given, so it may be read inside a branch, and only once. */
+vec4 laid(sampler2D map, vec2 at, float metres, vec2 drift, float level) {
+  return textureLod(map, at / metres + surfaceTime * drift, level - log2(metres));
+}
+
+Wake wakeAt(vec2 at, vec2 atX, vec2 atY) {
+  Wake wake = Wake(vec2(0.0), 0.0, 0.0);
   float strength = vFlow.z;
+  vec2 spread = vec2(length(atX), length(atY));
+  float grain = max(spread.x, spread.y);
+  float level = 0.5 * log2(spread.x * spread.y) + 8.0; // of a map one metre wide: 256 pixels are 8 levels
+  if (vKind < 1.5 && strength < 0.004) return wake;
+  float broken = laid(noiseMap, at, 47.0, vec2(0.002), level).r;
   if (vKind < 0.5) {
     // the bow wave: two arms that open out astern, each a few short crests set back like a feather
     float side = abs(vFlow.x);
@@ -38,11 +73,10 @@ Wake wakeAt(vec2 at) {
     float off = side - (vShape.z * smoothstep(-2.0, 38.0, run) + 0.34 * run);
     float arm = exp(-off * off / (width * width));
     float inner = 0.32 * smoothstep(0.0, 25.0, run) * (1.0 - smoothstep(-width, width, off));
-    float crest = waveTrain(run * 0.82 + side * 0.57 + (broken - 0.5) * 7.0, 13.0);
+    float crest = waveTrain(run * 0.82 + side * 0.57 + (broken - 0.5) * 7.0, 13.0, grain);
     vec2 across = vec2(-vShape.y, vShape.x) * sign(vFlow.x);
     wake.slope = normalize(across * 0.82 - vShape.xy * 0.57) * crest * (arm + inner) * strength * 0.5;
     wake.foam = strength * arm * (exp(-run / 60.0) + 0.62 * exp(-run / 300.0) * smoothstep(0.0, 0.8, crest));
-    wake.cover = min(1.0, 1.6 * (arm + inner) * min(1.0, strength * 3.0));
   } else if (vKind < 1.5) {
     // the propeller's wash: a pale, foaming lane that widens and dies away behind the stern
     float side = abs(vFlow.x) / vShape.z;
@@ -51,8 +85,7 @@ Wake wakeAt(vec2 at) {
     float fresh = exp(-vFlow.w / 45.0);
     wake.pale = strength * lane * (0.35 + 0.65 * fresh);
     wake.foam = strength * (lane * (0.18 + 0.85 * fresh) + edge * 0.35);
-    wake.slope = vShape.xy * waveTrain(vFlow.y, 11.0) * lane * strength * 0.2;
-    wake.cover = min(1.0, 1.4 * (1.0 - smoothstep(0.7, 1.0, side)) * min(1.0, strength * 2.5));
+    wake.slope = vShape.xy * waveTrain(vFlow.y, 11.0, grain) * lane * strength * 0.2;
   } else {
     // round the hull: the wave at the bow and along the plating, and the water pushed about as she goes sideways
     vec2 size = vShape.xy;
@@ -74,23 +107,68 @@ Wake wakeAt(vec2 at) {
     float swell = exp(-gap / 38.0) * (1.0 - smoothstep(62.0, 84.0, gap));
     wake.foam = ahead * (0.95 * bone + 0.38 * beside) + push * (0.75 * beside + 1.1 * jets);
     wake.pale = push * min(1.0, jets + 0.55 * swell) + ahead * 0.3 * beside;
-    wake.slope = away / max(gap, 0.5) * waveTrain(gap + (broken - 0.5) * 24.0 - surfaceTime * 1.6, 12.0) * swell * (1.0 - bone) * push * 0.34;
-    wake.slope += (texture2D(waveMap, at / 13.0 + surfaceTime * vec2(0.03, -0.04)).rg - 0.5) * push * jets * 0.8;
-    wake.cover = min(1.0, 1.5 * (swell * push + jets * push + (bone + beside) * ahead));
+    vec2 outward = vec2(away.x * vShape.z - away.y * vShape.w, away.x * vShape.w + away.y * vShape.z) / max(gap, 0.5); // from the ship's frame to the scene's
+    wake.slope = outward * waveTrain(gap + (broken - 0.5) * 24.0 - surfaceTime * 1.6, 12.0, grain) * swell * (1.0 - bone) * push * 0.34;
+    if (push * jets > 0.01) wake.slope += (laid(waveMap, at, 13.0, vec2(0.03, -0.04), level).rg - 0.5) * push * jets * 0.8;
   }
-  // foam lies in lace and patches, not as a coat of paint
-  float lace = 0.6 * texture2D(noiseMap, at / 23.0 + surfaceTime * 0.004).r + 0.4 * texture2D(noiseMap, at.yx / 7.3 - surfaceTime * 0.006).r;
   float amount = clamp(wake.foam, 0.0, 1.0);
-  wake.foam = min(1.0, amount * 2.5) * smoothstep(0.66 - 0.42 * amount, 0.86 - 0.34 * amount, lace);
+  wake.foam = 0.0;
+  if (amount > 0.01) {
+    // foam lies in lace and patches, not as a coat of paint
+    float lace = 0.6 * laid(noiseMap, at, 23.0, vec2(0.004), level).r
+      + 0.4 * laid(noiseMap, at.yx, 7.3, vec2(-0.006), level).r;
+    wake.foam = min(1.0, amount * 2.5) * smoothstep(0.66 - 0.42 * amount, 0.86 - 0.34 * amount, lace);
+  }
   wake.pale = clamp(wake.pale, 0.0, 1.0) * (0.55 + 0.6 * broken);
   return wake;
+}
+
+/** The sea's colour without its small waves: deep water and the sky it mirrors. */
+vec3 seaColour(vec3 normal, vec3 view, vec3 deep) {
+  float mirror = min(0.03 + 0.97 * pow(1.0 - max(dot(normal, view), 0.0), 5.0), 0.72);
+  vec3 bounce = reflect(-view, normal);
+  bounce.y = abs(bounce.y) + 0.02;
+  return mix(deep, skyColour(normalize(bounce)) * 0.94, mirror);
+}
+
+void main() {
+  vec2 at = vWorld.xz;
+  Wake wake = wakeAt(at, dFdx(at), dFdy(at));
+  float white = 0.88 * wake.foam;
+  float pale = 0.72 * wake.pale;
+  float steep = dot(wake.slope, wake.slope);
+  if (max(white, pale) < 0.01 && steep < 0.00002) discard; // most of the patch is still water: leave it to the sea
+  vec3 view = cameraPosition - vWorld;
+  float away = length(view);
+  view /= away;
+  // what is laid over the sea: colour times cover, and cover
+  vec4 layer = vec4(0.0);
+  if (steep > 0.00002) {
+    // the light a wave adds to the calm sea, or takes from it
+    vec3 deep = vec3(0.095, 0.305, 0.395) * mix(0.12, 1.0, skyDaylight);
+    vec3 calm = seaColour(vec3(0.0, 1.0, 0.0), view, deep);
+    // its faces turned to the sun and away from it differ from above too, where the mirror shows little
+    vec3 waves = seaColour(normalize(vec3(wake.slope.x, 1.0, wake.slope.y)), view, deep * (1.0 + 1.1 * dot(wake.slope, normalize(sunDirection.xz + 1e-4))));
+    vec3 change = waves - calm;
+    layer.a = clamp(-dot(change, vec3(0.333)) / max(dot(calm, vec3(0.333)), 0.001), 0.0, 0.6);
+    layer.rgb = max(change + layer.a * calm, 0.0);
+  }
+  if (max(white, pale) >= 0.01) {
+    // shade on white water is blue
+    vec3 light = mix(0.10, 1.0, skyDaylight) * mix(vec3(0.44, 0.57, 0.66), vec3(1.0), getShadowMask());
+    pale *= 1.0 - white;
+    layer = layer * (1.0 - white - pale) + vec4((vec3(0.90, 0.94, 0.95) * white + vec3(0.36, 0.58, 0.60) * pale) * light, white + pale);
+  }
+  // into the haze like the sea
+  float haze = 0.85 * smoothstep(1500.0, 14000.0, away);
+  gl_FragColor = vec4(mix(layer.rgb, skyHorizon * layer.a, haze), layer.a);
 }`
 
 export function createWaterMaterial(sky: SkyUniforms): THREE.ShaderMaterial {
   return waterMaterial(sky, false)
 }
 
-/** The water a ship disturbs, laid over the sea's own (`vesselWake.ts` makes the geometry). */
+/** The layer a ship lays over the sea (`vesselWake.ts` makes the geometry). */
 export function createWakeMaterial(sky: SkyUniforms): THREE.ShaderMaterial {
   return waterMaterial(sky, true)
 }
@@ -100,7 +178,7 @@ function waterMaterial(sky: SkyUniforms, wake: boolean): THREE.ShaderMaterial {
     name: wake ? 'wake' : 'water',
     defines: wake ? { WAKE: '' } : {},
     // the patch lies in the plane of the sea: drawn over it, never into the depth buffer
-    ...(wake && { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
+    ...(wake && { transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
     // the light uniforms are this material's own (three.js fills them); the sky's are shared by reference
     uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...sky, waveMap: { value: surfaceTextures().waves } },
     lights: true,
@@ -131,7 +209,7 @@ void main() {
   #include <shadowmap_vertex>
   vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
 }`,
-    fragmentShader: /* glsl */ `
+    fragmentShader: `
 varying vec3 vWorld;
 uniform sampler2D waveMap;
 #include <common>
@@ -140,51 +218,6 @@ uniform sampler2D waveMap;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${SKY_GLSL}
-#ifdef WAKE
-${WAKE_GLSL}
-#endif
-void main() {
-  #ifdef WAKE
-  Wake wake = wakeAt(vWorld.xz);
-  if (max(wake.cover, wake.foam) < 0.02) discard; // most of the patch is still water: leave it to the sea
-  #endif
-  vec3 view = cameraPosition - vWorld;
-  float away = length(view);
-  view /= away;
-  // small waves near the camera; from afar only long ones, so the tiles do not show as a pattern
-  float far = smoothstep(250.0, 1100.0, away);
-  vec2 small = texture2D(waveMap, vWorld.xz / 31.0 + surfaceTime * vec2(0.018, 0.011)).rg - 0.5;
-  vec2 medium = texture2D(waveMap, vWorld.zx / 143.0 - surfaceTime * vec2(0.006, 0.009)).rg - 0.5;
-  vec2 large = texture2D(waveMap, mat2(0.8, 0.6, -0.6, 0.8) * vWorld.xz / 911.0 + surfaceTime * 0.002).rg - 0.5;
-  float gust = texture2D(noiseMap, vWorld.xz / 1900.0).r;
-  vec2 slope = (small * 0.5 * (1.0 - far) + medium * 0.6 * (1.0 - 0.88 * far) + large * 0.22 * far) * (0.35 + 0.75 * gust);
-  #ifdef WAKE
-  slope = slope * (1.0 - 0.5 * wake.pale) + wake.slope;
-  #endif
-  vec3 normal = normalize(vec3(slope.x, 1.0, slope.y));
-
-  float mirror = min(0.03 + 0.97 * pow(1.0 - max(dot(normal, view), 0.0), 5.0), 0.72);
-  vec3 bounce = reflect(-view, normal);
-  bounce.y = abs(bounce.y) + 0.02;
-  bounce = normalize(bounce);
-  float lit = getShadowMask();
-  vec3 deep = mix(vec3(0.07, 0.25, 0.35), vec3(0.12, 0.36, 0.44), gust) * mix(0.12, 1.0, skyDaylight) * mix(0.6, 1.0, lit);
-  #ifdef WAKE
-  vec3 light = mix(0.10, 1.0, skyDaylight) * mix(vec3(0.44, 0.57, 0.66), vec3(1.0), lit); // shade on white water is blue
-  deep *= 1.0 + 1.1 * dot(wake.slope, normalize(sunDirection.xz + 1e-4)); // the wave faces turned to the light and away from it, which a mirror seen from above does not show
-  deep = mix(deep, vec3(0.36, 0.58, 0.60) * light, 0.72 * wake.pale);
-  #endif
-  vec3 colour = mix(deep, skyColour(bounce) * 0.94, mirror);
-  colour += lit * skyDaylight * vec3(0.55, 0.51, 0.43) * pow(max(dot(bounce, sunDirection), 0.0), 220.0);
-  #ifdef WAKE
-  colour = mix(colour, vec3(0.90, 0.94, 0.95) * light, 0.88 * wake.foam);
-  #endif
-  colour = mix(colour, skyHorizon, 0.85 * smoothstep(1500.0, 14000.0, away));
-  #ifdef WAKE
-  gl_FragColor = vec4(colour, max(wake.cover, wake.foam));
-  #else
-  gl_FragColor = vec4(colour, 1.0);
-  #endif
-}`,
+${wake ? WAKE_GLSL : SEA_GLSL}`,
   })
 }
