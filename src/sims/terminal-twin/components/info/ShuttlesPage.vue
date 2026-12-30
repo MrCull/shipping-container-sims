@@ -4,11 +4,12 @@ import { computed, ref } from 'vue'
 import CraneBoxesList from './CraneBoxesList.vue'
 import InfoLink from './InfoLink.vue'
 import HourBars from './HourBars.vue'
+import SortHeader from './SortHeader.vue'
 import StateBar from './StateBar.vue'
-import TtTabs from '../ui/TtTabs.vue'
 import { minutes, minutesSeconds, periodText } from '../../modules/infoText'
-import { atWork, averageSplit, emptyShare, jobTime, SHUTTLE_SORTS, sortShuttles, totalCranes, totalHourly, totalSplit, workRate, type ShuttlesData, type ShuttleSort } from '../../modules/shuttles'
+import { atWork, averageSplit, emptyShare, jobTime, sortShuttles, totalCranes, totalHourly, totalSplit, workRate, type ShuttleColumn, type ShuttlesData } from '../../modules/shuttles'
 import { shuttleStates, stateNow } from '../../modules/shuttleText'
+import type { TableSort } from '../../modules/tableSort'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
@@ -17,12 +18,11 @@ const props = defineProps<{ data: ShuttlesData }>()
 const store = useTwinStore()
 const info = useInfoStore()
 
-const sort = ref<ShuttleSort>('boxes')
-const sorts = SHUTTLE_SORTS.map((id) => ({ id, label: t(`info.shc.sort.${id}`) }))
+const sort = ref<TableSort<ShuttleColumn>>({ column: 'boxes', down: true })
 
 const shuttles = computed(() => props.data.shuttles)
 const period = computed(() => periodText(props.data.periodS))
-const rows = computed(() => sortShuttles(atWork(props.data), sort.value))
+const rows = computed(() => sortShuttles(atWork(props.data), sort.value.column, sort.value.down))
 /** Those without any job in the period share one line: a row each would only repeat an empty bar. */
 const without = computed(() => shuttles.value.filter((s) => !rows.value.includes(s)))
 const average = computed(() => averageSplit(props.data))
@@ -90,27 +90,39 @@ const facts = computed(() => [
       <section class="card">
         <div class="title">
           <h3>{{ t('info.shc.every', { period }) }}</h3>
-          <TtTabs
-            v-model="sort"
-            :options="sorts"
-            :label="t('info.sort')"
-            testid="tt-info-sort"
-          />
         </div>
         <StateBar
           :states="shuttleStates(total)"
           legend="names"
           hide-bar
         />
-        <div
-          class="row head"
-          aria-hidden="true"
-        >
-          <span />
+        <div class="row head">
+          <SortHeader
+            v-model="sort"
+            list
+            column="number"
+            :label="t('info.shc.col.shuttle')"
+            :names-up="['number']"
+          />
           <span class="spent">{{ t('info.col.spent') }}</span>
-          <span>{{ t('info.shc.col.boxes') }}</span>
-          <span>{{ t('info.shc.col.rate') }}</span>
-          <span>{{ t('info.shc.state.idle') }}</span>
+          <SortHeader
+            v-model="sort"
+            list
+            column="boxes"
+            :label="t('info.shc.col.boxes')"
+          />
+          <SortHeader
+            v-model="sort"
+            list
+            column="rate"
+            :label="t('info.shc.col.rate')"
+          />
+          <SortHeader
+            v-model="sort"
+            list
+            column="idle"
+            :label="t('info.shc.state.idle')"
+          />
         </div>
         <div
           v-if="average"

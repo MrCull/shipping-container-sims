@@ -10,3 +10,15 @@ export const clickColumn = <Column extends string>(now: TableSort<Column>, colum
   column,
   down: now.column === column ? !now.down : !namesUp.includes(column),
 })
+
+/**
+ * `rows` by a figure, `down` from high to low. `figure` null: the rows' own order (names, numbers), reversed when `down`.
+ * Level rows keep their own order, and a row without the figure (shown as a dash) stands last either way.
+ */
+export function sortRows<Row>(rows: readonly Row[], figure: ((row: Row) => number | null) | null, down: boolean): Row[] {
+  if (!figure) return down ? [...rows].reverse() : [...rows]
+  return rows
+    .map((row) => ({ row, n: figure(row) }))
+    .sort((a, b) => (a.n === null || b.n === null ? Number(a.n === null) - Number(b.n === null) : down ? b.n - a.n : a.n - b.n))
+    .map((r) => r.row)
+}
