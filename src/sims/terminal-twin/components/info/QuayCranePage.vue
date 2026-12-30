@@ -11,16 +11,15 @@ import WaitBlocks from './WaitBlocks.vue'
 import { aroundLink, minutes, periodText } from '../../modules/infoText'
 import { vesselBayNumber } from '../../modules/locationNotation'
 import type { BayViewMode } from '../../modules/bayView'
+import type { InfoPanel } from '../../modules/infoPages'
 import { averageCrane, workRate, type QuayCranesData } from '../../modules/quayCranes'
 import { activityLabel, craneStates, doingKey, stateNow } from '../../modules/quayCraneText'
 import { VESSEL_CLASSES } from '../../scenario/vesselClasses'
-import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
 const props = defineProps<{ data: QuayCranesData; id: string }>()
 const store = useTwinStore()
-const info = useInfoStore()
 
 const crane = computed(() => props.data.cranes.find((c) => c.id === props.id)!)
 const vessel = computed(() => store.config?.vessels.find((v) => v.id === crane.value.vesselId) ?? null)
@@ -44,9 +43,10 @@ const bay = computed(() => {
   const w = crane.value.work
   return w && vessel.value ? String(vesselBayNumber(w.bay, VESSEL_CLASSES[vessel.value.sizeClass].bays, null)).padStart(2, '0') : null
 })
-function showBay(mode: BayViewMode): void {
-  const { vesselId, work } = crane.value
-  if (vesselId && work) void info.showBay(vesselId, work.bay, mode, work.kind === 'hatch' ? null : work.kind)
+/** The bay viewer on the bay it works, in one of its views. */
+function bayViewer(mode: BayViewMode): InfoPanel {
+  const { bay, kind } = crane.value.work!
+  return { panel: 'ship', vesselId: vessel.value!.id, mode, bay, plan: kind === 'hatch' ? undefined : kind }
 }
 
 const strip = computed(() => crane.value.strip.map((s) => ({ state: s.activity, label: activityLabel(s.activity), fromS: s.fromS, toS: s.toS, waits: s.activity === 'box' || s.activity === 'other' })))
@@ -80,22 +80,18 @@ const strip = computed(() => crane.value.strip.map((s) => ({ state: s.activity, 
         class="where"
       >
         <span><b>{{ t('info.sts.bay', { n: bay }) }}</b>, {{ t(`info.sts.work.${crane.work.kind}`, { where: t(`info.sts.section.${crane.work.section}`) }) }}</span>
-        <button
-          type="button"
-          class="link"
+        <InfoLink
+          :to="bayViewer('bays')"
           data-testid="tt-info-bay-view"
-          @click="showBay('bays')"
         >
           {{ t('info.sts.bayView') }}
-        </button>
-        <button
-          type="button"
-          class="link"
+        </InfoLink>
+        <InfoLink
+          :to="bayViewer('crane-plan')"
           data-testid="tt-info-crane-plan"
-          @click="showBay('crane-plan')"
         >
           {{ t('info.sts.cranePlan') }}
-        </button>
+        </InfoLink>
       </div>
       <div
         v-if="otherShuttles.length > 0"

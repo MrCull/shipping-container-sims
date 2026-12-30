@@ -22,7 +22,12 @@ const count = (n: number): string => store.fmt.number(n, 0)
       :data-id="s.id"
     >
       <div class="line">
-        <span class="ship">{{ s.name }}</span>
+        <InfoLink
+          class="ship"
+          :to="{ panel: 'ship', vesselId: s.id, mode: 'ship' }"
+        >
+          {{ s.name }}
+        </InfoLink>
         <span>{{ s.at === 'quay' ? t('info.overview.shipDone', { n: count(s.done), of: count(s.boxes) }) : t('info.overview.shipAnchor', { n: count(s.boxes) }) }}</span>
       </div>
       <template v-if="s.at === 'quay'">

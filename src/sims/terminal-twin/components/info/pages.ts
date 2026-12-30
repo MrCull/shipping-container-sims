@@ -7,7 +7,8 @@
  * Links, tabs and path steps to it appear by themselves.
  */
 import type { ScenarioConfig } from '../../scenario/types'
-import type { InfoPage, MachineKind } from '../../modules/infoPages'
+import { hasLandside } from '../../engine'
+import { isPanel, type InfoPage, type InfoTarget, type MachineKind } from '../../modules/infoPages'
 import type { QueryKind } from '../../worker/protocol'
 import { yardCraneIds } from '../../modules/yardCranes'
 import { yardCraneNameOf } from '../../modules/yardCraneText'
@@ -132,6 +133,12 @@ function dashboardPageDef(page: InfoPage & { page: 'overview' | 'charts' | 'repo
   if (page.page === 'overview') return { ...base, view: 'OverviewPage', title: HOME.label, path: [], query: 'overview' }
   if (page.page === 'charts') return { ...base, view: 'ChartsHost', title: t('dashboard.tab.charts'), path: [HOME], query: 'dashboard', wide: true }
   return { ...base, view: 'ReportPage', title: t('dashboard.tab.report'), path: [HOME], query: null }
+}
+
+/** Whether a link has somewhere to go in this scenario. */
+export function targetExists(target: InfoTarget, config: ScenarioConfig): boolean {
+  if (!isPanel(target)) return infoPageDef(target, config) !== null
+  return target.panel === 'gate' ? hasLandside(config) : config.vessels.some((v) => v.id === target.vesselId)
 }
 
 /** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */

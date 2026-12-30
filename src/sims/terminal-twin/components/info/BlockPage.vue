@@ -6,11 +6,12 @@ import BlockCrane from './BlockCrane.vue'
 import BlockStrip from './BlockStrip.vue'
 import FillStrategy from './FillStrategy.vue'
 import HourBars from './HourBars.vue'
-import { inPeriod, minutes, periodText } from '../../modules/infoText'
+import InfoLink from './InfoLink.vue'
+import { aroundLink, inPeriod, minutes, periodText } from '../../modules/infoText'
 import { averageBlock, ownKind, type DigBox, type YardData } from '../../modules/yardBlocks'
 import { waitingJobText } from '../../modules/yardCraneText'
 import { worksJob, type WaitingJob, type YardCrane } from '../../modules/yardCranes'
-import { blockReason } from '../../modules/yardText'
+import { blockReason, waitingReason } from '../../modules/yardText'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
@@ -28,6 +29,8 @@ const count = (n: number): string => store.fmt.number(n, 0)
 const percent = (share: number): string => t('info.yard.percent', { n: count(100 * share) })
 
 const reason = computed(() => blockReason(block.value, cranes.value))
+/** With quay cranes waiting for its boxes, the same sentence round their links. */
+const waitingSts = computed(() => (block.value.waitingSts.length > 0 ? { ids: block.value.waitingSts, text: aroundLink(...waitingReason(block.value.waitingSts, '{link}')) } : null))
 
 const average = computed(() => ({
   fill: averageBlock(props.data, (b) => b.fill),
@@ -40,9 +43,11 @@ const allTrucks = computed(() => {
 })
 
 const shipName = (id: string): string => store.config?.vessels.find((v) => v.id === id)?.name ?? id
-function digFor(d: DigBox): string {
-  const text = d.stsId ? t('info.yard.nextForCrane', { ship: shipName(d.vesselId), crane: d.stsId }) : t('info.yard.nextFor', { ship: shipName(d.vesselId) })
-  return d.called ? t('info.yard.nextCalled', { text }) : text
+/** Which ship and quay crane a box is dug out for, in words round the link to that crane. */
+function digFor(d: DigBox): [string, string] {
+  const text = d.stsId ? t('info.yard.nextForCrane', { ship: shipName(d.vesselId), crane: '{link}' }) : t('info.yard.nextFor', { ship: shipName(d.vesselId) })
+  const [before, after = ''] = (d.called ? t('info.yard.nextCalled', { text }) : text).split('{link}')
+  return [before, after]
 }
 
 /** The box picked from "Next boxes to dig out": a new object for every click, so that a second click shows it again. */
@@ -74,7 +79,14 @@ const kinds = computed(() => {
         class="lead"
         data-testid="tt-info-lead"
       >
-        {{ reason }} {{ t('info.yard.waited', { time: minutes(block.waitS), period: inPeriod(data.periodS) }) }}
+        <span>
+          <template v-if="waitingSts">{{ waitingSts.text[0] }}<template
+            v-for="(sts, i) in waitingSts.ids"
+            :key="sts"
+          >{{ i > 0 ? ', ' : '' }}<InfoLink :to="{ page: 'machine', id: sts }">{{ sts }}</InfoLink></template>{{ waitingSts.text[1] }}</template>
+          <template v-else>{{ reason }}</template>
+          {{ t('info.yard.waited', { time: minutes(block.waitS), period: inPeriod(data.periodS) }) }}
+        </span>
       </p>
     </div>
 
@@ -179,6 +191,14 @@ const kinds = computed(() => {
               {{ s === null ? t('info.yard.free') : s.atS === null ? t('info.yard.truckDue') : minutes(data.nowS - s.atS) }}
             </li>
           </ul>
+          <p class="note below">
+            <InfoLink
+              :to="{ panel: 'gate', view: 'list', filter: { stage: 'all', group: { by: 'block', key: id }, text: '' } }"
+              data-testid="tt-info-block-bookings"
+            >
+              {{ t('info.yard.bookings') }}
+            </InfoLink>
+          </p>
         </template>
         <h3 class="second">
           {{ t('info.yard.jobsWaiting') }}
@@ -232,7 +252,12 @@ const kinds = computed(() => {
               {{ d.id }}
             </button> {{ t('info.yard.inWay', { n: d.inWay }) }}, {{ placeOf(d.id) }}
             <p class="note">
-              {{ digFor(d) }}
+              {{ digFor(d)[0] }}<InfoLink
+                v-if="d.stsId"
+                :to="{ page: 'machine', id: d.stsId }"
+              >
+                {{ d.stsId }}
+              </InfoLink>{{ digFor(d)[1] }}
             </p>
           </li>
         </ul>

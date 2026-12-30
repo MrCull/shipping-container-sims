@@ -4,6 +4,9 @@
  * not exist yet shows as plain text.
  */
 
+import type { BayPlan, BayViewMode } from './bayView'
+import type { GateFilter, GateView } from './gateBookings'
+
 /** Machine types that can have pages, by the code used in the engine. */
 export type MachineKind = 'sts' | 'shc' | 'asc'
 
@@ -23,6 +26,21 @@ export type InfoPage =
   | { page: 'yard' }
   /** One yard block, by its id; `bay` is the one to show end on, else the page picks it. */
   | { page: 'block'; id: string; bay?: number }
+
+/**
+ * The windows over the 3D view that a page can lead to and come back from (#519). What is left out stays as the window has
+ * it, or gets its default.
+ */
+export type InfoPanel =
+  /** The bay viewer on a ship. */
+  | { panel: 'ship'; vesselId: string; mode: BayViewMode; bay?: number; plan?: BayPlan }
+  /** The truck bookings; `filter` is that of the list. */
+  | { panel: 'gate'; view: GateView; filter?: GateFilter }
+
+/** Anything a link can lead to. */
+export type InfoTarget = InfoPage | InfoPanel
+
+export const isPanel = (x: InfoTarget): x is InfoPanel => 'panel' in x
 
 export const pageKey = (p: InfoPage): string => (p.page === 'type' ? `type:${p.kind}` : 'id' in p ? `${p.page}:${p.id}` : p.page)
 export const samePage = (a: InfoPage, b: InfoPage): boolean => pageKey(a) === pageKey(b)
