@@ -50,7 +50,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `moveVariationPct`, `driverVariabilityPct?` | +/- % random variation per STS move / per SHC trip |
 | `sts[]` | `{ id, gantryX, groundPositions, craneClass?, liftHeightM?, outreachM?, twinSeparateLanes? }` in rail order. `twinSeparateLanes` counts only with the quay's. `craneClass` (#303): `malaccamax` (default) or `super-post-panamax`, which sets lift height, outreach, backreach and boom underside (`scenario/types.ts#STS_CRANE_CLASSES`; read through `engine/state.ts#stsLimits`). `liftHeightM` and `outreachM` override the class's values for one crane (spec #297 asks for them on each crane config; no preset sets them today). The TTI presets set STS101 to STS103 to Super Post-Panamax. |
 | `vessels[]` | the vessel table (`VesselConfig`: id, sizeClass, arrivalS, discharge, load, transshipment, maxSts, empties, ...) |
-| `cargo` | lines weights, sizeMix, emptyShare, `reeferShare` (drawn by id hash, not an RNG stream) |
+| `cargo` | lines weights (default `DEFAULT_LINE_WEIGHTS`; the TTI presets set `TTI_LINE_WEIGHTS`), sizeMix, emptyShare, `reeferShare` (drawn by id hash, not an RNG stream) |
 | `endConditions` | `{ vesselsCompleted?, simDurationS?, moves? }`; first met ends the run; none set = all scheduled vessels |
 | `shcs?`, `yard?` | SHC fleet (`{ id, twinCarry? }`: may lift two 20s at once); blocks (+ `ascsPerBlock` 1 or 2, `reserveShare` 0 to `MAX_YARD_RESERVE` 0.5, `loadReleaseAhead` 0 to `MAX_LOAD_RELEASE_AHEAD` 20) |
 | `yardStart?` | `{ mode: 'prefilled' \| 'warmup' \| 'empty', targetPct (60), warmUpS (48 h), mix?, importsReadyPct? }`; absent = legacy start (`scenario/exportYard.ts#planExportYard`) |
@@ -101,6 +101,8 @@ Preset constants (`scenario/presets.ts` and `terminals/tti-algeciras/constants.t
 | `TTI_YARD_TEU` 28647, `TTI_BLOCKS` 16, `TTI_ROWS` 8, `TTI_TIERS` 5 | | published capacity and layout |
 | `TTI_BAYS` | round(28647 / (16 x 8 x 5)) = 45 | [A] derived, not from a drawing; the setup dialog says so (`TerminalPresetInfo.derivedBays`, test id `tt-bays-assumption`) |
 | `TTI_REEFERS` | `{ share: 0.08, poweredRows: [1, 2] }` | [A] unverified |
+| `TTI_LINE_WEIGHTS` | HMM 32, CMA CGM 28, ONE 13, Yang Ming 10, COSCO 6, Evergreen 5, ZIM 3, others 1 each | #561: line mix of the boxes on the ships, in the yard and on the trucks, and of "Generate vessels" [A]; sources in the issue |
+| `TTI_CALL_LINES`, `PEAK_DAY_CALL_LINES` | one line per call | #561: the presets' ships are named, not drawn (`generateVessels` `callLines`): 4 or 5 draws rarely show the mix. The draw is still made, so sizes, times and moves do not depend on it |
 | `TTI_ACCESS_ROAD_Z`, `TTI_ACCESS_ROAD_RUNUP_M` (100) | | access road entry (#146) |
 
 Measured at scale 1 (#222): the baseline completes in about 222 s and the peak day in about 554 s of wall time with 0

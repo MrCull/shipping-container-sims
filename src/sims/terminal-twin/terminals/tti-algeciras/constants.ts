@@ -2,7 +2,7 @@
  * TTI Algeciras constants: preset names, the capacity-derived yard layout, assumptions of the TTI presets and the
  * figures of its scenery. No THREE here: the engine and the CLI import this file.
  */
-import type { FlowMix, PortRotation, StsCraneClass } from '../../scenario/types'
+import type { FlowMix, PortRotation, StsCraneClass, Weights } from '../../scenario/types'
 
 export const TTI_PRESET_NAME = 'TTI Algeciras baseline'
 
@@ -42,6 +42,27 @@ export const TTI_REEFERS = { share: 0.08, poweredRows: [1, 2] }
 export const PEAK_DAY_ROTATION: PortRotation = { terminal: 'ESALG', ports: ['CNSHA', 'SGSIN', 'ESALG', 'MAPTM', 'ESVLC', 'FRFOS', 'ITGOA'] }
 /** [A] unverified: a peak day at a hub is even more transshipment-heavy than the baseline (89% of moves). */
 export const PEAK_DAY_FLOW_MIX: FlowMix = { import: 6, export: 5, transshipment: 89 }
+
+/**
+ * [A] Shipping line mix of TTI's boxes (#561, which lists the sources): [V] HMM and CMA CGM own the terminal, ONE and
+ * Yang Ming share HMM's services, COSCO and Evergreen are CMA CGM's partners. The shares are not published. Maersk and
+ * Hapag-Lloyd use the terminal next door; they and MSC keep 1 % each, since lines carry each other's boxes.
+ */
+export const TTI_LINE_WEIGHTS: Weights<string> = {
+  HMM: 32,
+  'CMA CGM': 28,
+  ONE: 13,
+  'Yang Ming': 10,
+  COSCO: 6,
+  Evergreen: 5,
+  ZIM: 3,
+  MSC: 1,
+  Maersk: 1,
+  'Hapag-Lloyd': 1,
+}
+/** [A] The line of each ship of the baseline and of the peak day, in call order: too few ships for a draw to show the mix. */
+export const TTI_CALL_LINES = ['ONE', 'CMA CGM', 'HMM', 'CMA CGM'] as const
+export const PEAK_DAY_CALL_LINES = ['ONE', 'HMM', 'CMA CGM', 'Yang Ming', 'CMA CGM'] as const
 
 /** Length of TTI's North Quay (m): [V] from the reference pack; shown idle. */
 export const NORTH_QUAY_LENGTH_M = 550

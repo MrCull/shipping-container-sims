@@ -7,8 +7,9 @@ import { NORMAL_ARRIVAL_FILL } from './robBays'
 import { DEFAULT_HOURLY_PROFILE, ScenarioBuilder } from './builder'
 import { deriveBlockXs, deriveSts } from './layout'
 import { TTI_FLOW_MIX, generateVessels } from './vesselGenerator'
-import type { AccessRoadConfig, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, YardStartConfig } from './types'
+import type { AccessRoadConfig, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, Weights, YardStartConfig } from './types'
 import {
+  PEAK_DAY_CALL_LINES,
   PEAK_DAY_FLOW_MIX,
   PEAK_DAY_PRESET_NAME,
   PEAK_DAY_ROTATION,
@@ -16,6 +17,8 @@ import {
   TTI_ACCESS_ROAD_Z,
   TTI_BAYS,
   TTI_BLOCKS,
+  TTI_CALL_LINES,
+  TTI_LINE_WEIGHTS,
   TTI_PRESET_NAME,
   TTI_REEFERS,
   TTI_STS_CLASSES,
@@ -55,6 +58,8 @@ interface TerminalSpec {
   accessRoad?: AccessRoadConfig
   /** Reefers (R19): share of full boxes and the powered rows of every block; absent = none. */
   reefers?: { share: number; poweredRows: number[] }
+  /** Shipping line mix of the boxes (#561); absent = the generic `DEFAULT_LINE_WEIGHTS`. */
+  lines?: Weights<string>
   /** Port rotation of the service (spec #106): sets POL and POD; absent = the generic default rotation. */
   portRotation?: PortRotation
   /** Empty pool (#149): the starting stock of empties. */
@@ -88,7 +93,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     .queueAreas({ stsCapacity: 3, blockCapacity: 3 })
     .decisions({ points: { shcDispatch: { strategy: 'chained-nearest' }, wtpPadSelection: { strategy: 'balanced' }, transferStallSelection: { strategy: 'spread-drops' } } })
     .ascsPerBlock(2)
-    .cargo(spec.reefers ? { reeferShare: spec.reefers.share } : {})
+    .cargo({ ...(spec.lines ? { lines: spec.lines } : {}), ...(spec.reefers ? { reeferShare: spec.reefers.share } : {}) })
     .yardStart({ ...spec.yardStart, importsReadyPct: IMPORTS_READY_PCT })
     .landside({
       // #525: the run's ships are all here within hours, so the exports trucks bring are for ships of the days after
@@ -145,7 +150,7 @@ export const TTI_PLAN_PACE: PlanPaceConfig = {
 }
 
 /** Vessel calls for a TTI-style hub: ~85% transshipment, a spread of sizes. */
-function hubVessels(count: number, intervalS: number, jitterS: number, movesScale: number, seed: number, flowMix: FlowMix = TTI_FLOW_MIX): VesselConfig[] {
+function hubVessels(count: number, intervalS: number, jitterS: number, movesScale: number, seed: number, callLines: readonly string[], flowMix: FlowMix = TTI_FLOW_MIX): VesselConfig[] {
   return generateVessels({
     count,
     startS: 0,
@@ -154,6 +159,8 @@ function hubVessels(count: number, intervalS: number, jitterS: number, movesScal
     seed,
     movesScale,
     sizeMix: { ulcv: 2, 'neo-panamax': 3, panamax: 3, feedermax: 2 },
+    lineWeights: TTI_LINE_WEIGHTS,
+    callLines,
     flowMix,
   })
 }
@@ -181,12 +188,13 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       tiers: TTI_TIERS,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
-      vessels: hubVessels(4, 3 * 3600, 900, opts?.movesScale ?? TTI_MOVES_SCALE, 11),
+      vessels: hubVessels(4, 3 * 3600, 900, opts?.movesScale ?? TTI_MOVES_SCALE, 11, TTI_CALL_LINES),
       // #149: a hub yard holds mostly transshipment boxes waiting for their onward vessel, a minority of imports, and an empty depot
       yardStart: { mode: 'prefilled', targetPct: 60, mix: { import: 25, export: 10, transshipment: 65 } },
       truckScale: 1,
       accessRoad: ttiAccessRoad(850),
       reefers: TTI_REEFERS,
+      lines: TTI_LINE_WEIGHTS,
       emptyPool: { count: 1200, maxAgeS: 7 * 86400 },
       loadReleaseAhead: TTI_LOAD_RELEASE_AHEAD,
       yardReserve: TTI_YARD_RESERVE,
@@ -234,7 +242,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       tiers: TTI_TIERS,
       shc: 23,
       gate: { inLanes: 3, outLanes: 3 },
-      vessels: hubVessels(5, 600, 300, opts?.movesScale ?? TTI_MOVES_SCALE, 21, PEAK_DAY_FLOW_MIX),
+      vessels: hubVessels(5, 600, 300, opts?.movesScale ?? TTI_MOVES_SCALE, 21, PEAK_DAY_CALL_LINES, PEAK_DAY_FLOW_MIX),
       yardStart: { mode: 'prefilled', targetPct: 75, mix: { import: 15, export: 8, transshipment: 77 } },
       truckScale: 3,
       // Peak day: appointments bunched into the first two hours (x1.5, 4 windows). [A] unverified: TTI's real window
@@ -244,6 +252,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       holding: { positions: 6, unverified: true },
       accessRoad: ttiAccessRoad(850),
       reefers: TTI_REEFERS,
+      lines: TTI_LINE_WEIGHTS,
       portRotation: PEAK_DAY_ROTATION,
       emptyPool: { count: 1500, maxAgeS: 7 * 86400 },
       loadReleaseAhead: TTI_LOAD_RELEASE_AHEAD,

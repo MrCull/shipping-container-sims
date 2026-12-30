@@ -31,6 +31,13 @@ export interface VesselGeneratorOptions {
    * the call's discharge and load sizes. The TTI preset default is ~85% transshipment (`TTI_FLOW_MIX`).
    */
   flowMix?: FlowMix
+  /** Weights the shipping line of each call is drawn from (default `DEFAULT_LINE_WEIGHTS`). */
+  lineWeights?: Weights<string>
+  /**
+   * The line of each call, in call order, instead of the drawn one: a handful of draws rarely shows a terminal's mix
+   * (#561). Calls past the end keep their draw. The draw is made either way, so sizes, times and moves do not depend on it.
+   */
+  callLines?: readonly string[]
   /** Vessel id prefix (default "V"). */
   idPrefix?: string
 }
@@ -72,7 +79,8 @@ export function generateVessels(opts: VesselGeneratorOptions): VesselConfig[] {
     const arrivalS = Math.max(0, Math.round(opts.startS + i * opts.intervalS + (rng() * 2 - 1) * opts.jitterS))
     const moves = DEFAULT_CALL_MOVES[sizeClass]
     const loaded = Math.round(moves.load * scale * (0.8 + rng() * 0.4))
-    const line = pickWeighted(DEFAULT_LINE_WEIGHTS, rng)
+    const drawnLine = pickWeighted(opts.lineWeights ?? DEFAULT_LINE_WEIGHTS, rng)
+    const line = opts.callLines?.[i] ?? drawnLine
     const name = vesselName(line, rng)
     const dischargeBoxes = Math.round(moves.discharge * scale * (0.8 + rng() * 0.4))
     let discharge = dischargeBoxes
