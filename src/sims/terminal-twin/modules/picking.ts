@@ -123,9 +123,14 @@ export function gatehouseSurface(model: SceneModel, ray: Ray): number | null {
 export function picksGatehouse(model: SceneModel, time: number, ray: Ray, picked: string | null): boolean {
   const gate = gatehouseSurface(model, ray)
   if (gate === null) return false
-  const b = picked === null ? null : entityBounds(model, picked, time)
-  const front = b && rayBox(ray, b)
-  return front === null || front === undefined || gate < front
+  const front = picked === null ? null : entitySurface(model, picked, time, ray)
+  return front === null || gate < front
+}
+
+/** Distance along the ray to an entity's box (0 when the ray starts inside it), or null when it misses. */
+export function entitySurface(model: SceneModel, id: string, time: number, ray: Ray): number | null {
+  const b = entityBounds(model, id, time)
+  return b && rayBox(ray, b)
 }
 
 /** The id under the ray at `time`, or null. */

@@ -62,6 +62,15 @@ export interface DashboardRendered {
   landside: { id: string; value: number; unit: string }[] | null
 }
 
+/** What a click or tap in the 3D view landed on: an entity, the gatehouse, or nothing. */
+export interface Picked {
+  id: string | null
+  gatehouse: boolean
+}
+
+/** How long the label of a tapped machine stays (ms). */
+const TAP_LABEL_MS = 6000
+
 export interface ScenarioChoice {
   /** Fixture or preset name. */
   name: string
@@ -259,6 +268,12 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const inspectorOpen = ref(false)
   const feedFilter = ref('')
   const inspectedEvent = shallowRef<InspectedEvent | null>(null)
+  /** Counts requests to show or clear an event: an answer that arrives after a later one is dropped. */
+  let inspectSeq = 0
+  /** What a finger last tapped in the 3D view, named by a label until it is tapped or times out; and where on the canvas (px). */
+  const tapped = shallowRef<Picked | null>(null)
+  const tappedAt = shallowRef<{ x: number; y: number } | null>(null)
+  let tapTimer: ReturnType<typeof setTimeout> | null = null
   const entityView = shallowRef<EntityView | null>(null)
   let nextBreakpointId = 1
 
@@ -638,7 +653,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       gateView.value = 'overview'
       bayPlan.value = 'discharge'
       bayViewMode.value = 'bays'
-      inspectedEvent.value = null
+      clearInspectedEvent()
+      clearTapped()
       following.value = false
       hasScenario.value = true
       cues.reset()
@@ -671,7 +687,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     rewindPoints.value = []
     rewindEvents = -1
     void refreshKpis()
-    inspectedEvent.value = null
+    clearInspectedEvent()
+    clearTapped()
     void refreshEntity()
   }
 
@@ -714,7 +731,42 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     return { ...overlays.value }
   }
 
+  /** A finger tapped something in the 3D view: only name it, so a stray touch opens nothing. */
+  function showTapped(picked: Picked): void {
+    clearTapped()
+    tapped.value = picked
+    tapTimer = setTimeout(clearTapped, TAP_LABEL_MS)
+  }
+
+  function clearTapped(): void {
+    if (tapTimer) clearTimeout(tapTimer)
+    tapTimer = null
+    tapped.value = null
+    tappedAt.value = null
+  }
+
+  /** Where the tapped thing is on the canvas now (the scene loop, each frame), or null while it is off screen. */
+  function placeTapped(at: { x: number; y: number } | null): void {
+    tappedAt.value = at
+  }
+
+  /** The label was tapped: open what a click opens, without an event looked at earlier above it. */
+  function openTapped(): void {
+    const picked = tapped.value
+    if (!picked) return
+    clearInspectedEvent()
+    openPicked(picked)
+  }
+
+  /** What a click in the 3D view opens: the inspector, and for a vessel the bay viewer too; the gatehouse opens its bookings. */
+  function openPicked({ id, gatehouse }: Picked): void {
+    select(id)
+    if (gatehouse) void openGatehouse()
+    if (id && controller?.model?.vesselIds.includes(id)) void openBayViewer(id) // spec #106, #115
+  }
+
   function select(id: string | null): void {
+    clearTapped()
     selectedId.value = id
     followNextPending.value = false
     if (!id) {
@@ -757,6 +809,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
 
   /** Inspect an event: payload, decision request/reply and the cause chain back to the root. */
   async function inspectEvent(eventId: number): Promise<void> {
+    const seq = ++inspectSeq
     const current = inspectedEvent.value
     const inChain = current?.chain.findIndex((e) => e.id === eventId) ?? -1
     if (current && inChain >= 0) {
@@ -765,8 +818,14 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       return
     }
     const chain = await ctl().passthrough<EngineEvent[]>({ op: 'why', eventId })
+    if (seq !== inspectSeq) return // closed, or another event asked for, meanwhile
     inspectedEvent.value = markRaw({ chain: chain.map(describeEvent), index: 0 })
     inspectorOpen.value = true
+  }
+
+  function clearInspectedEvent(): void {
+    inspectSeq++
+    inspectedEvent.value = null
   }
 
   async function addBreakpoint(kind: BreakpointKind, text: string): Promise<boolean> {
@@ -799,6 +858,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
 
   function toggleInspector(): void {
     inspectorOpen.value = !inspectorOpen.value
+    if (!inspectorOpen.value) clearInspectedEvent() // or it would be back, out of date, the next time the inspector opens
   }
 
   // ---- Saves and rewind (TT-17) ----
@@ -1021,7 +1081,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     banner.value = null
     resetKpis()
     rewindEvents = -1
-    inspectedEvent.value = null
+    clearInspectedEvent()
+    clearTapped()
     void refreshKpis()
     void refreshRewind()
     void refreshEntity()
@@ -1159,7 +1220,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     runToOpen.value = false
     breakpoints.value = []
     breakHit.value = null
-    inspectedEvent.value = null
+    clearInspectedEvent()
+    clearTapped()
     entityView.value = null
     closeBayViewer()
     closeGatehouse()
@@ -1190,6 +1252,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     inspectorOpen,
     feedFilter,
     inspectedEvent,
+    tapped,
+    tappedAt,
     entityView,
     refreshEntity,
     gatehouseOpen,
@@ -1222,6 +1286,10 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     refreshBayView,
     setBayViewerBay,
     inspectEvent,
+    showTapped,
+    placeTapped,
+    openTapped,
+    openPicked,
     addBreakpoint,
     removeBreakpoint,
     clearBreakpoints,

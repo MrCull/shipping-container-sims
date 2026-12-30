@@ -127,3 +127,36 @@ test('phone: the view fits the screen, HUD collapses, pinch zooms about the fing
   expect(under.distanceTo(grabbed)).toBeLessThan(0.02 * q1.distance)
   expect(errors).toEqual([])
 })
+
+test('touch: a tap on a machine only shows its name; the inspector opens from the label', { tag: '@shell' }, async ({ page }) => {
+  await openTwin(page, { scenario: FIXTURE })
+  await page.evaluate(() => window.__tt!.pause())
+  await page.evaluate(() => window.__tt!.viewPreset('yard'))
+  await page.waitForTimeout(300)
+  // a machine with free canvas around it, for the second finger too
+  const at = await page.evaluate(() => {
+    const free = (x: number, y: number) => document.elementFromPoint(x, y)?.tagName === 'CANVAS'
+    for (let y = 300; y < 650; y += 10) for (let x = 60; x < 330; x += 10) if (window.__tt!.pickAt(x, y) && free(x, y) && free(x - 40, y)) return { x, y, id: window.__tt!.pickAt(x, y)! }
+    return null
+  })
+  expect(at, 'a machine or box in view').not.toBeNull()
+  const label = page.getByTestId('tt-tap-label')
+  const ui = () => page.evaluate(() => window.__tt!.ui())
+
+  // Two fingers down and up at once: not a tap, though neither moved.
+  const cdp = await page.context().newCDPSession(page)
+  const first = { x: at!.x - 40, y: at!.y, id: 1 }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [first, { x: at!.x, y: at!.y, id: 2 }] })
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await page.waitForTimeout(200)
+  await expect(label).toBeHidden()
+  expect(await ui()).toMatchObject({ inspectorOpen: false, selectedId: null })
+
+  await page.touchscreen.tap(at!.x, at!.y)
+  await expect(label).toContainText(at!.id)
+  expect(await ui()).toMatchObject({ inspectorOpen: false, selectedId: null })
+  await label.tap()
+  await expect.poll(ui).toMatchObject({ inspectorOpen: true, selectedId: at!.id })
+  await expect(label).toBeHidden()
+})
