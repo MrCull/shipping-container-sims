@@ -3,8 +3,7 @@
  * made to at that distance: waiting spots for SHCs, the trucks' way into and out of a stall, fences and light masts.
  */
 import { describe, expect, it } from 'vitest'
-import { landsideGraphOf, laneGraphOf } from '../engine'
-import { landsideRoute } from '../engine/landsideGraph'
+import { landsideGraphOf, landsideRoute, laneGraphOf } from '../engine'
 import { infrastructurePlacements } from '../modules/infrastructureLayout'
 import { SceneModel } from '../modules/sceneModel'
 import { DEFAULT_ASC_KINEMATICS } from '../scenario/builder'
