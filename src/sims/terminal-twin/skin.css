@@ -78,6 +78,8 @@ body:has(.terminal-twin) {
   --tt-data-load: #2f6fd0;
   --tt-data-active: #27a36a;
   --tt-data-done: #8a97ab;
+  --tt-data-moved: #8fcfae; /* a box discharged or loaded: the pale of --tt-data-active, never a grey */
+  --tt-data-aboard: #66738a; /* a box that stays aboard, where cells are too small for the ROB stripes */
   --tt-data-rob: #c8cacd;
   --tt-data-0: #4c9be8;
   --tt-data-1: #e8a33c;
@@ -211,6 +213,8 @@ html[data-tt-theme='light'] body:has(.terminal-twin) {
   --tt-shadow: 0 6px 20px rgba(20, 37, 63, 0.16);
   --tt-shadow-lg: 0 18px 50px rgba(20, 37, 63, 0.28);
 
+  --tt-data-moved: #9fdcbc;
+  --tt-data-aboard: #a3adbd;
   --tt-state-wait: #14253f;
   --tt-state-idle: #cfd6e1;
   --tt-state-dig: #d9691e;

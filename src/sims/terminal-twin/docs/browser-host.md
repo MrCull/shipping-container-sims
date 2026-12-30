@@ -532,7 +532,7 @@ component in `components/bay/` that the window picks by `store.bayViewMode`.
   (`vesselProgress`, #427; `data-done`, `data-total`; the whole call in the tooltip).
 - Bay strip (`components/ShipStrip.vue`, `tt-bay-strip`): the ship from its side, bow left. Each bay has a deck stack and
   a hold stack as tall as the boxes the shown plan moves there (`StripEntry.deck`, `hold`; one scale per ship), the part
-  still to move in the plan's colour, the rest grey, and the crane with an active package (`StripEntry.cranes`) over it.
+  still to move in the plan's colour, the rest in the moved colour, and the crane with an active package (`StripEntry.cranes`) over it.
   Under each bay number (`tt-bay-slip-<number>`) how late the bay runs, red from `LATE_S`; empty without a crane plan.
 - Paired panels (#127): the component draws `view.panels`: `fore` (even-1, left) and `aft` (even+1, right) odd bays
   around a 40 ft bay. A 40 is the fore cell plus a paler aft `continuation` (named in the key). Cells (CSS `--cell`)
@@ -546,7 +546,9 @@ component in `components/bay/` that the window picks by `store.bayViewMode`.
   the size to the content, a resize fixes it. Kept in `localStorage` under `tt.bayViewer.panel`, guarded. The final report
   over the scene drags the same way (`tt.report.panel`).
 - Follow (`tt-bay-follow`, `composables/useFollowCrane.ts`): the bay on show stays the one the crane works, until another bay or vessel is picked.
-- The Colour by list (`tt-bay-colour-mode`) is the overlay bar's setting: it colours the 3D view too.
+- The Colour by list (`tt-bay-colour-mode`) is the window's own (`store.bayColourBy`): a pick there leaves the 3D view, the ship's
+  boxes included, as it is, and the overlay bar's menu (`store.colourBy`) leaves the window. It lasts from ship to ship; a run starts at State.
+- The window lies over the overlay bar where they meet, except while one of the bar's menus is open.
 - Limits: a snapshot from before spec #106 shows boxes without properties.
 
 ### This bay against its first plan (#512)
@@ -578,12 +580,14 @@ the bay in This bay (`showBayFromPlan`). In a window the user has sized, the car
   `buildBayView` per bay (24 of them a second on the largest ship); a test holds its cells equal to that view's.
 - Cost: one SVG path per state and bay, never an element per cell. Vue writes a path again only when its text changed, so a
   refresh redraws only the bays that moved.
-- Two 20 ft halves are one square, and the one that says most wins: on a hook, to move, moved. Boxes staying aboard and
-  empty cells look the same. Colour by does not apply here.
+- Two 20 ft halves are one square, and the one that says most wins: on a hook, to move, moved. Colour by does not
+  apply here.
+- One colour per state, in every part of This bay and Whole ship: to move in the plan's own colour, on a hook green, moved pale green
+  (`--tt-data-moved`: cells, ship profile, progress bars), staying aboard grey (`--tt-data-aboard`; striped in This bay), empty an outline.
 
 ### Weight (#512)
 
-Not a view: it comes with Weight in the Colour by list. Figures: `modules/bayWeight.ts#buildBayWeight(data, bay, plan)` (pure,
+Not a view: it comes with Weight in the window's Colour by list. Figures: `modules/bayWeight.ts#buildBayWeight(data, bay, plan)` (pure,
 tests `tests/bay-weight.test.ts`), over the display-time data like the rest of the viewer.
 
 - Three stows (`stowOf`): `sails` = ROB plus the box booked to each cell (an empty not chosen yet weighs the tare of its size),
@@ -591,7 +595,7 @@ tests `tests/bay-weight.test.ts`), over the display-time data like the rest of t
   `sails` (and `now` for the whole ship). The drawing follows the plan: Load plan draws `sails`, Discharge plan `arrived`.
 - Cells: tonnes, shaded on one hue from 2 to 32 t; the number hides when the cell is under 16 px wide, and a line then says to
   enlarge the window (`tt-bay-too-small`). ROB boxes are shaded too,
-  with a cut corner. The 3D view keeps its light, medium and heavy colours. Under each cross-section
+  with a cut corner. Under each cross-section
   (`tt-bay-stacks-fore|aft`) a bar and the total of each whole stack: deck, hold and both halves, so the same under both.
 - Red outline: a box standing directly on one more than 10 t lighter (`heavyOnLight`: same bay and row, the tier just below,
   overlapping half). The lowest tier on deck stands on the hatch cover, so it is never marked.

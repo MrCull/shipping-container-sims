@@ -33,7 +33,7 @@ const view = computed<BayView | null>(() => {
   if (!data) return null
   const locate = (id: string): string => store.locations.vesselSlot(id)?.notation ?? id
   try {
-    return buildBayView(data, store.bayViewerBay, { colourMode: store.colourBy, locate, robDisplay: store.robDisplay, plan: store.bayPlan })
+    return buildBayView(data, store.bayViewerBay, { colourMode: store.bayColourBy, locate, robDisplay: store.robDisplay, plan: store.bayPlan })
   } catch {
     return null
   }
@@ -46,7 +46,7 @@ const { bayCrane, followed, followable, toggleFollow } = useFollowCrane(view)
 /** The cell under the pointer and where to draw its tooltip (client coordinates). */
 const hovered = ref<{ cell: BayCell; x: number; y: number; onKg?: number } | null>(null)
 /** The drawing changed under the pointer: the tooltip would describe a cell that is gone. */
-watch([() => store.bayViewerBay, () => store.bayPlan, () => store.colourBy, () => store.bayViewMode], () => (hovered.value = null))
+watch([() => store.bayViewerBay, () => store.bayPlan, () => store.bayColourBy, () => store.bayViewMode], () => (hovered.value = null))
 
 onMounted(() => {
   timer = setInterval(() => {
@@ -167,12 +167,12 @@ onBeforeUnmount(() => {
   --bv-planned-discharge: var(--tt-data-discharge);
   --bv-planned-load: var(--tt-data-load);
   --bv-in-progress: var(--tt-data-active);
-  --bv-done: var(--tt-data-done);
+  --bv-done: var(--tt-data-moved);
   --bv-rob: var(--tt-data-rob);
   position: absolute;
   top: 3.6rem;
   left: 0.9rem;
-  z-index: 8;
+  z-index: 9; /* with the overlay bar (9), over it by page order: a moved or enlarged window is not covered */
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
