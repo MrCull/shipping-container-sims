@@ -379,7 +379,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     gateView.value = view
   }
 
-  /** Colour by (#130): one mode for the 3D boxes and the bay viewer; the ROB display (#168, show, grey or hide) for the remain-on-board boxes in both. Both remembered (a per-viewer convenience). */
+  /** Colour by (#130): the mode of the 3D boxes (the bay viewer has its own, `bayColourBy`); the ROB display (#168, show, grey or hide) for the remain-on-board boxes in both. Both remembered (a per-viewer convenience). */
   const colourBySettings = loadColourBySettings(browserStorage())
   const colourBy = ref<ColourBy>(colourBySettings.mode)
   const robDisplay = ref<RobDisplay>(colourBySettings.robDisplay)
@@ -387,6 +387,13 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   function setColourBy(mode: ColourBy): void {
     colourBy.value = mode
     saveColourBySettings(browserStorage(), { mode, robDisplay: robDisplay.value })
+  }
+
+  /** The bay viewer's own Colour by: picking one there leaves the 3D view as it is, and the other way round. Back to State at a run start. */
+  const bayColourBy = ref<ColourBy>('default')
+
+  function setBayColourBy(mode: ColourBy): void {
+    bayColourBy.value = mode
   }
 
   function setRobDisplay(display: RobDisplay): void {
@@ -678,6 +685,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       gateView.value = 'overview'
       bayPlan.value = 'discharge'
       bayViewMode.value = 'bays'
+      bayColourBy.value = 'default'
       inspectedEvent.value = null
       following.value = false
       hasScenario.value = true
@@ -703,6 +711,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     lockDaylight.value = true
     bayPlan.value = 'discharge'
     bayViewMode.value = 'bays'
+    bayColourBy.value = 'default'
     cues.reset()
     sounds.reset()
     banner.value = null
@@ -1256,6 +1265,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     colourBy,
     robDisplay,
     setColourBy,
+    bayColourBy,
+    setBayColourBy,
     setRobDisplay,
     colourByOpen,
     setColourByOpen,

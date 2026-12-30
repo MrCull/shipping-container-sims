@@ -33,7 +33,7 @@ const view = computed<BayView | null>(() => {
   if (!data) return null
   const locate = (id: string): string => store.locations.vesselSlot(id)?.notation ?? id
   try {
-    return buildBayView(data, store.bayViewerBay, { colourMode: store.colourBy, locate, robDisplay: store.robDisplay, plan: store.bayPlan })
+    return buildBayView(data, store.bayViewerBay, { colourMode: store.bayColourBy, locate, robDisplay: store.robDisplay, plan: store.bayPlan })
   } catch {
     return null
   }
@@ -46,7 +46,7 @@ const { bayCrane, followed, followable, toggleFollow } = useFollowCrane(view)
 /** The cell under the pointer and where to draw its tooltip (client coordinates). */
 const hovered = ref<{ cell: BayCell; x: number; y: number; onKg?: number } | null>(null)
 /** The drawing changed under the pointer: the tooltip would describe a cell that is gone. */
-watch([() => store.bayViewerBay, () => store.bayPlan, () => store.colourBy, () => store.bayViewMode], () => (hovered.value = null))
+watch([() => store.bayViewerBay, () => store.bayPlan, () => store.bayColourBy, () => store.bayViewMode], () => (hovered.value = null))
 
 onMounted(() => {
   timer = setInterval(() => {
