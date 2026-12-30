@@ -34,11 +34,14 @@ const ease = (u: number): number => {
   return c * c * (3 - 2 * c)
 }
 
+/** How long after mooring starts she lies alongside: the rest of `mooringS` goes on her lines. */
+export const approachS = (mooringS: number): number => Math.min(APPROACH_SHARE * mooringS, APPROACH_MAX_S)
+
 /** `elapsedS` into a mooring of `mooringS`, from the anchorage position `from`, or null when she came straight in. */
 export function mooringPose(berthX: number, elapsedS: number, mooringS: number, from: Point2 | null): PassagePose {
-  const approachS = Math.min(APPROACH_SHARE * mooringS, APPROACH_MAX_S)
-  if (elapsedS >= approachS) return { x: berthX, z: 0, lines: ease((elapsedS - approachS) / Math.max(1e-9, (mooringS - approachS) * 0.8)), yaw: 0 }
-  const u = elapsedS / approachS
+  const inS = approachS(mooringS)
+  if (elapsedS >= inS) return { x: berthX, z: 0, lines: ease((elapsedS - inS) / Math.max(1e-9, (mooringS - inS) * 0.8)), yaw: 0 }
+  const u = elapsedS / inS
   const start = from ?? { x: berthX + INBOUND.x, z: INBOUND.z }
   // still coming ahead when the push starts, but abreast of the berth before she is among her neighbours
   const inbound = ease(u / 0.65)

@@ -503,6 +503,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /** Cues the display clock has reached: banners always, sounds scaled by the shared volume (silent when muted). */
   function releaseCues(displayT: number, playSpeed: number, flatOut: boolean): void {
     const due = cues.drain(displayT, playSpeed)
+    // paused, a speed change alone must not sound it; flat out, she may still be on her way in when the run stops
+    if (!flatOut && !paused.value && controller?.model) due.push(...cues.arrivals(controller.model.berthings(displayT), displayT, playSpeed))
     for (const c of due) {
       if (c.banner === 'departure') showBanner('departure', c.vesselId)
       if (!flatOut) sounds.play(c, playSpeed, performance.now())
