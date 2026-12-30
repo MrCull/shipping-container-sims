@@ -6,7 +6,7 @@
 
 ## Moves per hour
 
-TTI Algeciras, peak day, 1 h warm-up and 8 h measured, seeds 1 to 8, differences paired by seed with 95 % confidence intervals. No invariant violations in any run. All runs here are from before the scenarios got TTI's own shipping lines (#561).
+TTI Algeciras, peak day, 1 h warm-up and 8 h measured, seeds 1 to 8, differences paired by seed with 95 % confidence intervals. No invariant violations in any run. Both sides are on 0.86.0, before #575 and before the scenarios got TTI's own shipping lines (#561); not measured again since.
 
 | KPI | One row of 5 | Two rows of 4 | Difference |
 |---|---|---|---|
@@ -20,15 +20,13 @@ The second row is for the look and for the real layout, not for pace: the pads w
 
 ## Overlaps as drawn
 
-Peak day, seeds 99, 1, 2 and 3, 3 hours each, counted once a second.
+Peak day, seeds 99, 1, 2 and 3, 3 hours each, counted once a second. The last column adds the shuttle clearance of 0.87.0 (#575) and TTI's shipping lines (#561).
 
-| What | One row | Two rows |
-|---|---|---|
-| SHC frame through SHC frame | 1 s | 0 |
-| SHC through a box on a pad | 0 | 0 |
-| SHC legs through a box in an STS lane | 1 s | 7 s, in 7 cases of 1 s |
-
-The brushes in the lanes are the kind that one row has too: an SHC that crosses close to a standing box (`BOX_CROSS_CLEAR_M`), not one at a pad.
+| What | One row (0.86.0) | Two rows on 0.86.0 | Two rows (0.88.0) |
+|---|---|---|---|
+| SHC frame through SHC frame | 1 s | 0 | 2 s, in 2 cases of 1 s |
+| SHC through a box on a pad | 0 | 0 | 0 |
+| SHC legs through a box in an STS lane | 1 s | 7 s | 0 |
 
 Without **One SHC per column** an SHC on its way to one pad of a column drove through another that stood at the column's clear position (seed 99, 32 s).
 
