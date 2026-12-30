@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * The whole ship at once (#512): the plan cards, then a card per bay, bow first, with its cells in the plan shown, how late it
+ * The whole ship at once (#512): the plan cards, then a card per bay, bow first (in three groups on a ship with bridge and
+ * funnel between its bays, #568), with its cells in the plan shown, how late it
  * runs, the crane working it and its boxes to go. A card opens its bay in This bay. Data: `modules/bayShip.ts`.
  */
 import { computed } from 'vue'
@@ -37,6 +38,7 @@ const finish = computed(() => {
   }
 })
 const ship = computed(() => buildShipCards(props.data, store.bayPlan, store.robDisplay))
+const many = computed(() => ship.value.groups.reduce((n, g) => n + g.cards.length, 0) > MANY_BAYS)
 
 function stateText(c: BayCard): string {
   return c.state === 'toGo' ? t('bayViewer.ship.toGo', { n: c.total - c.done }) : t(`bayViewer.ship.${c.state}`)
@@ -95,61 +97,74 @@ const keyText = (k: ShipCell): string => {
       </li>
     </ul>
 
-    <ol
-      class="bays"
-      :class="{ many: ship.cards.length > MANY_BAYS }"
-      :aria-label="t('bayViewer.strip')"
+    <template
+      v-for="g in ship.groups"
+      :key="g.heading ?? 'all'"
     >
-      <li
-        v-for="c in ship.cards"
-        :key="c.bay"
+      <h3
+        v-if="g.heading"
+        class="group"
+        :data-testid="`tt-bay-ship-group-${g.heading}`"
       >
-        <button
-          type="button"
-          class="card"
-          :class="[`is-${c.state}`, { worked: c.cranes.length > 0 }]"
-          :title="title(c)"
-          :data-testid="`tt-bay-ship-${c.number}`"
-          :data-state="c.state"
-          :data-cranes="c.cranes.join(' ')"
-          @click="store.showBayFromPlan(c.bay)"
+        {{ t(`bayViewer.ship.group.${g.heading}`) }}
+      </h3>
+      <ol
+        class="bays"
+        :class="{ many }"
+        :style="{ '--rows': Math.ceil(g.cards.length / 8) }"
+        :aria-label="g.heading ? t(`bayViewer.ship.group.${g.heading}`) : t('bayViewer.strip')"
+      >
+        <li
+          v-for="c in g.cards"
+          :key="c.bay"
         >
-          <span class="top">
-            <strong class="no">{{ pad2(c.number) }}</strong>
-            <span
-              v-if="c.cranes.length > 0"
-              class="crane"
-              :class="`tt-crane-${craneColour(c.cranes[0])}`"
-            >{{ c.cranes.join(' ') }}</span>
-          </span>
-          <span
-            class="slip"
-            :class="{ late: isLate(slips.get(c.bay) ?? 0) }"
-          >{{ slips.has(c.bay) ? slipText(slips.get(c.bay)!, 'badge') : '' }}</span>
-          <svg
-            class="cells"
-            :viewBox="`0 0 ${ship.width} ${ship.height}`"
-            aria-hidden="true"
+          <button
+            type="button"
+            class="card"
+            :class="[`is-${c.state}`, { worked: c.cranes.length > 0 }]"
+            :title="title(c)"
+            :data-testid="`tt-bay-ship-${c.number}`"
+            :data-state="c.state"
+            :data-cranes="c.cranes.join(' ')"
+            @click="store.showBayFromPlan(c.bay)"
           >
-            <path
-              class="hatch"
-              :d="`M0 ${ship.hatchY}H${ship.width}`"
+            <span class="top">
+              <strong class="no">{{ pad2(c.number) }}</strong>
+              <span
+                v-if="c.cranes.length > 0"
+                class="crane"
+                :class="`tt-crane-${craneColour(c.cranes[0])}`"
+              >{{ c.cranes.join(' ') }}</span>
+            </span>
+            <span
+              class="slip"
+              :class="{ late: isLate(slips.get(c.bay) ?? 0) }"
+            >{{ slips.has(c.bay) ? slipText(slips.get(c.bay)!, 'badge') : '' }}</span>
+            <svg
+              class="cells"
+              :viewBox="`0 0 ${ship.width} ${ship.height}`"
+              aria-hidden="true"
+            >
+              <path
+                class="hatch"
+                :d="`M0 ${ship.hatchY}H${ship.width}`"
+              />
+              <path
+                v-for="k in SHIP_CELLS"
+                :key="k"
+                :class="k"
+                :d="c.paths[k]"
+              />
+            </svg>
+            <span
+              class="bar"
+              :style="{ '--done': c.total > 0 ? `${(100 * c.done) / c.total}%` : '0%' }"
             />
-            <path
-              v-for="k in SHIP_CELLS"
-              :key="k"
-              :class="k"
-              :d="c.paths[k]"
-            />
-          </svg>
-          <span
-            class="bar"
-            :style="{ '--done': c.total > 0 ? `${(100 * c.done) / c.total}%` : '0%' }"
-          />
-          <span class="left">{{ stateText(c) }}</span>
-        </button>
-      </li>
-    </ol>
+            <span class="left">{{ stateText(c) }}</span>
+          </button>
+        </li>
+      </ol>
+    </template>
   </div>
 </template>
 
@@ -244,6 +259,13 @@ const keyText = (k: ShipCell): string => {
   fill: none;
   stroke: var(--tt-border);
   stroke-width: 0.1;
+}
+
+.group {
+  margin: 0.2rem 0 -0.3rem;
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-md);
+  font-weight: 650;
 }
 
 .bays {
@@ -361,7 +383,7 @@ const keyText = (k: ShipCell): string => {
 
 /* A window the user has sized: the cards share its height, so the whole ship shows without scrolling when there is room. */
 .bay-viewer.sized .bays {
-  flex: 1 0 auto;
+  flex: var(--rows) 0 auto;
   grid-auto-rows: minmax(8.5rem, 1fr);
   height: 0;
 }

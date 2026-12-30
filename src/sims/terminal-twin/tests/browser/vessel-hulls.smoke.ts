@@ -67,7 +67,7 @@ test('every size class renders its hull GLB and deck containers sit on its bay g
       const rendered = state.liveries[id]
       const base = tier >= g.holdTiers ? g.origin.y + (tier - g.holdTiers) * g.tierPitchM : g.holdTopY - (g.holdTiers - tier) * g.tierPitchM
       const expected = {
-        x: g.origin.x + (bay + 0.5) * g.bayPitchM + half,
+        x: g.bayAftX[bay]! + g.bayPitchM / 2 + half,
         y: base + HEIGHT[rendered.size] / 2,
         z: g.origin.z - (row + 0.5) * g.rowPitchM,
       }

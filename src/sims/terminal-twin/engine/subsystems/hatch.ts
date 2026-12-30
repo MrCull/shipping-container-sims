@@ -27,7 +27,8 @@ import {
   type HatchSettings,
 } from '../hatch'
 import { hatchPanelId, hatchPanelOfRow, vesselClass } from '../../scenario/vesselClasses'
-import { continueWork, stsKinematics, variation, wakeQuayRail } from './quay'
+import { canLowerAt, clearBetween, passSuperstructure } from './boom'
+import { continueWork, gantryStopped, stsKinematics, variation, wakeQuayRail } from './quay'
 import { isInstant, planSequence } from './stsMotion'
 import { countStraddleWait, gantryStart, inRailReach, railReach, releaseRail, reserveRail } from './rail'
 
@@ -174,15 +175,17 @@ export function startHatchJob(ctx: EngineContext, pkg: WorkPackage): HatchJob {
 
 /**
  * Laydown bay for a panel: the nearest bay to its hatch with room, whose stack holds only panels of the same hatch.
- * Bays inside the crane's `railReach` come first (#365).
+ * Bays inside the crane's `railReach` come first (#365), then those the crane reaches without passing a bridge or funnel
+ * with the panel; beside one it could not lower its boom (#568).
  */
 function claimLaydown(ctx: EngineContext, panel: HatchPanelState, sts: StsState): string {
   const { state } = ctx
   const limit = settingsOf(ctx, panel).laydownStackLimit
   const reach = railReach(ctx.config, sts.railIndex)
   const outside = (x: number): number => (inRailReach(reach, x) ? 0 : 1)
-  const sites = laydownSites(ctx.config).sort(
-    (a, b) => outside(a.x) - outside(b.x) || Math.abs(a.x - panel.home.x) - Math.abs(b.x - panel.home.x) || a.x - b.x,
+  const past = (x: number): number => (clearBetween(ctx, sts, panel.home.x, x) ? 0 : 1)
+  const sites = laydownSites(ctx.config).filter((s) => canLowerAt(ctx, sts, s.x)).sort(
+    (a, b) => outside(a.x) - outside(b.x) || past(a.x) - past(b.x) || Math.abs(a.x - panel.home.x) - Math.abs(b.x - panel.home.x) || a.x - b.x,
   )
   const bySite = new Map<string, HatchPanelState[]>()
   for (const p of Object.values(state.hatchPanels)) if (p.siteId) bySite.set(p.siteId, [...(bySite.get(p.siteId) ?? []), p])
@@ -285,11 +288,13 @@ export const hatchReactors: ReactorMap = {
     if (job.op === 'replace' && state.hatchLaydown[job.siteId]?.panelIds.slice(-1)[0] !== panel.id)
       throw new Error(`${panel.id} is not on top of laydown bay ${job.siteId}`)
     const { leg1, sx } = legs(ctx, sts, panel, job.op, job.siteId)
-    const blockedBy = reserveRail(state, config, sts, job.op === 'remove' ? panel.home.x : sx, job.op === 'remove' ? sx : panel.home.x)
+    const [pickX, setX] = job.op === 'remove' ? [panel.home.x, sx] : [sx, panel.home.x]
+    if (gantryStopped(ctx, sts, pickX, e.t) || gantryStopped(ctx, sts, setX, e.t, pickX)) return
+    const blockedBy = reserveRail(state, config, sts, pickX, setX)
     if (blockedBy !== null) {
       sts.status = 'waiting-for-rail'
-      sts.railTargetX = job.op === 'remove' ? panel.home.x : sx
-      sts.railAlsoX = job.op === 'remove' ? sx : panel.home.x
+      sts.railTargetX = pickX
+      sts.railAlsoX = setX
       kpi.railWaitSince ??= e.t
       ctx.schedule('StsWaitingForRail', e.t, { equipment: [sts.id], vessels: [panel.vesselId] }, {
         stsId: sts.id,
@@ -308,7 +313,7 @@ export const hatchReactors: ReactorMap = {
     kpi.firstMoveStartS ??= e.t
     sts.status = 'moving-to-pick'
     const k = stsKinematics(ctx)
-    const { segments, end, gantryWaitS } = planSequence(sts, e.t, variation(ctx, sts.id), leg1, isInstant(ctx), gantryStart(ctx, sts))
+    const { segments, end, gantryWaitS } = planSequence(sts, e.t, variation(ctx, sts.id), passSuperstructure(ctx, sts, leg1), isInstant(ctx), gantryStart(ctx, sts))
     countStraddleWait(ctx, sts, gantryWaitS)
     ctx.schedule('HatchLifted', end + k.lockS + job.padS, { equipment: [sts.id, panel.id], vessels: [panel.vesselId] }, {
       stsId: sts.id,
@@ -355,7 +360,7 @@ export const hatchReactors: ReactorMap = {
     const k = stsKinematics(ctx)
     sts.status = 'carrying'
     // the reservation covers both legs, but a straddle planned before it may still have to cross in this one
-    const { segments, end, gantryWaitS } = planSequence(sts, e.t, variation(ctx, sts.id), leg2, isInstant(ctx), gantryStart(ctx, sts))
+    const { segments, end, gantryWaitS } = planSequence(sts, e.t, variation(ctx, sts.id), passSuperstructure(ctx, sts, leg2), isInstant(ctx), gantryStart(ctx, sts))
     countStraddleWait(ctx, sts, gantryWaitS)
     const at = end + k.unlockS + job.padS
     if (job.op === 'remove') {

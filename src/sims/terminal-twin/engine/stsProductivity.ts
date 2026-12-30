@@ -83,7 +83,7 @@ interface CraneTally {
   moves: number
   /** The bucket before the current boom transition (#298), restored at StsBoomCompleted. */
   beforeBoom: StsTimeBucket
-  /** Boom time inside planned cycles (#302 bridge passages), moved from cycle to boom (s). */
+  /** Boom time inside planned cycles (#302, passing a bridge or funnel), moved from cycle to boom (s). */
   boomInCycle: number
 }
 
@@ -112,8 +112,8 @@ export function stsProductivity(events: readonly EngineEvent[], endS: number): S
       cranes.set(stsId, c)
     }
     if (e.type === 'StsGrounded' || e.type === 'StsLoaded') c.moves++
-    if (e.type === 'StsMoveStarted' || e.type === 'StsLoadStarted') {
-      // a bridge passage turns the boom inside the planned cycle (#302): that time is boom, not cycle
+    if (e.type === 'StsPicked' || e.type === 'StsLoadPicked') {
+      // passing a bridge or funnel turns the boom on the way to the pick (#302): that time is boom, not cycle
       for (const s of (e.payload as { segments?: MotionSegment[] }).segments ?? []) if (s.axis === 'boom') c.boomInCycle += Math.max(0, Math.min(s.t1, endS) - s.t0)
     }
     if (e.type === 'StsBoomStarted') c.beforeBoom = c.bucket

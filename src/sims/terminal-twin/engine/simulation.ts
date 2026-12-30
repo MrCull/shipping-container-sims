@@ -104,7 +104,11 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.88.0 (#560): a second row of WTP pads behind the first (`apron.padRows`), on in the presets as at the real TTI: SHCs drive over the
 // front pads to the rear ones, and the stacks and everything landside of them lie 18 m further back. Event-log hashes of the presets
 // change; scenarios with one row do not.
-export const ENGINE_VERSION = '0.88.0'
+// 0.89.0 (#568): the 400 m and 366 m ships have their bridge forward and their funnel aft, each between the bays (`VesselClassSpec.
+// bayGaps`, `superstructures`), so most of their bays lie elsewhere along the quay. Cranes raise for each one apart, also when they step
+// aside or move hatch covers, never lower onto one, and the crane plan counts the time (`EstimatorParams.boom`). Event-log
+// hashes and goldens of runs with these ships change; others do not.
+export const ENGINE_VERSION = '0.89.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

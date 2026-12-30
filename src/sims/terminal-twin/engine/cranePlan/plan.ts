@@ -9,9 +9,11 @@ import type { PlanPaceConfig, ScenarioConfig, VesselSizeClass } from '../../scen
 import { slotX, vesselClass } from '../../scenario/vesselClasses'
 import { stsCycleGeometry, stsNominalCycle } from '../cycleTime'
 import { hatchEnabled, hatchSettings, planLaydown } from '../hatch'
-import { stsBoom, stsSafeHoist, type SimState, type StsState, type VesselSlotState, type WorkPackage } from '../state'
+import { stsBoom, stsParkPose, stsSafeHoist, type SimState, type StsState, type VesselSlotState, type WorkPackage } from '../state'
+import { boomObstacles, boomReal } from '../subsystems/boom'
+import { travelTime } from '../kinematics'
 import { predictConflicts, type CranePath } from './conflicts'
-import { estimateTimes, isHatch, type EstimatorPace, type EstimatorParams } from './estimate'
+import { estimateTimes, isHatch, type BoomPassing, type EstimatorPace, type EstimatorParams } from './estimate'
 import { hatchKey, walkRail, type LaidPanel, type LoadSupply, type RailCrane, type RailWalk } from './railWalk'
 import type { ConflictWindow, CranePlanRecord, PackageTime, PlanCrane, PlanPackage } from './types'
 import { validatePlan } from './validate'
@@ -27,12 +29,32 @@ export function cranePackageIds(state: SimState, sts: StsState): string[] {
 export function estimatorParams(ctx: PlanCtx, vesselId: string): EstimatorParams {
   const { state, config } = ctx
   const instant = state.subsystems.quay === 'instant'
+  const boom = instant ? {} : boomPassing(ctx)
   return {
     cycleS: instant ? 0 : stsNominalCycle(config.kinematics.sts, config.layout.stsSafeHoistM, stsCycleGeometry(config)).cycleS,
     hatchCycleS: instant || !hatchEnabled(config) ? 0 : hatchSettings(config, state.vessels[vesselId].sizeClass).cycleS,
     gantry: config.kinematics.sts.gantry,
     ...(config.quay.planPace && !instant ? { pace: paceParams(config, config.quay.planPace, state.vessels[vesselId].sizeClass) } : {}),
+    ...(Object.keys(boom).length > 0 ? { boom } : {}),
   }
+}
+
+/** Per crane, the bridges and funnels on the quay it must raise its boom for, and what that takes (#568). */
+function boomPassing(ctx: PlanCtx): Record<string, BoomPassing> {
+  const { state, config } = ctx
+  const out: Record<string, BoomPassing> = {}
+  if (!boomReal(ctx)) return out
+  const k = config.kinematics.sts
+  const laneZ = config.layout.stsGroundLaneZ0M + config.layout.stsGroundLaneSpacingM
+  for (const { id } of Object.values(state.sts)) {
+    const obstacles = boomObstacles(ctx, id).map((o): [number, number] => [o.fromX, o.toX])
+    if (obstacles.length === 0) continue
+    const park = stsParkPose(config, id)
+    // out to the backreach and up to the parking height, and back again once the boom is down
+    const parkS = travelTime(park.trolleyZ - laneZ, k.trolley) + travelTime(park.hoistY - stsSafeHoist(config, id), k.hoistEmpty)
+    out[id] = { obstacles, passS: 2 * (stsBoom(config).transitionS + parkS) }
+  }
+  return out
 }
 
 /** The measured waits of the scenario with the lift geometry they are added to (#423). */
@@ -116,6 +138,9 @@ function readyAt(ctx: PlanCtx, sts: StsState): number {
   return (sts.boomDeg ?? boom.workingDeg) === boom.workingDeg ? stillS : stillS + boom.transitionS
 }
 
+/** Is the crane's boom up now (boom mode real)? */
+const boomUp = ({ state, config }: PlanCtx, sts: StsState): boolean => state.subsystems.boom === 'real' && sts.boomDeg === stsBoom(config).stowedDeg
+
 /**
  * Cranes that vessels moored or mooring without a plan will take soon: of the free cranes on that vessel's side of this
  * one (cranes never pass), as many as it may have. So the first ship of a pair already counts with the second.
@@ -157,6 +182,7 @@ function walkFrom(ctx: PlanCtx, vesselId: string, pace: PlanPaceConfig): RailWal
       railIndex: sts.railIndex,
       x: sts.gantryX,
       readyS: packages.length ? readyAt(ctx, sts) : state.now,
+      boomUp: boomUp(ctx, sts),
       vesselId: sts.vesselId,
       params: vessel.params,
       packages,
@@ -212,7 +238,7 @@ export function finishPlan(ctx: PlanCtx, vesselId: string): void {
   for (const c of plan.cranes) {
     const sts = state.sts[c.stsId]
     const list = c.packageIds.map((id) => packages[id])
-    const times = walk ? walk.times[c.stsId] : estimateTimes(params, { x: sts.gantryX, s: state.now }, list)
+    const times = walk ? walk.times[c.stsId] : estimateTimes(params, { x: sts.gantryX, s: state.now, stsId: sts.id, boomUp: boomUp(ctx, sts) }, list)
     c.packageIds.forEach((id, i) => {
       state.workPackages[id].predictedStartS = times[i].startS
       state.workPackages[id].predictedEndS = times[i].endS
@@ -304,7 +330,7 @@ export function readCranePlan(ctx: PlanCtx, vesselId: string): CranePlanView | n
     const list = c.packageIds.map((id) => packages[id])
     list.forEach((p) => (bayX[p.bay] = p.bayX))
     const open = list.filter((p) => p.status !== 'complete')
-    const done = walk ? walk.times[c.stsId] : estimateTimes(params, { x: sts.gantryX, s: now }, openPackages(sts, c.packageIds, packages))
+    const done = walk ? walk.times[c.stsId] : estimateTimes(params, { x: sts.gantryX, s: now, stsId: sts.id, boomUp: boomUp(ctx, sts) }, openPackages(sts, c.packageIds, packages))
     const times = new Map<string, PackageTime>(open.map((p, i) => [p.id, done[i]]))
     const views = list.map((p): PlanPackageView => {
       const wp = state.workPackages[p.id]

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildCranePlanModel } from '../modules/cranePlanView'
 import { fitPanel } from '../composables/useFloatingPanel'
-import { craneColour, timeTicks } from '../modules/cranePlanView'
+import { buildCranePlanModel, craneColour, gapsAt, timeTicks } from '../modules/cranePlanView'
 import { runPlanCli } from '../cli/planCli'
 import { createSimulation, estimateTimes, predictConflicts, validatePlan, type PlanPackage } from '../engine'
 import { fixtures } from '../scenario/fixtures'
@@ -210,6 +209,25 @@ describe('crane plan: view model and CLI', () => {
     expect(model.bars.some((b) => b.actual)).toBe(true) // the actual progress overlays the plan
     expect(model.bars.some((b) => !b.actual)).toBe(true)
     for (const b of model.bars) expect(b.col).toBeGreaterThanOrEqual(0)
+  })
+
+  it('leaves a gap where the bridge and the funnel stand between the bays (#568), and none on a smaller ship', () => {
+    const modelOf = (sizeClass: 'ulcv' | 'panamax') => {
+      const config = structuredClone(fixtures['crane-split-4sts'])
+      config.vessels = config.vessels.map((v) => ({ ...v, sizeClass }))
+      const sim = createSimulation(config)
+      while (!sim.cranePlan('V001') && sim.step()) {
+        /* step */
+      }
+      return buildCranePlanModel(sim.cranePlan('V001')!, sizeClass)
+    }
+    const big = modelOf('ulcv').columns
+    expect(big.flatMap((c, i) => c.gaps.map((kind) => [kind, big[i - 1].bay < c.bay && (kind === 'funnel' ? big[i - 1].bay < 4 && c.bay >= 4 : big[i - 1].bay < 18 && c.bay >= 18)]))).toEqual([['funnel', true], ['bridge', true]])
+    const bridge = big.findIndex((c) => c.gaps.includes('bridge'))
+    expect(gapsAt(big, 0)).toBe(0)
+    expect(gapsAt(big, bridge - 0.5)).toBe(1.5) // halfway through the gap
+    expect(gapsAt(big, big.length + 1)).toBe(2)
+    expect(modelOf('panamax').columns.flatMap((c) => c.gaps)).toEqual([])
   })
 
   it('draws the now line at the display time and shows later actual work as predicted', () => {

@@ -207,6 +207,10 @@ b {
     display: inline;
   }
 
+  .why {
+    white-space: normal;
+  }
+
   .long,
   .need,
   .due,
@@ -218,6 +222,22 @@ b {
 @container (max-width: 7.5rem) {
   .slip strong {
     font-size: 0.95rem;
+  }
+}
+
+/* four bays between the funnel and the stern */
+@container (max-width: 4.8rem) {
+  p {
+    font-size: 0.72rem;
+  }
+
+  .speed b,
+  .waiting b {
+    font-size: 0.95rem;
+  }
+
+  .slip strong {
+    font-size: 0.85rem;
   }
 }
 

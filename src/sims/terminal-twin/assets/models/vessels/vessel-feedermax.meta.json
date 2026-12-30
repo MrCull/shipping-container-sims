@@ -39,6 +39,18 @@
     "rows": 10,
     "holdTiers": 5,
     "deckTiers": 4,
+    "bayAftX": [
+      20,
+      34,
+      48,
+      62,
+      76,
+      90,
+      104,
+      118,
+      132,
+      146
+    ],
     "bayPitchM": 14,
     "rowPitchM": 2.55,
     "tierPitchM": 2.896,
@@ -48,8 +60,24 @@
       "row": "-Z",
       "tier": "+Y"
     },
-    "description": "origin = aft edge of bay 0, quay-side edge of row 0, deck-stack base (hatch-cover top); deck tier t stacks from origin.y + (t - holdTiers) * tierPitch, hold tier t from holdTopY - (holdTiers - t) * tierPitch; same grid as scenario/vesselClasses.ts"
+    "description": "origin = aft edge of bay 0, quay-side edge of row 0, deck-stack base (hatch-cover top); bay b starts at bayAftX[b] (gaps for a bridge or funnel between bays included); deck tier t stacks from origin.y + (t - holdTiers) * tierPitch, hold tier t from holdTopY - (holdTiers - t) * tierPitch; same grid as scenario/vesselClasses.ts"
   },
+  "superstructures": [
+    {
+      "kind": "funnel",
+      "fromX": 3.48,
+      "toX": 10.4,
+      "topY": 35.984,
+      "tag": "A"
+    },
+    {
+      "kind": "bridge",
+      "fromX": 10.5,
+      "toX": 18.5,
+      "topY": 39.084,
+      "tag": "A"
+    }
+  ],
   "nodes": [
     {
       "name": "LOD0",
@@ -807,9 +835,9 @@
       "tag": "A"
     },
     {
-      "fact": "aft accommodation and funnel (the bay grid leaves no room for a forward bridge)",
-      "tag": "M",
-      "reason": "the engine bay plan is contiguous from the aft offset to 20 m from the bow"
+      "fact": "aft accommodation and funnel behind one unbroken row of bays",
+      "tag": "A",
+      "source": "scenario/vesselClasses.ts"
     },
     {
       "fact": "wheelhouse floor 2 m above the top of a full deck stack (line of sight)",
