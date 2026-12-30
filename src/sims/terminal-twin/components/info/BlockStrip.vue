@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * Every yard block as a bar: how many of its boxes the ships at the quay want, and how many of those need digging out. A bar
- * opens its block; the arrow at each end, and the left and right arrow keys, open the block beside the one on show.
+ * opens its block. With a block on show, the arrow at each end and the left and right arrow keys open the one beside it.
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtIcon from '../ui/TtIcon.vue'
@@ -17,10 +17,7 @@ const twin = useTwinStore()
 
 const most = computed(() => Math.max(1, ...props.blocks.map((b) => b.wanted)))
 const at = computed(() => props.blocks.findIndex((b) => b.id === props.current))
-const beside = (by: number): string => {
-  const n = props.blocks.length
-  return props.blocks[at.value < 0 ? (by < 0 ? n - 1 : 0) : (at.value + by + n) % n].id
-}
+const beside = (by: number): string => props.blocks[(at.value + by + props.blocks.length) % props.blocks.length].id
 const open = (id: string): void => info.open({ page: 'block', id })
 const height = (n: number): string => `${(100 * n) / most.value}%`
 const label = (b: YardBlock): string => {
@@ -30,12 +27,13 @@ const label = (b: YardBlock): string => {
 
 /** Before the twin's own shortcuts, where the arrow keys move the camera behind this window. */
 function onKey(e: KeyboardEvent): void {
-  if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
+  if (props.current === null || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return
   if (isTypingTarget(e.target) || twin.dashboardOpen || twin.helpOpen || twin.savesOpen) return
   e.preventDefault()
   e.stopImmediatePropagation()
   open(beside(e.key === 'ArrowLeft' ? -1 : 1))
 }
+
 /** Where they do not all fit, the one on show stays in sight. */
 const bars = ref<HTMLElement | null>(null)
 watch(
@@ -57,9 +55,21 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     :aria-label="t('info.yard.strip')"
     data-testid="tt-info-block-strip"
   >
-    <slot />
-    <div class="strip">
+    <h3>{{ t('info.yard.stripTitle') }}</h3>
+    <p
+      class="note key"
+      data-testid="tt-info-strip-key"
+    >
+      <span><i class="swatch box-dig-3" />{{ t('info.yard.stripDig') }}</span>
+      <span><i class="swatch box-clear" />{{ t('info.yard.stripClear') }}</span>
+      <span><b class="crane">{{ t('info.yard.stripCrane') }}</b> {{ t('info.yard.stripNote') }}</span>
+    </p>
+    <div
+      class="strip"
+      :class="{ steps: current !== null }"
+    >
       <button
+        v-if="current !== null"
         type="button"
         class="arrow"
         :aria-label="t('info.yard.prevBlock', { id: beside(-1) })"
@@ -95,13 +105,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
             />
           </span>
           <b>{{ b.id }}</b>
-          <slot
-            name="below"
-            :block="b"
-          />
+          <span class="count">{{ t('info.yard.ofWanted', { n: b.toDig, of: b.wanted }) }}</span>
         </button>
       </div>
       <button
+        v-if="current !== null"
         type="button"
         class="arrow"
         :aria-label="t('info.yard.nextBlock', { id: beside(1) })"
@@ -111,11 +119,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
         <TtIcon name="next" />{{ beside(1) }}
       </button>
     </div>
-    <p class="note key">
-      <span>{{ t('info.yard.stripKey') }}</span>
-      <span><i class="swatch box-dig-3" />{{ t('info.yard.stripDig') }}</span>
-      <span><i class="swatch box-clear" />{{ t('info.yard.stripClear') }}</span>
-      <span>{{ t('info.yard.stripNote') }}</span>
+    <p class="note below">
+      {{ t('info.yard.stripCount') }}
     </p>
   </nav>
 </template>
@@ -124,8 +129,20 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 <style scoped>
 .strip {
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr) 4rem;
   gap: 0.6rem;
+}
+
+.steps {
+  grid-template-columns: 4rem minmax(0, 1fr) 4rem;
+}
+
+.crane {
+  color: var(--tt-danger);
+}
+
+.count {
+  color: var(--tt-text-muted);
+  font-size: 0.72rem;
 }
 
 .arrow {
@@ -223,11 +240,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
   display: flex;
   flex-wrap: wrap;
   gap: 0.2rem 0.9rem;
-  margin-top: 0.6rem;
+  margin-bottom: 0.3rem;
 }
 
 @container info (max-width: 34rem) {
-  .strip {
+  .steps {
     grid-template-columns: 1fr 1fr;
   }
 

@@ -162,7 +162,8 @@ th span {
 }
 
 td + td,
-th + th {
+th + th,
+th + td {
   padding-left: 0.5rem;
 }
 
