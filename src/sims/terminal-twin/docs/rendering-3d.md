@@ -872,7 +872,8 @@ or 0 while muted; default unmuted at 40% master, 100% effects). Volume > Advance
 The Terminal mix enables all except the global landing cue, to avoid doubling the positional impact. Trucks only
 selects idle and driving. Play previews one sample at the shared effects level while silencing the scene.
 
-- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselArrived` / `VesselWorkComplete` (casting off) horn and wash
+- **Cues** (`modules/cues.ts#CuePlanner`): `StsGrounded` / `StsLoaded` landed, `VesselWorkComplete` (casting off) horn and wash
+  (arriving, both come from `CuePlanner.arrivals`: `HORN_LEAD_S` 5 s of wall clock before the drawn hull is alongside, at any speed; `SceneModel.berthings`),
   (`VesselDeparted`, once it is out in the bay, shows `components/DepartureBanner.vue`, 3.5 s, click-through, shown regardless of mute),
   `ScenarioEnded` chime. Released when the display clock reaches them; long-past cues (a Run to jump) are dropped.
   Cues come from `delta.events`, capped at `EVENT_SUMMARY_CAP` 200 per batch (`worker/protocol.ts`), so flat-out runs

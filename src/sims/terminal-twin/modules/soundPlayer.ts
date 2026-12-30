@@ -1,6 +1,6 @@
 /**
  * Sound effects (TT-21): the repo's existing samples (container landed, vessel
- * horn on arrival and departure, scenario-complete chime). No music. Every sound
+ * horn just before berthing and on departure, scenario-complete chime). No music. Every sound
  * is scaled by one master gain (the shared volume and mute, `stores/audio.ts`);
  * at gain 0 nothing is created. Audio elements are created lazily, and playback
  * is throttled by speed (`modules/cues.ts`). A blocked or failing

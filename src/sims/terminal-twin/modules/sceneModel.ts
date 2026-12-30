@@ -56,7 +56,8 @@ import type { RobBox } from '../scenario/robBays'
 import { planExportYard } from '../scenario/exportYard'
 import { driveYaw, shcSpawnYaw } from './shcSpawn'
 import { roundedPath, truckOnPath, wrapPi, type PlanPoint, type TruckPath } from './truckPath'
-import { mooringPose, unmooringPose } from './vesselPassage'
+import type { Berthing } from './cues'
+import { approachS, mooringPose, unmooringPose } from './vesselPassage'
 import type { ContainerSize, ScenarioConfig, VesselConfig } from '../scenario/types'
 import {
   FENDER_GAP_M,
@@ -976,6 +977,19 @@ export class SceneModel {
       return null
     }
     return { status: upTo < 0 ? 'unknown' : list[upTo].status, mooringS: seen('mooring'), berthedS: seen('berthed'), departedS: seen('departed'), firstMoveS: this.firstMoveSeen(list, upTo) }
+  }
+
+  /** Vessels sailing in or already in at `time`: when mooring started and when the drawn hull is alongside. */
+  berthings(time: number): Berthing[] {
+    const inS = approachS(this.config.quay.mooringS)
+    return this.vesselIds.flatMap((vesselId) => {
+      // read every frame: both are near the start of the list, so neither search walks a long call's moves
+      const at = (status: string): number | undefined => this.status[`vessel:${vesselId}`].find((e) => e.status === status)?.t
+      const startS = at('mooring')
+      if (startS === undefined || startS > time) return []
+      // mooring takes no time in the instant and off berth modes: she is alongside as soon as she is berthed
+      return [{ vesselId, startS, alongsideS: Math.min(startS + inS, at('berthed') ?? Infinity) }]
+    })
   }
 
   private firstMoveSeen(list: StatusEntry[], upTo: number): number | null {
