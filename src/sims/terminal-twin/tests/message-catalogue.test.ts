@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { parse } from 'vue/compiler-sfc'
 import ts from 'typescript'
-import { catalogues, t } from '../i18n/messages'
+import { catalogues, t, tCount } from '../i18n/messages'
 
 const SIM_DIR = fileURLToPath(new URL('..', import.meta.url))
 const USER_FACING_ATTRS = new Set(['title', 'aria-label', 'placeholder', 'alt', 'label', 'aria-description'])
@@ -148,4 +148,9 @@ const label = computed(() => (ok ? 'Paused' : 'live-pill'))
     const keys = Object.keys(catalogues.en).sort()
     for (const messages of Object.values(catalogues)) expect(Object.keys(messages).sort()).toEqual(keys)
   })
+})
+
+it('gives a count of one its own words, also an estimate that shows as 1', () => {
+  const about = (n: number) => tCount('gatehouse.forecast.about', n, { n: Math.round(n) })
+  expect([about(0.6), about(1), about(2)]).toEqual(['about 1 truck', 'about 1 truck', 'about 2 trucks'])
 })

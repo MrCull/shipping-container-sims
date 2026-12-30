@@ -357,7 +357,7 @@ export interface GatePulse {
   paceH: number | null
   /** Bookings due within the next hour (null without a booking system). */
   dueNextH: number | null
-  /** With a real queue and the bookings known: growing, or the time to clear it at the present pace (s). */
+  /** With a real queue and the bookings known: growing, or the time to clear it at the present pace (s). Null while the gate is clear: it then lets in what comes, so its pace says nothing about what it could do. */
   forecast: { kind: 'growing' } | { kind: 'clearing'; inS: number } | null
 }
 
@@ -380,13 +380,13 @@ export function gatePulse(book: GateBook): GatePulse {
   const spanS = Math.min(HOUR_S, now)
   const started = book.rows.filter((r) => r.gateStartS !== null && r.gateStartS > now - spanS).length
   const paceH = spanS >= PACE_MIN_S ? (started * HOUR_S) / spanS : null
+  const state = longestWaitS >= BACKED_UP_WAIT_S ? 'backed-up' : longestWaitS >= BUSY_WAIT_S ? 'busy' : 'clear'
   const dueNextH = book.booked ? bookedWithin(book, HOUR_S) : null
   let forecast: GatePulse['forecast'] = null
-  if (queue.length >= QUEUE_MIN && paceH !== null && paceH > 0 && dueNextH !== null) {
+  if (state !== 'clear' && queue.length >= QUEUE_MIN && paceH !== null && paceH > 0 && dueNextH !== null) {
     const gain = paceH - dueNextH
     forecast = gain > 0 ? { kind: 'clearing', inS: (queue.length / gain) * HOUR_S } : { kind: 'growing' }
   }
-  const state = longestWaitS >= BACKED_UP_WAIT_S ? 'backed-up' : longestWaitS >= BUSY_WAIT_S ? 'busy' : 'clear'
   return { state, waiting: queue.length, longestWaitS, paceH, dueNextH, forecast }
 }
 

@@ -75,6 +75,9 @@ it('opens the bay viewer of a vessel only from the label', async () => {
   const store = useTwinStore()
   tap('V001')
   await flushPromises()
+  const { name } = store.config!.vessels.find((v) => v.id === 'V001')!
+  expect(name).toBeTruthy()
+  expect(label()!.textContent).toContain(`Vessel ${name}`)
   expect(store.bayViewerVesselId).toBeNull()
   label()!.click()
   await flushPromises()
