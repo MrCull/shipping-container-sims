@@ -1,6 +1,6 @@
 # Engine core: the discrete-event loop
 
-Checked against ENGINE_VERSION 0.79.0.
+Checked against ENGINE_VERSION 0.86.0.
 
 Read this when you change or debug how events are scheduled, processed, hashed, logged, snapshotted or replayed;
 when you add an event type or reactor; or when you hunt headless run time per event. The state the loop mutates is
@@ -194,7 +194,7 @@ a given STS or SHC: experiments on one seed compare strategies, not luck (`tests
 - Instant subsystem mode sets `t1 = t0` (same events, zero durations).
 
 `engine/cycleTime.ts` gives the setup dialog's nominal readouts with no variation and no waiting:
-`stsNominalCycle` (lock, unlock, two loaded and two empty hoists between `stsSafeHoistM` and the pick and ground
+`stsNominalCycle` (with `kinematics.sts.overlap` hoist and trolley together as planned; else lock, unlock, two loaded and two empty hoists between `stsSafeHoistM` and the pick and ground
 heights, two trolley runs; `stsCycleGeometry` uses the middle row of the first vessel's class, mid tier),
 `shcNominalCycle(k, distanceM = 300)`, `ascNominalCycle(k, alongM = 40, acrossM = 12, liftM = 8.7)`;
 `perHour = 3600 / cycleS`. The STS readout is within 15 % of the measured single-crane average

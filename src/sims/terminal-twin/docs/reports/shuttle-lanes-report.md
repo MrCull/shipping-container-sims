@@ -58,3 +58,18 @@ The whole peak day (seed 99, to the fifth vessel; before from [crane-plan-report
 | V005 | 67.04 h | 71.96 h | 72.89 h | 537 / 1,121 s |
 
 The last ship leaves its berth's work about 5 h (7 %) later. The mean start error over the five ships is 1,514 s against 1,129 s; without a measured pace it was 3,586 s.
+
+## Step: cranes hoist and trolley together (ENGINE_VERSION 0.85.0 to 0.86.0)
+
+**Question.** How much of the lost pace comes back when a crane lowers while it still trolleys landside, and starts out to the ship while it still hoists, as an operator does (`kinematics.sts.overlap`)?
+
+Same runs as above: 8 h after 1 h warm-up, seeds 1 to 8, differences from 0.84.0 paired by seed; the whole day with seed 99. No invariant violations.
+
+| | 0.84.0 | 0.85.0 | 0.86.0 | 0.86.0 against 0.84.0 |
+|---|---|---|---|---|
+| Gross moves per hour | 175.0 | 169.1 | 173.8 | -1.2 +/- 6.9 |
+| Net moves per hour | 243.8 | 223.2 | 256.1 | +12.3 +/- 1.3 |
+| Last of 5 ships done | 70.6 h | 75.8 h | 71.1 h | +0.5 h |
+| Mean plan start error, 5 ships | 1,129 s | 1,514 s | 1,327 s | +198 s |
+
+**Outcome.** The throughput of 0.84.0 is back within the noise. The cranes are now faster than before, and more of their time goes into waiting for boxes from the yard. Overlaps as drawn (first 4 h, seed 99): SHC legs through a standing box 2 cases, 2 s; no SHC through another. The shorter times are in the plan estimate (`stsNominalCycle`), and `TTI_PLAN_PACE` is unchanged.

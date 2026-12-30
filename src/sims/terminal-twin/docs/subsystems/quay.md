@@ -1,6 +1,6 @@
 # Quay subsystem: vessels, berths, STS cranes, hatch covers
 
-Checked against ENGINE_VERSION 0.85.0.
+Checked against ENGINE_VERSION 0.86.0.
 
 Read this when you change or tune anything between a vessel's arrival and its departure: berth allocation, the
 crane split, the shared STS rail, the STS discharge and load cycles, work packages, the vessel work order (POD and
@@ -314,7 +314,10 @@ quay. `berth.no-overlap` checks vessels.
 ## STS discharge cycle (`engine/subsystems/quay.ts`)
 
 Each event's `segments` is the motion that led up to it. Axes move **one after another** (`planSequence`), never
-together; each `planSequence` call draws one variation factor.
+together, unless `kinematics.sts.overlap` is on (the presets, since 0.86.0; `engine/stsOverlap.ts`): then the crane lowers while the trolley
+still travels landside, from 2 m past the quay edge, and trolleys out to the ship while it hoists, at the safe height by the time it is over the
+ship. Over the quay the spreader keeps above 16 m until 3 m from its lane. Over the ship, and around a gantry or boom move, nothing
+overlaps. Each `planSequence` call draws one variation factor.
 
 ```
 continueWork -> prepareNextPackage -> StsMoveStarted {containerIds (1, or 2 for twin-20)}
