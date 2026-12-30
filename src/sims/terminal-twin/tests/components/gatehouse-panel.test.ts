@@ -131,6 +131,7 @@ it('shows trucks per hour by visit type, and empty and laden apart on request', 
   expect(byBox).toHaveLength(5)
   expect(byBox[0] + byBox[1]).toBe(byVisit[0])
   expect(id(w, 'tt-gate-visits-legend').text()).toContain('Drop off empty')
+  for (const bar of w.findAll('[data-testid^=tt-gate-visits-bar-]')) expect(bar.get('.tick').text()).toMatch(/^\d+:00/) // the hour under every bar
   await id(w, 'tt-gate-visits-bar-0').trigger('click')
   expect(id(w, 'tt-gate-visits-picked').text()).toMatch(/came so far, \d+ still to come/)
 })

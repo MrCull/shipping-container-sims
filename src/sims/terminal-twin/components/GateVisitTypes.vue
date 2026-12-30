@@ -60,7 +60,6 @@ const ticks = computed(() => {
   const step = [1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find((s) => s * 4 >= top.value) ?? Math.ceil(top.value / 4)
   return Array.from({ length: Math.floor(top.value / step) + 1 }, (_, i) => i * step)
 })
-const tickEvery = computed(() => Math.max(1, Math.ceil(visits.value.hours.length / 12)))
 /** The line between the trucks that came and the ones to come, as a share of the width (null: only one kind is shown). */
 const nowAt = computed(() => {
   const { hours, nowHour } = visits.value
@@ -183,7 +182,7 @@ function setSplit(s: VisitSplit): void {
             :style="{ top: `${CHART_PX - px(k)}px` }"
           />
           <button
-            v-for="(h, i) in visits.hours"
+            v-for="h in visits.hours"
             :key="h.hour"
             type="button"
             class="slot"
@@ -213,8 +212,8 @@ function setSplit(s: VisitSplit): void {
             </span>
             <span
               class="tick"
-              :class="{ minor: i % (tickEvery * 3) !== 0 }"
-            >{{ i % tickEvery === 0 ? clockAt(h.fromS).time : '' }}</span>
+              :class="{ long: clockAt(h.fromS).time.length > 5 }"
+            ><span>{{ clockAt(h.fromS).time }}</span></span>
           </button>
           <span
             v-if="nowAt !== null"
@@ -495,15 +494,34 @@ tr.picked {
   transform: translateX(-50%);
 }
 
+/* Every bar has its hour: across where the bar is wide enough for it, else turned upright. */
 .tick {
   display: flex;
   justify-content: center;
   width: 100%;
-  height: 1.3rem;
-  margin-top: 0.25rem;
+  margin: 0.25rem 0;
+  container-type: inline-size;
   font-size: var(--tt-text-xs);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.tick > span {
+  line-height: 1.2;
+}
+
+@container (max-width: 2rem) {
+  .tick > span {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
+}
+
+@container (max-width: 3.3rem) {
+  .long > span {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+  }
 }
 
 /* Now: the trucks that came on the left of the line, the ones to come on the right. */
@@ -617,14 +635,8 @@ tfoot td {
     padding-inline: 0.3rem;
   }
 
-  .choice .muted,
-  .minor {
+  .choice .muted {
     display: none;
-  }
-
-  .tick.minor {
-    display: flex;
-    visibility: hidden;
   }
 
   .value {
