@@ -6,7 +6,7 @@
 
 ## Moves per hour
 
-TTI Algeciras, peak day, from the start to 100,000 s, seeds 1 to 8, differences paired by seed with 95 % confidence intervals. One 400 m ship is worked by five cranes through the whole period.
+TTI Algeciras, peak day, from the start to 100,000 s, seeds 1 to 8, differences paired by seed with 95 % confidence intervals. One 400 m ship is worked by five cranes through the whole period. Both sides are from before the faster yard crane hoist (#571).
 
 | KPI | Before | After | Difference |
 |---|---|---|---|
