@@ -14,9 +14,7 @@
  * A fixed piece of work, timed every two seconds, shows whether the machine slowed down: such a run is reported, not recorded.
  * Exit 1 when a run failed, slowed down or the browser had no real GPU, 2 on a usage error.
  */
-import { execFileSync, execSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmdirSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import type { BenchmarkReport } from '../modules/frameBenchmark'
@@ -25,11 +23,11 @@ import { isSoftware, resultName, runOrder, slowdown } from './frameBenchPlan'
 import { formatFrameComparison, formatFrameReport, parseReport } from './frameReport'
 import { runBrowserAtFullSpeed } from './fullSpeed'
 import { acquireHeavyLock } from './heavyLock'
+import { UsageError } from './looksPlan'
+import { addWorktree, removeWorktrees, resolveRef, worktreeRoot } from './refWorktree'
 
 const USAGE = 'Usage: pnpm run tt:frame-bench <commit|branch|pr/number>... [--passes n] [--quick] [--no-record]'
 const RUN_TIMEOUT_MS = 15 * 60_000
-
-class UsageError extends Error {}
 
 interface Build {
   ref: string
@@ -37,31 +35,9 @@ interface Build {
   dir: string
 }
 
-const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8' }).trim()
-
-function resolveRef(ref: string): string {
-  const pr = /^pr\/(\d+)$/.exec(ref)?.[1]
-  if (!pr && !/^[\w][\w./-]*$/.test(ref)) throw new UsageError(`Not a ref: ${ref}`)
-  try {
-    if (pr) git('fetch', '-q', 'origin', `pull/${pr}/head`)
-    return git('rev-parse', '--verify', '--quiet', pr ? 'FETCH_HEAD' : `${ref}^{commit}`)
-  } catch {
-    throw new UsageError(`No such commit: ${ref}`)
-  }
-}
-
 function build(ref: string, commit: string, root: string, index: number): Build {
-  const dir = join(root, String(index)).replaceAll('\\', '/')
   console.log(`Building ${ref} (${commit.slice(0, 7)})`)
-  git('-c', 'core.longpaths=true', 'worktree', 'add', '-q', '--detach', dir, commit)
-  for (const command of ['pnpm install --frozen-lockfile --prefer-offline', 'pnpm exec vite build']) {
-    try {
-      execSync(command, { cwd: dir, encoding: 'utf8', stdio: 'pipe', maxBuffer: 1 << 26 })
-    } catch (e) {
-      const { stdout = '', stderr = '' } = e as { stdout?: string; stderr?: string }
-      throw new Error(`${command} failed for ${ref}:\n${`${stdout}${stderr}`.slice(-2000)}`, { cause: e })
-    }
-  }
+  const dir = addWorktree(commit, root, String(index), ['pnpm exec vite build'])
   return { ref, commit, dir }
 }
 
@@ -111,7 +87,7 @@ async function run(b: Build, quick: boolean): Promise<{ text: string; probes: nu
       await browser.close()
     }
   } finally {
-    server.stop()
+    await server.stop()
   }
 }
 
@@ -124,7 +100,7 @@ async function main(): Promise<number> {
   if (positionals.length === 0 || !Number.isInteger(passes) || passes < 1) throw new UsageError('Give at least one ref, and a whole number of passes')
   const commits = positionals.map(resolveRef)
   const lock = await acquireHeavyLock({ holder: 'tt:frame-bench', onWait: (m) => console.log(m) })
-  const root = mkdtempSync(join(tmpdir(), 'tt-bench-'))
+  const root = worktreeRoot()
   try {
     const builds = commits.map((commit, i) => build(positionals[i], commit, root, i))
     const results: BenchmarkReport[][] = builds.map(() => [])
@@ -158,18 +134,7 @@ async function main(): Promise<number> {
     }
     return slowed > 0 ? 1 : 0
   } finally {
-    for (const i of commits.keys()) {
-      try {
-        execSync(`bash scripts/remove-worktree.sh "${join(root, String(i)).replaceAll('\\', '/')}"`, { stdio: 'pipe' })
-      } catch {
-        console.error(`Left behind, remove it with scripts/remove-worktree.sh: ${join(root, String(i))}`)
-      }
-    }
-    try {
-      rmdirSync(root)
-    } catch {
-      // not empty: a worktree is still in it, named above
-    }
+    removeWorktrees(root, commits.map((_, i) => String(i)))
     lock.release()
   }
 }
