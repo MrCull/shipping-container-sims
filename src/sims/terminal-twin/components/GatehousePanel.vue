@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Five views of the same trucks: an
- * overview (how the gate is coping, where the trucks are, where their time goes, what stands out), a forecast of the trucks still to come (`GateForecast.vue`), a chart per time slot
+ * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Six views of the same trucks: an
+ * overview (how the gate is coping, where the trucks are, where their time goes, what stands out), a forecast of the trucks still to come (`GateForecast.vue`), the trucks per hour by visit type (`GateVisitTypes.vue`), a chart per time slot
  * with the queueing time under it, a breakdown by job, time slot, yard block or ship, and a list to filter, sort and
  * search. Figures, bars and findings open the list on their trucks; a truck that is here can be picked out in 3D. All
  * counting is in `modules/gateBookings.ts`; this only draws it. Refreshes once a second while open (never per frame).
@@ -9,6 +9,7 @@
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import GateForecast from './GateForecast.vue'
+import GateVisitTypes from './GateVisitTypes.vue'
 import InfoLink from './info/InfoLink.vue'
 import PanelBack from './info/PanelBack.vue'
 import TtIcon from './ui/TtIcon.vue'
@@ -414,6 +415,12 @@ onBeforeUnmount(() => {
         :book="book"
         :config="store.config"
         @slot="(slot) => showList({ stage: 'due', group: { by: 'slot', key: String(slot) } })"
+      />
+
+      <GateVisitTypes
+        v-else-if="store.gateView === 'visits' && store.config"
+        :book="book"
+        :config="store.config"
       />
 
       <template v-else-if="store.gateView === 'slots'">
@@ -1655,11 +1662,12 @@ th {
   .modes:not(.group-by) {
     order: 1;
     flex: 1 0 100%;
+    flex-wrap: wrap;
     box-sizing: border-box;
   }
 
   .modes:not(.group-by) .mode {
-    flex: 1;
+    flex: 1 0 30%;
     padding-inline: 0.3rem;
   }
 
