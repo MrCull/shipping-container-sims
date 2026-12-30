@@ -34,6 +34,13 @@ export const SHC_RIG = {
   heightM: meta.dimensions.heightM,
 }
 
+/**
+ * [A] The GLB is 6.7 m wide over its walkways; a real shuttle carrier of this class is about 4.9 m and stands on pads 5.5 m apart. The rig is
+ * drawn this much narrower (5.4 m over the walkways, 4.6 m over the wheels), so neighbours do not run into each other.
+ * The spreader keeps its width: it must fit the box.
+ */
+export const SHC_WIDTH_SCALE = 0.8
+
 /** [A] LOD switch distances (m) from the camera, with 15% hysteresis. */
 export const SHC_LOD_DISTANCES = { lod0: 70, lod1: 380, hysteresis: 1.15 }
 
@@ -143,6 +150,7 @@ export class ShcRig {
 
   constructor(model: ShcModel, id: string) {
     this.root.name = id
+    this.root.scale.z = SHC_WIDTH_SCALE
     const fleetNumber = shcFleetNumber(id)
     const clone = model.source.clone(true)
     this.steer = { fl: [], fr: [], rl: [], rr: [] }
@@ -168,6 +176,7 @@ export class ShcRig {
           if (name === 'steer_' + c) this.steer[c].push(o)
           else if (name === 'wheel_' + c) this.wheel[c].push(o)
         }
+        if (name === 'spreader') o.scale.z /= SHC_WIDTH_SCALE
         if (name === 'hoist') {
           this.hoist.push(o)
           this.hoistRestY.push(o.position.y)
