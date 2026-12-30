@@ -3,7 +3,7 @@ title: Container Trains at a Port Terminal (research notes)
 category: ops
 topic: rail_container_trains
 filename: dk_ops__rail_container_trains.md
-version: 1.2
+version: 1.3
 status: draft
 last_updated: 2026-12-30
 priority: P2
@@ -152,6 +152,17 @@ A small model outside the game, 150 random runs each. [D] Shuttle carriers serve
 - The reach stackers set the pace, not the carriers: boxes on the ground let each work without waiting for the other.
 - A full train, 35 each way: 2.8 h with 5 carriers. A double-stacked train, 50 each way: 3.9 h with 2 stackers, 2.7 h with 3.
 - At 100 trucks an hour, 8 carriers keep a truck visit under 12 minutes, but are busy 73% of the time.
+- **The game's traffic:** the baseline has at most 48 trucks an hour, so this fits. The peak day has 1,628 trucks in 24 hours and 216 in its busiest hour, measured in a run of the game. [M] That is far beyond 8 places:
+
+| Peak day, one train of 28 each way, 40 runs | Truck visit, average | 1 in 20 takes longer than |
+|---|---|---|
+| Trucks come as today, 8 places, 14 carriers | 20.0 min | 49 min |
+| Trucks come as today, 12 places, 14 carriers | 10.9 min | 17 min |
+| Trucks come as today, 16 places, 14 carriers | 9.8 min | 16 min |
+| Bookings spread to 90 an hour, 8 places, 6 carriers | 14.5 min | 23 min |
+| **Bookings spread to 90 an hour, 8 places, 8 carriers** | **10.5 min** | **16 min** |
+
+- At 90 an hour the 1,628 trucks take 18 hours.
 - Not in the model: carriers in each other's way, ship work at the yard cranes, truck checks at the gate beyond 80 s.
 
 ## 7. A trial of where train boxes stand in the yard
@@ -168,3 +179,15 @@ A small model outside the game, 30 random runs of 40 days. [D] 230 imports a day
 - Mixed, a train costs the landside cranes about one extra lift for each box it takes away.
 - Stacking by train costs the trucks nothing here: 1.4 boxes in the way of each truck box in every row. That leaves out a nearly full yard, where a stack kept for one train has to be shared.
 - What matters is how early a box is booked, so a booking should be made while the box is still on the ship.
+
+## 8. What ships lose when shuttle carriers move to the land side
+
+Runs of the game itself, 24 hours, seeds 2026, 7 and 99, with fewer shuttle carriers and trucks still served at the blocks. [M] Moves are quay crane moves, the average of the 3 seeds.
+
+| Carriers left for ships | Baseline | Peak day |
+|---|---|---|
+| 23, as today | 3,107 | 3,664 |
+| 18 | 3,104 | 3,664 |
+| 15 | 3,105 | 3,658 |
+
+The differences are smaller than between seeds. Ships do not need all 23 carriers, so 5 to 8 can serve trucks and trains.
