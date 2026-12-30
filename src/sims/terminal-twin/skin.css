@@ -94,6 +94,7 @@ body:has(.terminal-twin) {
   --tt-state-other: #3fb8c4;
   --tt-state-idle: #3d4d68;
   --tt-state-dig: #e07a2c;
+  --tt-on-state-light: #14253f; /* text on the light ones: all but moving, waiting and no work */
   --tt-ramp-0: #9ed0f0;
   --tt-ramp-1: #5aa9e0;
   --tt-ramp-2: #2f7fc8;
@@ -356,18 +357,18 @@ body:has(.tt-home) .top-right-controls .header-slot {
 .terminal-twin .wait-rail { --wait: var(--tt-data-4); }
 
 /* What a machine is doing, in the info window's bars, strips and squares. */
-.terminal-twin :is(.state-move, .state-carry) { --state: var(--tt-state-move); }
-.terminal-twin :is(.state-hatch, .state-fetch) { --state: var(--tt-state-hatch); }
-.terminal-twin :is(.state-box, .state-wait) { --state: var(--tt-state-wait); }
-.terminal-twin .state-other { --state: var(--tt-state-other); }
+.terminal-twin :is(.state-move, .state-carry) { --state: var(--tt-state-move); --on-state: #ffffff; }
+.terminal-twin :is(.state-hatch, .state-fetch) { --state: var(--tt-state-hatch); --on-state: var(--tt-on-state-light); }
+.terminal-twin :is(.state-box, .state-wait) { --state: var(--tt-state-wait); --on-state: var(--tt-surface-raised); }
+.terminal-twin .state-other { --state: var(--tt-state-other); --on-state: var(--tt-on-state-light); }
 /* yard cranes: ship boxes and trucks are both moving boxes, so two blues */
-.terminal-twin .state-ship { --state: var(--tt-state-move); }
-.terminal-twin .state-truck { --state: var(--tt-state-hatch); }
+.terminal-twin .state-ship { --state: var(--tt-state-move); --on-state: #ffffff; }
+.terminal-twin .state-truck { --state: var(--tt-state-hatch); --on-state: var(--tt-on-state-light); }
 .terminal-twin .state-jobs { --state: var(--tt-text-muted); }
-.terminal-twin .state-dig { --state: var(--tt-state-dig); }
-.terminal-twin .state-clear { --state: var(--tt-state-other); }
+.terminal-twin .state-dig { --state: var(--tt-state-dig); --on-state: var(--tt-on-state-light); }
+.terminal-twin .state-clear { --state: var(--tt-state-other); --on-state: var(--tt-on-state-light); }
 /* no work is a gap, not a state of its own weight: thin stripes on the page's own background */
-.terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); }
+.terminal-twin .state-idle { --state: repeating-linear-gradient(135deg, var(--tt-state-idle) 0 1px, var(--tt-surface-sunken) 1px 7px); --on-state: var(--tt-text); }
 
 /* Outline icons (TtIcon.vue) */
 .tt-icon {

@@ -348,11 +348,11 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 ## Info window (#513, #514)
 
 `components/info/InfoWindow.vue`: one full-size panel over the 3D view (`z-index` 10, under the dashboard) that shows one
-**page** at a time. Pages today: all quay cranes, all yard cranes, all shuttles, and one of each. Opens from "Open its page" in the inspector
+**page** at a time. Pages today: all equipment, all quay cranes, all yard cranes, all shuttles, and one of each. Opens from "Open its page" in the inspector
 (`tt-open-info`, shown when the selected machine has a page). X, Esc, Reset and New scenario close it. `B` still opens the
 Dashboard, over it; #518 turns this window into the Dashboard.
 
-- A page is a small value, `InfoPage` (`modules/infoPages.ts`): `{ page: 'type', kind: 'sts' }`, `{ page: 'machine', id }`,
+- A page is a small value, `InfoPage` (`modules/infoPages.ts`): `{ page: 'equipment' }`, `{ page: 'type', kind: 'sts' }`, `{ page: 'machine', id }`,
   `{ page: 'block', id }`.
 - `store/infoStore.ts` (not `twinStore.ts`) holds the history, the page's data and the ways out: `open`, `back`, `close`,
   `showIn3D`, `showBay`. It closes on `twinStore.runCount` (a load or a reset) and on a phase change. Opened again, it has no
@@ -361,7 +361,7 @@ Dashboard, over it; #518 turns this window into the Dashboard.
   window everything: component, title, path, tabs, machine picker, worker query, what Show in 3D flies to; or null for a page
   that does not exist.
 - **To add a page:** for a machine type, an entry in `MACHINE_PAGES` (two components, its ids, its query); for anything else, a
-  case in `infoPageDef`. Do not edit the window. Tabs show from two types on. `InfoLink` to a page without a definition is
+  case in `infoPageDef`. Do not edit the window. Tabs, in the order of `MACHINE_PAGES`, start with All equipment, which is also the top of every path (Equipment › Quay cranes › STS107). `InfoLink` to a page without a definition is
   plain text and turns into a link once the page is there, so link to blocks already.
 - **Data:** the page's query is asked with `at` = the display time, on opening and then once a second while the window is
   mounted, not while the clock stands still. It must count only what has happened by `at` (the engine is ahead): an
@@ -424,6 +424,17 @@ Shuttles (#515): query `shuttles` = `modules/shuttles.ts#collectShuttles` over t
   when a job is given, `totalBoxes` when it is finished.
 - Average job: over all jobs finished in the period, so every job weighs the same. Driven empty: metres as the KPIs count them.
 - Tests: `tests/shuttles.test.ts` (real runs against the engine's KPIs; the engine ahead of the display).
+
+All equipment (#517): query `equipment` = `EquipmentData`, the answers of `quayCranes`, `shuttles` and `yardCranes` at one time,
+null for a type the scenario lacks. `modules/infoEquipment.ts` only joins them; it counts nothing itself.
+
+- `modules/infoEquipmentText.ts#equipmentTypes`: each type's machines and states in one shape, for `MachineTypeCard` (tiles by what
+  each does now; per state how many now, and its share of the period). Text on a filled tile: `--on-state`, beside `--state` in `skin.css`.
+- Shares are of the whole period, time without work included, so sentence, table and bar say the same number.
+- Who waits for whom (`waitingCranes`, `yardCause`, drawn by `WaitingCranes`): the box, and the yard crane that digs for it, brings it
+  or has another job first.
+- Work done (`workDone`): the last hour of each type's `hourly`; "each" is over the machines that had work in that hour.
+- Tests: `tests/info-equipment.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`.
 
 ## Truck bookings (gatehouse)
 

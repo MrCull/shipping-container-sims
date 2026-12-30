@@ -56,6 +56,8 @@ export type QueryKind =
   | 'yardCranes'
   /** `ShuttlesData` at sim time `at`: what every shuttle is doing, its last 2 hours, its jobs and its driving, for the info window. */
   | 'shuttles'
+  /** `EquipmentData` at sim time `at`: the three above together, for the page of all equipment. */
+  | 'equipment'
   /** `PlanAccuracy[]` (#288): predicted against actual per vessel with a plan. */
   | 'planAccuracy'
   /** `VesselStatusInput` of one vessel (spec #126): ETA, berth times, mooring time and moves per STS. */

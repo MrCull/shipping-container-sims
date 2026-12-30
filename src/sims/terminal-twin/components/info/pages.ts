@@ -12,6 +12,7 @@ import type { QueryKind } from '../../worker/protocol'
 import { yardCraneIds } from '../../modules/yardCranes'
 import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { t, type MessageKey } from '../../i18n/messages'
+import EquipmentPage from './EquipmentPage.vue'
 import QuayCranePage from './QuayCranePage.vue'
 import QuayCranesPage from './QuayCranesPage.vue'
 import YardCranePage from './YardCranePage.vue'
@@ -52,6 +53,7 @@ interface MachinePages {
   machine: Component
 }
 
+/** In the order a box off a ship meets them, which is the order of the tabs. */
 const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
   sts: {
     name: 'info.sts.name',
@@ -60,6 +62,14 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     query: 'quayCranes',
     type: QuayCranesPage,
     machine: QuayCranePage,
+  },
+  shc: {
+    name: 'info.shc.name',
+    all: 'info.shc.all',
+    ids: (c) => (c.shcs ?? []).map((s) => s.id),
+    query: 'shuttles',
+    type: ShuttlesPage,
+    machine: ShuttlePage,
   },
   asc: {
     name: 'info.asc.name',
@@ -70,21 +80,17 @@ const MACHINE_PAGES: Partial<Record<MachineKind, MachinePages>> = {
     type: YardCranesPage,
     machine: YardCranePage,
   },
-  shc: {
-    name: 'info.shc.name',
-    all: 'info.shc.all',
-    ids: (c) => (c.shcs ?? []).map((s) => s.id),
-    query: 'shuttles',
-    type: ShuttlesPage,
-    machine: ShuttlePage,
-  },
 }
 
 /** What the window needs to show a page, or null when there is no such page (yet, or in this scenario). */
 export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
   if (page.page === 'block') return null
-  const entries = Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]
-  const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind && m.ids(config).length > 0 : m.ids(config).includes(page.id)))
+  const entries = (Object.entries(MACHINE_PAGES) as [MachineKind, MachinePages][]).filter(([, m]) => m.ids(config).length > 0)
+  const all: InfoPage = { page: 'equipment' }
+  const tabs = [{ to: all, label: t('info.all.name') }, ...entries.map(([kind, m]): InfoLinkTo => ({ to: { page: 'type', kind }, label: t(m.name) }))]
+  if (page.page === 'equipment') return entries.length > 0 ? { component: EquipmentPage, title: t('info.all.name'), path: [], tabs, machines: [], query: 'equipment', entityId: null } : null
+  const above: InfoLinkTo = { to: all, label: t('info.all.path') }
+  const entry = entries.find(([kind, m]) => (page.page === 'type' ? kind === page.kind : m.ids(config).includes(page.id)))
   if (!entry) return null
   const [kind, m] = entry
   const type: InfoPage = { page: 'type', kind }
@@ -93,7 +99,6 @@ export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef
     query: m.query,
     machines: [{ to: type, label: t(m.all) }, ...m.ids(config).map((id): InfoLinkTo => ({ to: { page: 'machine', id }, label: label(id) }))],
   }
-  if (page.page === 'machine') return { ...base, component: m.machine, title: label(page.id), path: [{ to: type, label: t(m.name) }], tabs: [], entityId: page.id }
-  const tabs = entries.filter(([, x]) => x.ids(config).length > 0).map(([k, x]): InfoLinkTo => ({ to: { page: 'type', kind: k }, label: t(x.name) }))
-  return { ...base, component: m.type, title: t(m.name), path: [], tabs, entityId: null }
+  if (page.page === 'machine') return { ...base, component: m.machine, title: label(page.id), path: [above, { to: type, label: t(m.name) }], tabs: [], entityId: page.id }
+  return { ...base, component: m.type, title: t(m.name), path: [above], tabs, entityId: null }
 }
