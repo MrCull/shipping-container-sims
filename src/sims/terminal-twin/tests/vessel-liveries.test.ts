@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SHIPPING_LINES } from '../scenario/lines'
+import { PEAK_DAY_PRESET_NAME, presets, TTI_PRESET_NAME } from '../scenario/presets'
 import { generateVessels } from '../scenario/vesselGenerator'
 import { lineFromVesselName, vesselLine, vesselName } from '../scenario/vesselNames'
 
@@ -57,5 +58,24 @@ describe('vessel lines and names', () => {
       lines.add(v.line!)
     }
     expect(lines.size).toBeGreaterThan(4)
+  })
+
+  it('callLines sets the line of each call and moves nothing else (#561)', () => {
+    const opts = { count: 5, startS: 0, intervalS: 3600, sizeMix: { feeder: 1, ulcv: 1 }, jitterS: 600, seed: 7 }
+    const drawn = generateVessels(opts)
+    const named = generateVessels({ ...opts, callLines: ['ZIM', 'ONE', 'HMM'] })
+    expect(named.map((v) => v.line)).toEqual(['ZIM', 'ONE', 'HMM', drawn[3].line, drawn[4].line])
+    const calls = (vessels: typeof drawn) => vessels.map((v) => ({ ...v, line: '', name: '' }))
+    expect(calls(named)).toEqual(calls(drawn))
+  })
+
+  it.each([
+    [TTI_PRESET_NAME, ['ONE', 'CMA CGM', 'HMM', 'CMA CGM']],
+    [PEAK_DAY_PRESET_NAME, ['ONE', 'HMM', 'CMA CGM', 'Yang Ming', 'CMA CGM']],
+  ])('%s has TTI’s own lines, each ship named in its style and no name twice (#561)', (preset, lines) => {
+    const { vessels } = presets[preset]()
+    expect(vessels.map((v) => v.line)).toEqual(lines)
+    for (const v of vessels) expect(v.name).toMatch(STYLE[v.line!])
+    expect(new Set(vessels.map((v) => v.name)).size).toBe(vessels.length)
   })
 })

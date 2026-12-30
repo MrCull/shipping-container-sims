@@ -12,6 +12,7 @@ const d = useSetupDraft()
     <VesselTable
       v-model="d.vessels"
       :start-date-time="d.startDate"
+      :line-weights="d.draftConfig?.cargo.lines"
     />
   </fieldset>
 
