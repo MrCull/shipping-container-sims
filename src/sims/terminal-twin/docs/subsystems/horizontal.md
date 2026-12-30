@@ -110,7 +110,7 @@ one-over-one shuttle carrier does. The fixtures and `DEFAULT_*` layouts keep the
 
 - **Shuttle against shuttle** (`engine/shcClearance.ts#clearStart`): a trip is planned whole, so it departs at the first moment
   at which it holds its conflict zones and its body meets no other SHC's planned body, sampled every 0.5 s. A body is the
-  outline over the walkways (9.2 x 5.4 m) plus the 40 ft box it carries; in a turn it takes the room of both headings and `TURN_ROOM_M` 0.5 m more for its corners. An SHC at the end of
+  outline over the walkways (9.2 x 5.4 m) plus the 40 ft box it carries; in a turn it takes the room of both headings for 2 s, a little longer than the drawn turn (`sceneModel.ts#SHC_TURN_S`, 1.5 s). An SHC at the end of
   its plan counts for 30 s more. After a search of 900 s the zones alone decide. The wait is in `reservationWaitS`.
 - **Shuttle against box** (`craneClearance.ts#crossingOpen`, `laneGraph.ts#laneAccess`): a crossing is closed within 12 m along the lane of a box that
   stands there or in the next lane seaward (the tail of a turning SHC swings over its edge), is on its way there or hangs from a crane that has chosen the lane; an SHC turns into a lane at

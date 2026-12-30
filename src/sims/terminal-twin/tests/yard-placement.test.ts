@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { landsideGraphOf, landsideRoute, laneGraphOf } from '../engine'
-import { infrastructurePlacements } from '../modules/infrastructureLayout'
+import { infrastructurePlacements, landsideMastSpots } from '../modules/infrastructureLayout'
 import { SceneModel } from '../modules/sceneModel'
 import { DEFAULT_ASC_KINEMATICS } from '../scenario/builder'
 import { composeScenario } from '../scenario/compose'
@@ -85,8 +85,10 @@ describe.each([TTI_PRESET_NAME, PEAK_DAY_PRESET_NAME])('%s', (name) => {
     const placed = infrastructurePlacements({ config, landside: roads, pads: lanes.pads, blocks: model.blockList })
     const fences = [...new Set(placed.filter((p) => p.key === 'yard-fence').map((p) => p.x))]
     expect(fences).toHaveLength(17)
+    // the masts between the blocks; those along the truck road and at the gate stand beyond the cranes' rails
+    const onRoad = new Set(landsideMastSpots(roads).map(([x, z]) => `${x},${z}`))
     const firstBayZ = model.blockList[0].firstBayZ
-    const masts = placed.filter((p) => p.key === 'yard-mast' && p.z > firstBayZ).map((p) => p.x)
+    const masts = placed.filter((p) => p.key === 'yard-mast' && p.z > firstBayZ && !onRoad.has(`${p.x},${p.z}`)).map((p) => p.x)
     expect(masts.length).toBeGreaterThan(0)
     for (const b of config.yard!.blocks) for (const x of [...fences, ...masts]) expect(Math.abs(x - b.x), `${b.id}, ${x}`).toBeGreaterThan(ASC_HALF_WIDTH_M)
   })

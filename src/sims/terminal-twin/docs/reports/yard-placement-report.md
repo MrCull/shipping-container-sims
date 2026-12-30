@@ -64,7 +64,7 @@ The three rules again on the faster yard cranes of #571, rules off against on, l
 
 The other ships finish within the noise of the runs before. No invariant violations in any run.
 
-**Shuttles.** Measuring this showed two shuttles touching corners for a second while one turned: `shcClearance.ts` now adds `TURN_ROOM_M` 0.5 m round a body in a turn.
+**Shuttles.** Measuring this showed two shuttles touching corners for a second while one turned: a shuttle is now drawn turning in 1.5 s, before 2 s (`sceneModel.ts#SHC_TURN_S`), and in 8 runs of 4 hours no two overlap. More room round a turning shuttle in the engine, or a longer hold at the pad column, left a touch or made more.
 
 **Tried and left out.** A crane that is nearly done taking a whole bay from its neighbour: the last two bays lie 14 m apart and cranes need 27 m, so one of the two would wait. Choosing the laydown with a finer count of the neighbour's bays: no better.
 
