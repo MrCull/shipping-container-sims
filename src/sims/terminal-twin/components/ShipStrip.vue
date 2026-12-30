@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
  * The bay strip drawn as the ship from its side, bow left: a deck stack and a hold stack per bay, as tall as the boxes
- * the shown plan moves there, the part still to move in the plan's colour and the rest grey. The crane at work stands
+ * the shown plan moves there, the part still to move in the plan's colour and the rest in the moved boxes' colour. The crane at work stands
  * over its bay. Under each bay number: how late the bay runs (`slips`, seconds by bay; a bay without one has no crane
  * plan). A click picks the bay. Data: `stripOf` in `modules/bayView.ts`.
  */
@@ -282,11 +282,11 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
 
 /* A ship empties from the top and fills from the bottom. */
 .plan-discharge .stack {
-  background: linear-gradient(to top, var(--to-move) var(--left), var(--tt-border-strong) var(--left));
+  background: linear-gradient(to top, var(--to-move) var(--left), var(--tt-data-moved) var(--left));
 }
 
 .plan-load .stack {
-  background: linear-gradient(to bottom, var(--to-move) var(--left), var(--tt-border-strong) var(--left));
+  background: linear-gradient(to bottom, var(--to-move) var(--left), var(--tt-data-moved) var(--left));
 }
 
 .state-rob .hold {

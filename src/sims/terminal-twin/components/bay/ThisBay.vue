@@ -28,7 +28,7 @@ const { model, works, at, clockText } = useCranePlanModel()
 const slips = computed(() => new Map(model.value?.baySlips.map((s) => [s.bay, s.slipS])))
 const times = computed(() => (model.value ? buildBayTimes(model.value, props.view.bay, works.value) : null))
 
-const weight = computed(() => (store.colourBy === 'weight' ? buildBayWeight(props.data, props.view.bay, store.bayPlan) : null))
+const weight = computed(() => (store.bayColourBy === 'weight' ? buildBayWeight(props.data, props.view.bay, store.bayPlan) : null))
 </script>
 
 <template>

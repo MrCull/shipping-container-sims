@@ -8,7 +8,7 @@ import BayPlanCards from './BayPlanCards.vue'
 import { useCranePlanModel } from '../../composables/useCranePlanModel'
 import { buildShipCards, SHIP_CELLS, type BayCard, type ShipCell } from '../../modules/bayShip'
 import { statusText } from '../../modules/bayText'
-import type { BayViewData } from '../../modules/bayView'
+import type { BayViewData, CellStatus } from '../../modules/bayView'
 import { slipText } from '../../modules/cranePlanText'
 import { craneColour, isLate } from '../../modules/cranePlanView'
 import { useTwinStore } from '../../store/twinStore'
@@ -21,9 +21,22 @@ const store = useTwinStore()
 const MANY_BAYS = 16
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
-const { model } = useCranePlanModel()
+const { model, at, clockText } = useCranePlanModel()
 const slips = computed(() => new Map(model.value?.baySlips.map((s) => [s.bay, s.slipS])))
-const ship = computed(() => buildShipCards(props.data, store.bayPlan))
+/** The whole ship against its first plan: nothing before the ship has a crane plan with work in it. */
+const finish = computed(() => {
+  const m = model.value
+  if (!m || m.baySlips.length === 0) return null
+  const slipS = m.finishS - m.plannedFinishS
+  const finished = m.baySlips.every((b) => b.done)
+  const end = at(m.finishS).day === at(m.plannedFinishS).day ? at(m.finishS).time : clockText(m.finishS)
+  return {
+    late: isLate(slipS),
+    slip: slipText(slipS, 'card'),
+    text: t(finished ? 'bayViewer.times.ended' : 'bayViewer.times.due', { due: clockText(m.plannedFinishS), end }),
+  }
+})
+const ship = computed(() => buildShipCards(props.data, store.bayPlan, store.robDisplay))
 
 function stateText(c: BayCard): string {
   return c.state === 'toGo' ? t('bayViewer.ship.toGo', { n: c.total - c.done }) : t(`bayViewer.ship.${c.state}`)
@@ -39,8 +52,8 @@ function title(c: BayCard): string {
 }
 
 const keyText = (k: ShipCell): string => {
-  if (k === 'rest') return t('bayViewer.ship.rest')
-  return statusText(k === 'hook' ? 'in-progress' : k === 'done' ? 'done' : `planned-${store.bayPlan}`, store.bayPlan)
+  const status: Record<ShipCell, CellStatus> = { toMove: `planned-${store.bayPlan}`, hook: 'in-progress', done: 'done', aboard: 'rob', empty: 'empty' }
+  return statusText(status[k], store.bayPlan)
 }
 </script>
 
@@ -50,6 +63,16 @@ const keyText = (k: ShipCell): string => {
     :class="`moves-${store.bayPlan}`"
     data-testid="tt-bay-ship"
   >
+    <p
+      v-if="finish"
+      class="finish"
+      data-testid="tt-bay-ship-finish"
+      :title="t('bayViewer.ship.finishTip')"
+    >
+      <strong :class="{ late: finish.late }">{{ finish.slip }}</strong>
+      <span>{{ t('bayViewer.ship.finish') }} {{ finish.text }}</span>
+    </p>
+
     <BayPlanCards :data="data" />
 
     <ul
@@ -66,7 +89,7 @@ const keyText = (k: ShipCell): string => {
           aria-hidden="true"
         ><path
           :class="k"
-          d="M0 0h1v1h-1z"
+          d="M.05 .05h.9v.9h-.9z"
         /></svg>
         {{ keyText(k) }}
       </li>
@@ -147,6 +170,28 @@ const keyText = (k: ShipCell): string => {
   flex: none;
 }
 
+.finish {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.8rem;
+  margin: 0;
+  color: var(--tt-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.finish strong {
+  color: var(--tt-text);
+  font-size: 1.35rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.finish strong.late {
+  color: var(--tt-danger);
+}
+
 .moves-discharge {
   --to-move: var(--tt-data-discharge);
 }
@@ -187,11 +232,18 @@ const keyText = (k: ShipCell): string => {
 }
 
 .done {
-  fill: var(--tt-data-done);
+  fill: var(--tt-data-moved);
 }
 
-.rest {
-  fill: var(--tt-border);
+.aboard {
+  fill: var(--tt-data-aboard);
+}
+
+/* Outlined, as in This bay. */
+.empty {
+  fill: none;
+  stroke: var(--tt-border);
+  stroke-width: 0.1;
 }
 
 .bays {
@@ -287,6 +339,7 @@ const keyText = (k: ShipCell): string => {
   display: block;
   width: 100%;
   max-height: 11rem;
+  overflow: visible; /* the outer half of the outlines */
 }
 
 .hatch {
@@ -297,7 +350,7 @@ const keyText = (k: ShipCell): string => {
 .bar {
   height: 4px;
   margin-top: 0.15rem;
-  background: linear-gradient(to right, var(--tt-data-done) var(--done), var(--tt-border) var(--done));
+  background: linear-gradient(to right, var(--tt-data-moved) var(--done), var(--tt-border) var(--done));
   border-radius: 2px;
 }
 

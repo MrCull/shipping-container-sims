@@ -21,7 +21,7 @@ const later = read()
 const spec = VESSEL_CLASSES[before.sizeClass]
 const squares = (path: string): number => path.split('M').length - 1
 const drawn = (c: BayCard): number => SHIP_CELLS.reduce((n, k) => n + squares(c.paths[k]), 0)
-const WORK: CellStatus[] = ['done', 'planned-discharge', 'planned-load', 'in-progress']
+const WORK: CellStatus[] = ['rob', 'done', 'planned-discharge', 'planned-load', 'in-progress']
 
 /** The same cells read from the one-bay view: the state that says most of each position's 40 ft cell or two halves. */
 function fromBayViews(data: BayViewData, plan: BayPlan): Map<string, CellStatus> {
@@ -41,7 +41,15 @@ const sorted = (m: Map<string, CellStatus>): [string, CellStatus][] => [...m].so
 describe('the whole ship as bay cards', () => {
   it.each(BAY_PLANS)('shows every cell of the %s plan in the state the one-bay view gives it, before and during the work', (plan) => {
     for (const data of [before, during, later]) expect(sorted(shipStatuses(data, plan))).toEqual(sorted(fromBayViews(data, plan)))
-    expect(new Set(shipStatuses(during, 'discharge').values())).toEqual(new Set(['planned-discharge', 'in-progress', 'done']))
+    expect(new Set(shipStatuses(during, 'discharge').values())).toEqual(new Set(['rob', 'planned-discharge', 'in-progress', 'done']))
+  })
+
+  it('tells boxes staying aboard from empty cells, unless they are hidden', () => {
+    const count = (rob: 'grey' | 'hide', k: 'aboard' | 'empty') => buildShipCards(before, 'discharge', rob).cards.reduce((n, c) => n + squares(c.paths[k]), 0)
+    const cells = new Set(before.robBoxes.map((b) => `${b.bay}:${b.row}:${b.tier}`)).size
+    expect(count('grey', 'aboard')).toBe(cells)
+    expect(count('hide', 'aboard')).toBe(0)
+    expect(count('hide', 'empty')).toBe(count('grey', 'empty') + cells)
   })
 
   it('draws a 20 ft box that is only in the fore half', () => {

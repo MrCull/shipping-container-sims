@@ -1,6 +1,6 @@
 /**
  * Spec #106 / #115: the bay viewer popup's wiring in the real app. Fixture `rob-bays` (a feeder with 3 ROB bays of 7).
- * A click on the vessel in 3D opens it on the selected vessel, the Colour by menu reaches its key, the close button and
+ * A click on the vessel in 3D opens it on the selected vessel, its own Colour by list reaches its key, the close button and
  * (after the inspector button) Escape close it. What the viewer draws (cross-sections, stepping bays, hover, the
  * Discharge plan | Load plan switch, cells going to done, the package list) is the component test
  * `tests/components/bay-viewer.test.ts` (#338). Screenshot: .screenshots/bay-viewer.png.
@@ -40,7 +40,7 @@ async function vesselPoint(page: Page, id: string): Promise<{ x: number; y: numb
 
 const viewer = (page: Page) => page.getByTestId('tt-bay-viewer')
 
-test('bay viewer: a vessel click opens it, the Colour by menu reaches its key, the inspector button and Escape', { tag: '@vessel' }, async ({ page }) => {
+test('bay viewer: a vessel click opens it, its own Colour by list reaches its key, the inspector button and Escape', { tag: '@vessel' }, async ({ page }) => {
   const errors = collectErrors(page)
   await open(page)
   await page.evaluate(() => window.__tt!.runUntil({ eventType: 'VesselBerthed' }))
@@ -57,10 +57,13 @@ test('bay viewer: a vessel click opens it, the Colour by menu reaches its key, t
   await expect(page.getByTestId('tt-entity-heading')).toContainText('V001')
   await expect(page.locator('[data-testid=tt-bay-cell][data-status=planned-discharge]').first()).toBeVisible()
 
-  // the Colour by menu (shared with the 3D view, #130) recolours the viewer: POD keys the ports
+  // its own Colour by list recolours it (POD keys the ports); the overlay bar's menu, for the 3D view, does not
+  await page.getByTestId('tt-bay-colour-mode').selectOption('pod')
+  await expect(page.getByTestId('tt-bay-legend')).toContainText(/[A-Z]{5}/)
+  await page.getByTestId('tt-bay-colour-mode').selectOption('default')
   await page.getByTestId('tt-colour-by').click()
   await page.getByTestId('tt-colour-by-select').selectOption('pod')
-  await expect(page.getByTestId('tt-bay-legend')).toContainText(/[A-Z]{5}/)
+  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('default')
   await page.getByTestId('tt-colour-by').click()
   await page.getByTestId('tt-colour-by-select').selectOption('default')
   await page.evaluate(() => window.__tt!.renderOnce()) // render is off: draw the frame the screenshot keeps

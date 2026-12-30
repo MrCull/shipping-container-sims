@@ -1,7 +1,7 @@
 /**
  * Spec #116 / #130 / #168: the Colour by menu and the ROB display (Show, Grey, Hide, in the top bar), wired to the running
  * twin. Fixture `rob-bays` (a feeder with 3 ROB bays of 7). A mode picked in the menu reaches the scene
- * (`sceneState().colour`) and the bay viewer cells change colour; the ROB display hides the ROB cells in the bay viewer
+ * (`sceneState().colour`), and one picked in the bay viewer changes its cells and not the scene; the ROB display hides the ROB cells in the bay viewer
  * (Hide), greys them (Grey, the default) or keeps them (Show). The menu itself (modes, legend per mode, closing on a pick
  * and on an outside click, the remembered mode and ROB display) is a component test (`tests/components/colour-by-menu.test.ts`,
  * #332); the bay viewer colour per mode is `tests/bay-view.test.ts`; the 3D tints per mode, time-based modes and the ROB
@@ -48,20 +48,23 @@ async function setMode(page: Page, mode: string): Promise<void> {
 /** The ROB display the 3D view and the bay viewer draw with (`show`, `grey` or `hide`), as the dev API reports it. */
 const robDisplayOf = (page: Page) => page.evaluate(() => window.__tt!.sceneState()!.colour.robDisplay)
 
-test('colour by: the menu recolours the 3D boxes and the bay viewer', { tag: '@vessel' }, async ({ page }) => {
+test('colour by: the menu recolours the 3D boxes, and the bay viewer has its own list', { tag: '@vessel' }, async ({ page }) => {
   test.slow()
   const errors = collectErrors(page)
   await open(page)
   await page.evaluate(() => window.__tt!.runUntil({ eventType: 'VesselBerthed' }))
 
-  // length: one colour per class, in 3D and the viewer (the legend per mode is the component test)
-  await setMode(page, 'length')
+  await setMode(page, 'weight')
+  const sceneMode = () => page.evaluate(() => window.__tt!.sceneState()!.colour.mode)
+  const viewerMode = page.getByTestId('tt-bay-colour-mode')
 
-  // the bay viewer uses the same mode and legend
+  // length: one colour per class (the legend per mode is the component test); the 3D view keeps its own mode
   await page.evaluate(() => window.__tt!.select('V001'))
   await page.getByTestId('tt-open-bay-viewer').click()
   await expect(page.getByTestId('tt-bay-viewer')).toBeVisible()
-  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('length')
+  await expect(viewerMode).toHaveValue('default')
+  await viewerMode.selectOption('length')
+  expect(await sceneMode()).toBe('weight')
   const cells = page.locator('[data-testid=tt-bay-cell]:not([data-continuation])[data-key]:not([data-key=""])')
   await expect(cells.first()).toBeVisible()
   const keys = new Set(await cells.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key)))
@@ -75,19 +78,20 @@ test('colour by: the menu recolours the 3D boxes and the bay viewer', { tag: '@v
   await expect(page.getByTestId('tt-bay-legend')).toContainText('45 (40 ft high cube)')
 
   // weight: the viewer shades each cell by its tonnes and shows how the weight sits (#512)
-  await setMode(page, 'weight')
+  await viewerMode.selectOption('weight')
   await expect(page.getByTestId('tt-bay-weight')).toBeVisible()
 
-  // changing the mode in the menu recolours the viewer: POD cells carry ports
-  await setMode(page, 'pod')
-  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('pod')
+  // POD cells carry ports; a pick in the menu does not change the viewer
+  await viewerMode.selectOption('pod')
+  await setMode(page, 'line')
+  await expect(viewerMode).toHaveValue('pod')
   await expect.poll(async () => (await cells.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.key))).some((k) => /^[A-Z]{5}$/.test(k ?? ''))).toBe(true)
   await page.evaluate(() => window.__tt!.renderOnce()) // render is off: draw the frame the screenshot keeps
   await page.screenshot({ path: '.screenshots/colour-by.png' })
 
-  // default again: the bay viewer shows the state of each cell
-  await setMode(page, 'default')
-  await expect(page.getByTestId('tt-bay-colour-mode')).toHaveValue('default')
+  // back to State: the 3D view stays by line
+  await viewerMode.selectOption('default')
+  expect(await sceneMode()).toBe('line')
   expect(errors).toEqual([])
 })
 
@@ -123,7 +127,7 @@ test('colour by: the ROB display (Show, Grey, Hide) draws the ROB cells in the b
   await page.getByTestId('tt-rob-show').click()
   await expect.poll(() => robDisplayOf(page)).toBe('show')
   await expect(robCells).toHaveCount(shown)
-  await setMode(page, 'line')
+  await page.getByTestId('tt-bay-colour-mode').selectOption('line')
   await expect.poll(async () => robCells.first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(200, 202, 205)')
 
   // Grey again: the grey comes back in every mode

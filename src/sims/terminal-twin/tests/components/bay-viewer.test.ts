@@ -145,9 +145,28 @@ describe('bay viewer', () => {
   it('the POD colour mode keys the cells by port', async () => {
     const store = await boot({ eventType: 'VesselBerthed' })
     const w = await openViewer()
-    store.colourBy = 'pod'
+    store.setBayColourBy('pod')
     await flushPromises()
     expect(legend(w)).toMatch(/[A-Z]{5}/)
+  })
+
+  it('has its own Colour by: neither it nor the 3D view changes the other, and it lasts from ship to ship until a new run', async () => {
+    const store = await boot({ eventType: 'VesselBerthed' })
+    store.setColourBy('line')
+    const w = await openViewer()
+    const list = () => w.get<HTMLSelectElement>('[data-testid=tt-bay-colour-mode]')
+    expect(list().element.value).toBe('default')
+    await list().setValue('pod')
+    expect(store.colourBy).toBe('line')
+    store.setColourBy('flow')
+    await flushPromises()
+    expect(list().element.value).toBe('pod')
+    store.closeBayViewer()
+    await store.openBayViewer('V001')
+    await flushPromises()
+    expect(list().element.value).toBe('pod')
+    await store.reset()
+    expect([store.bayColourBy, store.colourBy]).toEqual(['default', 'flow'])
   })
 
   it('Colour by Weight brings the tonnes, stack totals and balance in place of the work packages (#512)', async () => {
@@ -157,11 +176,10 @@ describe('bay viewer', () => {
     await firstIdleBay(w)
     expect(w.find('[data-testid=tt-bay-weight]').exists()).toBe(false)
     await w.get('[data-testid=tt-bay-colour-mode]').setValue('weight')
-    expect(store.colourBy).toBe('weight')
+    expect(store.colourBy).toBe('default') // the 3D view keeps its own
     expect(w.find('[data-testid=tt-bay-packages]').exists()).toBe(false)
     for (const c of cells(w, 'planned-discharge')) expect(c.text()).toMatch(/^\d+$/)
     expect(legend(w)).toContain('On a box more than 10 t lighter')
-    expect(legend(w)).toContain('The 3D view keeps its three colours')
     expect(w.get('[data-testid=tt-bay-stacks-note]').text()).toContain('when she arrived')
 
     await w.get('[data-testid=tt-bay-plan-load]').trigger('click')
@@ -246,6 +264,9 @@ describe('bay viewer', () => {
     const left = () => cards().reduce((n, c) => n + (Number(/^(\d+) to go$/.exec(c.get('.left').text())?.[1]) || 0), 0)
     expect(left()).toBe(planCount(w, 'discharge') + planCount(w, 'load'))
 
+    const finish = () => w.get('[data-testid=tt-bay-ship-finish]').text()
+    expect(finish()).toMatch(/( (late|early)|^On time)\s*Whole ship: due .*\d{1,2}:\d\d.*, now expected .*\d{1,2}:\d\d/)
+
     // the pictures follow the plan shown; the figures cover both
     const key = () => w.get('[data-testid=tt-bay-ship-key]').text()
     const was = left()
@@ -256,6 +277,7 @@ describe('bay viewer', () => {
 
     await runUntil({ vesselsCompleted: 1 })
     expect(left()).toBe(0)
+    expect(finish()).toContain(', finished ')
     expect(cards().map((c) => c.attributes('data-state')).filter((s) => s === 'finished')).toHaveLength(4)
     const last = cards()[6]
     const number = last.get('.no').text()
