@@ -77,6 +77,7 @@ const ttiAccessRoad = (quayM: number): AccessRoadConfig => ({ z: TTI_ACCESS_ROAD
 function terminal(spec: TerminalSpec): ScenarioConfig {
   const b = new ScenarioBuilder(spec.name, spec.description)
     .seed(spec.seed)
+    .stsKinematics({ overlap: true })
     .moveVariation(10)
     .driverVariability(10)
     .startAt('2026-01-05T08:00:00Z') // daylight start (V11-03); fixtures keep 06:00 so goldens don't change

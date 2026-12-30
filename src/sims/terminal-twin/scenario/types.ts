@@ -25,6 +25,8 @@ export interface StsKinematics {
   lockS: number
   /** Spreader twist-lock unlock time (s). */
   unlockS: number
+  /** Hoist and trolley together where nothing is in the way (`engine/stsOverlap.ts`). Default off: one after the other. */
+  overlap?: boolean
   /** Boom raise or lower time, each way (s; #298, boom mode real). Default `DEFAULT_STS_BOOM.transitionS`. */
   boomTransitionS?: number
   /** Boom angle while working (degrees above horizontal). Default `DEFAULT_STS_BOOM.workingDeg`. */

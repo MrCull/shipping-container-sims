@@ -8,6 +8,7 @@
 import type { AscKinematics, ScenarioConfig, ShcKinematics, StsKinematics } from '../scenario/types'
 import { CONTAINER_HEIGHT_M, slotZ, tierBaseY, vesselClass } from '../scenario/vesselClasses'
 import { travelTime } from './kinematics'
+import { carryDownTime, liftOutTime } from './stsOverlap'
 
 export interface CycleReadout {
   /** Seconds for one nominal cycle. */
@@ -23,6 +24,8 @@ export interface StsCycleGeometry {
   trolleyM: number
   /** Hoist coordinate when the spreader holds a box in the slot (m). */
   pickHeightM: number
+  /** Z of the ground lane (m): where hoist and trolley may run together (`kinematics.sts.overlap`). */
+  laneZM?: number
 }
 
 /** Nominal geometry: the middle row of the first vessel's class, at a tier midway between the hold's bottom and the deck's top. */
@@ -31,6 +34,7 @@ export function stsCycleGeometry(config: ScenarioConfig): StsCycleGeometry {
   const row = Math.floor(spec.rows / 2)
   const tier = Math.floor((spec.holdTiers + spec.deckTiers) / 2)
   return {
+    laneZM: config.layout.stsGroundLaneZ0M,
     trolleyM: Math.abs(config.layout.stsGroundLaneZ0M - slotZ(spec, row)),
     pickHeightM: tierBaseY(spec, tier) + CONTAINER_HEIGHT_M['40HC'],
   }
@@ -42,6 +46,17 @@ export function stsCycleGeometry(config: ScenarioConfig): StsCycleGeometry {
  */
 export function stsNominalCycle(k: StsKinematics, safeHoistM: number, geo: StsCycleGeometry): CycleReadout {
   const groundH = CONTAINER_HEIGHT_M['40HC']
+  if (k.overlap && geo.laneZM !== undefined) {
+    const shipZ = geo.laneZM - geo.trolleyM
+    return readout(
+      k.lockS +
+        k.unlockS +
+        travelTime(safeHoistM - geo.pickHeightM, k.hoistLoaded) +
+        carryDownTime(shipZ, geo.laneZM, safeHoistM, groundH, k.trolley, k.hoistLoaded) +
+        liftOutTime(geo.laneZM, shipZ, groundH, safeHoistM, k.trolley, k.hoistEmpty) +
+        travelTime(safeHoistM - geo.pickHeightM, k.hoistEmpty),
+    )
+  }
   const s =
     k.lockS +
     k.unlockS +

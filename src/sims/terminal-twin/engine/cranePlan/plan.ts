@@ -37,12 +37,12 @@ export function estimatorParams(ctx: PlanCtx, vesselId: string): EstimatorParams
 
 /** The measured waits of the scenario with the lift geometry they are added to (#423). */
 function paceParams(config: ScenarioConfig, pace: PlanPaceConfig, sizeClass: VesselSizeClass): EstimatorPace {
-  const { trolley, hoistLoaded, hoistEmpty, lockS, unlockS } = config.kinematics.sts
+  const { trolley, hoistLoaded, hoistEmpty, lockS, unlockS, overlap } = config.kinematics.sts
   const { stsGroundLaneZ0M, stsGroundLaneSpacingM } = config.layout
   return {
     ...pace,
     sizeClass,
-    sts: { trolley, hoistLoaded, hoistEmpty, lockS, unlockS },
+    sts: { trolley, hoistLoaded, hoistEmpty, lockS, unlockS, ...(overlap ? { overlap } : {}) },
     safeHoistM: Object.fromEntries(config.sts.map((s) => [s.id, stsSafeHoist(config, s.id)])),
     groundZM: stsGroundLaneZ0M + stsGroundLaneSpacingM,
     twinLift: config.quay.twinLift,
