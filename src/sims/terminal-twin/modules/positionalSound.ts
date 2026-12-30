@@ -57,6 +57,9 @@ interface Running {
 /** Time constant (s) of gain changes: smooth enough to avoid zipper noise and clicks, quick enough to follow the camera. */
 const SMOOTH_S = 0.04
 
+/** Input that counts as a user gesture for a finger, a mouse and a keyboard. A touch `pointerdown` does not. */
+const GESTURES = ['pointerup', 'touchend', 'keydown'] as const
+
 function defaultCreateContext(): AudioContextLike {
   const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
   return new Ctor() as unknown as AudioContextLike
@@ -88,6 +91,8 @@ export class PositionalSound {
   private loading = new Set<SoundKind>()
   private running = new Map<string, Running>()
   private disposed = false
+  /** The page came back from the background since the context was made, so the context may be silent for good. */
+  private stale = false
 
   /** `masterGain` reads the shared effects gain: master volume times effects level, 0 while muted. */
   constructor(
@@ -144,7 +149,7 @@ export class PositionalSound {
     if (voices.length === 0 && this.running.size === 0) return
     const ctx = this.ensureContext()
     if (!ctx || !this.master) return
-    if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
+    this.resume(ctx)
     const diff = diffVoices([...this.running.values()].map((r) => r.voice), voices)
     for (const v of diff.stop) this.stop(v.key)
     for (const v of diff.start) {
@@ -157,6 +162,45 @@ export class PositionalSound {
       }
     }
     for (const v of diff.update) this.retune(ctx, v)
+  }
+
+  /** iOS adds the state 'interrupted' (another app took the audio): it needs a resume just as 'suspended' does. */
+  private resume(ctx: AudioContextLike): void {
+    if (ctx.state === 'suspended' || ctx.state === 'interrupted') void ctx.resume().catch(() => undefined)
+  }
+
+  /**
+   * Keep sound alive across app switches; returns the function that stops listening. After the page was in the
+   * background, iOS can leave a context whose `resume()` never settles, or one that says 'running' and is silent
+   * (WebKit bugs 263627, 276016, 281566), and no property tells the silent one apart. So `update` tries a plain resume,
+   * and the first gesture after a return swaps in a new context, made inside the gesture so that iOS lets it start.
+   */
+  listen(page: Document = document): () => void {
+    const onVisibility = () => {
+      if (page.visibilityState === 'visible') this.stale = true
+    }
+    const onGesture = () => {
+      if (!this.ctx) return
+      if (this.stale || this.ctx.state === 'interrupted') this.renewContext()
+      if (this.ctx) this.resume(this.ctx)
+    }
+    const options = { capture: true, passive: true }
+    page.addEventListener('visibilitychange', onVisibility)
+    for (const type of GESTURES) page.addEventListener(type, onGesture, options)
+    return () => {
+      page.removeEventListener('visibilitychange', onVisibility)
+      for (const type of GESTURES) page.removeEventListener(type, onGesture, options)
+    }
+  }
+
+  /** The decoded buffers carry over; the next `update` starts the voices again. */
+  private renewContext(): void {
+    void this.ctx?.close().catch(() => undefined)
+    this.ctx = null
+    this.master = null
+    this.running.clear()
+    this.stale = false
+    this.ensureContext()
   }
 
   private start(ctx: AudioContextLike, buffer: AudioBuffer, voice: Voice, delay: number): void {
