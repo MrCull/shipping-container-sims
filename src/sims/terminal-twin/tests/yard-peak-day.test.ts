@@ -43,20 +43,20 @@ describe('the yard cranes', () => {
     }
     const [wstp, lstp] = [averageYardCrane(data, 'wstp')!, averageYardCrane(data, 'lstp')!]
     expect([wstp.count, lstp.count]).toEqual([16, 16])
-    expect([wstp, lstp].map((a) => Math.round(a.split.dig / 60))).toEqual([29, 11])
+    expect([wstp, lstp].map((a) => Math.round(a.split.dig / 60))).toEqual([31, 12])
   })
 
   it('counts the digging lifts', () => {
-    expect(data.digLifts).toBe(1343)
-    expect(totalYardHourly(data.cranes, 'hourlyDigs').at(-1)).toBe(198)
+    expect(data.digLifts).toBe(1383)
+    expect(totalYardHourly(data.cranes, 'hourlyDigs').at(-1)).toBe(152)
     const [most] = sortYardCranes(data.cranes, 'digging')
-    expect([most.id, Math.round(most.split.dig / 60)]).toEqual(['B01-ASC1', 62])
+    expect([most.id, Math.round(most.split.dig / 60)]).toEqual(['B03-ASC1', 60])
   })
 
   it('charges quay crane waits to the blocks as the quay crane pages do', () => {
     const waits = new Map(totalWaitBlocks(collectQuayCranes(sim.query, sim.config, quayLogs, NOW_S).cranes).map((w) => [w.blockId, w.s]))
     for (const b of data.blocks) expect(b.waitS).toBeCloseTo(waits.get(b.id) ?? 0, 6)
-    expect(['B12', 'B02', 'B08'].map((id) => Math.round(data.blocks.find((b) => b.id === id)!.waitS / 60))).toEqual([27, 2, 0])
+    expect(['B12', 'B02', 'B08'].map((id) => Math.round(data.blocks.find((b) => b.id === id)!.waitS / 60))).toEqual([12, 26, 6])
   })
 })
 
@@ -66,14 +66,14 @@ describe('the yard blocks', () => {
 
   it('counts the boxes, and the wanted ones that need digging out', () => {
     expect(data.blocks).toHaveLength(16)
-    expect([total((b) => b.boxes.length), total((b) => b.wanted), total((b) => b.toDig), total((b) => b.lifts)]).toEqual([11_382, 1449, 655, 698])
-    expect(data.toCome).toBe(1701)
-    expect(Math.round(100 * ownKind(data.blocks)!)).toBe(92)
+    expect([total((b) => b.boxes.length), total((b) => b.wanted), total((b) => b.toDig), total((b) => b.lifts)]).toEqual([11_373, 1450, 650, 699])
+    expect(data.toCome).toBe(1709)
+    expect(Math.round(100 * ownKind(data.blocks)!)).toBe(91)
   })
 
   it('has the figures of B13, and opens it on the bay with most to dig out', () => {
     const b13 = data.blocks.find((b) => b.id === 'B13')!
-    expect([b13.boxes.length, Math.round(100 * b13.fill), b13.toDig, b13.wanted, Math.round(100 * ownKind([b13])!)]).toEqual([677, 67, 37, 85, 98])
+    expect([b13.boxes.length, Math.round(100 * b13.fill), b13.toDig, b13.wanted, Math.round(100 * ownKind([b13])!)]).toEqual([679, 67, 39, 89, 98])
     const bay = boxesInBay(b13, worstBay(b13))
     expect([worstBay(b13), bay.length, bay.filter((b) => b.inWay !== null).length, bay.filter((b) => b.inWay).length]).toEqual([4, 33, 30, 14])
   })
@@ -81,7 +81,7 @@ describe('the yard blocks', () => {
   it('adds the waits per block up to all the time quay cranes waited for boxes', () => {
     const waits = totalWaitBlocks(collectQuayCranes(sim.query, sim.config, quayLogs, NOW_S).cranes).filter((w) => w.blockId !== null)
     expect(total((b) => b.waitS)).toBeCloseTo(waits.reduce((n, w) => n + w.s, 0), 6)
-    expect(Math.round(averageBlock(data, (b) => b.waitS) / 60)).toBe(23)
+    expect(Math.round(averageBlock(data, (b) => b.waitS) / 60)).toBe(22)
     // the last two whole hours are the period
     for (const b of data.blocks) expect(b.hourlyWaitS.slice(-2).reduce((n, s) => n + s, 0)).toBeCloseTo(b.waitS, 6)
   })
@@ -93,24 +93,24 @@ describe('all equipment', () => {
   const data = { nowS: NOW_S, periodS: 7200, quay, shuttles, yard: collectYardCranes(sim.query, sim.config, yardLog, quayLogs, NOW_S) }
 
   it('says who waits, and what each type spent its time on', () => {
-    expect(waitingCranes(quay).map((c) => c.id).sort()).toEqual(['STS101', 'STS102', 'STS105', 'STS108'])
+    expect(waitingCranes(quay).map((c) => c.id).sort()).toEqual(['STS103', 'STS105', 'STS106'])
     const types = equipmentTypes(data)
     expect(types.map((x) => x.machines.length)).toEqual([8, 23, 32])
-    expect([['sts', 'box'], ['asc', 'dig'], ['shc', 'idle']].map(([kind, id]) => Math.round(shareOf(types.find((x) => x.kind === kind)!.states, id)))).toEqual([39, 17, 68])
-    expect(workDone(data).map((w) => w.total)).toEqual([161, 163, 517])
+    expect([['sts', 'box'], ['asc', 'dig'], ['shc', 'idle']].map(([kind, id]) => Math.round(shareOf(types.find((x) => x.kind === kind)!.states, id)))).toEqual([37, 18, 67])
+    expect(workDone(data).map((w) => w.total)).toEqual([170, 171, 487])
   })
 
   it('comes together in the terminal overview', () => {
     const yard = collectYard(sim.query, sim.config, yardLog, quayLogs, ages, NOW_S)
     const book = createGateBookReader().read(sim.eventLog(), sim.query.appointmentBook())
     const o = collectOverview(sim.query, sim.config, data, yard, book, quayLogs)
-    expect(overviewLead(data, String)).toBe('Right now 4 of 8 quay cranes are waiting for a box, 13 of 23 shuttles have no job and 7 of 32 yard cranes are digging boxes out.')
-    expect(o.ships.filter((s) => s.at === 'quay').map((s) => [s.done, s.boxes])).toEqual([[446, 541], [822, 3901]])
+    expect(overviewLead(data, String)).toBe('Right now 3 of 8 quay cranes are waiting for a box, 12 of 23 shuttles have no job and 6 of 32 yard cranes are digging boxes out.')
+    expect(o.ships.filter((s) => s.at === 'quay').map((s) => [s.done, s.boxes])).toEqual([[429, 541], [826, 3901]])
     expect(o.ships.filter((s) => s.at === 'anchor').map((s) => s.done)).toEqual([0, 0, 0])
     // every box the cranes have moved is on one of the two ships at the quay
     expect(o.ships.reduce((n, s) => n + s.done, 0)).toBe(totalHourly(quay.cranes).reduce((n: number, x) => n + (x ?? 0), 0))
-    expect([Math.round(100 * o.yard!.fill), o.yard!.toDig, o.yard!.wanted]).toEqual([67, 655, 1449])
-    expect([o.gate!.inside, o.gate!.queue, Math.round(o.gate!.visitS! / 60)]).toEqual([24, 10, 16])
-    expect(buildGateBook(book, NOW_S).totals.stages.inside).toBe(24)
+    expect([Math.round(100 * o.yard!.fill), o.yard!.toDig, o.yard!.wanted]).toEqual([67, 650, 1450])
+    expect([o.gate!.inside, o.gate!.queue, Math.round(o.gate!.visitS! / 60)]).toEqual([21, 10, 17])
+    expect(buildGateBook(book, NOW_S).totals.stages.inside).toBe(21)
   })
 })
