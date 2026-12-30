@@ -496,7 +496,7 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
 
 `components/GatehousePanel.vue` (popup, floats like the bay viewer). Opens on a click on the gatehouse in 3D or
 `tt-gatehouse-button` in the bottom bar; both exist only with a landside. State: `store.gatehouseOpen`, `gateFilter`, `gateView`
-(Overview, Forecast, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
+(Overview, Forecast, Visit types, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
 
 - Gatehouse hit: `modules/picking.ts#gatehouseBounds` (control office, canopy, kiosks; not the open lanes).
   `picksGatehouse` gives way to an entity that stands in front of it. Hovering it sets a pointer cursor and a title.
@@ -515,6 +515,9 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   per slot, and stops where the bookings stop. Without, it is an estimate: the mean of `hourlyProfile` at the usual `mix`
   (plus scripted trucks) with the 10th to 90th percentile of a Poisson count, never the arrival the engine has drawn; the
   jobs may differ, as the engine swaps one it cannot do. The Overview's "next 4 hours" card opens it.
+- Visit types (`GateVisitTypes.vue`, counting in `modules/gateVisitTypes.ts`): trucks per hour, stacked by drop off, both and
+  collect, or with empty and laden apart (`dual` is always laden: an export in, an import out). Hours gone by count the
+  trucks that came, hours ahead take the forecast, the present hour has both. One hue per visit type, stripes for empty.
 - Phases of a visit: queueing, checked in and to the block (`TruckGateStarted` to `TruckAtStall`), at the yard crane (to
   `TruckInterchangeDone`), driving out. On-time card: a late truck that arrived before its slot ended was held up by
   the queue.
@@ -523,7 +526,7 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   then, not the one first asked for (`Appointment.askedFor`). An export for a ship after the run has no ship here.
 - Without `landside.appointments` (the baseline) trucks are not booked: the panel says so, lists arrivals per hour
   and estimates the ones to come.
-- Tests: `tests/gate-bookings.test.ts`, `tests/gate-forecast.test.ts`, `tests/components/gatehouse-panel.test.ts`, `tests/picking.test.ts`,
+- Tests: `tests/gate-bookings.test.ts`, `tests/gate-forecast.test.ts`, `tests/gate-visit-types.test.ts`, `tests/components/gatehouse-panel.test.ts`, `tests/picking.test.ts`,
   `tests/browser/gatehouse.smoke.ts`.
 
 ## Bay viewer

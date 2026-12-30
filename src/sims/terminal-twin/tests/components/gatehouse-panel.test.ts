@@ -116,6 +116,26 @@ it('estimates the trucks to come when the scenario takes no bookings', async () 
   expect(w.find('[data-testid=tt-gate-forecast-table] .link').exists()).toBe(false)
 })
 
+it('shows trucks per hour by visit type, and empty and laden apart on request', async () => {
+  const w = await open('truck-appointment-windows', { time: 1000 })
+  await id(w, 'tt-gate-view-visits').trigger('click')
+  const total = () => w.get('[data-testid=tt-gate-visits-table] tfoot').findAll('td').slice(1).map((c) => Number(c.text()))
+  const [all, ...byVisit] = total()
+  expect(all).toBe(useTwinStore().gateBook!.totals.total)
+  expect(byVisit).toHaveLength(3)
+  expect(byVisit.reduce((a, b) => a + b, 0)).toBe(all)
+  await id(w, 'tt-info-sort-both').trigger('click')
+  await id(w, 'tt-gate-visits-split-box').trigger('click')
+  const [same, ...byBox] = total()
+  expect(same).toBe(all)
+  expect(byBox).toHaveLength(5)
+  expect(byBox[0] + byBox[1]).toBe(byVisit[0])
+  expect(id(w, 'tt-gate-visits-legend').text()).toContain('Drop off empty')
+  for (const bar of w.findAll('[data-testid^=tt-gate-visits-bar-]')) expect(bar.get('.tick').text()).toMatch(/^\d+:00/) // the hour under every bar
+  await id(w, 'tt-gate-visits-bar-0').trigger('click')
+  expect(id(w, 'tt-gate-visits-picked').text()).toMatch(/came so far, \d+ still to come/)
+})
+
 it('searches the list and selects a truck that is here', async () => {
   const w = await open('truck-appointment-windows', { eventType: 'TruckAtStall' })
   const store = useTwinStore()
