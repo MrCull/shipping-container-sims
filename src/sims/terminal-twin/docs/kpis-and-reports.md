@@ -1,6 +1,6 @@
 # KPIs, end conditions and reports
 
-Checked against ENGINE_VERSION 0.83.0
+Checked against ENGINE_VERSION 0.89.0
 
 Read this when you need to measure a run (moves per hour, waits, utilisation), stop a run at a condition, read or change
 a golden summary, export KPIs or events, or find out where crane and box time goes (`tt:profile`, `tt:sts`). The dashboard
@@ -238,7 +238,7 @@ at a time (`STS_TIME_BUCKETS`):
 | `box` | `StsWaitingForBox` | load: export box not on its ground position yet |
 | `rail` | `StsWaitingForRail` | a neighbour is closer than `stsMinSpacingM` |
 | `reposition` | `StsRepositionStarted` | stepping aside for another crane |
-| `boom` | `StsBoomStarted` (until `StsBoomCompleted`, then back to `done` after the last move, else `cycle`) | boom mode real (#301): parking the spreader and turning the boom; also the boom turns planned inside a work cycle to pass a vessel's bridge (#302), moved out of `cycle`. Always 0 with boom mode off |
+| `boom` | `StsBoomStarted` (until `StsBoomCompleted`, then back to `done` after the last move, else `cycle`) | boom mode real (#301): parking the spreader and turning the boom; also the boom turns planned inside a work cycle to pass a vessel's bridge or funnel (#302), moved out of `cycle`. Always 0 with boom mode off |
 | `done` | `StsWorkComplete` | no more work on its vessel |
 
 `StsProductivityReport { endS, rows[{ stsId, startS, windowS, buckets, moves, grossMovesPerHour, workingMovesPerHour,

@@ -12,12 +12,12 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { VesselSizeClass } from '../scenario/types'
-import { aftOffsetM, BAY_PITCH_M, FENDER_GAP_M, ROW_PITCH_M, slotX, slotZ, TIER_PITCH_M } from '../scenario/vesselClasses'
+import { BAY_PITCH_M, FENDER_GAP_M, ROW_PITCH_M, slotX, slotZ, TIER_PITCH_M } from '../scenario/vesselClasses'
 import { vesselLine } from '../scenario/vesselNames'
 import { liveryMaterial } from './containerAssets'
 import { vesselMiddle, type SceneModel, type Vec3 } from './sceneModel'
 import { hullMeta, loadHullModel, VESSEL_LIVERY_ATLAS, vesselHullColour, vesselLiveryIndex, type HullModel } from './vesselAssets'
-import { HULL_COAMING_M, holdLinerOutline, hullHatchOpenings, hullWithOpenHatches, openHatchBays } from './hullHatchOpening'
+import { HULL_COAMING_M, holdLinerOutline, holdLinerSpanAt, hullHatchOpenings, hullWithOpenHatches, openHatchBays } from './hullHatchOpening'
 import { hatchEnabled } from '../engine'
 import { hullPlacement, type HullMeta } from './vesselHull'
 import { paintHull } from './hullPaint'
@@ -25,6 +25,9 @@ import { mooringLines, ropeGeometry } from './mooringLines'
 import { boxUnit } from './boxHash'
 import { buildRobMesh, type RobMesh } from './robBoxes'
 import type { ColourBy, ColourContext, RobDisplay } from './colourBy'
+
+/** After everything that can lie in a hold (hero markings are at 1), before the sea (2, `sceneRenderer.ts`). */
+const SEA_LID_ORDER = 1.5
 
 /** LOD switch distances (m, camera to the hull's bounding box) and hysteresis factor. */
 export const DEFAULT_VESSEL_LOD = { lod1M: 300, lod2M: 1100, hysteresis: 1.1 }
@@ -54,6 +57,8 @@ export interface VesselHullState {
     origin: Vec3
     holdTopY: number
     bayPitchM: number
+    /** Aft edge of every bay (world x), bridge and funnel gaps included. */
+    bayAftX: number[]
     rowPitchM: number
     tierPitchM: number
     holdTiers: number
@@ -183,14 +188,14 @@ export class VesselHulls {
     const hull = new THREE.Mesh(hullGeo, this.track(new THREE.MeshStandardMaterial({ color: hullColour, roughness: 0.6 })))
     hull.position.set(0, -draft, -FENDER_GAP_M)
     hull.castShadow = true
-    const aft = aftOffsetM(spec)
-    const bridgeL = Math.min(14, aft - 4)
-    const bridgeH = spec.deckTiers * TIER_PITCH_M + 8
-    const bridge = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(bridgeL, bridgeH, spec.beamM - 2)),
-      this.track(new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.6 })),
-    )
-    bridge.position.set(aft - bridgeL / 2 - 2, mainDeck + bridgeH / 2, -FENDER_GAP_M - spec.beamM / 2)
+    const white = this.track(new THREE.MeshStandardMaterial({ color: '#f1f3f5', roughness: 0.6 }))
+    for (const s of spec.superstructures) {
+      const height = spec.deckTiers * TIER_PITCH_M + 8
+      const width = s.kind === 'bridge' ? spec.beamM - 2 : spec.beamM / 4
+      const block = new THREE.Mesh(this.track(new THREE.BoxGeometry(s.toM - s.fromM, height, width)), white)
+      block.position.set((s.fromM + s.toM) / 2, mainDeck + height / 2, -FENDER_GAP_M - spec.beamM / 2)
+      group.add(block)
+    }
     const hatchMat = this.track(new THREE.MeshStandardMaterial({ color: '#5b6470', roughness: 0.8 }))
     const hatchGeo = this.track(new THREE.BoxGeometry(BAY_PITCH_M - 1.2, 0.8, spec.rows * ROW_PITCH_M))
     for (let bay = 0; bay < spec.bays; bay++) {
@@ -199,7 +204,7 @@ export class VesselHulls {
       hatch.position.set(slotX(spec, 0, bay), spec.deckHeightM - 0.4, slotZ(spec, (spec.rows - 1) / 2))
       group.add(hatch)
     }
-    group.add(hull, bridge)
+    group.add(hull)
     return group
   }
 
@@ -245,7 +250,11 @@ export class VesselHulls {
     marker.name = 'bay_grid'
     marker.position.copy(model.bayGrid)
     hull.add(marker)
-    if (open.size > 0) hull.add(this.holdLiners(model.meta, open))
+    if (open.size > 0) {
+      hull.add(this.holdLiners(model.meta, open))
+      const lid = this.seaLid(model.meta, open)
+      if (lid) hull.add(lid)
+    }
     e.marker = marker
     e.hull = hull
     e.lod = 0
@@ -269,6 +278,25 @@ export class VesselHulls {
     liner.name = 'hold_liners'
     liner.receiveShadow = true
     return liner
+  }
+
+  /**
+   * Keeps the sea out of the holds that reach below the waterline: the sea is one plane that runs through the hulls. An invisible
+   * sheet just above the water in each open pit, drawn after what lies in the pit and before the sea, takes its place in the depth buffer.
+   */
+  private seaLid(meta: HullMeta, bays: ReadonlySet<number>): THREE.Mesh | null {
+    const y = meta.waterline.y + 0.05
+    const sheets = hullHatchOpenings(meta, bays).flatMap((o) => {
+      const span = holdLinerSpanAt(holdLinerOutline(meta, o), y)
+      return span ? [new THREE.PlaneGeometry(o.x1 - o.x0 - 0.04, span[1] - span[0]).rotateX(-Math.PI / 2).translate((o.x0 + o.x1) / 2, y, (span[0] + span[1]) / 2)] : []
+    })
+    if (sheets.length === 0) return null
+    const geometry = this.track(mergeGeometries(sheets) as THREE.BufferGeometry)
+    for (const s of sheets) s.dispose()
+    const lid = new THREE.Mesh(geometry, this.track(new THREE.MeshBasicMaterial({ colorWrite: false })))
+    lid.name = 'sea_lid'
+    lid.renderOrder = SEA_LID_ORDER
+    return lid
   }
 
   /** Name boards from the sidecar's `nameboard_*` attach points: the vessel name in capitals, white or dark by hull colour. */
@@ -448,6 +476,7 @@ export class VesselHulls {
           origin: { x: o.x, y: o.y, z: o.z },
           holdTopY: o.y + (g.holdTopY - g.origin[1]),
           bayPitchM: g.bayPitchM,
+          bayAftX: g.bayAftX.map((x) => o.x + (x - g.origin[0])),
           rowPitchM: g.rowPitchM,
           tierPitchM: g.tierPitchM,
           holdTiers: g.holdTiers,

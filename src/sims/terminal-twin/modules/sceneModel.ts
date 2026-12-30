@@ -195,6 +195,8 @@ export interface ShcPose {
 
 /** [A] A corner takes this long to swing through (shortened on very short legs); peak steer angle. */
 const TURN_S = 2
+/** A shuttle carrier has its new heading at the latest this far along a spur (m): past that its corner would sweep over a neighbour on the next pad. */
+const SPUR_TURN_M = 4.5
 const MAX_STEER_RAD = (35 * Math.PI) / 180
 
 /** A truck's legs in one direction, one after the other (`addToRun`): `s` = how far into the run a leg starts (m). */
@@ -778,7 +780,7 @@ export class SceneModel {
     const travelledM = Math.abs(positionAt(leg.seg, time) - leg.from)
     const swing = leg.yaw1 - leg.yaw0
     const turnS = Math.max(1e-6, Math.min(TURN_S, (leg.t1 - leg.t0) * 0.6))
-    const p = Math.min(1, Math.max(0, (time - leg.t0) / turnS))
+    const p = Math.min(1, Math.max(0, (time - leg.t0) / turnS, leg.axis === 'z' ? travelledM / SPUR_TURN_M : 0))
     const smooth = p * p * (3 - 2 * p)
     const turning = Math.abs(swing) > 1e-6 && p < 1
     return {
