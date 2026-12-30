@@ -20,6 +20,15 @@ const title = computed(() => (info.panelBack?.panel === props.panel ? info.panel
     :aria-label="t('info.backTo', { page: title })"
     @click="info.back()"
   >
-    {{ t('info.back') }}
+    <span>{{ t('info.back') }}</span>
   </TtButton>
 </template>
+
+<style scoped>
+/* on a phone the title needs the room */
+@media (max-width: 560px) {
+  span {
+    display: none;
+  }
+}
+</style>
