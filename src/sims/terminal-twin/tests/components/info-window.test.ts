@@ -472,8 +472,8 @@ it('opens the Dashboard on the overview, whose stages lead to their pages', asyn
   const data = info.data!.value as OverviewData
   expect(w.findAll('[data-testid^=tt-info-stage-]').map((s) => s.get('h3').text())).toEqual(['Ships', 'Quay cranes', 'Shuttles', 'Yard cranes', 'Yard blocks', 'Trucks and gate'])
   expect(w.text()).not.toMatch(/NaN|undefined|null|\{/)
-  // no page yet, so nothing that looks like a link
-  for (const plain of ['ships', 'gate']) expect(id(w, `tt-info-stage-${plain}`).find('button').exists()).toBe(false)
+  // no ships here now, so nothing that looks like a link
+  expect(id(w, 'tt-info-stage-ships').find('button').exists()).toBe(false)
   expect(id(w, 'tt-info-stage-gate').get('strong').text()).toBe(`${data.gate!.inside} inside`)
 
   for (const [stage, name] of [['asc', 'Yard cranes'], ['yard', 'Yard']]) {
@@ -498,7 +498,10 @@ it('leaves out of the overview what a scenario does not have, and names its ship
   expect(w.findAll('[data-testid^=tt-info-stage-]').map((s) => s.attributes('data-testid'))).toEqual(['tt-info-stage-ships', 'tt-info-stage-sts'])
   expect(w.findAll('[data-testid^=tt-info-hourly-]').map((s) => s.attributes('data-testid'))).toEqual(['tt-info-hourly-moved', 'tt-info-hourly-waited'])
   expect(id(w, 'tt-info-ships').text()).toMatch(/\d+ of \d+ boxes done/)
-  await id(w, 'tt-info-ships').get('button').trigger('click')
+  // the ships have no page of their own: their stage leads to their list on this one
+  await id(w, 'tt-info-stage-ships').get('button').trigger('click')
+  expect(document.activeElement).toBe(id(w, 'tt-info-ships').get('button').element)
+  await id(w, 'tt-info-ships').get('.cranes button').trigger('click')
   await flushPromises()
   expect(title(w)).toMatch(/^STS0\d$/)
 })

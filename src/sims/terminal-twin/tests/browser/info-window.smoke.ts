@@ -43,6 +43,35 @@ test('info window: a crane in 3D leads to its page, all cranes, another crane an
   await expect(page.getByTestId('tt-inspector').getByTestId('tt-open-info')).toBeVisible()
 })
 
+test('info window: to the crane plan and the truck bookings, and back the same way', { tag: '@analysis' }, async ({ page }) => {
+  await openTwin(page, { scenario: 'landside-morning-peak' })
+  await page.evaluate(() => window.__tt!.runTo(900))
+  await page.evaluate(() => window.__tt!.pause())
+  await page.getByTestId('tt-dashboard-button').click()
+  const title = page.getByTestId('tt-info-title')
+  await page.getByTestId('tt-info-ships').getByRole('button', { name: /^STS/ }).first().click()
+  await expect(title).toHaveText(/^STS/)
+  const crane = (await title.textContent())!.trim()
+
+  await page.getByTestId('tt-info-crane-plan').click()
+  await expect(page.getByTestId('tt-crane-plan')).toBeVisible()
+  await expect(page.getByTestId('tt-info')).toBeHidden()
+  await page.getByTestId('tt-bay-crane-pages').getByRole('button', { name: crane }).click()
+  await expect(title).toHaveText(crane)
+  await page.keyboard.press('Escape') // the page first, then the bay viewer under it
+  await expect(page.getByTestId('tt-info')).toBeHidden()
+  await expect(page.getByTestId('tt-bay-viewer')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByTestId('tt-bay-viewer')).toBeHidden()
+
+  await page.getByTestId('tt-dashboard-button').click()
+  await page.getByTestId('tt-info-stage-gate').click() // anywhere on the card
+  await expect(page.getByTestId('tt-gate-pulse')).toBeVisible()
+  await page.getByTestId('tt-panel-back').click()
+  await expect(title).toHaveText('Dashboard')
+  await expect(page.getByTestId('tt-gatehouse')).toBeHidden()
+})
+
 test('info window: from a yard crane to its block, along the blocks with the arrow keys, and to a bay', { tag: '@analysis' }, async ({ page }) => {
   await openTwin(page, { scenario: 'landside-morning-peak' })
   await page.evaluate(() => window.__tt!.runTo(1500))
