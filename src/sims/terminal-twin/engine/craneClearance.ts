@@ -38,20 +38,25 @@ export function crossingOpen(state: SimState, config: ScenarioConfig): CrossingO
   const cranes = Object.values(state.sts)
   const { keepClear } = apronLayout(config)
   const boxes = keepClear ? standingBoxes(state, config) : []
+  const nextLaneM = config.layout.stsGroundLaneSpacingM + 0.1
   // a crossing to a lane behind the landside rail meets no legs: only the boxes there matter
   const behindRail = (laneZ: number): boolean => keepClear === true && laneZ > STS_LAND_RAIL_Z
   return (x, laneZ) => {
     const half = craneClearHalfM(config, laneZ)
     return (
       (behindRail(laneZ) || cranes.every((s) => x <= s.railLo - half || x >= s.railHi + half)) &&
-      // the lanes between the apron and `laneZ` are driven across, the one at `laneZ` is turned into or out of
-      boxes.every((b) => b.z < laneZ - 0.1 || Math.abs(b.x - x) >= (b.z > laneZ + 0.1 ? BOX_CROSS_CLEAR_M : BOX_TURN_CLEAR_M))
+      // the lanes between the apron and `laneZ` are driven across, the one at `laneZ` is turned into or out of, and the tail
+      // swings over the edge of the next one
+      boxes.every((b) => b.z < laneZ - nextLaneM || Math.abs(b.x - x) >= (Math.abs(b.z - laneZ) > 0.1 ? BOX_CROSS_CLEAR_M : BOX_TURN_CLEAR_M))
     )
   }
 }
 
-/** [A] How far along a lane from a standing box's centre an SHC may drive across that lane: half a 40 ft box and half its own width. */
-const BOX_CROSS_CLEAR_M = 9.5
+/**
+ * [A] How far along a lane from a standing box's centre an SHC may drive across that lane, turn out of it or turn in the lane
+ * next to it: half a 40 ft box and half an SHC's length on the slant.
+ */
+const BOX_CROSS_CLEAR_M = 12
 
 /** Where boxes stand in the STS lanes, are to be set down by an SHC on its way, or hang from a crane that has chosen their lane. */
 function standingBoxes(state: SimState, config: ScenarioConfig): { x: number; z: number }[] {
@@ -63,14 +68,21 @@ function standingBoxes(state: SimState, config: ScenarioConfig): { x: number; z:
   return [...inTheAir, ...standing.map((gp) => ({ x: gp.x ?? 0, z: z(gp) })), ...onTheWay.map((j) => ({ x: j.x, z: z(state.groundPositions[j.groundPositionId]) }))]
 }
 
-/** When the last planned SHC drive across (or into) the lane at `laneZ` near `x` is over, or 0: a box is set down there after it. */
+/**
+ * When the last planned SHC drive across the lane at `laneZ`, into it or out of it near `x` is over, or 0: a crane or an SHC
+ * sets a box down there after it. An SHC that turns in towards the box needs the most room, as in `laneAccess`.
+ */
 export function laneCrossedUntil(state: SimState, config: ScenarioConfig, graph: LaneGraph, x: number, laneZ: number): number {
   let until = 0
   if (!apronLayout(config).keepClear) return until
+  // a turn in the next lane landside counts too: the tail swings over the edge of this one
+  const reachZ = laneZ + config.layout.stsGroundLaneSpacingM + 0.1
   for (const shc of Object.values(state.shcs))
     for (const s of shc.motion) {
-      if (s.axis !== 'z' || s.t1 <= state.now || Math.min(s.from, s.to) > laneZ + 0.1 || Math.max(s.from, s.to) < laneZ - 0.1) continue
-      if (Math.abs(shcPositionAt(graph, shc, s.t0).x - x) < BOX_CROSS_CLEAR_M) until = Math.max(until, s.t1 + TURN_CLEAR_S)
+      if (s.axis !== 'z' || s.t1 <= state.now || Math.min(s.from, s.to) > reachZ || Math.max(s.from, s.to) < laneZ - 0.1) continue
+      const ahead = x - shcPositionAt(graph, shc, s.t0).x
+      const clearM = Math.abs(s.to - laneZ) <= 0.1 && ahead > 0 ? BOX_TURN_CLEAR_M : BOX_CROSS_CLEAR_M
+      if (Math.abs(ahead) < clearM) until = Math.max(until, s.t1 + TURN_CLEAR_S)
     }
   return until
 }

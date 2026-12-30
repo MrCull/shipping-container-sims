@@ -132,8 +132,6 @@ describe('the peak day as drawn', () => {
       }
     })
     expect(seen.size).toBeGreaterThan(100)
-    // The tail of a turning SHC may brush a box for a second: twice in this run since the scenario got TTI's own lines (#561).
-    // Not solved in general: before that change seeds 1 to 5 had none and seed 6 had 8 of these hits.
-    expect(hits.length, hits.join(', ')).toBeLessThanOrEqual(2)
+    expect(hits).toEqual([])
   })
 })
