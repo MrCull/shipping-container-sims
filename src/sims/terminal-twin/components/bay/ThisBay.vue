@@ -4,10 +4,13 @@ import { computed, ref } from 'vue'
 import BayCrossSections from './BayCrossSections.vue'
 import BayPackages from './BayPackages.vue'
 import BayPlanCards from './BayPlanCards.vue'
+import BayTimeStrip from './BayTimeStrip.vue'
 import BayWeightSummary from './BayWeightSummary.vue'
 import ShipStrip from '../ShipStrip.vue'
+import { useCranePlanModel } from '../../composables/useCranePlanModel'
 import { useTwinStore } from '../../store/twinStore'
 import type { BayCell, BayView, BayViewData } from '../../modules/bayView'
+import { buildBayTimes } from '../../modules/bayTimes'
 import { buildBayWeight } from '../../modules/bayWeight'
 import { craneColour } from '../../modules/cranePlanView'
 import { t } from '../../i18n/messages'
@@ -19,6 +22,11 @@ const store = useTwinStore()
 
 /** The package row under the pointer (#431): its cells are outlined, so a bay section's several load bands show apart. */
 const focusPackage = ref<string | null>(null)
+
+/** How late each bay runs against its first plan, and this bay in full (null without crane work in it). */
+const { model, works, at, clockText } = useCranePlanModel()
+const slips = computed(() => new Map(model.value?.baySlips.map((s) => [s.bay, s.slipS])))
+const times = computed(() => (model.value ? buildBayTimes(model.value, props.view.bay, works.value) : null))
 
 const weight = computed(() => (store.colourBy === 'weight' ? buildBayWeight(props.data, props.view.bay, store.bayPlan) : null))
 </script>
@@ -33,7 +41,15 @@ const weight = computed(() => (store.colourBy === 'weight' ? buildBayWeight(prop
       :prev="view.prev"
       :next="view.next"
       :plan="store.bayPlan"
+      :slips="slips"
       @go="store.setBayViewerBay($event)"
+    />
+
+    <BayTimeStrip
+      v-if="times"
+      :times="times"
+      :at="at"
+      :clock="clockText"
     />
 
     <div class="body">

@@ -7,7 +7,7 @@
  */
 import { computed } from 'vue'
 import { neededPerHour, type CraneSummary } from '../modules/craneWork'
-import { ON_TIME_S, type CraneSlip } from '../modules/cranePlanView'
+import { isLate, type CraneSlip } from '../modules/cranePlanView'
 import { slipText } from '../modules/cranePlanText'
 import { useTwinStore } from '../store/twinStore'
 import { t } from '../i18n/messages'
@@ -25,7 +25,7 @@ const top = computed(() => Math.max(1, need.value ?? 0, ...(props.summary?.pace 
 <template>
   <div class="card">
     <p class="slip">
-      <strong :class="{ late: slip.slipS > ON_TIME_S }">{{ slipText(slip.slipS, 'card') }}</strong>
+      <strong :class="{ late: isLate(slip.slipS) }">{{ slipText(slip.slipS, 'card') }}</strong>
     </p>
     <p class="due">
       {{ t(finished ? 'cranePlan.card.ended' : 'cranePlan.card.due', { due, end }) }}

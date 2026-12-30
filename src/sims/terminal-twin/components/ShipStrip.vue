@@ -2,16 +2,18 @@
 /**
  * The bay strip drawn as the ship from its side, bow left: a deck stack and a hold stack per bay, as tall as the boxes
  * the shown plan moves there, the part still to move in the plan's colour and the rest grey. The crane at work stands
- * over its bay. A click picks the bay. Data: `stripOf` in `modules/bayView.ts`.
+ * over its bay. Under each bay number: how late the bay runs (`slips`, seconds by bay; a bay without one has no crane
+ * plan). A click picks the bay. Data: `stripOf` in `modules/bayView.ts`.
  */
 import { computed } from 'vue'
 import TtIcon from './ui/TtIcon.vue'
 import type { BayPlan, StripEntry } from '../modules/bayView'
-import { craneColour } from '../modules/cranePlanView'
+import { shortTime, slipText } from '../modules/cranePlanText'
+import { craneColour, isLate, ON_TIME_S } from '../modules/cranePlanView'
 import type { MovesCount } from '../modules/vesselStatus'
 import { t, type MessageKey } from '../i18n/messages'
 
-const props = defineProps<{ strip: StripEntry[]; bay: number; prev: number | null; next: number | null; plan: BayPlan }>()
+const props = defineProps<{ strip: StripEntry[]; bay: number; prev: number | null; next: number | null; plan: BayPlan; slips?: ReadonlyMap<number, number> }>()
 const emit = defineEmits<{ go: [bay: number] }>()
 
 const pad2 = (n: number): string => String(n).padStart(2, '0')
@@ -19,8 +21,15 @@ const title = (e: StripEntry): string =>
   [
     t('bayViewer.stripBay', { bay: pad2(e.number), state: t(`bayViewer.stripState.${e.state}` as MessageKey) }),
     ...(e.total > 0 ? [t('bayViewer.stripProgress', { done: e.done, total: e.total })] : []),
+    ...(props.slips?.has(e.bay) ? [t('bayViewer.stripSlipTip', { slip: slipText(props.slips.get(e.bay)!, 'card') })] : []),
     ...e.cranes.map((sts) => t('bayViewer.pkgSts', { sts })),
   ].join(' · ')
+
+/** Time over its word, so "45m late" fits under a slim bay. */
+const slipLabels = computed(() => new Map([...(props.slips ?? [])].map(([bay, s]) => {
+  if (Math.abs(s) < ON_TIME_S) return [bay, { time: '', word: t('bayViewer.stripSlip.onTime'), late: false }]
+  return [bay, { time: shortTime(s), word: t(s > 0 ? 'bayViewer.stripSlip.late' : 'bayViewer.stripSlip.early'), late: isLate(s) }]
+})))
 
 /** The fullest stack of the ship fills its space; the others are drawn to the same scale. */
 const tallest = computed(() => Math.max(1, ...props.strip.flatMap((e) => [e.deck.total, e.hold.total])))
@@ -33,7 +42,7 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
 <template>
   <div
     class="ship"
-    :class="`plan-${plan}`"
+    :class="[`plan-${plan}`, { 'has-slips': slips && slips.size > 0 }]"
   >
     <button
       type="button"
@@ -97,6 +106,11 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
               :style="stackStyle(e.hold)"
             /></span>
             <span class="no">{{ pad2(e.number) }}</span>
+            <span
+              class="slip"
+              :class="{ late: slipLabels.get(e.bay)?.late }"
+              :data-testid="`tt-bay-slip-${e.number}`"
+            ><span>{{ slipLabels.get(e.bay)?.time }}</span> <span>{{ slipLabels.get(e.bay)?.word }}</span></span>
           </button>
         </li>
       </ol>
@@ -288,6 +302,28 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
   font-variant-numeric: tabular-nums;
 }
 
+.slip {
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 0.25em;
+  min-height: 1.1rem;
+  margin-top: 0.1rem;
+  padding: 0 0.2rem;
+  font-size: 0.65rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+}
+
+.has-slips .slip {
+  display: flex;
+}
+
+.slip.late {
+  color: var(--tt-danger);
+  font-weight: 700;
+}
+
 .state-empty .no,
 .state-rob .no {
   color: var(--tt-text-faint);
@@ -307,7 +343,8 @@ const stackStyle = (c: MovesCount): Record<string, string> => ({
 .bay.current::after {
   content: '';
   position: absolute;
-  inset: var(--over) 0 1.45rem;
+  inset: var(--over) 0 auto;
+  height: calc(2 * var(--half));
   border-radius: 4px;
   box-shadow: inset 0 0 0 2px var(--tt-accent);
   pointer-events: none;
