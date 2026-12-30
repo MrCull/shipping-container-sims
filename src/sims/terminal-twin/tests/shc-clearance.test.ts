@@ -132,7 +132,6 @@ describe('the peak day as drawn', () => {
       }
     })
     expect(seen.size).toBeGreaterThan(100)
-    // the tail of a turning SHC may brush a box for a second
-    expect(hits.length, hits.join(', ')).toBeLessThanOrEqual(1)
+    expect(hits).toEqual([])
   })
 })

@@ -1,6 +1,6 @@
 # Horizontal transport: SHCs, lane graph, reservations, pads and queues
 
-Checked against ENGINE_VERSION 0.86.0.
+Checked against ENGINE_VERSION 0.87.0.
 
 Read this when you change or tune how shuttle carriers (SHCs) move boxes between the STS ground positions and the WTP
 pads: jobs and dispatch strategies, the waterside lane graph and routing, conflict-zone reservations, pad selection,
@@ -106,12 +106,13 @@ one-over-one shuttle carrier does. The fixtures and `DEFAULT_*` layouts keep the
   at which it holds its conflict zones and its body meets no other SHC's planned body, sampled every 0.5 s. A body is the
   outline over the walkways (9.2 x 5.4 m) plus the 40 ft box it carries; in a turn it takes the room of both headings. An SHC at the end of
   its plan counts for 30 s more. After a search of 900 s the zones alone decide. The wait is in `reservationWaitS`.
-- **Shuttle against box** (`craneClearance.ts#crossingOpen`, `laneGraph.ts#laneAccess`): a crossing is closed within 9.5 m along the lane of a box that
-  stands there, is on its way there or hangs from a crane that has chosen the lane; an SHC turns into a lane at
+- **Shuttle against box** (`craneClearance.ts#crossingOpen`, `laneGraph.ts#laneAccess`): a crossing is closed within 12 m along the lane of a box that
+  stands there or in the next lane seaward (the tail of a turning SHC swings over its edge), is on its way there or hangs from a crane that has chosen the lane; an SHC turns into a lane at
   least 20 m before its box and leaves at least 14 m after it. A crossing to a lane behind the rail meets no crane legs, so the rail ranges below do not close it.
 - **Crane against shuttle** (`quay.ts`): the lane sections held for a set-down or pick reach half an SHC past the box, and are held only
   once the trolley passes the landside rail. After a set-down they stay held until the empty spreader is over a shuttle carrier
-  (`spreaderRiseS`, 10.5 m). A box is set down after every planned drive across that spot (`laneCrossedUntil`).
+  (`spreaderRiseS`, 10.5 m). A crane, and an SHC that delivers a load box,
+  sets a box down after every drive already planned across that spot, into the lane within 20 m before it or in the next lane landside (`laneCrossedUntil`).
 - **No rest at a lane exit**: after a load drop the SHC drives on to a free queue spot in the same trip (chained dispatch).
 
 Figures: [../reports/shuttle-lanes-report.md](../reports/shuttle-lanes-report.md). Test: `tests/shc-clearance.test.ts`.

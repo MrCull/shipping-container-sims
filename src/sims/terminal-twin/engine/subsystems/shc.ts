@@ -35,7 +35,7 @@ import type { EngineContext, ReactorMap } from '../context'
 import type { EventOf, ShcPhasePayload } from '../events'
 import { cornerSpeedCap, planSegment, positionAt, travelTime, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
 import { edgeBetween, laneAccess, laneGraphOf, laneRoute, laneZonesAt, pathLength, shortestPath, type PathGraph, type QueueArea } from '../laneGraph'
-import { crossingOpen } from '../craneClearance'
+import { crossingOpen, laneCrossedUntil } from '../craneClearance'
 import { mergeWindows, reserve, type WindowSpec } from '../reservations'
 import { clearStart } from '../shcClearance'
 import { canTwinCarry, halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M } from '../twinPositions'
@@ -974,7 +974,7 @@ function commitTrip(
   loadedM: number,
   padId: string,
   endNode: string,
-  /** `resumed`: the loaded leg from a queue spot. `notBefore`: earliest time of the pick (`foreBoxGoneAt`). */
+  /** `resumed`: the loaded leg from a queue spot. `notBefore`: earliest time of the pick (`foreBoxGoneAt`), or of the departure of a trip that picks nothing at the quay. */
   { resumed = false, notBefore = 0 }: { resumed?: boolean; notBefore?: number } = {},
 ): void {
   const { state } = ctx
@@ -1119,6 +1119,8 @@ function assignLoadJob(ctx: EngineContext, shc: ShcState, job: ShcJob): void {
   trip.liftTo(0, k.lift)
   trip.mark('ShcUnlocking')
   trip.dwell(k.unlockS)
+  // the box is set down after every drive another SHC has planned across that spot
+  const departAfter = laneCrossedUntil(state, ctx.config, graph, job.x, dropPoint.z) - trip.t
   trip.mark('ShcDroppedAtGround')
   // An SHC at rest at the lane exit stands in everyone's way: with `apron.keepClear` it goes on to a queue spot, if one is free.
   const exit = walk[walk.length - 1]
@@ -1127,7 +1129,7 @@ function assignLoadJob(ctx: EngineContext, shc: ShcState, job: ShcJob): void {
   if (spot) state.queueClaims[spot] = shc.id
   trip.driveThrough([{ ...lane[before + 1], edgeZone: dropPoint.edgeZone }, ...lane.slice(before + 2), ...onward], empty)
   trip.mark('ShcCleared')
-  commitTrip(ctx, shc, job, trip, emptyM, loadedM, padId, spot ?? exit)
+  commitTrip(ctx, shc, job, trip, emptyM, loadedM, padId, spot ?? exit, { notBefore: departAfter })
 }
 
 /** The SHC gives the second job of a twin carry back to the pool. */
