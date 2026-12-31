@@ -159,7 +159,6 @@ class TrainRenderer implements KindRenderer {
       lens.setMatrixAt(i, at.makeRotationY((faces * Math.PI) / 2).setPosition(x + faces * 0.052, y, z))
       lens.setColorAt(i, this.dark)
     })
-    lens.frustumCulled = false
     this.group.add(lens)
     const map = glowTexture()
     let glow: THREE.Points | null = null
@@ -168,7 +167,6 @@ class TrainRenderer implements KindRenderer {
       geometry.setAttribute('position', new THREE.Float32BufferAttribute(spots.flatMap(({ x, y, z, faces }) => [x + faces * 0.09, y, z]), 3))
       geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(spots.length * 3), 3))
       glow = new THREE.Points(geometry, host.track(new THREE.PointsMaterial({ map: host.track(map), size: 0.8, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
-      glow.frustumCulled = false
       this.group.add(glow)
     }
     this.signals = { of, lens, glow }
