@@ -1,6 +1,6 @@
 # London Gateway pack: notes for this repo
 
-The rest of this folder is the research pack the owner supplied on 31 December 2026, unchanged. Start with its [README.md](README.md).
+The rest of this folder, except [MEASUREMENTS.md](MEASUREMENTS.md), is the research pack the owner supplied on 31 December 2026, unchanged. Start with its [README.md](README.md).
 This file holds what differs in this repo, so read it before the pack's `simulation/` files. Ticket: #602.
 
 **How far to trust it.** An AI wrote the pack from public sources. It tags its figures: **Published**, **Legacy**, **Derived**, **Sim**
@@ -8,6 +8,19 @@ This file holds what differs in this repo, so read it before the pack's `simulat
 31 December 2026 and agrees: 1,690 m quay, 4 berths, 16 STS, 78 ASCs, 60 straddle carriers, 4 reach stackers, 5 rail gantries,
 8 tracks of 775 m, 22 services a day, 12 truck lanes, over 3,000 reefer points, 3.4 million TEU, 45 minutes average truck turn.
 The other links were not opened again.
+
+## What the pack has wrong
+
+Measured on a satellite picture of 6 August 2025, or read at the source: [MEASUREMENTS.md](MEASUREMENTS.md).
+
+| The pack says | Found |
+|---|---|
+| One bank of blocks, 42 m apart (`terminal/Layout.md`) | Two groups, 9 west and 30 east, 180 m apart; 35.55 m from block to block on average |
+| 8 rows, 48 bays everywhere | 10 rows; about 30 to 49 bays, the truck ends step |
+| Six truck places, "confirm for Berth 4" | Six on old and new blocks |
+| West rail transfer "unresolved" | Boxes stand on the ground beside the reach stackers. How they get there is still unknown |
+| 22, 20 and about 45 trains do not reconcile | Different dates: 45 a week is 2018, 20 a day is August 2025, 22 a day is the table today |
+| 98 yard cranes with berth 5 | The supplier's order makes 96 |
 
 ## What has moved since the pack was written
 
@@ -28,24 +41,23 @@ The steps are in `src/sims/terminal-twin/docs/scenarios-and-persistence.md`, "Ad
 | 1,690 m, 16 STS, 39 blocks, 60 SHCs | Limits are 3,000 m, 24, 40 and 120 (`scenario/limits.ts`) | Fits. It is above the stress warnings (12 STS, 24 blocks, 40 SHCs), so measure the frame rate |
 | 49 blocks with berth 5 | 40 at most | Raise the limit before berth 5 |
 | Trucks served at the block end | The default when `landside.handover` is absent | Works. Leave out the layout's `truckArea` |
-| 6 truck bays a block | 5 at most: they must fit the 25.4 m crane span at 4.5 m pitch | Start with 5 and say so on screen |
+| 6 truck bays a block | 5 at most: they must fit the 25.4 m crane span at 4.5 m pitch | The real crane is about 30 m wide, so six fit there |
+| Gate in the west (high X) | `buildLandsideGraph` puts it next to the lowest X, the east here | Engine work: #602 |
+| Blocks of different length, in two groups | `BlockConfig` takes any `x` and `bays`; `TerminalLayout` gives all the same | Ran 6 simulated hours with no broken rule: #602 |
 | Trains | `railProblems` refuses trains without `landside.handover` | Engine work: #600 |
 | Rail gantries, trains side by side, two rail areas | Reach stackers only, trains on the first track only, 4 tracks at most, one rail area | Engine work: #602 |
 | Cassettes | None | Engine work: #602 |
-| 8 rows a block | Fixed at 8 (`BLOCK_ROWS`) | The real row count is unknown, so 8 is an assumption |
+| 10 rows a block | Fixed at 8 (`BLOCK_ROWS`) | Engine work, or a simplification to name on screen: #602 |
 
 ## Conflicts to keep in mind
 
-- **Block pitch.** The pack's trial has 42 m between blocks, only because 39 blocks then fill 1,690 m. It is not a measurement.
 - **Left and right.** The pack counts X from the west (berth 4). The scene looks inland with +X to the left, so world X = 1,690 less the pack's X.
-- **Yard capacity.** 74,880 TEU is a sum over the trial's own numbers, not a published figure.
-- **Trains a day.** 22, 20 and "about 45 a week" are all published and do not agree. Take the timetable as an input and mark it assumed.
+- **Yard capacity.** 74,880 TEU is a sum over the trial's own numbers. The measured plan gives at most 76,050. Neither is published.
 - **Machine counts that must not be added up:** 21 electric carriers are part of the 60; the 200 cassettes and 18 translifters come from a supplier.
 
 ## What is not known
 
-The pack lists these at the end of `sources/Index.md` and in `sources/Review.md`. The ones that shape the layout: block length and rows,
-handover pads per block, how the truck bays are shared with cassettes, how boxes reach the reach stackers at the western rail terminal,
-and today's roads. An aerial photo to scale would settle most of them.
+How trucks and cassettes share the six places, how boxes reach the western rail area, the share of boxes that change ship, ship calls
+a week, boxes per call and per train, and crane moves per hour. #602 keeps the list.
 
 No photos are included: the pack holds only links and its own drawing (`scene/Orientation.svg`).
