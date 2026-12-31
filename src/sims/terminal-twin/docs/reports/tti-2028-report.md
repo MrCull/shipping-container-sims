@@ -49,7 +49,8 @@ The plan is public only in part. The assumed figures are listed on the start scr
 | | First ship done, predicted | Actual | Mean start error |
 |---|---|---|---|
 | Peak day, today | 12:08 h | 10:17 h | 2,277 s |
-| Peak day, 2028 | 14:07 h | 10:19 h | 5,519 s |
-| Normal day, 2028 | 9:31 h | 9:37 h | 1,585 s |
+| Peak day, 2028, today's pace | 14:07 h | 10:19 h | 5,519 s |
+| Peak day, 2028, 170 load boxes an hour | 9:40 h | 10:19 h | 813 s |
+| Normal day, 2028, either pace | 9:31 h | 9:37 h | 1,585 s |
 
-The normal day fits. On the peak day the ship itself is as fast as today, but its times are predicted too late, more so than today: the plan shares the terminal's box supply for loading (`quay.planPace`) out over all cranes at work, and in 2028 more cranes work at once with more blocks and shuttle carriers behind them. The pace is today's, fitted to 16 blocks. Fitting it to 22 is left for later; it changes predicted times only, never what the cranes do.
+With today's pace the peak day's times were predicted hours too late: the plan shares the terminal's supply of load boxes (`planPace.loadBoxesPerHour`, 112) over all cranes at work, and in 2028 more cranes load at once with more blocks and shuttle carriers behind them. The 2028 layout uses 170, tried beside 230 (1,383 s) on the peak day's own seed; seed 1 was the check (9:49 h predicted, 10:18 h actual). The later ships are still predicted hours too late. The pace changes predicted times only: the ships finished at the same second with each value.
