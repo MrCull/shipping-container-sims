@@ -193,10 +193,6 @@ onBeforeUnmount(() => window.clearTimeout(preload))
                 v-if="!versionReady(version)"
                 class="badge"
               >{{ t('home.soon') }}</span>
-              <span
-                v-else-if="version.planned"
-                class="badge"
-              >{{ t('home.planned') }}</span>
             </label>
           </div>
           <details
