@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three'
 import { loadGltf } from './containerAssets'
-import { ASC_MODEL, ascRigValues, ascScaleY } from './ascRig'
+import { ASC_MODEL, ascRigValues, ascScaleY, widenedX } from './ascRig'
 import { heroSpreaderMount, type HeroMount } from './heroEquipmentMount'
 import { spreaderLengthM, type SpreaderMode, type SpreaderShape } from './spreaderMode'
 import { castsSpreaderShadow, SpreaderTelescope } from './spreaderTelescope'
@@ -38,6 +38,8 @@ export interface AscRigPose {
   carrying: boolean
   /** Number of tiers the block was configured with (decides the vertical stretch). */
   tiers: number
+  /** How much wider than the model the crane is (m). */
+  extraSpanM?: number
   /** Spreader length this frame (#142); omitted = 40 ft. */
   spreader?: SpreaderShape
 }
@@ -82,6 +84,33 @@ export function loadAscModel(): Promise<AscModel> {
     })
   }
   return cached
+}
+
+/** The model with its gantry `extraM` wider (`ascRig.ts#widenedX`), for blocks of more rows; trolley and hoist stay as they are. */
+export function widenAscModel(model: AscModel, extraM: number): AscModel {
+  if (extraM === 0) return model
+  const source = model.source.clone(true)
+  const point = new THREE.Vector3()
+  source.traverse((o) => {
+    const mesh = o as THREE.Mesh
+    if (!mesh.isMesh || nodeName(o.parent ?? o) !== 'gantry') return
+    // the file stores quantised positions under a node that scales them: work in the gantry's own metres
+    mesh.updateMatrix()
+    const geometry = mesh.geometry.clone()
+    const from = mesh.geometry.getAttribute('position')
+    const at = new Float32Array(from.count * 3)
+    for (let i = 0; i < from.count; i++) {
+      point.fromBufferAttribute(from, i).applyMatrix4(mesh.matrix)
+      at.set([widenedX(point.x, extraM), point.y, point.z], i * 3)
+    }
+    geometry.setAttribute('position', new THREE.BufferAttribute(at, 3))
+    geometry.computeBoundingBox()
+    geometry.computeBoundingSphere()
+    mesh.geometry = geometry
+    mesh.position.set(0, 0, 0)
+    mesh.scale.set(1, 1, 1)
+  })
+  return { source }
 }
 
 interface Rest {
@@ -150,7 +179,7 @@ export class AscRig {
   /** Poses the whole crane. */
   pose(p: AscRigPose): void {
     const scaleY = ascScaleY(p.tiers)
-    const v = ascRigValues({ trolleyX: p.trolleyX, gantryZ: p.gantryZ, attachY: p.attachY, carrying: p.carrying, scaleY })
+    const v = ascRigValues({ trolleyX: p.trolleyX, gantryZ: p.gantryZ, attachY: p.attachY, carrying: p.carrying, scaleY, extraSpanM: p.extraSpanM })
     this.root.position.set(p.blockX, 0, 0)
     this.root.scale.set(1, scaleY, 1)
     for (const r of this.gantry) r.o.position.z = r.z + v.gantryZ

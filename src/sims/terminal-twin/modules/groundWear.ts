@@ -5,8 +5,8 @@
  * by day and by night and needs no light or shadow of its own.
  */
 import * as THREE from 'three'
-import { STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ } from '../engine'
-import { ASC, SHC, STS } from './equipmentDims'
+import { ascSpanM, STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ } from '../engine'
+import { SHC, STS } from './equipmentDims'
 import { surfaceTextures } from './surfaceTextures'
 import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
 
@@ -107,7 +107,7 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   const sorted = [...blocks].sort((a, b) => a.x - b.x)
   for (let i = 0; i + 1 < sorted.length; i++) {
     const [a, b] = [sorted[i], sorted[i + 1]]
-    if (b.x - a.x < ASC.span + 6) continue
+    if (b.x - a.x < ascSpanM(a.rows) + 6) continue
     const z0 = a.firstBayZ
     const length = bayZ(a, a.bays) - z0
     out.push({ kind: 'drain', x: (a.x + b.x) / 2 + 1.6, z: z0 + length / 2, length, width: 0.4, alongX: false, strength: 0.35 })
@@ -125,9 +125,11 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   }
   // the access road belongs to the scenery around the terminal: no wear on it; the turnaround and the lane links are curves
   const access = landside.access
-  const bent = (e: { zone: string | null }) => /^ls:(loop|LI@|LO@)/.test(e.zone ?? '')
-  const { roadInZ, roadOutZ, westX, eastX, kioskZ, queueX, queueHeadZ } = landside.gate
-  const LINK_M = 14 // how far along either road a link's curve reaches
+  const bent = (e: { zone: string | null }) => /^ls:(loop|LI@|LO@|ST)/.test(e.zone ?? '')
+  const { westX, eastX, kioskZ, queueX, queueHeadZ } = landside.gate
+  const { dir, stretches } = landside
+  const far = stretches[stretches.length - 1]
+  const LINK_M = 14 * dir // how far along either road a link's curve reaches
   // the outbound road's own tracks start where the turnaround's curve has joined it
   const turnaround = landside.loop.length > 0
   const joinId = turnaround ? landside.out['ls:LP4'][0].to : null
@@ -138,13 +140,17 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
     oil(s.x, s.z + STALL_LENGTH_M / 2 - 2, 3, 1.8, 5)
     // trucks back in from the east and leave to the east: one arc joins the spur to the manoeuvring lane
     const lane = landside.nodes[landside.stallJunction[s.id]]
-    curved([{ x: lane.x, z: lane.z - TRUCK_TURN_RADIUS_M }, lane, { x: lane.x + TRUCK_TURN_RADIUS_M, z: lane.z }], 0.2)
+    curved([{ x: lane.x, z: lane.z - TRUCK_TURN_RADIUS_M }, lane, { x: lane.x + dir * TRUCK_TURN_RADIUS_M, z: lane.z }], 0.2)
   }
   for (const l of landside.lanes) {
+    const { roadInZ } = stretches.find((s) => s.laneZ === l.z)!
     curved([{ x: l.inX - LINK_M, z: roadInZ }, { x: l.inX, z: roadInZ }, { x: l.inX, z: l.z }, { x: l.inX + LINK_M, z: l.z }], 0.2)
     curved([{ x: l.outX - LINK_M, z: l.z }, { x: l.outX, z: l.z }, { x: l.outX, z: roadInZ }, { x: l.outX + LINK_M, z: roadInZ }], 0.2)
   }
-  if (turnaround) curved([{ x: eastX, z: roadInZ }, ...landside.loop, { x: eastX - LINK_M, z: roadOutZ }], 0.3)
+  if (turnaround) curved([{ x: eastX, z: far.roadInZ }, ...landside.loop, { x: eastX - LINK_M, z: far.roadOutZ }], 0.3)
+  // round the steps of the road (#602)
+  for (const [i, s] of stretches.slice(1).entries())
+    for (const [x, z0, z1] of [[s.inX, stretches[i].roadInZ, s.roadInZ], [s.outX, stretches[i].roadOutZ, s.roadOutZ]]) curved([{ x: x - LINK_M, z: z0 }, { x, z: z0 }, { x, z: z1 }, { x: x + LINK_M, z: z1 }], 0.3)
   if (landside.exitRoad) {
     // each out lane joins the exit road round a corner; the last one's tracks go all the way
     const { z, toX, endZ } = landside.exitRoad
@@ -158,12 +164,16 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   for (const l of [...landside.inLanes, ...landside.outLanes]) oil(l.x, kioskZ + (l.direction === 'in' ? 3 : -3), 3, 1.6, 8)
   for (let i = 0; i < 6; i++) oil(queueX, queueHeadZ + i * 19, 2, 1.8, 6)
   // repairs: a rectangle of newer, darker asphalt every so often, inside one lane
-  for (const z of new Set([roadInZ, roadOutZ])) {
-    for (let x = westX + 30 * random(); x < eastX - 12; x += 25 + 70 * random()) {
-      const length = 2 + 5 * random()
-      out.push({ kind: 'patch', x: x + length / 2, z: z + (random() < 0.5 ? -1 : 1) * 1.7, length, width: 1.4 + 1.2 * random(), alongX: true, strength: 0.1 + 0.1 * random() })
+  stretches.forEach((s, i) => {
+    const [nearX, farX] = [i === 0 ? westX : s.inX, stretches[i + 1]?.inX ?? eastX]
+    const [x0, x1] = [Math.min(nearX, farX), Math.max(nearX, farX)]
+    for (const z of new Set([s.roadInZ, s.roadOutZ])) {
+      for (let x = x0 + 30 * random(); x < x1 - 12; x += 25 + 70 * random()) {
+        const length = 2 + 5 * random()
+        out.push({ kind: 'patch', x: x + length / 2, z: z + (random() < 0.5 ? -1 : 1) * 1.7, length, width: 1.4 + 1.2 * random(), alongX: true, strength: 0.1 + 0.1 * random() })
+      }
     }
-  }
+  })
   return out
 }
 

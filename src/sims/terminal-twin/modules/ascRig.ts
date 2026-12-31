@@ -50,6 +50,11 @@ export function ascScaleY(tiers: number): number {
   return Math.max(1, (travelHoistM({ tiers }) + HC_HEIGHT_M) / ASC_MODEL.restAttachY)
 }
 
+/** The bridge between here and its middle stretches when a crane is wider than the model; the legs beyond move outwards whole (m). */
+const LEGS_FROM_M = 10.5
+/** Where a point `x` m from the middle of the model's gantry goes on a crane `extra` m wider. */
+export const widenedX = (x: number, extra: number): number => (Math.abs(x) <= LEGS_FROM_M ? x * (1 + extra / 2 / LEGS_FROM_M) : x + (Math.sign(x) * extra) / 2)
+
 export interface AscRigInput {
   /** Trolley offset across the rows from the block centre line (m). */
   trolleyX: number
@@ -60,6 +65,8 @@ export interface AscRigInput {
   carrying: boolean
   /** The model's vertical stretch (`ascScaleY`). */
   scaleY: number
+  /** How much wider than the model the crane is (`extraSpanM`); absent = 0. */
+  extraSpanM?: number
 }
 
 export interface AscRigValues {
@@ -92,7 +99,7 @@ export function ascRigValues(p: AscRigInput): AscRigValues {
   const hoistM = clamp(p.attachY / p.scaleY - ASC_MODEL.restAttachY, minM, ASC_MODEL.hoistMaxM)
   return {
     gantryZ: p.gantryZ,
-    trolleyX: clamp(p.trolleyX, ASC_MODEL.trolleyMinM, ASC_MODEL.trolleyMaxM),
+    trolleyX: clamp(p.trolleyX, ASC_MODEL.trolleyMinM - (p.extraSpanM ?? 0) / 2, ASC_MODEL.trolleyMaxM + (p.extraSpanM ?? 0) / 2),
     hoistM,
     ropeScale: ropeScaleFor(hoistM),
     twistRad: p.carrying ? ASC_MODEL.twistLockedRad : 0,

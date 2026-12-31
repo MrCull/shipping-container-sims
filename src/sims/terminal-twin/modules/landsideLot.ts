@@ -59,8 +59,11 @@ function seeded(seed: number): () => number {
 
 /** The lot of a scenario, or null when there is no room for one. */
 export function lotLayout(g: LandsideGraph): LotLayout | null {
-  const x0 = Math.max(...(g.farExit ? [] : g.outLanes.map((l) => l.x)), ...g.inLanes.map((l) => l.x), g.gate.queueX) + CLEAR.gateX
-  const x1 = Math.min(g.gate.eastX, x0 + MAX_LENGTH_M)
+  // on the far side of the gate from its office, along the outbound road up to its first step
+  const gateXs = [...(g.farExit ? [] : g.outLanes.map((l) => l.x)), ...g.inLanes.map((l) => l.x), g.gate.queueX].map((x) => x * g.dir)
+  const near = Math.max(...gateXs) + CLEAR.gateX
+  const end = Math.min((g.stretches[1]?.inX ?? g.gate.eastX) * g.dir, near + MAX_LENGTH_M)
+  const [x0, x1] = g.dir === 1 ? [near, end] : [-end, -near]
   const z0 = g.gate.roadOutZ + CLEAR.roadZ
   const z1 = z0 + LOT_DEPTH_M
   if (x1 - x0 < 60 || (g.access && z1 > g.access.z - CLEAR.accessZ)) return null

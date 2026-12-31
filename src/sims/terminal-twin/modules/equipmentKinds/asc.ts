@@ -1,7 +1,7 @@
 /** Automated stacking crane (ASC): bounds, inspector view, dev-API state and its scene renderer (procedural placeholder, then the rigged GLB). */
 import * as THREE from 'three'
-import type { AscState } from '../../engine'
-import { AscRig, loadAscModel } from '../ascAssets'
+import { ascSpanM, extraSpanM, type AscState } from '../../engine'
+import { AscRig, loadAscModel, widenAscModel } from '../ascAssets'
 import { ASC_MODEL, ascScaleY, HC_HEIGHT_M } from '../ascRig'
 import type { EntityView } from '../entityInspector'
 import { ASC, ascHeightM } from '../equipmentDims'
@@ -18,6 +18,7 @@ interface AscParts {
   blockX: number
   height: number
   tiers: number
+  extraSpan: number
   rig?: AscRig
 }
 
@@ -31,12 +32,15 @@ class AscRenderer implements KindRenderer {
     for (const id of host.model.ascIds) {
       this.addAsc(id)
       // Amber beacons at the model's `beaconMounts` (outer face of each leg), stretched with the model for tall blocks.
-      host.beacons.add(id, ascBeaconOffsets(ascScaleY(host.model.blockOfAsc(id).tiers)))
+      host.beacons.add(id, ascBeaconOffsets(ascScaleY(host.model.blockOfAsc(id).tiers), extraSpanM(host.model.blockOfAsc(id).rows)))
     }
     if (host.model.ascIds.length > 0) {
       loadAscModel().then(
-        (ascModel) => {
+        (loaded) => {
           if (host.isDisposed()) return
+          // every block of a terminal has the same rows
+          const ascModel = widenAscModel(loaded, extraSpanM(host.model.blockOfAsc(host.model.ascIds[0]!).rows))
+          if (ascModel !== loaded) ascModel.source.traverse((o) => (o as THREE.Mesh).isMesh && host.track((o as THREE.Mesh).geometry))
           for (const [id, entry] of this.ascs) {
             entry.rig = new AscRig(ascModel, id)
             entry.group.visible = false
@@ -57,6 +61,7 @@ class AscRenderer implements KindRenderer {
     const track = this.host.track.bind(this.host)
     const block = this.host.model.blockOfAsc(id)
     const height = ascHeightM(block)
+    const span = ascSpanM(block.rows)
     const group = new THREE.Group()
     group.name = id
     const frame = track(new THREE.MeshStandardMaterial({ color: '#2f6fb3', roughness: 0.55, metalness: 0.25 }))
@@ -70,18 +75,18 @@ class AscRenderer implements KindRenderer {
       return m
     }
     for (const side of [-1, 1]) {
-      const x = (side * ASC.span) / 2
+      const x = (side * span) / 2
       box(ASC.legWidth, height, ASC.legWidth, frame, x, height / 2, -ASC.legLength / 2 + 0.5)
       box(ASC.legWidth, height, ASC.legWidth, frame, x, height / 2, ASC.legLength / 2 - 0.5)
       box(ASC.legWidth * 1.4, 0.6, ASC.legLength + 1, dark, x, 0.4, 0) // bogie
       box(ASC.legWidth, 0.8, ASC.legLength, accent, x, height * 0.55, 0) // leg tie
     }
-    box(ASC.span + 6, ASC.girderHeight, ASC.girderDepth, frame, 0, height + ASC.girderHeight / 2, 0)
+    box(span + 6, ASC.girderHeight, ASC.girderDepth, frame, 0, height + ASC.girderHeight / 2, 0)
     const trolley = box(3.2, 1.2, ASC.girderDepth - 0.4, accent, 0, height + ASC.girderHeight + 0.6, 0)
     const ropes = box(0.12, 1, 0.12, dark, 0, 0, 0)
     const spreader = box(6.4, 0.35, 2.6, accent, 0, 0, 0)
     this.host.scene.add(group)
-    this.ascs.set(id, { group, trolley, spreader, ropes, blockX: block.x, height: height + ASC.girderHeight, tiers: block.tiers })
+    this.ascs.set(id, { group, trolley, spreader, ropes, blockX: block.x, height: height + ASC.girderHeight, tiers: block.tiers, extraSpan: extraSpanM(block.rows) })
   }
 
   update(frame: KindFrame): void {
@@ -109,6 +114,7 @@ class AscRenderer implements KindRenderer {
           attachY,
           carrying: boxHeight !== undefined,
           tiers: parts.tiers,
+          extraSpanM: parts.extraSpan,
           spreader,
         })
         offerHeroEquipmentAtLod0(frame, id, 'asc', parts.rig.rigState.lod, parts.rig.heroMount)
@@ -178,7 +184,7 @@ export const ascKind: EquipmentKindDef<'asc'> = {
     // The ASC GLB's overall box (rails to e-house roof), stretched for blocks taller than the model's design stack.
     const block = model.blockOfAsc(id)
     const height = ASC_MODEL.heightM * ascScaleY(block.tiers)
-    return { x: block.x, y: height / 2, z: model.ascPose(id, time).z, sx: ASC_MODEL.widthM, sy: height, sz: ASC_MODEL.lengthM, yaw: 0 }
+    return { x: block.x, y: height / 2, z: model.ascPose(id, time).z, sx: ASC_MODEL.widthM + extraSpanM(block.rows), sy: height, sz: ASC_MODEL.lengthM, yaw: 0 }
   },
   sceneState: (model, id, t) => ({ status: model.statusAt('asc', id, t), ...model.ascPose(id, t), gantrying: model.isGantrying(id, t) }),
   describe: (state) => ascView(state as AscState),

@@ -3,7 +3,7 @@
  * (quay extent, the yard's bounding box, the gate and stalls, the whole terminal), never fixed coordinates, so it fits
  * every preset and fixture. Pure TS: the scene host turns a pose into camera and orbit-target positions.
  */
-import { BLOCK_ROWS, ROW_PITCH_M, stacksEndZ } from '../engine'
+import { ROW_PITCH_M, stacksEndZ } from '../engine'
 import type { SceneModel, Vec3 } from './sceneModel'
 
 export const VIEW_PRESETS = ['quay', 'yard', 'gate', 'trains', 'overview'] as const
@@ -35,7 +35,7 @@ export const CAMERA_FOV_DEG = 45
 /** Water side of the quay shown by the Quay view (m). */
 const SEA_MARGIN_M = 60
 const STS_MARGIN_M = 60
-const BLOCK_HALF_WIDTH_M = (BLOCK_ROWS * ROW_PITCH_M) / 2 + 6
+const blockHalfWidthM = (b: { rows: number }): number => (b.rows * ROW_PITCH_M) / 2 + 6
 const GATE_MARGIN_M = 25
 /** Camera direction: from the landward side, 45-ish degrees up. */
 const DIRECTION = normalise({ x: 0.3, y: 0.75, z: 0.6 })
@@ -64,8 +64,8 @@ function yardRegion(model: SceneModel): ViewRegion | null {
   const blocks = model.blockList
   if (blocks.length === 0) return null
   return {
-    minX: Math.min(...blocks.map((b) => b.x)) - BLOCK_HALF_WIDTH_M,
-    maxX: Math.max(...blocks.map((b) => b.x)) + BLOCK_HALF_WIDTH_M,
+    minX: Math.min(...blocks.map((b) => b.x - blockHalfWidthM(b))),
+    maxX: Math.max(...blocks.map((b) => b.x + blockHalfWidthM(b))),
     minZ: Math.min(...blocks.map((b) => b.wtpZ)),
     maxZ: Math.max(...blocks.map((b) => stacksEndZ(b))),
   }
@@ -74,8 +74,8 @@ function yardRegion(model: SceneModel): ViewRegion | null {
 function gateRegion(model: SceneModel): ViewRegion | null {
   const ls = model.landside
   if (!ls) return null
-  const xs = [ls.gate.westX, ls.gate.eastX, ls.gate.queueX + 20, ...ls.stalls.map((s) => s.x), ...ls.loop.map((p) => p.x)]
-  const zs = [ls.gate.kioskZ, ls.gate.entryZ, ls.gate.roadInZ, ls.gate.roadOutZ, ...ls.stalls.map((s) => s.z), ...ls.loop.map((p) => p.z), ...(ls.access ? [ls.access.z] : [])]
+  const xs = [ls.gate.westX, ls.gate.eastX, ls.gate.queueX + 20 * ls.dir, ...ls.stalls.map((s) => s.x), ...ls.loop.map((p) => p.x)]
+  const zs = [ls.gate.kioskZ, ls.gate.entryZ, ls.gate.roadInZ, ls.gate.roadOutZ, ls.stretches[ls.stretches.length - 1]!.roadInZ, ...ls.stalls.map((s) => s.z), ...ls.loop.map((p) => p.z), ...(ls.access ? [ls.access.z] : [])]
   return {
     minX: Math.min(...xs) - GATE_MARGIN_M,
     maxX: Math.max(...xs) + GATE_MARGIN_M,

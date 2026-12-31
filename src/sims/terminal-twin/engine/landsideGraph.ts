@@ -686,6 +686,14 @@ function mirrored(g: LandsideGraph): LandsideGraph {
   return g
 }
 
+/** The corners of the inbound or outbound road from the gate to its far end: two points, and two more a step (#602). */
+export function roadLine(g: LandsideGraph, road: 'in' | 'out', fromX: number, toX = g.gate.eastX): { x: number; z: number }[] {
+  const z = (s: RoadStretch) => (road === 'in' ? s.roadInZ : s.roadOutZ)
+  const at = (s: RoadStretch) => (road === 'in' ? s.inX : s.outX)
+  const steps = g.stretches.slice(1).flatMap((s, i) => [{ x: at(s), z: z(g.stretches[i]) }, { x: at(s), z: z(s) }])
+  return [{ x: fromX, z: z(g.stretches[0]) }, ...steps, { x: toX, z: z(g.stretches[g.stretches.length - 1]) }]
+}
+
 const cache = new WeakMap<ScenarioConfig, LandsideGraph>()
 
 /** The (cached) landside graph of a config object. Do not mutate a config after creating a simulation from it. */

@@ -12,7 +12,7 @@ import { readGlbJson } from '../cli/assets/glb'
 import { blockSpecs, buildLandsideGraph, laneGraphOf, railEndZ, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, wtpPadLayout, type LandsideGraph } from '../engine'
 import { backdropModelAssets, buildBackdrop } from '../modules/backdrop'
 import { INFRA, INFRA_ASSET_NAMES, type InfraAssets, type InfraKey } from '../modules/infrastructureAssets'
-import { BLOCK_FOOTPRINT_HALF_X_M, buildingPlacements, countByKey, gateLaneSlots, gatePlacements, distanceToTruckPathM, infrastructurePlacements, landsideMastSpots, MAST_ROAD_CLEARANCE_M, mastSpots, quayPlacements, type InfraLayoutInput } from '../modules/infrastructureLayout'
+import { footprintHalfXM, buildingPlacements, countByKey, gateLaneSlots, gatePlacements, distanceToTruckPathM, infrastructurePlacements, landsideMastSpots, MAST_ROAD_CLEARANCE_M, mastSpots, quayPlacements, type InfraLayoutInput } from '../modules/infrastructureLayout'
 import { assetNamesFor, InfrastructureScene } from '../modules/infrastructureRenderer'
 import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
@@ -239,7 +239,7 @@ describe('instancing and draw calls', () => {
       const i = layoutInput(config)
       const spots = mastSpots(i)
       for (const b of i.blocks) {
-        const inside = spots.filter(([x, z]) => Math.abs(x - b.x) < BLOCK_FOOTPRINT_HALF_X_M && z >= b.wtpZ - 16 && z <= railEndZ(b))
+        const inside = spots.filter(([x, z]) => Math.abs(x - b.x) < footprintHalfXM(b) && z >= b.wtpZ - 16 && z <= railEndZ(b))
         expect(inside, `${b.id}`).toEqual([])
       }
     })
@@ -247,7 +247,7 @@ describe('instancing and draw calls', () => {
       const i = layoutInput(config)
       const spots = mastSpots(i)
       for (const b of i.blocks) {
-        const beside = spots.filter(([x, z]) => Math.abs(x - b.x) >= BLOCK_FOOTPRINT_HALF_X_M && Math.abs(x - b.x) <= BLOCK_FOOTPRINT_HALF_X_M + 40 && z >= b.wtpZ && z <= railEndZ(b))
+        const beside = spots.filter(([x, z]) => Math.abs(x - b.x) >= footprintHalfXM(b) && Math.abs(x - b.x) <= footprintHalfXM(b) + 40 && z >= b.wtpZ && z <= railEndZ(b))
         expect(beside.length, `${b.id}`).toBeGreaterThan(0)
       }
     })

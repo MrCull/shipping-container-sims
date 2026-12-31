@@ -42,6 +42,10 @@ export type {
 } from './state'
 export {
   BLOCK_ROWS,
+  ascSpanM,
+  extraSpanM,
+  maxTransferStalls,
+  yardRows,
   ROW_PITCH_M,
   BAY_PITCH_M,
   TIER_PITCH_M,
@@ -95,7 +99,7 @@ export { laydownEdgeZ } from './hatch'
 export { bodiesMeet, SHC_BODY_HALF_WIDTH_M } from './shcClearance'
 export { crossingOpen, gantryClearAt, railCrossings } from './craneClearance'
 export type { LaneGraph, LaneNode, LaneEdge, ConflictZone, WtpPadLayout } from './laneGraph'
-export { buildLandsideGraph, landsideGraphOf, landsideRoute, hasLandside, stallReverseOf, DEFAULT_STALL_REVERSE, queueSlotZ, queueSlotAt, QUEUE_PITCH_M, OUT_ROAD_SECTION_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, GATE_ISLAND_W_M, HOLDING_PITCH_M, TRUCK_TURN_RADIUS_M, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M } from './landsideGraph'
+export { buildLandsideGraph, landsideGraphOf, landsideRoute, roadLine, hasLandside, stallReverseOf, DEFAULT_STALL_REVERSE, queueSlotZ, queueSlotAt, QUEUE_PITCH_M, OUT_ROAD_SECTION_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, GATE_ISLAND_W_M, HOLDING_PITCH_M, TRUCK_TURN_RADIUS_M, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M } from './landsideGraph'
 export type { LandsideGraph, LandsideNode, LandsideEdge, LandsideZone, GateLaneLayout, HoldingLayout } from './landsideGraph'
 export { soonerByWaiting, type WaitCrane } from './subsystems/craneWait'
 export { neighbourBaysNear } from './subsystems/neighbourBays'
