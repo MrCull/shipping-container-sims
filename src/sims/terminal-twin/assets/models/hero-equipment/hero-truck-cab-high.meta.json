@@ -5,18 +5,18 @@
   "generator": "src/sims/terminal-twin/assets/generators/build.py --only hero-equipment",
   "units": "m",
   "dimensions": {
-    "lengthM": 6.487,
-    "widthM": 3.11,
-    "heightM": 4.3,
+    "lengthM": 5.998,
+    "widthM": 3.1,
+    "heightM": 4.05,
     "boundsMin": [
-      3.0,
+      3.785,
       0.0,
-      -1.555
+      -1.55
     ],
     "boundsMax": [
-      9.487,
-      4.3,
-      1.555
+      9.7833,
+      4.05,
+      1.55
     ],
     "tag": "A",
     "source": "the fifth_wheel subtree of truck-cab-high.glb LOD0 (same origin, axes and extents; tests/hero-truck-asset.test.ts compares them)"
@@ -69,7 +69,7 @@
       "parent": "fifth_wheel",
       "role": "mesh",
       "livery": true,
-      "description": "truck.py tractor plus glazing seals, wipers, mirror glass and kerb mirror, grille bars, step treads and grab handles, exhaust heat shield, fifth-wheel ramps and lock"
+      "description": "the tractor of cab.py with finer curves"
     },
     {
       "name": "steer_fl",
@@ -419,7 +419,7 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 7726,
+      "triangles": 11873,
       "meshes": 4,
       "material": "truck_atlas"
     }
@@ -438,7 +438,9 @@
   ],
   "cab": {
     "shape": "high",
-    "heightM": 3.95,
+    "heightM": 3.94,
+    "maker": "Volvo",
+    "model": "Volvo FH 4x2T, Globetrotter XL cab",
     "tag": "A"
   },
   "liveries": [
@@ -468,18 +470,18 @@
     },
     {
       "index": 3,
-      "maker": "MAN",
+      "maker": "Volvo",
       "cabColour": "#2c3f4e",
       "chassisColour": "#2b2e33",
-      "typeface": "Montserrat-ExtraBold",
+      "typeface": "Montserrat-SemiBold",
       "tag": "A"
     },
     {
       "index": 4,
-      "maker": "Mercedes-Benz",
+      "maker": "Scania",
       "cabColour": "#b7bcc2",
       "chassisColour": "#2b2e33",
-      "typeface": "Montserrat-SemiBold",
+      "typeface": "Archivo-ExtraBold",
       "tag": "A"
     },
     {

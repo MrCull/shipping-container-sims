@@ -20,11 +20,11 @@ function boxes(list: Box[]): THREE.BufferGeometry {
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { jaggedRidge, ridge } from '../../modules/backdropGeometry'
-import { unlitAtNight } from '../../modules/floodlight'
 import { withGroundDetail } from '../../modules/groundDetail'
 import { createFacadeMaterial } from '../../modules/facadeMaterial'
+import { buildParkedCars } from '../../modules/parkedCars'
 import { buildParkedTrucks } from '../../modules/parkedTrucks'
-import { buildTrees, type TreeSpot } from '../../modules/trees'
+import { treeMaterials, Trees, type TreeSpot } from '../../modules/trees'
 import { QUAY_ABOVE_WATER_M } from '../../scenario/vesselClasses'
 import type { SceneryContext, TerminalScenery } from '../types'
 import { NORTH_QUAY_LENGTH_M, ROCK, SURROUNDINGS, TTI_GROUND, TTI_ROAD_NORTH_END_X } from './constants'
@@ -38,7 +38,7 @@ const surroundings = () => (built ??= { land: landGeometry(), town: townGeometry
 
 export const TTI_SCENERY: TerminalScenery = {
   kind: 'tti',
-  parts: ['coast', 'rock', 'hills', 'northQuay', 'shore', 'anchorage', 'tanks', 'landside', 'port', 'parkedTrucks', 'fields', 'town', 'trees', 'tarmacSouth', 'northGround', 'seaChannel', 'basinWalls'],
+  parts: ['coast', 'rock', 'hills', 'northQuay', 'shore', 'anchorage', 'tanks', 'landside', 'port', 'parkedTrucks', 'parkedCars', 'fields', 'town', 'trees', 'tarmacSouth', 'northGround', 'seaChannel', 'basinWalls'],
   modelParts: {
     rock: 'backdrop-rock',
     coast: 'backdrop-coast',
@@ -86,19 +86,20 @@ export const TTI_SCENERY: TerminalScenery = {
     ctx.group.add(townGroup)
     // the lorries cast shadows on the truck park
     ctx.add('port', port.geometry, facade, 0, 0, 0).receiveShadow = true
-    ctx.group.add(buildParkedTrucks(port.trucks, PLOT_Y, track))
+    ctx.group.add(buildParkedTrucks(port.trucks, PLOT_Y, track), buildParkedCars(port.cars, PLOT_Y, track))
     // over the concrete it lies on, also from kilometres away
     const field = withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetUnits: -4 })), 'country')
     ctx.add('fields', port.fields, field, 0, 0, 0)
     const trees = new THREE.Group()
     trees.name = 'trees'
-    const leaves = track(unlitAtNight(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true })))
+    const leaves = treeMaterials(track)
     // the port's, the north shore's and the inland ones apart: a camera facing the sea draws neither of the last two
     const isNorth = (t: TreeSpot) => t.x < -TTI_GROUND.greenStartM
     for (const spots of [port.trees, town.trees.filter(isNorth), town.trees.filter((t) => !isNorth(t))]) {
-      const mesh = track(buildTrees(spots, leaves))
-      track(mesh.geometry)
-      trees.add(mesh)
+      for (const kind of ['pine', 'broadleaf'] as const) {
+        const own = spots.filter((t) => t.kind === kind)
+        if (own.length > 0) trees.add(new Trees(own, kind, leaves, track))
+      }
     }
     ctx.group.add(trees)
     // The built ground (#147), after the aerial photo: tarmac south, a sea channel at the sea's level, then grey ground north of it.

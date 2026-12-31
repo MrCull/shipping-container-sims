@@ -115,7 +115,7 @@ def sidecar(info):
         nodes.append({'name': 'wheel_r', 'parent': 'fifth_wheel', 'role': 'rig', 'pivot': _gl((T.DRIVE_X, 0, T.R)), 'axis': '+Z',
                       'description': 'drive axle, dual tyres both sides; ' + axle_note})
         limits['wheel_r'] = {'type': 'rotation', 'axis': '+Z', 'minDeg': -360, 'maxDeg': 360, 'rest': 0, 'continuous': True, 'tag': 'A'}
-    front_x = T.CAB_X1 + 0.12 if truck else T.PIN_X_END + 0.12
+    front_x = T.CAB_X1 if truck else T.PIN_X_END + 0.12
     length = front_x - T.REAR_X
     meta = {
         'asset': name,
@@ -124,7 +124,7 @@ def sidecar(info):
         'generator': 'src/sims/terminal-twin/assets/generators/build.py --only trucks',
         'units': 'm',
         'dimensions': {'lengthM': round(length, 3), 'widthM': 2.55, 'heightM': info['height'], 'tag': 'A',
-                       'reason': 'generic European tractor and 3-axle 40 ft skeletal chassis; no manufacturer drawing (rear of chassis to cab bumper, within the 16.5 m EU limit)'},
+                       'reason': 'European tractor (see cab.model) and 3-axle 40 ft skeletal chassis; no manufacturer drawing (rear of chassis to cab bumper, within the 16.5 m EU limit)'},
         'axes': {'up': '+Y', 'length': '+X (cab end)', 'width': '+Z', 'origin': 'ground contact below the centre of a 40 ft box on the chassis', 'handedness': 'right-handed, glTF'},
         'nodes': nodes,
         'travelLimits': limits,
@@ -159,7 +159,7 @@ def sidecar(info):
         meta['fifthWheel'] = {'node': 'fifth_wheel', 'pivot': _gl((T.KING_X, 0, 0)), 'maxArticulationDeg': T.MAX_ARTIC_DEG, 'tag': 'A'}
         meta['branding'] = {'wordmarks': sorted({l['maker'] for l in T.LIVERIES}), 'operatorBranding': False, 'tag': 'A',
                             'note': 'truck maker names set in open-licence typefaces on the grille and doors; no logo artwork; no haulier names'}
-        meta['cab'] = {'shape': cab, 'heightM': T.CABS[cab]['height'], 'tag': 'A'}
-        meta['provenance'].append({'fact': 'cab-over cab shapes (high sleeper, mid sleeper, day cab) with maker wordmarks', 'tag': 'P', 'source': 'public photographs of Volvo, Scania, DAF, MAN and Mercedes-Benz tractors (not committed)'})
+        meta['cab'] = {'shape': cab, 'heightM': T.CABS[cab]['height'], 'maker': T.CABS[cab]['maker'], 'model': T.CABS[cab]['model'], 'tag': 'A'}
+        meta['provenance'].append({'fact': 'tractor modelled on the ' + T.CABS[cab]['model'], 'tag': 'A', 'reason': 'published overall figures and the shape of its front from memory; no drawing and no photo used'})
         meta['provenance'].append({'fact': 'steering to 35 degrees, articulation up to 40 degrees', 'tag': 'A'})
     return meta

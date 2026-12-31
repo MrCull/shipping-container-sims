@@ -58,17 +58,23 @@ class MeshBuilder:
         self.faces = []
         self.smooth = []
         self.uvs = [[] for _ in range(uv_layers)]
+        self.normals = {}    # optional rounded normals per vertex index; other faces keep their own
         self.shade = None    # optional grey per vertex (0..1), written as the colour attribute (glTF COLOR_0)
 
-    def quad(self, points, uv0, uv1=None, outward=None):
+    def quad(self, points, uv0, uv1=None, outward=None, normals=None):
         pts = [mathutils.Vector(p) for p in points]
         uv_sets = [list(uv0)] + ([list(uv1)] if uv1 is not None else [])
+        own = list(normals) if normals is not None else None
         if outward is not None:
             n = (pts[1] - pts[0]).cross(pts[2] - pts[0])
             if n.dot(mathutils.Vector(outward)) < 0:
                 pts.reverse()
                 uv_sets = [list(reversed(u)) for u in uv_sets]
+                if own:
+                    own.reverse()
         base = len(self.verts)
+        if own:
+            self.normals.update({base + i: n for i, n in enumerate(own)})
         self.verts.extend(tuple(round(c, 6) for c in p) for p in pts)
         self.faces.append(tuple(range(base, base + len(pts))))
         self.smooth.append(False)
@@ -171,6 +177,7 @@ class MeshBuilder:
     def extend(self, other):
         """Appends another builder's faces (same UV layer count)."""
         base = len(self.verts)
+        self.normals.update({base + i: n for i, n in other.normals.items()})
         self.verts.extend(other.verts)
         self.faces.extend(tuple(base + i for i in f) for f in other.faces)
         self.smooth.extend(other.smooth)
@@ -188,6 +195,11 @@ class MeshBuilder:
                 uv_layer.data[i].uv = uvs[loop.vertex_index]
         for poly, smooth in zip(mesh.polygons, self.smooth):
             poly.use_smooth = smooth
+        if self.normals:
+            for poly in mesh.polygons:
+                if all(v in self.normals for v in poly.vertices):
+                    poly.use_smooth = True
+            mesh.normals_split_custom_set_from_vertices([tuple(self.normals.get(i, (0, 0, 0))) for i in range(len(self.verts))])
         if self.shade is not None:
             colour = mesh.color_attributes.new(name='Shade', type='BYTE_COLOR', domain='POINT')
             for i, g in enumerate(self.shade):

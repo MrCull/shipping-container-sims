@@ -10,6 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { LandsideGraph } from '../engine'
 import { withGroundDetail } from './groundDetail'
 import { ParkedVehicles, type ParkedSpot } from './parkedVehicles'
+import { instancedTruckMaterial, liveryColours, liveryShift, truckPart } from './truckAssets'
 import { StaticBatch, GROUND_ROTATION_X } from './staticBatch'
 
 export interface Rect {
@@ -45,7 +46,11 @@ export const LOT_DEPTH_M = 2 * (BAY.depth + MARGIN_M) + ROW_GAP_M
 const MAX_LENGTH_M = 360
 /** Share of the bays taken, in clusters. */
 const FILL = 0.7
-const TRAILER_COLOURS = ['#5b626a', '#6d3a34', '#3c5470', '#7d7f80', '#4a4f55']
+/** The trailers wear the chassis colours of these truck liveries. */
+const TRAILER_LIVERIES = [2, 1, 5, 2, 0]
+const TRAILER_COLOURS = TRAILER_LIVERIES.map((l) => liveryColours(l).chassis)
+/** Within this a trailer is the truck model's own chassis (m). */
+const MODEL_WITHIN_M = 55
 
 function seeded(seed: number): () => number {
   let s = seed
@@ -168,13 +173,25 @@ export function buildLandsideLot(layout: Omit<LotLayout, 'trailerPark'> & { trai
   for (const m of batch.build(track)) group.add(m)
 
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 })
-  group.add(new ParkedVehicles(layout.trailers, {
+  const park = new ParkedVehicles(layout.trailers, {
     name: 'parkedTrailers',
     near: nearTrailerGeometry(),
     far: farTrailerGeometry(),
     material,
     y: 0.04,
     paint: { instanceColor: (i) => TRAILER_COLOURS[layout.trailers[i].colour] },
-  }, track))
+  }, track)
+  park.useTruckModels = (models) =>
+    park.addCloseUp([{
+      // the model faces +x with its axles at -3.4 to -6 m; here they are at WHEEL.axles, facing +z
+      geometry: truckPart(models, 'high', 0, 'chassis').rotateY(-Math.PI / 2).translate(0, 0, 1),
+      material: instancedTruckMaterial(models),
+      has: () => true,
+      fromM: 0,
+      toM: MODEL_WITHIN_M,
+      replaces: true,
+      paint: { liveryTile: (i) => liveryShift(TRAILER_LIVERIES[layout.trailers[i].colour]) },
+    }])
+  group.add(park)
   return group
 }

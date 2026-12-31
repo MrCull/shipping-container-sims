@@ -217,15 +217,17 @@ def build_hero_equipment(out_dir, previews=True, samples=32):
     # Hero truck (#276): the chassis alone and the tractor of each cab shape, in the truck livery atlas (tile 0).
     truck_atlas_png = os.path.join(tmp, 'truck-atlas.png')
     TM.render_atlas(truck_atlas_png, FONTS)
+    truck_surface_png = os.path.join(tmp, 'truck-surface.png')
+    TR.write_surface_map(truck_surface_png)
     # (cab shape or None for the chassis, builder, preview camera location and target)
     trucks = [(None, HTR.build_chassis, (-9.0, -12.0, 4.5), (-1.0, 0, 0.9))] + \
-             [(cab, lambda atlas, cab=cab: HTR.build_cab(atlas, cab), (14.5, -7.5, 4.0), (7.5, 0, 1.6)) for cab in TR.CABS]
+             [(cab, lambda atlas, surface, cab=cab: HTR.build_cab(atlas, surface, cab), (14.5, -7.5, 4.0), (7.5, 0, 1.6)) for cab in TR.CABS]
     for cab, build, loc, tgt in trucks:
         B.reset_scene()
         atlas = B.load_image(truck_atlas_png, name='truck-atlas')
-        root, info = build(atlas)
+        root, info = build(atlas, B.load_image(truck_surface_png, non_color=True, name='truck-surface'))
         print(f'[hero-equipment] {info["name"]}: {info["triangles"]} tris, {info["meshes"]} meshes', flush=True)
-        B.export_glb(root, os.path.join(out_dir, f'{info["name"]}.glb'))
+        B.export_glb(root, os.path.join(out_dir, f'{info["name"]}.glb'), vertex_color='ACTIVE')
         write_json(os.path.join(out_dir, f'{info["name"]}.meta.json'), HTR.sidecar(info, HTR.source_facts(cab)))
         if previews:
             cam, _ = B.setup_preview_stage(ground_size=80.0)
@@ -523,17 +525,19 @@ def build_trucks(out_dir, previews=True, samples=48):
     atlas_png = os.path.join(tmp, 'truck-atlas.png')
     print('[trucks] rendering livery atlas', flush=True)
     TM.render_atlas(atlas_png, FONTS)
+    surface_png = os.path.join(tmp, 'truck-surface.png')
+    TR.write_surface_map(surface_png)
     if previews:
         save_atlas_preview(atlas_png, os.path.join(preview_dir, 'truck-livery-atlas.webp'))
     for cab in list(TR.CABS) + [None]:
         B.reset_scene()
         atlas = B.load_image(atlas_png, name='truck-atlas')
-        root, info = TR.build_truck(atlas, cab)
+        root, info = TR.build_truck(atlas, B.load_image(surface_png, non_color=True, name='truck-surface'), cab)
         name = info['name']
         t = info['triangles']
         print(f'[trucks] {name}: LOD0 {t["LOD0"]} tris, LOD1 {t["LOD1"]} tris, LOD2 {t["LOD2"]} tris', flush=True)
         glb = os.path.join(out_dir, f'{name}.glb')
-        B.export_glb(root, glb)
+        B.export_glb(root, glb, vertex_color='ACTIVE')
         strip_lod_suffix(glb)
         write_json(os.path.join(out_dir, f'{name}.meta.json'), TM.sidecar(info))
         if not previews:
