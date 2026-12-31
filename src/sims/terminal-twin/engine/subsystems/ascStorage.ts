@@ -17,6 +17,7 @@ import { ascIndexOf, type AscJob, type AscState, type SimState, type YardSlotSta
 import {
   blockSpec,
   boxSpan,
+  candidateSlots,
   parseYardSlotId,
   reeferFields,
   reserveFields,
@@ -330,6 +331,8 @@ export function withoutPendingPickups(state: SimState, blockId: string, yard: Si
   return heights
 }
 
+const hasOpenPick = (state: SimState, truckId: string): boolean => state.trucks[truckId]?.legs.some((l) => l.kind === 'pick' && !l.done) === true
+
 /** Ask the yardAllocation decision point for a slot for the box on the pad. */
 function requestAllocation(ctx: EngineContext, job: AscJob): void {
   const { state } = ctx
@@ -340,30 +343,37 @@ function requestAllocation(ctx: EngineContext, job: AscJob): void {
   const pad = stall ? null : blockPadPlace(ctx.config, job.wtpPadId)
   if (!pad && !stall) throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const from = (stall ?? pad) as { x: number; z: number }
+  const request = {
+    containerId: box.id,
+    size: box.size,
+    full: box.full,
+    line: box.line,
+    vesselId: job.vesselId,
+    wtpPadId: pad?.id ?? '',
+    ...(stall ? { stallId: stall.id } : {}),
+    blockId: block.id,
+    bays: block.bays,
+    rows: block.rows,
+    tiers: block.tiers,
+    blockX: block.x,
+    firstBayZ: block.firstBayZ,
+    wtpX: from.x,
+    wtpZ: from.z,
+    heights: withoutPendingPickups(state, block.id, yard),
+    topVessels: yard.topVessels.slice(),
+    stackSpans: stackSpansOf(state, block.id),
+    ...reeferFields(block, box.reefer),
+  }
+  // #184: truck drops keep out of the reserve too (the stall room check does the same), so it stays free for rehandles
+  let reserve = reserveFields(block)
+  // #615: but a truck that also collects a box here can go to no other block and gets that box only once its trailer is empty. With no
+  // other place for its box it would stand there for good, so it may use the reserve; the box it takes away makes room again
+  if (reserve.reservedStacks && job.truckId !== undefined && stall && hasOpenPick(state, job.truckId) && candidateSlots({ ...request, ...reserve }).length === 0) reserve = {}
   ctx.requestDecision(
     'yardAllocation',
     {
-      containerId: box.id,
-      size: box.size,
-      full: box.full,
-      line: box.line,
-      vesselId: job.vesselId,
-      wtpPadId: pad?.id ?? '',
-      ...(stall ? { stallId: stall.id } : {}),
-      blockId: block.id,
-      bays: block.bays,
-      rows: block.rows,
-      tiers: block.tiers,
-      blockX: block.x,
-      firstBayZ: block.firstBayZ,
-      wtpX: from.x,
-      wtpZ: from.z,
-      heights: withoutPendingPickups(state, block.id, yard),
-      topVessels: yard.topVessels.slice(),
-      stackSpans: stackSpansOf(state, block.id),
-      ...reeferFields(block, box.reefer),
-      // #184: truck drops keep out of the reserve too (the stall room check does the same), so it stays free for rehandles
-      ...reserveFields(block),
+      ...request,
+      ...reserve,
       ...(yardGroupingOn(ctx.config) ? { box: yardBoxView(box), stackTops: stackTopsOf(state, block.id) } : {}),
       random: ctx.random('decisions'),
     },

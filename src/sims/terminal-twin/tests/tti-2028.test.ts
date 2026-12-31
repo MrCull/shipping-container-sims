@@ -114,8 +114,8 @@ describe('a way out at the far end of the road', () => {
       for (const b of c.yard!.blocks) b.bays = bays
       return validateScenario(c).errors.map((e) => e.key)
     }
-    expect(errors(71)).toEqual([])
-    expect(errors(72)).toEqual(['setup.check.wayOut'])
+    expect(errors(70)).toEqual([])
+    expect(errors(71)).toEqual(['setup.check.wayOut'])
   })
 
   it('is a gate of its own in the drawing, the plan and the scenery', async () => {

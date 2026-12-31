@@ -1,82 +1,85 @@
 {
   "minutes of digging, average crane, WSTP and LSTP": [
-    30,
-    11
+    31,
+    15
   ],
-  "digging lifts": 1272,
-  "digging lifts, last hour": 171,
+  "digging lifts": 1318,
+  "digging lifts, last hour": 186,
   "crane that digs most, and its minutes": [
-    "B02-ASC1",
-    53
+    "B12-ASC1",
+    54
   ],
   "minutes quay cranes waited for a block": {
-    "B01": 70,
-    "B02": 147,
+    "B01": 149,
+    "B02": 93,
     "B03": 0,
-    "B04": 3,
-    "B05": 45,
-    "B06": 16,
-    "B07": 0,
-    "B08": 5,
-    "B09": 13,
-    "B10": 9,
-    "B11": 12,
-    "B12": 52,
-    "B13": 35,
-    "B14": 0,
-    "B15": 2,
-    "B16": 9
+    "B04": 0,
+    "B05": 74,
+    "B06": 5,
+    "B07": 18,
+    "B08": 9,
+    "B09": 11,
+    "B10": 20,
+    "B11": 0,
+    "B12": 72,
+    "B13": 12,
+    "B14": 5,
+    "B15": 4,
+    "B16": 0
   },
   "boxes in the yard, wanted, to dig out, lifts for it": [
-    10957,
-    1482,
-    665,
-    713
+    10907,
+    1457,
+    651,
+    689
   ],
-  "boxes to come": 1753,
+  "boxes to come": 1775,
   "% of boxes in a block of their kind": 91,
   "B13: boxes, % full, to dig out, wanted, % of its kind": [
-    656,
+    653,
     65,
-    42,
-    98,
-    93
+    48,
+    95,
+    95
   ],
   "B13, its worst bay: number, boxes, wanted, to dig out for them": [
-    9,
-    27,
-    16,
-    10
+    5,
+    23,
+    19,
+    12
   ],
-  "minutes of waiting, average block": 26,
+  "minutes of waiting, average block": 30,
   "quay cranes that wait for a box": [
-    "STS101"
+    "STS102",
+    "STS103",
+    "STS105",
+    "STS107"
   ],
   "% of time: STS waiting for a box, ASC digging, SHC idle": [
-    44,
-    17,
-    58
+    49,
+    19,
+    61
   ],
   "work done by the quay cranes, shuttles and yard cranes": [
-    160,
-    166,
-    477
+    138,
+    132,
+    462
   ],
-  "overview, first line": "Right now 1 of 8 quay cranes are waiting for a box, 9 of 15 shuttles have no job and 6 of 32 yard cranes are digging boxes out.",
+  "overview, first line": "Right now 4 of 8 quay cranes are waiting for a box, 2 of 15 shuttles have no job and 8 of 32 yard cranes are digging boxes out.",
   "ships at the quay: boxes done, boxes": [
     [
-      420,
+      443,
       541
     ],
     [
-      758,
+      740,
       3901
     ]
   ],
-  "yard, % full": 67,
+  "yard, % full": 66,
   "trucks inside, in the queue, minutes a visit": [
+    13,
     14,
-    6,
     15
   ]
 }

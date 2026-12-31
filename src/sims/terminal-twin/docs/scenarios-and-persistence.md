@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.96.0
+Checked against ENGINE_VERSION 0.97.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -215,7 +215,7 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 | `empty` or `warmup` start without landside | `setup.check.startNeedsLandside` | yes |
 | `measurementWarmUpS` negative or not a finite number | `setup.check.measurementWarmUp` | yes |
 | instant quay with no STS, instant yard with no blocks, yard off with asc/landside on | `modeNoSts modeNoBlocks modeYardOff` | yes |
-| `gate.outAt: 'far-end'` with blocks so long that the gate reaches the access road (72 bays at TTI 2028) | `setup.check.wayOut` | yes |
+| `gate.outAt: 'far-end'` with blocks so long that the gate reaches the access road (71 bays at TTI 2028) | `setup.check.wayOut` | yes |
 | trains (`railProblems`, `engine/railLayout.ts#railFitProblems`): who carries the boxes, truck places for tractors, and room for bays, train and tracks | `setup.check.rail` | yes |
 | container props, ROB (`validateRob`), ordering, stowSequence | `setup.check.containerProps` | no |
 | dwell median <= 0; empty pool count < 0 | `setup.check.dwell`; `setup.check.pool` | no |

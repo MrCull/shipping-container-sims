@@ -5,7 +5,7 @@
  * by day and by night and needs no light or shadow of its own.
  */
 import * as THREE from 'three'
-import { ascSpanM, STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ } from '../engine'
+import { ascSpanM, QUEUE_PITCH_M, STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ } from '../engine'
 import { SHC, STS } from './equipmentDims'
 import { surfaceTextures } from './surfaceTextures'
 import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
@@ -175,7 +175,7 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   }
   for (const h of landside.holding) oil(h.x, h.z + 4, 3, 1.8, 5)
   for (const l of [...landside.inLanes, ...landside.outLanes]) oil(l.x, kioskZ + (l.direction === 'in' ? 3 : -3), 3, 1.6, 8)
-  for (let i = 0; i < 6; i++) oil(queueX, queueHeadZ + i * 19, 2, 1.8, 6)
+  for (let i = 0; i < 6; i++) oil(queueX, queueHeadZ + i * QUEUE_PITCH_M, 2, 1.8, 6)
   // repairs: a rectangle of newer, darker asphalt every so often, inside one lane
   stretches.forEach((s, i) => {
     const [nearX, farX] = [i === 0 ? westX : s.inX, stretches[i + 1]?.inX ?? eastX]
