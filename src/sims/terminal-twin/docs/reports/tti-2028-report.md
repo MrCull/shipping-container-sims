@@ -89,8 +89,8 @@ mooring one second longer (1,801 s), which can delay nobody by itself.
   3 at the end), and much of it comes after the train has gone.
 - The two lots of runs differ in how they end (after 12 hours, or with the first ship), which alone books other trucks: seed 1 without trains leaves 26 minutes
   apart between them. So the table above is a fresh sample, not the first one made longer.
-- An effect of a few minutes cannot be ruled out. 24 seeds were planned; the runs were stopped at 19, with the answer clear. Seed 6 has no pair, see below.
+- An effect of a few minutes cannot be ruled out. 24 seeds were planned; the runs were stopped at 18 pairs, with the answer clear. Seed 6 has no pair, see below.
 
 **Seed 6 without trains stopped at 5:13 h:** a truck with a box to drop and one to fetch stood at block B03, which had no room for the first and may not
 give it the second before (`landside.stranded-truck`). Left to run on, it stood there until the run ended at 7:13 h, while the terminal worked on around it. A known gap
-([pitfalls](../pitfalls-and-gaps.md), "A dual transaction's drop has no room filter"), older than TTI 2028; 1 of these 50 runs had it.
+([pitfalls](../pitfalls-and-gaps.md), "A dual transaction's drop has no room filter"), older than TTI 2028; 1 of the 52 runs had it.
