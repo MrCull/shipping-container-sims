@@ -16,10 +16,12 @@ const ENGINE_PURITY = [
   { group: ['node:*', 'fs', 'path', 'url', 'os', 'child_process'], message: 'The Terminal Twin engine must not use Node built-ins.' },
   { group: ['@/*', '**/cli/**'], message: 'The Terminal Twin engine may only import engine/ and scenario/ code.' },
 ]
-// The data half of a terminal (#594): what headless code reads. The looks (`looks.ts`, `pictures.ts`, scenery files) may use Three.js.
-const TERMINAL_DATA = ['{types,composeDay,shuttleYard,catalogue,presets}', '*/{index,constants,days,layout.*,texts}'].map((name) => `src/sims/terminal-twin/terminals/${name}.ts`)
+// The data half of a terminal (#594) is what headless code reads: every file in terminals/ but the looks, which may use Three.js.
+// So a new file is checked from the start; a new scenery file has to be named here.
+const TERMINAL_DATA = ['src/sims/terminal-twin/terminals/**/*.ts']
+const TERMINAL_LOOKS = ['{looks,pictures,sceneryTypes}', '*/{scenery,landscape,northSide,townscape}'].map((name) => `src/sims/terminal-twin/terminals/${name}.ts`)
 const NO_TERMINALS = { group: ['**/terminals/**'], message: 'engine/ and scenario/ know no terminal: terminals/ builds on them.' }
-const NO_LOOKS = { group: ['**/looks', '**/pictures', '**/scenery', '**/sceneryTypes', '**/modules/**'], message: 'Terminal data stays free of 3D and browser code.' }
+const NO_LOOKS = { group: ['**/looks', '**/pictures', '**/scenery', '**/sceneryTypes', '**/modules/**'], message: 'Terminal data stays free of 3D and browser code. A scenery file is named in TERMINAL_LOOKS (eslint.config.js).' }
 
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**', '.claude/**', '.smoke-dist/**', '.smoke-build/**', '.smoke-results/**'] },
@@ -78,6 +80,7 @@ export default tseslint.config(
   },
   {
     files: TERMINAL_DATA,
+    ignores: TERMINAL_LOOKS,
     rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ...ENGINE_PURITY, NO_LOOKS] }] },
   },
   {
@@ -86,6 +89,7 @@ export default tseslint.config(
   },
   {
     files: ['src/sims/terminal-twin/engine/**/*.ts', 'src/sims/terminal-twin/scenario/**/*.ts', 'src/sims/terminal-twin/worker/**/*.ts', ...TERMINAL_DATA],
+    ignores: TERMINAL_LOOKS,
     rules: {
       'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'process'],
       'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'Use EngineContext.random() (seeded).' }],

@@ -28,7 +28,7 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
   `engine/vesselOrdering`, `engine/yardLayout`, `engine/kinematics`, `engine/state` types,
   `engine/decisions/types`) because the engine imports `scenario/` and the barrel would cycle.
 - **One way**: `engine/`, `scenario/`, then the terminals' data, then their looks. `engine/` and `scenario/` never import `terminals/`; data never imports looks.
-- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/`, `worker/` and the terminals' data files (`TERMINAL_DATA`) import no `vue`, `pinia`, `three`,
+- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/`, `worker/` and the terminals' data (every file in `terminals/` that is not in `TERMINAL_LOOKS`, so name a new scenery file there) import no `vue`, `pinia`, `three`,
   Node built-ins, `@/*` or `cli/`. They may not touch the globals `window`, `document`, `localStorage`, `process`,
   and may not call `Math.random` (`no-restricted-properties`).
 - **Type-checking:** `cli/`, `*.test.ts` and `*.smoke.ts` are checked by `tsconfig.tools.json` (Node types plus DOM

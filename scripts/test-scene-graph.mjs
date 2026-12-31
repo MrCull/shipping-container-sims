@@ -27,4 +27,7 @@ test('this repo: renderers and rigs are in the scene, the text and data of windo
   const scene = sceneFiles(sourcesAt('HEAD'))
   for (const f of ['stackShade', 'landsideRenderer', 'containerInstancer', 'water', 'vesselHull', 'equipmentKinds/sts']) assert.ok(scene.has(`${tt}modules/${f}.ts`), f)
   for (const f of ['cranePlanText', 'cranePlanView', 'craneWork', 'gateBookings', 'dashboardModel', 'soundShots']) assert.ok(!scene.has(`${tt}modules/${f}.ts`), f)
+  // the scenery and what only it draws, also since the renderer no longer imports it (#598)
+  for (const f of ['terminals/tti-algeciras/scenery', 'terminals/tti-algeciras/layout.today', 'modules/trees', 'modules/parkedCars']) assert.ok(scene.has(`${tt}${f}.ts`), f)
+  for (const f of ['pictures', 'tti-algeciras/texts']) assert.ok(!scene.has(`${tt}terminals/${f}.ts`), f)
 })
