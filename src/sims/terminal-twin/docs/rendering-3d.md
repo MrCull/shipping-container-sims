@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.93.0.
+Checked against ENGINE_VERSION 0.94.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -816,7 +816,8 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   wagons and sleepers are models ([assets-pipeline.md](assets-pipeline.md#trains)), loaded once the scenario has trains; flat wagons bring the
   European set, wells the American one. Every mesh is instanced: the full model within 65 m of the camera (times `lodScale`), a plain one
   beyond, sleepers with clips within 26 m. A train is one entity with an offset along the track (`SceneModel.trainOffset`, null while it is
-  out of sight); its boxes follow it through their wagon places. White lamps lead and red ones close the train, day and night.
+  out of sight); its boxes follow it through their wagon places. A mesh is not drawn when all its places are out of the camera's
+  view (`Fleet`). White lamps lead and red ones close the train, day and night.
 - **Track:** rails with a real section (`railGeometry`), Iberian gauge under flat wagons, a bed of stone whose picture repeats with colours
   that do not (`stoneBed`). `RailConfig.tracks` lays more beside it: the trains here use the first, empty wagons wait on the last.
   `handoverGround` paints the pale concrete, `mastSpots` puts masts behind the last track
