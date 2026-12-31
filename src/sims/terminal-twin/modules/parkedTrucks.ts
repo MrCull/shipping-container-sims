@@ -5,9 +5,10 @@
  * until they have loaded, and far off. The simulation does not know these lorries.
  */
 import * as THREE from 'three'
+import { lcg } from './backdropGeometry'
 import { AMBER, BLACK, createPaintedMaterial, FRAME, GLASS, HEADLIGHT, METAL, own, PartPainter, RIM, RUBBER, SLOT, TAIL_LIGHT, TRUCK_WHEEL_R, type Finish, type Point } from './paintedParts'
 import { ParkedVehicles, type ParkedSpot } from './parkedVehicles'
-import { instancedTruckMaterial, liveryShift, truckPart, TRUCK_SHAPES, type TruckModels, type TruckShape } from './truckAssets'
+import { instancedTruckMaterial, liveryColours, liveryShift, truckPart, truckVariantOf, TRUCK_SHAPES, type TruckModels, type TruckShape } from './truckAssets'
 
 export interface ParkedTruck extends ParkedSpot {
   shape: TruckShape
@@ -16,6 +17,29 @@ export interface ParkedTruck extends ParkedSpot {
   cab: string
   trailer: string
   stripe: string
+}
+
+const TRAILERS = ['#e4e4df', '#d3d7d9', '#8e3d30', '#2d5b8c', '#c9c2ae'] as const
+const STRIPES = ['#2f5f92', '#a03329', '#3c6e52', '#c98a2b', '#4a5058'] as const
+/** Trailers dark enough to carry a white stripe. */
+const DARK: readonly string[] = ['#8e3d30', '#2d5b8c']
+
+/** A lorry in its bay, a little off the middle and not quite straight. Which one it is follows from where it stands. */
+export function parkedTruckAt(random: () => number, x: number, z: number): ParkedTruck {
+  const { shape, livery } = truckVariantOf(Math.floor(random() * 997))
+  const trailer = TRAILERS[Math.floor(random() * TRAILERS.length)]
+  const jitter = lcg(Math.round(x * 7 + z * 131))
+  jitter()
+  return {
+    x: x + (jitter() - 0.5) * 0.4,
+    z: z + (jitter() - 0.5) * 0.9,
+    yaw: (jitter() - 0.5) * 0.03,
+    shape,
+    livery,
+    cab: liveryColours(livery).cab,
+    trailer,
+    stripe: DARK.includes(trailer) ? '#e4e4df' : STRIPES[Math.floor(jitter() * STRIPES.length)],
+  }
 }
 
 const CAB: Finish = { slot: SLOT.cab, colour: '#ffffff', roughness: 0.4 }

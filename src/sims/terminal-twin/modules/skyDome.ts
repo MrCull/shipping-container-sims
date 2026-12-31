@@ -18,6 +18,8 @@ export type SkyUniforms = {
   skyDaylight: { value: number }
   /** Seconds the clouds and waves have moved. */
   surfaceTime: { value: number }
+  /** Multiplies the water's own colour: a terminal on a brown river (`TerminalScenery.waterTint`). */
+  waterTint: { value: THREE.Vector3 }
   noiseMap: { value: THREE.Texture }
 }
 
@@ -28,6 +30,7 @@ export function createSkyUniforms(): SkyUniforms {
     sunDirection: { value: new THREE.Vector3(0, 1, 0) },
     skyDaylight: { value: 1 },
     surfaceTime: { value: 0 },
+    waterTint: { value: new THREE.Vector3(1, 1, 1) },
     noiseMap: { value: surfaceTextures().noise },
   }
 }

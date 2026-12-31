@@ -240,7 +240,7 @@ export class SceneRenderer {
   ) {
     const { config } = model
     const scenery = (this.scenery = options.scenery ?? GENERIC_SCENERY)
-    this.atmosphere = new AtmosphereRig(this.scene, model, scenery.fogFarM)
+    this.atmosphere = new AtmosphereRig(this.scene, model, scenery)
     this.water = this.track(createWaterMaterial(this.atmosphere.sky))
     this.wakes = new VesselWakes(
       model.vesselIds.map((id) => ({ id, hull: model.vesselSpec(id) })),
