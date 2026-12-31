@@ -94,6 +94,7 @@ block X from `deriveBlockXs`.
 | `TTI Algeciras baseline` (`TTI_PRESET_NAME`), seed 2026 | 850 m, STS101 to STS108, 16 blocks (`TTI_BLOCKS`) x 2 ASC x 8 rows x 45 bays (`TTI_BAYS`; B07 to B10 44, two of their racks take the room of one) x 5 tiers, 18 SHC for the ships + 5 for the trucks beside the gate (`landside.handover`, 8 places, #577), gate 3 in / 3 out + OOG; 4 vessels every 3 h +/- 900 s (size mix ulcv 2, neo-panamax 3, panamax 3, feedermax 2; `TTI_FLOW_MIX` 8/7/85); yard prefilled 60 % with mix import 25 / export 10 / transshipment 65; empty pool 1,200 (max age 7 days); truck scale 1; TTI access road; reefers (8 %, racks at the truck end: 3 in B07 to B10, 1 in the others, #565); load release-ahead 4; yard reserve 0.1 |
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
 | `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout, 15 SHC for the ships + 8 for the trucks; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s, at most 45 per window; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
+| `TTI Algeciras 2028, normal day` and `TTI Algeciras 2028, peak day` (`TTI_2028_PRESET_NAME`, `TTI_2028_PEAK_DAY_PRESET_NAME`) | The planned terminal (#601, `tti-algeciras/layout.2028.ts`): 10 STS (STS101 to STS110), 22 blocks, 29 SHC, all for the ships, 896 more reefer places in the new blocks, trucks at the block ends, out at the south (`gate.outAt`, `exitRoad`), no trains yet (#600). Ships, trucks and starting yard of today's day of the same name |
 
 The TTI presets have trains (#564, all [A]): one a day from 08:30 to 14:30, on the peak day a second from 20:00 to 02:00.
 The first one arrives when the first ship berths: keep that when a day or a version has other ship times (`tests/trains.test.ts`).
@@ -137,7 +138,9 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 - **Identity.** `config.site` (`terminalId`, `versionId`, `dayId`) says where a config stands; the engine ignores it. `terminalOf(config)` reads
   it, falls back on the preset name for a save made before it existed, and is null for test benches and unknown ids (generic coast).
 - Preset names are technical ids: they are in saves, experiment files and the event-log hash, so never rename one.
-- A version with no scenarios is "Coming soon": TTI 2028 (#601) and London Gateway (#602) today.
+- A version with no scenarios is "Coming soon": London Gateway (#602) today.
+- `planned: { assumed }` marks a version of the future: the start screen lists the assumed figures (no "planned" label: the owner's wish), and its
+  runs start on the version's own `startDate` (`modules/startDate.ts#startDateOf`), not in the current week.
 - **Looks** are fetched when needed ([rendering-3d.md](rendering-3d.md)), so another terminal adds only its data and picture links to the first
   download. `constants.ts` holds TTI's scenery figures too (`TTI_GROUND`, `ROCK`, `SURROUNDINGS`); `SURROUNDINGS` repeats
   `groups['tti-surroundings']` in `assets/budgets.json` ([assets-pipeline.md](assets-pipeline.md)).

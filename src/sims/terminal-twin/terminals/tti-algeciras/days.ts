@@ -79,3 +79,10 @@ export const TTI_PEAK_DAY: OperatingDay = {
   lines: TTI_LINE_WEIGHTS,
   portRotation: PEAK_DAY_ROTATION,
 }
+
+/** Today's day at a terminal that serves its trucks at the blocks (#601): the same ships, trucks and yard, no carriers for the trucks and no trains. */
+const atTheBlocks = (day: OperatingDay): OperatingDay => ({ ...day, landShuttles: undefined, trains: undefined })
+
+/** The 2028 days: today's, so that the two versions can be compared. */
+export const TTI_2028_NORMAL_DAY = atTheBlocks(TTI_NORMAL_DAY)
+export const TTI_2028_PEAK_DAY = atTheBlocks(TTI_PEAK_DAY)

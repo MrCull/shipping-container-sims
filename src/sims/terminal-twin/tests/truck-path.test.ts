@@ -4,15 +4,15 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, landsideGraphOf, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M, type MotionSegment } from '../engine'
-import { SceneModel } from '../modules/sceneModel'
+import { SceneModel, TRUCK_BOX20_OFFSET_M } from '../modules/sceneModel'
 import { TRUCK } from '../modules/equipmentDims'
 import { SHELTER_M, shelterAt } from '../modules/truckPlaceSigns'
-import { BOGIE_M, FRONT_AXLE_M, KINGPIN_M, roundedPath } from '../modules/truckPath'
+import { BOGIE_M, FRONT_AXLE_M, KINGPIN_M, roundedPath, truckOnPath } from '../modules/truckPath'
 import { presets } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
 import truckMeta from '../assets/models/trucks/truck-cab-high.meta.json'
-import { TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
+import { TTI_2028_PRESET_NAME, TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 import { emptyDelta } from './delta'
 import { atBlockEnds } from './blockEnds'
 
@@ -45,6 +45,12 @@ it('pivots where the truck model does', () => {
   expect([pivotX('wheel_t2'), pivotX('fifth_wheel'), pivotX('steer_fl')]).toEqual([BOGIE_M, KINGPIN_M, FRONT_AXLE_M])
 })
 
+/** Half a truck's width (m). */
+const TRUCK_HALF_M = 1.275
+
+/** The truck's own centre: a truck with a single 20 ft box is drawn behind the engine's place, the box on its front pins. */
+const truckCentre = <P extends { x: number; z: number; yaw: number; loadOffsetM: number }>(p: P): P => ({ ...p, x: p.x + Math.cos(p.yaw) * p.loadOffsetM, z: p.z - Math.sin(p.yaw) * p.loadOffsetM })
+
 interface Drive {
   model: SceneModel
   trucks: Map<string, MotionSegment[]>
@@ -61,7 +67,7 @@ function play(config: ScenarioConfig, until?: number): Drive {
       if (last.get(t.id) === t.motion || t.motion.length === 0) continue
       last.set(t.id, t.motion as MotionSegment[])
       const segments = t.motion.map((m) => ({ ...m }))
-      model.apply(emptyDelta({ motion: [{ entityId: t.id, segments }], entities: [{ kind: 'truck', id: t.id, t: e.t, status: t.status }] }))
+      model.apply(emptyDelta({ motion: [{ entityId: t.id, segments }], entities: [{ kind: 'truck', id: t.id, t: e.t, status: t.status, loadSize: Number(t.id.slice(1)) % 2 ? '40' : '20' }] }))
       const all = trucks.get(t.id) ?? []
       for (const s of segments) if ((s.axis === 'x' || s.axis === 'z') && s.from !== s.to && !all.some((a) => a.t0 === s.t0 && a.axis === s.axis)) all.push(s)
       trucks.set(t.id, all)
@@ -76,6 +82,7 @@ describe.each([
   ['truck-holding-overflow', () => fixtures['truck-holding-overflow'], undefined],
   [TTI_PRESET_NAME, () => presets[TTI_PRESET_NAME]({ movesScale: 0.1 }), 2400],
   ['TTI at the block ends', () => atBlockEnds(presets[TTI_PRESET_NAME]({ movesScale: 0.1 })), 2400],
+  [TTI_2028_PRESET_NAME, () => presets[TTI_2028_PRESET_NAME]({ movesScale: 0.1 }), 2400],
 ] as const)('trucks of %s', (_name, build, until) => {
   const config = build()
   const { model, trucks } = play(config, until)
@@ -130,7 +137,7 @@ describe.each([
         const stall = graph.stalls.find((s) => s.x === back[0].from || Math.abs(s.x - model.truckPose(id, back[0].t1).x) < 1e-6)!
         for (let t = from; t <= to; t += 0.25) {
           poses++
-          const p = model.truckPose(id, t)
+          const p = truckCentre(model.truckPose(id, t))
           const cab = p.yaw + p.articulationRad
           const pin = { x: p.x + Math.cos(p.yaw) * KINGPIN_M, z: p.z - Math.sin(p.yaw) * KINGPIN_M }
           const reach = TRUCK_FRONT_M - KINGPIN_M
@@ -152,6 +159,30 @@ describe.each([
   })
 })
 
+describe.each([TTI_PRESET_NAME, TTI_2028_PRESET_NAME])('backing into any place at a block of %s', (name) => {
+  // the runs above seldom fill a second place, so this one tries each place with trucks on both sides
+  it.each([['a 40 ft box', 0], ['a single 20 ft box', -TRUCK_BOX20_OFFSET_M]])('keeps the trailer off the trucks beside with %s (#601)', (_box, loadOffsetM) => {
+    const g = landsideGraphOf(atBlockEnds(presets[name]()))!
+    const block = g.stalls.filter((s) => s.blockId === g.stalls[0]!.blockId)
+    expect(block.length).toBeGreaterThan(2)
+    for (const s of block) {
+      const at = (id: string) => ({ x: g.nodes[id]!.x, z: g.nodes[id]!.z })
+      const path = roundedPath([at(g.stallReverse[s.id]!.setupNode), at(g.stallJunction[s.id]!), { x: s.x, z: s.z }])
+      let gap = Infinity
+      for (let d = 0; d <= path.length; d += 0.1) {
+        const p = truckCentre({ ...truckOnPath(path, d, false, 0.45, 0.6, loadOffsetM), loadOffsetM })
+        for (const beside of block.filter((o) => o.id !== s.id))
+          for (const side of [-TRUCK_HALF_M, TRUCK_HALF_M])
+            for (let k = -6.6; k <= KINGPIN_M; k += 0.2) {
+              const c = { x: p.x + Math.cos(p.yaw) * k + Math.sin(p.yaw) * side, z: p.z - Math.sin(p.yaw) * k + Math.cos(p.yaw) * side }
+              if (c.z < beside.z + TRUCK_FRONT_M) gap = Math.min(gap, Math.abs(c.x - beside.x) - TRUCK_HALF_M)
+            }
+      }
+      expect(gap, s.id).toBeGreaterThan(0)
+    }
+  })
+})
+
 describe('the truck places beside the gate (#577)', () => {
   it("have drivers' shelters that no truck touches as it backs in or drives off", { timeout: 60_000 }, () => {
     const { model, trucks } = play(fixtures['trucks-beside-the-gate'])
@@ -159,7 +190,7 @@ describe('the truck places beside the gate (#577)', () => {
     let nearest = Infinity
     for (const [id, legs] of trucks) {
       for (let t = legs[0].t0; t <= legs[legs.length - 1].t1; t += 0.5) {
-        const p = model.truckPose(id, t)
+        const p = truckCentre(model.truckPose(id, t))
         if (!p.visible) continue
         const at = (u: number) => {
           const [behind, ahead, turned] = [Math.min(u, TRUCK.couplingX), Math.max(0, u - TRUCK.couplingX), p.yaw + p.articulationRad]

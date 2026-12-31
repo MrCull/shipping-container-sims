@@ -195,6 +195,21 @@ onBeforeUnmount(() => window.clearTimeout(preload))
               >{{ t('home.soon') }}</span>
             </label>
           </div>
+          <details
+            v-if="place.version.planned"
+            class="assumed"
+            data-testid="tt-home-assumed"
+          >
+            <summary>{{ t('home.assumed') }}</summary>
+            <ul>
+              <li
+                v-for="key in place.version.planned.assumed"
+                :key="key"
+              >
+                {{ t(key) }}
+              </li>
+            </ul>
+          </details>
         </fieldset>
 
         <fieldset data-testid="tt-home-scenarios">
@@ -565,6 +580,30 @@ legend {
   background: var(--tt-surface-raised);
   box-shadow: inset 0 0 0 1px var(--tt-accent);
   color: var(--tt-text);
+}
+
+.assumed {
+  margin-top: 0.5rem;
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+}
+
+.assumed summary {
+  width: fit-content;
+  border-radius: var(--tt-radius-sm);
+  cursor: pointer;
+}
+
+.assumed summary:focus-visible {
+  box-shadow: var(--tt-ring);
+}
+
+.assumed ul {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0.4rem 0 0;
+  padding-left: 1.1rem;
+  line-height: 1.4;
 }
 
 .badge {

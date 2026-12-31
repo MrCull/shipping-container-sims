@@ -74,9 +74,10 @@ export interface Backdrop {
 
 /**
  * `water`: the scene's water material (`modules/water.ts`), for water a terminal's scenery adds; the caller disposes it.
+ * `wayOut`: where the trucks' exit road crosses to the public road, see `SceneryContext`.
  * `daylight`: the sky's daylight uniform, for buildings whose windows light up after dark.
  */
-export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number, water?: THREE.Material, daylight: { value: number } = { value: 1 }): Backdrop {
+export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number, water?: THREE.Material, daylight: { value: number } = { value: 1 }, wayOut: SceneryContext['wayOut'] = null): Backdrop {
   const group = new THREE.Group()
   group.name = `backdrop-${scenery.kind}`
   const disposables: { dispose(): void }[] = []
@@ -103,7 +104,7 @@ export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number, wat
     add('land', land, withGroundDetail(flat('#80866f'), 'grass'), quayLengthM / 2, -1.2, 900 + 6000)
   }
 
-  scenery.build({ group, quayLengthM, flat, daylight, water: water ?? flat('#2d5873'), add, track: (thing) => disposables.push(thing) })
+  scenery.build({ group, quayLengthM, wayOut, flat, daylight, water: water ?? flat('#2d5873'), add, track: (thing) => disposables.push(thing) })
   const modelParts = Object.entries(scenery.modelParts) as [string, InfraAssetName][]
   const modelClipX = scenery.modelClipX ?? {}
   const backdrop: Backdrop = {

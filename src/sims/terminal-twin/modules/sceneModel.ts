@@ -719,6 +719,11 @@ export class SceneModel {
     return i < 0 ? list[0].from : positionAt(list[i], time)
   }
 
+  /** How far a truck stands ahead of the box centre the engine places (m): behind it with a single 20 ft box, which sits on the front pins. */
+  private truckLoadOffset(id: string): number {
+    return this.truckLoad[id] === '20' ? -TRUCK_BOX20_OFFSET_M : 0
+  }
+
   /** Where a truck is drawn on its run at `time`, or null before its first. */
   private truckOnRun(id: string, time: number): ReturnType<typeof truckOnPath> | null {
     const runs = this.truckRuns[id] ?? []
@@ -731,7 +736,7 @@ export class SceneModel {
       run.path = roundedPath(points, first.yaw0 + (run.fwd === 1 ? 0 : Math.PI))
     }
     const { leg, s } = run.legs[lastAtOrBefore(run.legs, time, (l) => l.leg.t0)]
-    const pose = truckOnPath(run.path, s + Math.abs(positionAt(leg.seg, time) - leg.from), run.fwd === 1, MAX_ARTICULATION_RAD, MAX_STEER_RAD)
+    const pose = truckOnPath(run.path, s + Math.abs(positionAt(leg.seg, time) - leg.from), run.fwd === 1, MAX_ARTICULATION_RAD, MAX_STEER_RAD, this.truckLoadOffset(id))
     // a run that does not start the way the truck stands (only a drive from a stand round a corner): it turns on the spot first
     const off = wrapPi(first.yaw0 - (run.path.at(0).yaw + (run.fwd === 1 ? 0 : Math.PI)))
     const p = Math.min(1, Math.max(0, (time - first.t0) / Math.max(1e-6, Math.min(TURN_S, (first.t1 - first.t0) * 0.6))))
@@ -788,7 +793,7 @@ export class SceneModel {
     const visible = i >= 0 && list[i].status !== 'gone'
     const drive = this.driveState(id, time)
     const resting = this.drives[id]?.length ? drive : { ...drive, yaw: Math.PI / 2 }
-    const loadOffsetM = this.truckLoad[id] === '20' ? -TRUCK_BOX20_OFFSET_M : 0
+    const loadOffsetM = this.truckLoadOffset(id)
     const line = { x: this.truckAxisAt(id, 'x', time), z: this.truckAxisAt(id, 'z', time) }
     const run = this.truckOnRun(id, time)
     if (!run) return { ...line, ...resting, visible, articulationRad: 0, loadOffsetM }

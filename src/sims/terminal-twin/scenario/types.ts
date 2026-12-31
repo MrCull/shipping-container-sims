@@ -756,6 +756,11 @@ export interface GateConfig {
   processingVariationPct?: number
   /** Draw the (unused) out-of-gauge lane (default true). */
   oogLane?: boolean
+  /**
+   * Where the outbound lanes stand (#601): beside the inbound ones (default; trucks turn round at the end of the road and drive back), or at
+   * the far end of the truck road, past the last block (one road, one way). Without effect while trucks are served beside the gate (`handover`).
+   */
+  outAt?: 'entrance' | 'far-end'
 }
 
 /** Truck arrivals earlier than the vessel's ETA by `minBeforeEtaS` to `maxBeforeEtaS` may deliver its exports. */
@@ -846,6 +851,11 @@ export interface LandsideConfig {
    * (east, -z) into the terminal road at the gate instead of appearing on the terminal road; absent = they spawn on it.
    */
   accessRoad?: AccessRoadConfig
+  /**
+   * The road from the out lanes at the far end (`gate.outAt`, #601): south along `z` to `toX`, then landward to the access road,
+   * where trucks join the traffic and vanish; absent = they vanish just behind the gate. No effect with the out lanes at the entrance.
+   */
+  exitRoad?: ExitRoadConfig
   /** How a truck reverses into its transfer stall (LSTP, #455); absent = the defaults (`DEFAULT_STALL_REVERSE`). */
   stallReverse?: StallReverseConfig
   /**
@@ -938,6 +948,14 @@ export interface AccessRoadConfig {
   z: number
   /** X where trucks enter it (south of the terminal). */
   fromX: number
+}
+
+/** Where the trucks' way out runs behind the out lanes at the far end of the terminal (scene metres). */
+export interface ExitRoadConfig {
+  /** Z of the road's centre line along the terminal. */
+  z: number
+  /** X where it turns landward. */
+  toX: number
 }
 
 /** Where the scenario clock sits, so hour and shift buckets line up with the clock the user sees. */

@@ -8,6 +8,7 @@ import { computed, inject, provide, reactive, ref, watch, type InjectionKey } fr
 import { randomSeed, resolveScenario, scenarioCatalogue, useTwinStore } from '../store/twinStore'
 import { fromLocalInputValue, toLocalInputValue } from '../modules/time'
 import { validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
+import { startDateOf } from '../modules/startDate'
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_SHC_KINEMATICS, DEFAULT_STS_KINEMATICS, type YardSetup } from '../scenario/builder'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
 import { applyOverrides, type ScenarioOverrides } from '../scenario/overrides'
@@ -316,6 +317,8 @@ function createSetupDraft() {
     if (edited.value) store.keptEdits.set(old, fieldValues())
     else store.keptEdits.delete(old)
     loadShipped()
+    // a date the user chose stays; the scenario's own changes with it (a planned version starts in its own year)
+    if (start.value === toLocalInputValue(startDateOf(old))) start.value = toLocalInputValue(startDateOf(next))
     const kept = store.keptEdits.get(next)
     if (kept) setFields(kept)
   })

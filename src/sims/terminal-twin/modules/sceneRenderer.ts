@@ -53,6 +53,7 @@ import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
 import { createWaterMaterial } from './water'
 import { VesselWakes } from './vesselWake'
+import { wayOutOf } from './infrastructureLayout'
 import { backdropModelAssets, buildBackdrop, GENERIC_SCENERY, type Backdrop, type BackdropKind } from './backdrop'
 import type { TerminalScenery } from '../terminals/sceneryTypes'
 import { InfrastructureScene, type InfrastructureStats } from './infrastructureRenderer'
@@ -241,7 +242,7 @@ export class SceneRenderer {
     this.scene.add(this.wakes.group)
     this.shadowGround = { minX: -600, maxX: config.quay.lengthM + 600, minZ: -120, maxZ: 900 }
     this.addGround(config)
-    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight)
+    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight, wayOutOf(model.landside))
     this.scene.add(this.backdrop.group)
     this.addYard()
     const site = scenery.groundStore && groundSiteOf(model)

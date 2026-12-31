@@ -185,12 +185,23 @@ describe('start screen', () => {
   })
 
   it('shows what is still to come, which cannot be chosen', () => {
+    const choice = mountHome().get('[data-testid=tt-terminal-tile][data-terminal=london-gateway]')
+    expect(choice.text()).toContain('Coming soon')
+    expect(choice.get('input').attributes('disabled')).toBeDefined()
+  })
+
+  it('a version of the future lists what is assumed, keeps the day and starts in its own year', async () => {
     const w = mountHome()
-    const soon = [w.get('[data-testid=tt-terminal-tile][data-terminal=london-gateway]'), w.get('[data-version="2028"]')]
-    for (const choice of soon) {
-      expect(choice.text()).toContain('Coming soon')
-      expect(choice.get('input').attributes('disabled')).toBeDefined()
-    }
+    expect(w.find('[data-testid=tt-home-assumed]').exists()).toBe(false)
+    expect(w.get('[data-version="2028"]').text()).toBe('2028')
+    await card(w, 'TTI Algeciras, peak day').setValue()
+    await w.get('[data-version="2028"] input').setValue()
+    expect(checked(card(w, 'TTI Algeciras 2028, peak day'))).toBe(true)
+    expect(w.get('[data-testid=tt-home-assumed]').text()).toContain('850 m')
+    expect(w.text()).not.toMatch(/planned|not built/i)
+    const sent = await start(w)
+    expect(sent.name).toBe('TTI Algeciras 2028, peak day')
+    expect(new Date(sent.startDateTime as string).getFullYear()).toBe(2028)
   })
 
   it('another terminal changes the scenarios, the facts and the picture, and hides a choice of one version', async () => {
