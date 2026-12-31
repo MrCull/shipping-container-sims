@@ -8,8 +8,8 @@ import { applyOverrides } from '../scenario/overrides'
 import { startDateOf } from '../terminals/catalogue'
 import { loadScenery } from '../terminals/looks'
 import { presets } from '../terminals/presets'
-import { PEAK_DAY_PRESET_NAME, TTI_2028_PEAK_DAY_PRESET_NAME, TTI_2028_PRESET_NAME, TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
-import { PORT_PLOTS } from '../terminals/tti-algeciras/townscape'
+import { PEAK_DAY_PRESET_NAME, TTI_2028_PEAK_DAY_PRESET_NAME, TTI_2028_PRESET_NAME, TTI_PRESET_NAME, SURROUNDINGS } from '../terminals/tti-algeciras/constants'
+import { PORT_PLOTS, PORT_SHEDS } from '../terminals/tti-algeciras/townscape'
 
 const config = presets[TTI_2028_PRESET_NAME]!()
 const g = buildLandsideGraph(config)
@@ -20,7 +20,7 @@ describe('TTI Algeciras 2028', () => {
   it('has the published blocks and cranes, and about 900 more reefer places', () => {
     const today = presets[TTI_PRESET_NAME]!()
     expect([config.yard!.blocks.length, config.sts.length, config.shcs!.length]).toEqual([22, 10, 29])
-    expect(config.yard!.blocks.every((b) => b.bays >= 43)).toBe(true)
+    expect(config.yard!.blocks.every((b) => b.bays! >= 43)).toBe(true)
     expect(config.yard!.ascsPerBlock).toBe(2)
     expect(places(config) - places(today)).toBe(896)
     // today's blocks stay where they are
@@ -63,6 +63,22 @@ describe('a way out at the far end of the road', () => {
 
   it('ends at the public road, clear of the trucks that come in on it', () => {
     for (const l of g.outLanes) expect(g.nodes[l.endNode]!.z + TRUCK_FRONT_M).toBeLessThan(g.access!.z - 2 * ROAD_HALF_WIDTH_M)
+    const exits = g.edges.filter((e) => e.zone?.startsWith('ls:SE@'))
+    expect(exits.length).toBeGreaterThan(10)
+    for (const e of exits) expect(e.lengthM).toBeLessThanOrEqual(OUT_ROAD_SECTION_M + 1e-6)
+  })
+
+  it('keeps clear of the plots, the sheds and the tank farm beside it', () => {
+    const { x, z } = SURROUNDINGS.tanks
+    // the farm's concrete is 420 by 240 m (`build_scenery_tanks`)
+    const farm = { x, z, length: 420, width: 240, heading: 0 }
+    const road = g.edges.filter((e) => e.zone?.startsWith('ls:SE@')).map((e) => [g.nodes[e.from]!, g.nodes[e.to]!] as const)
+    for (const p of [...Object.values(PORT_PLOTS), ...PORT_SHEDS, farm])
+      for (const [a, b] of road) {
+        const apartX = Math.max(Math.min(a.x, b.x) - (p.x + p.length / 2), p.x - p.length / 2 - Math.max(a.x, b.x))
+        const apartZ = Math.max(Math.min(a.z, b.z) - (p.z + p.width / 2), p.z - p.width / 2 - Math.max(a.z, b.z))
+        expect(Math.max(apartX, apartZ), `${a.id} beside x ${p.x}, z ${p.z}`).toBeGreaterThan(ROAD_HALF_WIDTH_M)
+      }
   })
 
   it('is a gate of its own in the drawing, the plan and the scenery', async () => {
@@ -74,7 +90,6 @@ describe('a way out at the far end of the road', () => {
     expect(gatePlacements(g).filter((p) => p.key === 'gate-office')).toHaveLength(1)
     expect(planOf(config).gate!.wayOut!.x0).toBeGreaterThan(lastBlockX)
     const strip = wayOutOf(g)!
-    for (const [name, p] of Object.entries(PORT_PLOTS)) expect(p.x + p.length / 2 < strip.x0 || p.x - p.length / 2 > strip.x1, name).toBe(true)
     const trees = (wayOutStrip: typeof strip | null) => {
       const b = buildBackdrop(scenery, 850, undefined, undefined, wayOutStrip)
       let n = 0

@@ -3,6 +3,7 @@
  * to the block ends, in at the north and out at the south. A plan, not a terminal that exists. Sources, dates and gaps:
  * `knowledge-base/dk_ops__tti_algeciras_2028.md`. What differs from today only; [A] figures are listed on the start screen. Pure.
  */
+import type { ExitRoadConfig } from '../../scenario/types'
 import type { TerminalLayout } from '../types'
 import { TTI_BLOCKS, TTI_REEFER_RACKS } from './constants'
 import { TTI_LAYOUT_TODAY } from './layout.today'
@@ -24,6 +25,9 @@ export const TTI_2028_REEFER_RACKS: Record<string, number> = {
 // No trains yet: they need another way between the yard and the track once no shuttle carrier serves the land side (#600).
 const { truckArea: _truckArea, rail: _rail, ...KEPT } = TTI_LAYOUT_TODAY
 
+/** [A] The way out to the Isla Verde road: between the scrub and the field north of it and the tank farm south of it, then behind the farm. */
+const EXIT_ROAD: ExitRoadConfig = { z: 635, toX: 1160 }
+
 export const TTI_LAYOUT_2028: TerminalLayout = {
   ...KEPT,
   sts: TTI_2028_STS,
@@ -31,4 +35,5 @@ export const TTI_LAYOUT_2028: TerminalLayout = {
   reeferRacks: TTI_2028_REEFER_RACKS,
   shuttles: TTI_2028_SHUTTLES,
   gate: { ...TTI_LAYOUT_TODAY.gate, outAt: 'far-end' },
+  exitRoad: EXIT_ROAD,
 }

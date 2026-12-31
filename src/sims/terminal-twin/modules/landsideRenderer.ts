@@ -306,12 +306,18 @@ export class LandsideScene {
       for (const x of [x0 - 1, x1 + 1]) for (const dz of [-5, 5]) slab(0.5, 6, 0.5, x, 3, kioskZ + dz, concrete, gate)
     }
     if (g.farExit) {
-      // #601: the way in and the way out are gates of their own; behind the second one the lanes run on to the public road
+      // #601: the way in and the way out are gates of their own; the lanes of the second one run on behind it
       addGate(g.inLanes, g.oogX)
       addGate(g.outLanes, null)
       const from = entryZ + 8
-      const to = g.nodes[g.outLanes[0].endNode].z + TRUCK_FRONT_M
+      const to = g.exitRoad ? g.exitRoad.z + w / 2 : g.nodes[g.outLanes[0].endNode].z + TRUCK_FRONT_M
       const xs = g.outLanes.map((l) => l.x)
+      if (g.exitRoad) {
+        const { z, toX, endZ } = g.exitRoad
+        const last = Math.max(...xs)
+        road([{ x: last, z: z - 14 }, { x: last, z }, { x: last + 14, z }], false)
+        road([{ x: last, z }, { x: toX, z }, { x: toX, z: endZ + TRUCK_FRONT_M }])
+      }
       plane(Math.max(...xs) - Math.min(...xs) + 4.7, to - from, (Math.min(...xs) + Math.max(...xs)) / 2, (from + to) / 2, asphalt, 0.05, true)
       for (let i = 1; i < xs.length; i++) plane(0.12, to - from, (xs[i - 1] + xs[i]) / 2, (from + to) / 2, line, 0.06)
     } else addGate([...g.inLanes, ...g.outLanes], g.oogX)

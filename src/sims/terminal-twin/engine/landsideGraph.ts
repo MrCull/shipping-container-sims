@@ -34,7 +34,7 @@
  * and turn right (-z) into the queue road at the gate. The out-of-gauge (OOG) lane between the
  * in and out lanes is drawn but never used.
  * With `gate.outAt: 'far-end'` (#601) there is no outbound road and no loop: the one road runs on past the last block to the
- * out lanes, which leave it towards +Z there.
+ * out lanes, which leave it towards +Z there, and may go on along an exit road (`landside.exitRoad`).
  */
 import { HANDOVER_ID, handoverPlaces } from './landCarrierGraph'
 import { shortestPath, type PathGraph } from './laneGraph'
@@ -91,8 +91,8 @@ const ENTRY_DZ = 26
 const DESPAWN_DZ = 60
 /** From the last manoeuvring lane's end to the first out lane at the far end of the road (m, #601): a truck back on the road can still turn off into it. */
 const FAR_EXIT_GAP_M = TRUCK_TURN_RADIUS_M
-/** Trucks that leave at the far end drive on to this far before the middle of the access road (m), where they join the traffic and vanish. */
-const FAR_EXIT_ROAD_GAP_M = 22
+/** An exit road ends this far before the middle of the access road (m): the trucks stop being drawn at its edge, clear of the ones coming in. */
+const EXIT_ROAD_GAP_M = 22
 /** Distance west of the first block that the gate cluster ends (m). */
 const GATE_WEST_GAP_M = 40
 /** [A] Pitch of the holding positions along the inbound road (m): wider than the stalls, no crane spans them. */
@@ -112,7 +112,7 @@ const ROAD_EAST_GAP_M = 20
 const LOOP_REACH_M = 30
 const LOOP_RETURN_M = 2
 
-export type LandsideNodeKind = 'road' | 'lane' | 'access' | 'loop' | 'queue' | 'inEntry' | 'inKiosk' | 'outKiosk' | 'outExit' | 'despawn' | 'stall' | 'holding'
+export type LandsideNodeKind = 'road' | 'lane' | 'access' | 'loop' | 'queue' | 'inEntry' | 'inKiosk' | 'outKiosk' | 'outExit' | 'exitRoad' | 'despawn' | 'stall' | 'holding'
 
 export interface LandsideNode {
   id: string
@@ -175,6 +175,8 @@ export interface LandsideGraph {
   access: { z: number; fromX: number; startNode: string; junctionNode: string } | null
   /** The out lanes stand at the far end of the one truck road, away from the in lanes (#601, `gate.outAt`). */
   farExit: boolean
+  /** The road behind those out lanes (`landside.exitRoad`): south along `z` to `toX`, landward to `endZ`; null = trucks vanish behind the gate. */
+  exitRoad: { z: number; toX: number; endZ: number } | null
   /** The turnaround at the far end of the terminal road (#146): its corners in driving order. Empty with a handover area beside the gate (#577) or `farExit`. */
   loop: { x: number; z: number; nodeId: string }[]
   nodes: Record<string, LandsideNode>
@@ -286,7 +288,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const kioskZ = r3(outerZ + KIOSK_DZ)
   const entryZ = r3(outerZ + ENTRY_DZ)
   const accessCfg = config.landside?.accessRoad
-  const despawnZ = r3(farExit && accessCfg ? accessCfg.z - FAR_EXIT_ROAD_GAP_M : outerZ + DESPAWN_DZ)
+  const despawnZ = r3(outerZ + DESPAWN_DZ)
   const queueHeadZ = r3(entryZ + 8)
   const minX = Math.min(...stalls.map((s) => s.x)) - 3
   const maxX = Math.max(...stalls.map((s) => s.x)) + 3
@@ -493,18 +495,48 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     inLanes.push({ id: lane, index: k, direction: 'in', x, kioskNode: `ls:IK${k + 1}`, endNode: roadId('I', x), approachNode: `ls:QL${k + 1}`, kioskZ })
   }
   const outLanes: GateLaneLayout[] = []
+  const exitCfg = farExit ? config.landside?.exitRoad : undefined
+  const exitRoad = exitCfg ? { z: r3(exitCfg.z), toX: r3(exitCfg.toX), endZ: r3(accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : exitCfg.z + DESPAWN_DZ) } : null
+  /** A road to a node that exists, cut up into conflict zones, so that trucks follow each other along it. */
+  const follow = (from: string, to: string) => {
+    const [a, b] = [nodes[from], nodes[to]]
+    const pieces = Math.max(1, Math.ceil((Math.abs(b.x - a.x) + Math.abs(b.z - a.z)) / OUT_ROAD_SECTION_M - 1e-9))
+    let prev = from
+    for (let k = 1; k <= pieces; k++) {
+      const at = k === pieces ? to : `${to}<${from.slice(3)}.${k}`
+      if (k < pieces) node(at, a.x + ((b.x - a.x) * k) / pieces, a.z + ((b.z - a.z) * k) / pieces, 'exitRoad', null)
+      const [p, q] = [nodes[prev], nodes[at]]
+      const id = `ls:SE@${prev.slice(3)}`
+      zone(id, 'road', Math.min(p.x, q.x) - 2, Math.max(p.x, q.x) + 2, Math.min(p.z, q.z) - 2, Math.max(p.z, q.z) + 2)
+      edge(prev, at, id)
+      prev = at
+    }
+  }
+  if (exitRoad) {
+    // the lanes join the road one after the other, then all trucks take the same way
+    const joins = Array.from({ length: gate.outLanes }, (_, j) => outX(j)).sort((a, b) => a - b).map((x) => ({ id: `ls:EX@${x}`, x }))
+    for (const { id, x } of joins) {
+      node(id, x, exitRoad.z, 'exitRoad', id)
+      zone(id, 'intersection', x - 2, x + 2, exitRoad.z - 2, exitRoad.z + 2)
+    }
+    node('ls:EC', exitRoad.toX, exitRoad.z, 'exitRoad', null)
+    node('ls:ED', exitRoad.toX, exitRoad.endZ, 'despawn', null)
+    joins.forEach(({ id }, i) => follow(id, joins[i + 1]?.id ?? 'ls:EC'))
+    follow('ls:EC', 'ls:ED')
+  }
   const outRoadNode = (x: number) => roadId(farExit ? 'I' : 'O', x)
   for (let j = 0; j < gate.outLanes; j++) {
     const x = outX(j)
     const lane = `ls:GO${j + 1}`
     node(`ls:OK${j + 1}`, x, kioskZ, 'outKiosk', lane)
     node(`ls:OX${j + 1}`, x, entryZ, 'outExit', lane)
-    node(`ls:OD${j + 1}`, x, despawnZ, 'despawn', null)
+    if (!exitRoad) node(`ls:OD${j + 1}`, x, despawnZ, 'despawn', null)
     zone(lane, 'gateLane', x - GATE_LANE_W_M / 2 + 0.3, x + GATE_LANE_W_M / 2 - 0.3, roadOutZ, entryZ)
     edge(outRoadNode(x), `ls:OK${j + 1}`, lane)
     edge(`ls:OK${j + 1}`, `ls:OX${j + 1}`, lane)
-    edge(`ls:OX${j + 1}`, `ls:OD${j + 1}`)
-    outLanes.push({ id: lane, index: j, direction: 'out', x, kioskNode: `ls:OK${j + 1}`, endNode: `ls:OD${j + 1}`, approachNode: outRoadNode(x), kioskZ })
+    if (exitRoad) follow(`ls:OX${j + 1}`, `ls:EX@${x}`)
+    else edge(`ls:OX${j + 1}`, `ls:OD${j + 1}`)
+    outLanes.push({ id: lane, index: j, direction: 'out', x, kioskNode: `ls:OK${j + 1}`, endNode: exitRoad ? 'ls:ED' : `ls:OD${j + 1}`, approachNode: outRoadNode(x), kioskZ })
   }
 
   // access road (#146): from the south end along z to the gate's queue X, then right (towards the water) into the terminal road
@@ -524,6 +556,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     layout: { zoneClearanceM: TRUCK_ZONE_CLEARANCE_M, clearanceM },
     access,
     farExit,
+    exitRoad,
     loop,
     lanes: lanes.map(({ blockId, inX, outX, z }) => ({ blockId, inX, outX, z })),
     nodes,

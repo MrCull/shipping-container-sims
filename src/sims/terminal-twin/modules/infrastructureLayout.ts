@@ -159,10 +159,11 @@ export function landsideMastSpots(g: LandsideGraph): [number, number][] {
   for (let z = g.gate.queueHeadZ; z <= outerZ; z += MAST_PITCH_M) spots.push([west, z], [east, z])
   for (const x of evenly(east, g.gate.eastX)) spots.push([x, g.gate.roadOutZ + MAST_ROADSIDE_M])
   if (g.farExit) {
-    // both sides of the way out, from behind its kiosks to the access road
+    // both sides of the way out behind its kiosks, then along the exit road
     const sides = besideGate(gateClusters(g)[1])
     const from = g.gate.queueHeadZ
-    for (const x of sides) for (const z of evenly(from, Math.max(from + MAST_PITCH_M, outerZ))) spots.push([x, z])
+    for (const x of sides) for (const z of evenly(from, g.exitRoad ? g.exitRoad.z - MAST_ROADSIDE_M : from + MAST_PITCH_M)) spots.push([x, z])
+    if (g.exitRoad) for (const x of evenly(sides[1], g.exitRoad.toX)) spots.push([x, g.exitRoad.z + MAST_ROADSIDE_M])
   }
   if (g.access) for (const x of evenly(east, g.access.fromX)) spots.push([x, g.access.z + MAST_ROADSIDE_M])
   return spots.filter(([x, z]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M)
@@ -201,12 +202,8 @@ export function gateClusters(g: LandsideGraph): GateLaneSlot[][] {
   return g.farExit ? [slots.filter((s) => s.kind !== 'out'), slots.filter((s) => s.kind === 'out')] : [slots]
 }
 
-/** The strip the way out takes from its gate to the public road (x, m), with room to pass beside it; null without one of its own. */
-export function wayOutOf(g: LandsideGraph | null): { x0: number; x1: number } | null {
-  if (!g?.farExit) return null
-  const slots = gateClusters(g)[1]
-  return { x0: slots[0].x - 8, x1: slots[slots.length - 1].x + 8 }
-}
+/** Where the trucks' exit road crosses to the public road (x, m), with room to pass beside it; null without one. */
+export const wayOutOf = (g: LandsideGraph | null): { x0: number; x1: number } | null => (g?.exitRoad ? { x0: g.exitRoad.toX - 8, x1: g.exitRoad.toX + 8 } : null)
 
 const laneYaw = (kind: GateLaneSlot['kind']): number => (kind === 'out' ? 0 : Math.PI)
 

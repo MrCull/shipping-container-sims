@@ -74,7 +74,7 @@ export interface Backdrop {
 
 /**
  * `water`: the scene's water material (`modules/water.ts`), for water a terminal's scenery adds; the caller disposes it.
- * `wayOut`: ground the trucks' way out takes, see `SceneryContext`.
+ * `wayOut`: where the trucks' exit road crosses to the public road, see `SceneryContext`.
  * `daylight`: the sky's daylight uniform, for buildings whose windows light up after dark.
  */
 export function buildBackdrop(scenery: TerminalScenery, quayLengthM: number, water?: THREE.Material, daylight: { value: number } = { value: 1 }, wayOut: SceneryContext['wayOut'] = null): Backdrop {

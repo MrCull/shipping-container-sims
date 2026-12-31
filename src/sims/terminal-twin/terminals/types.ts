@@ -4,7 +4,7 @@
  * the two together into the `ScenarioConfig` the engine reads. Types only, no THREE; how a terminal looks is `looks.ts`.
  */
 import type { MessageKey } from '../i18n/messages'
-import type { AccessRoadConfig, AppointmentConfig, ApronLayout, EmptyPoolConfig, GateConfig, HoldingConfig, LayoutConfig, PlanPaceConfig, PortRotation, RailConfig, StsCraneClass, TrainTimes, VesselConfig, Weights, YardPlacement, YardStartConfig } from '../scenario/types'
+import type { AccessRoadConfig, AppointmentConfig, ApronLayout, EmptyPoolConfig, ExitRoadConfig, GateConfig, HoldingConfig, LayoutConfig, PlanPaceConfig, PortRotation, RailConfig, StsCraneClass, TrainTimes, VesselConfig, Weights, YardPlacement, YardStartConfig } from '../scenario/types'
 
 interface HoistPace {
   vMax: number
@@ -60,6 +60,8 @@ export interface TerminalLayout {
   rail?: Omit<RailConfig, 'timetable'>
   /** The terminal's access road and teardrop loop (#146); absent = the generic landside layout. */
   accessRoad?: AccessRoadConfig
+  /** The road from the out lanes at the far end of the terminal (`gate.outAt`) to the public one. */
+  exitRoad?: ExitRoadConfig
 }
 
 /** The ships, trucks, trains and starting yard of one scenario. */
