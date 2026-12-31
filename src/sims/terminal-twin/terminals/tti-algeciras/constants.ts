@@ -152,19 +152,19 @@ export const SURROUNDINGS = {
   tanks: { x: 900, y: 0, z: 780 },
   /**
    * [V] the Isla Verde road and rail run along the landside, parallel to the quay, beyond the gate and parking. Spec #134,
-   * ticket #146: z = 712.4 puts the road clear of a 12-truck gate queue (the queue ends at z = 686); its carriageway, centred
-   * 10 m nearer the quay than this origin, is the access road the trucks drive (`TTI_ACCESS_ROAD`). The compressed GLB stores heights in
+   * ticket #146: its yellow middle line lies 19 m nearer the quay than this origin (`build_scenery_landside`), and the half next to the
+   * terminal is the access road the trucks drive (`TTI_ACCESS_ROAD_Z`). The compressed GLB stores heights in
    * steps of 0.37 m, which puts its road surface at -0.015: y lifts it 0.145 m clear of the apron.
    */
-  landside: { x: 0, y: 0.16, z: 712.4 },
+  landside: { x: 0, y: 0.16, z: 718.6 },
 }
 
 /**
  * Spec #134, ticket #146: the access road of the engine's landside graph. The trucks come up from the south along the
- * Isla Verde carriageway (the scenery's `landside` part, whose carriageway centre lies 10 m nearer the quay than its
- * origin) and turn right (east, towards the water) into the terminal road at the gate; the far end of the terminal road
+ * Isla Verde carriageway, on the right as in Spain (#614): just past its yellow middle line on the side of the terminal, 22.4 m nearer the quay
+ * than the origin of the scenery's `landside` part. Then they turn right (east, towards the water) into the terminal road at the gate; the far end of the terminal road
  * is a teardrop loop. No THREE here: the engine reads this through the TTI presets.
  */
-export const TTI_ACCESS_ROAD_Z = SURROUNDINGS.landside.z - 10
+export const TTI_ACCESS_ROAD_Z = SURROUNDINGS.landside.z - 22.4
 /** [A] The trucks enter the access road this far south of the quay's south end (m): well inside the fog, outside the terminal. */
 export const TTI_ACCESS_ROAD_RUNUP_M = 100

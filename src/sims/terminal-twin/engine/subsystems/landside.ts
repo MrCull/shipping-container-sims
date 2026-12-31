@@ -30,21 +30,20 @@
  */
 import type { EngineContext, ReactorMap } from '../context'
 import type { EventOf, TruckLegInfo } from '../events'
-import { cornerSpeedCap, planSegment, positionAt, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
+import { positionAt, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
 import {
   landsideGraphOf,
   landsideRoute,
-  queueSlotAt,
   ROAD_HALF_WIDTH_M,
   stallReverseOf,
   TRUCK_FRONT_M,
   TRUCK_TURN_RADIUS_M,
   TRUCK_ZONE_CLEARANCE_M,
-  queueSlotZ,
   type GateLaneLayout,
   type HoldingLayout,
   type LandsideGraph,
 } from '../landsideGraph'
+import { arrivalDrive, currentMotion, isAhead, moveUpDrive, restAt, type QueueDrive } from '../gateQueue'
 import { earliestStart, mergeWindows, reserve, type WindowSpec } from '../reservations'
 import { nextRandom } from '../rng'
 import type {
@@ -560,70 +559,39 @@ function processingTime(ctx: EngineContext, meanS: number): number {
 
 // ── gate queue ──────────────────────────────────────────────────────────────
 
-/**
- * How a truck gets from where it appears to its queue slot. Generic: it appears on the terminal road at the spawn point
- * and drives to the slot. With an access road (#146) it appears at the south end of the road, drives north to the
- * gate junction and takes the right turn (east, towards the water) into the terminal road without stopping; a slot
- * beyond the junction (a long queue) is on the access road itself, reached rest to rest.
- */
-function arrivalMotion(ctx: EngineContext, id: string, index: number, t: number): MotionSegment[] {
-  const graph = graphOf(ctx)
-  const instant = isInstant(ctx.state)
-  const drive = driveOf(ctx)
-  const access = graph.access
-  if (!access) {
-    const seg = planSegment(id, 'z', graph.gate.spawnZ, queueSlotZ(graph, index), t, drive)
-    if (instant) seg.t1 = seg.t0
-    return [seg]
-  }
-  const slot = queueSlotAt(graph, index)
-  const turning = slot.z < access.z
-  const turn = turning ? Math.min(cornerSpeedCap(Math.PI / 2, TRUCK_CORNER), drive.vMax, Math.sqrt(Math.min(drive.accel, drive.decel) * Math.min(Math.abs(access.fromX - slot.x), access.z - slot.z))) : 0
-  const along = planSegment(id, 'x', access.fromX, slot.x, t, drive, 0, turn)
-  // a zero-length run when the slot is on the access road: it still records where the truck stands (z)
-  const into = planSegment(id, 'z', access.z, slot.z, along.t1, drive, turn, 0)
-  if (instant) {
-    along.t1 = along.t0
-    into.t0 = into.t1 = along.t0
-  }
-  return [along, into]
-}
+/** What `gateQueue.ts` needs to plan a drive of `truck`, behind the drives of the trucks `ahead`. */
+const queueDrive = (ctx: EngineContext, id: string, ahead: readonly TruckState[]): QueueDrive => ({
+  id,
+  now: ctx.state.now,
+  drive: driveOf(ctx),
+  corner: TRUCK_CORNER,
+  instant: isInstant(ctx.state),
+  ahead: ahead.map((t) => t.motion),
+})
 
-/** The queued trucks' motion: each moves up to its slot (rest to rest, starting once its last move is over). */
+/** The trucks that have a gate lane and are not through yet: the last of them may still be driving up to the head of the queue. */
+const trucksInLane = (state: SimState): TruckState[] => Object.values(state.trucks).filter((t) => t.status === 'in-lane')
+
+/**
+ * The queued trucks' motion: each moves up to its slot once its last move is over, keeping its distance to the truck in front (#614).
+ * A promoted truck (TT-184) drives past the others to the head and takes no slot.
+ */
 function planQueueMoves(ctx: EngineContext): void {
   const { state } = ctx
   const graph = graphOf(ctx)
-  const ls = landside(state)
-  ls.queue.forEach((id, index) => {
-    const truck = state.trucks[id]
+  const inLane = trucksInLane(state)
+  const queue = landside(state).queue.map((id) => state.trucks[id])
+  const passing = queue.filter((t) => t.promoted)
+  let front: TruckState | null = null
+  let slot = 0
+  queue.forEach((truck, index) => {
     truck.queueIndex = index
-    const restZ = restOf(truck, 'z')
-    if (graph.access) {
-      // with an access road the truck keeps the drive that brought it to the gate (it may still be under way); the next
-      // runs follow it: along the access road first, then up the terminal road
-      const target = queueSlotAt(graph, index)
-      const restX = restOf(truck, 'x') as NonNullable<ReturnType<typeof restOf>>
-      let at = Math.max(state.now, restX.at, restZ?.at ?? state.now)
-      const added: MotionSegment[] = []
-      const run = (axis: 'x' | 'z', from: number, to: number) => {
-        if (Math.abs(from - to) < 1e-9) return
-        const seg = planSegment(id, axis, from, to, at, driveOf(ctx))
-        if (isInstant(state)) seg.t1 = seg.t0
-        added.push(seg)
-        at = seg.t1
-      }
-      run('x', restX.pos, target.x)
-      run('z', restZ?.pos ?? graph.access.z, target.z)
-      if (added.length > 0) truck.motion = [...truck.motion, ...added]
-      return
-    }
-    const rest = restZ
-    const target = queueSlotZ(graph, index)
-    const from = rest ? rest.pos : graph.gate.spawnZ
-    if (Math.abs(from - target) < 1e-9) return
-    const seg = planSegment(id, 'z', from, target, Math.max(state.now, rest?.at ?? state.now), driveOf(ctx))
-    if (isInstant(state)) seg.t1 = seg.t0
-    truck.motion = [seg]
+    const ahead = [...inLane, ...(front ? [front] : []), ...(truck.promoted ? [] : passing.filter((p) => isAhead(graph, p.motion, truck.motion, state.now)))]
+    const added = moveUpDrive(graph, truck.motion, slot, truck.promoted === true, queueDrive(ctx, truck.id, ahead))
+    if (added.length > 0) truck.motion = [...currentMotion(truck.motion, state.now), ...added]
+    if (truck.promoted) return
+    front = truck
+    slot++
   })
 }
 
@@ -641,7 +609,8 @@ function bypassBlockedHead(ctx: EngineContext): void {
   const ls = landside(state)
   if (ls.queue.length < 2) return
   const head = state.trucks[ls.queue[0]]
-  if (head.stallId !== null || head.holdingId !== null) return
+  // #614: one truck at a time drives past the queue
+  if (head.promoted || head.stallId !== null || head.holdingId !== null) return
   const room = roomReader(ctx)
   const stalls = graphOf(ctx).stalls
   const freeBlocks = new Set(stalls.filter((s) => ls.stalls[s.id].truckId === null).map((s) => s.blockId))
@@ -677,11 +646,6 @@ function bypassBlockedHead(ctx: EngineContext): void {
   planQueueMoves(ctx)
 }
 
-/** When the truck stands at its queue slot: the end of its last run on both axes. */
-function atSlotAt(truck: TruckState): number {
-  return Math.max(restOf(truck, 'x')?.at ?? 0, restOf(truck, 'z')?.at ?? 0)
-}
-
 /** Ask gateLaneAssignment for the head of the queue when a lane is free (one request at a time). */
 function pumpGate(ctx: EngineContext): void {
   const { state } = ctx
@@ -698,7 +662,7 @@ function pumpGate(ctx: EngineContext): void {
   }
   if (truck.promoted) {
     // TT-208: a truck that passed a blocked head is admitted (stall or holding position) at once but takes a lane only when it stands at the head of the queue
-    const at = atSlotAt(truck)
+    const at = restAt(truck.motion)
     if (at > state.now + 1e-9) {
       if (truck.headWakeAt !== at) {
         truck.headWakeAt = at
@@ -728,7 +692,9 @@ function pumpGate(ctx: EngineContext): void {
 
 function gateTrip(ctx: EngineContext, truck: TruckState, lane: GateLaneLayout): { trip: TripBuilder<PlannedType>; processingS: number } {
   const graph = graphOf(ctx)
-  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [graph.gate.queueHeadNode])[0], isInstant(ctx.state), TRUCK_CORNER)
+  // a truck that drove past the queue stands beside its head
+  const head = { ...waypoints(graph, [graph.gate.queueHeadNode])[0], x: restOf(truck, 'x')?.pos ?? graph.gate.queueX }
+  const trip = new TripBuilder<PlannedType>(graph, truck.id, head, isInstant(ctx.state), TRUCK_CORNER)
   const path = landsideRoute(graph, graph.gate.queueHeadNode, lane.kioskNode)
   trip.driveThrough(waypoints(graph, path).slice(1), driveOf(ctx))
   const processingS = processingTime(ctx, landsideOf(ctx.config).gate.inProcessingS)
@@ -736,6 +702,9 @@ function gateTrip(ctx: EngineContext, truck: TruckState, lane: GateLaneLayout): 
   trip.mark('TruckGateIn')
   return { trip, processingS }
 }
+
+/** [A] How long a truck that drove up with others behind it stands at the head of the queue before it goes on to its lane (s). */
+const HEAD_PAUSE_S = 0.5
 
 function resolveLane(ctx: EngineContext, truckId: string, laneId: string | null): void {
   const { state } = ctx
@@ -764,10 +733,13 @@ function resolveLane(ctx: EngineContext, truckId: string, laneId: string | null)
   const waited = state.now - truck.arrivedAt
   k.gateWaitSumS += waited
   k.gateWaitMaxS = Math.max(k.gateWaitMaxS, waited)
-  const rest = restOf(truck, 'z')
-  const start = Math.max(state.now, rest?.at ?? state.now)
+  // it may have the lane while it is still driving up: the way through the gate follows that drive
+  const drivingUp = currentMotion(truck.motion, state.now)
   const { trip, processingS } = gateTrip(ctx, truck, lane)
-  install(truck, trip, start)
+  // with a truck close behind it comes to a stand at the head first: swinging over on the move it would drop back towards that truck (#614)
+  const pauseS = drivingUp.some((s) => s.t1 > state.now) && ls.queue.length > 0 && !isInstant(state) ? HEAD_PAUSE_S : 0
+  install(truck, trip, Math.max(state.now, restAt(drivingUp)) + pauseS)
+  truck.motion = [...drivingUp, ...truck.motion]
   truck.plan[0].processingS = r3(processingS)
   truck.nodeId = lane.kioskNode
   ctx.schedule('TruckGateStarted', state.now, { equipment: [truck.id] }, {
@@ -1528,7 +1500,10 @@ export const landsideReactors: ReactorMap = {
     k.transactions[plan.transaction]++
     if (plan.fallback) k.fallbacks++
     k.gateQueueMax = Math.max(k.gateQueueMax, ls.queue.length)
-    truck.motion = arrivalMotion(ctx, id, truck.queueIndex, e.t)
+    const others = ls.queue.map((other) => state.trucks[other]).filter((t) => t !== truck)
+    const queued = others.filter((t) => !t.promoted)
+    // a promoted truck has no slot, but it may still stand where the road starts
+    truck.motion = arrivalDrive(graph, queued.length, queueDrive(ctx, id, [...trucksInLane(state), ...queued.slice(-1), ...others.filter((t) => t.promoted)]))
     const infos: TruckLegInfo[] = legs.map((l) => ({
       kind: l.kind,
       purpose: l.purpose,

@@ -3,7 +3,7 @@
   "seed": 31,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "1a6207984409f0",
+  "eventLogHash": "11def14e29bdf9",
   "kpis": {
     "simTimeS": 16041.259,
     "eventsProcessed": 5072,
@@ -388,7 +388,7 @@
           "trolleyM": 892.1,
           "hoistM": 3784.876,
           "padWaitS": 0,
-          "railWaitS": 1500.829,
+          "railWaitS": 1501.377,
           "busyS": 9944.157,
           "yields": 8
         },
@@ -398,7 +398,7 @@
           "trolleyM": 1028.65,
           "hoistM": 3228.552,
           "padWaitS": 0,
-          "railWaitS": 943.902,
+          "railWaitS": 943.355,
           "busyS": 8777.718,
           "yields": 7
         }
@@ -411,20 +411,20 @@
       "gateQueue": 0,
       "gateQueueMax": 1,
       "turnTimeS": {
-        "mean": 511.452,
-        "max": 2183.501
+        "mean": 510.993,
+        "max": 2182.926
       },
       "gateWaitS": {
         "mean": 0,
         "max": 0
       },
       "stallAllocWaitS": {
-        "mean": 3.709,
-        "max": 193.713
+        "mean": 3.692,
+        "max": 193.137
       },
       "stallWaitS": {
-        "mean": 185.68,
-        "max": 1410.62
+        "mean": 185.393,
+        "max": 1410.045
       },
       "gateProcessingS": {
         "mean": 40,
@@ -435,14 +435,14 @@
         "max": 56.968
       },
       "totalTurnaroundS": {
-        "mean": 596.37,
+        "mean": 596.67,
         "max": 2267.746
       },
       "road": {
         "meanTrucks": 0.514,
         "maxTrucks": 3
       },
-      "serviceS": 368.947,
+      "serviceS": 368.651,
       "transactions": {
         "dropExport": 6,
         "pickImport": 26,
@@ -458,20 +458,20 @@
       "IMPORT": {
         "count": 29,
         "departed": 29,
-        "meanS": 7611.616,
+        "meanS": 7611.862,
         "maxS": 14056.854
       },
       "EXPORT": {
         "count": 26,
         "departed": 26,
-        "meanS": 11624.859,
+        "meanS": 11625.154,
         "maxS": 15759.953
       },
       "TRANSSHIPMENT": {
         "count": 11,
         "departed": 11,
-        "meanS": 9735.501,
-        "maxS": 13516.029
+        "meanS": 9735.799,
+        "maxS": 13516.577
       },
       "STORAGE": {
         "count": 27,
@@ -484,8 +484,8 @@
       "released": 21,
       "started": 21,
       "completed": 21,
-      "leadTimeMeanS": 835.305,
-      "leadTimeMaxS": 2186.038,
+      "leadTimeMeanS": 835.357,
+      "leadTimeMaxS": 2186.585,
       "boxesLoaded": 36
     },
     "ordering": {

@@ -11,7 +11,7 @@ export interface PlanPoint {
   z: number
 }
 
-/** A sidestep up to this wide is drawn as one S (m), reaching this far along the legs before and after it. */
+/** A sidestep up to this wide is drawn as one S (m), reaching this far along the legs before and after it (the gate queue plans with it: `LANE_SWING_M` in `engine/gateQueue.ts`). */
 const SIDESTEP_MAX_M = 17
 const SIDESTEP_REACH_M = 14
 
