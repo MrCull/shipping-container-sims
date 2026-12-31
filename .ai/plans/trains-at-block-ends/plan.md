@@ -25,4 +25,12 @@ Builds on the TTI 2028 branch (#601, PR 607). Separate pull request. Delete this
 - [x] 2. Tractors: jobs, trips, stacker lifts from and to trailers, crossing, invariants, KPIs
 - [x] 3. Test terminal with block-end trucks and a train; one place wanted by a truck and a tractor
 - [x] 4. Drawing: lane, bays, tractors, tracks in their new place, crossing
-- [ ] 5. TTI 2028 days with trains, start screen texts, docs, report, checks, pull request
+- [x] 5. TTI 2028 days with trains, start screen texts, docs, report, checks
+
+## Notes for whoever goes on
+
+- What is left: the pull request's browser checks in CI, and the owner's yes to merge it, after the TTI 2028 one (#601, PR 607).
+- London Gateway (#602, PR 608) adds `LandsideGraph.dir` (-1 with the gate at the high-X end) and `stretches` (a road that steps). `landsideGraph.ts#track`,
+  `railCrossingOf` (its `a.x >` test) and `levelCrossing.ts` (signals before the track on the water side) assume the gate at the low-X end: whoever merges second
+  asks `dir` there. One rail area per terminal; a second one would make `LandsideGraph.track` and `RailLayout` lists.
+- The start screen pictures of 2028 are those from before the trains. The run of `tt-menu-art.mjs` for the normal day now shows other trucks at that second.
