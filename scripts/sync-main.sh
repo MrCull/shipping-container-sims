@@ -6,7 +6,7 @@
 # changelog comments, this branch's renumbered; when this branch changes the version, the "Checked against ENGINE_VERSION"
 # line of each doc it changed; table rows both sides added at one place of a Terminal Twin doc, main's first;
 # *.golden.json, tests/drawn-boxes.reference.json and tests/yard-peak-day.reference.json, regenerated on the merged tree
-# (yard-peak-day.test.ts itself is left alone: only its figures move). Any other conflict stops with
+# (always when this branch changes ENGINE_VERSION, else after a clash). Any other conflict stops with
 # exit 1 and its file names: resolve and `git add` them, then --continue.
 #
 # The merge is made on top of origin/main (main is its first parent, so `verify` checks this PR's changes), and the
@@ -82,7 +82,11 @@ finish() {
   if git rev-parse -q --verify MERGE_HEAD >/dev/null; then git commit -q --no-edit; fi
   before="$(git rev-parse HEAD^1)" # fold_into_merge and bump_doc_versions read it
   # Only for a PR that changes the engine itself: otherwise main's version on the line would claim a check nobody made.
-  if [ "$(version_at "$(git merge-base "$before" "$branch")")" != "$(version_at "$branch")" ]; then bump_doc_versions "$branch"; fi
+  # Such a PR's figures are measured again even without a clash: main can hold ones measured without its engine (#579).
+  if [ "$(version_at "$(git merge-base "$before" "$branch")")" != "$(version_at "$branch")" ]; then
+    bump_doc_versions "$branch"
+    regenerate=1
+  fi
   if [ "$regenerate" = 1 ]; then
     git diff --quiet "$branch" HEAD -- pnpm-lock.yaml || pnpm install --frozen-lockfile
     pnpm run tt:golden --update

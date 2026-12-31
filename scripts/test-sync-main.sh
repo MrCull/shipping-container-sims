@@ -107,6 +107,12 @@ write "$doc=Checked against ENGINE_VERSION 1.0.0.\n\ntext of this PR"
 on_main "$vf=export const ENGINE_VERSION = '1.1.0'"
 sync; check "a PR without an engine change keeps its doc's version line" "$([ $? -eq 0 ] && show $doc | grep -qxF 'Checked against ENGINE_VERSION 1.0.0.' && show $vf | grep -q "'1.1.0'"; echo $?)"
 
+# Case 6b: a PR that moves the engine version has its figures measured again without a clash.
+make_repo oneside
+write "$vf=export const ENGINE_VERSION = '1.1.0'"
+on_main "$pd=main"
+sync; check "an engine change on one side regenerates the references" "$([ $? -eq 0 ] && [ "$(show $pd)" = regenerated ]; echo $?)"
+
 # Case 7: a table row from each side is kept, main's first, beside a version line clash; a row both sides edited is not.
 make_repo rows
 head='Checked against ENGINE_VERSION' tail='\n\ntext\n\n| a | b |\n|---|---|\n| old | 1 |'
