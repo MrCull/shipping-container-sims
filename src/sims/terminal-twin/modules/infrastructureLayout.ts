@@ -123,7 +123,7 @@ export const MAST_ROAD_CLEARANCE_M = 4
 /** From the middle of the outer lane to the row of masts beside it (m). */
 const MAST_ROADSIDE_M = 7
 /** From the middle of the access road to the masts behind its other half, where trucks come the other way (m). */
-const MAST_ACROSS_ROAD_M = 13
+const MAST_ACROSS_ROAD_M = 20
 
 /** Distance from a point to the nearest line a truck can drive (m). */
 export function distanceToTruckPathM(g: LandsideGraph, x: number, z: number): number {
