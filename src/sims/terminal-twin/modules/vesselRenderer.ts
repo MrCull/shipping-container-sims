@@ -21,6 +21,7 @@ import { HULL_COAMING_M, holdLinerOutline, holdLinerSpanAt, hullHatchOpenings, h
 import { hatchEnabled } from '../engine'
 import { hullPlacement, type HullMeta } from './vesselHull'
 import { paintHull } from './hullPaint'
+import { gangwayGeometry } from './gangway'
 import { mooringLines, ropeGeometry } from './mooringLines'
 import { boxUnit } from './boxHash'
 import { buildRobMesh, type RobMesh } from './robBoxes'
@@ -86,6 +87,8 @@ interface VesselEntry {
   lines: THREE.Mesh | null
   linesAt: number | null
   lineCount: number
+  /** Vertices of one line in that mesh. */
+  lineVertices: number
 }
 
 export class VesselHulls {
@@ -133,6 +136,7 @@ export class VesselHulls {
         lines: null,
         linesAt: null,
         lineCount: 0,
+        lineVertices: 0,
       }
       const rob = buildRobMesh(this.model.vesselSpec(v.id), model.robBoxesOf(v.id))
       if (rob) {
@@ -380,17 +384,26 @@ export class VesselHulls {
     }
   }
 
-  /** Shows the made-fast `share` of a ship's mooring lines while she lies alongside; one mesh per vessel, rebuilt only if she berths elsewhere. */
+  /** Shows the made-fast `share` of a ship's mooring lines while she lies alongside, and her gangway with the last of them; one mesh per vessel, rebuilt only if she berths elsewhere. */
   private updateLines(e: VesselEntry, alongsideX: number | null, share: number): void {
     if (alongsideX !== null && e.linesAt !== alongsideX) {
       e.lines?.removeFromParent()
       e.lines?.geometry.dispose()
       const lines = mooringLines(e.meta, alongsideX, this.model.config.quay.lengthM)
-      const { position, normal } = ropeGeometry(lines)
+      const ropes = ropeGeometry(lines)
+      const gangway = gangwayGeometry(e.meta) // behind the lines in the same mesh: no draw call of its own
       const geometry = new THREE.BufferGeometry()
-      geometry.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
-      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
-      this.ropeMaterial ??= this.track(new THREE.MeshStandardMaterial({ color: '#cfc6ad', roughness: 0.95 }))
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute([...ropes.position, ...gangway.position], 3))
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute([...ropes.normal, ...gangway.normal], 3))
+      const vertices = ropes.position.length / 3
+      const colour = new Float32Array(ropes.position.length + gangway.position.length)
+      const rope = new THREE.Color('#cfc6ad')
+      for (let i = 0; i < vertices; i++) rope.toArray(colour, i * 3)
+      const metal = new THREE.Color('#c9ced2')
+      for (let i = vertices; i * 3 < colour.length; i++) metal.toArray(colour, i * 3)
+      geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3))
+      e.lineVertices = vertices / Math.max(1, lines.length)
+      this.ropeMaterial ??= this.track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }))
       e.lines = new THREE.Mesh(geometry, this.ropeMaterial)
       e.lines.name = 'mooring_lines'
       e.linesAt = alongsideX
@@ -401,7 +414,8 @@ export class VesselHulls {
     // every line has the same number of vertices, so drawing the first so many draws whole lines
     const drawn = Math.round(share * e.lineCount)
     e.lines.visible = alongsideX !== null && drawn > 0 && e.lod < 2
-    e.lines.geometry.setDrawRange(0, (e.lines.geometry.getAttribute('position').count / Math.max(1, e.lineCount)) * drawn)
+    // the gangway goes down once she is all fast
+    e.lines.geometry.setDrawRange(0, drawn === e.lineCount ? Infinity : e.lineVertices * drawn)
   }
 
   private ropeMaterial: THREE.MeshStandardMaterial | null = null
