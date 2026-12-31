@@ -17,11 +17,11 @@ export const RENDER_BUDGET_TOLERANCE = 0.02
 export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', RenderCounts> = {
   // Measured 31 Dec 2026 on engine 0.92.0. Without trains (#577) the views cost 738, 350 and 142 calls and 1,008,636, 524,104 and
   // 541,098 triangles. Container trains (#564) add the rest: wagons, locomotive and sleepers as models, three tracks with waiting
-  // wagons, two reach stackers of six moving parts, the row of boxes and a row of masts. From afar wagons are plain and cast the shadow
+  // wagons, two reach stackers (about 5,500 triangles each from afar), the row of boxes and a row of masts. From afar wagons are plain and cast the shadow
   // of a box, and a sleeper is a flat strip. Start and yard-closeup stay below what they were before #563 and #577.
   // What the overview pays for besides: coast, town and port (#474, about 86k triangles), the parked trailers (#476, about 38k), the
   // parked lorries (#502) and the boxes and trailers north of the yard (#562).
-  start: { calls: 766, triangles: 1_064_938 },
-  overview: { calls: 389, triangles: 603_194 },
+  start: { calls: 766, triangles: 1_067_740 },
+  overview: { calls: 391, triangles: 614_402 },
   'yard-closeup': { calls: 137, triangles: 599_722 },
 }

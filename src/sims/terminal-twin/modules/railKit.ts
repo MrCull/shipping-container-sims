@@ -1,7 +1,7 @@
 /**
- * Machines of the rail pad (#564) built from coloured pieces and merged: the reach stacker (`reachStacker.ts`) and the buffer
- * stop. Two levels: the full one up close, and a plain one (`detail: false`) that drops small pieces and round edges for the
- * distance. The trains themselves are models (`trainModels.ts`).
+ * Things of the rail pad (#564) built from coloured pieces and merged: what a reach stacker's spreader shows from afar
+ * (`reachStacker.ts`) and the buffer stop. Two levels: the full one up close, and a plain one (`detail: false`) that drops small pieces and round edges for the
+ * distance. The machines and trains themselves are models (`stackerModels.ts`, `trainModels.ts`).
  */
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
@@ -88,10 +88,6 @@ export class RailKit {
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.clone().sub(from).normalize()))
     g.translate((from.x + to.x) / 2, (from.y + to.y) / 2, (from.z + to.z) / 2)
     this.add(g, colour)
-  }
-
-  ring(radius: number, tube: number, colour: string, p: V3, r: V3 = [0, 0, 0]): void {
-    if (this.detail) this.add(new THREE.TorusGeometry(radius, tube, 4, 9), colour, p, r)
   }
 
   /** An outline in the x-y plane, extruded along z, centred. */

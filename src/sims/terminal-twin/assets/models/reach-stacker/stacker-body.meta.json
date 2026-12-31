@@ -1,0 +1,152 @@
+{
+  "asset": "stacker-body",
+  "kind": "stacker-body",
+  "machine": "Kalmar DRG450-65S5 reach stacker",
+  "dimensions": {
+    "boundsMin": [
+      -8.22,
+      -0.811,
+      -2.249
+    ],
+    "boundsMax": [
+      7.383,
+      4.35,
+      2.249
+    ],
+    "wheelbaseM": 6.5,
+    "tyreM": 1.62
+  },
+  "axes": {
+    "up": "+Y",
+    "forward": "+X",
+    "origin": "on the ground below the middle of the front axle"
+  },
+  "nodes": [
+    {
+      "name": "LOD0",
+      "role": "lod"
+    },
+    {
+      "name": "body",
+      "role": "mesh"
+    },
+    {
+      "name": "glass",
+      "role": "mesh"
+    },
+    {
+      "name": "wheel",
+      "role": "mesh"
+    },
+    {
+      "name": "boom",
+      "role": "mesh"
+    },
+    {
+      "name": "inner",
+      "role": "mesh"
+    },
+    {
+      "name": "LOD1",
+      "role": "lod"
+    },
+    {
+      "name": "far",
+      "role": "mesh"
+    },
+    {
+      "name": "boom-far",
+      "role": "mesh"
+    }
+  ],
+  "travelLimits": {},
+  "attachPoints": [
+    {
+      "name": "boomPivot",
+      "x": -6.25,
+      "y": 3.95
+    },
+    {
+      "name": "ramFoot",
+      "x": -0.95,
+      "y": 1.35,
+      "z": 0.93
+    },
+    {
+      "name": "ramLug",
+      "alongM": 5.7,
+      "belowM": 0.38,
+      "z": 0.77
+    }
+  ],
+  "wheels": [
+    {
+      "x": 0,
+      "y": 0.81,
+      "z": -1.8,
+      "side": -1,
+      "hubInside": false
+    },
+    {
+      "x": 0,
+      "y": 0.81,
+      "z": -1.22,
+      "side": -1,
+      "hubInside": true
+    },
+    {
+      "x": 0,
+      "y": 0.81,
+      "z": 1.8,
+      "side": 1,
+      "hubInside": false
+    },
+    {
+      "x": 0,
+      "y": 0.81,
+      "z": 1.22,
+      "side": 1,
+      "hubInside": true
+    },
+    {
+      "x": -6.5,
+      "y": 0.81,
+      "z": -1.25,
+      "side": -1,
+      "hubInside": false
+    },
+    {
+      "x": -6.5,
+      "y": 0.81,
+      "z": 1.25,
+      "side": 1,
+      "hubInside": false
+    }
+  ],
+  "groundContact": {
+    "y": 0,
+    "points": [],
+    "note": "tyres on y 0"
+  },
+  "provenance": [
+    {
+      "fact": "wheelbase, colours, lamps, flaps, anti-slip, walkway side",
+      "tag": "V",
+      "source": "published specification of a DRG450-65S5XE"
+    },
+    {
+      "fact": "other measures, shape and small parts",
+      "tag": "A",
+      "source": "known shape of the machine; no photograph was read or copied"
+    }
+  ],
+  "triangles": {
+    "body": 29586,
+    "glass": 88,
+    "wheel": 4118,
+    "boom": 5412,
+    "inner": 116,
+    "far": 4914,
+    "boom-far": 548
+  }
+}

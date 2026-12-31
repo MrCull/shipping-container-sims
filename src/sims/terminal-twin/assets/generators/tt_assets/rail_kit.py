@@ -106,16 +106,17 @@ class Kit:
             bm.transform(turned)
         self.add(bm, paint, p, keep=keep)
 
-    def lathe(self, profile, p, paint, axis='z', seg=32, keep=False):
-        """A turned solid: `profile` is [(radius, along)...], closed on the axis by its caps."""
+    def lathe(self, profile, p, paint, axis='z', seg=32, keep=False, ring=False):
+        """A turned solid: `profile` is [(radius, along)...], closed on the axis by its caps, or on itself (`ring`, a tyre)."""
         bm = bmesh.new()
         n = seg if self.detail else 12
         rings = [[bm.verts.new((rho * math.cos(2 * math.pi * k / n), rho * math.sin(2 * math.pi * k / n), h)) for k in range(n)] for rho, h in profile]
-        for a, b in zip(rings, rings[1:]):
+        for a, b in zip(rings, [*rings[1:], rings[0]] if ring else rings[1:]):
             for k in range(n):
                 bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k])).smooth = True
-        bm.faces.new(reversed(rings[0]))
-        bm.faces.new(rings[-1])
+        if not ring:
+            bm.faces.new(reversed(rings[0]))
+            bm.faces.new(rings[-1])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
         # sharp where the profile turns: split the rings there
         if axis == 'z':
