@@ -79,7 +79,9 @@ export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
     ctx.add('patches', estate.patches, withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetUnits: -4 })), 'country'), 0, 0, 0).receiveShadow = true
     ctx.add('estate', estate.buildings, track(createFacadeMaterial(ctx.daylight)), 0, 0, 0).receiveShadow = true
     ctx.group.add(buildParkedTrucks(estate.trucks, 0.12, track))
-    ctx.group.add(new Trees(estate.trees, 'broadleaf', treeMaterials(track), track))
+    const trees = new Trees(estate.trees, 'broadleaf', treeMaterials(track), track)
+    trees.name = 'trees'
+    ctx.group.add(trees)
     // the concrete round the gate, beyond the terminal's own apron
     const g = GATE_GROUND
     const ground = new THREE.BoxGeometry(g.maxX - g.minX, 3, g.maxZ - g.minZ)

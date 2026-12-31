@@ -40,6 +40,7 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | `drive` | vMax 8 m/s, accel 1, decel 1.5 | truck motion |
 | `scripted` | none | `[{atS, transaction}]` fixed arrivals |
 | `gate.outAt` | `entrance` | `far-end`: trucks leave past the last block (below) |
+| `truckRoad`, `gate.end`, `gate.distanceM` | `'straight'`, `'low-x'`, by the first block | #602, below |
 | `appointments`, `holding`, `accessRoad`, `exitRoad` | absent | opt-in features below |
 | `handover` | absent (trucks at the block ends); on in both presets of TTI today, off in 2028 | `{ kind: 'gate-area', places, carriers }`, [Trucks beside the gate](#trucks-beside-the-gate-landsidehandover-577) below; in the setup dialog |
 | `stallReverse` | `{ setupM: 15, reverseSpeedMps: 2, alignPauseS: 10 }` (`DEFAULT_STALL_REVERSE`) | the reverse into a transfer stall, below; validated (`setup.check.stallReverse`: setupM above 0 and at most 100, speed above 0 and at most 10, pause 0 to 600), saved with the config save, not in the setup dialog |
@@ -93,6 +94,12 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   is then `roadInZ`), no turnaround and no `ls:RO@` node, so every truck drives one way, past the blocks east of its own. The kiosks
   stay as far from the inbound road as with two roads. Without effect with `handover`, whose road ends at the truck places: the
   out lanes are then beside the in lanes again.
+- **The gate at the other end** (`gate.end: 'high-x'`, London Gateway, #602): the graph is built as always, then mirrored in X
+  (`mirrored`), so node ids keep the X they were built at and trucks keep left. `LandsideGraph.dir` is -1; `gate.westX` stays the gate's
+  end and `eastX` the far end, whichever is larger. `gate.distanceM` moves the gate away from the first block. Ask `dir`, never compare X.
+- **Stepped truck road** (`truckRoad: 'stepped'`, #602): `LandsideGraph.stretches` holds one stretch per group of blocks, gate first,
+  each with its own road and lane z; between two groups with enough room the road turns inland or back (`ls:SI<n>`, `ls:SO<n>`).
+  `roadLine(graph, 'in' | 'out', fromX)` gives the corners for drawing. One stretch when absent, and nothing changes.
 - **Exit road** (`exitRoad {z, toX}`, only with a far exit): behind those out lanes the trucks go on, south along `z` to `toX`
   (`ls:EX@<x>` where a lane joins, corner `ls:EC`), then landward and end at `ls:ED`, `EXIT_ROAD_GAP_M` 22 m before the middle of the access
   road, clear of the trucks that come in on it. Its zones `ls:SE@...` are at most `OUT_ROAD_SECTION_M` long. A visit still ends at `TruckGateOut`,

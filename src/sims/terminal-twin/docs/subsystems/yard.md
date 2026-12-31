@@ -42,7 +42,7 @@ A block lies perpendicular to the quay, centred on its X. Z grows landside.
 
 | Constant (`engine/yardLayout.ts`) | Value | Meaning |
 |---|---|---|
-| `BLOCK_ROWS` | 8 | rows across X (25.4 m ASC span) |
+| `BLOCK_ROWS` | 8 | rows across X when `yard.rows` is absent (25.4 m ASC span). `yard.rows` sets 8 to 10 for all blocks (`yardRows(config)`); each row more makes the crane 2.6 m wider (`ascSpanM`), and ten make room for a sixth truck place (`maxTransferStalls`) (#602) |
 | `ROW_PITCH_M` | 2.9 | row pitch |
 | `BAY_PITCH_M` | 6.7 [A] | one 20 ft bay |
 | `TIER_PITCH_M` | 2.896 [A] | high-cube height: basis of the travel clearance only, not a tier grid |

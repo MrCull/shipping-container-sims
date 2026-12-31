@@ -1,6 +1,10 @@
 /**
  * Start screen pictures, one per scenario: a render of it by the game itself, `full` behind the menu and `card` on its card. Regenerate with `pnpm run tt:menu-art` whenever the visuals change.
  */
+import londonGatewayNormal from '../assets/menu/london-gateway-normal.webp?url'
+import londonGatewayNormalCard from '../assets/menu/london-gateway-normal-card.webp?url'
+import londonGatewayPeak from '../assets/menu/london-gateway-peak.webp?url'
+import londonGatewayPeakCard from '../assets/menu/london-gateway-peak-card.webp?url'
 import normal from '../assets/menu/normal.webp?url'
 import normalCard from '../assets/menu/normal-card.webp?url'
 import peak from '../assets/menu/peak.webp?url'
@@ -26,6 +30,8 @@ const ART: Record<string, MenuArt> = {
   'tti-algeciras/today/peak-day': { full: peak, card: peakCard },
   'tti-algeciras/2028/normal-day': { full: tti2028Normal, card: tti2028NormalCard },
   'tti-algeciras/2028/peak-day': { full: tti2028Peak, card: tti2028PeakCard },
+  'london-gateway/today/normal-day': { full: londonGatewayNormal, card: londonGatewayNormalCard },
+  'london-gateway/today/peak-day': { full: londonGatewayPeak, card: londonGatewayPeakCard },
   'small/today/normal-day': { full: small, card: smallCard },
 }
 
