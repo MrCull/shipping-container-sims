@@ -3,8 +3,8 @@
  * made to at that distance: waiting spots for SHCs, the trucks' way into and out of a stall, fences and light masts.
  */
 import { describe, expect, it } from 'vitest'
-import { landsideGraphOf, landsideRoute, laneGraphOf } from '../engine'
-import { infrastructurePlacements, landsideMastSpots } from '../modules/infrastructureLayout'
+import { landsideGraphOf, landsideRoute, laneGraphOf, railLayoutOf } from '../engine'
+import { infrastructurePlacements, landsideMastSpots, railMastSpots } from '../modules/infrastructureLayout'
 import { SceneModel } from '../modules/sceneModel'
 import { DEFAULT_ASC_KINEMATICS } from '../scenario/builder'
 import { composeScenario } from '../scenario/compose'
@@ -87,8 +87,8 @@ describe.each([TTI_PRESET_NAME, PEAK_DAY_PRESET_NAME])('%s', (name) => {
     const placed = infrastructurePlacements({ config, landside: roads, pads: lanes.pads, blocks: model.blockList })
     const fences = [...new Set(placed.filter((p) => p.key === 'yard-fence').map((p) => p.x))]
     expect(fences).toHaveLength(17)
-    // the masts between the blocks; those along the truck road and at the gate stand beyond the cranes' rails
-    const onRoad = new Set(landsideMastSpots(roads).map(([x, z]) => `${x},${z}`))
+    // the masts between the blocks; those along the truck road, at the gate and behind the tracks stand beyond the cranes' rails
+    const onRoad = new Set([...landsideMastSpots(roads), ...railMastSpots(railLayoutOf(config)!, roads)].map(([x, z]) => `${x},${z}`))
     const firstBayZ = model.blockList[0].firstBayZ
     const masts = placed.filter((p) => p.key === 'yard-mast' && p.z > firstBayZ && !onRoad.has(`${p.x},${p.z}`)).map((p) => p.x)
     expect(masts.length).toBeGreaterThan(0)

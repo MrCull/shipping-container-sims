@@ -40,7 +40,7 @@ const [CROWN_M, EDGE_M] = [0.052, 0.042]
 /** The bed of stone from `x0` to `x1`, its picture repeating every `repeatM`; darker and browner between the rails, and never the same twice. */
 export function stoneBed(x0: number, x1: number, z: number, repeatM: number): THREE.BufferGeometry {
   const rows = [-1, -0.62, -0.47, -0.3, 0, 0.3, 0.47, 0.62, 1]
-  const columns = Math.ceil((x1 - x0) / 4)
+  const columns = Math.ceil((x1 - x0) / 8)
   const [position, uv, colour, index]: number[][] = [[], [], [], []]
   for (let i = 0; i <= columns; i++) {
     const x = x0 + ((x1 - x0) * i) / columns

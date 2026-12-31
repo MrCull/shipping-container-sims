@@ -32,7 +32,7 @@ class Fleet {
   readonly mesh: THREE.InstancedMesh
   private readonly at = new THREE.Matrix4()
 
-  constructor(part: ModelPart, most: number, shadow = true) {
+  constructor(part: { geometry: THREE.BufferGeometry; material: THREE.Material }, most: number, shadow = true) {
     this.mesh = new THREE.InstancedMesh(part.geometry, part.material, most)
     this.mesh.castShadow = shadow
     this.mesh.receiveShadow = true
@@ -52,7 +52,7 @@ class Fleet {
   }
 }
 
-type FleetName = 'wagon' | 'wagonFar' | 'truck' | 'end' | 'body' | 'bogie' | 'glass' | 'locoFar'
+type FleetName = 'shade' | 'wagon' | 'wagonFar' | 'truck' | 'end' | 'body' | 'bogie' | 'glass' | 'locoFar'
 
 class TrainRenderer implements KindRenderer {
   private readonly group = new THREE.Group()
@@ -117,10 +117,14 @@ class TrainRenderer implements KindRenderer {
     ]
     for (const [name, part, most] of fleets) {
       if (!part) continue
-      const fleet = new Fleet(part, most, name !== 'glass')
+      const fleet = new Fleet(part, most, name !== 'glass' && name !== 'wagonFar')
       this.fleets[name] = fleet
       this.group.add(fleet.mesh)
     }
+    // from afar a wagon's shadow is that of a box: a mesh that draws nothing and only casts
+    const shade = new Fleet({ geometry: host.track(new THREE.BoxGeometry(rail.spec.pitchM - 1.2, 0.8, 2.5).translate(0, 0.75, 0)), material: host.track(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })) }, wagons)
+    this.fleets.shade = shade
+    this.group.add(shade.mesh)
     this.addLamps(rail.trainM)
     this.addBed(track, rail.tracksZ, rail.trainX0 + rail.trainM + TRACK_AWAY_M)
   }
@@ -140,7 +144,7 @@ class TrainRenderer implements KindRenderer {
     this.group.add(this.lamps)
   }
 
-  /** The ballast and the sleepers in it: with their clips near the camera, plain blocks along the whole track. */
+  /** The ballast and the sleepers in it: with their clips near the camera, plain tops along the whole track. */
   private addBed(track: TrainModels['track'], tracksZ: readonly number[], x1: number): void {
     const { host, trackX0: x0 } = this
     const { sleeperPitchM: pitch, bedM } = TRACK[this.set]
@@ -150,12 +154,12 @@ class TrainRenderer implements KindRenderer {
     bed.receiveShadow = true
     this.group.add(bed)
     const count = Math.floor((x1 - x0) / pitch)
-    const plain = new THREE.InstancedMesh(host.track(new THREE.BoxGeometry(0.22, 0.05, 2.59)), host.track(new THREE.MeshStandardMaterial({ color: '#817a6d', roughness: 0.95 })), count * tracksZ.length)
+    const plain = new THREE.InstancedMesh(host.track(new THREE.PlaneGeometry(0.22, 2.59).rotateX(-Math.PI / 2)), host.track(new THREE.MeshStandardMaterial({ color: '#817a6d', roughness: 0.95 })), count * tracksZ.length)
     const near = new THREE.InstancedMesh(track.sleeper.geometry, track.sleeper.material, 2 * Math.ceil(SLEEPER_NEAR_M / pitch))
     const at = new THREE.Matrix4()
     // a plain one lies a hair under the full one that covers it
     tracksZ.forEach((z, k) => {
-      for (let i = 0; i < count; i++) plain.setMatrixAt(k * count + i, at.makeTranslation(x0 + (i + 0.5) * pitch, SLEEPER_TOP_M - 0.029, z))
+      for (let i = 0; i < count; i++) plain.setMatrixAt(k * count + i, at.makeTranslation(x0 + (i + 0.5) * pitch, SLEEPER_TOP_M - 0.004, z))
     })
     for (let i = 0; i < near.count; i++) near.setMatrixAt(i, at.makeTranslation((i + 0.5) * pitch, 0, 0))
     near.position.y = SLEEPER_TOP_M
@@ -191,7 +195,9 @@ class TrainRenderer implements KindRenderer {
       const last = rail.tracksZ[rail.tracksZ.length - 1]
       for (let i = 0; i < WAITING.wagons; i++) {
         const x = this.trackX0 + WAITING.fromM + (i + 0.5) * rail.spec.pitchM
-        ;(isNear(x, last) ? f.wagon : f.wagonFar)?.add(x, last, false, this.colours[(i * 5 + 2) % this.colours.length])
+        const near = isNear(x, last)
+        ;(near ? f.wagon : f.wagonFar)?.add(x, last, false, this.colours[(i * 5 + 2) % this.colours.length])
+        if (!near) f.shade?.add(x, last)
       }
     }
     for (const id of model.trainIds) {
@@ -203,6 +209,7 @@ class TrainRenderer implements KindRenderer {
         const near = isNear(x)
         ;(near ? f.wagon : f.wagonFar)?.add(x, z, false, this.colours[(i * 5 + id.length) % this.colours.length])
         if (near) f.truck?.add(x - pitchM / 2, z)
+        else f.shade?.add(x, z)
       }
       f.truck?.add(last, z)
       f.end?.add(first, z, true)

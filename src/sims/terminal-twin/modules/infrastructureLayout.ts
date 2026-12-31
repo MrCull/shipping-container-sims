@@ -165,7 +165,7 @@ export function landsideMastSpots(g: LandsideGraph): [number, number][] {
 const MAST_BEHIND_TRACK_M = 6.5
 
 /** A row of masts behind the tracks, along the train and its locomotive. */
-function railMastSpots(rail: RailLayout, g: LandsideGraph | null): [number, number][] {
+export function railMastSpots(rail: RailLayout, g: LandsideGraph | null): [number, number][] {
   const z = rail.tracksZ[rail.tracksZ.length - 1] + MAST_BEHIND_TRACK_M
   const spots = evenly(rail.trainX0 - 10, rail.trainX0 + rail.trainM + 40).map((x): [number, number] => [x, z])
   return g ? spots.filter(([x]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M) : spots
