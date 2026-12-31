@@ -117,6 +117,12 @@ test('a window PR (#511) needs no sync after a drawing PR (#510) or another wind
   assert.match(staleReason(cranePlan, bookings, newer), /newer terminal-twin engine/)
 })
 
+test('a terminal counts as drawn by its layout and scenery, not by its names and pictures', () => {
+  const drawing = [`${tt}modules/water.ts`]
+  for (const f of ['tti-algeciras/scenery', 'tti-algeciras/layout.today']) assert.match(staleReason([`${tt}terminals/${f}.ts`], drawing, same), /changed what is drawn/)
+  for (const f of ['tti-algeciras/texts', 'pictures']) assert.equal(staleReason([`${tt}terminals/${f}.ts`], drawing, same), null)
+})
+
 test('main is red by its last finished run; cancelled runs say nothing and a newer one is mentioned', () => {
   const run = (id, status, conclusion) => ({ id, status, conclusion, head_sha: `${id}bcdef0123`, html_url: 'https://x/1' })
   const red = mainState([run(1, 'completed', 'success'), run(2, 'completed', 'failure'), run(3, 'completed', 'cancelled'), run(4, 'in_progress', null)])

@@ -116,11 +116,12 @@ const selection = loadSelectionInputs(fileURLToPath(new URL('..', import.meta.ur
 
 /**
  * Whether these paths can change what is drawn. Narrower than what CI tests: of the paths that select the render budget
- * test (group `weight` in scripts/smoke-map.txt), a module counts only when the scene uses it, and the engine not at all
+ * test (group `weight` in scripts/smoke-map.txt), a file in modules/ or terminals/ counts only when the scene uses it, and the engine not at all
  * (one that behaves differently has a new ENGINE_VERSION).
  */
 function changesDrawing(files, scene) {
-  const drawn = files.filter((f) => !f.startsWith(`${TWIN}engine/`) && (!f.startsWith(`${TWIN}modules/`) || scene.has(f)))
+  const asksScene = (f) => ['modules/', 'terminals/'].some((dir) => f.startsWith(TWIN + dir))
+  const drawn = files.filter((f) => !f.startsWith(`${TWIN}engine/`) && (!asksScene(f) || scene.has(f)))
   return selectGroups({ labels: [], files: drawn, ...selection }).groups.some((g) => g.group === 'weight')
 }
 

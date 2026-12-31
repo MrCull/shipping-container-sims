@@ -1,7 +1,7 @@
 /**
- * Which files the Terminal Twin 3D scene is built from: everything `modules/sceneRenderer.ts` (builds the scene) and
- * `modules/sceneDriver.ts` (poses it) import, directly or through other files. `merge-pr.mjs` asks it whether a changed
- * module can change what is drawn; the sound modules the driver also calls (`modules/sound*.ts`) are left out. `composables/useTwinScene.ts` is no use as an entry point: it imports the store,
+ * Which files the Terminal Twin 3D scene is built from: everything `modules/sceneRenderer.ts` (builds the scene),
+ * `modules/sceneDriver.ts` (poses it) and `terminals/looks.ts` (fetches the scenery, which the renderer is handed) import,
+ * directly or through other files. `merge-pr.mjs` asks it whether a changed module can change what is drawn; the sound modules the driver also calls (`modules/sound*.ts`) and the terminals' texts (`terminals/<id>/texts.ts`) are left out. `composables/useTwinScene.ts` is no use as an entry point: it imports the store,
  * and the store imports the data module of every window.
  *
  * `import type` lines are passed over (they leave nothing at run time); any other import counts, also one in a comment
@@ -11,9 +11,11 @@ import { spawnSync } from 'node:child_process'
 import { posix } from 'node:path'
 
 const SIM = 'src/sims/terminal-twin/'
-const ENTRIES = ['modules/sceneRenderer.ts', 'modules/sceneDriver.ts'].map((f) => SIM + f)
+const ENTRIES = ['modules/sceneRenderer.ts', 'modules/sceneDriver.ts', 'terminals/looks.ts'].map((f) => SIM + f)
 /** Heard, not seen: a rarer gull call once sent two green PRs through CI again. */
 const SOUND = /\/modules\/sound[A-Z]\w*\.ts$/
+/** Names and descriptions, reached through the message catalogue. */
+const TEXTS = /\/terminals\/[\w-]+\/texts\.ts$/
 const IMPORT = /\b(?:import|export)\s+(type\s+)?(?:[^'"`;]*?\bfrom\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/g
 
 /**
@@ -30,7 +32,7 @@ export function sceneFiles(sources, entries = ENTRIES) {
       if (typeOnly || !/^(\.|@\/)/.test(path)) continue
       const at = path.startsWith('@/') ? `src/${path.slice(2)}` : posix.join(posix.dirname(file), path)
       const hit = [at, `${at}.ts`, `${at}/index.ts`].find((p) => sources.has(p))
-      if (hit && !SOUND.test(hit)) seen.add(hit) // a Set visits what is added while it is walked
+      if (hit && !SOUND.test(hit) && !TEXTS.test(hit)) seen.add(hit) // a Set visits what is added while it is walked
     }
   }
   return seen
