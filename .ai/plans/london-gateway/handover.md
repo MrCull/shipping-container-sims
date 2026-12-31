@@ -61,3 +61,8 @@ ticket's work. Leave the rail parts of `landsideRenderer.ts`, `handoverGround.ts
 - `isTerminalCustody` takes the whole custody (`{ kind, id }`) instead of the kind.
 - TTI's truck park and scrub plots start at z = 525 instead of 514 and 511.
 - `ENGINE_VERSION` stays 0.94.0 in both.
+
+## Speed in the browser (not fixed)
+
+×31 on the owner's PC with ×3600 chosen. Cause and what to try: ticket #602, the comment on speed of 31 December 2026. In short:
+`info()` in `worker/engineHost.ts` builds the whole KPI report after every request (0.4 s here) to read two counts.
