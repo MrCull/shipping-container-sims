@@ -4,15 +4,17 @@
  * round the turnaround at the far end of the terminal road without stopping.
  */
 import { describe, expect, it } from 'vitest'
-import { buildLandsideGraph, createSimulation, landsideGraphOf, queueSlotAt, TRUCK_TURN_RADIUS_M, type EngineEvent, type Simulation } from '../engine'
+import { buildLandsideGraph, createSimulation, landsideGraphOf, landsideRoute, queueSlotAt, TRUCK_TURN_RADIUS_M, type EngineEvent, type Simulation } from '../engine'
 
 type MotionSegment = Readonly<ReturnType<Simulation['query']['truck']>>['motion'][number]
 import { SceneModel } from '../modules/sceneModel'
 import { presets } from '../scenario/presets'
 import { fixtures } from '../scenario/fixtures'
+import { atBlockEnds } from './blockEnds'
 import { SURROUNDINGS, TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 
 const tti = () => presets[TTI_PRESET_NAME]()
+const ttiAtBlockEnds = () => atBlockEnds(tti())
 
 describe('TTI landside graph', () => {
   const config = tti()
@@ -37,7 +39,19 @@ describe('TTI landside graph', () => {
     expect(g.nodes[next.to].x).toBe(junction.x)
   })
 
-  it('ends in a wide turnaround, one conflict zone per leg so trucks follow each other round', () => {
+  it('beside the gate ends behind the truck places: no turnaround, each place its own way over to the outbound road', () => {
+    expect(g.loop).toEqual([])
+    expect(g.stalls.length).toBeGreaterThan(0)
+    expect(g.gate.eastX).toBeLessThan(300) // the yard is 480 m long
+    for (const s of g.stalls) {
+      const path = landsideRoute(g, g.stallNode[s.id], g.outLanes[0].kioskNode).map((id) => g.nodes[id])
+      const over = path.findIndex((n) => n.z === g.gate.roadOutZ)
+      expect(path.slice(0, over + 1).every((n) => n.x === s.x), s.id).toBe(true)
+    }
+  })
+
+  it('at the block ends ends in a wide turnaround, one conflict zone per leg so trucks follow each other round', () => {
+    const g = buildLandsideGraph(ttiAtBlockEnds())
     const loop = Object.values(g.nodes).filter((n) => n.kind === 'loop')
     expect(loop).toHaveLength(4)
     // the far side is a half circle at the truck's turning radius
@@ -70,14 +84,14 @@ describe('generic presets', () => {
       if (!config.landside) continue
       const g = landsideGraphOf(config)
       expect(g.access, name).toBeNull()
-      expect(g.loop, name).toHaveLength(4)
+      expect(g.loop, name).toHaveLength(config.landside.handover ? 0 : 4)
       expect(Object.values(g.nodes).some((n) => n.kind === 'access'), name).toBe(false)
     }
   })
 })
 
-describe('TTI trucks in a run', () => {
-  const config = tti()
+describe.each([['beside the gate', tti], ['at the block ends', ttiAtBlockEnds]] as const)('TTI trucks served %s in a run', (_name, build) => {
+  const config = build()
   const sim = createSimulation(config)
   // a truck's first plan is its drive in: read it when the truck arrives (later plans replace it)
   const firstMotion = new Map<string, MotionSegment[]>()
@@ -110,7 +124,7 @@ describe('TTI trucks in a run', () => {
     }
   })
 
-  it('drives the loop without a stop, a reversal or a point turn', () => {
+  it.runIf(g.loop.length > 0)('drives the loop without a stop, a reversal or a point turn', () => {
     const outs = log.filter((e): e is Extract<EngineEvent, { type: 'TruckGateOut' }> => e.type === 'TruckGateOut')
     expect(outs.length).toBeGreaterThan(2)
     for (const e of outs) {

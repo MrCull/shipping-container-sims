@@ -3,10 +3,10 @@
  * (`modules/yardCranes.ts`) and the yard pages (`modules/yardBlocks.ts`). The window asks once
  * a second, so a read only walks the events since the last one.
  */
-import type { EngineEvent } from '../engine'
+import { isLandPadId, type EngineEvent } from '../engine'
 import { jobNumber, type TruckStay, type YardCraneLog, type YardLog, type YardSpan, type YardTask } from '../modules/yardCraneWork'
 
-const emptyLog = (): YardLog => ({ cranes: new Map(), padAt: new Map(), stallAt: new Map(), calledAt: new Map(), digs: new Map(), numbers: [], flows: new Map(), stays: [], berthed: new Map(), givenAt: new Map(), truckCameAt: new Map() })
+const emptyLog = (): YardLog => ({ cranes: new Map(), padAt: new Map(), stallAt: new Map(), calledAt: new Map(), digs: new Map(), numbers: [], flows: new Map(), stays: [], berthed: new Map(), givenAt: new Map(), truckCameAt: new Map(), truckInAt: new Map(), truckBoxes: [], truckOf: new Map() })
 
 /** `events`: the live log (a new run or a restore brings a new array). */
 export function createYardCraneReader(): (events: readonly EngineEvent[]) => YardLog {
@@ -47,10 +47,22 @@ export function createYardCraneReader(): (events: readonly EngineEvent[]) => Yar
         break
       case 'TruckArrived':
         for (const leg of e.payload.legs) {
+          out.truckOf.set(leg.containerId, e.payload.truckId)
           if (leg.kind === 'drop') arriving.add(leg.containerId)
           else out.truckCameAt.set(leg.containerId, e.t)
         }
         break
+      case 'TruckGateIn':
+        out.truckInAt.set(e.payload.truckId, e.t)
+        break
+      case 'LandCarrierDropped':
+        if (isLandPadId(e.payload.to)) out.padAt.set(e.payload.containerId, e.t)
+        break
+      case 'AscDroppedAtWtp': {
+        const truckId = out.truckOf.get(e.payload.containerId)
+        if (truckId !== undefined && isLandPadId(e.payload.wtpPadId)) out.truckBoxes.push({ blockId: e.payload.blockId, truckId, readyS: e.t })
+        break
+      }
       case 'TruckAtStall':
         out.stallAt.set(e.payload.truckId, e.t)
         stay.get(e.payload.truckId)!.atS = e.t
@@ -92,7 +104,8 @@ export function createYardCraneReader(): (events: readonly EngineEvent[]) => Yar
         for (const id of e.payload.blockerIds) digFor.set(id, e.payload.containerId)
         break
       case 'AscJobAssigned': {
-        const { ascId, jobId, containerId: boxId, rehandle, truckId = null } = e.payload
+        const { ascId, jobId, containerId: boxId, rehandle } = e.payload
+        const truckId = e.payload.truckId ?? (isLandPadId(e.payload.wtpPadId) ? out.truckOf.get(boxId)! : null)
         seen(jobId, e.t)
         const inwards = !rehandle && arriving.delete(boxId)
         const task: YardTask = rehandle ? 'dig' : truckId !== null ? (inwards ? 'unload' : 'load') : inwards ? 'stack' : 'fetch'

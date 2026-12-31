@@ -72,6 +72,7 @@ export type QueryKind =
   | 'shc'
   | 'shcList'
   | 'shcJobs'
+  | 'landJobs'
   | 'wtpPad'
   | 'asc'
   | 'ascList'

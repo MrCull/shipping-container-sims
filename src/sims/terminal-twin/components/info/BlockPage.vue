@@ -37,6 +37,8 @@ const average = computed(() => ({
   toDig: averageBlock(props.data, (b) => b.toDig),
   waitS: averageBlock(props.data, (b) => b.waitS),
 }))
+/** Trucks are served beside the gate (#577): this block hands their boxes over on ground places. */
+const beside = computed(() => block.value.landPads.length > 0)
 const allTrucks = computed(() => {
   const n = props.data.blocks.reduce((sum, b) => sum + b.trucks, 0)
   return n > 0 ? props.data.blocks.reduce((sum, b) => sum + b.truckS, 0) / n : 0
@@ -129,13 +131,14 @@ const kinds = computed(() => {
         </p>
       </div>
       <div
-        v-if="block.truckBays.length > 0"
+        v-if="block.truckBays.length + block.landPads.length > 0"
         class="card"
+        data-testid="tt-info-block-trucks"
       >
-        <span class="label">{{ t('info.yard.label.truck') }}</span>
+        <span class="label">{{ t(beside ? 'info.yard.label.boxReady' : 'info.yard.label.truck') }}</span>
         <strong>{{ block.trucks > 0 ? minutes(block.truckS / block.trucks) : '–' }}</strong>
         <p class="note">
-          {{ block.trucks > 0 ? t('info.yard.fact.truck', { n: count(block.trucks), period, value: minutes(allTrucks) }) : t('info.yard.fact.noTrucks', { period }) }}
+          {{ block.trucks > 0 ? t(beside ? 'info.yard.fact.boxReady' : 'info.yard.fact.truck', { n: count(block.trucks), period, value: minutes(allTrucks) }) : t(beside ? 'info.yard.fact.noBoxReady' : 'info.yard.fact.noTrucks', { period }) }}
         </p>
       </div>
     </div>
@@ -175,11 +178,25 @@ const kinds = computed(() => {
             </li>
           </ul>
         </template>
-        <template v-if="c.end !== 'wstp' && block.truckBays.length > 0">
+        <template v-if="c.end !== 'wstp' && block.truckBays.length + block.landPads.length > 0">
           <h3 class="second">
-            {{ t('info.yard.truckBays') }}
+            {{ t(beside ? 'info.yard.landPads' : 'info.yard.truckBays') }}
           </h3>
           <ul
+            v-if="beside"
+            class="places"
+            data-testid="tt-info-land-pads"
+          >
+            <li
+              v-for="(full, i) in block.landPads"
+              :key="i"
+              :class="{ taken: full }"
+            >
+              {{ t(full ? 'info.yard.padBox' : 'info.yard.free') }}
+            </li>
+          </ul>
+          <ul
+            v-else
             class="places"
             data-testid="tt-info-truck-bays"
           >

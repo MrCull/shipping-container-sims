@@ -10,7 +10,7 @@ import type { EngineContext } from '../context'
 import { ascKpi, blockOf, isTruckJob, kinematics, partnerOf, stallOf, yardSlotBaseY } from './ascStorage'
 import { truckStallEta } from './landside'
 import { planSegment, positionAt, type AxisProfile, type MotionSegment } from '../kinematics'
-import { laneGraphOf, padPlace } from '../laneGraph'
+import { blockPadPlace } from '../landCarrierGraph'
 import { earliestStart, earliestStartAmong, reserve, type Reservation, type WindowSpec } from '../reservations'
 import { ascIndexOf, type AscJob, type AscPlannedEvent, type AscState } from '../state'
 import {
@@ -146,7 +146,7 @@ function buildRetrieveTrip(ctx: EngineContext, asc: AscState, job: AscJob): { tr
   const { state } = ctx
   const k = kinematics(ctx)
   const block = blockOf(ctx, asc.blockId)
-  const pad = padPlace(laneGraphOf(ctx.config), job.wtpPadId)
+  const pad = blockPadPlace(ctx.config, job.wtpPadId)
   if (!pad) throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const cell = parseYardSlotId(job.yardSlotId ?? '')
   const span = boxSpan(state.containers[job.containerId].size)
@@ -283,7 +283,7 @@ function buildJobTrip(ctx: EngineContext, asc: AscState, job: AscJob): { trip: A
   const { state } = ctx
   const k = kinematics(ctx)
   const block = blockOf(ctx, asc.blockId)
-  const pad = padPlace(laneGraphOf(ctx.config), job.wtpPadId)
+  const pad = blockPadPlace(ctx.config, job.wtpPadId)
   if (!pad) throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const cell = parseYardSlotId(job.yardSlotId ?? '')
   const span = boxSpan(state.containers[job.containerId].size)

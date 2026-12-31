@@ -544,6 +544,48 @@ export interface TransferStallSelectionReply {
   stallId: string | null
 }
 
+// ── landCarrierDispatch ────────────────────────────────────────────────────
+
+/** A landside ground pad a drop may go to: free, in a block with room for the box. */
+export interface LandPadOption {
+  padId: string
+  blockId: string
+  /** Driving distance from the truck's place (m). */
+  distanceM: number
+}
+
+export interface LandCarrierJobOption {
+  jobId: string
+  /** `drop`: off the truck to a landside pad. `pick`: from a landside pad onto the truck. */
+  kind: 'drop' | 'pick'
+  truckId: string
+  containerId: string
+  size: ContainerSize
+  /** The truck place. */
+  placeId: string
+  /** Seconds the truck has stood at its place. */
+  waitedS: number
+  /** Where the box goes (a drop's choices) or stands (a pick: the one pad that holds it). Never empty. */
+  pads: LandPadOption[]
+  /** Empty driving distance to the box per idle carrier (m). */
+  emptyM: Record<string, number>
+}
+
+/** Some land-side carrier is idle and some box can move between a truck and a block's landside pads (#577): who takes which box, and where to? */
+export interface LandCarrierDispatchRequest {
+  carriers: string[]
+  jobs: LandCarrierJobOption[]
+  /** Per block: the share of its cells in use (0 to 1). */
+  blockFill: Record<string, number>
+  /** Per block: landside pads that hold a box or have one coming. */
+  padsInUse: Record<string, number>
+}
+
+export interface LandCarrierDispatchReply {
+  /** One of `carriers`, one of `jobs` and one of that job's `pads`; null = nothing for now (asked again when something changes). */
+  assignment: { carrierId: string; jobId: string; padId: string } | null
+}
+
 // ── catalogue ──────────────────────────────────────────────────────────────
 
 export interface DecisionRequests {
@@ -559,6 +601,7 @@ export interface DecisionRequests {
   rehandleTarget: RehandleTargetRequest
   gateLaneAssignment: GateLaneAssignmentRequest
   transferStallSelection: TransferStallSelectionRequest
+  landCarrierDispatch: LandCarrierDispatchRequest
 }
 
 export interface DecisionReplies {
@@ -574,6 +617,7 @@ export interface DecisionReplies {
   rehandleTarget: RehandleTargetReply
   gateLaneAssignment: GateLaneAssignmentReply
   transferStallSelection: TransferStallSelectionReply
+  landCarrierDispatch: LandCarrierDispatchReply
 }
 
 export type DecisionPointId = keyof DecisionRequests
@@ -592,6 +636,7 @@ export const DECISION_CONTRACT_VERSIONS: Record<DecisionPointId, number> = {
   rehandleTarget: 1,
   gateLaneAssignment: 1,
   transferStallSelection: 1,
+  landCarrierDispatch: 1,
 }
 
 export const DECISION_POINT_IDS = Object.keys(DECISION_CONTRACT_VERSIONS) as DecisionPointId[]

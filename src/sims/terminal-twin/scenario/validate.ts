@@ -93,6 +93,7 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   const peak = peakTrucksPerHour(config)
   if (peak > lim.trucksPerHour) err('setup.check.trucks', { max: lim.trucksPerHour })
   for (const detail of stallReverseProblems(config)) err('setup.check.stallReverse', { detail })
+  for (const detail of handoverProblems(config)) err('setup.check.handover', { detail })
   const mode = config.yardStart?.mode
   const ready = config.yardStart?.importsReadyPct
   if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
@@ -126,6 +127,20 @@ function stallReverseProblems(config: ScenarioConfig): string[] {
   return out
 }
 
+/** #577: what is wrong with `landside.handover`. */
+function handoverProblems(config: ScenarioConfig): string[] {
+  const h = config.landside?.handover
+  if (h === undefined) return []
+  const out: string[] = []
+  if (h.kind !== 'gate-area') out.push(`kind must be gate-area, got ${String(h.kind)}`)
+  const count = (name: 'places' | 'carriers', max: number) => {
+    if (!(Number.isInteger(h[name]) && h[name] >= 1 && h[name] <= max)) out.push(`${name} must be a whole number from 1 to ${max}, got ${String(h[name])}`)
+  }
+  count('places', 40)
+  count('carriers', 40)
+  return out
+}
+
 /** Thrown by `createSimulation` for a configuration with errors. */
 export class ScenarioValidationError extends Error {
   readonly errors: CheckMessage[]
@@ -151,6 +166,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.yardReserve',
   'setup.check.loadReleaseAhead',
   'setup.check.stallReverse',
+  'setup.check.handover',
   'setup.check.importsReady',
   'setup.check.modeNoSts',
   'setup.check.modeNoBlocks',

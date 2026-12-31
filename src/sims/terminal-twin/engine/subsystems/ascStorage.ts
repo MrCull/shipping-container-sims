@@ -10,7 +10,8 @@
 import type { EngineContext } from '../context'
 import { maybeDispatchAsc } from './ascDispatch'
 import type { DecisionRequests } from '../decisions/types'
-import { laneGraphOf, padPlace } from '../laneGraph'
+import { blockPadPlace, landCarrierGraphOf } from '../landCarrierGraph'
+import { laneGraphOf } from '../laneGraph'
 import { isPlaceFree } from '../twinPositions'
 import { ascIndexOf, type AscJob, type AscState, type SimState, type YardSlotState } from '../state'
 import {
@@ -28,7 +29,7 @@ import { DEFAULT_ASC_KINEMATICS } from '../../scenario/builder'
 import { CONTAINER_HEIGHT_M } from '../../scenario/vesselClasses'
 import { columnKey, indexYardSlotAdded, indexYardSlotRemoved, stackSpansOf, stackTopsOf, yardIndexOf } from '../yardIndex'
 import { yardBoxView, yardGroupBreak, yardGroupKey, yardGroupingOn } from '../decisions/yardGrouping'
-import { blockersOf, nextBlocker, rehandleCandidates, retrievalRanks, retrievalSlot } from './rehandle'
+import { blockersOf, nextBlocker, digReady, rehandleCandidates, retrievalRanks, retrievalSlot } from './rehandle'
 import type { AscKinematics } from '../../scenario/types'
 import { landsideGraphOf } from '../landsideGraph'
 
@@ -79,8 +80,8 @@ export function stallOf(ctx: EngineContext, stallId: string): { id: string; x: n
   return stall
 }
 
-/** A truck job: its box is on a truck chassis at the stall (drop) or goes to it (pick). */
-export const isTruckJob = (job: AscJob): boolean => job.truckId !== undefined
+/** A truck job: its box is on a truck chassis at the stall (drop) or goes to it (pick). Not a job of a landside ground pad (#577). */
+export const isTruckJob = (job: AscJob): boolean => job.truckId !== undefined && !job.landPad
 
 /**
  * Close the stack an ASC is about to lift from: its height reads "full" until the lift, so a
@@ -100,9 +101,10 @@ export function freePadFor(ctx: EngineContext, job: AscJob): string | null {
   const block = blockOf(ctx, job.blockId)
   const row = parseYardSlotId(job.yardSlotId ?? '').row
   const x = rowX(block, row)
-  const free = laneGraphOf(ctx.config).pads.filter(
-    (p) => p.blockId === job.blockId && isPlaceFree(state.wtpPads, p.id),
-  )
+  const pads: readonly { id: string; blockId: string; index: number; x: number }[] = job.landPad ? (landCarrierGraphOf(ctx.config)?.pads ?? []) : laneGraphOf(ctx.config).pads
+  const free = pads.filter((p) => p.blockId === job.blockId && isPlaceFree(state.wtpPads, p.id))
+  // #577: a truck that still has a box to drop first never takes the last pad: its own drop may need it
+  if (job.landPad && free.length < 2 && state.trucks[job.truckId ?? '']?.legs.some((l) => l.kind === 'drop' && !l.done)) return null
   free.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x) || a.index - b.index)
   return free[0]?.id ?? null
 }
@@ -136,12 +138,12 @@ export function pumpRehandle(ctx: EngineContext, blockId: string): void {
     if (retr.kind !== 'retrieve' || retr.ascId !== null || retr.dispatch === 'asked' || retr.rehandle === 'full') continue
     // TT-215: only a truck that holds a stall is dug for; the digs for queued trucks took the room admitted picks had
     // been promised and shuttled boxes between stacks (a live-lock on rehandle room)
-    if (isTruckJob(retr) && state.trucks[retr.truckId as string]?.stallId == null) continue
+    if (retr.truckId !== undefined && !digReady(state, ctx.config, retr)) continue
     const blocker = nextBlocker(state, retr)
     // an earlier export retrieval that is free to go runs before any later dig: otherwise a blocker is shuttled between
     // the stacks of two pending retrievals (each dig buries the other box) and neither is ever retrieved
     if (!blocker) {
-      if (!isTruckJob(retr) && isRetrievable(state, retr)) return
+      if (retr.truckId === undefined && isRetrievable(state, retr)) return
       continue
     }
     const box = state.containers[blocker.containerId as string]
@@ -333,7 +335,7 @@ function requestAllocation(ctx: EngineContext, job: AscJob): void {
   const block = blockOf(ctx, job.blockId)
   const yard = state.yardBlocks[job.blockId]
   const stall = isTruckJob(job) ? stallOf(ctx, job.stallId as string) : null
-  const pad = stall ? null : padPlace(laneGraphOf(ctx.config), job.wtpPadId)
+  const pad = stall ? null : blockPadPlace(ctx.config, job.wtpPadId)
   if (!pad && !stall) throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const from = (stall ?? pad) as { x: number; z: number }
   ctx.requestDecision(

@@ -128,7 +128,7 @@ describe('all equipment', () => {
   it('says who waits, and what each type spent its time on', () => {
     expectMeasured('quay cranes that wait for a box', waitingCranes(quay).map((c) => c.id).sort())
     const types = equipmentTypes(data)
-    expect(types.map((x) => x.machines.length)).toEqual([8, 23, 32])
+    expect(types.map((x) => x.machines.length)).toEqual([8, 15, 32])
     expectMeasured('% of time: STS waiting for a box, ASC digging, SHC idle', [['sts', 'box'], ['asc', 'dig'], ['shc', 'idle']].map(([kind, id]) => Math.round(shareOf(types.find((x) => x.kind === kind)!.states, id))))
     expectMeasured('work done by the quay cranes, shuttles and yard cranes', workDone(data).map((w) => w.total))
   })

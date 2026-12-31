@@ -18,7 +18,7 @@ import { createShuttleWorkReader } from './shuttleWork'
 import { createYardCraneReader } from './yardCraneWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
-import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, summarizeRun, type EngineEvent, type Simulation } from '../engine'
+import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, isLandCarrierId, summarizeRun, type EngineEvent, type Simulation } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { HALF_OFFSET_M } from '../scenario/vesselClasses'
 import {
@@ -142,6 +142,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   let prevHash = ''
   /** Truck visits for the gatehouse panel; reads the event log from where it left off, so a new log needs a new reader. */
   let gateBook = createGateBookReader()
+  const gateBookReader = (s: Simulation) => createGateBookReader(s.query.landCarriers().length > 0 ? { places: s.query.transferStalls().map((x) => x.id), carriers: s.query.landCarriers().map((x) => x.id) } : null)
   const craneWork = createCraneWorkReader()
   const yardCraneWork = createYardCraneReader()
   const shuttleWork = createShuttleWorkReader()
@@ -199,7 +200,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     if (hatchChange) (delta.hatch ??= []).push(hatchChange)
     // a hatch panel is lifted with the spreader at 40 ft
     if (ev.type === 'StsHatchStarted') (delta.nextLifts ??= []).push({ equipmentId: ev.payload.stsId, t: ev.t, count: 1, size: '40' })
-    if (ev.type === 'AscJobAssigned' || ev.type === 'ShcJobAssigned' || ev.type === 'StsMoveStarted' || ev.type === 'StsLoadStarted') {
+    if (ev.type === 'AscJobAssigned' || ev.type === 'ShcJobAssigned' || ev.type === 'LandCarrierAssigned' || ev.type === 'StsMoveStarted' || ev.type === 'StsLoadStarted') {
       const boxes = ev.subjects.containers ?? []
       const equipmentId = ev.subjects.equipment?.[0]
       if (equipmentId && boxes.length > 0) (delta.nextLifts ??= []).push({ equipmentId, t: ev.t, count: boxes.length, size: sim.query.container(boxes[boxes.length - 1]).size })
@@ -242,9 +243,12 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
 
   type EquipmentKind = 'sts' | 'shc' | 'asc'
 
+  /** A shuttle carrier of the ships or, on a terminal with a handover area (#577), of the trucks. */
+  const shuttle = (s: Simulation, id: string) => (isLandCarrierId(id) ? s.query.landCarrier(id) : s.query.shc(id))
+
   /** Report an STS, SHC or ASC whose motion or status changed since it was last read. */
   function scanEquipment(kind: EquipmentKind, s: Simulation, id: string, t: number): void {
-    const unit = s.query[kind](id)
+    const unit = kind === 'shc' ? shuttle(s, id) : s.query[kind](id)
     if (motionRefs.get(id) !== unit.motion) {
       motionRefs.set(id, unit.motion)
       if (unit.motion.length > 0) delta.motion.push({ entityId: id, segments: unit.motion.map((m) => ({ ...m })) })
@@ -330,7 +334,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     yardAges = startAges(sim.query)
     announced.clear()
     checkpoints = []
-    gateBook = createGateBookReader()
+    gateBook = gateBookReader(sim)
     indexEntities(sim, config)
     seedRefs(sim, config)
     sim.subscribe(observe)
@@ -338,7 +342,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
 
   function indexEntities(s: Simulation, config: ScenarioConfig): void {
     stsIds = config.sts.map((x) => x.id)
-    shcIds = (config.shcs ?? []).map((x) => x.id)
+    shcIds = [...(config.shcs ?? []), ...s.query.landCarriers()].map((x) => x.id)
     ascIds = s.query.ascs().map((x) => x.id)
     vesselIds = config.vessels.map((v) => v.id)
     kindOf = new Map()
@@ -361,9 +365,9 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       statusRefs.set(`sts:${x.id}`, s.query.sts(x.id).status)
     }
     for (const v of config.vessels) statusRefs.set(`vessel:${v.id}`, s.query.vessel(v.id).status)
-    for (const c of config.shcs ?? []) {
-      motionRefs.set(c.id, s.query.shc(c.id).motion)
-      statusRefs.set(`shc:${c.id}`, s.query.shc(c.id).status)
+    for (const c of [...(config.shcs ?? []).map((x) => s.query.shc(x.id)), ...s.query.landCarriers()]) {
+      motionRefs.set(c.id, c.motion)
+      statusRefs.set(`shc:${c.id}`, c.status)
     }
     for (const asc of s.query.ascs()) {
       motionRefs.set(asc.id, asc.motion)
@@ -464,7 +468,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         const hashMatched = s.eventLogHash() === hashDigest(snap.state.logHash)
         // the replay taught the scene the history; the snapshot's exact state (now, queue, injected events) wins
         s.restore(snap)
-        gateBook = createGateBookReader()
+        gateBook = gateBookReader(s)
         seedRefs(s, snap.config)
         compactDelta()
         return { hashMatched } satisfies ReplayResult
@@ -545,11 +549,13 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       case 'groundPosition':
         return s.query.groundPosition(need())
       case 'shc':
-        return s.query.shc(need())
+        return shuttle(s, need())
       case 'shcList':
-        return s.query.shcs()
+        return [...s.query.shcs(), ...s.query.landCarriers()]
       case 'shcJobs':
         return s.query.shcJobs()
+      case 'landJobs':
+        return s.query.landJobs()
       case 'wtpPad':
         return s.query.wtpPad(need())
       case 'asc':

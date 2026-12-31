@@ -1,13 +1,15 @@
 /** Ground wear and the landside lot: where the pieces lie (their look is checked by eye with `pnpm run tt:looks`). */
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { blockSpecs, landsideGraphOf, laneGraphOf } from '../engine'
+import { blockSpecs, landCarrierGraphOf, landsideGraphOf, laneGraphOf } from '../engine'
 import { buildGroundWear, createWearMaterial, laneRuns, wearPieces, type WearPiece } from '../modules/groundWear'
 import { buildLandsideLot, lotLayout } from '../modules/landsideLot'
 import { presets, TTI_PRESET_NAME } from '../scenario/presets'
 import { PORT_PLOTS } from '../terminals/tti-algeciras/townscape'
+import { atBlockEnds } from './blockEnds'
 
-const config = presets[TTI_PRESET_NAME]()
+// with the trucks at the block ends: the turnaround and every kind of curve
+const config = atBlockEnds(presets[TTI_PRESET_NAME]())
 const graph = laneGraphOf(config)
 const landside = landsideGraphOf(config)
 const input = { graph, landside, blocks: blockSpecs(config), quayLengthM: config.quay.lengthM }
@@ -58,6 +60,24 @@ describe('ground wear', () => {
     expect(shader.vertexShader).toContain('vWearOf = wearOf;')
     expect(shader.fragmentShader).toContain('float wearAlpha()')
     expect(shader.fragmentShader).toContain('vWearOf.y * wearAlpha()')
+  })
+})
+
+describe('ground wear beside the gate (#577)', () => {
+  const config = presets[TTI_PRESET_NAME]()
+  const landCarriers = landCarrierGraphOf(config)!
+  const roads = landsideGraphOf(config)
+  const pieces = wearPieces({ graph: laneGraphOf(config), landside: roads, landCarriers, blocks: blockSpecs(config), quayLengthM: config.quay.lengthM })
+
+  it('has tracks on the carriers road, a curve per truck place and none for a turnaround', () => {
+    const at = (z: number) => pieces.some((p) => p.kind === 'shcTrack' && p.alongX && Math.abs(p.z - z) < 0.01)
+    expect([landCarriers.road.westboundZ, landCarriers.road.eastboundZ].map(at)).toEqual([true, true])
+    expect(pieces.filter((p) => p.curve)).toHaveLength(roads.stalls.length + 2 * roads.lanes.length)
+  })
+
+  it('keeps the parked trailers clear of the shorter roads too', () => {
+    const area = lotLayout(roads)!.trailerPark
+    expect(Math.max(roads.gate.roadOutZ, ...roads.stalls.map((s) => s.z)) + 3.5).toBeLessThan(area.z0)
   })
 })
 

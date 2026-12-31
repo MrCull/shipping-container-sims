@@ -31,6 +31,9 @@ const view = computed(() => {
 
 const ship = computed(() => (plan.value ? shipAtQuay(plan.value.quay.x0, plan.value.quay.x1) : null))
 
+/** A truck place beside the gate, drawn somewhat larger than the trailer in it so that it can be seen. */
+const PLACE_M = { wide: 4.5, long: 15 }
+
 const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.x0, y: r.z0, width: r.x1 - r.x0, height: r.z1 - r.z0 })
 </script>
 
@@ -128,8 +131,25 @@ const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.
           v-bind="rect(b.pads)"
         />
       </g>
+      <rect
+        v-if="plan.carrierRoad"
+        class="roads"
+        data-testid="tt-plan-carrier-road"
+        v-bind="rect(plan.carrierRoad)"
+      />
+      <template v-if="plan.carrierRoad">
+        <rect
+          v-for="s in plan.stalls"
+          :key="s.id"
+          class="place"
+          :x="s.x - PLACE_M.wide / 2"
+          :y="s.z - PLACE_M.long / 2"
+          :width="PLACE_M.wide"
+          :height="PLACE_M.long"
+        />
+      </template>
       <circle
-        v-for="s in plan.stalls"
+        v-for="s in plan.carrierRoad ? [] : plan.stalls"
         :key="s.id"
         class="stall"
         :cx="s.x"
@@ -164,6 +184,7 @@ const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.
       <span><span class="key sts-key" />{{ t('setup.sketch.sts', { n: plan.sts.length }) }}</span>
       <span><span class="key block-key" />{{ t('setup.sketch.blocks', { n: plan.blocks.length }) }}</span>
       <span><span class="key pad-key" />{{ t('setup.plan.pads') }}</span>
+      <span v-if="plan.carrierRoad"><span class="key place-key" />{{ t('setup.plan.places', { n: plan.stalls.length }) }}</span>
       <span v-if="plan.gate"><span class="key gate-key" />{{ t('setup.sketch.gate') }}</span>
     </figcaption>
   </figure>
@@ -231,6 +252,10 @@ svg {
   fill: var(--tt-plan-lane);
 }
 
+.place {
+  fill: var(--tt-plan-ship);
+}
+
 .roads {
   fill: none;
   stroke: var(--tt-plan-line);
@@ -274,6 +299,10 @@ svg {
 
 .block-key {
   background: var(--tt-plan-block);
+}
+
+.place-key {
+  background: var(--tt-plan-ship);
 }
 
 .gate-key {

@@ -23,6 +23,8 @@ import type {
   HatchPanelState,
   TransferStallState,
   HoldingPositionState,
+  LandCarrierState,
+  LandJob,
   VesselSlotState,
   VesselState,
   WtpPadState,
@@ -79,6 +81,11 @@ export interface SimQuery {
   hatchPanel(id: string): Readonly<HatchPanelState>
   /** Transfer stalls with the truck that holds each (empty when the landside is off). */
   transferStalls(): readonly Readonly<TransferStallState>[]
+  /** Land-side shuttle carriers (#577; empty where trucks are served at the block ends). */
+  landCarriers(): readonly Readonly<LandCarrierState>[]
+  landCarrier(id: string): Readonly<LandCarrierState>
+  /** Boxes the land-side carriers have to move or are moving, in the order they came up. */
+  landJobs(): readonly Readonly<LandJob>[]
   /** Holding positions with the truck that holds each (empty without `config.landside.holding`), TT-R16. */
   holdingPositions(): readonly Readonly<HoldingPositionState>[]
   /** Trucks waiting at the gate, head of the queue first. */
@@ -156,6 +163,9 @@ export function createQuery(getState: () => SimState): SimQuery {
     },
     hatchPanel: (id) => get(getState().hatchPanels, id, 'hatch panel'),
     transferStalls: () => Object.values(getState().landside?.stalls ?? {}),
+    landCarriers: () => Object.values(getState().landside?.gateArea?.carriers ?? {}),
+    landCarrier: (id) => get(getState().landside?.gateArea?.carriers ?? {}, id, 'land-side carrier'),
+    landJobs: () => Object.values(getState().landside?.gateArea?.jobs ?? {}),
     holdingPositions: () => Object.values(getState().landside?.holding ?? {}),
     gateQueue: () => getState().landside?.queue ?? [],
     appointments: () => getState().landside?.appointments?.list ?? [],

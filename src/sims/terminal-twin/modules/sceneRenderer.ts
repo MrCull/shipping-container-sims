@@ -45,6 +45,7 @@ import { setContactShadows } from './contactShadow'
 import type { Lighting } from './atmosphere'
 import { withGroundDetail } from './groundDetail'
 import { buildGroundWear } from './groundWear'
+import { handoverGround, type GroundPiece } from './handoverGround'
 import { groundSiteOf, STORED_BOX_TINT, type GroundStore } from './groundStore'
 import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
@@ -244,7 +245,7 @@ export class SceneRenderer {
     this.beacons = new GantryBeacons(this.scene, (thing) => this.track(thing))
     const host: KindRendererHost = { scene: this.scene, model, track: (thing) => this.track(thing), isDisposed: () => this.disposed, beacons: this.beacons }
     for (const def of EQUIPMENT_KINDS) this.renderers.push({ def, renderer: def.createRenderer(host) })
-    this.infrastructure = new InfrastructureScene({ config, landside: model.landside, pads: model.graph.pads, blocks: model.blockList })
+    this.infrastructure = new InfrastructureScene({ config, landside: model.landside, pads: model.pads, truckBays: !model.landCarriers, blocks: model.blockList })
     this.scene.add(this.infrastructure.group)
     const infraNames = [...new Set([...this.infrastructure.assetNames(), ...backdropModelAssets(scenery)])]
     loadInfrastructureAssets(infraNames).then(
@@ -407,16 +408,17 @@ export class SceneRenderer {
         flat(b.rows * YARD_ROW_PITCH_M, 0.12, b.x, 0.04, b.firstBayZ + (bay - 0.5) * YARD_BAY_PITCH_M, mark)
       }
       // transfer stalls (truck handover, TT-13) at the landside end
-      for (const st of transferStallLayout(b)) {
+      for (const st of this.model.landCarriers ? [] : transferStallLayout(b)) {
         flat(3.2, STALL_LENGTH_M, st.x, 0.03, st.z, stall, false, ph)
       }
     }
     const padMat = this.track(new THREE.MeshStandardMaterial({ color: '#f2c94c', roughness: 0.8 }))
     const padInner = this.track(new THREE.MeshStandardMaterial({ color: '#8f918f', roughness: 0.95 }))
-    for (const p of graph.pads) {
+    for (const p of this.model.pads) {
       flat(3.2, 13, p.x, 0.03, p.z, padMat, false, ph)
       flat(2.8, 12.6, p.x, 0.035, p.z, padInner, false, ph)
     }
+    this.addHandoverGround(flat)
     // SHC parking spots and queue areas (TT-R12): painted bays beside the pads, tinted by what waits there
     const bayMat = {
       parking: this.track(new THREE.MeshStandardMaterial({ color: '#9aa0a6', roughness: 0.9 })),
@@ -440,10 +442,22 @@ export class SceneRenderer {
     }
   }
 
+  /** The road of the shuttle carriers that serve trucks, their parking and the edge of the truck places (#577). */
+  private addHandoverGround(flat: (w: number, d: number, x: number, y: number, z: number, mat: THREE.Material, receiveShadow?: boolean) => void): void {
+    if (!this.model.landCarriers) return
+    const standard = (color: string) => this.track(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }))
+    const look: Record<GroundPiece['kind'], { y: number; mat: THREE.Material }> = {
+      paving: { y: 0.025, mat: this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#7d8082', roughness: 0.95 }), 'concrete')) },
+      line: { y: 0.04, mat: standard('#eef0f2') },
+      warning: { y: 0.04, mat: standard('#f2c94c') },
+    }
+    for (const { kind, x, z, w, d } of handoverGround(this.model.landCarriers)) flat(w, d, x, look[kind].y, z, look[kind].mat, kind === 'paving')
+  }
+
   /** Wear where the machines drive (`groundWear.ts`) and the parked trailers and cars of the bare landside (`landsideLot.ts`). */
   private addWearAndLot(): void {
-    const { graph, landside, blockList: blocks, config } = this.model
-    const wear = buildGroundWear({ graph, landside, blocks, quayLengthM: config.quay.lengthM })
+    const { graph, landside, landCarriers, blockList: blocks, config } = this.model
+    const wear = buildGroundWear({ graph, landside, landCarriers, blocks, quayLengthM: config.quay.lengthM })
     this.track(wear.geometry)
     this.track(wear.material)
     this.scene.add(wear)
@@ -480,35 +494,24 @@ export class SceneRenderer {
   /** Lane-graph overlay: every one-way edge with a chevron at its midpoint, plus node markers. */
   private buildLaneOverlay(): THREE.Group {
     const group = new THREE.Group()
-    const { graph } = this.model
+    const { graph, landside, landCarriers } = this.model
     const points: number[] = []
     const y = 0.25
-    for (const e of graph.edges) {
-      const a = graph.nodes[e.from]
-      const b = graph.nodes[e.to]
-      points.push(a.x, y, a.z, b.x, y, b.z)
-      const len = Math.max(1e-6, Math.abs(b.x - a.x) + Math.abs(b.z - a.z))
-      const dx = (b.x - a.x) / len
-      const dz = (b.z - a.z) / len
-      const mx = (a.x + b.x) / 2
-      const mz = (a.z + b.z) / 2
-      const s = Math.min(1.5, len / 4)
-      points.push(mx - dx * s - dz * s, y, mz - dz * s + dx * s, mx, y, mz)
-      points.push(mx - dx * s + dz * s, y, mz - dz * s - dx * s, mx, y, mz)
-    }
-    const road = this.model.landside
-    for (const e of road?.edges ?? []) {
-      const a = road!.nodes[e.from]
-      const b = road!.nodes[e.to]
-      points.push(a.x, y, a.z, b.x, y, b.z)
-      const len = Math.max(1e-6, Math.abs(b.x - a.x) + Math.abs(b.z - a.z))
-      const dx = (b.x - a.x) / len
-      const dz = (b.z - a.z) / len
-      const mx = (a.x + b.x) / 2
-      const mz = (a.z + b.z) / 2
-      const s = Math.min(1.5, len / 4)
-      points.push(mx - dx * s - dz * s, y, mz - dz * s + dx * s, mx, y, mz)
-      points.push(mx - dx * s + dz * s, y, mz - dz * s - dx * s, mx, y, mz)
+    const roads = [graph, ...(landside ? [landside] : []), ...(landCarriers ? [{ nodes: landCarriers.nodes, edges: Object.values(landCarriers.out).flat() }] : [])]
+    for (const { nodes, edges } of roads) {
+      for (const e of edges) {
+        const a = nodes[e.from]
+        const b = nodes[e.to]
+        points.push(a.x, y, a.z, b.x, y, b.z)
+        const len = Math.max(1e-6, Math.abs(b.x - a.x) + Math.abs(b.z - a.z))
+        const dx = (b.x - a.x) / len
+        const dz = (b.z - a.z) / len
+        const mx = (a.x + b.x) / 2
+        const mz = (a.z + b.z) / 2
+        const s = Math.min(1.5, len / 4)
+        points.push(mx - dx * s - dz * s, y, mz - dz * s + dx * s, mx, y, mz)
+        points.push(mx - dx * s + dz * s, y, mz - dz * s - dx * s, mx, y, mz)
+      }
     }
     const geom = this.track(new THREE.BufferGeometry())
     geom.setAttribute('position', new THREE.Float32BufferAttribute(points, 3))

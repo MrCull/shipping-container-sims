@@ -20,7 +20,9 @@ import {
   landsideGraphOf,
   laydownCentreZ,
   laydownTopY,
-  padPlace,
+  blockPadPlace,
+  landCarrierGraphOf,
+  type LandCarrierGraph,
   parseYardSlotId,
   boomAngleAt,
   positionAt,
@@ -329,6 +331,10 @@ export class SceneModel {
   readonly graph: LaneGraph
   /** Landside roads, gate and stalls (null without a landside). */
   readonly landside: LandsideGraph | null
+  /** The road of the land-side shuttle carriers with the truck places and landside pads (#577), null where trucks are served at the block ends. */
+  readonly landCarriers: LandCarrierGraph | null
+  /** Every ground pad of the blocks, waterside first. */
+  readonly pads: readonly { id: string; blockId: string; x: number; z: number }[]
   /** Trucks the scene knows (arrived and not pruned after leaving), in arrival order. */
   readonly truckIds: string[] = []
   /** Size of the box each truck brings or collects (its first leg), as the worker reported it. */
@@ -397,6 +403,8 @@ export class SceneModel {
     for (const s of config.sts) this.axisSegments[s.id] = emptyAxes()
     this.graph = buildLaneGraph(config)
     this.landside = hasLandside(config) ? landsideGraphOf(config) : null
+    this.landCarriers = landCarrierGraphOf(config)
+    this.pads = [...this.graph.pads, ...(this.landCarriers?.pads ?? [])]
     this.blocks = Object.fromEntries(blockSpecs(config).map((b) => [b.id, b]))
     const ascCount = config.yard?.ascsPerBlock ?? 1
     for (const b of Object.values(this.blocks)) {
@@ -414,6 +422,13 @@ export class SceneModel {
       const n = this.graph.nodes[this.graph.parkingNode[shc.id]]
       this.initialShc[shc.id] = { x: n.x, z: n.z }
       this.status[`shc:${shc.id}`] = [{ t: 0, status: 'parked' }]
+    }
+    for (const id of this.landCarrierIds) {
+      const n = this.landCarriers!.nodes[this.landCarriers!.parkingNode[id]]
+      this.axisSegments[id] = emptyAxes()
+      this.drives[id] = []
+      this.initialShc[id] = { x: n.x, z: n.z }
+      this.status[`shc:${id}`] = [{ t: 0, status: 'parked' }]
     }
     // export boxes start in the stacks (TT-10); discharge boxes on board
     const placements = prefill ? prefill.placements : emptyStart ? [] : planExportYard(config, cargo)
@@ -470,8 +485,13 @@ export class SceneModel {
     return this.config.sts.map((s) => s.id)
   }
 
+  /** Every shuttle carrier: those of the ships, then those that serve trucks (#577). */
   get shcIds(): string[] {
-    return (this.config.shcs ?? []).map((s) => s.id)
+    return [...(this.config.shcs ?? []).map((s) => s.id), ...this.landCarrierIds]
+  }
+
+  get landCarrierIds(): string[] {
+    return Object.keys(this.landCarriers?.parkingNode ?? {})
   }
 
   /** The ASCs of every yard block, waterside first (present whenever blocks exist; idle if the ASC subsystem is off). */
@@ -1157,7 +1177,7 @@ export class SceneModel {
       return p.visible ? { x: p.x, y: TRUCK_DECK_M + dims.height / 2, z: p.z, yaw: p.yaw + Math.PI } : null // doors at the rear, away from the cab
     }
     if (kind === 'wtpPad') {
-      const pad = padPlace(this.graph, id)
+      const pad = blockPadPlace(this.config, id)
       return pad ? { x: pad.x, y: dims.height / 2, z: pad.z, yaw: alongZ } : null
     }
     if (kind === 'asc') {
@@ -1213,7 +1233,7 @@ export class SceneModel {
 
   /**
    * Where the camera should look for an entity id: a container, STS, SHC, ASC, vessel, truck, yard block, transfer stall
-   * (`<block>-TS<n>` or `stalls:<block>` for the block's first), WTP pad, `holding` / `H<n>` (holding positions) or the `gate`. Null for an unknown id, and for a truck that has left.
+   * (`<block>-TS<n>` or `stalls:<block>` for the block's first), truck place (`TH<n>`, `stalls:TH`), ground pad, `holding` / `H<n>` (holding positions) or the `gate`. Null for an unknown id, and for a truck that has left.
    */
   entityCentre(id: string, time: number): Vec3 | null {
     if (this.containerSize[id]) return this.containerCentre(id, time)
@@ -1228,7 +1248,8 @@ export class SceneModel {
     }
     if (this.landside && id === 'gate') return { x: this.landside.gate.queueX + 20, y: 3, z: this.landside.gate.kioskZ }
     if (this.landside && id.startsWith('stalls:')) {
-      const stalls = this.landside.stalls.filter((s) => s.blockId === id.slice(7))
+      const atBlock = (p: { blockId: string }): boolean => p.blockId === id.slice(7)
+      const stalls = [...this.landside.stalls, ...(this.landCarriers?.pads ?? [])].filter(atBlock)
       return stalls.length ? { x: stalls[0].x, y: 3, z: stalls[0].z } : null
     }
     if (this.landside && (id === 'holding' || /^H\d+$/.test(id))) {
@@ -1243,7 +1264,7 @@ export class SceneModel {
     }
     const stall = this.landside?.stalls.find((s) => s.id === id)
     if (stall) return { x: stall.x, y: 3, z: stall.z }
-    const pad = this.graph.pads.find((p) => p.id === id)
+    const pad = this.pads.find((p) => p.id === id)
     if (pad) return { x: pad.x, y: 2, z: pad.z }
     if (this.truckIds.includes(id)) {
       const p = this.truckPose(id, time)

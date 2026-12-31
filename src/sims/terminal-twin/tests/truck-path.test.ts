@@ -12,6 +12,7 @@ import type { ScenarioConfig } from '../scenario/types'
 import truckMeta from '../assets/models/trucks/truck-cab-high.meta.json'
 import { TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 import { emptyDelta } from './delta'
+import { atBlockEnds } from './blockEnds'
 
 describe('roundedPath', () => {
   it('turns a corner on a quarter circle and keeps to the legs elsewhere', () => {
@@ -72,6 +73,7 @@ describe.each([
   ['dual-truck-transaction', () => fixtures['dual-truck-transaction'], undefined],
   ['truck-holding-overflow', () => fixtures['truck-holding-overflow'], undefined],
   [TTI_PRESET_NAME, () => presets[TTI_PRESET_NAME]({ movesScale: 0.1 }), 2400],
+  ['TTI at the block ends', () => atBlockEnds(presets[TTI_PRESET_NAME]({ movesScale: 0.1 })), 2400],
 ] as const)('trucks of %s', (_name, build, until) => {
   const config = build()
   const { model, trucks } = play(config, until)
@@ -113,6 +115,8 @@ describe.each([
   })
 
   it('keep off the road while they reverse into a stall, and off the trucks in the stalls beside', () => {
+    // beside the gate (#577) a truck turns in from the road straight to its place and leaves straight over it: only the reversing counts
+    const beside = config.landside?.handover !== undefined
     const roadEdge = graph.gate.roadInZ - ROAD_HALF_WIDTH_M
     // collected, not expected one by one: that is millions of assertions
     const clashes: string[] = []
@@ -120,7 +124,7 @@ describe.each([
     for (const [id, legs] of trucks) {
       const back = legs.filter((s) => s.reverse && s.axis === 'z' && s.to < s.from)
       const out = back.map((b) => legs[legs.indexOf(b) + 1]).filter(Boolean)
-      for (const [from, to] of [...back.map((b) => [legs[legs.indexOf(b) - 1].t0, b.t1]), ...out.map((o) => [o.t0, o.t1])]) {
+      for (const [from, to] of [...back.map((b) => [beside ? b.t0 : legs[legs.indexOf(b) - 1].t0, b.t1]), ...(beside ? [] : out.map((o) => [o.t0, o.t1]))]) {
         const stall = graph.stalls.find((s) => s.x === back[0].from || Math.abs(s.x - model.truckPose(id, back[0].t1).x) < 1e-6)!
         for (let t = from; t <= to; t += 0.25) {
           poses++

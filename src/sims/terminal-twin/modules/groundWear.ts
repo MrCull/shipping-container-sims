@@ -5,7 +5,7 @@
  * by day and by night and needs no light or shadow of its own.
  */
 import * as THREE from 'three'
-import { STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandsideGraph, type LaneGraph } from '../engine'
+import { STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph } from '../engine'
 import { ASC, SHC, STS } from './equipmentDims'
 import { surfaceTextures } from './surfaceTextures'
 import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
@@ -72,11 +72,12 @@ export function laneRuns(graph: GraphLike): { axis: 'x' | 'z'; at: number; from:
 export interface WearInput {
   graph: LaneGraph
   landside: LandsideGraph | null
+  landCarriers?: LandCarrierGraph | null
   blocks: BlockSpec[]
   quayLengthM: number
 }
 
-export function wearPieces({ graph, landside, blocks, quayLengthM }: WearInput): WearPiece[] {
+export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM }: WearInput): WearPiece[] {
   const random = seeded(17)
   const out: WearPiece[] = []
   const tracks = (g: GraphLike, kind: 'truckTrack' | 'shcTrack', strength: (axis: 'x' | 'z') => number) => {
@@ -96,7 +97,11 @@ export function wearPieces({ graph, landside, blocks, quayLengthM }: WearInput):
   }
   if (graph.edges.length > 0) tracks(graph, 'shcTrack', (axis) => (axis === 'x' ? 0.2 : 0.09))
   for (const id of Object.values(graph.parkingNode)) oil(graph.nodes[id].x, graph.nodes[id].z, 3, 7, 3)
-  for (const p of graph.pads) oil(p.x, p.z, 2, 2.5, 10)
+  if (landCarriers) {
+    tracks({ nodes: landCarriers.nodes, edges: Object.values(landCarriers.out).flat() }, 'shcTrack', (axis) => (axis === 'x' ? 0.12 : 0.07))
+    for (const id of Object.values(landCarriers.parkingNode)) oil(landCarriers.nodes[id].x, landCarriers.nodes[id].z, 3, 3, 7)
+  }
+  for (const p of [...graph.pads, ...(landCarriers?.pads ?? [])]) oil(p.x, p.z, 2, 2.5, 10)
   // slot drains: along the quay behind the cranes, and down the middle of each gap between two blocks (their masts stand in it, so to one side)
   out.push({ kind: 'drain', x: quayLengthM / 2, z: STS.waterRailZ + STS.gauge + 3, length: quayLengthM + 80, width: 0.45, alongX: true, strength: 0.45 })
   const sorted = [...blocks].sort((a, b) => a.x - b.x)
@@ -124,8 +129,9 @@ export function wearPieces({ graph, landside, blocks, quayLengthM }: WearInput):
   const { roadInZ, roadOutZ, westX, eastX, kioskZ, queueX, queueHeadZ } = landside.gate
   const LINK_M = 14 // how far along either road a link's curve reaches
   // the outbound road's own tracks start where the turnaround's curve has joined it
-  const joinId = landside.out['ls:LP4'][0].to
-  const nodes = { ...landside.nodes, [joinId]: { ...landside.nodes[joinId], x: eastX - LINK_M } }
+  const turnaround = landside.loop.length > 0
+  const joinId = turnaround ? landside.out['ls:LP4'][0].to : null
+  const nodes = joinId === null ? landside.nodes : { ...landside.nodes, [joinId]: { ...landside.nodes[joinId], x: eastX - LINK_M } }
   tracks({ nodes, edges: landside.edges.filter((e) => e.from !== access?.startNode && !bent(e)) }, 'truckTrack', () => 0.3)
   for (const s of landside.stalls) {
     // the tractor stands on the road side of the stall
@@ -138,7 +144,7 @@ export function wearPieces({ graph, landside, blocks, quayLengthM }: WearInput):
     curved([{ x: l.inX - LINK_M, z: roadInZ }, { x: l.inX, z: roadInZ }, { x: l.inX, z: l.z }, { x: l.inX + LINK_M, z: l.z }], 0.2)
     curved([{ x: l.outX - LINK_M, z: l.z }, { x: l.outX, z: l.z }, { x: l.outX, z: roadInZ }, { x: l.outX + LINK_M, z: roadInZ }], 0.2)
   }
-  curved([{ x: eastX, z: roadInZ }, ...landside.loop, { x: eastX - LINK_M, z: roadOutZ }], 0.3)
+  if (turnaround) curved([{ x: eastX, z: roadInZ }, ...landside.loop, { x: eastX - LINK_M, z: roadOutZ }], 0.3)
   for (const h of landside.holding) oil(h.x, h.z + 4, 3, 1.8, 5)
   for (const l of [...landside.inLanes, ...landside.outLanes]) oil(l.x, kioskZ + (l.direction === 'in' ? 3 : -3), 3, 1.6, 8)
   for (let i = 0; i < 6; i++) oil(queueX, queueHeadZ + i * 19, 2, 1.8, 6)

@@ -32,6 +32,7 @@ import { transshipmentReactors } from './subsystems/transshipment'
 import { shcReactors } from './subsystems/shc'
 import { predictedReady, type PredictedReady } from './predictions'
 import { landsideReactors } from './subsystems/landside'
+import { landCarrierReactors } from './subsystems/landCarriers'
 import type { ScenarioConfig, SubsystemModes } from '../scenario/types'
 import { assertValidScenario } from '../scenario/validate'
 
@@ -113,14 +114,17 @@ import { assertValidScenario } from '../scenario/validate'
 // quay cranes work around their neighbours (`quay.workAroundNeighbours`)
 // and ships wait for cranes about to come free (`quay.waitForCranes`). Event-log hashes of the TTI presets change; goldens and
 // "Small automated" do not.
-export const ENGINE_VERSION = '0.90.0'
+// 0.91.0 (#577): `landside.handover`: trucks are served in a handover area beside the gate, and land-side shuttle carriers (events
+// `LandCarrier*`, decision point `landCarrierDispatch`) run the boxes to and from ground pads at the landside end of the blocks. On in
+// the TTI presets, whose peak day takes at most 90 bookings an hour; event-log hashes of the TTI presets change, goldens do not.
+export const ENGINE_VERSION = '0.91.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
 const REVERSE_MARK_JSON = ',"reverse":true'
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
-const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, landsideReactors, warmUpReactors]
+const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, landsideReactors, landCarrierReactors, warmUpReactors]
 
 export interface SimulationOptions {
   /** Overrides `config.seed`. */

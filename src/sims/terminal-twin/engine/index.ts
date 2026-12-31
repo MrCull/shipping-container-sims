@@ -17,6 +17,8 @@ export type {
   VesselState,
   VesselSlotState,
   ShcState,
+  LandCarrierState,
+  LandJob,
   ShcStatus,
   ShcJob,
   WtpPadState,
@@ -84,6 +86,8 @@ export { buildLandsideGraph, landsideGraphOf, landsideRoute, hasLandside, stallR
 export type { LandsideGraph, LandsideNode, LandsideEdge, LandsideZone, GateLaneLayout, HoldingLayout } from './landsideGraph'
 export { soonerByWaiting, type WaitCrane } from './subsystems/craneWait'
 export { neighbourBaysNear } from './subsystems/neighbourBays'
+export { landCarrierGraphOf, landCarrierPositionAt, handoverOf, isLandCarrierId, isLandPadId, blockPadPlace, HANDOVER_ID, CARRIER_CLEAR_M, PLACE_PITCH_M } from './landCarrierGraph'
+export type { LandCarrierGraph, LandCarrierNode, LandPadLayout } from './landCarrierGraph'
 export { truckPositionAt } from './subsystems/landside'
 export { appointmentCap, appointmentWindowS, planAppointments, swapImpossibleJobs, type JobSupply } from './appointments'
 export type { Reservation } from './reservations'
@@ -186,7 +190,7 @@ export { boxWaits, BOX_WAIT_PATHS, BOX_WAIT_STAGES } from './boxWaits'
 export type { BoxWait, BoxWaitOptions, BoxWaitPath, BoxWaitPathRow, BoxWaitReport, BoxWaitStage } from './boxWaits'
 export { summarizeRun } from './summary'
 export type { RunSummary } from './summary'
-export { SHC_OPERATIONAL_STATES, SHC_STATUSES, shcOperationalState } from './shcStates'
+export { SHC_OPERATIONAL_STATES, SHC_STATUSES, landCarrierOperationalState, shcOperationalState } from './shcStates'
 export type { ShcOperationalState } from './shcStates'
 export { createKpiCollector, KPI_DEFS } from './kpi/collector'
 export type { KpiSeries, KpiSeriesEntity, KpiSeriesReport, KpiCollector, KpiUnit, KpiEntityKind } from './kpi/collector'

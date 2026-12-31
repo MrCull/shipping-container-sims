@@ -12,6 +12,7 @@ import type { MotionSegment } from './kinematics'
 import { createHatchPanels, hatchEnabled, hatchLaydownProblems } from './hatch'
 import { laneGraphOf, validateLaneLayout } from './laneGraph'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
+import { landCarrierGraphOf } from './landCarrierGraph'
 import type { Reservation } from './reservations'
 import { halfPlaceId } from './twinPositions'
 import { nextRandom, streamSeedState, type RngStreams } from './rng'
@@ -376,6 +377,11 @@ export interface AscJob {
    */
   stallId?: string
   truckId?: string
+  /**
+   * #577 (`landside.handover`): the job works a landside ground pad (`wtpPadId` = `<block>-LP<n>`), which land-side shuttle
+   * carriers bring boxes to and fetch them from. A retrieval keeps the `truckId` that is coming for the box.
+   */
+  landPad?: true
 }
 
 /** Stack heights of a block. Claimed slots count: a slot is claimed when allocated, stacked later. */
@@ -562,6 +568,68 @@ export interface LandsideState {
   holding: Record<string, HoldingPositionState>
   /** Booked appointment windows (TT-R15); present only when `config.landside.appointments` is set, filled at ScenarioStarted. */
   appointments?: AppointmentBook
+  /** The land-side shuttle carriers and their work (#577); present only with `config.landside.handover`. */
+  gateArea?: GateAreaState
+}
+
+export type LandCarrierStatus = 'parked' | 'routing-empty' | 'locking' | 'routing-loaded' | 'lowering' | 'available' | 'returning'
+
+/** One planned phase event of a land-side carrier's trip (the next one is scheduled by the previous). */
+export interface LandCarrierPlannedEvent {
+  type: 'LandCarrierLocking' | 'LandCarrierPicked' | 'LandCarrierCleared' | 'LandCarrierLowering' | 'LandCarrierDropped' | 'LandCarrierParked'
+  at: number
+  segments: MotionSegment[]
+}
+
+/** A shuttle carrier that serves the land side only (#577). It drives the carriers' road (`engine/landCarrierGraph.ts`). */
+export interface LandCarrierState {
+  id: string
+  status: LandCarrierStatus
+  /** Node of the carriers' road where it rests, or will rest at the end of its plan. */
+  nodeId: string
+  carrying: string | null
+  jobId: string | null
+  /** The truck place or landside pad it stands at and has not driven clear of yet, else null. */
+  standingAt: string | null
+  /** Height of the box bottom (or of the spreader above a box on the ground) at the end of the current plan (m). */
+  lift: number
+  motion: MotionSegment[]
+  plan: LandCarrierPlannedEvent[]
+}
+
+/** A box a land-side carrier moves (#577): off a truck to a block's landside pad (`drop`), or from such a pad onto a truck (`pick`). */
+export interface LandJob {
+  id: string
+  kind: 'drop' | 'pick'
+  truckId: string
+  containerId: string
+  /** The landside pad: chosen by `landCarrierDispatch` for a drop (null until then), where the ASC put the box for a pick. */
+  padId: string | null
+  /** The truck place, once a carrier has the job (the truck of a drop may be gone before its box is on the pad). */
+  placeId: string | null
+  /** The carrier that took the job (null = open). */
+  carrierId: string | null
+  /** The carrier has lifted the box. */
+  picked: boolean
+}
+
+export interface GateAreaState {
+  carriers: Record<string, LandCarrierState>
+  jobs: Record<string, LandJob>
+  nextJob: number
+  /** A `landCarrierDispatch` decision is pending. */
+  asking: boolean
+}
+
+/** Per land-side carrier (#577). */
+export interface LandCarrierKpiCounters {
+  jobs: number
+  emptyDistanceM: number
+  loadedDistanceM: number
+  /** Seconds from the start of a job's trip to the set-down (s). */
+  busyS: number
+  /** Seconds trips waited for others on the carriers' road (s). */
+  reservationWaitS: number
 }
 
 /** One booked truck visit: its window, its arrival inside the window and the transport orders it carries. */
@@ -640,6 +708,8 @@ export interface LandsideKpiCounters {
   holdLastT: number
   /** Booked trucks that passed the gate after the end of their appointment window. */
   appointmentsDelayed: number
+  /** The land-side carriers (#577); present only with `config.landside.handover`. */
+  carriers?: Record<string, LandCarrierKpiCounters>
 }
 
 export interface StsDrop {
@@ -1209,6 +1279,13 @@ function initLandside(state: SimState, config: ScenarioConfig, seed: number): vo
   }
   for (const box of Object.values(state.containers))
     if (box.vesselId === POOL_VESSEL_ID && box.yardSince !== undefined && box.pickupReadyAt === undefined) box.pickupReadyAt = box.yardSince + sampleDwell(landside.importDwell, rng)
+  const carrierGraph = landCarrierGraphOf(config)
+  if (carrierGraph) {
+    ls.gateArea = { carriers: {}, jobs: {}, nextJob: 0, asking: false }
+    for (const [id, nodeId] of Object.entries(carrierGraph.parkingNode))
+      ls.gateArea.carriers[id] = { id, status: 'parked', nodeId, carrying: null, jobId: null, standingAt: null, lift: 0, motion: [], plan: [] }
+    for (const p of carrierGraph.pads) state.wtpPads[p.id] = { id: p.id, blockId: p.blockId, containerId: null, claimedBy: null }
+  }
   state.landside = ls
   state.kpis.landside = {
     trucksIn: 0,
@@ -1248,6 +1325,7 @@ function initLandside(state: SimState, config: ScenarioConfig, seed: number): vo
     holdBusyS: 0,
     holdLastT: 0,
     appointmentsDelayed: 0,
+    ...(carrierGraph ? { carriers: Object.fromEntries(Object.keys(carrierGraph.parkingNode).map((id) => [id, { jobs: 0, emptyDistanceM: 0, loadedDistanceM: 0, busyS: 0, reservationWaitS: 0 }])) } : {}),
   }
 }
 
