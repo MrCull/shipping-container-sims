@@ -15,7 +15,7 @@ import { DECISION_POINT_IDS } from '../decisions/types'
 import { appointmentWindowS } from '../appointments'
 import { ascIdOf } from '../state'
 import { SHC_OPERATIONAL_STATES, zeroStateS, type ShcOperationalState } from '../shcStates'
-import { blockSpecs, boxSpan } from '../yardLayout'
+import { blockCells, blockSpecs, boxSpan } from '../yardLayout'
 import type { ContainerSize, ScenarioConfig } from '../../scenario/types'
 import {
   hourBuckets,
@@ -448,7 +448,7 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
   const hourOf = (t: number) => Math.max(0, hourIndexOf(clock, t))
 
   const capacityCells: Record<string, number> = {}
-  if (config.yard) for (const b of blockSpecs(config)) capacityCells[b.id] = b.bays * b.rows * b.tiers
+  if (config.yard) for (const b of blockSpecs(config)) capacityCells[b.id] = blockCells(b)
 
   // open states (closed at the report time on a copy)
   const waitWorkSince: Record<string, number | null> = Object.fromEntries(config.sts.map((s) => [s.id, 0]))

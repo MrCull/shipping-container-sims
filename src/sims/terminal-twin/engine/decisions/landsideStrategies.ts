@@ -87,7 +87,7 @@ export const TRAIN_SHORT_S = 1800
 
 /** The pad of lowest cost for a job: driving distance plus the block's fill and its busy landside pads (as `spread-drops`). */
 function cheapestPad(req: LandCarrierDispatchRequest, job: LandCarrierDispatchRequest['jobs'][number], p: { SPREAD_FILL_M: number; SPREAD_TRUCK_M: number }): string {
-  const cost = (o: (typeof job.pads)[number]) => o.distanceM + p.SPREAD_FILL_M * (req.blockFill[o.blockId] ?? 0) + p.SPREAD_TRUCK_M * (req.padsInUse[o.blockId] ?? 0)
+  const cost = (o: (typeof job.pads)[number]) => o.distanceM + p.SPREAD_FILL_M * (o.fill ?? req.blockFill[o.blockId] ?? 0) + p.SPREAD_TRUCK_M * (req.padsInUse[o.blockId] ?? 0)
   return [...job.pads].sort((a, b) => cost(a) - cost(b) || (a.padId < b.padId ? -1 : 1))[0].padId
 }
 

@@ -3,6 +3,7 @@ import type { TruckState } from '../../engine'
 import type { EntityView } from '../entityInspector'
 import { TRUCK } from '../equipmentDims'
 import { LandsideScene } from '../landsideRenderer'
+import { ParkedVehicles } from '../parkedVehicles'
 import { loadTruckModels } from '../truckAssets'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 
@@ -13,9 +14,14 @@ class TruckRenderer implements KindRenderer {
     this.landside = new LandsideScene(host.model)
     host.scene.add(this.landside.group)
     if (host.model.config.landside) {
+      const parks: ParkedVehicles[] = []
       loadTruckModels().then(
         (models) => {
-          if (!host.isDisposed()) this.landside.setTruckModels(models)
+          if (host.isDisposed()) return
+          this.landside.setTruckModels(models)
+          // the parked lorries and trailers of the scenery wear them too
+          host.scene.traverse((o) => void (o instanceof ParkedVehicles && parks.push(o)))
+          for (const park of parks) park.useTruckModels?.(models)
         },
         (err: unknown) => console.warn('Terminal Twin: truck GLBs failed to load; keeping procedural trucks', err),
       )

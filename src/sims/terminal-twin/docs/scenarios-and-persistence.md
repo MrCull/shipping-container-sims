@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.92.0
+Checked against ENGINE_VERSION 0.93.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -86,7 +86,7 @@ block X from `deriveBlockXs`.
 
 | Preset | Key values |
 |---|---|
-| `TTI Algeciras baseline` (`TTI_PRESET_NAME`), seed 2026 | 850 m, STS101 to STS108, 16 blocks (`TTI_BLOCKS`) x 2 ASC x 8 rows x 45 bays (`TTI_BAYS`) x 5 tiers, 18 SHC for the ships + 5 for the trucks beside the gate (`landside.handover`, 8 places, #577), gate 3 in / 3 out + OOG; 4 vessels every 3 h +/- 900 s (size mix ulcv 2, neo-panamax 3, panamax 3, feedermax 2; `TTI_FLOW_MIX` 8/7/85); yard prefilled 60 % with mix import 25 / export 10 / transshipment 65; empty pool 1,200 (max age 7 days); truck scale 1; TTI access road; reefers `TTI_REEFERS` (8 %, rows 1 and 2 powered); load release-ahead 4; yard reserve 0.1 |
+| `TTI Algeciras baseline` (`TTI_PRESET_NAME`), seed 2026 | 850 m, STS101 to STS108, 16 blocks (`TTI_BLOCKS`) x 2 ASC x 8 rows x 45 bays (`TTI_BAYS`; B07 to B10 44, two of their racks take the room of one) x 5 tiers, 18 SHC for the ships + 5 for the trucks beside the gate (`landside.handover`, 8 places, #577), gate 3 in / 3 out + OOG; 4 vessels every 3 h +/- 900 s (size mix ulcv 2, neo-panamax 3, panamax 3, feedermax 2; `TTI_FLOW_MIX` 8/7/85); yard prefilled 60 % with mix import 25 / export 10 / transshipment 65; empty pool 1,200 (max age 7 days); truck scale 1; TTI access road; reefers `TTI_REEFERS` (8 %, racks at the truck end: 3 in B07 to B10, 1 in the others, #565); load release-ahead 4; yard reserve 0.1 |
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
 | `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout, 15 SHC for the ships + 8 for the trucks; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s, at most 45 per window; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
 
@@ -104,7 +104,7 @@ Preset constants (`scenario/presets.ts` and `terminals/tti-algeciras/constants.t
 | `TTI_LOAD_RELEASE_AHEAD` | 4 | #186: load boxes per crane staged on WTP pads ahead of their ground positions [assumed; tune with `tt:profile`] |
 | `TTI_YARD_TEU` 28647, `TTI_BLOCKS` 16, `TTI_ROWS` 8, `TTI_TIERS` 5 | | published capacity and layout |
 | `TTI_BAYS` | round(28647 / (16 x 8 x 5)) = 45 | [A] derived, not from a drawing; the setup dialog says so (`TerminalPresetInfo.derivedBays`, test id `tt-bays-assumption`) |
-| `TTI_REEFERS` | `{ share: 0.08, poweredRows: [1, 2] }` | [A] unverified |
+| `TTI_REEFERS` | `{ share: 0.08, racks: { B07: 3, B08: 3, B09: 3, B10: 3 } }`, other blocks 1 | the share [A]; the racks counted on the aerial photo (#565) |
 | `TTI_LINE_WEIGHTS` | HMM 32, CMA CGM 28, ONE 13, Yang Ming 10, COSCO 6, Evergreen 5, ZIM 3, others 1 each | #561: line mix of the boxes on the ships, in the yard and on the trucks, and of "Generate vessels" [A]; sources in the issue |
 | `TTI_CALL_LINES`, `PEAK_DAY_CALL_LINES` | one line per call | #561: the presets' ships are named, not drawn (`generateVessels` `callLines`): 4 or 5 draws rarely show the mix. The draw is still made, so sizes, times and moves do not depend on it |
 | `TTI_ACCESS_ROAD_Z`, `TTI_ACCESS_ROAD_RUNUP_M` (100) | | access road entry (#146) |
@@ -179,7 +179,8 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 | blocks > 40; blocks x 31 m > quay | `setup.check.blocks`; `setup.check.frontage` | yes |
 | per block: bays 1 to 80, tiers 1 to 6, pads 1 to 5, stalls 0 to 5 (25.4 m ASC span at 5.5 m pad and 4.5 m stall pitch) | `setup.check.block` | yes |
 | with `yard.placement`: a block that reaches past an end of the quay | `setup.check.blockOffQuay` | no |
-| powered row outside 1 to `BLOCK_ROWS`; reefers with no powered rows | `poweredRows`; `reeferNoPower`, `reeferShare` | no |
+| reefer racks not an integer from 0, or longer (4 bays each) than the block; racks and powered rows in one block | `setup.check.reeferRacks`; `setup.check.racksAndRows` | no |
+| powered row outside 1 to `BLOCK_ROWS`; reefers with no racks and no powered rows | `poweredRows`; `reeferNoPower`, `reeferShare` | no |
 | yard reserve outside 0 to 0.5; release-ahead not integer 0 to 20 | `yardReserve`; `loadReleaseAhead` | yes |
 | SHC > 120; peak trucks/h > 600 | `shcCount`; `trucks` | yes |
 | `empty` or `warmup` start without landside | `setup.check.startNeedsLandside` | yes |

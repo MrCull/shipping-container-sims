@@ -42,9 +42,11 @@ import { canTwinCarry, halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TW
 import { HALF_OFFSET_M } from '../../scenario/vesselClasses'
 import type { BlockLoad, ShcDispatchPad } from '../decisions/types'
 import { PREDISPATCH_MARGIN_PARAM, resolveStrategyParams } from '../decisions/strategies'
-import type { ShcJob, ShcPlannedEvent, ShcState, ShcStatus, SimState } from '../state'
+import type { ContainerState, ShcJob, ShcPlannedEvent, ShcState, ShcStatus, SimState, YardBlockState } from '../state'
+import { blockSpecs, boxSpan, fillFor, firstRackBay, REEFER_MAX_TIERS, stackIndex } from '../yardLayout'
+import { stackSpansOf } from '../yardIndex'
 import { DEFAULT_SHC_CORNER, DEFAULT_SHC_KINEMATICS } from '../../scenario/builder'
-import { DEFAULT_PREDISPATCH_MARGIN_S, type ShcKinematics } from '../../scenario/types'
+import { DEFAULT_PREDISPATCH_MARGIN_S, type ContainerSize, type ScenarioConfig, type ShcKinematics } from '../../scenario/types'
 import { predictedReady } from '../predictions'
 import { resumeStsWaitingForBox, resumeStsWaitingForGroundPosition } from './quay'
 import { maybeDispatchAsc } from './asc'
@@ -760,11 +762,18 @@ export const BLOCK_FREE_RESERVE = 0.1
  * the block waiting for a slot or on its way to one (a 40 ft box takes two, so this undercounts a little) and less the
  * reserve. A block at
  * or below 0 is offered no pad: its boxes would sit on the pad with no slot and no room to rehandle, and the quay
- * would starve (full-size calls on a 60 % pre-filled yard did this to the first block).
+ * would starve (full-size calls on a 60 % pre-filled yard did this to the first block). In a block with reefer racks the
+ * room is that of the part `box` stands in (`plainRoom`, `reeferRoom`); without a box, above 0 if either part has room.
  */
-export function blockRoom(state: SimState, blockId: string): number {
+export function blockRoom(ctx: EngineContext, blockId: string, box?: BoxKind): number {
+  const { state } = ctx
   const y = state.yardBlocks[blockId]
   if (!y) return Infinity
+  if (y.reeferRacks) {
+    if (box) return box.reefer ? reeferRoom(ctx, y, box.size) : plainRoom(state, y)
+    const plain = plainRoom(state, y)
+    return plain > 0 ? plain : Math.max(plain, reeferRoom(ctx, y, '20'), reeferRoom(ctx, y, '40'))
+  }
   let free = 0
   for (const h of y.heights) free += y.tiers - h
   for (const j of Object.values(state.ascJobs)) if (j.blockId === blockId && j.kind === undefined && (j.allocation === 'waiting' || j.allocation === 'asked' || j.allocation === 'full')) free--
@@ -777,27 +786,84 @@ export function blockRoom(state: SimState, blockId: string): number {
   return free - BLOCK_FREE_RESERVE * y.heights.length * y.tiers
 }
 
-/** #207: every block's fill (cells in use over cells) and ASC jobs not yet done, for the `balanced` pad selection. */
-function blockLoads(state: SimState): Record<string, BlockLoad> {
-  const out: Record<string, BlockLoad> = {}
-  for (const y of Object.values(state.yardBlocks)) {
-    let used = 0
-    for (const h of y.heights) used += h
-    out[y.id] = { fill: used / Math.max(1, y.heights.length * y.tiers), queued: 0 }
+type BoxKind = Pick<ContainerState, 'size' | 'reefer'>
+
+/** Boxes coming to a block that have no slot yet: on its pads, or on their way there. */
+function comingBoxes(state: SimState, blockId: string): ContainerState[] {
+  const ids = new Set(incomingLandBoxes(state, blockId))
+  for (const j of Object.values(state.ascJobs)) if (j.blockId === blockId && j.kind === undefined && (j.allocation === 'waiting' || j.allocation === 'asked' || j.allocation === 'full')) ids.add(j.containerId)
+  for (const j of Object.values(state.shcJobs)) {
+    if (j.kind === 'load' || j.shcId === null || j.wtpPadId === null || state.wtpPads[j.wtpPadId].blockId !== blockId) continue
+    for (const id of [j.containerId, state.shcJobs[state.shcs[j.shcId].twinJobId ?? '']?.containerId]) if (id && state.containers[id].custody.kind !== 'wtpPad') ids.add(id)
   }
+  return [...ids].map((id) => state.containers[id])
+}
+
+/** `blockRoom` for a box that is no reefer, in a block with racks: the cells short of the racks. */
+function plainRoom(state: SimState, y: YardBlockState): number {
+  const stacks = (firstRackBay(y) - 1) * y.rows
+  let free = 0
+  for (let i = 0; i < stacks; i++) free += y.tiers - y.heights[i]
+  for (const box of comingBoxes(state, y.id)) if (!box.reefer) free--
+  return free - BLOCK_FREE_RESERVE * stacks * y.tiers
+}
+
+const reservedCache = new WeakMap<ScenarioConfig, Record<string, boolean[]>>()
+function reservedStacks(config: ScenarioConfig, blockId: string): boolean[] {
+  let byBlock = reservedCache.get(config)
+  if (!byBlock) reservedCache.set(config, (byBlock = Object.fromEntries(blockSpecs(config).map((b) => [b.id, b.reserved]))))
+  return byBlock[blockId]
+}
+
+/**
+ * Reefers of this size a block with racks can still place, the reefers coming to it counted. A stack only takes the length of its
+ * bottom box, so a block whose reefer stacks all hold 40 ft boxes has no place for a 20 ft one, however empty it is: its box would
+ * stay on the pad for good. An empty 40 ft footprint counts for either length, less the coming reefers of the other length.
+ */
+function reeferRoom(ctx: EngineContext, y: YardBlockState, size: ContainerSize): number {
+  const reserved = reservedStacks(ctx.config, y.id)
+  const spans = stackSpansOf(ctx.state, y.id)
+  const span = boxSpan(size)
+  const left = (i: number): number => Math.max(0, REEFER_MAX_TIERS - y.heights[i])
+  let [room, empty] = [0, 0]
+  for (let bay = firstRackBay(y); bay < y.bays; bay += 2)
+    for (let row = 1; row <= y.rows; row++) {
+      const a = stackIndex(y, bay, row)
+      const b = a + y.rows
+      if (reserved[a] || reserved[b]) continue
+      if (y.heights[a] === 0 && y.heights[b] === 0) empty++
+      else if (span === 1) room += (spans[a] === 2 ? 0 : left(a)) + (spans[b] === 2 ? 0 : left(b))
+      else if (spans[a] === 2) room += left(a)
+    }
+  for (const box of comingBoxes(ctx.state, y.id)) {
+    if (!box.reefer) continue
+    if (boxSpan(box.size) === span) room--
+    else empty--
+  }
+  return room + Math.max(0, empty) * REEFER_MAX_TIERS * (span === 1 ? 2 : 1)
+}
+
+/**
+ * #207: every block's fill (cells in use over cells) and ASC jobs not yet done, for the `balanced` pad selection. In a block with
+ * reefer racks, the fill of the part these boxes go to (`fillFor`).
+ */
+function blockLoads(state: SimState, boxes: readonly BoxKind[]): Record<string, BlockLoad> {
+  const out: Record<string, BlockLoad> = {}
+  const reefer = boxes.some((b) => b.reefer)
+  for (const y of Object.values(state.yardBlocks)) out[y.id] = { fill: fillFor(y, reefer), queued: 0 }
   for (const j of Object.values(state.ascJobs)) if (out[j.blockId]) out[j.blockId].queued++
   return out
 }
 
-/** Every pad with its occupancy and claim now (the pad list of the dispatch and pad-selection requests). A pad of a block with no room, or behind another SHC (`columnHolders`), reads as claimed. */
-function padOptions(ctx: EngineContext, shcId?: string): ShcDispatchPad[] {
+/** Every pad with its occupancy and claim now (the pad list of the dispatch and pad-selection requests). A pad of a block with no room, or behind another SHC (`columnHolders`), reads as claimed. With `boxes`, the room is what the block has for them. */
+function padOptions(ctx: EngineContext, shcId?: string, boxes: readonly BoxKind[] = []): ShcDispatchPad[] {
   const { state } = ctx
   const { padClearNode } = laneGraphOf(ctx.config)
   const holders = columnHolders(ctx)
   if (shcId) for (const [node, holder] of holders) if (holder === shcId) holders.delete(node)
   const room = new Map<string, number>()
   return laneGraphOf(ctx.config).pads.map((p) => {
-    if (!room.has(p.blockId)) room.set(p.blockId, blockRoom(state, p.blockId))
+    if (!room.has(p.blockId)) room.set(p.blockId, state.yardBlocks[p.blockId]?.reeferRacks && boxes.length > 0 ? Math.min(...boxes.map((b) => blockRoom(ctx, p.blockId, b) - boxes.length + 1)) : blockRoom(ctx, p.blockId))
     return {
       id: p.id,
       blockId: p.blockId,
@@ -811,9 +877,13 @@ function padOptions(ctx: EngineContext, shcId?: string): ShcDispatchPad[] {
 
 /** #218: the pad and block-room picture a no-pad answer was given for; a job parked on it waits until it changes. */
 function padRoomKey(ctx: EngineContext): string {
-  return padOptions(ctx)
+  const pads = padOptions(ctx)
     .map((p) => `${p.id}=${p.occupiedBy ?? ''}/${p.claimedBy ?? ''}`)
     .join(';')
+  // which boxes each block with racks has room for: a job may wait for a place beside them
+  const kinds: BoxKind[] = [{ size: '40' }, { size: '40', reefer: true }, { size: '20', reefer: true }]
+  const racked = Object.values(ctx.state.yardBlocks).filter((y) => y.reeferRacks)
+  return [pads, ...racked.map((y) => kinds.map((k) => Math.max(0, Math.min(2, Math.ceil(blockRoom(ctx, y.id, k))))).join(''))].join(';')
 }
 
 /** True while some job waits for pad room (cheap guard before building a key). */
@@ -846,6 +916,7 @@ function requestPadSelection(ctx: EngineContext, shc: ShcState, job: ShcJob): vo
   shc.jobId = job.id
   shc.status = 'waiting-for-pad'
   const second = shc.twinJobId ? state.shcJobs[shc.twinJobId] : null
+  const boxes = [job, ...(second ? [second] : [])].map((j) => state.containers[j.containerId])
   ctx.requestDecision(
     'wtpPadSelection',
     {
@@ -857,8 +928,8 @@ function requestPadSelection(ctx: EngineContext, shc: ShcState, job: ShcJob): vo
       groundPositionId: job.groundPositionId,
       x: job.x,
       z: graph.laneZ[state.groundPositions[job.groundPositionId].lane],
-      wtpPads: padOptions(ctx, shc.id),
-      blockLoad: blockLoads(state),
+      wtpPads: padOptions(ctx, shc.id, boxes),
+      blockLoad: blockLoads(state, boxes),
     },
     { equipment: [shc.id] },
   )

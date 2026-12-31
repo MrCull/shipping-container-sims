@@ -537,7 +537,7 @@ export interface TransferStallSelectionRequest {
   stalls: TransferStallOption[]
   /** Per block: trucks that hold a stall or wait for one (the ASC work queue the truck would join). */
   blockLoad: Record<string, number>
-  /** #188: per block, the share of its cells in use (0 to 1); the `spread-drops` strategy reads it. */
+  /** #188: per block, the share of the cells in use that the truck's box could take (0 to 1); the `spread-drops` strategy reads it. */
   blockFill?: Record<string, number>
 }
 
@@ -554,6 +554,8 @@ export interface LandPadOption {
   blockId: string
   /** Driving distance from the truck's place (m). */
   distanceM: number
+  /** For a reefer and a block with reefer racks (#565): the share of the places beside them in use, instead of `blockFill`. */
+  fill?: number
 }
 
 export interface LandCarrierJobOption {
@@ -580,7 +582,7 @@ export interface LandCarrierJobOption {
 export interface LandCarrierDispatchRequest {
   carriers: string[]
   jobs: LandCarrierJobOption[]
-  /** Per block: the share of its cells in use (0 to 1). */
+  /** Per block: the share of its cells in use (0 to 1); with reefer racks, of the cells away from them. */
   blockFill: Record<string, number>
   /** Per block: landside pads that hold a box or have one coming. */
   padsInUse: Record<string, number>

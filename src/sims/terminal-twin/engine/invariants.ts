@@ -48,7 +48,7 @@ import { boomObstacles } from './subsystems/boom'
 import { gantryPositionAt, inRailReach, railOrder, railReach } from './subsystems/rail'
 import { craneClearHalfM, railCrossings, shcPositionAt } from './craneClearance'
 import { truckPositionAt, truckReadyForPick } from './subsystems/landside'
-import { ASC_MIN_SEPARATION_M, blockSpecs, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
+import { ASC_MIN_SEPARATION_M, blockSpecs, fitsRacks, hasPlug, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
 import type { RailConfig, ScenarioConfig } from '../scenario/types'
 import { hatchPanelId, hatchPanelOfRow, isCellUsable, isStackBase, vesselClass, vesselSlotId } from '../scenario/vesselClasses'
 import { hatchSettings } from './hatch'
@@ -380,14 +380,18 @@ function mixedLengthStack(state: SimState, columns?: ReadonlySet<string>): strin
   return messages
 }
 
-/** R19: every reefer stands in a powered row of its block, at most REEFER_MAX_TIERS high. */
+/** R19: every reefer stands where it can be plugged in, at most REEFER_MAX_TIERS high, and nothing else stands beside a rack. */
 function reeferPowered(state: SimState, config: ScenarioConfig, columns?: ReadonlySet<string>): string[] {
   const messages: string[] = []
   const blocks = blockSpecsById(config)
   for (const s of slotsToCheck(state, columns)) {
     const box = s.containerId ? state.containers[s.containerId] : undefined
-    if (!box?.reefer) continue
-    if (!blocks[s.blockId]?.poweredRows.includes(s.row)) messages.push(`reefer ${box.id} at ${s.id} stands in row ${s.row}, which has no reefer plugs`)
+    const block = blocks[s.blockId]
+    if (!box || !block) continue
+    if (block.reeferRacks > 0 && !fitsRacks(block, s.bay, s.span, box.reefer === true))
+      messages.push(box.reefer ? `reefer ${box.id} at ${s.id} does not stand in line beside a rack` : `box ${box.id} at ${s.id} is no reefer and stands beside a rack`)
+    if (!box.reefer) continue
+    if (block.reeferRacks === 0 && !hasPlug(block, s.bay, s.row)) messages.push(`reefer ${box.id} at ${s.id} stands in row ${s.row}, which has no reefer plugs`)
     if (s.tier > REEFER_MAX_TIERS) messages.push(`reefer ${box.id} at ${s.id} is on tier ${s.tier}, above the reefer limit of ${REEFER_MAX_TIERS}`)
   }
   return messages
@@ -850,7 +854,7 @@ export const INVARIANTS: Invariant[] = [
   {
     id: 'yard.reefer-powered',
     reads: ['yardSlot'],
-    description: `Every reefer stands in a powered row of its block (reefer plugs) and at most ${REEFER_MAX_TIERS} tiers high.`,
+    description: `Every reefer stands where its block has plugs (a powered row, or in line beside a rack) and at most ${REEFER_MAX_TIERS} tiers high; no other box stands beside a rack.`,
     scoped: true,
     check: (state, config, scope) => reeferPowered(state, config, scope?.yardColumns),
   },

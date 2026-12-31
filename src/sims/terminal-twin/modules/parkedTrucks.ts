@@ -1,45 +1,27 @@
 /**
- * Lorries parked up as scenery: a cab-over tractor with its box trailer, 16.5 m long, built in code. [A] proportions of a
- * European 4x2 with a 13.6 m tri-axle trailer. One shape for all; each truck has its own cab, trailer and stripe colour.
- * The simulation does not know them. The trucks it drives are the GLBs of `truckAssets.ts`.
+ * Lorries parked up as scenery: a tractor with a curtain-side trailer, 16.5 m long. The trailer is built in code, [A] after
+ * a 13.6 m three-axle Schmitz Cargobull S.CS: 2.55 m wide, 4 m high, axles 1.31 m apart. The tractors near the camera are the
+ * models the simulation's own trucks use (`truckAssets.ts`: Volvo FH, Scania R, DAF XF); a plain cab stands in for them
+ * until they have loaded, and far off. The simulation does not know these lorries.
  */
 import * as THREE from 'three'
+import { AMBER, BLACK, createPaintedMaterial, FRAME, GLASS, HEADLIGHT, METAL, own, PartPainter, RIM, RUBBER, SLOT, TAIL_LIGHT, TRUCK_WHEEL_R, type Finish, type Point } from './paintedParts'
 import { ParkedVehicles, type ParkedSpot } from './parkedVehicles'
+import { instancedTruckMaterial, liveryShift, truckPart, TRUCK_SHAPES, type TruckModels, type TruckShape } from './truckAssets'
 
 export interface ParkedTruck extends ParkedSpot {
+  shape: TruckShape
+  /** Livery tile of the tractor; `cab` is its colour. */
+  livery: number
   cab: string
   trailer: string
   stripe: string
 }
 
-type Point = readonly [x: number, y: number, z: number]
-
-/** Which colour a face takes: its own, or one of the truck's three. */
-const SLOT = { own: 0, cab: 1, trailer: 2, stripe: 3 } as const
-
-interface Finish {
-  slot: number
-  /** The face's own colour; for a truck's colour, what it is multiplied by. */
-  colour: string
-  roughness: number
-  /** 1 on a trailer's curtain side: the shader draws its folds. */
-  curtain?: number
-}
-
-const own = (colour: string, roughness = 0.8): Finish => ({ slot: SLOT.own, colour, roughness })
 const CAB: Finish = { slot: SLOT.cab, colour: '#ffffff', roughness: 0.4 }
 const TRAILER: Finish = { slot: SLOT.trailer, colour: '#ffffff', roughness: 0.65 }
 const CURTAIN: Finish = { ...TRAILER, curtain: 1 }
 const STRIPE: Finish = { slot: SLOT.stripe, colour: '#ffffff', roughness: 0.6 }
-const GLASS = own('#10181f', 0.12)
-const BLACK = own('#1b1d20')
-const FRAME = own('#33373b')
-const RUBBER = own('#17181a', 0.95)
-const RIM = own('#a4a9ad', 0.45)
-const METAL = own('#9298a0', 0.4)
-const HEADLIGHT = own('#e8edf0', 0.15)
-const TAIL_LIGHT = own('#a3170f', 0.3)
-const AMBER = own('#d07a16', 0.3)
 
 /** The truck's front is at -z. Heights and lengths in metres. */
 const CAB_FRONT = -8.25
@@ -49,7 +31,7 @@ const TRAILER_BACK = 8.25
 const TRAILER_HALF = 1.27
 const FLOOR_Y = 1.2
 const ROOF_Y = 4
-const WHEEL_R = 0.5
+const WHEEL_R = TRUCK_WHEEL_R
 const TRACTOR_AXLES = [-6.9, -3.2] as const
 const TRAILER_AXLES = [3.1, 4.41, 5.72] as const
 
@@ -63,85 +45,6 @@ const CAB_LEVELS = [
 ] as const
 /** Which gap between two levels is the windscreen. */
 const WINDSCREEN = 1
-
-class PartPainter {
-  private readonly positions: number[] = []
-  private readonly normals: number[] = []
-  private readonly colours: number[] = []
-  private readonly finishes: number[] = []
-  private readonly indices: number[] = []
-
-  /** A convex face, corners counter-clockwise seen from outside. */
-  face(corners: readonly Point[], f: Finish): void {
-    const [a, b, c] = corners.map((p) => new THREE.Vector3(...p))
-    const normal = b.sub(a).cross(c.sub(a)).normalize()
-    const first = this.positions.length / 3
-    const tone = new THREE.Color(f.colour)
-    for (const p of corners) {
-      this.positions.push(...p)
-      this.normals.push(normal.x, normal.y, normal.z)
-      this.colours.push(tone.r, tone.g, tone.b)
-      this.finishes.push(f.slot, f.roughness, f.curtain ?? 0)
-    }
-    for (let i = 2; i < corners.length; i++) this.indices.push(first, first + i - 1, first + i)
-  }
-
-  /** The same face on both sides of the truck, given for the +x side. */
-  sides(corners: readonly Point[], f: Finish): void {
-    this.face(corners, f)
-    this.face(corners.map(([x, y, z]): Point => [-x, y, z]).reverse(), f)
-  }
-
-  /** An upright rectangle facing sideways, on both sides. */
-  sidePanel(x: number, y0: number, y1: number, z0: number, z1: number, f: Finish): void {
-    this.sides([[x, y0, z1], [x, y0, z0], [x, y1, z0], [x, y1, z1]], f)
-  }
-
-  /** An upright rectangle facing forwards (-1) or backwards (1). */
-  endPanel(facing: -1 | 1, z: number, x0: number, x1: number, y0: number, y1: number, f: Finish): void {
-    const corners: Point[] = [[x0, y0, z], [x1, y0, z], [x1, y1, z], [x0, y1, z]]
-    this.face(facing > 0 ? corners : corners.reverse(), f)
-  }
-
-  /** A box without its underside. */
-  box(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, f: Finish, top = f): void {
-    this.endPanel(-1, z0, x0, x1, y0, y1, f)
-    this.endPanel(1, z1, x0, x1, y0, y1, f)
-    this.face([[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], f)
-    this.face([[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], f)
-    this.face([[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], top)
-  }
-
-  /** The same box on both sides, given for the +x side. */
-  boxes(x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, f: Finish): void {
-    this.box(x0, x1, y0, y1, z0, z1, f)
-    this.box(-x1, -x0, y0, y1, z0, z1, f)
-  }
-
-  /** A pair of wheels: tread, tyre wall and rim. */
-  wheels(z: number, outer: number, width: number): void {
-    const ring = (r: number, x: number, n: number) =>
-      Array.from({ length: n }, (_, i): Point => [x, WHEEL_R + r * Math.sin((i / n) * 2 * Math.PI), z - r * Math.cos((i / n) * 2 * Math.PI)])
-    const wall = ring(WHEEL_R, outer, 10)
-    wall.forEach((p, i) => {
-      const q = wall[(i + 1) % wall.length]
-      this.sides([p, [outer - width, p[1], p[2]], [outer - width, q[1], q[2]], q], RUBBER)
-    })
-    this.sides(wall, RUBBER)
-    this.sides(ring(0.3, outer + 0.01, 8), RIM)
-    this.sides(ring(0.11, outer + 0.02, 4), FRAME)
-  }
-
-  build(): THREE.BufferGeometry {
-    const g = new THREE.BufferGeometry()
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3))
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3))
-    g.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3))
-    g.setAttribute('finish', new THREE.Float32BufferAttribute(this.finishes, 3))
-    g.setIndex(this.indices)
-    return g
-  }
-}
 
 /** The cab's shell. `corner` cuts its two front corners (m), 0 leaves them square. */
 function addCab(p: PartPainter, corner: number): void {
@@ -160,9 +63,8 @@ function addCab(p: PartPainter, corner: number): void {
   p.face(rings[rings.length - 1], CAB)
 }
 
-/** The truck seen from nearby. */
-export function nearTruckGeometry(): THREE.BufferGeometry {
-  const p = new PartPainter()
+/** The stand-in tractor. */
+function addTractor(p: PartPainter): void {
   addCab(p, 0.2)
   // cab: side windows, door edges, grille, bumper, lamps, visor, mirrors, steps
   p.sides([[1.245, 1.95, -6.75], [1.245, 1.95, -7.85], [1.215, 2.72, -7.68], [1.215, 2.72, -6.75]], GLASS)
@@ -186,28 +88,88 @@ export function nearTruckGeometry(): THREE.BufferGeometry {
   p.boxes(0.66, 1.24, 1.03, 1.08, -3.78, -2.62, BLACK)
   p.wheels(TRACTOR_AXLES[0], 1.22, 0.32)
   p.wheels(TRACTOR_AXLES[1], 1.24, 0.6)
-  // trailer: body between a dark floor rail and a roof rail, a stripe on the curtains, a plain front
+}
+
+/** The curtain-side trailer. */
+function addTrailer(p: PartPainter): void {
   const H = TRAILER_HALF
-  p.box(-H, H, FLOOR_Y + 0.16, ROOF_Y, TRAILER_FRONT, TRAILER_BACK, TRAILER)
-  p.sidePanel(H + 0.01, FLOOR_Y + 0.2, ROOF_Y - 0.16, TRAILER_FRONT + 0.25, TRAILER_BACK - 0.25, CURTAIN)
-  p.sidePanel(H + 0.02, ROOF_Y - 0.12, ROOF_Y - 0.03, TRAILER_FRONT, TRAILER_BACK, METAL)
+  const [front, back] = [TRAILER_FRONT, TRAILER_BACK]
+  // body: front wall with its frame, curtains between a dark floor rail and a roof rail, stripe
+  p.box(-H, H, FLOOR_Y + 0.16, ROOF_Y, front, back, TRAILER)
+  p.endPanel(-1, front - 0.01, -H + 0.12, H - 0.12, FLOOR_Y + 0.3, ROOF_Y - 0.14, own('#c3c7c8', 0.5))
+  p.sidePanel(H + 0.01, FLOOR_Y + 0.2, ROOF_Y - 0.16, front + 0.3, back - 0.22, CURTAIN)
+  p.boxes(H - 0.02, H + 0.035, ROOF_Y - 0.13, ROOF_Y - 0.02, front, back, METAL)
+  p.sidePanel(H + 0.025, FLOOR_Y + 0.17, ROOF_Y - 0.13, front, front + 0.26, METAL)
+  p.sidePanel(H + 0.025, FLOOR_Y + 0.17, ROOF_Y - 0.13, back - 0.18, back, METAL)
   p.sides([[H + 0.025, 1.75, 5.6], [H + 0.025, 1.75, -3.6], [H + 0.025, 2.3, -3.2], [H + 0.025, 2.3, 6]], STRIPE)
   p.sides([[H + 0.025, 2.42, 6.1], [H + 0.025, 2.42, 3.2], [H + 0.025, 2.6, 3.34], [H + 0.025, 2.6, 6.24]], STRIPE)
-  p.box(-H - 0.01, H + 0.01, FLOOR_Y - 0.06, FLOOR_Y + 0.17, TRAILER_FRONT, TRAILER_BACK + 0.01, FRAME)
-  // the roof is a shade off the sides
-  p.face([[-H + 0.08, ROOF_Y + 0.01, TRAILER_BACK - 0.08], [H - 0.08, ROOF_Y + 0.01, TRAILER_BACK - 0.08], [H - 0.08, ROOF_Y + 0.01, TRAILER_FRONT + 0.08], [-H + 0.08, ROOF_Y + 0.01, TRAILER_FRONT + 0.08]], own('#c9ccca'))
-  // rear doors: frame, the gap between them, four lock rods, bumper and lamps
-  const back = TRAILER_BACK + 0.015
-  p.endPanel(1, back, -0.02, 0.02, FLOOR_Y + 0.2, ROOF_Y - 0.1, BLACK)
-  for (const x of [-0.8, -0.35, 0.35, 0.8]) p.endPanel(1, back, x - 0.025, x + 0.025, FLOOR_Y + 0.2, ROOF_Y - 0.12, METAL)
-  p.box(-1.2, 1.2, 0.52, 0.68, TRAILER_BACK - 0.35, TRAILER_BACK - 0.2, FRAME)
-  for (const s of [-1, 1]) p.endPanel(1, back + 0.01, s * 1.02 - 0.2, s * 1.02 + 0.2, FLOOR_Y - 0.02, FLOOR_Y + 0.12, TAIL_LIGHT)
-  // underneath: frame, side guards, landing legs, mudguards and wheels
-  p.box(-0.55, 0.55, 0.85, FLOOR_Y - 0.06, -2, TRAILER_BACK - 0.3, FRAME)
-  p.boxes(1.17, 1.21, 0.5, 0.64, -1.3, 2.3, METAL)
-  p.boxes(1.17, 1.21, 0.8, 0.94, -1.3, 2.3, METAL)
-  p.boxes(0.75, 0.9, 0.06, FLOOR_Y, -1.75, -1.6, FRAME)
-  for (const z of TRAILER_AXLES) p.wheels(z, 1.24, 0.42)
+  p.box(-H - 0.01, H + 0.01, FLOOR_Y - 0.06, FLOOR_Y + 0.17, front, back + 0.01, FRAME)
+  // the straps and buckles that hold the curtain down, and the reflecting tape along the floor
+  for (let z = front + 0.62; z < back - 0.4; z += 0.68) {
+    p.sidePanel(H + 0.03, FLOOR_Y + 0.02, FLOOR_Y + 0.42, z - 0.025, z + 0.025, BLACK)
+    p.sidePanel(H + 0.036, FLOOR_Y + 0.12, FLOOR_Y + 0.22, z - 0.04, z + 0.04, METAL)
+  }
+  for (let z = front + 0.3; z < back - 0.8; z += 1.36) p.sidePanel(H + 0.022, FLOOR_Y - 0.04, FLOOR_Y + 0.01, z, z + 0.5, own('#e9e4d2', 0.3))
+  for (const z of [-4.2, -1.2, 1.8, 7.4]) p.sidePanel(H + 0.03, FLOOR_Y + 0.03, FLOOR_Y + 0.09, z, z + 0.12, AMBER)
+  // the roof is a shade off the sides, with the bows under its sheet
+  const roof = own('#c9ccca')
+  p.face([[-H + 0.08, ROOF_Y + 0.01, back - 0.08], [H - 0.08, ROOF_Y + 0.01, back - 0.08], [H - 0.08, ROOF_Y + 0.01, front + 0.08], [-H + 0.08, ROOF_Y + 0.01, front + 0.08]], roof)
+  for (let z = front + 1; z < back - 0.5; z += 1.36) p.face([[-H + 0.1, ROOF_Y + 0.02, z + 0.05], [H - 0.1, ROOF_Y + 0.02, z + 0.05], [H - 0.1, ROOF_Y + 0.02, z], [-H + 0.1, ROOF_Y + 0.02, z]], own('#b6bab9'))
+  // rear: a steel frame round two doors, each with two lock rods in keepers, handles and hinges
+  const rear = back + 0.015
+  p.endPanel(1, rear, -H, H, ROOF_Y - 0.16, ROOF_Y - 0.02, METAL)
+  for (const s of [-1, 1]) p.endPanel(1, rear, s * (H - 0.045) - 0.045, s * (H - 0.045) + 0.045, FLOOR_Y + 0.17, ROOF_Y - 0.16, METAL)
+  p.endPanel(1, rear, -0.012, 0.012, FLOOR_Y + 0.2, ROOF_Y - 0.16, BLACK)
+  for (const x of [-0.86, -0.34, 0.34, 0.86]) {
+    p.box(x - 0.022, x + 0.022, FLOOR_Y + 0.18, ROOF_Y - 0.18, back, back + 0.05, METAL)
+    for (const y of [1.5, 2.7, 3.6]) p.box(x - 0.06, x + 0.06, y, y + 0.09, back, back + 0.035, METAL)
+    p.box(x - 0.02, x + 0.24 * -Math.sign(x), 2.0, 2.05, back + 0.05, back + 0.075, METAL)
+  }
+  for (const s of [-1, 1]) for (const y of [1.6, 2.4, 3.2, 3.7]) p.endPanel(1, rear + 0.01, s * 1.14 - 0.1, s * 1.14 + 0.1, y, y + 0.07, METAL)
+  // lamps in their panel, plate, buffers and the red and white bar that keeps cars out
+  p.endPanel(1, rear, -H, H, FLOOR_Y - 0.06, FLOOR_Y + 0.17, FRAME)
+  for (const s of [-1, 1]) {
+    p.endPanel(1, rear + 0.01, s * 1.0 - 0.22, s * 1.0 + 0.06 * s + 0.1, FLOOR_Y - 0.02, FLOOR_Y + 0.12, TAIL_LIGHT)
+    p.endPanel(1, rear + 0.012, s * 0.7 - 0.06, s * 0.7 + 0.06, FLOOR_Y - 0.02, FLOOR_Y + 0.12, AMBER)
+    p.box(s * 1.1 - 0.08, s * 1.1 + 0.08, FLOOR_Y - 0.3, FLOOR_Y - 0.08, back - 0.05, back + 0.07, BLACK)
+    p.box(s * 0.7 - 0.04, s * 0.7 + 0.04, 0.6, FLOOR_Y - 0.06, back - 0.4, back - 0.3, FRAME)
+  }
+  p.endPanel(1, rear + 0.01, -0.26, 0.26, FLOOR_Y, FLOOR_Y + 0.11, own('#dfe0d8'))
+  p.box(-1.2, 1.2, 0.5, 0.64, back - 0.35, back - 0.22, FRAME)
+  for (const [x, c] of [[-0.98, '#b3201a'], [-0.56, '#e6e4dc'], [0.56, '#e6e4dc'], [0.98, '#b3201a']] as const) p.endPanel(1, back - 0.21, x - 0.2, x + 0.2, 0.52, 0.62, own(c, 0.5))
+  // underneath: two rails with cross members, side guards on posts, pallet box, spare wheel, landing legs with their feet
+  p.boxes(0.45, 0.57, 0.86, FLOOR_Y - 0.06, front + 1.9, back - 0.3, FRAME)
+  p.box(-0.6, 0.6, 0.98, FLOOR_Y - 0.06, front + 0.2, front + 2, FRAME)
+  for (const z of [-0.6, 0.9, 2.2, 7.2]) p.box(-1.1, 1.1, 1.02, FLOOR_Y - 0.06, z, z + 0.1, FRAME)
+  for (const y of [0.5, 0.82]) p.boxes(1.17, 1.21, y, y + 0.13, -0.5, 2.3, METAL)
+  for (const z of [-0.4, 0.9, 2.1]) p.boxes(1.12, 1.17, 0.5, FLOOR_Y - 0.06, z, z + 0.06, FRAME)
+  p.box(0.62, 1.1, 0.52, 1.0, 0.1, 1.9, BLACK)
+  p.box(-1.05, -0.62, 0.56, 1.0, 0.3, 1.5, METAL)
+  p.boxes(0.74, 0.88, 0.16, FLOOR_Y - 0.06, -1.76, -1.62, FRAME)
+  p.boxes(0.66, 0.96, 0.1, 0.17, -1.82, -1.56, FRAME)
+  p.box(-0.74, 0.74, 0.62, 0.68, -1.72, -1.66, METAL)
+  // axles, a plastic guard over each wheel, flaps
+  for (const z of TRAILER_AXLES) {
+    p.box(-0.85, 0.85, WHEEL_R - 0.07, WHEEL_R + 0.07, z - 0.07, z + 0.07, FRAME)
+    p.boxes(0.3, 0.62, 0.6, 0.86, z - 0.12, z + 0.3, BLACK)
+    p.boxes(0.82, 1.25, 1.03, 1.07, z - 0.46, z + 0.46, BLACK)
+    p.wheels(z, 1.24, 0.38, true)
+  }
+  p.boxes(0.84, 1.24, 0.24, 1.0, TRAILER_AXLES[2] + 0.6, TRAILER_AXLES[2] + 0.62, BLACK)
+}
+
+/** The truck seen from nearby, with the stand-in tractor. */
+export function nearTruckGeometry(): THREE.BufferGeometry {
+  const p = new PartPainter()
+  addTractor(p)
+  addTrailer(p)
+  return p.build()
+}
+
+/** Only its trailer: what stays of it once the tractors' models are there. */
+export function nearTrailerGeometry(): THREE.BufferGeometry {
+  const p = new PartPainter()
+  addTrailer(p)
   return p.build()
 }
 
@@ -227,37 +189,39 @@ export function farTruckGeometry(): THREE.BufferGeometry {
   return p.build()
 }
 
-/** Paints each face in its own colour or one of its truck's, with its own shine, and folds in the curtains. */
-export function createParkedTruckMaterial(): THREE.MeshStandardMaterial {
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0 })
-  material.name = 'parkedTruck'
-  material.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 finish;\nattribute vec3 cabPaint;\nattribute vec3 trailerPaint;\nattribute vec3 stripePaint;\nvarying vec3 vFinish;')
-      .replace('#include <color_vertex>', /* glsl */ `#include <color_vertex>
-  if (finish.x > 2.5) vColor.rgb *= stripePaint;
-  else if (finish.x > 1.5) vColor.rgb *= trailerPaint;
-  else if (finish.x > 0.5) vColor.rgb *= cabPaint;
-  vFinish = vec3(finish.yz, position.z);`)
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vFinish;')
-      .replace('#include <color_fragment>', /* glsl */ `#include <color_fragment>
-  float fold = vFinish.z / 0.68;
-  diffuseColor.rgb *= 1.0 - 0.13 * vFinish.y * (1.0 - smoothstep(0.2, 0.6, fwidth(fold))) * pow(abs(cos(fold * 3.1416)), 6.0);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = vFinish.x;')
-  }
-  material.customProgramCacheKey = () => 'parkedTruck'
-  return material
+/** Within this the tractors have the models' near level, beyond it their middle one (m). */
+const TRACTOR_CLOSE_M = 45
+/** The models' front axle stands 8.4 m ahead of their origin, facing +x; here it is at `TRACTOR_AXLES[0]`, facing -z. */
+const MODEL_FRONT_AXLE_M = 8.4
+
+/** Gives the parked trucks the models' tractors. */
+function useTractorModels(park: ParkedVehicles, trucks: readonly ParkedTruck[], models: TruckModels): void {
+  const material = instancedTruckMaterial(models)
+  const paint = { liveryTile: (i: number) => liveryShift(trucks[i].livery) }
+  const closeUps = TRUCK_SHAPES.flatMap((shape) =>
+    ([[0, 0, TRACTOR_CLOSE_M], [1, TRACTOR_CLOSE_M, Infinity]] as const).map(([level, fromM, toM]) => ({
+      geometry: truckPart(models, shape, level, 'tractor').rotateY(Math.PI / 2).translate(0, 0, MODEL_FRONT_AXLE_M + TRACTOR_AXLES[0]),
+      material,
+      has: (i: number) => trucks[i].shape === shape,
+      fromM,
+      toM,
+      replaces: false,
+      paint,
+    })),
+  )
+  park.addCloseUp(closeUps, nearTrailerGeometry())
 }
 
 /** The trucks standing on ground `y` high; everything made goes through `track` for disposal. */
 export function buildParkedTrucks(trucks: readonly ParkedTruck[], y: number, track: <T extends { dispose(): void }>(thing: T) => T): ParkedVehicles {
-  return new ParkedVehicles(trucks, {
+  const park = new ParkedVehicles(trucks, {
     name: 'parkedTrucks',
     near: nearTruckGeometry(),
     far: farTruckGeometry(),
-    material: createParkedTruckMaterial(),
+    material: createPaintedMaterial(),
     y,
     paint: { cabPaint: (i) => trucks[i].cab, trailerPaint: (i) => trucks[i].trailer, stripePaint: (i) => trucks[i].stripe },
   }, track)
+  park.useTruckModels = (models) => useTractorModels(park, trucks, models)
+  return park
 }

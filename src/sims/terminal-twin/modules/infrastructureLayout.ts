@@ -5,7 +5,7 @@
  * Scene axes: quay along +x, water towards -z, up +y. Gate modules face +Z (the direction a truck drives):
  * inbound and out-of-gauge lanes are yawed pi (trucks drive -Z), outbound lanes are not.
  */
-import { apronLayout, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
+import { apronLayout, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, stacksEndZ, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { ASC, STS } from './equipmentDims'
 import type { InfraKey } from './infrastructureAssets'
@@ -98,7 +98,7 @@ export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'> & {
   const blocks = [...input.blocks].sort((a, b) => a.x - b.x)
   const zsOf = (b: BlockSpec): number[] => {
     const out: number[] = []
-    const endZ = b.firstBayZ + (b.bays - 0.5) * 6.7
+    const endZ = stacksEndZ(b)
     for (let z = b.lastPadZ + 7 + 25; z <= endZ; z += 70) out.push(z)
     return out
   }

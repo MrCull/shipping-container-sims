@@ -3,7 +3,7 @@
  * (quay extent, the yard's bounding box, the gate and stalls, the whole terminal), never fixed coordinates, so it fits
  * every preset and fixture. Pure TS: the scene host turns a pose into camera and orbit-target positions.
  */
-import { BAY_PITCH_M, BLOCK_ROWS, ROW_PITCH_M } from '../engine'
+import { BLOCK_ROWS, ROW_PITCH_M, stacksEndZ } from '../engine'
 import type { SceneModel, Vec3 } from './sceneModel'
 
 export const VIEW_PRESETS = ['quay', 'yard', 'gate', 'trains', 'overview'] as const
@@ -67,7 +67,7 @@ function yardRegion(model: SceneModel): ViewRegion | null {
     minX: Math.min(...blocks.map((b) => b.x)) - BLOCK_HALF_WIDTH_M,
     maxX: Math.max(...blocks.map((b) => b.x)) + BLOCK_HALF_WIDTH_M,
     minZ: Math.min(...blocks.map((b) => b.wtpZ)),
-    maxZ: Math.max(...blocks.map((b) => b.firstBayZ + (b.bays - 0.5) * BAY_PITCH_M)),
+    maxZ: Math.max(...blocks.map((b) => stacksEndZ(b))),
   }
 }
 

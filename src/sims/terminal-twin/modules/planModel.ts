@@ -5,7 +5,7 @@
  * them against `SceneModel`). Plan coordinates are scene metres: X along the quay,
  * Z from the quay edge (0) towards the yard, the sea at negative Z.
  */
-import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, hasLandside, landCarrierGraphOf, landsideGraphOf, railLayoutOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
+import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, stacksEndZ, hasLandside, landCarrierGraphOf, landsideGraphOf, railLayoutOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 
 export interface PlanRect {
@@ -55,7 +55,7 @@ export function planOf(config: ScenarioConfig): PlanModel {
     return {
       id: b.id,
       x: b.x,
-      stacks: { x0: b.x - halfW, x1: b.x + halfW, z0: b.firstBayZ - BAY_PITCH_M / 2, z1: b.firstBayZ + (b.bays - 0.5) * BAY_PITCH_M },
+      stacks: { x0: b.x - halfW, x1: b.x + halfW, z0: b.firstBayZ - BAY_PITCH_M / 2, z1: stacksEndZ(b) },
       pads: { x0: Math.min(b.x - halfW, ...padXs), x1: Math.max(b.x + halfW, ...padXs), z0: apron.wtpZ - 3, z1: lastPadRowZ(apron) + 3 },
     }
   })

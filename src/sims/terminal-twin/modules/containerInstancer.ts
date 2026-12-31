@@ -178,6 +178,7 @@ export class ContainerInstancer {
   private immediate = false
   private stamp = 0
   private stampOf: number[] = []
+  private readonly coveredFronts = new Set<number>()
   private lastStats: ContainerRenderStats = { drawn: 0, posed: 0, lod0: 0, lod1: 0, closeup: 0, closeupFaces: 0, heroFaces: 0, heroPrepared: 0, heroMarks: { step: 'sharp', pages: 0, tiles: 0, drawCalls: 0, texelBytes: 0 }, heroCost: { drawCalls: 0, triangles: 0 }, culled: 0, instanceBytes: 0, assets: 'placeholder' }
   private readonly matrix = new THREE.Matrix4()
   private readonly colour = new THREE.Color()
@@ -370,6 +371,11 @@ export class ContainerInstancer {
     const dy = y - this.reachCam.y
     const dz = z - this.reachCam.z
     return dx * dx + dy * dy + dz * dz <= this.reach2()
+  }
+
+  /** Something else is drawn over the box's front (a reefer's cooling unit): it gets no close-up detail there. */
+  coverFront(key: number): void {
+    this.coveredFronts.add(key)
   }
 
   /** Attaches the hero level (#258) to the close-up level's offers. */
@@ -644,6 +650,7 @@ export class ContainerInstancer {
         faces = exposedFaces('yard', neighboursOf(box, nearby))
       } else faces = exposedFaces('free')
       const key = i
+      if (this.coveredFronts.has(key)) faces = { ...faces, front: false }
       this.closeups.offer(key, this.sizes[i], this.xs[i], this.ys[i], this.zs[i], this.yaws[i], faces, () => this.markingsSource!(key), this.tints[i])
     }
   }

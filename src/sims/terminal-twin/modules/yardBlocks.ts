@@ -4,7 +4,7 @@
  * (`worker/yardCraneWork.ts`), the quay crane logs and the engine state, and shows the yard as it stood at `nowS`, the time of
  * the 3D view (the engine runs ahead of it): a box is where its custody history had it then.
  */
-import { blockersOf, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
+import { BAYS_PER_RACK, blockCells, firstRackBay, blockersOf, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
 import { leavesBy, type CarrierKind } from './carrierKind'
 import { compareKeys, loadSequenceKey } from '../scenario/exportYard'
 import type { ScenarioConfig } from '../scenario/types'
@@ -55,6 +55,8 @@ export interface DigBox {
 export interface YardBlock {
   id: string
   bays: number
+  /** Reefer racks at the truck end. */
+  reeferRacks: number
   rows: number
   tiers: number
   boxes: YardBox[]
@@ -237,8 +239,9 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
       bays: b.bays,
       rows: b.rows,
       tiers: b.tiers,
+      reeferRacks: b.reeferRacks ?? 0,
       boxes: out,
-      fill: taken / (b.bays * b.rows * b.tiers),
+      fill: taken / blockCells(b),
       inHour: countIn(flow?.ins, nowS - 3600, nowS),
       outHour: countIn(flow?.outs, nowS - 3600, nowS),
       wanted,
@@ -275,6 +278,13 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
 
 // ---- Reading a block ----
 
+/** The places beside a block's reefer racks: their first bay, and the bay each rack stands behind. Null without racks. */
+export function reeferPlaces(block: Pick<YardBlock, 'bays' | 'reeferRacks'>): { firstBay: number; racksAfter: number[] } | null {
+  if (block.reeferRacks === 0) return null
+  const firstBay = firstRackBay(block)
+  return { firstBay, racksAfter: Array.from({ length: block.reeferRacks }, (_, i) => firstBay + i * BAYS_PER_RACK + 1) }
+}
+
 /** The boxes of a bay, end on: a 40 ft box is in both bays it covers. */
 export const boxesInBay = (block: Pick<YardBlock, 'boxes'>, bay: number): YardBox[] => block.boxes.filter((b) => bay >= b.bay && bay < b.bay + b.span)
 
@@ -287,8 +297,8 @@ export function worstBay(block: Pick<YardBlock, 'boxes' | 'bays'>): number {
 
 /** The mean of a figure over the blocks. */
 /** How full several blocks are together, from 0 to 1. */
-export function yardFill(blocks: readonly Pick<YardBlock, 'fill' | 'bays' | 'rows' | 'tiers'>[]): number {
-  const places = (b: (typeof blocks)[number]): number => b.bays * b.rows * b.tiers
+export function yardFill(blocks: readonly Pick<YardBlock, 'fill' | 'bays' | 'rows' | 'tiers' | 'reeferRacks'>[]): number {
+  const places = (b: (typeof blocks)[number]): number => blockCells(b)
   return blocks.reduce((n, b) => n + b.fill * places(b), 0) / Math.max(1, blocks.reduce((n, b) => n + places(b), 0))
 }
 

@@ -1,7 +1,9 @@
 /** The parked lorries and which parked vehicles are drawn how (their look is checked by eye with `pnpm run tt:looks`). */
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
-import { buildParkedTrucks, createParkedTruckMaterial, farTruckGeometry, nearTruckGeometry } from '../modules/parkedTrucks'
+import { farCarGeometry, nearCarGeometry } from '../modules/parkedCars'
+import { createPaintedMaterial } from '../modules/paintedParts'
+import { buildParkedTrucks, farTruckGeometry, nearTruckGeometry } from '../modules/parkedTrucks'
 import { PORT_PLOTS, portGeometry } from '../terminals/tti-algeciras/townscape'
 
 const { trucks } = portGeometry()
@@ -40,7 +42,7 @@ const all = trucks.map((_, i) => i)
 
 describe('parked trucks', () => {
   it('is a lorry of legal size on the ground, near and far, and light to draw', () => {
-    for (const [g, most] of [[nearTruckGeometry(), 700], [farTruckGeometry(), 110]] as const) {
+    for (const [g, most] of [[nearTruckGeometry(), 2000], [farTruckGeometry(), 110]] as const) {
       g.computeBoundingBox()
       const { min, max } = g.boundingBox!
       expect(max.z - min.z).toBeGreaterThan(16)
@@ -117,9 +119,41 @@ describe('parked trucks', () => {
   it('hooks into the standard material of this three.js version', () => {
     const { vertexShader, fragmentShader } = THREE.ShaderLib.standard
     const shader = { uniforms: {}, vertexShader, fragmentShader }
-    createParkedTruckMaterial().onBeforeCompile(shader as never, null as never)
+    createPaintedMaterial().onBeforeCompile(shader as never, null as never)
     expect(shader.vertexShader).toContain('vColor.rgb *= cabPaint;')
     expect(shader.fragmentShader).toContain('float fold =')
     expect(shader.fragmentShader).toContain('roughnessFactor = vFinish.x;')
+  })
+})
+
+describe('parked cars', () => {
+  const { cars } = portGeometry()
+
+  it('is a family car of real size on the ground, seen from outside, near and far', () => {
+    for (const [g, most] of [[nearCarGeometry(), 900], [farCarGeometry(), 90]] as const) {
+      g.computeBoundingBox()
+      const { min, max } = g.boundingBox!
+      expect(max.z - min.z).toBeCloseTo(4.38, 1)
+      expect(max.y).toBeCloseTo(1.45, 1)
+      expect(min.y).toBeGreaterThanOrEqual(-0.001)
+      expect(triangles(g)).toBeLessThan(most)
+      const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial())
+      const hit = (from: [number, number, number], towards: [number, number, number]) =>
+        new THREE.Raycaster(new THREE.Vector3(...from), new THREE.Vector3(...towards)).intersectObject(mesh)[0]?.point
+      expect(hit([9, 0.5, 0], [-1, 0, 0])!.x).toBeGreaterThan(0.84)
+      expect(hit([-9, 0.5, 0], [1, 0, 0])!.x).toBeLessThan(-0.84)
+      expect(hit([0, 9, 0.5], [0, -1, 0])!.y).toBeGreaterThan(1.4)
+      expect(hit([0, 0.6, -9], [0, 0, 1])!.z).toBeLessThan(-2.1)
+      expect(hit([0, 0.6, 9], [0, 0, -1])!.z).toBeGreaterThan(2.1)
+    }
+  })
+
+  it('fills part of the bays, clear of each other and of the lorries, the same on every load', () => {
+    expect(cars.length).toBeGreaterThan(150)
+    expect(portGeometry().cars).toEqual(cars)
+    for (const [i, a] of cars.entries()) {
+      for (const b of cars.slice(i + 1)) expect(Math.abs(a.x - b.x) > 1.95 || Math.abs(a.z - b.z) > 4.6).toBe(true)
+      for (const t of trucks) expect(Math.abs(a.x - t.x) > 2.4 || Math.abs(a.z - t.z) > 10.6).toBe(true)
+    }
   })
 })

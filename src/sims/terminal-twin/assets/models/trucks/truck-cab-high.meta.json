@@ -5,11 +5,11 @@
   "generator": "src/sims/terminal-twin/assets/generators/build.py --only trucks",
   "units": "m",
   "dimensions": {
-    "lengthM": 16.02,
+    "lengthM": 16.31,
     "widthM": 2.55,
-    "heightM": 3.95,
+    "heightM": 3.94,
     "tag": "A",
-    "reason": "generic European tractor and 3-axle 40 ft skeletal chassis; no manufacturer drawing (rear of chassis to cab bumper, within the 16.5 m EU limit)"
+    "reason": "European tractor (see cab.model) and 3-axle 40 ft skeletal chassis; no manufacturer drawing (rear of chassis to cab bumper, within the 16.5 m EU limit)"
   },
   "axes": {
     "up": "+Y",
@@ -482,15 +482,15 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 6872,
+      "triangles": 10665,
       "material": "truck_atlas"
     },
     "LOD1": {
-      "triangles": 1854,
+      "triangles": 2201,
       "material": "truck_atlas"
     },
     "LOD2": {
-      "triangles": 248,
+      "triangles": 287,
       "material": "truck_atlas"
     }
   },
@@ -520,9 +520,9 @@
       "reason": "triangle budget"
     },
     {
-      "fact": "cab-over cab shapes (high sleeper, mid sleeper, day cab) with maker wordmarks",
-      "tag": "P",
-      "source": "public photographs of Volvo, Scania, DAF, MAN and Mercedes-Benz tractors (not committed)"
+      "fact": "tractor modelled on the Volvo FH 4x2T, Globetrotter XL cab",
+      "tag": "A",
+      "reason": "published overall figures and the shape of its front from memory; no drawing and no photo used"
     },
     {
       "fact": "steering to 35 degrees, articulation up to 40 degrees",
@@ -556,18 +556,18 @@
     },
     {
       "index": 3,
-      "maker": "MAN",
+      "maker": "Volvo",
       "cabColour": "#2c3f4e",
       "chassisColour": "#2b2e33",
-      "typeface": "Montserrat-ExtraBold",
+      "typeface": "Montserrat-SemiBold",
       "tag": "A"
     },
     {
       "index": 4,
-      "maker": "Mercedes-Benz",
+      "maker": "Scania",
       "cabColour": "#b7bcc2",
       "chassisColour": "#2b2e33",
-      "typeface": "Montserrat-SemiBold",
+      "typeface": "Archivo-ExtraBold",
       "tag": "A"
     },
     {
@@ -622,8 +622,6 @@
   "branding": {
     "wordmarks": [
       "DAF",
-      "MAN",
-      "Mercedes-Benz",
       "Scania",
       "Volvo"
     ],
@@ -633,7 +631,9 @@
   },
   "cab": {
     "shape": "high",
-    "heightM": 3.95,
+    "heightM": 3.94,
+    "maker": "Volvo",
+    "model": "Volvo FH 4x2T, Globetrotter XL cab",
     "tag": "A"
   }
 }

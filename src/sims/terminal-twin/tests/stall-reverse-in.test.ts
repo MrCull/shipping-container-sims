@@ -98,7 +98,8 @@ describe('transfer stalls fit between the ASC legs', () => {
 describe('a parked truck stays off the terminal road', () => {
   it('fits inside its painted bay, and the bay ends before the road edge, for stalls and holding positions', () => {
     const cabFront = truckMeta.dimensions.lengthM - 6.55 // the chassis starts 6.55 m behind the box centre (truck.py REAR_X)
-    expect(TRUCK_FRONT_M).toBeCloseTo(cabFront, 1)
+    // the engine's round figure: the cabs' bumpers stand up to 0.3 m ahead of it, inside the 3.5 m a parked cab keeps from the lane
+    expect(Math.abs(TRUCK_FRONT_M - cabFront)).toBeLessThan(0.3)
     expect(TRUCK_BAY.frontM).toBeGreaterThan(cabFront)
     expect(TRUCK_BAY.rearM).toBeGreaterThan(6.55)
     for (const name of [FIXTURE, 'truck-holding-overflow'] as const) {

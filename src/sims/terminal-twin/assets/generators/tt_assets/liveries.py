@@ -73,6 +73,7 @@ DOOR_BAR_FRACS = (0.17, 0.55)                 # as containers.py, so a painted b
 # Body colours are paint as it stands in a yard: strong oranges, brick reds and blues, a little short of a clean primary
 # (matched by eye to photographs of real yards). Fading and dirt are the shader's work (modules/boxPaint.ts).
 # tests/generator-constants.test.ts holds the saturation and value ceilings and the wordmark contrast floor.
+# White is for the reefers alone (modules/boxLivery.ts), so the greys are dark ones.
 LIVERIES = [
     {'line': 'HMM', 'owner': 'HDMU', 'body': '#c4662c', 'text': '#ffffff', 'wordmark': 'HMM',
      'font': 'Montserrat-ExtraBold.ttf', 'spacing': 1.05, 'shear': 0.0},
@@ -90,7 +91,7 @@ LIVERIES = [
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.1, 'shear': 0.0},
     {'line': 'COSCO', 'owner': 'CSNU', 'body': '#2f62a3', 'text': '#ffffff', 'wordmark': 'COSCO SHIPPING',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'line': 'ZIM', 'owner': 'ZIMU', 'body': '#c3c6c6', 'text': '#1b2a6b', 'wordmark': 'ZIM',
+    {'line': 'ZIM', 'owner': 'ZIMU', 'body': '#6c7882', 'text': '#ffffff', 'wordmark': 'ZIM',
      'font': 'Montserrat-ExtraBold.ttf', 'spacing': 1.1, 'shear': 0.0},
     {'line': 'Yang Ming', 'owner': 'YMLU', 'body': '#bf9f45', 'text': '#1d1d1b', 'wordmark': 'YANG MING',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.05, 'shear': 0.0},
@@ -114,7 +115,7 @@ LEASING_LIVERIES = [
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
     {'leasing': 'faded green', 'weight': 1, 'line': None, 'owner': '', 'body': '#3f7d62', 'text': '#ffffff', 'wordmark': 'BEACON',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
-    {'leasing': 'grey', 'weight': 1, 'line': None, 'owner': '', 'body': '#8d9296', 'text': '#1d1d1b', 'wordmark': '',
+    {'leasing': 'grey', 'weight': 1, 'line': None, 'owner': '', 'body': '#62686d', 'text': '#ffffff', 'wordmark': '',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
     {'leasing': 'off-white', 'weight': 1, 'line': None, 'owner': '', 'body': '#d8d5ca', 'text': '#1d1d1b', 'wordmark': '',
      'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'shear': 0.0},
