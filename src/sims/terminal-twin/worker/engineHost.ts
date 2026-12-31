@@ -21,7 +21,7 @@ import { createShuttleWorkReader } from './shuttleWork'
 import { createYardCraneReader } from './yardCraneWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
-import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, isLandCarrierId, summarizeRun, type EngineEvent, type Simulation, type TrainState } from '../engine'
+import { isCassetteTractorId, buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, isLandCarrierId, summarizeRun, type EngineEvent, type Simulation, type TrainState } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { HALF_OFFSET_M } from '../scenario/vesselClasses'
 import {
@@ -216,7 +216,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     const named = namedEntities(ev)
     for (const kind of EQUIPMENT_KINDS) for (const id of named[kind]) scanEquipment(kind, sim, id, ev.t)
     if (ev.type.startsWith('Cassette') || ev.type.startsWith('Truck')) scanCassetteTractors(sim, ev.t)
-    if (ev.type.startsWith('Truck') || ev.type === 'AscJobAssigned' || ev.type === 'CassetteLifted') {
+    if (ev.type.startsWith('Truck') || ev.type.startsWith('Cassette') || ev.type === 'AscJobAssigned') {
       for (const truck of sim.query.trucks()) {
         if (motionRefs.get(truck.id) !== truck.motion) {
           motionRefs.set(truck.id, truck.motion)
@@ -237,7 +237,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       }
     }
     if (ev.type === 'ScenarioStarted' || ev.type === 'TrainListClosed' || ev.type === 'TrainBoxMoved') scanBookings(sim)
-    if (ev.type.startsWith('Train') || ev.type.startsWith('Stacker')) scanRail(sim, ev.t)
+    if (ev.type.startsWith('Train') || ev.type.startsWith('Stacker') || ev.type === 'ScenarioStarted') scanRail(sim, ev.t) // tracks are given out at the start (#602)
     for (const r of sim.query.reservations()) {
       if (r.id <= lastReservationId) continue
       lastReservationId = r.id
@@ -629,7 +629,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       case 'ascList':
         return s.query.ascs()
       case 'truck':
-        return s.query.truck(need())
+        return isCassetteTractorId(need()) ? s.query.cassetteTractors().find((x) => x.id === need()) : s.query.truck(need())
       case 'trucks':
         return s.query.trucks()
       case 'train':

@@ -1,7 +1,7 @@
 /**
  * The rail terminal behind London Gateway's yard (#602), the east one of the two: six tracks under five gantries, with cassettes for the
  * boxes beside them. [V] tracks, gantries and cassettes; [M] places measured on the satellite picture of 6 August 2025; [A] the rest:
- * `docs/reference/london-gateway/RAIL.md`. Pure.
+ * `docs/reference/london-gateway/REPO-NOTES.md`. Pure.
  */
 import type { TerminalLayout } from '../types'
 import type { TrainTimes } from '../../scenario/types'
@@ -14,6 +14,8 @@ export const LG_RAIL_PLACE = { x: 1677.5, z: 632, turnDeg: 7.76 }
 /** [M] Track centre lines landside of the first (m): six working tracks and three through lines. */
 export const LG_TRACKS_M = [0, 4.2, 9.6, 15, 19.4, 24.7, 33.1, 38.5, 44.1]
 export const LG_WORKING_TRACKS = 6
+/** [V] The working tracks' length (m). */
+export const LG_TRACK_M = 775
 
 export const LG_RAIL: NonNullable<TerminalLayout['rail']> = {
   // [A] 30 wagons of 60 ft: 590 m, on tracks of 775 m [V]
@@ -24,7 +26,7 @@ export const LG_RAIL: NonNullable<TerminalLayout['rail']> = {
   boxesOut: 36,
   // [V] five gantries for the six tracks
   stackers: 5,
-  gantries: { ...LG_RAIL_PLACE, tracksAtM: LG_TRACKS_M.slice(0, LG_WORKING_TRACKS) },
+  gantries: { ...LG_RAIL_PLACE, tracksM: LG_TRACK_M, tracksAtM: LG_TRACKS_M.slice(0, LG_WORKING_TRACKS) },
   // [V] tractors move the boxes on cassettes; [A] how many
   carriers: { kind: 'cassettes', count: 50, tractors: 14 },
   liftsPerHour: 22,

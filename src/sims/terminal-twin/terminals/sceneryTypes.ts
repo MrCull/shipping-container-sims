@@ -13,6 +13,8 @@ export interface SceneryContext {
   quayLengthM: number
   /** Where the trucks' exit road crosses to the public road (x, m; #601): nothing may stand there. Null without one. */
   wayOut: { x0: number; x1: number } | null
+  /** With a rail terminal under gantries (#602): how far out along its first track the tracks are drawn (x on the engine's map). The scenery draws the line from there. Null without one. */
+  railEndX: number | null
   /** Flat-shaded, disposed with the backdrop. */
   flat(color: string): THREE.Material
   /** 1 by day, 0 at night: the sky's own uniform, for materials that light up after dark. */

@@ -11,8 +11,14 @@ export interface TrainSetup {
   stacked: boolean
 }
 
-/** The most trains a day the dialog offers: one track, and a train stands there for hours. */
-export const MAX_TRAINS_A_DAY = 2
+/** The most trains a day where there is one track, and a train stands there for hours. */
+const MAX_ON_ONE_TRACK = 2
+
+/** How many trains a day the dialog offers: none, one and two, and with a longer timetable of its own a few steps up to that. */
+export function trainChoices(own: RailConfig | undefined): number[] {
+  const all = Math.max(MAX_ON_ONE_TRACK, own?.timetable.length ?? 0)
+  return [...new Set([0, 1, 2, 4, 6, 8].filter((n) => n < all).concat(all))]
+}
 /** [A] The second train of a day, long after the first has left. */
 export const EVENING_TRAIN: TrainTimes = { arriveClockS: 20 * 3600, departClockS: 2 * 3600 }
 
@@ -26,12 +32,14 @@ const STACKED_BOXES = 1.25
 /** Only a scenario that says so is somewhere bridges and wires are too low: the others are made-up places. */
 export const mayStack = (own: Pick<ScenarioConfig, 'rail'>): boolean => (own.rail?.maxStack ?? 2) === 2
 
-/** Somebody can run a train's boxes: the shuttles that serve the trucks beside the gate, or the scenario's own tractors where trucks drive to the blocks (#600). */
-export const trainsCanCome = (config: Pick<ScenarioConfig, 'rail' | 'landside'>): boolean => config.landside?.handover !== undefined || config.rail?.carriers?.kind === 'tractors'
+/** Somebody can run a train's boxes: the shuttles that serve the trucks beside the gate, or the scenario's own tractors where trucks drive to the blocks (#600, #602). */
+export const trainsCanCome = (config: Pick<ScenarioConfig, 'rail' | 'landside'>): boolean => config.landside?.handover !== undefined || config.rail?.carriers !== undefined
 
 /** The same trains where shuttles run the boxes, over a row of ground places. */
 export function railWithShuttles(rail: RailConfig): RailConfig {
-  if (rail.carriers?.kind !== 'tractors') return rail
+  if (!rail.carriers) return rail
+  // no gantries, cassettes or tracks at an angle beside the shuttles' places: the plain short train
+  if (rail.gantries) return { ...structuredClone(SHORT_TRAIN), maxStack: rail.maxStack }
   const own = { ...rail, rowPlaces: rail.rowPlaces ?? Math.max(3 * rail.stackers, Math.round(rail.wagons * ROW_PLACES_PER_WAGON)) }
   delete own.carriers
   return own
@@ -42,7 +50,10 @@ export const trainSetupOf = (config: Pick<ScenarioConfig, 'rail'>): TrainSetup =
 export function railFor(own: RailConfig | undefined, setup: TrainSetup): RailConfig | undefined {
   if (setup.perDay === 0) return undefined
   const base = structuredClone(own ?? SHORT_TRAIN)
-  const timetable = [...base.timetable, EVENING_TRAIN].slice(0, setup.perDay)
+  const all = setup.perDay > base.timetable.length ? [...base.timetable, EVENING_TRAIN] : base.timetable
+  // fewer than its own: spread over the day
+  const count = Math.min(setup.perDay, all.length)
+  const timetable = all.length <= MAX_ON_ONE_TRACK ? all.slice(0, count) : Array.from({ length: count }, (_, i) => all[Math.floor((i * all.length) / count)])
   if (setup.stacked === (base.wagonType === 'well-40')) return { ...base, timetable }
   const k = setup.stacked ? STACKED_BOXES : 1 / STACKED_BOXES
   return { ...base, timetable, wagonType: setup.stacked ? 'well-40' : 'flat-60', boxesIn: Math.round(base.boxesIn * k), boxesOut: Math.round(base.boxesOut * k) }

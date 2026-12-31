@@ -78,7 +78,7 @@ const count = (n: number): string => store.fmt.number(n, 0)
         :style="{ width: `${(100 * liftsDone(train.view)) / Math.max(1, train.view.boxes.length)}%` }"
       /></span>
       <p class="note">
-        {{ t('info.overview.itsStackers', { ids: train.stackers.join(', ') }) }}
+        {{ t(train.stackers[0]?.startsWith('RG') ? 'info.overview.itsGantries' : 'info.overview.itsStackers', { ids: train.stackers.join(', ') }) }}
       </p>
     </li>
   </ul>

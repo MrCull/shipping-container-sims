@@ -16,7 +16,7 @@ import { treeMaterials, Trees } from '../../modules/trees'
 import { LINE_OWNER_PREFIX } from '../../scenario/lines'
 import { QUAY_ABOVE_WATER_M } from '../../scenario/vesselClasses'
 import type { SceneryContext, TerminalScenery } from '../sceneryTypes'
-import { estateGeometry, type Estate } from './estate'
+import { estateGeometry, workingTracks, type Estate } from './estate'
 import { APRON, GATE_GROUND, landGeometry } from './landscape'
 import { PLOT_Y } from './logisticsPark'
 
@@ -64,7 +64,7 @@ function gapStore(site: GroundSite): GroundStore | null {
 
 export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
   kind: 'london-gateway',
-  parts: ['land', 'patches', 'estate', 'parkedTrucks', 'parkedCars', 'trees', 'gateGround', 'eastWater', 'westWater'],
+  parts: ['land', 'patches', 'estate', 'workingTracks', 'parkedTrucks', 'parkedCars', 'trees', 'gateGround', 'eastWater', 'westWater'],
   modelParts: {},
   ownLand: true,
   apronNorthM: -APRON.minX,
@@ -79,7 +79,9 @@ export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
     const { land, estate } = surroundings()
     ctx.add('land', land, withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true })), 'country'), 0, 0, 0)
     ctx.add('patches', estate.patches, withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetUnits: -4 })), 'country'), 0, 0, 0).receiveShadow = true
-    ctx.add('estate', estate.buildings, track(createFacadeMaterial(ctx.daylight)), 0, 0, 0).receiveShadow = true
+    const facade = track(createFacadeMaterial(ctx.daylight))
+    ctx.add('estate', estate.buildings, facade, 0, 0, 0).receiveShadow = true
+    ctx.add('workingTracks', workingTracks(ctx.railEndX), facade, 0, 0, 0).receiveShadow = true
     ctx.group.add(buildParkedTrucks(estate.trucks, PLOT_Y, track), buildParkedCars(estate.cars, PLOT_Y, track))
     const trees = new Trees(estate.trees, 'broadleaf', treeMaterials(track), track)
     trees.name = 'trees'

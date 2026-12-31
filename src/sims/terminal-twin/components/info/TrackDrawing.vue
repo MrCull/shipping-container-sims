@@ -1,12 +1,12 @@
 <script setup lang="ts">
-/** The track from the side and the row beside it (ground places, or the trailers of the tractors), as they stand now. The train is empty of the boxes that are not on it. */
+/** The track from the side and the row beside it (ground places, the trailers of the tractors, or the cassettes), as they stand now. The train is empty of the boxes that are not on it. */
 import { computed } from 'vue'
 import { WAGONS } from '../../engine'
-import { isHere, type RowPlaceView, type TrainView } from '../../modules/trains'
+import { isHere, type RowPlaceView, type TrainView, type WaitsOn } from '../../modules/trains'
 import type { RailConfig } from '../../scenario/types'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ train: TrainView; row: readonly RowPlaceView[]; rail: RailConfig; onTrailers: boolean }>()
+const props = defineProps<{ train: TrainView; row: readonly RowPlaceView[]; rail: RailConfig; waitsOn: WaitsOn }>()
 
 const SLOT = 6
 const LAYER = 6
@@ -31,7 +31,7 @@ const loco = computed(() =>
     ? { body: 'M0 2.4v-4.6l1.9-4.6h18.6l1.9 4.6v4.6z', panes: 'M1.2-2.8l1.2-2.9h.6v2.9zM3.8-5.7h1.4v2.6h-1.4zM17.2-5.7h1.4v2.6h-1.4zM21.2-2.8l-1.2-2.9h-.6v2.9zM7-5.4h2.2v2h-2.2zM10.1-5.4h2.2v2h-2.2zM13.2-5.4h2.2v2h-2.2z' }
     : { body: 'M0 2.4v-1.4h.8v-6.2h1v-1.3h4v1.3h7.6v-1.6h4.6v3.4h2.4l1.2 1.6v2.8h.8v1.4z', panes: 'M14.4-5.9h1.5v1.9h-1.5zM16.6-5.9h.9v1.9h-.9zM2.2-6h3.2v1.2h-3.2z' },
 )
-const label = computed(() => t(props.onTrailers ? 'info.train.trackSaysTrailers' : 'info.train.trackSays', { on: aboard.value.length, row: props.row.filter((p) => p.containerId !== null).length, of: props.row.length }))
+const label = computed(() => t(`info.train.trackSays.${props.waitsOn}`, { on: aboard.value.length, row: props.row.filter((p) => p.containerId !== null).length, of: props.row.length }))
 </script>
 
 <template>
@@ -128,8 +128,8 @@ const label = computed(() => t(props.onTrailers ? 'info.train.trackSaysTrailers'
   <p class="note key">
     <span><i class="swatch at-in" />{{ t('info.train.key.in') }}</span>
     <span><i class="swatch at-train" />{{ t('info.train.key.on') }}</span>
-    <span><i class="swatch at-beside" />{{ t(onTrailers ? 'info.train.key.waitsTrailer' : 'info.train.key.waits') }}</span>
-    <span><i class="swatch free" />{{ t(onTrailers ? 'info.train.key.freeTrailer' : 'info.train.key.free') }}</span>
+    <span><i class="swatch at-beside" />{{ t(`info.train.key.waits.${waitsOn}`) }}</span>
+    <span><i class="swatch free" />{{ t(`info.train.key.free.${waitsOn}`) }}</span>
   </p>
 </template>
 

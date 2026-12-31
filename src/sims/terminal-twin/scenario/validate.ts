@@ -181,7 +181,8 @@ function railProblems(config: ScenarioConfig): string[] {
   } else if (carriers.kind !== 'shuttles') out.push(`rail.carriers.kind must be shuttles, tractors or cassettes, got ${String((carriers as { kind: unknown }).kind)}`)
   else if (!config.landside?.handover) out.push('trains need landside.handover: its shuttle carriers run the boxes between the blocks and the track (or terminal tractors, rail.carriers)')
   if (r.gantries) {
-    const { x, z, turnDeg, tracksAtM } = r.gantries
+    const { x, z, turnDeg, tracksAtM, tracksM } = r.gantries
+    if (tracksM !== undefined && !(tracksM > 0 && tracksM <= 2000)) out.push('rail.gantries.tracksM must be above 0 and at most 2000')
     if (carriers.kind !== 'cassettes') out.push('rail.gantries need rail.carriers "cassettes"')
     if (![x, z].every(Number.isFinite) || !(Math.abs(turnDeg) <= 15)) out.push('rail.gantries need a place (x, z) and an angle turnDeg from -15 to 15')
     if (!(tracksAtM.length >= 1 && tracksAtM.length <= 8 && tracksAtM[0] === 0 && tracksAtM.every((m, i) => i === 0 || m - tracksAtM[i - 1] >= 4))) out.push('rail.gantries.tracksAtM must be 1 to 8 distances from the first track, starting with 0 and at least 4 m apart')

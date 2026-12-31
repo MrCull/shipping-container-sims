@@ -132,7 +132,9 @@ import { assertValidScenario } from '../scenario/validate'
 // left out where the gate reaches it. Event logs change only for such yards; presets and goldens do not.
 // 0.96.0 (#600): trains where trucks are served at the block ends (`rail.carriers`: tractors). TTI 2028 has trains now, so its event logs change;
 // scenarios without tractors keep theirs, and so do the goldens.
-export const ENGINE_VERSION = '0.96.0'
+// 0.97.0 (#602): rail gantries (`rail.gantries`) and tractors that move cassettes (`rail.carriers`: cassettes, events `Cassette*`,
+// invariants `rail.gantry-order` and `rail.cassette-towed`). London Gateway has trains now, so its event logs change; no others do.
+export const ENGINE_VERSION = '0.97.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */

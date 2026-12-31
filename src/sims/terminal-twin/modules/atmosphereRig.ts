@@ -162,7 +162,7 @@ export class AtmosphereRig {
     this.mastGlow.visible = false
     scene.add(this.mastGlow)
 
-    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length
+    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length + (model.rail?.gantries ? model.stackerIds.length : 0)
     this.equipPositions = new Float32Array(Math.max(1, equipIds) * 3)
     const equipGeo = new THREE.BufferGeometry()
     equipGeo.setAttribute('position', new THREE.BufferAttribute(this.equipPositions, 3))

@@ -56,6 +56,7 @@ import type { GroundBounds } from './sunShadow'
 import { createWaterMaterial } from './water'
 import { VesselWakes } from './vesselWake'
 import { wayOutOf } from './infrastructureLayout'
+import { trackEnds } from './railThroat'
 import { backdropModelAssets, buildBackdrop, GENERIC_SCENERY, type Backdrop, type BackdropKind } from './backdrop'
 import type { TerminalScenery } from '../terminals/sceneryTypes'
 import { InfrastructureScene, type InfrastructureStats } from './infrastructureRenderer'
@@ -249,7 +250,7 @@ export class SceneRenderer {
     this.scene.add(this.wakes.group)
     this.shadowGround = { minX: -600, maxX: config.quay.lengthM + 600, minZ: -120, maxZ: 900 }
     this.addGround(config)
-    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight, wayOutOf(model.landside))
+    this.backdrop = buildBackdrop(scenery, config.quay.lengthM, this.water, this.atmosphere.sky.skyDaylight, wayOutOf(model.landside), model.rail?.gantries ? trackEnds(model.rail).x1 : null)
     this.scene.add(this.backdrop.group)
     this.addYard()
     const site = scenery.groundStore && groundSiteOf(model)
@@ -464,7 +465,7 @@ export class SceneRenderer {
   private addHandoverGround(flat: (w: number, d: number, x: number, y: number, z: number, mat: THREE.Material, receiveShadow?: boolean) => void): void {
     const { landCarriers, rail, landside } = this.model
     // with tractors the pad starts behind the paving of their bays (#600)
-    const pieces = landCarriers ? handoverGround(landCarriers, rail) : rail && landside?.track ? railGround(rail, landside.track.bays[0].z + TRACTOR_BAY_PAVED_M) : []
+    const pieces = landCarriers ? handoverGround(landCarriers, rail) : rail && !rail.gantries && landside?.track ? railGround(rail, landside.track.bays[0].z + TRACTOR_BAY_PAVED_M) : []
     if (pieces.length === 0) return
     const standard = (color: string) => this.track(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }))
     const look: Record<GroundPiece['kind'], { y: number; mat: THREE.Material }> = {
@@ -478,8 +479,8 @@ export class SceneRenderer {
 
   /** Wear where the machines drive (`groundWear.ts`) and the parked trailers and cars of the bare landside (`landsideLot.ts`). */
   private addWearAndLot(): void {
-    const { graph, landside, landCarriers, blockList: blocks, config } = this.model
-    const wear = buildGroundWear({ graph, landside, landCarriers, blocks, quayLengthM: config.quay.lengthM })
+    const { graph, landside, landCarriers, rail, blockList: blocks, config } = this.model
+    const wear = buildGroundWear({ graph, landside, landCarriers, rail, blocks, quayLengthM: config.quay.lengthM })
     this.track(wear.geometry)
     this.track(wear.material)
     this.scene.add(wear)

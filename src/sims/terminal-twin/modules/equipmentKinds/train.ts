@@ -7,7 +7,7 @@ import { glowTexture } from '../glowTexture'
 import { bufferStop, RailKit } from '../railKit'
 import { loadTrainModels, LOCO, LOCO_LAMPS, TRACK, type ModelPart, type TrainModels, type TrainSet } from '../trainModels'
 import { ASPECTS, lampY, railSideKit, railSignals, type Aspect, type RailSignal } from '../railSignals'
-import { railThroat, type RailThroat } from '../railThroat'
+import { railThroat, type RailThroat, trackEnds } from '../railThroat'
 import { railGeometry, stoneBed, TRACK_BED_HALF_M } from '../railTrack'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 
@@ -15,8 +15,6 @@ import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from
 const NEAR_M = 65
 /** Sleepers get their clips this near (m). */
 const SLEEPER_NEAR_M = 26
-/** The track goes on this far past the train to the east, where trains come from (m). */
-const TRACK_AWAY_M = 900
 /** The top of the sleepers above the ground (m). */
 const SLEEPER_TOP_M = 0.065
 /** How far a well train's coupler stands ahead of its outer truck when it grips the locomotive's (m). */
@@ -129,14 +127,15 @@ class TrainRenderer implements KindRenderer {
     this.locoAhead = LOCO[this.set].halfM + (this.set === 'well' ? WELL_COUPLER_M : 0)
     if (!rail) return
     this.waiting = rail.tracksZ.length > workedTracks(rail)
-    this.trackX0 = rail.trainX0 - 4
+    const ends = trackEnds(rail)
+    this.trackX0 = ends.x0
     if (rail.gantries) {
       const { x, z } = rail.gantries
       const yaw = trackYaw(rail.gantries)
       this.group.rotation.y = yaw
       this.group.position.set(-x, 0, -z).applyAxisAngle(this.group.up, yaw).add(new THREE.Vector3(x, 0, z))
     }
-    this.throat = railThroat(rail, this.trackX0, rail.trainX0 + rail.trainM + TRACK_AWAY_M)
+    this.throat = railThroat(rail, this.trackX0, ends.x1)
     this.addRails(this.throat, rail)
     this.addSignals(railSignals(rail, this.throat, workedTracks(rail)))
     host.scene.add(this.group)

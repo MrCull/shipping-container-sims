@@ -74,9 +74,9 @@ export function trackPoint(yard: GantryYard, x: number, z: number): { x: number;
 
 /** The way a vehicle on the flat map really faces at a place (yaw: 0 = +X, turning towards -Z). */
 export function yardYaw(yard: GantryYard, x: number, z: number, yaw: number): number {
+  // looked at ahead only: the way off a stand starts at the stand itself
   const h = 0.05
-  const [dx, dz] = [Math.cos(yaw) * h, -Math.sin(yaw) * h]
-  const [a, b] = [yardPoint(yard, x - dx, z - dz), yardPoint(yard, x + dx, z + dz)]
+  const [a, b] = [yardPoint(yard, x, z), yardPoint(yard, x + Math.cos(yaw) * h, z - Math.sin(yaw) * h)]
   const turned = Math.atan2(-(b.z - a.z), b.x - a.x)
   return yaw + Math.atan2(Math.sin(turned - yaw), Math.cos(turned - yaw))
 }

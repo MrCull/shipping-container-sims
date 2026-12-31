@@ -5,7 +5,7 @@
  * by day and by night and needs no light or shadow of its own.
  */
 import * as THREE from 'three'
-import { ascSpanM, STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ } from '../engine'
+import { ascSpanM, STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ, LANE_A_M, LANE_B_M, STAND_AT_M, trackPoint, type RailLayout } from '../engine'
 import { SHC, STS } from './equipmentDims'
 import { surfaceTextures } from './surfaceTextures'
 import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
@@ -73,11 +73,16 @@ export interface WearInput {
   graph: LaneGraph
   landside: LandsideGraph | null
   landCarriers?: LandCarrierGraph | null
+  /** With rail gantries (#602) the tractors' lanes stand at the tracks' angle. */
+  rail?: RailLayout | null
   blocks: BlockSpec[]
   quayLengthM: number
 }
 
-export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM }: WearInput): WearPiece[] {
+/** An edge of the ways between the truck road and the cassettes' stands (`engine/cassetteYard.ts`). */
+const ofCassetteYard = (e: { from: string; to: string }): boolean => [e.from, e.to].some((id) => /^ls:(Y|RL)/.test(id))
+
+export function wearPieces({ graph, landside, landCarriers, rail, blocks, quayLengthM }: WearInput): WearPiece[] {
   const random = seeded(17)
   const out: WearPiece[] = []
   const tracks = (g: GraphLike, kind: 'truckTrack' | 'shcTrack', strength: (axis: 'x' | 'z') => number) => {
@@ -129,12 +134,13 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   const { westX, eastX, kioskZ, queueX, queueHeadZ } = landside.gate
   const { dir, stretches } = landside
   const far = stretches[stretches.length - 1]
+  const yard = rail?.gantries ?? null
   const LINK_M = 14 * dir // how far along either road a link's curve reaches
   // the outbound road's own tracks start where the turnaround's curve has joined it
   const turnaround = landside.loop.length > 0
   const joinId = turnaround ? landside.out['ls:LP4'][0].to : null
   const nodes = joinId === null ? landside.nodes : { ...landside.nodes, [joinId]: { ...landside.nodes[joinId], x: eastX - LINK_M } }
-  tracks({ nodes, edges: landside.edges.filter((e) => e.from !== access?.startNode && !e.zone?.startsWith('ls:SE@') && !bent(e)) }, 'truckTrack', () => 0.3)
+  tracks({ nodes, edges: landside.edges.filter((e) => e.from !== access?.startNode && !e.zone?.startsWith('ls:SE@') && !bent(e) && !(yard && ofCassetteYard(e))) }, 'truckTrack', () => 0.3)
   for (const s of landside.stalls) {
     // the tractor stands on the road side of the stall
     oil(s.x, s.z + STALL_LENGTH_M / 2 - 2, 3, 1.8, 5)
@@ -151,7 +157,14 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   // round the steps of the road (#602)
   for (const [i, s] of stretches.slice(1).entries())
     for (const [x, z0, z1] of [[s.inX, stretches[i].roadInZ, s.roadInZ], [s.outX, stretches[i].roadOutZ, s.roadOutZ]]) curved([{ x: x - LINK_M, z: z0 }, { x, z: z0 }, { x, z: z1 }, { x: x + LINK_M, z: z1 }], 0.3)
-  if (landside.track) {
+  if (landside.track && yard) {
+    const xs = landside.track.bays.map((b) => b.x)
+    for (const inland of [LANE_A_M, LANE_B_M]) curved([trackPoint(yard, Math.min(...xs) - LINK_M, yard.z + inland), trackPoint(yard, Math.max(...xs) + LINK_M, yard.z + inland)], 0.25)
+    for (const b of landside.track.bays) {
+      const at = trackPoint(yard, b.x, yard.z + STAND_AT_M)
+      oil(at.x, at.z, 2, 5, 5)
+    }
+  } else if (landside.track) {
     const { roadInZ } = landside.gate
     // #600: off the road, onto the tractors' lane and back, and in and out of every bay
     const { laneZ, onX, offX, bays } = landside.track

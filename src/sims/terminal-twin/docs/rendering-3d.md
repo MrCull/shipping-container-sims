@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.96.0.
+Checked against ENGINE_VERSION 0.97.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -833,6 +833,11 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - **Tractors and the level crossing (#600, only with `rail.carriers` tractors):** the tractors are trucks in one plain white livery (`RAIL_TRACTOR_VARIANT`),
   with numbered bays beside their lane (`landsideRenderer.ts`). Where the way out crosses the track, `modules/levelCrossing.ts` draws the raised road,
   the rubber panels and the two signals, whose lamps flash while the train has the crossing; `modules/crossingRise.ts` (pure) lifts the trucks over it.
+- **Gantries and cassettes (#602, only with `rail.gantries`):** `equipmentKinds/railGantry.ts` draws the gantries in place of reach stackers from
+  `railGantryModel.ts`, `cassetteFleet.ts` the cassettes, low trailers and tractors from `cassetteModels.ts`: `RailKit` shapes in code, each with a
+  near and a far level, no GLB. `cassetteYardGround.ts` (pure) gives the paving, stands and crane rails. Everything on the tracks is
+  worked out along X and turned at the end: `SceneModel.onTrack`, `trackPoint`; the train renderer turns its whole group and takes the camera into it.
+  The scenery draws the line on from where the tracks end (`trackEnds`, `SceneryContext.railEndX`).
 - **Where the tracks meet (`modules/railThroat.ts`):** beyond the standing locomotive the other tracks run into the trains' track over 1 in 9
   turnouts. `railThroat` gives each track's centre line, and rails, stones, sleepers and kerbs all follow those lines; a branch lies 4 mm
   lower, so that two rails or beds never share a plane. `railTrack.ts` draws any line, not only straight ones.

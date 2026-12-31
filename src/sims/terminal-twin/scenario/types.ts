@@ -947,6 +947,8 @@ export interface RailGantriesConfig {
   turnDeg: number
   /** Each track's distance landside of the first (m), the first 0. */
   tracksAtM: number[]
+  /** How far the tracks reach from that point, away from the gate (m), as drawn; absent = to the end of a train. */
+  tracksM?: number
 }
 
 /**

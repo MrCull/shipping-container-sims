@@ -12,7 +12,7 @@ import { startDateOf } from '../modules/startDate'
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_SHC_KINEMATICS, DEFAULT_STS_KINEMATICS, type YardSetup } from '../scenario/builder'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
 import { applyOverrides, type ScenarioOverrides } from '../scenario/overrides'
-import { mayStack, trainsCanCome, trainSetupOf } from '../scenario/railSetup'
+import { mayStack, railWithShuttles, trainChoices, trainsCanCome, trainSetupOf } from '../scenario/railSetup'
 import { peakTrucksPerHour } from '../scenario/validate'
 import { DEFAULT_TRANSSHIPMENT } from '../scenario/dwell'
 import { DEFAULT_WARM_UP_S, DEFAULT_YARD_TARGET_PCT, type ArrivalStow, type AscKinematics, type LoadStowage, type ScenarioConfig, type ShcKinematics, type StsKinematics, type SubsystemMode, type VesselConfig, type YardStartMode } from '../scenario/types'
@@ -239,6 +239,18 @@ function createSetupDraft() {
       return false
     }
   })
+  /** What the dialog offers: with the trucks moved beside the gate the short train comes in place of the scenario's own. */
+  const trainsOffered = computed(() => {
+    try {
+      const own = resolveScenario(name.value)
+      return trainChoices(trucksAt.value === 'gate' && !own.landside?.handover && own.rail ? railWithShuttles(own.rail) : own.rail)
+    } catch {
+      return trainChoices(undefined)
+    }
+  })
+  watch(trainsOffered, (offered) => {
+    if (!offered.includes(trainsPerDay.value)) trainsPerDay.value = offered[offered.length - 1]
+  })
   function trainsOverride(): Pick<ScenarioOverrides, 'trains'> {
     if (!scenarioHasLandside.value || !mayHaveTrains.value) return {}
     const own = trainSetupOf(resolveScenario(name.value))
@@ -353,7 +365,7 @@ function createSetupDraft() {
   return reactive({
     catalogue, name, seed, start, selected, startDate, isPreset, reroll,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
-    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, decisions, modes, arrivalStow, loadStowage,
+    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, trainsOffered, decisions, modes, arrivalStow, loadStowage,
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, yardRows, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,

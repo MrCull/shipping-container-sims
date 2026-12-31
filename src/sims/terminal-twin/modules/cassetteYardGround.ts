@@ -61,6 +61,13 @@ export function cassetteYardGround(g: LandsideGraph, rail: RailLayout): TurnedPi
     along('concrete', far, roadEnd, z, 1.6)
     along('steel', far, roadEnd, z, 0.12)
   }
+  // each wagon's number as the Trains page has it, and a mark where one wagon ends
+  const wagons = Math.round(rail.trainM / rail.spec.pitchM)
+  for (let i = 0; i <= wagons; i++) {
+    const x = rail.trainX0 + i * rail.spec.pitchM
+    out.push({ kind: 'yellow', ...trackPoint(yard, x, yard.z - CLEAR_OF_TRAIN_M - 0.55), w: LINE_M, d: 1.1, yaw })
+    if (i < wagons) for (const p of stencilNumber(i + 1, NUMBER_M)) out.push({ kind: 'yellow', ...trackPoint(yard, x + rail.spec.pitchM / 2 - p.x, yard.z - CLEAR_OF_TRAIN_M - 1.15 - p.z), w: p.w, d: p.d, yaw })
+  }
   along('yellow', rail.trainX0 - 6, rail.trainX0 + rail.trainM + 6, -CLEAR_OF_TRAIN_M, LINE_M)
   // stands, at 45 degrees: a frame of lines with its number on the side the tractors come from
   const turn = (tg * STAND_TURN_DEG * Math.PI) / 180

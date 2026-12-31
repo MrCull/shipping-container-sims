@@ -148,8 +148,10 @@ function board(k: RailKit, text: string, x: number, y: number, z: number, side: 
   const heightM = 1.1
   if (!k.detail) return
   for (const p of stencilNumber(Number(text), heightM)) k.box(0.02, p.d, p.w, [x, y - p.z, z - side * p.x], DARK, [0, 0, 0], 0)
-  k.box(0.02, 0.7, 0.13, [x, y - 0.18, z - side * 1.35], DARK, [0, 0, 0], 0)
-  k.box(0.02, 0.12, 0.42, [x, y + 0.05, z - side * 1.35], DARK, [0, 0, 0], 0)
+  // the t: stem, bar and foot
+  k.box(0.02, 0.85, 0.14, [x, y - 0.125, z - side * 1.3], DARK, [0, 0, 0], 0)
+  k.box(0.02, 0.13, 0.5, [x, y + 0.08, z - side * 1.36], DARK, [0, 0, 0], 0)
+  k.box(0.02, 0.13, 0.28, [x, y - 0.485, z - side * 1.44], DARK, [0, 0, 0], 0)
 }
 
 /** Its number, on both beams beside the legs. */

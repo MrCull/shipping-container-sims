@@ -4,7 +4,7 @@ import type { Formatter } from '../i18n/format'
 import { t, tCount } from '../i18n/messages'
 import type { ScenarioConfig } from '../scenario/types'
 import { minutes } from './infoText'
-import { buried, isHere, type TrainBoxView, type TrainsData, type TrainView } from './trains'
+import { buried, isHere, type TrainBoxView, type TrainsData, type TrainView, type WaitsOn } from './trains'
 
 export const trainIds = (config: ScenarioConfig): string[] => trainTimesOf(config).map((x) => x.id)
 
@@ -47,13 +47,13 @@ export function trainShort(train: TrainView, name: string): string {
 export type TrainColour = 'in' | 'train' | 'beside' | 'moving' | 'yard' | 'dig'
 export const OUT_COLOURS: readonly TrainColour[] = ['train', 'beside', 'moving', 'yard', 'dig']
 export const colourOfOut = (b: Pick<TrainBoxView, 'place' | 'onTop'>): TrainColour => (b.place === 'yard' && b.onTop > 0 ? 'dig' : b.place)
-export const colourName = (c: TrainColour, onTrailers = false): string => t(c === 'beside' && onTrailers ? 'info.train.colour.trailer' : `info.train.colour.${c}`)
+export const colourName = (c: TrainColour, on: WaitsOn = 'ground'): string => t(c === 'beside' ? `info.train.colour.beside.${on}` : `info.train.colour.${c}`)
 
 /** What keeps the pace down now: the machines at the track, or the boxes that have not come yet. */
-export function paceSetter(train: TrainView, data: Pick<TrainsData, 'row' | 'onTrailers'>): string {
+export function paceSetter(train: TrainView, data: Pick<TrainsData, 'row' | 'waitsOn'>): string {
   if (train.status !== 'working') return '–'
   const stillOn = train.boxes.some((b) => b.way === 'in' && b.doneS === null)
   if (!stillOn && !data.row.some((p) => p.way === 'out')) return t('info.train.pace.boxes')
-  if (stillOn && data.row.every((p) => p.containerId !== null)) return t(data.onTrailers ? 'info.train.pace.trailers' : 'info.train.pace.row')
-  return t('info.train.pace.stackers')
+  if (stillOn && data.row.every((p) => p.containerId !== null)) return t(`info.train.pace.row.${data.waitsOn}`)
+  return t(data.waitsOn === 'cassettes' ? 'info.train.pace.gantries' : 'info.train.pace.stackers')
 }

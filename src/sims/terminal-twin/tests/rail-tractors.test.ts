@@ -187,7 +187,7 @@ describe('a train served by tractors at the block ends', () => {
 
   it('shows its figures: the boxes on trailers, and trucks apart from tractors', () => {
     const data = collectTrains(sim.query, sim.config, sim.now)
-    expect(data.onTrailers).toBe(true)
+    expect(data.waitsOn).toBe('trailers')
     expect(data.row.map((r) => r.id)).toEqual(['TT1', 'TT2', 'TT3', 'TT4'])
     expect(data.land.train).toEqual({ in: 10, out: boxes.length - 10 })
     expect(data.land.truck.in + data.land.truck.out).toBeLessThanOrEqual(27)

@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.96.0
+Checked against ENGINE_VERSION 0.97.0
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -67,6 +67,7 @@ strategy that looks at state, debugging a snapshot, or replacing a whole-state s
 | Train, wagon place, row place, reach stacker (#564) | `TRAIN01`, `TRAIN01-W05-2`, `RL7`, `RS1` | `engine/railLayout.ts#wagonPlaceId`, `engine/landCarrierGraph.ts#isRowPlaceId` |
 | Truck | `T0001` | `engine/subsystems/landside.ts` |
 | Rail tractor (#600), a `TruckState` with `tractor` | `TT1` | `engine/landsideGraph.ts#railTractorId`, `#isRailTractorId` |
+| Cassette (#602), a `TruckState` with `tractor.cassette`; the tractor that tows it; rail gantry | `CS1`, `TL1`, `RG1` | `engine/landsideGraph.ts#cassetteId`, `#cassetteTractorId`; `engine/subsystems/trains.ts` |
 | SHC | `SHC01` | `scenario/builder.ts#shcId` |
 
 ## Container
@@ -261,6 +262,7 @@ Geometry (`engine/yardLayout.ts`): `ROW_PITCH_M` 2.9, `BAY_PITCH_M` 6.7 (20 ft b
 bypass), lanes, `stallId`, `holdingId`, `holdingAt`, `heldOutside`, `nodeId`, `carrying`, timestamps, `booked`,
 `driveS`/`driveSince`, `motion`, `plan`. `tractor?: RailTractorState` (#600): a terminal tractor `TT<n>` that runs a train's boxes. It is
 in `trucks` for the whole run, with the bay it stands in, and no truck figure counts it: [subsystems/trains.md](subsystems/trains.md#tractors-railcarriers-600).
+A cassette (#602) is one too, with `tractor.cassette`; the tractors that move cassettes are `state.rail.tractors` (`CassetteTractorState`).
 
 `LandsideState`: `rngState` (own stream), counters `nextTruck`, `nextBox`, `nextScripted`, `queue` (gate queue),
 `inLanes`, `laneAsking`, `stalls: Record<id, TransferStallState { blockId, x, z, truckId }>`, `stallWaiting`,
