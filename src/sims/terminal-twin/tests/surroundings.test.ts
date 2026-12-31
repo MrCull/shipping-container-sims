@@ -7,10 +7,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { checkAssetLibrary, loadBudgets, MODELS_DIR } from '../cli/assets/budgetCheck'
-import { backdropModelAssets, buildBackdrop, GENERIC_SCENERY, sceneryFor } from '../modules/backdrop'
+import { backdropModelAssets, buildBackdrop, GENERIC_SCENERY } from '../modules/backdrop'
 import { INFRA_ASSET_NAMES } from '../modules/infrastructureAssets'
-import { SMALL_PRESET_NAME } from '../scenario/presets'
+import { SMALL_PRESET_NAME } from '../terminals/presets'
 import { ROCK, SURROUNDINGS, TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
+import { sceneryFor } from './sceneryFor'
 
 const PARTS = ['shore', 'anchorage', 'tanks', 'landside']
 const ASSETS = ['scenery-shore', 'scenery-anchorage', 'scenery-tanks', 'scenery-landside']

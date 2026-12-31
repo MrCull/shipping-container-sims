@@ -8,7 +8,7 @@ import { buildLandsideGraph, createSimulation, landsideGraphOf, landsideRoute, q
 
 type MotionSegment = Readonly<ReturnType<Simulation['query']['truck']>>['motion'][number]
 import { SceneModel } from '../modules/sceneModel'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import { atBlockEnds } from './blockEnds'
 import { SURROUNDINGS, TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'

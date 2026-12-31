@@ -50,7 +50,7 @@ as an error or positional, so do not add one.
 
 Scenario source (exactly one):
 - `--fixture <id>`: a key of `scenario/fixtures/index.ts#fixtures`, or a path ending in `.json` (a `ScenarioConfig`).
-- `--preset <name>`: a key of `scenario/presets.ts#presets` (quote names with spaces: `--preset "TTI Algeciras, peak day"`).
+- `--preset <name>`: a key of `terminals/presets.ts#presets` (quote names with spaces: `--preset "TTI Algeciras, peak day"`).
 - `--from-snapshot <file>`: resume a snapshot written by `--snapshot` (read with `readJsonFile`, restored with
   `adopt: true`). It takes scenario, seed, decisions, end conditions, subsystems, ordering, load stowage and match-line from the
   snapshot: combining it with `--fixture/--preset/--seed/--moves-scale/--patch/--async-mode/--strategy/--param/--latency/--end/--warm-up/--match-line/

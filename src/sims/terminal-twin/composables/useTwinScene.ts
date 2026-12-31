@@ -30,6 +30,7 @@ import type { HeroMarkStep } from '../modules/markStep'
 import { usePerfStore } from '../store/perfStore'
 import { useTwinStore, type Picked, type RenderInfo } from '../store/twinStore'
 import { t } from '../i18n/messages'
+import { loadScenery, sceneryNow } from '../terminals/looks'
 
 function webglAvailable(): boolean {
   try {
@@ -73,8 +74,9 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
   let camera: THREE.PerspectiveCamera | null = null
   let controls: OrbitControls | null = null
   /** The shared scene-construction path (modules/sceneDriver.ts): the same one the headless scene uses in Node. */
-  const driver = new SceneDriver((model) => new SceneRenderer(model))
+  const driver = new SceneDriver((model) => new SceneRenderer(model, { scenery: sceneryNow(model.config) ?? undefined }))
   let view: SceneRenderer | null = null
+  let sceneryAskedFor: SceneModel | null = null
   let frame = 0
   let stopSoundListening: (() => void) | null = null
   /** Frames updated, and drawn unless `?render=off` (dev API: proves the view keeps animating). */
@@ -471,7 +473,16 @@ export function useTwinScene(host: Ref<HTMLElement | null>) {
     controller?.tick(now)
     store.sync()
     if (!renderer || !camera || !controller) return
-    if (controller.model !== driver.model) rebuild(controller.model)
+    if (controller.model !== driver.model) {
+      const { model } = controller
+      // asked for once per model; the view is built on the first frame after it is here
+      if (model && !sceneryNow(model.config)) {
+        if (sceneryAskedFor !== model) void loadScenery(model.config)
+        sceneryAskedFor = model
+        return
+      }
+      rebuild(model)
+    }
     if (!view || controller.busy) return
     const dt = frameDt(now)
     applyCameraKeys(dt)

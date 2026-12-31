@@ -10,7 +10,7 @@ import {
   type YardSlotState,
 } from '../engine'
 import { StaticBatch } from '../modules/staticBatch'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 
 const slot = (id: string, bay: number, row: number, tier: number, span: 1 | 2 = 1): YardSlotState => ({ id, blockId: 'B01', bay, row, tier, span, containerId: id })
 

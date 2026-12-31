@@ -1,7 +1,8 @@
 import { Box3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { buildBackdrop, GENERIC_SCENERY, sceneryFor } from '../modules/backdrop'
-import { presets } from '../scenario/presets'
+import { buildBackdrop, GENERIC_SCENERY } from '../modules/backdrop'
+import { presets } from '../terminals/presets'
+import { sceneryFor } from './sceneryFor'
 
 describe('backdrop', () => {
   it('uses the Algeciras backdrop for the TTI presets only', () => {

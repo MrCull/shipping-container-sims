@@ -2,12 +2,13 @@
 import * as THREE from 'three'
 import { describe, expect, it } from 'vitest'
 import { ambientIntensity } from '../modules/atmosphere'
-import { buildBackdrop, sceneryFor } from '../modules/backdrop'
+import { buildBackdrop } from '../modules/backdrop'
 import { createFacadeMaterial } from '../modules/facadeMaterial'
 import { withGroundDetail } from '../modules/groundDetail'
 import { createSkyDome, createSkyUniforms, setDisplayColour } from '../modules/skyDome'
 import { noisePixels, surfaceTextures, wavePixels } from '../modules/surfaceTextures'
 import { createWaterMaterial } from '../modules/water'
+import { sceneryFor } from './sceneryFor'
 
 /** Mean absolute difference between neighbouring columns; `at` = the column whose right-hand neighbour is compared. */
 function columnStep(pixels: Uint8Array, size: number, at: number): number {

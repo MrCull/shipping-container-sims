@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { railLayoutOf } from '../engine'
 import { STACKER_BOX_AHEAD_M } from '../modules/sceneModel'
 import { STACKER_PIVOT, STACKER_RAM } from '../modules/stackerModels'
-import { TTI_PRESET_NAME, presets } from '../scenario/presets'
+import { TTI_PRESET_NAME, presets } from '../terminals/presets'
 
 const body = JSON.parse(readFileSync(new URL('../assets/models/reach-stacker/stacker-body.meta.json', import.meta.url), 'utf8'))
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createSimulation, restoreSimulation, type EngineEvent, type HandlerSet, type Simulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import { composeScenario } from '../scenario/compose'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { headlessScene, type HeadlessScene } from '../cli/headlessScene'
 

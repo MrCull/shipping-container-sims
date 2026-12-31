@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { loadScenario, runCli } from '../cli/runCli'
 import { fixtures } from '../scenario/fixtures'
-import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
+import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
 
 const golden = JSON.parse(
   readFileSync(fileURLToPath(new URL('../scenario/fixtures/tracer-1sts-10-boxes.golden.json', import.meta.url)), 'utf8'),

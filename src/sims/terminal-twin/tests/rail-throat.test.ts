@@ -1,7 +1,7 @@
 /** The tracks of the rail terminal run into one line with real curves, clear of the train and of each other (#564). */
 import { describe, expect, it } from 'vitest'
 import { railLayoutOf } from '../engine'
-import { TTI_PRESET_NAME, presets } from '../scenario/presets'
+import { TTI_PRESET_NAME, presets } from '../terminals/presets'
 import { railSignals } from '../modules/railSignals'
 import { railThroat } from '../modules/railThroat'
 import { LOCO } from '../modules/trainModels'

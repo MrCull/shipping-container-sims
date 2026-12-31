@@ -9,7 +9,7 @@ import { buildBayView } from '../modules/bayView'
 import { collectBayViewData } from '../modules/bayViewData'
 import { ScenarioBuilder } from '../scenario/builder'
 import { profileKey } from '../scenario/loadProfile'
-import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
+import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
 import type { LoadStowage, ScenarioConfig } from '../scenario/types'
 
 const PORTS = ['ESALG', 'NLRTM', 'DEHAM', 'GBFXT']

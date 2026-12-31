@@ -25,7 +25,7 @@ import {
   type KpiSeriesReport,
 } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { handlerSets } from './handlerSets'
 import { formatSimTime } from './runCli'

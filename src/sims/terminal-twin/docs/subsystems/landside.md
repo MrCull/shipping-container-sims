@@ -44,7 +44,7 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | `stallReverse` | `{ setupM: 15, reverseSpeedMps: 2, alignPauseS: 10 }` (`DEFAULT_STALL_REVERSE`) | the reverse into a transfer stall, below; validated (`setup.check.stallReverse`: setupM above 0 and at most 100, speed above 0 and at most 10, pause 0 to 600), saved with the config save, not in the setup dialog |
 
 The clock hour comes from `kpi.startTimeOfDayS` (`engine/kpi/clock.ts#kpiClockOf`), so the start time of day changes
-truck counts and nothing else. TTI presets (`scenario/presets.ts#terminal`): profile scaled by `truckScale`, gate
+truck counts and nothing else. TTI presets (`terminals/tti-algeciras/days.ts`): profile scaled by `truckScale`, gate
 3 in / 3 out, `transferStallSelection: 'spread-drops'`; the peak day adds appointments and 6 holding positions, both
 marked `unverified`.
 

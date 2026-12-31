@@ -11,12 +11,13 @@ import * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { MODELS_DIR } from '../cli/assets/budgetCheck'
 import { buildLandsideGraph } from '../engine'
-import { buildBackdrop, sceneryFor } from '../modules/backdrop'
+import { buildBackdrop } from '../modules/backdrop'
 import { clipMeshToHalfSpace, type HullMeshData } from '../modules/meshClip'
 import type { InfraAssets } from '../modules/infrastructureAssets'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { QUAY_ABOVE_WATER_M } from '../scenario/vesselClasses'
 import { TTI_GROUND, TTI_PRESET_NAME, TTI_ROAD_NORTH_END_X } from '../terminals/tti-algeciras/constants'
+import { sceneryFor } from './sceneryFor'
 
 /** Every triangle corner of a mesh's positions, as a flat array (non-indexed or indexed). */
 function xsOf(mesh: HullMeshData): number[] {

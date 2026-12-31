@@ -1,7 +1,8 @@
 /** Two rows of WTP pads in front of each block (`apron.padRows`, the presets): an SHC drives over the front pads to the rear ones. */
 import { describe, expect, it } from 'vitest'
 import { blockSpecs, createSimulation, laneGraphOf, shortestPath, STRADDLE_CARRY_M, validateLaneLayout, type EventOf } from '../engine'
-import { CARRY_HEIGHT_M, presets, SMALL_PRESET_NAME } from '../scenario/presets'
+import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
+import { CARRY_HEIGHT_M } from '../terminals/shuttleYard'
 import type { ApronLayout, ScenarioConfig } from '../scenario/types'
 
 const small = (): ScenarioConfig => presets[SMALL_PRESET_NAME]()

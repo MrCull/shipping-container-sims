@@ -11,7 +11,7 @@ import { useAudioStore } from '@/stores/audio'
 import type { EngineResponse } from '../modules/engineClient'
 import { createEngineHost } from '../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../worker/protocol'
-import { SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../scenario/presets'
+import { SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../terminals/presets'
 
 vi.mock('../modules/engineClient', () => ({
   EngineClient: class {

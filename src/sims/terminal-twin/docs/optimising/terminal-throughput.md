@@ -114,7 +114,7 @@ These end a run instead of slowing it, so they cap the usable `TTI_MOVES_SCALE`:
   retrieval is every one not started yet, including one that already has a pad picked (#367, peak day B14 at 195,000 s).
 - **Three cranes waiting for each other** (0.5 peak day idle at 89,151 s): fixed by #212.
 
-What makes scale 1 work (all in `scenario/presets.ts`): `TTI_YARD_RESERVE` 0.1 (pairs of bays kept free of pre-fill and
+What makes scale 1 work (all in `terminals/tti-algeciras/`): `TTI_YARD_RESERVE` 0.1 (pairs of bays kept free of pre-fill and
 discharge so a dig finds room), `wtpPadSelection` `balanced`, `transferStallSelection` `spread-drops`, plus the rail and
 pad fixes #212, #213, #215, #218. Remove any of them and expect a deadlock, not a slow run.
 
@@ -142,7 +142,7 @@ Full table of points, contracts and strategies: [../decision-points.md](../decis
 
 | Knob | Where | Value | Notes |
 |---|---|---|---|
-| `TTI_MOVES_SCALE` | `scenario/presets.ts` | 1 | scales moves per call; every step needed fixes (0.05, 0.1, 0.25, 0.5, 1) |
+| `TTI_MOVES_SCALE` | `terminals/tti-algeciras/days.ts` | 1 | scales moves per call; every step needed fixes (0.05, 0.1, 0.25, 0.5, 1) |
 | `TTI_YARD_RESERVE` / `yard.reserveShare` | presets, `.yardReserve()` | 0.1 | share of stacks kept free; 0 deadlocks at scale |
 | `TTI_LOAD_RELEASE_AHEAD` / `yard.loadReleaseAhead` | presets | 4 | load boxes per crane staged on pads early; smaller shortens pre-job pad waits, moves the log |
 | `quay.stsMinSpacingM` | `DEFAULT_QUAY` | 27 m | the rail conflict distance |

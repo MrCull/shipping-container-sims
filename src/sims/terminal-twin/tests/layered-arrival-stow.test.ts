@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { createSimulation, restoreSimulation, type Simulation } from '../engine'
 import { layeredRobCellsPerBay, type RobBox } from '../scenario/robBays'
 import { planCargo, type CargoPlan } from '../scenario/bayPlan'
-import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
+import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
 
 /** sha256 (16 hex) of the Small preset's rob-bays plan (load stowage `grouped`) at seed 7. Pinned at 0.72.0; it equals the 0.71.0 plan hash (the same plan computed at 5be339e, ENGINE_VERSION 0.71.0). */
 const ROB_BAYS_HASH = '3336a6761729a187'

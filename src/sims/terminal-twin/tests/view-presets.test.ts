@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { SceneModel } from '../modules/sceneModel'
 import { fixtures } from '../scenario/fixtures'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { SHORTCUT_HELP, shortcutFor } from '../modules/shortcuts'
 import { VIEW_PRESETS, viewPresetPose } from '../modules/viewPresets'

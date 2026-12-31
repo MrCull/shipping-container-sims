@@ -8,7 +8,7 @@ import { bayOrder, buildBayView, type BayBox, type BayPlan, type BayViewData } f
 import { collectBayViewData } from '../modules/bayViewData'
 import { balanceOf, buildBayWeight, heavyOnLight, shadeOf, stowOf, type StowedBox } from '../modules/bayWeight'
 import type { VesselSlotState } from '../engine'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 
 const box = (id: string, grossKg: number, custody: BayBox['custody'] = 'vesselSlot'): BayBox => ({ id, size: '40', line: 'MSC', full: true, custody, grossKg })
 const slot = (id: string, row: number, tier: number, over: Partial<VesselSlotState> = {}): VesselSlotState =>

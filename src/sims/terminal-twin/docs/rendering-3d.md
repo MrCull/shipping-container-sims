@@ -893,9 +893,10 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 
 ## Backdrop and terminal scenery
 
-- `modules/backdrop.ts#sceneryFor(name)` asks the terminal registry (`terminals/index.ts#terminalForScenario`); a
-  scenario no terminal owns gets `GENERIC_SCENERY` (coastline, headland, `fogFarM` 9 000 m). Generic modules never compare
-  preset names (`tests/terminals.test.ts` fails if one imports a TTI preset-name constant).
+- `terminals/looks.ts#loadScenery(config)` fetches the scenery of the config's terminal (`catalogue.ts#terminalOf`, read from `config.site`) when it is
+  first needed, and the caller hands it to `SceneRenderer`; `sceneryNow` is null until it is here. The start screen fetches it ahead of Start. A
+  scenario no terminal owns, or whose terminal has no scenery, gets `GENERIC_SCENERY` (coastline, headland, `fogFarM` 9 000 m). Generic modules never compare
+  preset names (`tests/terminals.test.ts` fails if one names a preset-name constant).
 - `buildBackdrop` adds a hinterland plane (unless the scenery has `ownLand`), then calls the scenery's `build(ctx)`. Parts are flat-shaded Lambert meshes
   that neither cast nor receive shadows (the channel's water receives them). `Backdrop.useModels` swaps the parts named in `modelParts` for GLB geometry
   once infrastructure has loaded (`atmosphere().scene.backdrop.models`).
@@ -1001,7 +1002,7 @@ kills the capture).
 ## Start screen pictures
 
 `pnpm run tt:menu-art` (`scripts/tt-menu-art.mjs`) renders one view per preset at High, twice the size and scaled down,
-without UI or vessel labels, into `assets/menu/` (`modules/menuArt.ts` maps presets to them). The menu text covers the
+without UI or vessel labels, into `assets/menu/` (`terminals/pictures.ts` maps presets to them). The menu text covers the
 left third, so a view keeps its ship and cranes right of centre. Re-run and commit whenever visuals change.
 
 ## Benchmarks and dev API

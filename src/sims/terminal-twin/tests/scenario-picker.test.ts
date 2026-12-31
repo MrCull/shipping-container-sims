@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { catalogues } from '../i18n/messages'
 import { layoutSketch, pickerModel, presetCopy, scenarioDurationS, scenarioStats, statChips } from '../modules/scenarioPicker'
-import { PEAK_DAY_PRESET_NAME, presets } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, presets } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import { FIXTURE_GROUPS, fixtureCopy, fixtureDefinitions } from '../scenario/fixtures/definitions'
 import { scenarioCatalogue } from '../store/twinStore'

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { fixtures } from '../scenario/fixtures'
-import { TTI_PRESET_NAME, presets } from '../scenario/presets'
+import { TTI_PRESET_NAME, presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { createEngineHost } from '../worker/engineHost'
 import type { Delta, WorkerRequest } from '../worker/protocol'

@@ -16,7 +16,7 @@ import {
   type Simulation,
 } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 
 const FIXTURE = 'truck-holding-overflow'

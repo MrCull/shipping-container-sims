@@ -1,6 +1,6 @@
 /**
- * TTI Algeciras constants: preset names, the capacity-derived yard layout, assumptions of the TTI presets and the
- * figures of its scenery. No THREE here: the engine and the CLI import this file.
+ * TTI Algeciras constants: preset names, the capacity-derived yard, assumptions of its days and the figures of its scenery.
+ * No THREE here: `layout.today.ts` and `days.ts` build on it, and headless code imports them.
  */
 import type { FlowMix, PortRotation, StsCraneClass, Weights, YardPlacement } from '../../scenario/types'
 
@@ -39,7 +39,8 @@ export const TTI_BAYS = Math.round(TTI_YARD_TEU / (TTI_BLOCKS * TTI_ROWS * TTI_T
  * B07, B09 and B10 (aerial photo in `docs/reference/tti-algeciras/`), and TTI publishes 1,518 plugs. [A] B08's truck end is cleared on the photo:
  * with three racks there too the yard has 1,536 places. [A] 8 % of the full boxes are reefers: TTI's share is not public.
  */
-export const TTI_REEFERS = { share: 0.08, racks: { B07: 3, B08: 3, B09: 3, B10: 3 } as Record<string, number> }
+export const TTI_REEFER_SHARE = 0.08
+export const TTI_REEFER_RACKS: Record<string, number> = { B07: 3, B08: 3, B09: 3, B10: 3 }
 
 /**
  * [A] unverified (spec #106): the peak-day service rotation, an Asia - Mediterranean loop (UN/LOCODEs: Shanghai, Singapore,

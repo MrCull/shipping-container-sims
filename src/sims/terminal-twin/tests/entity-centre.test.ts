@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { transferStallId, bayZ } from '../engine'
 import { SceneModel } from '../modules/sceneModel'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
 import { emptyDelta } from './delta'

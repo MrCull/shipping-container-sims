@@ -4,7 +4,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest'
 import { closeView, makeHeadlessRenderer, startHeadlessRun, type HeadlessRun } from '../cli/headlessPose'
-import { TTI_PRESET_NAME, presets } from '../scenario/presets'
+import { TTI_PRESET_NAME, presets } from '../terminals/presets'
 import * as THREE from 'three'
 import { DEFAULT_LOD_OPTIONS } from '../modules/containerInstancer'
 

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOverrides } from '../scenario/overrides'
 import { composeScenario } from '../scenario/compose'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { arrivalStowOf } from '../scenario/robBays'
 import { validateScenario } from '../scenario/validate'
 import { tabOfCheckKey } from '../modules/setupTabs'

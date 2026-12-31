@@ -16,7 +16,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { ENGINE_VERSION } from '../engine'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { makeHeadlessRenderer, overviewView, startHeadlessRun, timePosing, type PosingTiming } from './headlessPose'
 
 export interface RateRow {

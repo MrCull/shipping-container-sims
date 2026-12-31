@@ -4,7 +4,7 @@
  * Local only (CI timing is too noisy): `pnpm run tt:bench`. Entry point: `bench.ts`.
  */
 import { createSimulation, DEFAULT_SWEEP_EVERY } from '../engine'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 
 export const REGRESSION_THRESHOLD = 0.2
 

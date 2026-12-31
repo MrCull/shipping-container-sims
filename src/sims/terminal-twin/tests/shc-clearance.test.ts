@@ -6,7 +6,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { startHeadlessRun, type HeadlessRun } from '../cli/headlessPose'
 import { bodiesMeet, hatchLaydownProblems, laneGraphOf, laydownEdgeZ, SHC_BODY_HALF_WIDTH_M, STS_LAND_RAIL_Z, STS_WATER_RAIL_Z, validateLaneLayout } from '../engine'
 import { STS_CRANE_CLASSES } from '../scenario/types'
-import { BACKREACH_LAYOUT, PEAK_DAY_PRESET_NAME, presets } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, presets } from '../terminals/presets'
+import { BACKREACH_LAYOUT } from '../terminals/shuttleYard'
 
 const config = presets[PEAK_DAY_PRESET_NAME]()
 const graph = laneGraphOf(config)

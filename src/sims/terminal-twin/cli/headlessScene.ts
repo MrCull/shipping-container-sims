@@ -30,7 +30,8 @@ import { TwinController, type EngineLink } from '../modules/twinController'
 import { runConfigFor } from '../i18n/display'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { loadScenery } from '../terminals/looks'
+import { presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { createEngineHost } from '../worker/engineHost'
 import type { Delta, EngineInfo, EventSummary, WorkerRequest, WorkerRunCondition } from '../worker/protocol'
@@ -110,6 +111,7 @@ export async function headlessScene(name: string, options: HeadlessSceneOptions 
   const model = controller.model
   if (!model) throw new Error('Scenario did not load')
 
+  await loadScenery(config)
   const driver = new SceneDriver(makeHeadlessRenderer)
   driver.sync(model, profileFor(options.quality ?? 'low'), 'sharp')
   const view = driver.view!

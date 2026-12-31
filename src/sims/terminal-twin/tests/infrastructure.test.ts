@@ -10,13 +10,14 @@ import { describe, expect, it } from 'vitest'
 import { checkAssetLibrary, MODELS_DIR } from '../cli/assets/budgetCheck'
 import { readGlbJson } from '../cli/assets/glb'
 import { blockSpecs, buildLandsideGraph, laneGraphOf, railEndZ, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, wtpPadLayout, type LandsideGraph } from '../engine'
-import { backdropModelAssets, buildBackdrop, sceneryFor } from '../modules/backdrop'
+import { backdropModelAssets, buildBackdrop } from '../modules/backdrop'
 import { INFRA, INFRA_ASSET_NAMES, type InfraAssets, type InfraKey } from '../modules/infrastructureAssets'
 import { BLOCK_FOOTPRINT_HALF_X_M, buildingPlacements, countByKey, gateLaneSlots, gatePlacements, distanceToTruckPathM, infrastructurePlacements, landsideMastSpots, MAST_ROAD_CLEARANCE_M, mastSpots, quayPlacements, type InfraLayoutInput } from '../modules/infrastructureLayout'
 import { assetNamesFor, InfrastructureScene } from '../modules/infrastructureRenderer'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
+import { sceneryFor } from './sceneryFor'
 
 const DIR = join(MODELS_DIR, 'infrastructure')
 const meta = (name: string): Record<string, any> => JSON.parse(readFileSync(join(DIR, `${name}.meta.json`), 'utf8')) // eslint-disable-line @typescript-eslint/no-explicit-any

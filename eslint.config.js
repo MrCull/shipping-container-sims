@@ -16,6 +16,10 @@ const ENGINE_PURITY = [
   { group: ['node:*', 'fs', 'path', 'url', 'os', 'child_process'], message: 'The Terminal Twin engine must not use Node built-ins.' },
   { group: ['@/*', '**/cli/**'], message: 'The Terminal Twin engine may only import engine/ and scenario/ code.' },
 ]
+// The data half of a terminal (#594): what headless code reads. The looks (`looks.ts`, `pictures.ts`, scenery files) may use Three.js.
+const TERMINAL_DATA = ['{types,composeDay,shuttleYard,catalogue,presets}', '*/{index,constants,days,layout.*,texts}'].map((name) => `src/sims/terminal-twin/terminals/${name}.ts`)
+const NO_TERMINALS = { group: ['**/terminals/**'], message: 'engine/ and scenario/ know no terminal: terminals/ builds on them.' }
+const NO_LOOKS = { group: ['**/looks', '**/pictures', '**/scenery', '**/sceneryTypes', '**/modules/**'], message: 'Terminal data stays free of 3D and browser code.' }
 
 export default tseslint.config(
   { ignores: ['dist/**', 'node_modules/**', 'scripts/**', '.claude/**', '.smoke-dist/**', '.smoke-build/**', '.smoke-results/**'] },
@@ -62,21 +66,26 @@ export default tseslint.config(
   // block wins), so every block below lists all the patterns that apply to its files.
   // - Everyone: no useGodModeHotkey (it clashes with the D/O shortcuts).
   // - Everyone outside engine/ and scenario/: import the engine only through engine/index.ts.
-  // - engine/, scenario/ and worker/: no DOM, Vue, Three.js or Node built-ins.
+  // - engine/, scenario/, worker/ and the data half of terminals/: no DOM, Vue, Three.js or Node built-ins.
+  // - Imports go one way: engine, scenario, terminals' data, then their looks.
   {
     files: ['src/sims/terminal-twin/**/*.{ts,vue}'],
     rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ENGINE_BARREL_ONLY] }] },
   },
   {
     files: ['src/sims/terminal-twin/engine/**/*.ts', 'src/sims/terminal-twin/scenario/**/*.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ...ENGINE_PURITY] }] },
+    rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ...ENGINE_PURITY, NO_TERMINALS] }] },
+  },
+  {
+    files: TERMINAL_DATA,
+    rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ...ENGINE_PURITY, NO_LOOKS] }] },
   },
   {
     files: ['src/sims/terminal-twin/worker/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ENGINE_BARREL_ONLY, ...ENGINE_PURITY] }] },
   },
   {
-    files: ['src/sims/terminal-twin/engine/**/*.ts', 'src/sims/terminal-twin/scenario/**/*.ts', 'src/sims/terminal-twin/worker/**/*.ts'],
+    files: ['src/sims/terminal-twin/engine/**/*.ts', 'src/sims/terminal-twin/scenario/**/*.ts', 'src/sims/terminal-twin/worker/**/*.ts', ...TERMINAL_DATA],
     rules: {
       'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'process'],
       'no-restricted-properties': ['error', { object: 'Math', property: 'random', message: 'Use EngineContext.random() (seeded).' }],

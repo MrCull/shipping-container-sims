@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, restoreSimulation, type InvariantReport, type SimSnapshot } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import { createEngineHost } from '../worker/engineHost'
 
 /** #252: sweep-only checking (the browser worker's default) changes nothing but the cost of the run. */

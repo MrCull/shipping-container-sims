@@ -13,7 +13,6 @@ scenario/
   types.ts          ScenarioConfig (SCENARIO_SCHEMA_VERSION 1, SI units) and every sub-config type
   builder.ts        ScenarioBuilder (fluent), [A] defaults (DEFAULT_QUAY, DEFAULT_*_KINEMATICS, DEFAULT_HOURLY_PROFILE,
                     DEFAULT_GATE, BLOCK_PITCH_M), withShcFleet, withYard, makeVesselCall
-  presets.ts        presets registry (3 presets) + TTI_MOVES_SCALE, TTI_LOAD_RELEASE_AHEAD, TTI_YARD_RESERVE
   layout.ts         deriveBlockXs, deriveSts, stsIdFor, relayoutBlocks (pure)
   overrides.ts      ScenarioOverrides (setup-dialog edits), applyOverrides, validateOverrides
   compose.ts        composeScenario: base + edits, shared by dialog preview and store start
@@ -22,10 +21,15 @@ scenario/
   vesselGenerator.ts generateVessels, DEFAULT_CALL_MOVES, TTI_FLOW_MIX
   robBays.ts, bayPlan.ts, exportYard.ts, containerFactory.ts, containerProps.ts, dwell.ts, ...  (see state-model.md, quay.md)
   fixtures/         definitions.ts (source) -> <id>.json (generated) + <id>.golden.json; index.ts (fixtures map)
-terminals/
-  types.ts          TerminalProfile, TerminalPresetInfo, TerminalScenery, SceneryContext
-  index.ts          TERMINALS registry, terminalForScenario, terminalPresetInfo, DEFAULT_SCENARIO_NAME
-  tti-algeciras/    constants.ts (no THREE: engine and CLI import it), scenery.ts (TTI_SCENERY), index.ts (TTI_ALGECIRAS)
+terminals/          pure data, except where "3D" or "browser" is said
+  types.ts          TerminalLayout, OperatingDay, CatalogueTerminal, ReadyVersion, ComingVersion, CatalogueScenario
+  catalogue.ts      TERMINAL_CATALOGUE, placeOf, terminalOf, presetOf, versionOf, DEFAULT_SCENARIO_NAME
+  composeDay.ts     composeDay: layout + day -> ScenarioConfig; IMPORTS_READY_PCT, PresetOptions
+  presets.ts        presets: every scenario of the catalogue by technical name
+  shuttleYard.ts    SHUTTLE_YARD: what every layout shares so far (lanes, pads, yard cranes)
+  looks.ts          3D: loadScenery, sceneryNow; sceneryTypes.ts has the types
+  pictures.ts       browser: menuArt, the start screen pictures
+  <id>/             index.ts (the catalogue entry), layout.<version>.ts, days.ts, texts.ts; TTI also constants.ts and its scenery files
 persistence/
   saves.ts          pure: SaveFile envelope, parseSaveFile, migrations, planLoad, names
   saveStore.ts      IndexedDB list (db `terminal-twin`, stores `meta` and `files`)
@@ -66,6 +70,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, handover ([subsystems/landside.md](subsystems/landside.md)) |
 | `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover` |
+| `site?` | `{ terminalId, versionId, dayId }`: place in the terminal catalogue, picks the scenery; ignored by the engine ("Terminal folders" below) |
 | `display?` | `{ locale, units }` written by the browser (`i18n/display.ts#runConfigFor`) |
 
 Builder methods (`ScenarioBuilder`): `seed startAt clockStart quay layout stsKinematics moveVariation sts vesselCall
@@ -76,7 +81,7 @@ leaves every existing log unchanged (so goldens hold), and a validation rule if 
 
 ## Presets
 
-`scenario/presets.ts#presets` (name to builder function). All go through one private `terminal(spec)` helper, so they
+`terminals/presets.ts#presets` (name to builder function). All go through `terminals/composeDay.ts`, so they
 share: moveVariation 10, driverVariability 10, `startAt 2026-01-05T08:00Z` (daylight; fixtures keep 06:00 so goldens
 do not move) and `clockStart(8 h)`, quay mooring 1800 s / unmooring 1200 s, queue areas `{ stsCapacity: 3,
 blockCapacity: 3 }` [unverified], decisions `shcDispatch=chained-nearest`, `wtpPadSelection=balanced`,
@@ -86,17 +91,17 @@ block X from `deriveBlockXs`.
 
 | Preset | Key values |
 |---|---|
-| `TTI Algeciras baseline` (`TTI_PRESET_NAME`), seed 2026 | 850 m, STS101 to STS108, 16 blocks (`TTI_BLOCKS`) x 2 ASC x 8 rows x 45 bays (`TTI_BAYS`; B07 to B10 44, two of their racks take the room of one) x 5 tiers, 18 SHC for the ships + 5 for the trucks beside the gate (`landside.handover`, 8 places, #577), gate 3 in / 3 out + OOG; 4 vessels every 3 h +/- 900 s (size mix ulcv 2, neo-panamax 3, panamax 3, feedermax 2; `TTI_FLOW_MIX` 8/7/85); yard prefilled 60 % with mix import 25 / export 10 / transshipment 65; empty pool 1,200 (max age 7 days); truck scale 1; TTI access road; reefers `TTI_REEFERS` (8 %, racks at the truck end: 3 in B07 to B10, 1 in the others, #565); load release-ahead 4; yard reserve 0.1 |
+| `TTI Algeciras baseline` (`TTI_PRESET_NAME`), seed 2026 | 850 m, STS101 to STS108, 16 blocks (`TTI_BLOCKS`) x 2 ASC x 8 rows x 45 bays (`TTI_BAYS`; B07 to B10 44, two of their racks take the room of one) x 5 tiers, 18 SHC for the ships + 5 for the trucks beside the gate (`landside.handover`, 8 places, #577), gate 3 in / 3 out + OOG; 4 vessels every 3 h +/- 900 s (size mix ulcv 2, neo-panamax 3, panamax 3, feedermax 2; `TTI_FLOW_MIX` 8/7/85); yard prefilled 60 % with mix import 25 / export 10 / transshipment 65; empty pool 1,200 (max age 7 days); truck scale 1; TTI access road; reefers (8 %, racks at the truck end: 3 in B07 to B10, 1 in the others, #565); load release-ahead 4; yard reserve 0.1 |
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
 | `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout, 15 SHC for the ships + 8 for the trucks; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s, at most 45 per window; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
 
-The TTI presets have trains (`TTI_RAIL`, #564, all [A]): one a day from 08:30 to 14:30, on the peak day a second from 20:00 to 02:00.
+The TTI presets have trains (#564, all [A]): one a day from 08:30 to 14:30, on the peak day a second from 20:00 to 02:00.
 The first one arrives when the first ship berths: keep that when a day or a version has other ship times (`tests/trains.test.ts`).
 The setup dialog gives any scenario with trucks beside the gate trains of its own (`scenario/railSetup.ts`), double-stacked where `maxStack` allows.
 
 Every preset has `yardStart.importsReadyPct` 75 (`IMPORTS_READY_PCT`, [A]) and `landside.exportsForLaterCalls` (#525).
 
-Preset constants (`scenario/presets.ts` and `terminals/tti-algeciras/constants.ts`, the latter re-exported from presets):
+Constants of the TTI presets (`terminals/tti-algeciras/`: `constants.ts`, `layout.today.ts`, `days.ts`):
 
 | Constant | Value | Why |
 |---|---|---|
@@ -104,8 +109,8 @@ Preset constants (`scenario/presets.ts` and `terminals/tti-algeciras/constants.t
 | `TTI_YARD_RESERVE` | 0.1 | #188: share of every block's stacks (pairs of bays) kept free of prefill and discharge, so a dig always finds room for blockers [assumed] |
 | `TTI_LOAD_RELEASE_AHEAD` | 4 | #186: load boxes per crane staged on WTP pads ahead of their ground positions [assumed; tune with `tt:profile`] |
 | `TTI_YARD_TEU` 28647, `TTI_BLOCKS` 16, `TTI_ROWS` 8, `TTI_TIERS` 5 | | published capacity and layout |
-| `TTI_BAYS` | round(28647 / (16 x 8 x 5)) = 45 | [A] derived, not from a drawing; the setup dialog says so (`TerminalPresetInfo.derivedBays`, test id `tt-bays-assumption`) |
-| `TTI_REEFERS` | `{ share: 0.08, racks: { B07: 3, B08: 3, B09: 3, B10: 3 } }`, other blocks 1 | the share [A]; the racks counted on the aerial photo (#565) |
+| `TTI_BAYS` | round(28647 / (16 x 8 x 5)) = 45 | [A] derived, not from a drawing; the setup dialog says so (`TerminalLayout.baysDerived`, test id `tt-bays-assumption`) |
+| `TTI_REEFER_SHARE`, `TTI_REEFER_RACKS` | 0.08; `{ B07: 3, B08: 3, B09: 3, B10: 3 }`, other blocks 1 | the share [A]; the racks counted on the aerial photo (#565) |
 | `TTI_LINE_WEIGHTS` | HMM 32, CMA CGM 28, ONE 13, Yang Ming 10, COSCO 6, Evergreen 5, ZIM 3, others 1 each | #561: line mix of the boxes on the ships, in the yard and on the trucks, and of "Generate vessels" [A]; sources in the issue |
 | `TTI_CALL_LINES`, `PEAK_DAY_CALL_LINES` | one line per call | #561: the presets' ships are named, not drawn (`generateVessels` `callLines`): 4 or 5 draws rarely show the mix. The draw is still made, so sizes, times and moves do not depend on it |
 | `TTI_ACCESS_ROAD_Z`, `TTI_ACCESS_ROAD_RUNUP_M` (100) | | access road entry (#146) |
@@ -124,24 +129,31 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 
 ## Terminal folders
 
-`terminals/` holds what is specific to a real terminal; generic code asks the registry, never compares preset names.
+`terminals/` holds every terminal as data (#594). Generic code asks the catalogue and never compares preset names.
 
-- `terminals/index.ts#TERMINALS` = `[TTI_ALGECIRAS]`. `terminalForScenario(name)` returns the profile whose `presets`
-  map owns that name (null for fixtures, custom configs and `Small automated`); `terminalPresetInfo(name)` returns its
-  `TerminalPresetInfo` (`copy` catalogue keys `preset.<x>.name|tagline|description|watch`, `derivedBays`).
-- `DEFAULT_SCENARIO_NAME` = `TTI_PRESET_NAME`: what a fresh start screen selects (#156).
-- `TerminalScenery` (`kind`, `parts`, `modelParts`, `modelClipX`, `fogFarM`, `defaultCameraOffset`, `build(ctx)`)
-  draws the distant scenery; a scenario no terminal claims gets the generic coastline. Details in [rendering-3d.md](rendering-3d.md).
-- `constants.ts` must stay free of THREE (the engine and CLI import it). It also holds scenery figures (`TTI_GROUND`,
-  `ROCK`, `SURROUNDINGS`, `TTI_ROAD_NORTH_END_X`, `TTI_SEA_CHANNEL_Y`, `NORTH_QUAY_LENGTH_M`); `SURROUNDINGS` repeats
-  `groups['tti-surroundings']` in `assets/budgets.json` ([assets-pipeline.md](assets-pipeline.md)).
-- `terminals/catalogue.ts#TERMINAL_CATALOGUE` (pure, no THREE) is what the start screen offers: terminals, their versions and each
-  version's scenarios (`day` + preset name). A version with no scenarios is "Coming soon": TTI 2028 and London Gateway today.
-  `tests/terminal-catalogue.test.ts` checks that every preset is listed once and that its plain name says terminal, version and day.
+- **Layout and day.** A version has one `TerminalLayout`: quay, cranes, yard, shuttles, gate, rail equipment. A scenario has one
+  `OperatingDay`: ships, trucks, train times, starting yard, seed. `composeDay` puts them together. If it stays put when the ships change, it
+  belongs to the layout: the layout has 23 shuttle carriers, the day says how many of them serve the trucks.
+- **Identity.** `config.site` (`terminalId`, `versionId`, `dayId`) says where a config stands; the engine ignores it. `terminalOf(config)` reads
+  it, falls back on the preset name for a save made before it existed, and is null for test benches and unknown ids (generic coast).
 - Preset names are technical ids: they are in saves, experiment files and the event-log hash, so never rename one.
-- Add a terminal: folder `terminals/<id>/` with an `index.ts` exporting a `TerminalProfile`, then list it in `TERMINALS` and in
-  `TERMINAL_CATALOGUE`, with its pictures in `modules/menuArt.ts`. Add a version: its presets, and an entry under `versions`.
-  The split of layout and day, so that a version is only data, is planned in #594.
+- A version with no scenarios is "Coming soon": TTI 2028 and London Gateway today.
+- **Looks** are fetched when needed ([rendering-3d.md](rendering-3d.md)), so another terminal adds only its data and picture links to the first
+  download. `constants.ts` holds TTI's scenery figures too (`TTI_GROUND`, `ROCK`, `SURROUNDINGS`); `SURROUNDINGS` repeats
+  `groups['tti-surroundings']` in `assets/budgets.json` ([assets-pipeline.md](assets-pipeline.md)).
+
+### Add a terminal or a version
+
+1. Layout: `<id>/layout.<version>.ts`. A version that differs a little spreads the other one: `{ ...TTI_LAYOUT_TODAY, sts: 10 }`.
+   A new terminal spreads `SHUTTLE_YARD`. Tag each figure [V] or [A] with its source.
+2. Days: `<id>/days.ts`. Reuse another version's day to compare the two; use the same `DayId` for the same kind of day.
+3. Texts: `<id>/texts.ts` (a new file is spread in `i18n/messages.ts`). A name says terminal, version and day.
+4. Catalogue entry: `<id>/index.ts`, with a new technical name per scenario; a new terminal is listed in `catalogue.ts`.
+5. Looks: scenery in `looks.ts` (optional), pictures from `pnpm run tt:menu-art` (add the shot there) in `pictures.ts`.
+6. `pnpm exec vitest run src/sims/terminal-twin/tests/terminal`: `terminal-contract.test.ts` checks every combination (valid, ids, texts, pictures,
+   sketch, first half hour without a broken rule), `terminal-catalogue.test.ts` the names.
+
+A terminal that works another way (blocks along the quay, straddle carriers) needs engine work and a decision record first (#594).
 
 ## Layout derivation
 

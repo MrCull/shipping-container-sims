@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, neighbourBaysNear, type Simulation } from '../engine'
-import { PEAK_DAY_PRESET_NAME, presets, SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, presets, SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 
 const START_S = 2400

@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { railLayoutOf, WAGONS } from '../engine'
-import { TTI_PRESET_NAME, presets } from '../scenario/presets'
+import { TTI_PRESET_NAME, presets } from '../terminals/presets'
 import { railGeometry } from '../modules/railTrack'
 import { LOCO, LOCO_LAMPS, TRACK, type TrainSet } from '../modules/trainModels'
 

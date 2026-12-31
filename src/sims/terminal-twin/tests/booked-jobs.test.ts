@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { createSimulation, prefillOf, swapImpossibleJobs, type EngineEvent, type JobSupply } from '../engine'
 import { planCargo } from '../scenario/bayPlan'
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_LANDSIDE, withYard } from '../scenario/builder'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import type { TruckTransactionKind } from '../scenario/types'
 import { validateScenario } from '../scenario/validate'
 

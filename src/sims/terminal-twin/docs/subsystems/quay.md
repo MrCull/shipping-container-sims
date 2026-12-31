@@ -126,7 +126,7 @@ report. Each package carries `predictedStartS` / `predictedEndS` (set once, neve
   `planAccuracy`; the re-plan hook `maybeReplan` called at `WorkPackageCompleted` (v1 policy `keepPolicy`: keep).
 - `estimate.ts`: `estimateTimes`: moves x nominal STS cycle, hatch cycle for a hatch package, gantry travel between bays, and
   raising and lowering the boom past a bridge or funnel (#568). An optimistic lower bound (no horizontal transport delay), used where the scenario has no `quay.planPace`. With one
-  (`PlanPaceConfig`, the TTI presets: `presets.ts#TTI_PLAN_PACE`, #423) `workTime` adds up every lift: the nominal cycle to
+  (`PlanPaceConfig`, the TTI presets: `layout.today.ts#TTI_PLAN_PACE`, #423) `workTime` adds up every lift: the nominal cycle to
   its own cell at the crane's own safe hoist, a twin-20 pair as one lift, plus the measured waits (extra per lift, first
   boxes of a load package, box per load lift, hatch cover, lashing release) and the securing time before a deck load.
 - `railWalk.ts` (#423, only with a pace): `walkRail` walks the open packages of **every** crane on the quay with the rail

@@ -5,11 +5,11 @@ import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
 import { useThemeStore } from '../../store/themeStore'
 import { useTwinStore } from '../../store/twinStore'
-import { allMenuArt, menuArt } from '../../modules/menuArt'
+import { loadScenery } from '../../terminals/looks'
+import { menuArt } from '../../terminals/pictures'
 import { presetCopy, scenarioDisplayName, scenarioDurationS, scenarioStats } from '../../modules/scenarioPicker'
-import { DEFAULT_SCENARIO_NAME } from '../../terminals'
 import {
-  DAY_NAMES, placeOf, presetOf, TERMINAL_CATALOGUE, terminalReady, versionOf, versionReady,
+  DAY_NAMES, DEFAULT_SCENARIO_NAME, placeOf, presetOf, TERMINAL_CATALOGUE, terminalReady, versionOf, versionReady,
   type CatalogueScenario, type CatalogueTerminal, type CatalogueVersion, type DayId,
 } from '../../terminals/catalogue'
 
@@ -18,7 +18,7 @@ import {
  * of the chosen run and Start, over a picture of that scenario. What is offered is data (`terminals/catalogue.ts`); a
  * terminal or version without scenarios shows as "Coming soon" and cannot be chosen.
  * Shown by `modals/SetupDialog.vue` until a scenario runs; the settings and the test benches open its tabs. The pictures
- * are stills (`modules/menuArt.ts`), so the menu costs no 3D work, and the slow push-in ends by itself.
+ * are stills (`terminals/pictures.ts`), so the menu costs no 3D work, and the slow push-in ends by itself.
  */
 defineProps<{
   /** The tabs that need fixing before Start, as plain names; empty when none. */
@@ -81,13 +81,18 @@ const facts = computed(() => {
   ]
 })
 
-// The other pictures load once the page is quiet, so choosing a card fades straight to its picture.
+// Once the page is quiet, what the chosen version needs next loads: its other pictures, so that a card fades straight to its
+// picture, and its terminal's scenery, so that Start does not wait for it.
 let preload = 0
-onMounted(() => {
+function preloadChosen(): void {
+  window.clearTimeout(preload)
   preload = window.setTimeout(() => {
-    for (const { full } of allMenuArt()) new Image().src = full
+    for (const { preset } of place.value?.version.scenarios ?? []) new Image().src = menuArt(preset).full
+    void loadScenery({ name: d.name })
   }, 1200)
-})
+}
+onMounted(preloadChosen)
+watch(() => place.value?.version, preloadChosen)
 onBeforeUnmount(() => window.clearTimeout(preload))
 </script>
 

@@ -1,7 +1,7 @@
 /**
  * The reefer racks at the truck end of the yard blocks: a steel gangway four decks high between two 40 ft bays, with a socket
  * cabinet at every box end, so that a man can plug in a reefer on any tier. [V] where they stand and how much room they take: the
- * aerial photo of TTI (`terminals/tti-algeciras/constants.ts#TTI_REEFERS`). [A] the steelwork, drawn as such racks are built
+ * aerial photo of TTI (`terminals/tti-algeciras/constants.ts#TTI_REEFER_RACKS`). [A] the steelwork, drawn as such racks are built
  * elsewhere (HE columns, grating decks, 1.1 m rails, a stair at one end): no drawing and no close photo of TTI's was used.
  */
 import * as THREE from 'three'
