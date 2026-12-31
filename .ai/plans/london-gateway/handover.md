@@ -54,3 +54,10 @@ a cassette can become a third kind. A tractor is a `TruckState` with `tractor` s
 `RailLayout.onTrailers` says the row's places are trailers, `railCrossingOf` gives the zones where the way out crosses the track.
 There is one rail area per terminal: London Gateway's second one needs `LandsideGraph.track` and `RailLayout` to become lists, and is this
 ticket's work. Leave the rail parts of `landsideRenderer.ts`, `handoverGround.ts` and `sceneRenderer.ts` alone until #600's pull request is open.
+
+#600 is finished on top of #607 but has no pull request yet. Where it meets #608, for whoever merges second:
+
+- `LandsideGraph.track`, `railCrossingOf` and `levelCrossing.ts` assume the gate at the low-X end: ask `dir` there.
+- `isTerminalCustody` takes the whole custody (`{ kind, id }`) instead of the kind.
+- TTI's truck park and scrub plots start at z = 525 instead of 514 and 511.
+- `ENGINE_VERSION` stays 0.94.0 in both.
