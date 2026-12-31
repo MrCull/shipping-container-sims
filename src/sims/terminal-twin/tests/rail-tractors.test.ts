@@ -170,10 +170,10 @@ describe('a train served by tractors at the block ends', () => {
 
   it('spreads the waits over the trucks alone while a tractor waits too', () => {
     const run = createSimulation(config())
-    run.runUntil({ predicate: (e) => e.t > 6000 && run.query.trucks().some((x) => x.tractor && x.status === 'waiting-for-stall') && run.query.trucks().every((x) => x.tractor || x.status !== 'waiting-for-stall') })
+    run.runUntil({ predicate: (e) => e.t > 9500 && run.query.trucks().some((x) => x.tractor && x.status === 'waiting-for-stall') && run.query.trucks().every((x) => x.tractor || x.status !== 'waiting-for-stall') })
     expect(run.query.trucks().some((x) => x.tractor && x.status === 'waiting-for-stall')).toBe(true)
     const waited = of(run.eventLog(), 'TruckStallAssigned').filter((e) => !isRailTractorId(e.payload.truckId)).map((e) => e.payload.waitedS)
-    expect(run.kpiReport().landside!.stallAllocWaitS.mean).toBeCloseTo(waited.reduce((a, x) => a + x, 0) / waited.length, 1)
+    expect(run.kpiReport().landside!.stallAllocWaitS.mean).toBeCloseTo(waited.reduce((a, x) => a + x, 0) / waited.length, 3)
   })
 
   it('shows its figures: the boxes on trailers, and trucks apart from tractors', () => {
@@ -230,6 +230,9 @@ describe('the setting', () => {
   it('brings a train in from beyond the way out, however wide the yard is, and gives every stacker wagons', () => {
     const c = composeScenario(presets[TTI_2028_PRESET_NAME]!(), { overrides: { quayLengthM: 1500, derive: true }, yard: { blocks: Array.from({ length: 40 }, () => ({ bays: 45, tiers: 5, wtpPads: 5, transferStalls: 5 })), asc: presets[TTI_2028_PRESET_NAME]!().kinematics.asc! } })
     expect(validateScenario(c).errors).toEqual([])
+    // the first train at once, and no ships or boxes: only its way in matters here
+    Object.assign(c, { vessels: [], yardStart: { mode: 'empty' } })
+    c.rail!.timetable = [{ arriveClockS: 9.5 * 3600, departClockS: 15 * 3600 }]
     const layout = railLayoutOf(c)!
     const sim = createSimulation(c)
     sim.runUntil({ eventType: 'TrainApproaching' })
