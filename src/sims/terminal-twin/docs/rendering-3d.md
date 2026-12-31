@@ -819,7 +819,14 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   out of sight); its boxes follow it through their wagon places. White lamps lead and red ones close the train, day and night.
 - **Track:** rails with a real section (`railGeometry`), Iberian gauge under flat wagons, a bed of stone whose picture repeats with colours
   that do not (`stoneBed`). `RailConfig.tracks` lays more beside it: the trains here use the first, empty wagons wait on the last.
-  `handoverGround` paints the pale concrete, `mastSpots` puts masts behind the last track.
+  `handoverGround` paints the pale concrete, `mastSpots` puts masts behind the last track
+  and a wagon's number stands beside every place of the train, the same number as on the Trains page.
+- **Where the tracks meet (`modules/railThroat.ts`):** beyond the standing locomotive the other tracks run into the trains' track over 1 in 9
+  turnouts. `railThroat` gives each track's centre line, and rails, stones, sleepers and kerbs all follow those lines; a branch lies 4 mm
+  lower, so that two rails or beds never share a plane. `railTrack.ts` draws any line, not only straight ones.
+- **Beside the track (`modules/railSignals.ts`):** a signal at the end of every track and one for trains that come in, switch machines and a
+  gate with cameras that reads wagon and box numbers. All are red but the one for the train that moves (`railSignals`' `frees`). They show
+  what the scene does and are no part of the engine: nothing waits for them. `tests/rail-throat.test.ts` keeps them clear of the wagons.
 - **Reach stackers (`modules/reachStacker.ts`, `modules/railKit.ts`, `modules/stackerModels.ts`, `modules/equipmentKinds/stacker.ts`):** two models:
   the machine after a Kalmar DRG450-65S5 (body, glass, one wheel drawn six times, boom, sliding part; plainer meshes beyond 70 m) and the
   spreader with its turning head from outside, which plain shapes of code replace from afar. The rams' tubes keep their length and the rods

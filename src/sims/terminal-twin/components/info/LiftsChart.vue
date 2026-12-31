@@ -132,6 +132,12 @@ svg {
   text-anchor: middle;
 }
 
+@container info (max-width: 34rem) {
+  .axis {
+    font-size: 15px;
+  }
+}
+
 .axis.end {
   text-anchor: end;
 }

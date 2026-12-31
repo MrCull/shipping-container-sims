@@ -35,7 +35,7 @@ describe('the models of the trains', () => {
     expect(tracks).toHaveLength(3)
     const { gaugeM } = TRACK.flat
     expect(gaugeM).toBe(1.668)
-    const { steel } = railGeometry(0, 10, [tracks[1]], gaugeM, 0, 0.14)
+    const { steel } = railGeometry([[[0, tracks[1]], [10, tracks[1]]]], gaugeM, 0, 0.14)
     const p = steel.getAttribute('position')
     const heads = Array.from({ length: p.count }, (_, i) => [p.getY(i), p.getZ(i) - tracks[1]]).filter(([y, z]) => y > 0.12 && z > 0).map(([, z]) => z)
     expect(2 * Math.min(...heads)).toBeCloseTo(gaugeM, 1)

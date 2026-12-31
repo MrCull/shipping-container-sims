@@ -5,6 +5,7 @@
  */
 import type { LandCarrierGraph, RailLayout } from '../engine'
 import { SHC } from './equipmentDims'
+import { stencilNumber } from './truckPlaceSigns'
 
 export interface GroundPiece {
   kind: 'paving' | 'apron' | 'line' | 'warning'
@@ -28,6 +29,9 @@ const HALF_ROW_BOX_M = 6.6
 const ROW_WAY_M = 18
 /** From the middle of the track to the yellow line beside it (m): half a wagon and an arm's length. */
 const CLEAR_OF_TRAIN_M = 2.6
+/** Height of the number painted beside each wagon, and from the yellow line to its middle (m). */
+const WAGON_NUMBER_M = 1.4
+const WAGON_NUMBER_IN_M = 1.15
 
 export function handoverGround(graph: LandCarrierGraph, rail: RailLayout | null = null): GroundPiece[] {
   const { westboundZ, eastboundZ, x0, x1 } = graph.road
@@ -53,6 +57,14 @@ export function handoverGround(graph: LandCarrierGraph, rail: RailLayout | null 
     add('apron', (a + b) / 2, (south + padS) / 2, b - a, padS - south)
     // nobody on foot comes nearer to a train than this line
     add('warning', (a + b) / 2, rail.trackZ - CLEAR_OF_TRAIN_M, b - a, LINE_M)
+    // each wagon's number as the Trains page has it, read from the stackers' lane, and a mark where one wagon ends
+    const wagons = Math.round(rail.trainM / rail.spec.pitchM)
+    const lineZ = rail.trackZ - CLEAR_OF_TRAIN_M
+    for (let i = 0; i <= wagons; i++) {
+      const x = rail.trainX0 + i * rail.spec.pitchM
+      add('warning', x, lineZ - 0.55, LINE_M, 1.1)
+      if (i < wagons) for (const b of stencilNumber(i + 1, WAGON_NUMBER_M)) add('warning', x + rail.spec.pitchM / 2 - b.x, lineZ - WAGON_NUMBER_IN_M - b.z, b.w, b.d)
+    }
     for (const p of row) {
       for (const s of [-1, 1]) {
         add('line', p.x + s * HALF_ROW_BOX_M, p.z, LINE_M, 3.4)
