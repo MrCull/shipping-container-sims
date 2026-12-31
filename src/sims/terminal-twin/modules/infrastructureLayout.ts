@@ -5,7 +5,7 @@
  * Scene axes: quay along +x, water towards -z, up +y. Gate modules face +Z (the direction a truck drives):
  * inbound and out-of-gauge lanes are yawed pi (trucks drive -Z), outbound lanes are not.
  */
-import { apronLayout, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, stacksEndZ, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
+import { apronLayout, ascSpanM, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, stacksEndZ, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { ASC, STS } from './equipmentDims'
 import type { InfraKey } from './infrastructureAssets'
@@ -60,9 +60,9 @@ function runAlongZ(key: InfraKey, z0: number, z1: number, x: number, segment: nu
 }
 
 /** Half the width of a yard block's footprint across X (m): the ASC rail span plus the leg width. No mast stands inside it. */
-export const BLOCK_FOOTPRINT_HALF_X_M = ASC.span / 2 + ASC.legWidth
+export const footprintHalfXM = (b: Pick<BlockSpec, 'rows'>): number => ascSpanM(b.rows) / 2 + ASC.legWidth
 /** Fence line from a block's centre line, beside the ASC rail (m). */
-const FENCE_OFFSET_M = ASC.span / 2 + 2.4
+const fenceOffsetM = (b: Pick<BlockSpec, 'rows'>): number => ascSpanM(b.rows) / 2 + 2.4
 /** Two fences nearer to each other than this become one (m): a mast with its base must fit between them. */
 const SHARED_FENCE_GAP_M = 2
 /** How far a mast stands outside a block's footprint when there is no neighbour to share the gap with (m). */
@@ -106,9 +106,9 @@ export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'> & {
     const west = blocks[i - 1]
     const east = blocks[i]
     let x: number
-    if (!west) x = east.x - BLOCK_FOOTPRINT_HALF_X_M - MAST_SIDE_CLEARANCE_M
-    else if (!east) x = west.x + BLOCK_FOOTPRINT_HALF_X_M + MAST_SIDE_CLEARANCE_M
-    else x = Math.min((west.x + east.x) / 2, west.x + BLOCK_FOOTPRINT_HALF_X_M + 20)
+    if (!west) x = east.x - footprintHalfXM(east) - MAST_SIDE_CLEARANCE_M
+    else if (!east) x = west.x + footprintHalfXM(west) + MAST_SIDE_CLEARANCE_M
+    else x = Math.min((west.x + east.x) / 2, west.x + footprintHalfXM(west) + 20)
     const zs = new Set<number>([...(west ? zsOf(west) : []), ...(east ? zsOf(east) : [])])
     for (const z of [...zs].sort((a, b) => a - b)) spots.push([x, z])
   }
@@ -157,15 +157,19 @@ export function landsideMastSpots(g: LandsideGraph): [number, number][] {
   // from behind the kiosks out along the queue, to the access road where there is one
   const outerZ = g.access ? g.access.z - MAST_ROADSIDE_M : g.gate.queueHeadZ + MAST_PITCH_M
   for (let z = g.gate.queueHeadZ; z <= outerZ; z += MAST_PITCH_M) spots.push([west, z], [east, z])
-  for (const x of evenly(east, g.gate.eastX)) spots.push([x, g.gate.roadOutZ + MAST_ROADSIDE_M])
+  g.stretches.forEach((s, i) => {
+    const nearX = i === 0 ? (g.dir === 1 ? east : west) : s.outX + g.dir * MAST_ROADSIDE_M
+    const farX = g.stretches[i + 1]?.outX ?? g.gate.eastX
+    for (const x of evenly(Math.min(nearX, farX), Math.max(nearX, farX))) spots.push([x, s.roadOutZ + MAST_ROADSIDE_M])
+  })
   if (g.farExit) {
     // both sides of the way out behind its kiosks, then along the exit road
     const sides = besideGate(gateClusters(g)[1])
     const from = g.gate.queueHeadZ
     for (const x of sides) for (const z of evenly(from, g.exitRoad ? g.exitRoad.z - MAST_ROADSIDE_M : from + MAST_PITCH_M)) spots.push([x, z])
-    if (g.exitRoad) for (const x of evenly(sides[1], g.exitRoad.toX)) spots.push([x, g.exitRoad.z + MAST_ROADSIDE_M])
+    if (g.exitRoad) for (const x of evenly(Math.min(sides[g.dir === 1 ? 1 : 0], g.exitRoad.toX), Math.max(sides[g.dir === 1 ? 1 : 0], g.exitRoad.toX))) spots.push([x, g.exitRoad.z + MAST_ROADSIDE_M])
   }
-  if (g.access) for (const x of evenly(east, g.access.fromX)) spots.push([x, g.access.z + MAST_ROADSIDE_M])
+  if (g.access) for (const x of g.dir === 1 ? evenly(east, g.access.fromX) : evenly(g.access.fromX, west)) spots.push([x, g.access.z + MAST_ROADSIDE_M])
   return spots.filter(([x, z]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M)
 }
 
@@ -216,7 +220,7 @@ const laneYaw = (kind: GateLaneSlot['kind']): number => (kind === 'out' ? 0 : Ma
 export function gatePlacements(g: LandsideGraph): InfraPlacement[] {
   const out = gateClusters(g).flatMap((slots) => clusterPlacements(slots, g.gate.kioskZ))
   // control office: west of the lanes, its window side facing east (the lanes)
-  out.push(place('gate-office', g.gate.westX - 14, g.gate.kioskZ, Math.PI / 2))
+  out.push(place('gate-office', g.gate.westX - 14 * g.dir, g.gate.kioskZ, (g.dir * Math.PI) / 2))
   return out
 }
 
@@ -235,9 +239,10 @@ function clusterPlacements(slots: GateLaneSlot[], z: number): InfraPlacement[] {
 
 /** Office, workshop and substation in the landside area west of the gate (only when there is a landside). */
 export function buildingPlacements(g: LandsideGraph): InfraPlacement[] {
-  const x = g.gate.westX - 48
+  const x = g.gate.westX - 48 * g.dir
   const z = g.gate.kioskZ
-  return [place('building-control', x, z + 4, Math.PI / 2), place('building-workshop', x, z + 52, Math.PI / 2), place('building-substation', x, z - 24, Math.PI / 2)]
+  const yaw = (g.dir * Math.PI) / 2
+  return [place('building-control', x, z + 4, yaw), place('building-workshop', x, z + 52, yaw), place('building-substation', x, z - 24, yaw)]
 }
 
 export function quayPlacements(config: ScenarioConfig): InfraPlacement[] {
@@ -257,11 +262,11 @@ export function yardPlacements(input: InfraLayoutInput): InfraPlacement[] {
   for (const b of input.blocks) {
     const z0 = railStartZ(b)
     const z1 = railEndZ(b)
-    for (const dx of [-ASC.span / 2, ASC.span / 2]) out.push(...runAlongZ('yard-asc-rail', z0, z1, b.x + dx, SEGMENT_M))
+    for (const dx of [-ascSpanM(b.rows) / 2, ascSpanM(b.rows) / 2]) out.push(...runAlongZ('yard-asc-rail', z0, z1, b.x + dx, SEGMENT_M))
     for (const side of [-1, 1]) {
       // blocks close together share one fence halfway, where two would stand under a metre apart (#563)
-      const near = input.blocks.find((o) => (o.x - b.x) * side > 0 && (o.x - b.x) * side < 2 * FENCE_OFFSET_M + SHARED_FENCE_GAP_M)
-      const x = Math.round((near ? (b.x + near.x) / 2 : b.x + side * FENCE_OFFSET_M) * 10) / 10
+      const near = input.blocks.find((o) => (o.x - b.x) * side > 0 && (o.x - b.x) * side < 2 * fenceOffsetM(b) + SHARED_FENCE_GAP_M)
+      const x = Math.round((near ? (b.x + near.x) / 2 : b.x + side * fenceOffsetM(b)) * 10) / 10
       if (seenFence.has(x)) continue
       seenFence.add(x)
       out.push(...runAlongZ('yard-fence', z0, z1, x, FENCE_SEGMENT_M))

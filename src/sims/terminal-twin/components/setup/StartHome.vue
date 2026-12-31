@@ -195,22 +195,43 @@ onBeforeUnmount(() => window.clearTimeout(preload))
               >{{ t('home.soon') }}</span>
             </label>
           </div>
-          <details
-            v-if="place.version.planned"
-            class="assumed"
-            data-testid="tt-home-assumed"
-          >
-            <summary>{{ t('home.assumed') }}</summary>
-            <ul>
-              <li
-                v-for="key in place.version.planned.assumed"
-                :key="key"
-              >
-                {{ t(key) }}
-              </li>
-            </ul>
-          </details>
         </fieldset>
+
+        <details
+          v-if="place.version.assumed || place.version.simplified"
+          class="assumed"
+          data-testid="tt-home-assumed"
+        >
+          <summary>{{ t(place.version.simplified ? 'home.assumedAndSimplified' : 'home.assumed') }}</summary>
+          <p
+            v-if="place.version.simplified"
+            class="part"
+          >
+            {{ t('home.simplified') }}
+          </p>
+          <ul v-if="place.version.simplified">
+            <li
+              v-for="key in place.version.simplified"
+              :key="key"
+            >
+              {{ t(key) }}
+            </li>
+          </ul>
+          <p
+            v-if="place.version.simplified"
+            class="part"
+          >
+            {{ t('home.assumed') }}
+          </p>
+          <ul>
+            <li
+              v-for="key in place.version.assumed"
+              :key="key"
+            >
+              {{ t(key) }}
+            </li>
+          </ul>
+        </details>
 
         <fieldset data-testid="tt-home-scenarios">
           <legend>{{ t('home.scenario') }}</legend>
@@ -596,6 +617,11 @@ legend {
 
 .assumed summary:focus-visible {
   box-shadow: var(--tt-ring);
+}
+
+.assumed .part {
+  margin: 0.5rem 0 0;
+  color: var(--tt-text);
 }
 
 .assumed ul {

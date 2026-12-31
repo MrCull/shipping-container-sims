@@ -95,6 +95,7 @@ block X from `deriveBlockXs`.
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
 | `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout, 15 SHC for the ships + 8 for the trucks; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s, at most 45 per window; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
 | `TTI Algeciras 2028, normal day` and `TTI Algeciras 2028, peak day` (`TTI_2028_PRESET_NAME`, `TTI_2028_PEAK_DAY_PRESET_NAME`) | The planned terminal (#601, `tti-algeciras/layout.2028.ts`): 10 STS (STS101 to STS110), 22 blocks, 29 SHC, all for the ships, 896 more reefer places in the new blocks, trucks at the block ends, out at the south (`gate.outAt`, `exitRoad`), no trains yet (#600). Ships, trucks and starting yard of today's day of the same name |
+| `London Gateway, normal day` and `London Gateway, peak day` | #602, `terminals/london-gateway/`: 1,690 m, 16 STS, 39 blocks at their measured places (30 to 49 bays, `blockBays` and `yardPlacement.at`) x 2 ASC x 10 rows x 5 tiers, 60 SHC, one reefer rack a block, trucks at six places a block, gate 6 in / 6 out 820 m past the west end (`gate.end: 'high-x'`), stepped truck road. Four ships (4,500 moves), or five within an hour (8,800). No trains yet. The figures are tagged [V], [M] or [A] in the files; the start screen lists the assumed ones |
 
 The TTI presets have trains (#564, all [A]): one a day from 08:30 to 14:30, on the peak day a second from 20:00 to 02:00.
 The first one arrives when the first ship berths: keep that when a day or a version has other ship times (`tests/trains.test.ts`).
@@ -138,8 +139,8 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 - **Identity.** `config.site` (`terminalId`, `versionId`, `dayId`) says where a config stands; the engine ignores it. `terminalOf(config)` reads
   it, falls back on the preset name for a save made before it existed, and is null for test benches and unknown ids (generic coast).
 - Preset names are technical ids: they are in saves, experiment files and the event-log hash, so never rename one.
-- A version with no scenarios is "Coming soon": London Gateway (#602) today.
-- `planned: { assumed }` marks a version of the future: the start screen lists the assumed figures (no "planned" label: the owner's wish), and its
+- A version with no scenarios is "Coming soon"; none is today. `assumed` and `simplified` of a version are listed on the start screen.
+- `planned: true` marks a version of the future (no "planned" label: the owner's wish), and its
   runs start on the version's own `startDate` (`modules/startDate.ts#startDateOf`), not in the current week.
 - **Looks** are fetched when needed ([rendering-3d.md](rendering-3d.md)), so another terminal adds only its data and picture links to the first
   download. `constants.ts` holds TTI's scenery figures too (`TTI_GROUND`, `ROCK`, `SURROUNDINGS`); `SURROUNDINGS` repeats
@@ -163,7 +164,7 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 `scenario/layout.ts`, pure. Presets and the setup dialog derive positions from counts; fixtures keep hand-placed layouts.
 
 - `deriveBlockXs(quayM, n, placement?)`: block centres evenly spaced and centred on the quay at pitch
-  `max(BLOCK_FRONTAGE_M 31, min(BLOCK_PITCH_M 40, quayM / n))`, rounded to 0.1 m. With `yard.placement` (`{firstBlockX, pitchM}`, #563)
+  `max(BLOCK_FRONTAGE_M 31, min(BLOCK_PITCH_M 40, quayM / n))`, rounded to 0.1 m. `yard.placement.at` gives each block's centre instead (London Gateway, #602). With `yard.placement` (`{firstBlockX, pitchM}`, #563)
   they start there at that pitch, and block count and quay length leave them in place. The TTI presets set it to 150 and 31 m
   (`TTI_YARD_PLACEMENT`, from the aerial photo). It measures from the quay's end, not from the paved corner 70 m further north, which TTI
   does not have: from there the peak day's gate would stand in the water.
@@ -199,10 +200,11 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 | duplicate id, negative counts, transshipment-in > discharge, bad arrival, maxSts < 1 | `duplicateId counts tsIn arrival maxSts` | no |
 | boxes > `cellCapacity(spec)` (hull profile) | `setup.check.capacity` | no |
 | blocks > 40; blocks x 31 m > quay | `setup.check.blocks`; `setup.check.frontage` | yes |
-| per block: bays 1 to 80, tiers 1 to 6, pads 1 to 5, stalls 0 to 5 (25.4 m ASC span at 5.5 m pad and 4.5 m stall pitch) | `setup.check.block` | yes |
+| per block: bays 1 to 80, tiers 1 to 6, pads 1 to 5, stalls 0 to 5, or 6 with ten rows (`maxTransferStalls`: 4.5 m each under the ASC span; pads 5.5 m) | `setup.check.block` | yes |
 | with `yard.placement`: a block that reaches past an end of the quay | `setup.check.blockOffQuay` | no |
 | reefer racks not an integer from 0, or longer (4 bays each) than the block; racks and powered rows in one block | `setup.check.reeferRacks`; `setup.check.racksAndRows` | no |
-| powered row outside 1 to `BLOCK_ROWS`; reefers with no racks and no powered rows | `poweredRows`; `reeferNoPower`, `reeferShare` | no |
+| `yard.rows` outside 8 to 10 | `setup.check.yardRows` | no |
+| powered row outside 1 to `yard.rows`; reefers with no racks and no powered rows | `poweredRows`; `reeferNoPower`, `reeferShare` | no |
 | yard reserve outside 0 to 0.5; release-ahead not integer 0 to 20 | `yardReserve`; `loadReleaseAhead` | yes |
 | SHC > 120; peak trucks/h > 600 | `shcCount`; `trucks` | yes |
 | `empty` or `warmup` start without landside | `setup.check.startNeedsLandside` | yes |

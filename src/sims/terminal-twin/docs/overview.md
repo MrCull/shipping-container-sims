@@ -54,7 +54,7 @@ Vessel volumes scale with `terminals/tti-algeciras/days.ts#TTI_MOVES_SCALE` (1 s
 | Hatch panel | `HatchPanelState` | lifted to a quay laydown; not a container |
 | SHC | `ShcState` | lane graph, whole-trip planning, conflict-zone reservations, queue areas, parking |
 | WTP pad | `WtpPadState` | waterside handover between SHC and ASC |
-| Yard block / slot | `YardBlockState`, `YardSlotState` | 8 rows, 20 ft bays, tier limit; 40 ft box spans 2 bays |
+| Yard block / slot | `YardBlockState`, `YardSlotState` | 8 rows (London Gateway 10), 20 ft bays, tier limit; 40 ft box spans 2 bays |
 | ASC | `AscState` | 1 or 2 per block on a shared rail; waterside pads and landside stalls |
 | Truck | `TruckState` | gate queue, kiosk, holding positions, transfer stall or truck place, exit |
 | Truck shuttle | `LandCarrierState` | with `landside.handover` (#577): between truck places and landside pads, on a road of its own |

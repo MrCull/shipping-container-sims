@@ -3,7 +3,7 @@
  * the terminal's (`TerminalScenery.groundStore`); this module says what ground is free and what such a store holds. The
  * boxes are drawn by the scene's own `ContainerInstancer` and the trailers by the landside lot's mesh, so neither adds a draw call.
  */
-import { ASC } from './equipmentDims'
+import { ascSpanM } from '../engine'
 import type { ParkedTrailer, Rect } from './landsideLot'
 import type { SceneModel } from './sceneModel'
 import type { ContainerSize } from '../scenario/types'
@@ -56,7 +56,7 @@ export function groundSiteOf(model: SceneModel): GroundSite | null {
   const first = blockList.reduce((a, b) => (b.x < a.x ? b : a))
   const nodes = Object.values(graph.nodes)
   return {
-    yardX: first.x - ASC.span / 2,
+    yardX: first.x - ascSpanM(first.rows) / 2,
     yardZ0: first.wtpZ,
     roadZ: landside.gate.roadInZ,
     landZ: landside.gate.spawnZ,

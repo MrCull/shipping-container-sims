@@ -4,7 +4,7 @@
  * the two together into the `ScenarioConfig` the engine reads. Types only, no THREE; how a terminal looks is `looks.ts`.
  */
 import type { MessageKey } from '../i18n/messages'
-import type { AccessRoadConfig, AppointmentConfig, ApronLayout, EmptyPoolConfig, ExitRoadConfig, GateConfig, HoldingConfig, LayoutConfig, PlanPaceConfig, PortRotation, RailConfig, StsCraneClass, TrainTimes, VesselConfig, Weights, YardPlacement, YardStartConfig } from '../scenario/types'
+import type { AccessRoadConfig, AppointmentConfig, ApronLayout, ContainerSize, EmptyPoolConfig, ExitRoadConfig, GateConfig, HoldingConfig, LayoutConfig, PlanPaceConfig, PortRotation, RailConfig, StsCraneClass, TrainTimes, VesselConfig, Weights, YardPlacement, YardStartConfig } from '../scenario/types'
 
 interface HoistPace {
   vMax: number
@@ -32,7 +32,14 @@ export interface TerminalLayout {
   /** WTP pads across a block, in each row. */
   padsPerRow: number
   blocks: number
+  /** 20 ft bays of a block; with `blockBays` of a block added later. */
   bays: number
+  /** Bays block by block, where they differ (#602); absent = `bays` everywhere. */
+  blockBays?: readonly number[]
+  /** Rows of boxes across a block (`YardConfig.rows`); absent = 8. */
+  rows?: number
+  /** Truck places at the end of each block; absent = 5. */
+  truckPlaces?: number
   /** The bay count comes from a published capacity, not a layout drawing: the setup dialog says so. */
   baysDerived?: boolean
   tiers: number
@@ -53,7 +60,9 @@ export interface TerminalLayout {
   /** SHC queue areas (TT-R12). */
   queueAreas: { stsCapacity: number; blockCapacity: number }
   /** `outAt`: where trucks leave, see `GateConfig.outAt`; absent = beside the way in. */
-  gate: Pick<GateConfig, 'inLanes' | 'outLanes' | 'outAt'>
+  gate: Pick<GateConfig, 'inLanes' | 'outLanes' | 'outAt' | 'end' | 'distanceM' | 'oogLane'>
+  /** `stepped`: the truck road follows the ends of the blocks past a wide gap (`LandsideConfig.truckRoad`). */
+  truckRoad?: 'straight' | 'stepped'
   /** Truck places beside the gate, served by shuttle carriers (#577); absent = trucks are served at the block ends. */
   truckArea?: { places: number; fetchAhead: boolean }
   /** Tracks, trains' make-up and machines (#564); needs `truckArea`. A day brings the timetable. Absent = no trains. */
@@ -73,6 +82,8 @@ export interface OperatingDay {
   ships(movesScale?: number): VesselConfig[]
   /** Multiplier on the default hourly truck profile. */
   truckScale: number
+  /** Trucks an hour from midnight on, before `truckScale`; absent = `DEFAULT_HOURLY_PROFILE`. */
+  truckProfile?: readonly number[]
   /** Shuttle carriers that serve the trucks beside the gate; only with the layout's `truckArea`. */
   landShuttles?: number
   /** Trains of the day; only with the layout's `rail`. */
@@ -85,6 +96,9 @@ export interface OperatingDay {
   emptyPool?: EmptyPoolConfig
   /** Share of the full boxes that are reefers (R19). */
   reeferShare?: number
+  /** Share of the discharged boxes that are empty, and the sizes of all boxes; absent = `DEFAULT_CARGO`. */
+  emptyShare?: number
+  sizeMix?: Weights<ContainerSize>
   /** Shipping line mix of the boxes (#561); absent = the generic `DEFAULT_LINE_WEIGHTS`. */
   lines?: Weights<string>
   /** Port rotation of the service (spec #106): sets POL and POD; absent = the generic default rotation. */
@@ -121,8 +135,11 @@ interface VersionLabel {
 export interface ReadyVersion extends VersionLabel {
   /** Date of sim t = 0 (yyyy-mm-dd). */
   startDate: string
-  /** A version of the future: the start screen lists what is assumed. Its runs start on `startDate`, not on today's date. */
-  planned?: { assumed: readonly MessageKey[] }
+  /** A version of the future: its runs start on `startDate`, not on today's date. */
+  planned?: boolean
+  /** What is assumed, and what is simpler than at the real terminal: listed on the start screen. */
+  assumed?: readonly MessageKey[]
+  simplified?: readonly MessageKey[]
   layout: TerminalLayout
   /** The first is chosen where the wanted day does not exist. */
   scenarios: readonly CatalogueScenario[]

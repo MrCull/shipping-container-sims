@@ -227,7 +227,7 @@ segments (twin blocks), landside road zones. A parked twin-block ASC holds its r
 
 ## Yard
 
-`YardBlockState`: `id`, `bays`, `rows` (always `BLOCK_ROWS` = 8), `tiers`, `heights[]` and `topVessels[]` (flat,
+`YardBlockState`: `id`, `bays`, `rows` (`yard.rows`, else `BLOCK_ROWS` = 8), `tiers`, `heights[]` and `topVessels[]` (flat,
 index `(bay-1)*rows + (row-1)`, `engine/yardLayout.ts#stackIndex`), `progressAt?` (last ASC job start;
 `yard.no-progress`). **Claimed slots count in `heights`**: a slot is claimed when allocated and stacked later.
 

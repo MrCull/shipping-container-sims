@@ -9,7 +9,7 @@ import { t } from '../i18n/messages'
 import { validateContainerProps } from './containerProps'
 import { validateRob } from './robBays'
 import { isLoadStowage, LOAD_STOWAGES } from './loadBooking'
-import { BAYS_PER_RACK, BLOCK_ROWS } from '../engine/yardLayout'
+import { BAYS_PER_RACK, extraSpanM, maxTransferStalls, yardRows } from '../engine/yardLayout'
 import { BLOCK_FRONTAGE_M, SCALE_LIMITS, STRESS_SCALE } from './limits'
 import { validateOverrides, type CheckMessage, type OverrideCheck } from './overrides'
 import { MAX_LOAD_RELEASE_AHEAD, MAX_YARD_RESERVE, type ScenarioConfig, type SubsystemModes } from './types'
@@ -45,10 +45,14 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   const blocks = config.yard?.blocks ?? []
   const L = config.quay.lengthM
   const lim = SCALE_LIMITS
-  if (blocks.length > 0) {
+  const rows = yardRows(config)
+  if (blocks.length > 0 && (!Number.isInteger(rows) || rows < lim.rows.min || rows > lim.rows.max)) err('setup.check.yardRows', { min: lim.rows.min, max: lim.rows.max })
+  else if (blocks.length > 0) {
+    const frontage = BLOCK_FRONTAGE_M + extraSpanM(rows)
+    const maxStalls = maxTransferStalls(rows)
     if (blocks.length > lim.blocks.max) err('setup.check.blocks', { min: lim.blocks.min, max: lim.blocks.max })
-    else if (blocks.length * BLOCK_FRONTAGE_M > L)
-      err('setup.check.frontage', { count: blocks.length, length: blocks.length * BLOCK_FRONTAGE_M, quay: L })
+    else if (blocks.length * frontage > L)
+      err('setup.check.frontage', { count: blocks.length, length: blocks.length * frontage, quay: L })
     blocks.forEach((b, i) => {
       const bays = b.bays ?? 20
       const tiers = b.tiers ?? 5
@@ -58,12 +62,12 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
         !Number.isInteger(bays) || bays < lim.bays.min || bays > lim.bays.max ||
         !Number.isInteger(tiers) || tiers < lim.tiers.min || tiers > lim.tiers.max ||
         !Number.isInteger(pads) || pads < 1 || pads > lim.pads ||
-        !Number.isInteger(stalls) || stalls < 0 || stalls > lim.stalls
+        !Number.isInteger(stalls) || stalls < 0 || stalls > maxStalls
       if (bad)
-        err('setup.check.block', { n: i + 1, maxBays: lim.bays.max, maxTiers: lim.tiers.max, maxPads: lim.pads, maxStalls: lim.stalls })
-      if (config.yard?.placement && (b.x < BLOCK_FRONTAGE_M / 2 || b.x > L - BLOCK_FRONTAGE_M / 2)) err('setup.check.blockOffQuay', { n: i + 1 })
+        err('setup.check.block', { n: i + 1, maxBays: lim.bays.max, maxTiers: lim.tiers.max, maxPads: lim.pads, maxStalls })
+      if (config.yard?.placement && (b.x < frontage / 2 || b.x > L - frontage / 2)) err('setup.check.blockOffQuay', { n: i + 1 })
       else if (b.x < 0 || b.x > L) warn('setup.check.blockOffQuay', { n: i + 1 })
-      if ((b.poweredRows ?? []).some((r) => !Number.isInteger(r) || r < 1 || r > BLOCK_ROWS)) err('setup.check.poweredRows', { n: i + 1, rows: BLOCK_ROWS })
+      if ((b.poweredRows ?? []).some((r) => !Number.isInteger(r) || r < 1 || r > rows)) err('setup.check.poweredRows', { n: i + 1, rows })
       const racks = b.reeferRacks ?? 0
       if (!Number.isInteger(racks) || racks < 0 || racks * BAYS_PER_RACK > bays) err('setup.check.reeferRacks', { n: i + 1, bays: Math.max(0, racks) * BAYS_PER_RACK })
       else if (racks > 0 && (b.poweredRows ?? []).length > 0) err('setup.check.racksAndRows', { n: i + 1 })

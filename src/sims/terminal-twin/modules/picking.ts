@@ -105,7 +105,7 @@ export function gatehouseBounds(model: SceneModel): EntityBounds[] {
     return [{ x: (x0 + x1) / 2, y: GATE_CANOPY.y, z, sx: x1 - x0, sy: GATE_CANOPY.sy, sz: GATE_CANOPY.sz, yaw: 0 }, ...kiosks]
   })
   return [
-    { x: g.gate.westX - GATE_OFFICE.westM, y: GATE_OFFICE.sy / 2, z, sx: GATE_OFFICE.sx, sy: GATE_OFFICE.sy, sz: GATE_OFFICE.sz, yaw: 0 },
+    { x: g.gate.westX - GATE_OFFICE.westM * g.dir, y: GATE_OFFICE.sy / 2, z, sx: GATE_OFFICE.sx, sy: GATE_OFFICE.sy, sz: GATE_OFFICE.sz, yaw: 0 },
     ...gates,
   ]
 }

@@ -20,7 +20,7 @@ async function openDialog(page: Page) {
 
 test('the dialog offers every preset and marks the TTI bay count as an assumption', { tag: '@setup' }, async ({ page }) => {
   const dialog = await openDialog(page)
-  for (const name of ['TTI Algeciras baseline', 'Small automated', 'TTI Algeciras, peak day', 'TTI Algeciras 2028, normal day', 'TTI Algeciras 2028, peak day']) {
+  for (const name of ['TTI Algeciras baseline', 'Small automated', 'TTI Algeciras, peak day', 'TTI Algeciras 2028, normal day', 'TTI Algeciras 2028, peak day', 'London Gateway, normal day', 'London Gateway, peak day']) {
     await expect(dialog.locator(`[data-testid="tt-preset-card"][data-scenario="${name}"]`)).toBeVisible()
   }
   await pickScenario(dialog, 'TTI Algeciras baseline')
@@ -48,8 +48,8 @@ test('two tabs with counts from the data; the detail pane shows chips and sketch
   const dialog = await openDialog(page)
   await dialog.getByTestId('tt-tab-scenarios').click()
   const cards = dialog.getByTestId('tt-preset-card')
-  await expect(cards).toHaveCount(5)
-  await expect(dialog.getByTestId('tt-count-scenarios')).toHaveText('5')
+  await expect(cards).toHaveCount(7)
+  await expect(dialog.getByTestId('tt-count-scenarios')).toHaveText('7')
   // The technical name is not on the list rows, only in the detail pane.
   await expect(cards.first()).not.toContainText('Small automated')
   await pickScenario(dialog, 'TTI Algeciras, peak day')

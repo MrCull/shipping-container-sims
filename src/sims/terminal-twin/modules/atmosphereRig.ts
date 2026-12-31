@@ -17,6 +17,7 @@ import { glowTexture } from './glowTexture'
 import { MAX_MASTS, mastSpots } from './infrastructureLayout'
 import { EnvironmentCache, environmentIntensity, skyColours } from './skyEnvironment'
 import { createSkyDome, createSkyUniforms, setDisplayColour } from './skyDome'
+import type { TerminalScenery } from '../terminals/sceneryTypes'
 import { aimSunShadow, shadowBoxFor, ShadowSchedule, type GroundBounds } from './sunShadow'
 
 const DAY = { horizon: new THREE.Color('#ccdce8'), zenith: new THREE.Color('#3873bd'), hemiSky: new THREE.Color('#cfe2fa'), hemiGround: new THREE.Color('#5a5248'), sun: new THREE.Color('#ffedd2') }
@@ -109,14 +110,15 @@ export class AtmosphereRig {
   constructor(
     scene: THREE.Scene,
     private model: SceneModel,
-    /** Fog far distance (m): the scenery's own, so the farthest backdrop piece stays hazy rather than erased. */
-    fogFarM = 9000,
+    /** The scenery's own: fog that leaves the farthest backdrop piece hazy rather than erased, the water's colour, and where the sun stands. */
+    private place: Pick<TerminalScenery, 'fogFarM' | 'waterTint' | 'sunOverWater'> = { fogFarM: 9000 },
   ) {
     this.scene = scene
     const dome = createSkyDome(this.sky)
     scene.add(dome)
     this.disposables.push(dome.geometry, dome.material)
-    this.fog.far = fogFarM
+    this.fog.far = place.fogFarM
+    if (place.waterTint) this.sky.waterTint.value.set(...place.waterTint)
     scene.fog = this.fog
     this.sun.castShadow = true
     scene.add(this.hemi, this.sun, this.sun.target)
@@ -222,7 +224,8 @@ export class AtmosphereRig {
     setFloodGlow(l.floodGlow)
     this.sun.castShadow = l.shadows && this.shadowsAllowed
     const p = sunPosition(l)
-    this.toSun.set(p.x, p.y, p.z).normalize()
+    const side = this.place.sunOverWater ? -1 : 1
+    this.toSun.set(side * p.x, p.y, side * p.z).normalize()
     this.sky.sunDirection.value.copy(this.toSun)
     if (!this.sun.castShadow) this.sun.position.copy(this.toSun).lerp(LAMPS_FROM, 1 - d).multiplyScalar(300).add(this.sun.target.position)
     this.shadowSchedule.invalidate()

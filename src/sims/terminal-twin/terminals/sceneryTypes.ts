@@ -44,6 +44,10 @@ export interface TerminalScenery {
   apronNorthM?: number
   /** Fog far distance (m): far enough that the farthest scenery is hazy, not erased. */
   fogFarM: number
+  /** Multiplies the water's own red, green and blue; absent = clear blue sea. */
+  waterTint?: readonly [number, number, number]
+  /** The quay faces the midday sun, which then stands over the water; absent = it stands behind the terminal. */
+  sunOverWater?: boolean
   /**
    * Where the opening camera stands relative to the overview target (scene metres, +z landward). A low, seaward-facing
    * pose shows the scenery on the horizon; absent = the generic three-quarter pose from above.

@@ -9,14 +9,16 @@ import { BLOCK_ROWS, rackZs, REEFER_MAX_TIERS, rowX, ROW_PITCH_M, type BlockSpec
 import { BLACK, createPaintedMaterial, own, PartPainter, type Finish, type Point } from './paintedParts'
 import { ParkedVehicles } from './parkedVehicles'
 
-/** Half the rack's width across the block, and half its depth along it (m): the boxes' ends stand 2.28 m from its middle. */
-const HALF_W = (BLOCK_ROWS / 2) * ROW_PITCH_M
+/** Half the rack's depth along the block (m): the boxes' ends stand 2.28 m from its middle. */
 const HALF_D = 1.05
 /** Height of a deck above the one below (m): a high-cube box. */
 const TIER_M = 2.9
 const RAIL_M = 1.1
-/** The stair takes the last stretch of one half of the rack. */
-const STAIR_X0 = HALF_W - 3.3
+/** The rack over `rows` rows: half its width across the block, where the stair in one half starts (m), and its columns. */
+function acrossOf(rows: number) {
+  const HALF_W = (rows / 2) * ROW_PITCH_M
+  return { HALF_W, STAIR_X0: HALF_W - 3.3, frames: Array.from({ length: rows + 1 }, (_, i) => (i - rows / 2) * ROW_PITCH_M) }
+}
 
 const STEEL = own('#a3a9ad', 0.55)
 const GRATING = own('#6f767b', 0.8)
@@ -45,10 +47,9 @@ function post(p: PartPainter, x: number, z: number, y0: number, y1: number, half
   p.face([[x - half, y0, z - half], [x - half, y0, z + half], [x - half, y1, z + half], [x - half, y1, z - half]], f)
 }
 
-const frames = Array.from({ length: BLOCK_ROWS + 1 }, (_, i) => (i - BLOCK_ROWS / 2) * ROW_PITCH_M)
-
 /** The rack from nearby, its middle at the origin, the block's rows along x. */
-export function nearRackGeometry(): THREE.BufferGeometry {
+export function nearRackGeometry(rows = BLOCK_ROWS): THREE.BufferGeometry {
+  const { HALF_W, STAIR_X0, frames } = acrossOf(rows)
   const p = new PartPainter()
   const topRail = deckY(REEFER_MAX_TIERS - 1) + RAIL_M
   p.box(-HALF_W - 0.2, HALF_W + 0.2, 0, 0.12, -HALF_D - 0.2, HALF_D + 0.2, KERB, own('#8b8d8a', 0.95))
@@ -116,7 +117,8 @@ export function nearRackGeometry(): THREE.BufferGeometry {
 }
 
 /** The rack from far off, and its shadow. */
-export function farRackGeometry(): THREE.BufferGeometry {
+export function farRackGeometry(rows = BLOCK_ROWS): THREE.BufferGeometry {
+  const { HALF_W, frames } = acrossOf(rows)
   const p = new PartPainter()
   const top = deckY(REEFER_MAX_TIERS - 1) + RAIL_M
   for (const x of frames.filter((_, i) => i % 2 === 0)) for (const z of [-HALF_D, HALF_D]) post(p, x, z, 0, top, 0.1, STEEL)
@@ -133,7 +135,8 @@ export function farRackGeometry(): THREE.BufferGeometry {
 
 /** The racks of every block; null when none has one. */
 export function buildReeferRacks(blocks: readonly BlockSpec[], track: <T extends { dispose(): void }>(thing: T) => T): ParkedVehicles | null {
-  const spots = blocks.flatMap((b) => rackZs(b).map((z) => ({ x: (rowX(b, 1) + rowX(b, BLOCK_ROWS)) / 2, z, yaw: 0 })))
+  const spots = blocks.flatMap((b) => rackZs(b).map((z) => ({ x: (rowX(b, 1) + rowX(b, b.rows)) / 2, z, yaw: 0 })))
   if (spots.length === 0) return null
-  return new ParkedVehicles(spots, { name: 'reeferRacks', near: nearRackGeometry(), far: farRackGeometry(), material: createPaintedMaterial(), y: 0, paint: {} }, track)
+  const { rows } = blocks[0]!
+  return new ParkedVehicles(spots, { name: 'reeferRacks', near: nearRackGeometry(rows), far: farRackGeometry(rows), material: createPaintedMaterial(), y: 0, paint: {} }, track)
 }

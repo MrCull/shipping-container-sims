@@ -167,8 +167,10 @@ const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.
         data-testid="tt-plan-gate"
       >
         <rect
+          v-for="(road, i) in plan.gate.roads"
+          :key="i"
           class="roads"
-          v-bind="rect(plan.gate.roads)"
+          v-bind="rect(road)"
         />
         <rect
           class="gate"

@@ -46,6 +46,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/trains-report.md](reports/trains-report.md) | Trains with and without: ready in time, truck visits, ship moves and boxes moved out of the way (engine 0.92.0 to 0.94.0). |
 | [reports/reefer-racks-report.md](reports/reefer-racks-report.md) | Reefer racks at the truck end instead of powered rows: moves per hour, yard crane driving and truck visits (engine 0.93.0). |
 | [reports/tti-2028-report.md](reports/tti-2028-report.md) | TTI Algeciras as planned for 2028 beside today's: ship moves, truck visits and plan times over 8 paired seeds (engine 0.94.0). |
+| [reports/london-gateway-report.md](reports/london-gateway-report.md) | London Gateway: both full days, why four quay cranes a ship, predicted times, the cost of its 3D view beside TTI's, and the acceptance tests of its reference pack (engine 0.94.0). |
 | [reports/pad-rows-report.md](reports/pad-rows-report.md) | A second row of WTP pads: moves per hour, overlaps and plan times with one row and two (engine 0.88.0). |
 | [reports/yard-crane-hoist-report.md](reports/yard-crane-hoist-report.md) | Yard cranes at the published hoist speed: quay crane pace against TTI's 28, where a crane's time goes, plan times (#571). |
 | [reports/bridge-forward-report.md](reports/bridge-forward-report.md) | The largest ships with the bridge forward: moves per hour, boom passes and drawing cost before and after (engine 0.89.0). |
