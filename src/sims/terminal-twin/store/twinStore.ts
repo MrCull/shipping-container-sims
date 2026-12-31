@@ -10,7 +10,7 @@ import type { ViewPresetName } from '../modules/viewPresets'
 import type { CameraPose } from '../modules/cameraKeys'
 import type { CameraKey } from '../modules/shortcuts'
 import { defineStore } from 'pinia'
-import { computed, markRaw, ref, shallowRef, triggerRef, watch } from 'vue'
+import { computed, markRaw, reactive, ref, shallowRef, triggerRef, watch } from 'vue'
 import { useAudioStore } from '@/stores/audio'
 import { fixtures } from '../scenario/fixtures'
 import { type ScenarioOverrides } from '../scenario/overrides'
@@ -41,6 +41,7 @@ import { createFormatter } from '../i18n/format'
 import { t, type MessageKey, type MessageParams } from '../i18n/messages'
 import { defaultStartDate } from '../modules/time'
 import { DEFAULT_SCENARIO_NAME } from '../terminals'
+import { readLastScenario } from '../modules/lastScenario'
 import { NO_OVERLAYS, type OverlayState } from '../modules/overlays'
 import type { RenderedLivery, SceneStats } from '../modules/sceneRenderer'
 import { CuePlanner } from '../modules/cues'
@@ -74,6 +75,8 @@ const TAP_LABEL_MS = 6000
 export interface ScenarioChoice {
   /** Fixture or preset name. */
   name: string
+  /** The settings differ from the scenario as shipped: its saves and downloads say so. */
+  edited?: boolean
   seed: number
   /** ISO date-time of sim t = 0. */
   startDateTime: string
@@ -157,7 +160,7 @@ const TOAST_MS = 1600
 const KPI_POLL_MS = 1000
 
 /** localStorage, or null where it is unavailable (private mode, blocked, tests). */
-function browserStorage(): Storage | null {
+export function browserStorage(): Storage | null {
   try {
     return typeof localStorage === 'undefined' ? null : localStorage
   } catch {
@@ -200,12 +203,15 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const phase = ref<TwinPhase>('setup')
   /** Goes up whenever a run starts afresh (a load or a reset), for windows that must not outlive a run. */
   const runCount = ref(0)
-  // #156: a fresh load selects the TTI baseline preset with its own seed (the picker opens on Scenarios)
+  // a fresh load selects the scenario this device started last, else the TTI baseline (#156), with its own seed
+  const firstScenario = readLastScenario(browserStorage()) ?? DEFAULT_SCENARIO_NAME
   const choice = ref<ScenarioChoice>({
-    name: DEFAULT_SCENARIO_NAME,
-    seed: resolveScenario(DEFAULT_SCENARIO_NAME).seed,
+    name: firstScenario,
+    seed: resolveScenario(firstScenario).seed,
     startDateTime: defaultStartDate().toISOString(),
   })
+  /** Settings changed on the start screen or in the dialog, by scenario (`useSetupDraft`), kept until the page closes. */
+  const keptEdits = reactive(new Map<string, string>())
   /** Whether a scenario has been loaded (so the setup dialog can be cancelled). */
   const hasScenario = ref(false)
   /** The loaded scenario has SHCs (shows the SHC overlay toggles). */
@@ -623,7 +629,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       const blob = new Blob([text], { type: file.mime })
       const a = document.createElement('a')
       a.href = URL.createObjectURL(blob)
-      a.download = exportFileName(choice.value.name, choice.value.seed, file.suffix)
+      a.download = exportFileName(choice.value.name, choice.value.seed, file.suffix, choice.value.edited)
       a.click()
       setTimeout(() => URL.revokeObjectURL(a.href), 1000)
     } catch (err) {
@@ -956,8 +962,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   }
 
   function defaultSaveName(type: SaveType): string {
-    const { name, seed, startDateTime } = choice.value
-    return plainSaveName(name, seed, type === 'snapshot' ? fmt.value.clock(startDateTime, displayTime.value).elapsed : undefined)
+    const { name, seed, startDateTime, edited } = choice.value
+    return plainSaveName(name, seed, type === 'snapshot' ? fmt.value.clock(startDateTime, displayTime.value).elapsed : undefined, edited)
   }
 
   /** The save document of the current run: its config, or the engine's full snapshot. */
@@ -1268,6 +1274,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     phase,
     runCount,
     choice,
+    keptEdits,
     hasScenario,
     hasShcs,
     loading,

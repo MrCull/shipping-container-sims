@@ -1,21 +1,26 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtIcon from '../ui/TtIcon.vue'
 import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
 import { useThemeStore } from '../../store/themeStore'
 import { useTwinStore } from '../../store/twinStore'
 import { allMenuArt, menuArt } from '../../modules/menuArt'
-import { pickerModel, scenarioDisplayName, scenarioDurationS, scenarioStats } from '../../modules/scenarioPicker'
+import { presetCopy, scenarioDisplayName, scenarioDurationS, scenarioStats } from '../../modules/scenarioPicker'
+import { DEFAULT_SCENARIO_NAME } from '../../terminals'
+import {
+  DAY_NAMES, placeOf, presetOf, TERMINAL_CATALOGUE, terminalReady, versionOf, versionReady,
+  type CatalogueScenario, type CatalogueTerminal, type CatalogueVersion, type DayId,
+} from '../../terminals/catalogue'
 
 /**
- * The start screen: the title, a card per preset, the size of the chosen run and Start, over a picture of that scenario.
+ * The start screen: the title, the choice of terminal, version (only where there is more than one) and scenario, the size
+ * of the chosen run and Start, over a picture of that scenario. What is offered is data (`terminals/catalogue.ts`); a
+ * terminal or version without scenarios shows as "Coming soon" and cannot be chosen.
  * Shown by `modals/SetupDialog.vue` until a scenario runs; the settings and the test benches open its tabs. The pictures
  * are stills (`modules/menuArt.ts`), so the menu costs no 3D work, and the slow push-in ends by itself.
  */
 defineProps<{
-  /** The chosen scenario differs from the one shipped (edited in the settings). */
-  edited: boolean
   /** The tabs that need fixing before Start, as plain names; empty when none. */
   toFix: string
 }>()
@@ -25,8 +30,41 @@ const d = useSetupDraft()
 const store = useTwinStore()
 const themes = useThemeStore()
 
-const model = computed(() => pickerModel(d.catalogue))
-const isBench = computed(() => !model.value.scenarios.some((s) => s.id === d.name))
+/** Null while a test bench is chosen: benches belong to no terminal. */
+const place = computed(() => placeOf(d.name))
+/** The day the user asked for: a switch of terminal or version keeps it wherever it exists. */
+const wantedDay = ref<DayId | null>(place.value?.scenario.day ?? null)
+/** The version last used at each terminal, and the last scenario, to come back to from a test bench. */
+const lastVersion = new Map<string, string>()
+const lastScenario = ref(DEFAULT_SCENARIO_NAME)
+watch(
+  place,
+  (p) => {
+    if (!p) return
+    lastVersion.set(p.terminal.id, p.version.id)
+    lastScenario.value = p.scenario.preset
+  },
+  { immediate: true },
+)
+
+function pickVersion(version: CatalogueVersion | null): void {
+  const preset = version && presetOf(version, wantedDay.value)
+  if (preset) d.name = preset
+}
+const pickTerminal = (terminal: CatalogueTerminal): void => pickVersion(versionOf(terminal, lastVersion.get(terminal.id)))
+function pickScenario(scenario: CatalogueScenario): void {
+  wantedDay.value = scenario.day
+  d.name = scenario.preset
+}
+/** The picture on a terminal's tile: its first scenario's; none while it is still to come. */
+const tileArt = (terminal: CatalogueTerminal): string | null => {
+  const preset = versionOf(terminal)?.scenarios[0]?.preset
+  return preset ? menuArt(preset).card : null
+}
+const tagline = (preset: string): string => {
+  const copy = presetCopy(preset)
+  return copy ? t(copy.tagline) : ''
+}
 const art = computed(() => menuArt(d.name))
 
 /** Size of the run as it would start, edits included. */
@@ -85,44 +123,131 @@ onBeforeUnmount(() => window.clearTimeout(preload))
         </p>
       </header>
 
-      <fieldset class="cards">
-        <legend>{{ t('home.choose') }}</legend>
-        <label
-          v-for="item in model.scenarios"
-          :key="item.id"
-          class="card"
-          data-testid="tt-preset-card"
-          :data-scenario="item.id"
+      <template v-if="place">
+        <fieldset data-testid="tt-home-terminals">
+          <legend>{{ t('home.terminal') }}</legend>
+          <div class="tiles">
+            <label
+              v-for="terminal in TERMINAL_CATALOGUE"
+              :key="terminal.id"
+              class="tile"
+              :class="{ soon: !terminalReady(terminal) }"
+              data-testid="tt-terminal-tile"
+              :data-terminal="terminal.id"
+            >
+              <input
+                type="radio"
+                name="home-terminal"
+                :value="terminal.id"
+                :checked="terminal.id === place.terminal.id"
+                :disabled="!terminalReady(terminal)"
+                @change="pickTerminal(terminal)"
+              >
+              <img
+                v-if="tileArt(terminal)"
+                :src="tileArt(terminal)!"
+                alt=""
+                width="480"
+                height="270"
+              >
+              <span
+                v-else
+                class="no-art"
+              >{{ t('home.soon') }}</span>
+              <span class="tile-text">
+                <span class="tile-name">{{ t(terminal.name) }}</span>
+                <span class="tile-place">{{ t(terminal.place) }}</span>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset
+          v-if="place.terminal.versions.length > 1"
+          data-testid="tt-home-versions"
         >
-          <input
-            v-model="d.name"
-            type="radio"
-            name="home-scenario"
-            :value="item.id"
-          >
-          <img
-            :src="menuArt(item.id).card"
-            alt=""
-            width="480"
-            height="270"
-          >
-          <span class="card-text">
-            <span class="card-name">{{ item.name }}</span>
-            <span class="card-sum">{{ item.summary }}</span>
-          </span>
-          <TtIcon
-            class="card-check"
-            name="check"
-          />
-        </label>
-        <p
-          v-if="isBench"
-          class="bench"
-          data-testid="tt-home-bench"
-        >
+          <legend>{{ t('home.version') }}</legend>
+          <div class="versions">
+            <label
+              v-for="version in place.terminal.versions"
+              :key="version.id"
+              class="version"
+              :class="{ soon: !versionReady(version) }"
+              :data-version="version.id"
+            >
+              <input
+                type="radio"
+                name="home-version"
+                :value="version.id"
+                :checked="version.id === place.version.id"
+                :disabled="!versionReady(version)"
+                @change="pickVersion(version)"
+              >
+              {{ t(version.label) }}
+              <span
+                v-if="!versionReady(version)"
+                class="badge"
+              >{{ t('home.soon') }}</span>
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset data-testid="tt-home-scenarios">
+          <legend>{{ t('home.scenario') }}</legend>
+          <div class="cards">
+            <label
+              v-for="scenario in place.version.scenarios"
+              :key="scenario.preset"
+              class="card"
+              data-testid="tt-preset-card"
+              :data-scenario="scenario.preset"
+            >
+              <input
+                type="radio"
+                name="home-scenario"
+                :value="scenario.preset"
+                :checked="scenario.preset === d.name"
+                @change="pickScenario(scenario)"
+              >
+              <img
+                :src="menuArt(scenario.preset).card"
+                alt=""
+                width="480"
+                height="270"
+              >
+              <span class="card-text">
+                <span class="card-name">
+                  {{ t(DAY_NAMES[scenario.day]) }}
+                  <span
+                    v-if="d.changed.has(scenario.preset)"
+                    class="badge"
+                  >{{ t('home.changed') }}</span>
+                </span>
+                <span class="card-sum">{{ tagline(scenario.preset) }}</span>
+              </span>
+              <TtIcon
+                class="card-check"
+                name="check"
+              />
+            </label>
+          </div>
+        </fieldset>
+      </template>
+      <div
+        v-else
+        class="bench"
+      >
+        <p data-testid="tt-home-bench">
           {{ t('home.bench', { name: scenarioDisplayName(d.name) }) }}
         </p>
-      </fieldset>
+        <button
+          type="button"
+          data-testid="tt-home-bench-back"
+          @click="d.name = lastScenario"
+        >
+          {{ t('home.benchBack') }}
+        </button>
+      </div>
 
       <dl
         class="facts"
@@ -156,11 +281,19 @@ onBeforeUnmount(() => window.clearTimeout(preload))
           <TtIcon name="alert" /> {{ toFix ? t('setup.footer.fix', { tabs: toFix }) : store.error }}
         </p>
         <p
-          v-else-if="edited"
+          v-else-if="d.edited"
           class="note"
           data-testid="tt-home-edited"
         >
           {{ t('home.edited') }}
+          <button
+            type="button"
+            class="undo"
+            data-testid="tt-home-undo"
+            @click="d.undoEdits()"
+          >
+            {{ t('home.reset') }}
+          </button>
         </p>
       </div>
 
@@ -325,23 +458,146 @@ h2 {
   line-height: 1.5;
 }
 
-.cards {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+fieldset {
   min-width: 0;
   margin: 0;
   padding: 0;
   border: none;
 }
 
-/* The title says what the cards are; screen readers get it from here. */
 legend {
-  position: absolute;
-  width: 1px;
-  height: 1px;
+  margin-bottom: 0.4rem;
+  padding: 0;
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+  font-weight: 600;
+}
+
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* Three beside each other; more wrap onto the next line. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  clip-path: inset(50%);
+  background: var(--tt-surface-raised);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius);
+  cursor: pointer;
+}
+
+.tile img,
+.no-art {
+  width: 100%;
+  height: 4.2rem;
+  object-fit: cover;
+}
+
+.no-art {
+  display: grid;
+  place-items: center;
+  background: var(--tt-surface-sunken);
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-sm);
+  font-weight: 600;
+}
+
+.tile-text {
+  display: flex;
+  flex-direction: column;
+  padding: 0.4rem 0.6rem 0.5rem;
+  line-height: 1.25;
+}
+
+.tile-name {
+  font-size: var(--tt-text-md);
+  font-weight: 650;
+}
+
+.tile-place {
+  color: var(--tt-text-muted);
+  font-size: 0.75rem;
+}
+
+.versions {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 0.2rem;
+  padding: 0.2rem;
+  background: var(--tt-surface-sunken);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius);
+}
+
+.version {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.4rem;
+  border-radius: var(--tt-radius-sm);
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-md);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.version:has(input:checked) {
+  background: var(--tt-surface-raised);
+  box-shadow: inset 0 0 0 1px var(--tt-accent);
+  color: var(--tt-text);
+}
+
+.badge {
+  padding: 0.1rem 0.45rem;
+  background: var(--tt-warn-bg);
+  border-radius: 1rem;
+  color: var(--tt-warn);
+  font-size: var(--tt-text-xs);
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+.soon,
+.soon input {
+  cursor: default;
+}
+
+.tile:not(.soon):hover {
+  border-color: var(--tt-border-strong);
+}
+
+.tile:has(input:checked) {
+  border-color: var(--tt-accent);
+  box-shadow: 0 0 0 1px var(--tt-accent);
+}
+
+.tile:has(input:focus-visible),
+.version:has(input:focus-visible) {
+  box-shadow: var(--tt-ring);
+}
+
+.tile input,
+.version input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
 }
 
 .card {
@@ -419,7 +675,23 @@ legend {
   visibility: visible;
 }
 
+.bench button,
+.undo {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--tt-accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .bench {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
   padding: 0.7rem 0.9rem;
   background: var(--tt-accent-soft);
   border: 1px solid var(--tt-accent);
@@ -573,8 +845,19 @@ legend {
     font-size: clamp(2.4rem, 4vw, 3.4rem);
   }
 
-  .title {
-    gap: 0.5rem;
+  .kicker,
+  .pitch {
+    display: none;
+  }
+
+  .tile img,
+  .no-art {
+    height: 3.4rem;
+  }
+
+  .card img {
+    width: 5.4rem;
+    height: 3rem;
   }
 }
 
@@ -585,15 +868,49 @@ legend {
     padding-bottom: 0;
   }
 
-  .kicker,
-  .pitch,
-  .facts {
+  .facts,
+  .tile img {
     display: none;
   }
 
-  .card img {
-    width: 4.4rem;
-    height: 2.5rem;
+  /* no pictures: "Coming soon" goes under the name */
+  .tile {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+  }
+
+  .no-art {
+    place-items: start;
+    height: auto;
+    padding: 0 0.6rem 0.4rem;
+    background: none;
+    font-size: 0.75rem;
+  }
+
+  .tile:has(.no-art) .tile-text {
+    padding-bottom: 0;
+  }
+
+  .tile:has(.no-art) .tile-place {
+    display: none;
+  }
+
+  .version {
+    min-height: 2rem;
+  }
+
+  .cards {
+    flex-direction: row;
+  }
+
+  .card {
+    flex: 1;
+    padding: 0.5rem 0 0.5rem 0.8rem;
+  }
+
+  .card img,
+  .card-sum {
+    display: none;
   }
 
   .go {
@@ -617,7 +934,7 @@ legend {
   }
 
   .art {
-    height: 17.5rem;
+    height: 13rem;
   }
 
   .art img {
@@ -625,17 +942,17 @@ legend {
   }
 
   .art::after {
-    background: linear-gradient(180deg, transparent 8rem, var(--tt-bg) 17rem);
+    background: linear-gradient(180deg, transparent 5rem, var(--tt-bg) 12.8rem);
   }
 
   .menu {
     justify-content: flex-start;
-    gap: 1.05rem;
+    gap: 0.9rem;
     width: 100%;
     height: auto;
     min-height: 100%;
     overflow: visible;
-    padding: 14.2rem 1.1rem 0;
+    padding: 9.4rem 1.1rem 0;
   }
 
   h2 {
@@ -658,9 +975,18 @@ legend {
     border-top: 1px solid var(--tt-border);
   }
 
+  .pitch {
+    display: none;
+  }
+
+  .tile img,
+  .no-art {
+    height: 3.4rem;
+  }
+
   .card img {
-    width: 5.6rem;
-    height: 3.3rem;
+    width: 5.2rem;
+    height: 3rem;
   }
 
   .links {
@@ -681,6 +1007,10 @@ legend {
 
 /* A tablet held upright has room for more picture, and a column that stays readable. */
 @media (min-width: 561px) and (max-width: 1100px) and (orientation: portrait) {
+  .pitch {
+    display: block;
+  }
+
   .art {
     height: 32rem;
   }
@@ -692,7 +1022,7 @@ legend {
   .menu {
     width: min(38rem, 100%);
     margin: 0 auto;
-    padding-top: 28rem;
+    padding-top: 26.5rem;
   }
 
   .go {

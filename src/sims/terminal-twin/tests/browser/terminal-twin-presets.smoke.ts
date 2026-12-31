@@ -38,7 +38,7 @@ test('a fresh load opens on Scenarios with the TTI baseline selected, by its pla
   await expect(dialog.locator('[data-testid="tt-preset-card"][data-scenario="TTI Algeciras baseline"]')).toHaveAttribute('aria-checked', 'true')
   const detail = dialog.getByTestId('tt-scenario-detail')
   await expect(detail).toHaveAttribute('data-scenario', 'TTI Algeciras baseline')
-  await expect(detail.getByTestId('tt-detail-name')).toHaveText('Algeciras: a normal day')
+  await expect(detail.getByTestId('tt-detail-name')).toHaveText('TTI Algeciras today: normal day')
   // #156: no technical id as visible text anywhere in the dialog
   await expect(dialog).not.toContainText('TTI Algeciras baseline')
   await expect(detail.getByTestId('tt-detail-id')).toHaveCount(0)
@@ -54,7 +54,7 @@ test('two tabs with counts from the data; the detail pane shows chips and sketch
   await expect(cards.first()).not.toContainText('Small automated')
   await pickScenario(dialog, 'TTI Algeciras, peak day')
   const detail = dialog.getByTestId('tt-scenario-detail')
-  await expect(detail.getByTestId('tt-detail-name')).toHaveText('Algeciras: peak day')
+  await expect(detail.getByTestId('tt-detail-name')).toHaveText('TTI Algeciras today: peak day')
   await expect(detail.getByTestId('tt-chip-sts')).toHaveText('Quay cranes: 8')
   await expect(detail.getByTestId('tt-chip-fill')).toHaveText('Yard 75% full')
   await expect(detail.locator('svg.sketch')).toBeVisible()
