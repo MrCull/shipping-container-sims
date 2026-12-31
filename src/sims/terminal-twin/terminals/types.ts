@@ -4,7 +4,7 @@
  * the two together into the `ScenarioConfig` the engine reads. Types only, no THREE; how a terminal looks is `looks.ts`.
  */
 import type { MessageKey } from '../i18n/messages'
-import type { AccessRoadConfig, AppointmentConfig, ApronLayout, EmptyPoolConfig, HoldingConfig, LayoutConfig, PlanPaceConfig, PortRotation, RailConfig, StsCraneClass, TrainTimes, VesselConfig, Weights, YardPlacement, YardStartConfig } from '../scenario/types'
+import type { AccessRoadConfig, AppointmentConfig, ApronLayout, EmptyPoolConfig, GateConfig, HoldingConfig, LayoutConfig, PlanPaceConfig, PortRotation, RailConfig, StsCraneClass, TrainTimes, VesselConfig, Weights, YardPlacement, YardStartConfig } from '../scenario/types'
 
 interface HoistPace {
   vMax: number
@@ -52,7 +52,8 @@ export interface TerminalLayout {
   shuttleLiftM: number
   /** SHC queue areas (TT-R12). */
   queueAreas: { stsCapacity: number; blockCapacity: number }
-  gate: { inLanes: number; outLanes: number }
+  /** `outAt`: where trucks leave, see `GateConfig.outAt`; absent = beside the way in. */
+  gate: Pick<GateConfig, 'inLanes' | 'outLanes' | 'outAt'>
   /** Truck places beside the gate, served by shuttle carriers (#577); absent = trucks are served at the block ends. */
   truckArea?: { places: number; fetchAhead: boolean }
   /** Tracks, trains' make-up and machines (#564); needs `truckArea`. A day brings the timetable. Absent = no trains. */
@@ -118,6 +119,8 @@ interface VersionLabel {
 export interface ReadyVersion extends VersionLabel {
   /** Date of sim t = 0 (yyyy-mm-dd). */
   startDate: string
+  /** Not built yet: the start screen says so and lists what is assumed. Its runs start on `startDate`, not on today's date. */
+  planned?: { assumed: readonly MessageKey[] }
   layout: TerminalLayout
   /** The first is chosen where the wanted day does not exist. */
   scenarios: readonly CatalogueScenario[]

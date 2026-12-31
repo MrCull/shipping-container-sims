@@ -756,6 +756,11 @@ export interface GateConfig {
   processingVariationPct?: number
   /** Draw the (unused) out-of-gauge lane (default true). */
   oogLane?: boolean
+  /**
+   * Where the outbound lanes stand (#601): beside the inbound ones (default; trucks turn round at the end of the road and drive back), or at
+   * the far end of the truck road, past the last block (one road, one way). Without effect while trucks are served beside the gate (`handover`).
+   */
+  outAt?: 'entrance' | 'far-end'
 }
 
 /** Truck arrivals earlier than the vessel's ETA by `minBeforeEtaS` to `maxBeforeEtaS` may deliver its exports. */
