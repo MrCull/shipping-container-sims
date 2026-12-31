@@ -6,7 +6,7 @@ copies everything into assets/models/). Direct use:
     python build.py --out <staging dir> [--only containers] [--no-previews]
     blender --background --python build.py -- --out <staging dir>
 
-Groups: containers, hero, hero-equipment, shc, asc, sts, trucks, vessels, trains, infrastructure (needs --vessel-classes <json>: the engine class table + bay grid). Writes, under <staging>/shc/: shc.glb, shc.meta.json, previews/shc-<view>.webp.
+Groups: containers, hero, hero-equipment, shc, asc, sts, trucks, vessels, trains, reach-stacker, infrastructure (needs --vessel-classes <json>: the engine class table + bay grid). Writes, under <staging>/shc/: shc.glb, shc.meta.json, previews/shc-<view>.webp.
 Writes, under <staging>/sts/:
     sts-malaccamax.glb / .meta.json   rigged Malaccamax quay crane (LOD0-2)
     sts-super-post-panamax.glb / .meta.json   the same rig, Super Post-Panamax class (43 m lift, 65 m outreach, #303)
@@ -53,11 +53,12 @@ from tt_assets import truck_meta as TM  # noqa: E402
 from tt_assets import infrastructure as INF  # noqa: E402
 from tt_assets import ballast as BL  # noqa: E402
 from tt_assets import rail_kit as RK  # noqa: E402
+from tt_assets import stacker as SK  # noqa: E402
 from tt_assets import trains as TN  # noqa: E402
 from tt_assets import infrastructure_meta as INFM  # noqa: E402
 
 FONTS = os.path.join(HERE, 'fonts')
-GROUPS = ('containers', 'hero', 'hero-equipment', 'shc', 'asc', 'sts', 'vessels', 'trucks', 'infrastructure', 'trains')
+GROUPS = ('containers', 'hero', 'hero-equipment', 'shc', 'asc', 'sts', 'vessels', 'trucks', 'infrastructure', 'trains', 'reach-stacker')
 from tt_assets import sts as STS  # noqa: E402
 from tt_assets import sts_atlas as STSA  # noqa: E402
 
@@ -585,13 +586,24 @@ def build_infrastructure(out_dir, previews=True, samples=24):
             B.render_preview(cam, INF.gv(loc), INF.gv(tgt), os.path.join(preview_dir, f'{name}-{i + 1}.webp'), samples=samples)
 
 
-def build_trains(out_dir, previews=True, samples=48):
-    """Locomotives, wagons and track (#564): each mesh baked to its own colour, occlusion-roughness-metal and normal map."""
+def build_trains(out_dir):
+    """Locomotives, wagons and track (#564)."""
+    makers = {'loco-eu': lambda: TN.loco_models('loco-eu'), 'loco-na': lambda: TN.loco_models('loco-na'), 'wagon-flat': TN.wagon_models, 'wagon-well': TN.well_models, 'track-iberian': lambda: TN.track_models(TN.RAIL_IBERIAN_M), 'track-standard': lambda: TN.track_models(TN.RAIL_STANDARD_M)}
+    build_baked(out_dir, makers, TN.sidecar)
+
+
+def build_reach_stacker(out_dir):
+    """The reach stacker without its spreader (#564), which is a model from outside."""
+    build_baked(out_dir, {'stacker-body': SK.stacker_models}, lambda _name, triangles, bounds: SK.sidecar(triangles, bounds))
+
+
+def build_baked(out_dir, makers, sidecar):
+    """Models of `rail_kit.py`: each mesh baked to its own colour, occlusion-roughness-metal and normal map. Meshes named `far` or
+    `...-far` go to LOD1."""
     os.makedirs(os.path.join(out_dir, 'previews'), exist_ok=True)
     tmp = os.path.join(out_dir, '.work')
     os.makedirs(tmp, exist_ok=True)
     only = os.environ.get('TT_TRAINS_ONLY', '').split(',')
-    makers = {'loco-eu': lambda: TN.loco_models('loco-eu'), 'loco-na': lambda: TN.loco_models('loco-na'), 'wagon-flat': TN.wagon_models, 'wagon-well': TN.well_models, 'track-iberian': lambda: TN.track_models(TN.RAIL_IBERIAN_M), 'track-standard': lambda: TN.track_models(TN.RAIL_STANDARD_M)}
     for name, make in makers.items():
         if only != [''] and name not in only:
             continue
@@ -607,7 +619,7 @@ def build_trains(out_dir, previews=True, samples=48):
         triangles = {'LOD0': 0}
         ready = []
         for part, (kit, size, livery) in make().items():
-            level = 'LOD1' if part == 'far' else 'LOD0'
+            level = 'LOD1' if part.endswith('far') else 'LOD0'
             if level not in lods:
                 lods[level] = B.empty(level, root)
                 triangles[level] = 0
@@ -618,7 +630,7 @@ def build_trains(out_dir, previews=True, samples=48):
             for other, *_rest in ready:
                 other.hide_render = other is not obj
             if size:
-                print(f'[trains] baking {name} {part}, {triangles[part]} triangles', flush=True)
+                print(f'[baked] baking {name} {part}, {triangles[part]} triangles', flush=True)
                 RK.bake(obj, f'{name}-{part}', size, livery)
             else:
                 for a in ('Tint', 'Pbr', 'Livery'):
@@ -645,8 +657,8 @@ def build_trains(out_dir, previews=True, samples=48):
             triangles['ballast'] = 2
         glb = os.path.join(out_dir, f'{name}.glb')
         B.export_glb(root, glb, image_quality=84)
-        write_json(os.path.join(out_dir, f'{name}.meta.json'), TN.sidecar(name, triangles, ([round(v, 3) for v in lo], [round(v, 3) for v in hi])))
-        print(f'[trains] {name}: {triangles}, {os.path.getsize(glb) // 1024} KB', flush=True)
+        write_json(os.path.join(out_dir, f'{name}.meta.json'), sidecar(name, triangles, ([round(v, 3) for v in lo], [round(v, 3) for v in hi])))
+        print(f'[baked] {name}: {triangles}, {os.path.getsize(glb) // 1024} KB', flush=True)
 
 
 def main(argv):
@@ -674,7 +686,9 @@ def main(argv):
     if 'trucks' in groups:
         build_trucks(os.path.join(args.out, 'trucks'), previews=not args.no_previews, samples=args.samples)
     if 'trains' in groups:
-        build_trains(os.path.join(args.out, 'trains'), previews=not args.no_previews, samples=args.samples)
+        build_trains(os.path.join(args.out, 'trains'))
+    if 'reach-stacker' in groups:
+        build_reach_stacker(os.path.join(args.out, 'reach-stacker'))
     if 'infrastructure' in groups:
         build_infrastructure(os.path.join(args.out, 'infrastructure'), previews=not args.no_previews, samples=min(args.samples, 32))
     if 'vessels' in groups:

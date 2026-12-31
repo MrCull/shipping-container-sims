@@ -816,8 +816,10 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - **Track:** rails with a real section (`railGeometry`), Iberian gauge under flat wagons, a bed of stone whose picture repeats with colours
   that do not (`stoneBed`). `RailConfig.tracks` lays more beside it: the trains here use the first, empty wagons wait on the last.
   `handoverGround` paints the pale concrete, `mastSpots` puts masts behind the last track.
-- **Reach stackers (`modules/reachStacker.ts`, `modules/railKit.ts`, `modules/stackerModels.ts`, `modules/equipmentKinds/stacker.ts`):** built from
-  code, their spreader and boom end from a model. A stacker's pose has a lane position, a heading, a reach and a lift (`stackerPose`).
+- **Reach stackers (`modules/reachStacker.ts`, `modules/railKit.ts`, `modules/stackerModels.ts`, `modules/equipmentKinds/stacker.ts`):** two models:
+  the machine after a Kalmar DRG450-65S5 (body, glass, one wheel drawn six times, boom, sliding part; plainer meshes beyond 70 m) and the
+  spreader with its turning head from outside, which plain shapes of code replace from afar. The rams' tubes keep their length and the rods
+  slide. A stacker's pose has a lane position, a heading, a reach and a lift (`stackerPose`).
 - **Truck places beside the gate (`modules/truckPlaceSigns.ts`, #577):** a number painted in front of every place and a driver's shelter beside
   its cab. `tests/truck-path.test.ts` checks that no truck touches a shelter; move one only with that test.
 - **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no

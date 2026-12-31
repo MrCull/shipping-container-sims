@@ -1,6 +1,6 @@
 {
   "$comment": "Phase 2 asset budgets (spec #24, 'Phase 2 asset pipeline'). Groups (#123): named sets of assets whose totals over all LODs are capped together; tti-surroundings must equal SURROUNDINGS in terminals/tti-algeciras/constants.ts. Checked by `pnpm run tt:assets:check` and tests/asset-budgets.test.ts. Triangles and draw calls are per LOD subtree; maxFileBytes is per GLB; libraryMaxBytes is all GLBs together.",
-  "libraryMaxBytes": 20000000,
+  "libraryMaxBytes": 23000000,
   "groups": {
     "tti-surroundings": {
       "assets": [
@@ -69,6 +69,12 @@
       "lods": { "LOD0": { "maxTriangles": 1300, "maxDrawCalls": 2 } },
       "maxFileBytes": 1000000,
       "requiredNodes": ["LOD0", "sleeper", "ballast"]
+    },
+    "stacker-body": {
+      "$comment": "#564: the reach stacker without its spreader, with its own baked maps. LOD0 within 70 m: body, glass, boom, its inner part and one wheel (drawn six times); LOD1 beyond.",
+      "lods": { "LOD0": { "maxTriangles": 46000, "maxDrawCalls": 5 }, "LOD1": { "maxTriangles": 6000, "maxDrawCalls": 2 } },
+      "maxFileBytes": 2600000,
+      "requiredNodes": ["LOD0", "LOD1", "body", "glass", "wheel", "boom", "inner", "far", "boom-far"]
     },
     "stacker-spreader": {
       "$comment": "#564: the reach stacker's detailed spreader, a model from outside (source and licence in its sidecar), drawn within 140 m only.",
