@@ -404,7 +404,7 @@ function dwellReport(state: SimState): KpiReport['dwell'] {
     if (d === null) continue
     const k = (sums[box.props.direction] ??= { count: 0, departed: 0, sumS: 0, maxS: 0 })
     k.count++
-    if (!isTerminalCustody(box.custody.kind)) k.departed++
+    if (!isTerminalCustody(box.custody)) k.departed++
     k.sumS += d
     k.maxS = Math.max(k.maxS, d)
   }

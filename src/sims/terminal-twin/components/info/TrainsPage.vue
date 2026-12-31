@@ -73,12 +73,13 @@ const share = computed((): string => {
               {{ name(current.id) }}
             </InfoLink>
           </h3>
-          <span class="note">{{ t('info.train.rowNote', { n: data.row.filter((p) => p.containerId !== null).length, of: data.row.length }) }}</span>
+          <span class="note">{{ t(data.onTrailers ? 'info.train.rowNoteTrailers' : 'info.train.rowNote', { n: data.row.filter((p) => p.containerId !== null).length, of: data.row.length }) }}</span>
         </div>
         <TrackDrawing
           :train="current"
           :row="data.row"
           :rail="rail"
+          :on-trailers="data.onTrailers"
         />
       </section>
       <div class="columns half">
@@ -106,7 +107,7 @@ const share = computed((): string => {
               :key="p.id"
               class="place"
             >
-              <strong>{{ p.n }}</strong>{{ t(`info.train.place.${p.id}`) }}
+              <strong>{{ p.n }}</strong>{{ t(p.id === 'beside' && data.onTrailers ? 'info.train.place.trailer' : `info.train.place.${p.id}`) }}
             </div>
           </div>
           <table>
@@ -202,8 +203,11 @@ const share = computed((): string => {
           </tbody>
         </table>
         <p class="note below">
-          {{ t('info.train.carried', { n: count(data.carriedHour) }) }}
-          <InfoLink :to="{ panel: 'gate', view: 'overview' }">
+          {{ t(data.onTrailers ? 'info.train.carriedTrailers' : 'info.train.carried', { n: count(data.carriedHour) }) }}
+          <InfoLink
+            v-if="!data.onTrailers"
+            :to="{ panel: 'gate', view: 'overview' }"
+          >
             {{ t('info.shc.forTrucksLink') }}
           </InfoLink>
         </p>

@@ -32,7 +32,8 @@ describe('TTI Algeciras 2028', () => {
     const [a, b] = [presets[planned]!(), presets[today]!()]
     expect(a.vessels).toEqual(b.vessels)
     expect(a.landside!.hourlyProfile).toEqual(b.landside!.hourlyProfile)
-    expect(a.rail).toBeUndefined()
+    // the same trains, with tractors instead of shuttle carriers (#600)
+    expect(a.rail).toEqual({ ...b.rail, rowPlaces: undefined, carriers: { kind: 'tractors', count: 10 } })
     expect(a.landside!.handover).toBeUndefined()
   })
 

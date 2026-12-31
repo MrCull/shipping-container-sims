@@ -12,6 +12,7 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loadGltf, toFloatGeometry } from './containerAssets'
+import { isRailTractorId } from '../engine'
 import { TRUCK } from './equipmentDims'
 import type { HeroEquipmentKind } from './heroEquipmentAssets'
 import { heroBodyMount, type HeroMount } from './heroEquipmentMount'
@@ -60,8 +61,12 @@ export function truckVariantOf(n: number): { shape: TruckShape; livery: number }
   return { shape, livery: TRUCK_LIVERIES[shape][(h >>> 16) % TRUCK_LIVERIES[shape].length] }
 }
 
+/** The trucks that run the train's boxes (#600) are one haulier's: a day cab, all in one livery. */
+const RAIL_TRACTOR_VARIANT = 2
+
 /** Cab shape and livery tile for a truck id (`T17`). */
 export function truckVariant(id: string): { shape: TruckShape; livery: number } {
+  if (isRailTractorId(id)) return truckVariantOf(RAIL_TRACTOR_VARIANT)
   return truckVariantOf(Number(id.replace(/\D/g, '')) || 0)
 }
 
@@ -73,6 +78,7 @@ export function truckMaker(livery: number): string {
 export interface TruckRigPose {
   x: number
   z: number
+  y?: number
   yaw: number
   steerRad: number
   odometerM: number
@@ -262,7 +268,7 @@ export class TruckRig {
 
   /** Poses the whole vehicle. */
   pose(p: TruckRigPose): void {
-    this.root.position.set(p.x, 0, p.z)
+    this.root.position.set(p.x, p.y ?? 0, p.z)
     this.root.rotation.y = p.yaw
     this.body.position.x = p.loadOffsetM
     const roll = -p.odometerM / TRUCK_RIG.tyreRadiusM

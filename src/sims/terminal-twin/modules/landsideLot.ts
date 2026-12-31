@@ -59,6 +59,7 @@ function seeded(seed: number): () => number {
 
 /** The lot of a scenario, or null when there is no room for one. */
 export function lotLayout(g: LandsideGraph): LotLayout | null {
+  if (g.track) return null // the tractors' lane and the tracks are there (#600)
   const x0 = Math.max(...(g.farExit ? [] : g.outLanes.map((l) => l.x)), ...g.inLanes.map((l) => l.x), g.gate.queueX) + CLEAR.gateX
   const x1 = Math.min(g.gate.eastX, x0 + MAX_LENGTH_M)
   const z0 = g.gate.roadOutZ + CLEAR.roadZ

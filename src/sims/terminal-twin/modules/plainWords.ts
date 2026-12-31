@@ -25,7 +25,7 @@ export function eventMachine(of: { kind: string; id: string }): string | undefin
   if (/-ASC\d+$/.test(of.id)) return 'Asc'
   if (/^RS\d+$/.test(of.id)) return 'Stacker'
   if (/^TRAIN\d+$/.test(of.id)) return 'Train'
-  return /^T\d+$/.test(of.id) ? 'Truck' : undefined
+  return /^TT?\d+$/.test(of.id) ? 'Truck' : undefined
 }
 
 /** An event type. Its machine is left out where the panel is about that kind of machine (`about`: `Asc`, `Vessel`). */

@@ -2,9 +2,9 @@
 /** Names what a finger tapped in the 3D view, beside the point touched. Tapping the label opens what a mouse click opens. */
 import { computed } from 'vue'
 import TtIcon from './ui/TtIcon.vue'
-import { entityKind } from '../modules/entityInspector'
+import { entityKind, kindNameKey } from '../modules/entityInspector'
 import { useTwinStore } from '../store/twinStore'
-import { t, type MessageKey } from '../i18n/messages'
+import { t } from '../i18n/messages'
 
 const store = useTwinStore()
 
@@ -20,7 +20,7 @@ const text = computed(() => {
   if (!kind) return picked.id
   // a ship by its name, as in the window the label opens
   const id = (kind === 'vessel' && store.config?.vessels.find((v) => v.id === picked.id)?.name) || picked.id
-  return t('inspector.selectionHeading', { kind: t(`inspector.kind.${kind}` as MessageKey), id })
+  return t('inspector.selectionHeading', { kind: t(kindNameKey(kind, picked.id)), id })
 })
 </script>
 

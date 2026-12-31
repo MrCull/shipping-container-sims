@@ -5,6 +5,7 @@
  */
 import { parseVesselSlotId } from '../scenario/vesselClasses'
 import { parseWagonPlaceId } from './railLayout'
+import { isRailTractorId } from './landsideGraph'
 import type { ContainerState, CustodyKind, TrainStatus, TruckStatus, VesselStatus } from './state'
 
 /** Where a box is in its journey through the terminal. */
@@ -20,10 +21,10 @@ export interface TransitWorld {
   trainStatus?(trainId: string): TrainStatus | undefined
 }
 
-/** Custody held by the terminal: its equipment and places. A vessel slot, a truck, a wagon and `external` are carriers. */
+/** Custody held by the terminal: its equipment and places. A vessel slot, a truck, a wagon and `external` are carriers. The tractors of the rail terminal are the terminal's own (#600). */
 const TERMINAL_CUSTODY: ReadonlySet<CustodyKind> = new Set<CustodyKind>(['sts', 'groundPosition', 'shc', 'wtpPad', 'asc', 'yardSlot', 'stacker'])
 
-export const isTerminalCustody = (kind: CustodyKind): boolean => TERMINAL_CUSTODY.has(kind)
+export const isTerminalCustody = ({ kind, id }: ContainerState['custody']): boolean => TERMINAL_CUSTODY.has(kind) || (kind === 'truck' && isRailTractorId(id))
 
 /** A vessel that has reached its berth (mooring is still on the way in). */
 const VESSEL_AT_BERTH: ReadonlySet<VesselStatus> = new Set<VesselStatus>(['berthed', 'unmooring'])
@@ -33,7 +34,7 @@ const TRUCK_OUTSIDE: ReadonlySet<TruckStatus> = new Set<TruckStatus>(['queued', 
 
 export function transitStatus(box: Readonly<ContainerState>, world: TransitWorld): TransitStatus {
   const { kind, id } = box.custody
-  if (isTerminalCustody(kind)) return 'ON_TERMINAL'
+  if (isTerminalCustody(box.custody)) return 'ON_TERMINAL'
   const held = terminalArrivalS(box) !== null
   if (kind === 'vesselSlot') {
     const vessel = world.vesselStatus(parseVesselSlotId(id).vesselId)
@@ -63,7 +64,7 @@ export const contentStatus = (box: Pick<ContainerState, 'full'>): ContentStatus 
  * before the run (`yardSince` < its first custody record) counts from `yardSince`.
  */
 export function terminalArrivalS(box: Readonly<ContainerState>): number | null {
-  const first = box.custodyHistory.find((r) => isTerminalCustody(r.owner.kind))
+  const first = box.custodyHistory.find((r) => isTerminalCustody(r.owner))
   if (!first) return null
   return box.yardSince !== undefined ? Math.min(first.t, box.yardSince) : first.t
 }
@@ -71,9 +72,9 @@ export function terminalArrivalS(box: Readonly<ContainerState>): number | null {
 /** When the box left terminal custody for a carrier (sim s), or null while it is still here (or never was). */
 export function terminalExitS(box: Readonly<ContainerState>): number | null {
   const h = box.custodyHistory
-  const i = h.findIndex((r) => isTerminalCustody(r.owner.kind))
+  const i = h.findIndex((r) => isTerminalCustody(r.owner))
   if (i < 0) return null
-  const out = h.slice(i).find((r) => !isTerminalCustody(r.owner.kind))
+  const out = h.slice(i).find((r) => !isTerminalCustody(r.owner))
   return out ? out.t : null
 }
 
