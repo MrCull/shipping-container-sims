@@ -175,33 +175,41 @@ export const FRONT_AXLE_M = 8.4
 /** Rounding noise on a straight reads as straight. */
 const tidy = (rad: number): number => (Math.abs(rad) < 1e-9 ? 0 : rad)
 const clamp = (v: number, max: number): number => Math.max(-max, Math.min(max, v))
+/** This far from either end of its run a truck keeps to the path with its own centre (m). */
+const OFFSET_FULL_M = 6
 
 /**
  * A truck at distance `s` of its path: the chassis lies between the points its trailer axles and its fifth wheel follow,
  * the tractor points on to where its front axle goes, and the front wheels along the path there, so the cab leads into a
  * bend and the trailer follows. `forwards` false: it backs along the path, cab trailing. Near either end of the run those
- * points draw in, so a truck stands straight where it starts and stops.
+ * points draw in, so a truck stands straight where it starts and stops. `offsetM`: how far the truck's own centre is ahead of
+ * the box centre, which is what the engine places (a single 20 ft box: the truck stands 3 m further back). It is the truck
+ * that keeps to the path, or its trailer would swing over the place beside; at either end of the run it is the box, for the
+ * path may bend within those 3 m.
  */
-export function truckOnPath(path: TruckPath, s: number, forwards: boolean, maxArticulation: number, maxSteer: number) {
+export function truckOnPath(path: TruckPath, s: number, forwards: boolean, maxArticulation: number, maxSteer: number, offsetM = 0) {
   const f = forwards ? 1 : -1
   const reach = Math.max(0, Math.min(s, path.length - s))
-  const here = path.at(s)
+  const offset = offsetM * Math.min(1, reach / OFFSET_FULL_M)
+  const centre = s + f * offset
+  const here = path.at(centre)
   const towards = (a: number, b: number): number => {
-    // the direction from the point `a` m to the point `b` m ahead of the box centre, as a yaw of the path at `s`
-    if (b - a < 0.3) return path.at(s + f * a).yaw
-    const [p, q] = [path.at(s + f * a), path.at(s + f * b)]
+    // the direction from the point `a` m to the point `b` m ahead of the truck's centre, as a yaw of the path there
+    if (b - a < 0.3) return path.at(centre + f * a).yaw
+    const [p, q] = [path.at(centre + f * a), path.at(centre + f * b)]
     return here.yaw + wrapPi(Math.atan2(-(q.z - p.z), q.x - p.x) + (forwards ? 0 : Math.PI) - here.yaw)
   }
   const kingpin = Math.min(KINGPIN_M, reach)
   const front = Math.min(FRONT_AXLE_M, reach)
   const chassis = towards(Math.max(BOGIE_M, -reach), kingpin)
   const tractor = towards(kingpin, front)
+  const yaw = forwards ? chassis : chassis - Math.PI
   return {
-    x: here.x,
-    z: here.z,
-    straight: here.straight,
-    yaw: forwards ? chassis : chassis - Math.PI,
+    x: here.x - Math.cos(yaw) * offset,
+    z: here.z + Math.sin(yaw) * offset,
+    straight: here.straight && (offset === 0 || (path.at(s).straight && Math.abs(wrapPi(yaw - here.yaw - (forwards ? 0 : Math.PI))) < 1e-6)),
+    yaw,
     articulationRad: tidy(clamp(tractor - chassis, maxArticulation)),
-    steerRad: tidy(clamp(path.at(s + f * Math.min(FRONT_AXLE_M + 2, reach)).yaw - tractor, maxSteer)),
+    steerRad: tidy(clamp(path.at(centre + f * Math.min(FRONT_AXLE_M + 2, reach)).yaw - tractor, maxSteer)),
   }
 }

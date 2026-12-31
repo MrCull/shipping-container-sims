@@ -19,16 +19,21 @@ Update it with every push. Delete it when the ticket closes.
 - [x] 1. Engine: `outAt`, `exitRoad`, graph, tests
 - [x] 2. Drawing: two gates, road, masts, wear, picking, plan, cameras, trees off the way out
 - [x] 3. Layout, days, texts, "planned" and assumed figures on the start screen, own start date (2028-10-02)
-- [ ] 4. Menu pictures: `pnpm run tt:menu-art --only tti-2028-normal` and `tti-2028-peak`. The committed ones may still be low-quality drafts.
-      Still to see: a truck backing in at an old and at a new block, the start screen on desktop and phone
-- [ ] 5. Crane plan pace ("Checking the pace" in `docs/reports/crane-plan-report.md`), comparison with today over 8 paired seeds,
-      `docs/reports/tti-2028-report.md` (index it in `docs/README.md`)
+- [x] 4. Menu pictures (final), seen by day: trucks backing in at an old and a new block. That showed a trailer over the truck beside it:
+      fixed in `modules/truckPath.ts` (a truck with a single 20 ft box stands 3 m further back, and its path did not allow for that)
+- [x] 5. Comparison with today over 8 paired seeds, crane plan times: `docs/reports/tti-2028-report.md`
 - [ ] 6. `pnpm run verify` and the smoke groups it names, then a PR ready for review. Do not merge without MrCull's yes
 - [ ] 7. Trains (#600): separate PR. First train about when the first ship starts work (08:30), on both days
 
 ## Notes for whoever goes on
 
 - `ENGINE_VERSION` is not bumped: the new settings are optional, so no old event log moves.
+- **Shared with London Gateway (#602, branch `claude/project-thread-ov0oel`, built on this branch; this one merges to main first).** Agreed:
+  this branch leads on `gate.outAt`, `exitRoad`, the planned/assumed list on the start screen and trains without the truck area (#600).
+  #602 does rows per terminal, a wider yard crane, up to 6 truck places, `gate.end`, a stepped truck road, blocks listed one by one, the
+  assumed list for a version that is not planned, and the terminal's name on the machines (#594, slice 4). `buildLandsideGraph` is not restructured here.
+- #600 (trains) says it waits for the owner's go. Who carries boxes between yard and train becomes its own setting, open to two rail areas
+  and to a cassette that waits without its tractor. Tell #602 before starting.
 - The comparison is an experiment file (see `docs/` on `tt:experiment`) with three variants: today, 2028, and 2028 with
   `ascDispatch: pre-retrieval`. Run it 12 h, 8 seeds, once per day type. It keeps four cores busy; browser tools time out next to it.
 - Tests for this ticket: `tests/tti-2028.test.ts`. Pass vitest exact file paths: the filter `terminal` matches every file.

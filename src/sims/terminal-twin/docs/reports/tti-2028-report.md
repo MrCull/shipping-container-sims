@@ -1,0 +1,55 @@
+# TTI Algeciras 2028 beside today's terminal (ENGINE_VERSION 0.94.0)
+
+**Question.** The planned terminal has 22 yard blocks instead of 16 and 10 quay cranes instead of 8, and its trucks drive to the block ends (#601). What does that change for the same ships and trucks?
+
+**Answer.** On the peak day the quay cranes make about 15 % more moves in 12 hours. On the normal day the ships do not need the extra cranes, and nothing changes that can be told from noise. A truck visit takes 1.5 to 2.5 minutes longer at the blocks than in today's truck area, but the queue at the gate is shorter on the peak day.
+
+The plan is public only in part. The assumed figures are listed on the start screen and in `terminals/tti-algeciras/layout.2028.ts`; sources: `knowledge-base/dk_ops__tti_algeciras_2028.md`.
+
+## Method
+
+12 hours from 08:00, seeds 1 to 8, differences paired by seed with 95 % confidence intervals. The same ships, bookings and yard fill in each version. Invariants on: 0 violations in all 48 runs. Two things differ besides the layout:
+
+- Today's version runs its trains, the 2028 version has none yet (#600). Without them it moves fewer boxes at the land side.
+- Today 5 shuttle carriers (8 on the peak day) serve trucks and trains, and 18 (15) the ships. In 2028 all 29 serve the ships.
+
+"Box ahead" is the 2028 version with `ascDispatch: pre-retrieval`: the yard crane brings a booked box to the truck end before its truck is there.
+
+## Normal day
+
+| KPI | Today | 2028 | Difference | 2028, box ahead | Difference |
+|---|---|---|---|---|---|
+| Quay crane moves | 1,438 | 1,456 | +18 +/- 21 | 1,461 | +23 +/- 21 |
+| Trucks served | 377 | 378 | +1 +/- 28 | 378 | +1 +/- 16 |
+| Truck visit, arrival to gate out | 460 s | 622 s | +162 +/- 16 s | 584 s | +124 +/- 12 s |
+| Wait at the gate | 21 s | 21 s | 0 +/- 4 s | 20 s | -1 +/- 4 s |
+| Wait in the truck place | 42 s | 64 s | +22 +/- 10 s | 46 s | +4 +/- 5 s |
+| Yard crane busy | 26 % | 18 % | -8 +/- 1 | 18 % | -8 +/- 1 |
+
+## Peak day
+
+| KPI | Today | 2028 | Difference | 2028, box ahead | Difference |
+|---|---|---|---|---|---|
+| Quay crane moves | 2,075 | 2,396 | +321 +/- 81 | 2,397 | +322 +/- 88 |
+| Trucks served | 1,178 | 1,177 | -1 +/- 1 | 1,177 | -1 +/- 1 |
+| Truck visit, arrival to gate out | 589 s | 674 s | +85 +/- 39 s | 650 s | +61 +/- 40 s |
+| Wait at the gate | 164 s | 108 s | -56 +/- 34 s | 108 s | -56 +/- 34 s |
+| Longest queue at the gate, mean of the seeds | 18 | 12 | -6 +/- 4 | 12 | -6 +/- 4 |
+| Wait in the truck place | 48 s | 93 s | +45 +/- 6 s | 83 s | +35 +/- 6 s |
+| Yard crane busy | 46 % | 37 % | -9 +/- 1 | 37 % | -9 +/- 1 |
+
+- A truck visit is longer because the yard crane itself serves the truck: it has to come, and first move the boxes on top. In the truck area a shuttle carrier brings a box that already stands on the ground.
+- Fetching ahead saves a truck 38 +/- 12 s on the normal day and 24 +/- 8 s on the peak day, at no cost to the ships. The 2028 days do not use it, so that they differ from today's in the terminal only; it can be chosen in the settings.
+- The peak day keeps today's limit of 104 bookings an hour. Trucks no longer wait for a place, so the gate could take more; no source says how many it should.
+
+## Crane plan times
+
+"Checking the pace" of [crane-plan-report.md](crane-plan-report.md), to the first ship that leaves:
+
+| | First ship done, predicted | Actual | Mean start error |
+|---|---|---|---|
+| Peak day, today | 12:08 h | 10:17 h | 2,277 s |
+| Peak day, 2028 | 14:07 h | 10:19 h | 5,519 s |
+| Normal day, 2028 | 9:31 h | 9:37 h | 1,585 s |
+
+The normal day fits. On the peak day the ship itself is as fast as today, but its times are predicted too late, more so than today: the plan shares the terminal's box supply for loading (`quay.planPace`) out over all cranes at work, and in 2028 more cranes work at once with more blocks and shuttle carriers behind them. The pace is today's, fitted to 16 blocks. Fitting it to 22 is left for later; it changes predicted times only, never what the cranes do.
