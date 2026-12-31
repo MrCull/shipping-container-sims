@@ -9,3 +9,6 @@ Pictures of the mockup of the 400 m and 366 m classes with the bridge forward an
 - `built-funnel.jpg`: the engine casing, ventilation houses and funnel as built
 
 Built in engine 0.89.0; the measurements are in `src/sims/terminal-twin/docs/reports/bridge-forward-report.md`.
+
+`gangway.jpg` and `smaller-ship-stern.jpg` show the first gangway and stern houses; `close-up-day.jpg` and `close-up-night.jpg` the
+realistic ones that replaced them, baseline at 12 h.

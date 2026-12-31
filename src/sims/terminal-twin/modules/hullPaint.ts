@@ -5,11 +5,16 @@
  * The baked occlusion (vertex colour, `bake_occlusion` in the generator) does the shading in the corners.
  *
  * Which pixels are plating comes from the atlas tile the vertex is authored on: the hull strip, the topside swatch,
- * the wordmark and the painted marks. Decks and hatch covers only get broad stains.
+ * the wordmark and the painted marks. Decks and hatch covers only get broad stains. The white houses (walls and cabin
+ * decks) get welded seams, salt and dirt, and rust that runs down from the edge of every deck.
+ * After dark some cabins have their light on, the lamps over the doors burn, and the quay cranes light the ship below them.
  */
 import * as THREE from 'three'
+import { patchFloodlight } from './floodlight'
 
 const NOISE_SIZE = 256
+/** Cabin windows in the atlas strip `windows` (`vessel_liveries.py`). */
+const CABINS = 12
 
 /** Tileable value noise in four independent channels (seeded, so every page draws the same ship). */
 export function noisePixels(size = NOISE_SIZE): Uint8Array<ArrayBuffer> {
@@ -58,8 +63,8 @@ export interface HullPaintLayout {
   /** Atlas size (px). */
   size: number[]
   /** Pixel rects in tile 0: x0, y0, x1, y1 from the top left. */
-  regions: { hull: number[]; wordmark: number[]; draught: number[]; thruster: number[] }
-  swatches: { topside: number[]; deck: number[]; hatch: number[] }
+  regions: { hull: number[]; wordmark: number[]; draught: number[]; thruster: number[]; windows: number[] }
+  swatches: { topside: number[]; deck: number[]; hatch: number[]; white: number[]; lamp: number[] }
 }
 
 /** Patches a vessel's livery material (after `liveryMaterial`). `deckY` is the main deck above the waterline; `seed` varies the wear from ship to ship. */
@@ -70,6 +75,7 @@ export function paintHull(material: THREE.MeshStandardMaterial, layout: HullPain
     const g = (v: number) => (v / layout.size[1]).toFixed(6)
     return `vec4( ${f(x0 - 1)}, ${g(y0 - 1)}, ${f(x1 + 1)}, ${g(y1 + 1)} )`
   }
+  const { windows } = layout.regions
   const anyOf = (rects: number[][]) => `min( 1.0, ${rects.map((r) => `hullIn( uv, ${rect(r)} )`).join(' + ')} )`
   material.onBeforeCompile = (shader, renderer) => {
     livery.call(material, shader, renderer)
@@ -80,26 +86,35 @@ export function paintHull(material: THREE.MeshStandardMaterial, layout: HullPain
         '#include <common>',
         `#include <common>
 varying vec3 vHullPos;
-varying vec2 vHullKind;
+varying vec3 vHullKind;
+varying vec3 vHullNormal;
+varying vec2 vHullLit;
 float hullIn( vec2 p, vec4 r ) { return step( r.x, p.x ) * step( p.x, r.z ) * step( r.y, p.y ) * step( p.y, r.w ); }`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
   vHullPos = position;
-  vHullKind = vec2(
+  vHullNormal = normal;
+  // which cabin window of the strip, and whether it is a lamp
+  vHullLit = vec2( ( uv.x - ${(windows[0]! / layout.size[0]!).toFixed(6)} ) * ${((CABINS * layout.size[0]!) / (windows[2]! - windows[0]!)).toFixed(4)}, hullIn( uv, ${rect(layout.swatches.lamp)} ) );
+  vHullKind = vec3(
     ${anyOf([layout.regions.hull, layout.regions.wordmark, layout.regions.draught, layout.regions.thruster, layout.swatches.topside])},
-    ${anyOf([layout.swatches.deck, layout.swatches.hatch])} );`,
+    ${anyOf([layout.swatches.deck, layout.swatches.hatch])},
+    ${anyOf([layout.swatches.white, layout.regions.windows])} );`,
       )
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
         `#include <common>
 varying vec3 vHullPos;
-varying vec2 vHullKind;
+varying vec3 vHullKind;
+varying vec3 vHullNormal;
+varying vec2 vHullLit;
 uniform sampler2D hullNoise;
 uniform vec2 hullShape;
-float hullWear = 0.0;`,
+float hullWear = 0.0;
+float hullLamp = 0.0;`,
       )
       .replace(
         '#include <color_fragment>',
@@ -141,13 +156,41 @@ float hullWear = 0.0;`,
   } else if ( vHullKind.y > 0.5 ) {
     float stain = texture2D( hullNoise, vHullPos.xz * 0.021 + hullShape.y ).r * 0.6 + texture2D( hullNoise, vHullPos.zx * 0.11 ).g * 0.4;
     diffuseColor.rgb *= 0.74 + 0.5 * stain;
-  }`,
+  } else if ( vHullKind.z > 0.5 ) {
+    // a wall runs along or across the ship; roofs and undersides only collect dirt
+    vec3 facing = abs( vHullNormal );
+    float wall = 1.0 - smoothstep( 0.5, 0.8, facing.y );
+    vec2 hp = vec2( ( facing.x > facing.z ? vHullPos.z : vHullPos.x ) + hullShape.y * 53.0, vHullPos.y - hullShape.x );
+    vec4 broad = texture2D( hullNoise, hp * vec2( 0.031, 0.047 ) );
+    vec4 runs = texture2D( hullNoise, hp * vec2( 0.61, 0.021 ) );
+    // a cabin's light: the same window all night, about one in three
+    float cabin = fract( sin( dot( vec3( floor( vHullLit.x ), floor( hp.y / 2.9 ), dot( sign( vHullNormal ) * step( 0.5, facing ), vec3( 3.0, 0.0, 7.0 ) ) + hullShape.y ), vec3( 12.99, 78.23, 37.7 ) ) ) * 4375.5 );
+    hullLamp = ( 1.0 - smoothstep( 0.05, 0.22, diffuseColor.g ) ) * step( 0.66, cabin ) * wall * 0.8;
+    float onPaint = smoothstep( 0.35, 0.6, diffuseColor.g ); // not on the window panes
+    vec3 paint = diffuseColor.rgb * ( 0.90 + 0.12 * broad.g );
+    vec2 px = max( vec2( fwidth( hp.x ), fwidth( hp.y ) ), vec2( 0.012 ) );
+    float storey = floor( hp.y / 2.9 );
+    vec2 plate = vec2( hp.x / 5.6 + 0.5 * mod( storey, 2.0 ), hp.y / 2.9 );
+    vec2 toSeam = abs( fract( plate + 0.5 ) - 0.5 ) * vec2( 5.6, 2.9 );
+    vec2 line = ( 1.0 - smoothstep( vec2( 0.0 ), px * 1.3, toSeam ) ) * min( vec2( 1.0 ), 0.018 / px );
+    paint *= 1.0 - 0.22 * max( line.x, line.y ) * wall;
+    float drop = 1.0 - fract( plate.y );
+    float run = smoothstep( 0.66, 0.92, runs.r ) * ( 1.0 - smoothstep( 0.05, 0.30 + 0.7 * runs.b, drop ) ) * wall;
+    paint = mix( paint, paint * vec3( 0.72, 0.50, 0.34 ), run * 0.75 );
+    float dirt = smoothstep( 0.55, 0.95, runs.g ) * 0.5 * wall + smoothstep( 0.5, 0.9, broad.b ) * 0.35 * smoothstep( 0.6, 1.0, drop );
+    paint = mix( paint, paint * vec3( 0.80, 0.79, 0.76 ), dirt );
+    diffuseColor.rgb = mix( diffuseColor.rgb, paint, onPaint );
+    hullWear = clamp( run + dirt, 0.0, 1.0 );
+  }
+  hullLamp = max( hullLamp, vHullLit.y * 2.5 );`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-  if ( vHullKind.x > 0.5 ) roughnessFactor = mix( 0.38, 0.82, hullWear );`,
+  if ( vHullKind.x > 0.5 ) roughnessFactor = mix( 0.38, 0.82, hullWear );
+  else if ( vHullKind.z > 0.5 ) roughnessFactor = mix( 0.45, 0.85, hullWear );`,
       )
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += vec3( 1.0, 0.72, 0.40 ) * hullLamp * floodGlow;')
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
@@ -162,6 +205,7 @@ float hullWear = 0.0;`,
     normal = normalize( normal + ( along * dish.x + upward * dish.y ) * 0.055 * fade );
   }`,
       )
+    patchFloodlight(shader)
   }
   const key = material.customProgramCacheKey()
   material.customProgramCacheKey = () => `${key}-hull`
