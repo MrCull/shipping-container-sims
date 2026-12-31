@@ -121,6 +121,17 @@ export function groupedSlot(req: YardAllocationRequest, p: YardCostParams = YARD
   const topKeys = tops.map((t) => (t ? yardGroupKey(t) : null))
   /** The top box of the stack under position `k` (0-based) of a candidate slot's span, or null for an empty stack. */
   const topAt = (c: YardCandidate, k: number) => tops[(c.bay + k - 1) * req.rows + (c.row - 1)]
+  /** Per bay: what opening a stack there costs or gains (the same for every row, and one request has one span, so worked out once). */
+  const openingCosts: (number | undefined)[] = []
+  const openingCost = (bay: number, span: number): number => {
+    // prefer a bay that already holds this group, avoid a bay of other groups
+    let foreign = false
+    for (let i = (bay - 1) * req.rows; i < (bay - 1 + span) * req.rows; i++) {
+      if (topKeys[i] === key) return -p.OWN_BAY_BONUS_M
+      if (topKeys[i] !== null) foreign = true
+    }
+    return foreign ? p.FOREIGN_BAY_COST_M : 0
+  }
   const cost = (c: YardCandidate): number => {
     let group = 0
     if (c.tier > 1) {
@@ -129,25 +140,15 @@ export function groupedSlot(req: YardAllocationRequest, p: YardCostParams = YARD
         if (below) group = Math.max(group, { none: 0, order: p.ORDER_BROKEN_COST_M, mixed: p.MIXED_STACK_COST_M }[yardGroupBreak(box, below)])
       }
     } else {
-      // opening a stack: prefer a bay that already holds this group, avoid a bay of other groups
-      let foreign = false
-      let own = false
-      for (let b = 0; b < c.span; b++)
-        for (let r = 1; r <= req.rows; r++) {
-          const t = topKeys[(c.bay + b - 1) * req.rows + (r - 1)]
-          if (t === null) continue
-          if (t === key) own = true
-          else foreign = true
-        }
-      group = own ? -p.OWN_BAY_BONUS_M : foreign ? p.FOREIGN_BAY_COST_M : 0
+      group = openingCosts[c.bay] ??= openingCost(c.bay, c.span)
     }
     return c.distanceM + p.TIER_COST_M * (c.tier - 1) + pairingCost(req, c, p) + poweredRowCost(req, c, p) + group
   }
   const sameGroup = (c: YardCandidate): boolean => {
     if (c.tier === 1) return true
     for (let k = 0; k < c.span; k++) {
-      const below = topAt(c, k)
-      if (below && yardGroupKey(below) !== key) return false
+      const below = topKeys[(c.bay + k - 1) * req.rows + (c.row - 1)]
+      if (below !== null && below !== key) return false
     }
     return true
   }

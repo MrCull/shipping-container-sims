@@ -67,7 +67,7 @@ Timing of the outcome event relative to the request:
   reply is discarded and counted in `lateReplies`.
 - **Timeout default**: `engine/decisions/types.ts#DEFAULT_DECISION_TIMEOUT_MS` = 5000 ms, per point `points.<dp>.timeoutMs`.
 - **Hash**: `DecisionResolved.payload.wallLatencyMs` (present only when > 0) is excluded from the event-log hash
-  (`simulation.ts` `hashedJson`), so measured wall time never changes a hash.
+  (`engine/eventJson.ts`), so measured wall time never changes a hash.
 
 ## Latency injector (`engine/decisions/latency.ts`)
 

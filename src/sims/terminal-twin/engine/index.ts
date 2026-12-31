@@ -176,7 +176,7 @@ export type { WorkPackage, WorkPackageKind, WorkPackageStatus, LoadOrder } from 
 export type { HatchPanelState, HatchPanelStatus, HatchLaydownSite } from './state'
 export type { HatchKpiReport } from './kpis'
 export { hatchEnabled, hatchSettings, hatchLaydownProblems, laydownSites, laydownRect, laydownCentreZ, laydownTopY } from './hatch'
-export { hashDigest } from './hash'
+export { hashDigest, HASH_SEED, hashUpdate, type HashState } from './hash'
 export { nextRandom, streamSeedState, type RngStream, type RngStreams, type SeededStream, type SideStream } from './rng'
 export {
   createSimulation,
@@ -224,6 +224,7 @@ export { exportRun, kpiReportJson, kpiReportCsv, eventLogJson, eventLogCsv, EXPO
 export type { ExportKind } from './export'
 export { buildTimeline } from './kpi/timeline'
 export type { TimelineReport, VesselTimelineRow, TimelinePackage, TimelineWorkPackage, TimelineWindow } from './kpi/timeline'
+export { createEventJson } from './eventJson'
 export { yardCapacityCells, planPrefill, prefillOf, yardPlacerOf } from './prefill'
 export { yardIndexOf, indexYardSlotAdded, indexYardSlotRemoved } from './yardIndex'
 export { cellKey, cellOfKey, occupancySlotCleared, occupancySlotFilled, vesselOccupancyOf } from './vesselOccupancy'

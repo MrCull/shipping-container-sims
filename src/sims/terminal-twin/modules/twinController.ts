@@ -122,6 +122,10 @@ export class TwinController {
   private inflight = false
   private lastWall: number | null = null
   private generation = 0
+  /** The worker holds a scenario whose scene could not be built, not the one `model` shows (#618). */
+  private workerAstray = false
+  /** Whether the shown scenario was loaded with strict checks. */
+  private strict = false
   /** The breakpoint that paused playback; cleared when playback resumes or a new scenario starts. */
   breakHit: BreakpointHit | null = null
   /** A breakpoint the engine has stopped at but the display has not reached yet (look-ahead). */
@@ -258,9 +262,22 @@ export class TwinController {
     this.chunk = INITIAL_CHUNK_SIM_S
     this.displayTime = 0
     this.info = null
-    this.model = new SceneModel(config, seed)
-    const res = await this.call<ReplayResult | null>(req)
-    return res?.result ?? null
+    // a load whose scene could not be built left the worker on that scenario: put it back on the one this scene shows
+    if (this.workerAstray && (req.op === 'reset' || req.op === 'rewind'))
+      this.client.request({ op: 'load', config, seed, strict: this.strict }).catch(() => {}) // the request behind it fails too, and says so
+    // The worker sets up its engine while this thread builds the scene (#618): the reply is taken after both.
+    const reply = this.call<ReplayResult | null>(req)
+    try {
+      this.model = new SceneModel(config, seed)
+    } catch (err) {
+      this.workerAstray = true
+      this.generation++ // the reply belongs to a scene that does not exist
+      reply.catch(() => {})
+      throw err
+    }
+    this.workerAstray = false
+    if (req.op === 'load' || req.op === 'restore') this.strict = req.strict ?? false
+    return (await reply)?.result ?? null
   }
 
   /** Advance the playback clock; call once per animation frame. */
