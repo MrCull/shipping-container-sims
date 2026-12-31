@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdtempSync, readdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { selectUnitScope, projectsFor, selectForEvent, summaryMarkdown, nodeTestedScripts, UNIT_IMPORTED_SCRIPTS, UNIT_READ_DOCS } from './unit-select.mjs'
+import { selectUnitScope, projectsFor, selectForEvent, summaryMarkdown, nodeTestedScripts, shardPlan, SPLIT_FROM, UNIT_IMPORTED_SCRIPTS, UNIT_READ_DOCS } from './unit-select.mjs'
 
 const why = (r, path) => r.reasons.find((x) => x.path === path)?.why
 
@@ -200,6 +200,31 @@ test('scripts that vitest config or unit tests import still select all, even wit
   assert.match(why(r, 'scripts/vitest-projects.mjs'), /imported by vitest/)
   assert.equal(selectUnitScope(['scripts/bg.sh'], { nodeTested: NODE_TESTED }).scope, 'all')
   assert.equal(selectUnitScope(['scripts/smoke-select.mjs']).scope, 'all', 'without the node-tested list a script stays all')
+})
+
+test('a split run: a large selection in parts, a small one whole in part 1, no split unless asked', () => {
+  assert.deepEqual(shardPlan('2/3', SPLIT_FROM), { args: ['--shard=2/3'] })
+  assert.deepEqual(shardPlan('1/3', 5), { args: [] })
+  assert.match(shardPlan('2/3', 5).idle, /part 1 of 3/)
+  assert.deepEqual(shardPlan(undefined, 5), { args: [] })
+  for (const bad of ['0/3', '4/3', '3']) assert.throws(() => shardPlan(bad, 5), /expected i\/n/)
+})
+
+test('CI: the required check fails when a part failed or was skipped, and runs even then', () => {
+  const yml = readFileSync(new URL('../.github/workflows/pr-checks.yml', import.meta.url), 'utf8')
+  const gate = yml.slice(yml.indexOf('\n  verify:\n'), yml.indexOf('\n  smoke-select:\n'))
+  assert.match(gate, /name: Lint, build and test/)
+  assert.match(gate, /needs: \[checks, unit\]\n\s+if: \$\{\{ !cancelled\(\) \}\}/)
+  assert.match(gate, /if: needs\.checks\.result != 'success' \|\| needs\.unit\.result != 'success'/)
+  assert.match(gate, /unit: [^\n]*\n\s+exit 1\n/)
+})
+
+test('CI: every part of the unit tests runs once, and is told which part it is', () => {
+  const yml = readFileSync(new URL('../.github/workflows/pr-checks.yml', import.meta.url), 'utf8')
+  const shards = JSON.parse(/shard: (\[[\d, ]+\])/.exec(yml)[1])
+  assert.deepEqual(shards, shards.map((_, i) => i + 1))
+  assert.ok(yml.includes('SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}\n'))
+  assert.match(yml, /unit-select\.mjs --run .*--shard "\$SHARD"/)
 })
 
 test('every scripts/ file the vitest config or a unit test imports is in UNIT_IMPORTED_SCRIPTS', () => {

@@ -14,6 +14,9 @@ All `tt:*` scripts run TypeScript with `tsx` (no build). `cli/` is Node-only and
 module that takes `argv` and a `print` callback, so tests call the logic directly (`tests/cli.test.ts`,
 `tests/cli-kpi.test.ts`, `tests/cli-profile.test.ts`, `tests/benchmark.test.ts`).
 
+A throwaway probe goes outside the repo as `/tmp/<name>.mts` (`.ts` there is CommonJS, where a top-level `await` fails), imports by absolute path
+and runs from the repo root: `pnpm exec tsx --tsconfig tsconfig.app.json /tmp/<name>.mts`.
+
 | Script | Entry -> logic | What it does |
 |---|---|---|
 | `tt:run` | `cli/run.ts` -> `cli/runCli.ts#runCli` | Headless run of a fixture, preset, JSON config or snapshot |
