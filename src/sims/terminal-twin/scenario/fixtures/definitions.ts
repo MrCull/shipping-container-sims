@@ -948,13 +948,14 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
     build: () => {
       const base = trainScenario('train-with-tractors', 'One train of 8 wagons, 2 reach stackers, 4 terminal tractors, trucks at the ends of 4 blocks', { timetable: [{ arriveClockS: 36_000, departClockS: 43_200 }], carriers: { kind: 'tractors', count: 4 }, rowPlaces: undefined })
       const [first] = base.yard!.blocks
-      const { handover: _none, ...landside } = base.landside!
+      const landside = base.landside!
       return {
         ...base,
         endConditions: { simDurationS: 16_200 },
         yard: { ...base.yard!, blocks: [0, 1, 2, 3].map((k) => ({ ...first, id: `B0${k + 1}`, x: 20 + 40 * k })) },
         landside: {
           ...landside,
+          handover: undefined,
           gate: { ...landside.gate, outAt: 'far-end' },
           scripted: Array.from({ length: 24 }, (_, i) => ({ atS: 4000 + i * 240, transaction: (['pickImport', 'dropExport', 'dual', 'dropEmpty'] as const)[i % 4] })),
         },

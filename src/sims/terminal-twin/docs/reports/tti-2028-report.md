@@ -54,3 +54,18 @@ The plan is public only in part. The assumed figures are listed on the start scr
 | Normal day, 2028, either pace | 9:31 h | 9:37 h | 1,585 s |
 
 With today's pace the peak day's times were predicted hours too late: the plan shares the terminal's supply of load boxes (`planPace.loadBoxesPerHour`, 112) over all cranes at work, and in 2028 more cranes load at once with more blocks and shuttle carriers behind them. The 2028 layout uses 170, tried beside 230 (1,383 s) on the peak day's own seed; seed 1 was the check (9:49 h predicted, 10:18 h actual). The later ships are still predicted hours too late. The pace changes predicted times only: the ships finished at the same second with each value.
+
+## With trains (#600, ENGINE_VERSION 0.94.0)
+
+The tables above are from before the 2028 days had trains. Since #600 both have today's: 28 boxes in and 28 out at 08:30, on the peak day again at 20:00, run by ten tractors that stand in the same truck places as the trucks. Same method, 2028 without and with trains, 12 hours, seeds 1 to 8, 0 violations in all 32 runs:
+
+| KPI | Normal day, no trains | With trains | Difference | Peak day, no trains | With trains | Difference |
+|---|---|---|---|---|---|---|
+| Quay crane moves | 1,456 | 1,462 | +6 +/- 8 | 2,396 | 2,400 | +4 +/- 24 |
+| Truck visit, arrival to gate out | 622 s | 615 s | -7 +/- 13 s | 674 s | 678 s | +4 +/- 11 s |
+| Yard crane busy | 18.1 % | 18.4 % | +0.3 +/- 0.5 | 37.1 % | 37.3 % | +0.2 +/- 0.3 |
+| First ship's time at the berth | 9.7 h | 9.3 h | -0.4 +/- 0.8 h | 10.1 h | 10.7 h | +0.5 +/- 0.3 h |
+
+- The trains do not slow the trucks down, and the quay cranes make as many moves. On the peak day the first ship leaves about half an hour later (7 seeds: in one it had not left without trains), while the moves of all ships together stay the same. Why has not been looked into.
+- The morning train was ready in time in all 16 runs, 66 to 79 minutes before its deadline. One booked box missed it in 2 of them.
+- The evening train of the peak day comes when these runs end. One run of 15 hours, seed 7, had it worked in full: 56 lifts done 2 h 7 min after work began.

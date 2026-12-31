@@ -30,8 +30,9 @@ export const trainsCanCome = (config: Pick<ScenarioConfig, 'rail' | 'landside'>)
 /** The same trains where shuttles run the boxes, over a row of ground places. */
 export function railWithShuttles(rail: RailConfig): RailConfig {
   if (rail.carriers?.kind !== 'tractors') return rail
-  const { carriers: _, ...rest } = rail
-  return { ...rest, rowPlaces: rest.rowPlaces ?? SHORT_TRAIN.rowPlaces }
+  const own = { ...rail, rowPlaces: rail.rowPlaces ?? SHORT_TRAIN.rowPlaces }
+  delete own.carriers
+  return own
 }
 
 export const trainSetupOf = (config: Pick<ScenarioConfig, 'rail'>): TrainSetup => ({ perDay: config.rail?.timetable.length ?? 0, stacked: config.rail?.wagonType === 'well-40' })
