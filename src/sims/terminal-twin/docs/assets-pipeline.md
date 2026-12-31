@@ -39,6 +39,7 @@ assets/
       infrastructure.py, infrastructure_meta.py
       trains.py                locomotives, wagons, sleepers and their sidecars; rail_kit.py bakes them, rail_drawing.py paints the liveries,
                                ballast.py photographs a bed of broken stones
+      stacker.py               the reach stacker without its spreader, baked the same way
   models/<group>/              committed: <asset>.glb, <asset>.meta.json, atlas JSON, previews/*.webp
   sounds/                      cue MP3s (copied from available-media) and synthesized WAVs
 cli/assets/
@@ -51,7 +52,7 @@ dev/AssetViewer.vue, assetViewerScene.ts, assetViewerApi.ts    ?viewer=<asset>|y
 ```
 
 Groups (`GROUPS` in both `cli/assets/build.ts` and `assets/generators/build.py`): `containers`, `hero`, `hero-equipment`, `shc`, `asc`, `sts`,
-`trucks`, `vessels`, `trains`, `infrastructure`. A new group must be added to both lists.
+`trucks`, `vessels`, `trains`, `reach-stacker`, `infrastructure`. A new group must be added to both lists.
 
 ## Setup (once)
 
@@ -115,7 +116,7 @@ Format rules:
 ## Budgets and `tt:assets:check`
 
 `assets/budgets.json` holds per-kind budgets (per LOD subtree), `requiredNodes`, `maxFileBytes`, the library total
-`libraryMaxBytes` (20 MB; a scenario with trains loads one locomotive, one wagon and one track, about 5 MB, and others none), `requiredMetaFields`, and named `groups`. `pnpm run tt:assets:check`
+`libraryMaxBytes` (23 MB; a scenario with trains loads one locomotive, one wagon, one track and the reach stacker, about 8 MB, and others none), `requiredMetaFields`, and named `groups`. `pnpm run tt:assets:check`
 (`cli/assets/budgetCheck.ts#checkAssetLibrary`) reads only each GLB's JSON chunk. It runs in `pnpm test`
 (`tests/asset-budgets.test.ts`) and as its own step in `.github/workflows/pr-checks.yml`. It fails on:
 
@@ -135,6 +136,7 @@ Budgets and current counts (from `tt:assets:check`, triangles / draw calls):
 | `train-loco` | 90 000 / 3 | 14 000 / 1 | | 2.6 MB | Euro 4000 53 484 / 3 and 8 572 / 1; SD70ACe about 41 000 / 3 and 5 600 / 1; 2.0 to 2.2 MB (see Trains) |
 | `train-wagon` | 40 000 / 3 | 4 500 / 1 | | 1.8 MB | flat 32 244 / 1 and 2 920 / 1; well about 26 000 / 3 and 1 600 / 1; 1.4 to 1.6 MB |
 | `train-track` | 1 300 / 2 | | | 1.0 MB | one sleeper 1 188 and the ballast picture; 0.9 MB |
+| `stacker-body` | 46 000 / 5 | 6 000 / 2 | | 2.6 MB | 39 320 / 5 (the wheel, 4 118, is drawn six times) and 5 462 / 2; 1.9 MB (see Reach stacker) |
 | `hero-container` | 520 / 3 (per face, LOD0 only) | | | 60 KB | 82 to 458 triangles, 2 to 3 draw calls; 20 to 29 KB per face (see Hero container faces) |
 | `hero-equipment` | 8 000 / 12 (per spreader, LOD0 only) | | | 300 KB | STS 2 408 / 12, ASC 2 512 / 7, SHC 2 584 / 7; 59 to 63 KB (see Hero spreaders) |
 | `hero-shc` | 30 000 / 12 (LOD0 only) | | | 1.2 MB | 28 980 / 12; about 435 KB (see Hero SHC body) |
@@ -167,6 +169,13 @@ and gives one draw call a mesh. The sidecars name each machine and the source of
 - Nodes: `body`, `bogie` (placed at both `attachPoints`), `glass` (no maps, its material is made in `equipmentKinds/train.ts`), `far`;
   `wagon`, `truck` and `end` (wells only), `far`; `sleeper`, `ballast` (a flat piece that repeats every `bedM[0]`).
 - Coplanar faces bake black: let one stand out by a centimetre.
+
+### Reach stacker
+
+`stacker.py` (group `reach-stacker`, about 4 minutes) models a Kalmar DRG450-65S5 the same way, from its published specification.
+Nodes: `body`, `glass`, `wheel` (hub towards +z; `modules/stackerModels.ts` puts six in one mesh at the sidecar's `wheels`), `boom` (turns
+about its origin at `boomPivot`), `inner` (origin at the head's pin), and for the distance `far` (wheels included) and `boom-far`. The scene
+takes the boom's pivot and the lift rams' pins from the sidecar's `attachPoints`. Its spreader is the model from outside.
 
 ## Rig and sidecar conventions
 

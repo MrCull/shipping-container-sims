@@ -2,30 +2,36 @@
 import * as THREE from 'three'
 import type { StackerState } from '../../engine'
 import type { EntityView } from '../entityInspector'
+import { glowTexture } from '../glowTexture'
 import { RailKit, weatheredPaint, type V3 } from '../railKit'
-import { STACKER_PIN, STACKER_PIVOT, STACKER_RAM, stackerArm, stackerArmInner, stackerBody, stackerSpreader, stackerSpreaderEnd } from '../reachStacker'
-import { loadStackerModels, STACKER_DAMPERS, STACKER_HEAD_SLOPE, type StackerModels, type StackerPiece } from '../stackerModels'
+import { stackerArmInner, stackerSpreader, stackerSpreaderEnd } from '../reachStacker'
+import { loadStackerBody, loadStackerModels, STACKER_DAMPERS, STACKER_HEAD_SLOPE, STACKER_LAMPS, STACKER_PIN, STACKER_PIVOT, STACKER_RAM, type StackerBody, type StackerModels, type StackerPiece } from '../stackerModels'
 import { STACKER_BOX_AHEAD_M, type StackerPose } from '../sceneModel'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 
 /** Nearer than this a stacker gets the full model (m, at distance scale 1). */
-const NEAR_M = 140
+const NEAR_M = 70
 /** The front axle stands this far ahead of the machine's middle, and of an outgoing arm the machine itself drives this share (m, 0 to 1). */
 const AXLE_AHEAD_M = 3
 const DRIVE_SHARE = 0.6
 /** A 20 ft spreader end stands this much further in (m). */
 const SLIDE_20_M = 3.05
 
-const PARTS = { arm: stackerArm, armInner: (kit: RailKit) => stackerArmInner(kit), armInnerBare: (kit: RailKit) => stackerArmInner(kit, true), spreader: stackerSpreader, spreaderEnd: stackerSpreaderEnd }
+/** Length of a lift ram's tube; its rod makes up the rest (m). */
+const TUBE_M = 2
+
+const PARTS = { armInner: stackerArmInner, spreader: stackerSpreader, spreaderEnd: stackerSpreaderEnd }
 type PartName = keyof typeof PARTS
 const UP = new THREE.Vector3(0, 1, 0)
 const ACROSS = new THREE.Vector3(1, 0, 0)
 
-/** One machine. Its parts face +z as in `reachStacker.ts`; the group turns them to the scene's heading (yaw 0 = +x). */
+/** One machine. Its parts face +z as in `reachStacker.ts`; the group turns them to the scene's heading (yaw 0 = +x), and the models, which face +x, back. */
 class StackerRig {
   readonly root = new THREE.Group()
   private readonly inner = new THREE.Group()
-  private readonly bodies: [near: THREE.Group, far: THREE.Group]
+  /** The model's meshes that show up close, and those that stand in for them from afar. */
+  private readonly near: THREE.Object3D[] = []
+  private readonly far: THREE.Object3D[] = []
   private readonly arm = new THREE.Group()
   private readonly head = new THREE.Group()
   private readonly spreader = new THREE.Group()
@@ -43,14 +49,13 @@ class StackerRig {
   constructor(private readonly shared: StackerParts) {
     this.inner.rotation.y = Math.PI / 2
     this.root.add(this.inner)
-    this.bodies = [shared.body(true), shared.body(false)]
-    this.arm.position.set(...(STACKER_PIVOT as [number, number, number]))
+    this.arm.position.set(0, STACKER_PIVOT.upM, STACKER_PIVOT.forwardM)
     const part = (name: PartName): THREE.Mesh => {
       const [mesh, near, far] = [shared.mesh(name), shared.part(name, true), shared.part(name, false)]
       this.parts.push({ mesh, near, far })
       return mesh
     }
-    this.arm.add(part('arm'), this.head)
+    this.arm.add(this.head)
     this.head.add(this.addPlain(part('armInner')))
     this.spreader.add(this.addPlain(part('spreader')))
     for (const s of [1, -1]) {
@@ -58,11 +63,11 @@ class StackerRig {
       end.rotation.y = s === 1 ? 0 : Math.PI
       this.ends.push(end)
       this.spreader.add(end)
-      const ram = { tube: shared.ram(0.16, '#2b2d30'), rod: shared.ram(0.1, '#c9ced1'), side: s }
+      const ram = { tube: shared.ram(0.165, false), rod: shared.ram(0.1, true), side: s }
       this.rams.push(ram)
       this.inner.add(ram.tube, ram.rod)
     }
-    this.inner.add(...this.bodies, this.arm, this.spreader)
+    this.inner.add(this.arm, this.spreader)
   }
 
   private addPlain(mesh: THREE.Mesh): THREE.Mesh {
@@ -91,9 +96,25 @@ class StackerRig {
       const high = new THREE.Vector3(...(d.high as V3)).sub(new THREE.Vector3(0, STACKER_PIN.upM, STACKER_PIN.aheadM))
       this.dampers.push({ mesh: put(d.piece, this.spreader), low: new THREE.Vector3(...(d.low as V3)), high, lengthM: d.lengthM })
     }
-    const inner = this.shared.mesh('armInnerBare')
-    this.head.add(inner)
-    this.fine.push(inner)
+  }
+
+  /** Puts the machine itself on its place. */
+  mountBody(models: StackerBody): void {
+    const put = (name: keyof StackerBody, into: THREE.Object3D, list: THREE.Object3D[]) => {
+      const mesh = new THREE.Mesh(models[name].geometry, name === 'glass' ? this.shared.glass : models[name].material)
+      mesh.castShadow = name !== 'glass' && name !== 'inner'
+      mesh.receiveShadow = true
+      mesh.rotation.y = -Math.PI / 2
+      into.add(mesh)
+      list.push(mesh)
+    }
+    for (const name of ['body', 'glass', 'wheels'] as const) put(name, this.inner, this.near)
+    put('boom', this.arm, this.near)
+    put('inner', this.head, this.fine)
+    put('far', this.inner, this.far)
+    put('boomFar', this.arm, this.far)
+    const lamps = this.shared.lamps()
+    if (lamps) this.inner.add(lamps)
   }
 
   /** `boxM`: height of the box carried, or that the empty spreader is set for. */
@@ -102,18 +123,18 @@ class StackerRig {
     this.root.position.set(p.x, 0, p.z)
     this.root.rotation.y = p.yaw
     this.inner.position.set(forward, 0, 0)
-    this.bodies[0].visible = near
-    this.bodies[1].visible = !near
+    for (const o of this.near) o.visible = near
+    for (const o of this.far) o.visible = !near
     for (const part of this.parts) part.mesh.geometry = near ? part.near : part.far
     // from afar nobody sees the rams, and the spreader's ends need no shadow of their own: a draw call each
     for (const { tube, rod } of this.rams) tube.visible = rod.visible = near
     for (const end of this.ends) end.castShadow = near
-    const fine = near && this.fine.length > 0
+    const fine = near && this.fineEnds.length > 0
     for (const o of this.fine) o.visible = fine
     for (const o of this.plain) o.visible = !fine
     const ahead = STACKER_BOX_AHEAD_M + p.reach - forward
     const topM = p.lift + boxM
-    const [, py, pz] = STACKER_PIVOT
+    const { upM: py, forwardM: pz } = STACKER_PIVOT
     // the pin hangs under the arm's middle line, so the arm aims above it
     const [dy, dz] = [topM + STACKER_PIN.upM - py, ahead + STACKER_PIN.aheadM - pz]
     const slope = Math.atan2(dy, dz) + Math.asin(STACKER_PIN.underArmM / Math.hypot(dy, dz))
@@ -130,10 +151,10 @@ class StackerRig {
       mesh.quaternion.setFromUnitVectors(UP, along.normalize())
     }
     for (const { tube, rod, side } of this.rams) {
-      const from = new THREE.Vector3(side * STACKER_RAM.x, STACKER_RAM.footY, STACKER_RAM.footZ)
+      const from = new THREE.Vector3(side * STACKER_RAM.x, STACKER_RAM.footY, STACKER_RAM.footForwardM)
       const [up, on] = [Math.sin(slope), Math.cos(slope)]
-      const to = new THREE.Vector3(side * STACKER_RAM.x * 0.8, py + up * STACKER_RAM.alongM - on * STACKER_RAM.belowM, pz + on * STACKER_RAM.alongM + up * STACKER_RAM.belowM)
-      const mid = from.clone().lerp(to, 0.62)
+      const to = new THREE.Vector3(side * STACKER_RAM.lugX, py + up * STACKER_RAM.alongM - on * STACKER_RAM.belowM, pz + on * STACKER_RAM.alongM + up * STACKER_RAM.belowM)
+      const mid = to.clone().sub(from).setLength(TUBE_M).add(from)
       placeRam(tube, from, mid)
       placeRam(rod, mid, to)
     }
@@ -149,12 +170,17 @@ function placeRam(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3): void {
 /** Geometry and paint the machines share. */
 class StackerParts {
   private readonly paint: THREE.Material
-  private readonly glass: THREE.Material
+  readonly glass: THREE.Material
+  private readonly chrome: THREE.Material
+  private readonly glow: THREE.Material | null = null
   private readonly geometries = new Map<string, THREE.BufferGeometry>()
 
   constructor(private readonly host: KindRendererHost) {
     this.paint = host.track(weatheredPaint())
-    this.glass = host.track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.12, metalness: 0.4, transparent: true, opacity: 0.6 }))
+    this.chrome = host.track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.22, metalness: 0.85 }))
+    const map = glowTexture()
+    if (map) this.glow = host.track(new THREE.PointsMaterial({ map: host.track(map), color: '#ffe9c4', size: 0.6, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+    this.glass = host.track(new THREE.MeshStandardMaterial({ color: '#22303a', roughness: 0.08, metalness: 0.4, transparent: true, opacity: 0.5 }))
   }
 
   private shared(name: string, build: () => THREE.BufferGeometry): THREE.BufferGeometry {
@@ -169,17 +195,6 @@ class StackerParts {
     return mesh
   }
 
-  body(detail: boolean): THREE.Group {
-    const group = new THREE.Group()
-    const [kit, glass] = [new RailKit(detail), new RailKit(detail)]
-    if (!this.geometries.has(`body${detail}`)) stackerBody(kit, glass)
-    const panes = this.solid(this.shared(`glass${detail}`, () => glass.geometry()), this.glass)
-    panes.castShadow = false
-    panes.visible = detail
-    group.add(this.solid(this.shared(`body${detail}`, () => kit.geometry()), this.paint), panes)
-    return group
-  }
-
   part(name: PartName, detail: boolean): THREE.BufferGeometry {
     return this.shared(`${name}${detail}`, () => {
       const kit = new RailKit(detail)
@@ -192,15 +207,23 @@ class StackerParts {
     return this.solid(this.part(name, true), this.paint)
   }
 
+  /** The glow of the lit lamps, or null where there is no canvas. */
+  lamps(): THREE.Points | null {
+    if (!this.glow) return null
+    const points = new THREE.Points(this.shared('lamps', () => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(STACKER_LAMPS.flat(), 3))), this.glow)
+    points.rotation.y = -Math.PI / 2
+    return points
+  }
+
   /** A cylinder of 1 m along y; `placeRam` stretches it. */
-  ram(radius: number, colour: string): THREE.Mesh {
+  ram(radius: number, chrome: boolean): THREE.Mesh {
     return this.solid(
       this.shared(`ram${radius}`, () => {
         const kit = new RailKit(true)
-        kit.cyl(radius, radius, 1, [0, 0, 0], colour, 'y', 12)
+        kit.cyl(radius, radius, 1, [0, 0, 0], chrome ? '#a7adb0' : '#34383b', 'y', 18)
         return kit.geometry()
       }),
-      this.paint,
+      chrome ? this.chrome : this.paint,
     )
   }
 }
@@ -217,12 +240,15 @@ class StackerRenderer implements KindRenderer {
       this.rigs.set(id, rig)
       host.scene.add(rig.root)
     }
-    loadStackerModels().then(
-      (models) => {
-        if (!host.isDisposed()) for (const rig of this.rigs.values()) rig.mount(models)
-      },
-      (error: unknown) => console.warn('Terminal Twin: the reach stacker spreader did not load', error),
-    )
+    const mount = <T>(loading: Promise<T>, put: (rig: StackerRig, models: T) => void) =>
+      loading.then(
+        (models) => {
+          if (!host.isDisposed()) for (const rig of this.rigs.values()) put(rig, models)
+        },
+        (error: unknown) => console.warn('Terminal Twin: a reach stacker model did not load', error),
+      )
+    void mount(loadStackerBody(), (rig, models) => rig.mountBody(models))
+    void mount(loadStackerModels(), (rig, models) => rig.mount(models))
   }
 
   update(frame: KindFrame): void {

@@ -45,7 +45,8 @@ export interface ModelPart {
 export type ModelParts = Record<string, ModelPart>
 export type TrainModels = Record<'loco' | 'wagon' | 'track', ModelParts>
 
-async function load(url: string): Promise<ModelParts> {
+/** Every mesh of a model by its name. */
+export async function loadModelParts(url: string): Promise<ModelParts> {
   const { scene } = await loadGltf(url)
   scene.updateMatrixWorld(true)
   const parts: ModelParts = {}
@@ -63,5 +64,5 @@ const cached: Partial<Record<TrainSet, Promise<TrainModels>>> = {}
 
 export function loadTrainModels(set: TrainSet): Promise<TrainModels> {
   const { loco, wagon, track } = FILES[set]
-  return (cached[set] ??= Promise.all([load(loco), load(wagon), load(track)]).then(([l, w, t]) => ({ loco: l, wagon: w, track: t })))
+  return (cached[set] ??= Promise.all([loadModelParts(loco), loadModelParts(wagon), loadModelParts(track)]).then(([l, w, t]) => ({ loco: l, wagon: w, track: t })))
 }
