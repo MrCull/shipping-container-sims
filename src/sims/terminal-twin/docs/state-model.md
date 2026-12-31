@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.93.0
+Checked against ENGINE_VERSION 0.96.0
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -66,6 +66,7 @@ strategy that looks at state, debugging a snapshot, or replacing a whole-state s
 | Shuttle that serves trucks beside the gate (#577) | `SHC101` up; `SHC01` up serve the ships | `engine/landCarrierGraph.ts#landCarrierId`, `#isLandCarrierId` |
 | Train, wagon place, row place, reach stacker (#564) | `TRAIN01`, `TRAIN01-W05-2`, `RL7`, `RS1` | `engine/railLayout.ts#wagonPlaceId`, `engine/landCarrierGraph.ts#isRowPlaceId` |
 | Truck | `T0001` | `engine/subsystems/landside.ts` |
+| Rail tractor (#600), a `TruckState` with `tractor` | `TT1` | `engine/landsideGraph.ts#railTractorId`, `#isRailTractorId` |
 | SHC | `SHC01` | `scenario/builder.ts#shcId` |
 
 ## Container

@@ -14,6 +14,9 @@ it.each([
   ['AscRoutingToWtp', undefined, 'Yard crane routing to pad'],
   ['StsLoadStarted', 'Vessel', 'STS load started'],
   ['VesselBerthed', 'Vessel', 'Berthed'],
+  ['TruckRoutingToTrack', undefined, 'Rail tractor routing to track'],
+  ['TruckAtTrack', 'Truck', 'At track'],
+  ['TruckRoutingToExit', undefined, 'Truck routing to exit'],
   ['DecisionRequested', 'Sts', 'Decision requested'],
 ])('event %s in the panel of %s reads "%s"', (type, about, words) => expect(eventWords(type, about)).toBe(words))
 

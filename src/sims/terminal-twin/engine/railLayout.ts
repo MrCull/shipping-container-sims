@@ -18,7 +18,7 @@
 import type { ContainerSize, RailConfig, ScenarioConfig, WagonType } from '../scenario/types'
 import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
 import { landCarrierGraphOf, type LandPadLayout } from './landCarrierGraph'
-import { BAY_WAY_M, buildLandsideGraph, hasLandside, landsideGraphOf, railTractorsOf, TRACTOR_BAY_PITCH_M, type LandsideGraph } from './landsideGraph'
+import { BAY_WAY_M, buildLandsideGraph, hasLandside, landsideGraphOf, railTractorsOf, ROAD_HALF_WIDTH_M, TRACTOR_BAY_PITCH_M, type LandsideGraph } from './landsideGraph'
 
 export interface WagonSpec {
   /** Coupler to coupler (m). */
@@ -106,6 +106,8 @@ export const LOCOMOTIVE_M = 25
 export const CROSSING_CLEAR_M = 10
 /** [A] The first wagon stands at least this far from the middle of the nearest gate lane trucks come in by (m). */
 const GATE_CLEAR_M = 10
+/** [A] From the middle of the last track to the edge of a road beside it at least (m). */
+const TRACK_CLEAR_M = 5
 
 const cache = new WeakMap<ScenarioConfig, RailLayout | null>()
 
@@ -198,7 +200,10 @@ export function railFitProblems(config: ScenarioConfig): string[] {
   const laneM = track.offX - track.onX
   const mostTractors = Math.floor((laneM - 2 * BAY_WAY_M) / TRACTOR_BAY_PITCH_M) + 1
   if (tractors.count > mostTractors) out.push(`the yard is too short for the bays of ${tractors.count} tractors, it has room for ${Math.max(0, mostTractors)}: add blocks or switch the trains off`)
-  const { trainX0, trainM } = build(config, graph) as RailLayout
+  const { trainX0, trainM, tracksZ } = build(config, graph) as RailLayout
+  const roadZ = Math.min(graph.exitRoad?.z ?? Infinity, graph.access?.z ?? Infinity) - ROAD_HALF_WIDTH_M
+  const overM = Math.max(...tracksZ) + TRACK_CLEAR_M - roadZ
+  if (overM > 0) out.push(`the blocks are ${Math.ceil(overM)} m too long: the tracks behind them would lie on the trucks' way out. Use fewer bays or switch the trains off`)
   const gateX = Math.max(...graph.inLanes.map((l) => l.x), graph.oogX ?? -Infinity) + GATE_CLEAR_M
   if (trainX0 < gateX) out.push(`the yard is ${Math.ceil(gateX - trainX0)} m too short for a train of ${config.rail.wagons} wagons (${Math.round(trainM)} m): add blocks or switch the trains off`)
   return out

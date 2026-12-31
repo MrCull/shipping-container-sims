@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "train-with-tractors",
-  "description": "One train of 8 wagons, 2 reach stackers, 4 terminal tractors, trucks at the ends of 5 blocks",
+  "description": "One train of 8 wagons, 2 reach stackers, 4 rail tractors, trucks at the ends of 5 blocks",
   "seed": 5,
   "startDateTime": "2026-01-05T08:00:00Z",
   "quay": {

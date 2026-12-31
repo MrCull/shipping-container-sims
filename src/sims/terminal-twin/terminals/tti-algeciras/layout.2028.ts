@@ -39,7 +39,7 @@ export const TTI_LAYOUT_2028: TerminalLayout = {
   blocks: TTI_2028_BLOCKS,
   reeferRacks: TTI_2028_REEFER_RACKS,
   shuttles: TTI_2028_SHUTTLES,
-  // [A] measured on the twin, no source: more blocks and carriers bring more load boxes an hour: `docs/reports/tti-2028-report.md`, "Crane plan times"
+  // [D] measured on the twin: more blocks and carriers bring more load boxes an hour: `docs/reports/tti-2028-report.md`, "Crane plan times"
   planPace: { ...TTI_PLAN_PACE, loadBoxesPerHour: 170 },
   // [V] trucks leave at the south, [A] with today's number of lanes
   gate: { ...TTI_LAYOUT_TODAY.gate, outAt: 'far-end' },

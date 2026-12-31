@@ -936,17 +936,17 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
   },
 
   /**
-   * #600: trains where trucks are served at the block ends: four terminal tractors with a trailer run the boxes, between the trucks,
+   * #600: trains where trucks are served at the block ends: four rail tractors with a trailer run the boxes, between the trucks,
    * and the trucks' way out crosses the track. One place a block, so that tractors and trucks want the same one. The numbers are not TTI values.
    */
   'train-with-tractors': {
     group: 'gate',
     name: 'Train: tractors at the block ends',
     summary: 'Tractors with trailers run a train\'s boxes, between the trucks.',
-    description: 'A train with ten boxes stops beside the bays of four terminal tractors. Two reach stackers lift straight between the wagons and the trailers. The tractors back in at the ends of five blocks, which have one place each, between the trucks. The trucks cross the track on their way out.',
+    description: 'A train with ten boxes stops beside the bays of four rail tractors. Two reach stackers lift straight between the wagons and the trailers. The tractors back in at the ends of five blocks, which have one place each, between the trucks. The trucks cross the track on their way out.',
     watch: 'Watch a tractor and a truck wait for a place at the same block, and the trucks wait while the train crosses their way out.',
     build: () => {
-      const base = trainScenario('train-with-tractors', 'One train of 8 wagons, 2 reach stackers, 4 terminal tractors, trucks at the ends of 5 blocks', { timetable: [{ arriveClockS: 36_000, departClockS: 43_200 }], carriers: { kind: 'tractors', count: 4 }, rowPlaces: undefined })
+      const base = trainScenario('train-with-tractors', 'One train of 8 wagons, 2 reach stackers, 4 rail tractors, trucks at the ends of 5 blocks', { timetable: [{ arriveClockS: 36_000, departClockS: 43_200 }], carriers: { kind: 'tractors', count: 4 }, rowPlaces: undefined })
       const [first] = base.yard!.blocks
       const landside = base.landside!
       return {

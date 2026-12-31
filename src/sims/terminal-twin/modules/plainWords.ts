@@ -7,6 +7,9 @@
 const WORDS: Record<string, string> = { wtp: 'pad', ltp: 'truck place', sts: 'STS', asc: 'yard crane', shc: 'shuttle', tos: 'TOS', eta: 'ETA', oog: 'out-of-gauge', qc: 'quay crane' }
 const MACHINE = /^(Sts|Asc|Shc|Truck|Vessel|Stacker|Train)(?=[A-Z])/
 
+/** Events of rail tractors alone (#600): the engine runs them as trucks, but nobody should read "truck" for one. */
+const TRACTOR_EVENT = /^Truck(RoutingToTrack|AtTrack)$/
+
 const sentence = (words: string[]): string => {
   const text = words.map((w) => WORDS[w.toLowerCase()] ?? w.toLowerCase()).join(' ')
   return text.charAt(0).toUpperCase() + text.slice(1)
@@ -32,5 +35,6 @@ export function eventMachine(of: { kind: string; id: string }): string | undefin
 export function eventWords(type: string, about?: string): string {
   const machine = MACHINE.exec(type)?.[1]
   const rest = machine && machine === about ? type.slice(machine.length) : type
-  return sentence(rest.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? [type])
+  const words = rest.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? [type]
+  return sentence(TRACTOR_EVENT.test(rest) ? ['rail', 'tractor', ...words.slice(1)] : words)
 }

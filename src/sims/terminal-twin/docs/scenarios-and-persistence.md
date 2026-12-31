@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.94.0
+Checked against ENGINE_VERSION 0.96.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -213,6 +213,7 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 | `empty` or `warmup` start without landside | `setup.check.startNeedsLandside` | yes |
 | `measurementWarmUpS` negative or not a finite number | `setup.check.measurementWarmUp` | yes |
 | instant quay with no STS, instant yard with no blocks, yard off with asc/landside on | `modeNoSts modeNoBlocks modeYardOff` | yes |
+| `gate.outAt: 'far-end'` with blocks so long that the gate reaches the access road (72 bays at TTI 2028) | `setup.check.wayOut` | yes |
 | container props, ROB (`validateRob`), ordering, stowSequence | `setup.check.containerProps` | no |
 | dwell median <= 0; empty pool count < 0 | `setup.check.dwell`; `setup.check.pool` | no |
 | warnings: vessel LOA > quay (`tooLong`), block X off quay (`blockOffQuay`), above `STRESS_SCALE` (sts 12, blocks 24, bays 60, shc 40, vessels 20, trucks/h 250) (`heavy`), both a `warmup` start and `measurementWarmUpS` (`warmUpOverridden`: the measurement warm-up is used) | | never |

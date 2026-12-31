@@ -10,7 +10,7 @@ The plan is public only in part. The assumed figures are listed on the start scr
 
 12 hours from 08:00, seeds 1 to 8, differences paired by seed with 95 % confidence intervals. The same ships, bookings and yard fill in each version. Invariants on: 0 violations in all 48 runs. Two things differ besides the layout:
 
-- Today's version runs its trains, the 2028 version has none yet (#600). Without them it moves fewer boxes at the land side.
+- Today's version runs its trains, the 2028 version had none when this was run (#600 added them later). Without them it moved fewer boxes at the land side.
 - Today 5 shuttle carriers (8 on the peak day) serve trucks and trains, and 18 (15) the ships. In 2028 all 29 serve the ships.
 
 "Box ahead" is the 2028 version with `ascDispatch: pre-retrieval`: the yard crane brings a booked box to the truck end before its truck is there.

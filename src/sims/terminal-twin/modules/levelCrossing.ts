@@ -1,7 +1,8 @@
 /**
  * The level crossing where the trucks' way out crosses the track (#600): the road rises to the top of the rails, rubber panels lie
  * between and beside them, and each side of the road has a signal with a St Andrew's cross and two red lamps that flash in turn from
- * the moment a train has the crossing to itself until it has passed. [A] in place and size; the signal is like those on European industrial sidings.
+ * the moment a train has the crossing to itself until it has passed. [A] in place, size and shape: the cross and the red
+ * flashing lamps are what Spanish crossings have, but no measured drawing of the post was found, so it copies no named make.
  * The road's shape and how it lifts the trucks: `crossingRise.ts`.
  */
 import * as THREE from 'three'

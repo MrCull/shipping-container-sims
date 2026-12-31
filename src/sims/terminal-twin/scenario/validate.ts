@@ -9,6 +9,7 @@ import { t } from '../i18n/messages'
 import { validateContainerProps } from './containerProps'
 import { validateRob } from './robBays'
 import { isLoadStowage, LOAD_STOWAGES } from './loadBooking'
+import { hasLandside, wayOutFits } from '../engine/landsideGraph'
 import { BAYS_PER_RACK, extraSpanM, maxTransferStalls, yardRows } from '../engine/yardLayout'
 import { railFitProblems } from '../engine/railLayout'
 import { BLOCK_FRONTAGE_M, SCALE_LIMITS, STRESS_SCALE } from './limits'
@@ -103,8 +104,6 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   for (const detail of stallReverseProblems(config)) err('setup.check.stallReverse', { detail })
   for (const detail of handoverProblems(config)) err('setup.check.handover', { detail })
   for (const detail of railProblems(config)) err('setup.check.rail', { detail })
-  // whether it fits is worked out from the roads, which only a sound scenario has
-  if (errors.length === 0) for (const detail of railFitProblems(config)) err('setup.check.rail', { detail })
   const mode = config.yardStart?.mode
   const ready = config.yardStart?.importsReadyPct
   if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
@@ -121,6 +120,11 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
     config.vessels.length > STRESS_SCALE.vessels ||
     peak > STRESS_SCALE.trucksPerHour
   if (heavy) warn('setup.check.heavy')
+  // last: worked out from the roads, which only a sound scenario has
+  if (errors.length === 0) {
+    if (!wayOutFits(config)) err('setup.check.wayOut')
+    else for (const detail of railFitProblems(config)) err('setup.check.rail', { detail })
+  }
   return { errors, warnings }
 }
 
@@ -163,6 +167,7 @@ function railProblems(config: ScenarioConfig): string[] {
     if (config.landside?.handover) out.push('rail.carriers "tractors" back in at the block ends, so they cannot go with landside.handover')
     if (config.landside?.gate.outAt !== 'far-end') out.push('rail.carriers "tractors" need landside.gate.outAt "far-end": their lane runs where the outbound road would be')
     if (config.landside?.gate.end === 'high-x' || config.landside?.truckRoad === 'stepped') out.push('rail.carriers "tractors" are not built yet for a gate at the high-x end or a stepped truck road (#602)')
+    if (config.landside && !hasLandside(config)) out.push('rail.carriers "tractors" need truck places at the block ends (transferStalls)')
     if (!(Number.isInteger(carriers.count) && carriers.count >= 2 * r.stackers && carriers.count <= 30)) out.push(`rail.carriers.count must be a whole number from 2 for each reach stacker to 30, got ${String(carriers.count)}`)
     if (r.rowPlaces !== undefined) out.push('rowPlaces are for shuttle carriers: with tractors every box stands on a trailer')
   } else if (carriers.kind !== 'shuttles') out.push(`rail.carriers.kind must be shuttles or tractors, got ${String((carriers as { kind: unknown }).kind)}`)
@@ -217,6 +222,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.stallReverse',
   'setup.check.handover',
   'setup.check.rail',
+  'setup.check.wayOut',
   'setup.check.importsReady',
   'setup.check.modeNoSts',
   'setup.check.modeNoBlocks',

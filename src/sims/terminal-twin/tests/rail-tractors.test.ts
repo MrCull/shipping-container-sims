@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { buildLandsideGraph, createSimulation, isRailTractorId, landsideGraphOf, landsideRoute, LOCOMOTIVE_M, positionAt, railCrossingOf, railLayoutOf, terminalExitS, type EngineEvent, type EventOf, type MotionSegment } from '../engine'
 import { collectTrains } from '../modules/trains'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
+import { railWithShuttles } from '../scenario/railSetup'
 import { validateScenario } from '../scenario/validate'
 import { presets } from '../terminals/presets'
 import { TTI_2028_PRESET_NAME } from '../terminals/tti-algeciras/constants'
@@ -10,10 +11,11 @@ import { TTI_2028_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 const config = () => fixtureDefinitions['train-with-tractors']()
 const of = <K extends EngineEvent['type']>(events: readonly EngineEvent[], type: K) => events.filter((e) => e.type === type) as EventOf<K>[]
 
-/** The train should leave long before its boxes are done: it goes as soon as it is ready, in the middle of the trucks. */
+/** The train should leave long before its boxes are done: it goes as soon as it is ready, in the middle of a stream of trucks. */
 function lateRun(): readonly EngineEvent[] {
   const c = config()
   c.rail!.timetable = [{ arriveClockS: 36_000, departClockS: 37_800 }]
+  c.landside!.scripted = [...c.landside!.scripted!, ...Array.from({ length: 20 }, (_, i) => ({ atS: 9000 + i * 45, transaction: 'dropEmpty' as const }))].sort((a, b) => a.atS - b.atS)
   const sim = createSimulation(c, {}, { invariants: { enabled: true, failFast: true } })
   sim.runUntil()
   expect(of(sim.eventLog(), 'TrainLeaving')[0].t).toBeGreaterThan(37_800 - 8 * 3600)
@@ -102,6 +104,47 @@ describe('a train served by tractors at the block ends', () => {
     expect(near.length).toBeGreaterThan(justAfter)
   })
 
+  it('makes a train that is ready wait for the truck on the crossing', () => {
+    const late = lateRun()
+    expect(of(late, 'TrainLeaving')[0].t).toBeGreaterThan(of(late, 'TrainReady')[0].t)
+  })
+
+  it('keeps a tractor of each stacker free while its boxes are still to come off', () => {
+    // more boxes to take than to bring: wagon places are free from the start
+    const c = config()
+    Object.assign(c.rail!, { boxesIn: 8, boxesOut: 14 })
+    const run = createSimulation(c)
+    run.runUntil({ eventType: 'TrainArrived' })
+    const most = Math.max(1, Math.floor((config().rail!.carriers as { count: number }).count / config().rail!.stackers * 0.65))
+    let fetching = 0
+    for (let t = run.now; run.query.train('TRAIN01').workDoneAt === null; t += 10) {
+      run.runUntil({ time: t })
+      const now = Object.values(run.query.train('TRAIN01').boxes)
+      for (const section of [0, 1]) {
+        const own = now.filter((b) => b.section === section)
+        if (!own.some((b) => b.way === 'in' && b.stage === 'aboard')) continue
+        const out = own.filter((b) => b.way === 'out' && b.rowPlaceId !== null).length
+        fetching = Math.max(fetching, out)
+        expect(out, `section ${section} at ${t}`).toBeLessThanOrEqual(most)
+      }
+    }
+    expect(fetching).toBeGreaterThan(0)
+  })
+
+  it('leaves the tractors out of the waits of the trucks', () => {
+    const own = (id: string | null | undefined): id is string => !!id && !isRailTractorId(id)
+    const allocated = of(events, 'TruckStallAssigned').filter((e) => own(e.payload.truckId)).map((e) => e.payload.waitedS)
+    const waits = of(events, 'TruckAtStall').filter((e) => own(e.payload.truckId)).map((at) => {
+      const start = of(events, 'AscJobAssigned').find((e) => e.payload.truckId === at.payload.truckId && !e.payload.early)!
+      return Math.max(0, start.payload.departAt - at.t)
+    })
+    const { stallAllocWaitS, stallWaitS } = sim.kpiReport().landside!
+    const mean = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / xs.length
+    expect(stallAllocWaitS.mean).toBeCloseTo(mean(allocated), 1)
+    expect(stallAllocWaitS.max).toBeCloseTo(Math.max(...allocated), 1)
+    expect(stallWaitS.mean).toBeCloseTo(mean(waits), 1)
+  })
+
   it('shows its figures: the boxes on trailers, and trucks apart from tractors', () => {
     const data = collectTrains(sim.query, sim.config, sim.now)
     expect(data.onTrailers).toBe(true)
@@ -135,22 +178,48 @@ describe('the setting', () => {
     expect(errors((c) => void (c.landside!.gate.end = 'high-x'))).toContain('high-x')
   })
 
+  it('is refused where nobody could hand a box to a tractor, or where the tracks would lie on the way out', () => {
+    expect(errors((c) => c.yard!.blocks.forEach((b) => void (b.transferStalls = 0)))).toContain('need truck places')
+    const long = (bays: number): string => {
+      const c = structuredClone(presets[TTI_2028_PRESET_NAME]!())
+      for (const b of c.yard!.blocks) b.bays = bays
+      return validateScenario(c).errors.map((e) => JSON.stringify(e)).join(' ')
+    }
+    expect(long(60)).toBe('')
+    expect(long(62)).toContain('tracks')
+  })
+
+  it('leads the tractors past every block, whatever order the blocks are listed in', () => {
+    const c = config()
+    const { onX } = buildLandsideGraph(c).track!
+    c.yard!.blocks.reverse()
+    expect(buildLandsideGraph(c).track!.onX).toBe(onX)
+  })
+
+  it('stops a train nearer to the gate than its bays where its locomotive would stand on the way out', () => {
+    const layout = railLayoutOf(config())!
+    const bays = layout.rowOf.flat().map((p) => p.x)
+    expect(layout.trainX0).toBeLessThan((Math.min(...bays) + Math.max(...bays)) / 2 - layout.trainM / 2)
+  })
+
+  it('has as many ground places as today for its train, when its trucks are switched to the area beside the gate', () => {
+    expect(railWithShuttles(presets[TTI_2028_PRESET_NAME]!().rail!).rowPlaces).toBe(28)
+  })
+
   it('fits TTI 2028 as shipped, and says so when its yard is cut down in the settings', () => {
     const tti = presets[TTI_2028_PRESET_NAME]!()
     expect(validateScenario(tti).errors).toEqual([])
-    for (const n of [22, 16, 12, 11, 8]) {
+    for (const [n, fits] of [[22, true], [16, true], [13, true], [12, false], [8, false]] as const) {
       const c = structuredClone(tti)
       c.yard!.blocks.splice(n)
       const graph = buildLandsideGraph(c)
-      if (validateScenario(c).errors.length > 0) continue
+      expect(validateScenario(c).errors.length === 0, `${n} blocks`).toBe(fits)
+      if (!fits) continue
       // every bay can be reached from every place at the blocks, and back
       for (const b of graph.track!.bays) for (const s of graph.stalls) {
         expect(landsideRoute(graph, graph.stallNode[s.id], b.nodeId).at(-1)).toBe(b.nodeId)
         expect(landsideRoute(graph, b.nodeId, graph.stallNode[s.id]).length).toBeGreaterThan(1)
       }
     }
-    const short = structuredClone(tti)
-    short.yard!.blocks.splice(10)
-    expect(validateScenario(short).errors).not.toEqual([])
   })
 })
