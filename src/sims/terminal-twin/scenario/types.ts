@@ -864,7 +864,8 @@ export interface LandsideConfig {
   accessRoad?: AccessRoadConfig
   /**
    * The road from the out lanes at the far end (`gate.outAt`, #601): south along `z` to `toX`, then landward to the access road,
-   * where trucks join the traffic and vanish; absent = they vanish just behind the gate. No effect with the out lanes at the entrance.
+   * where trucks join the traffic and vanish; absent = they vanish just behind the gate. No effect with the out lanes at the entrance,
+   * nor when the gate leaves no room to turn on to it; `toX` moves on when the out lanes stand past it (a yard made bigger in the settings).
    */
   exitRoad?: ExitRoadConfig
   /**
