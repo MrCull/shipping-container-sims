@@ -5,7 +5,7 @@ import { t } from '../../i18n/messages'
 
 const d = useSetupDraft()
 import { DEFAULT_BLOCK, type BlockDraft } from '../../composables/useSetupDraft'
-import { YARD_LIMITS, yardReadout as readoutOf } from './yardValidation'
+import { maxStallsOf, YARD_LIMITS, yardReadout as readoutOf } from './yardValidation'
 import type { YardStartMode } from '../../scenario/types'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -14,12 +14,12 @@ const speedUnit = computed(() => t(d.imperial ? 'unit.label.mih' : 'unit.label.k
 const YARD_START_MODES: YardStartMode[] = ['prefilled', 'warmup', 'empty']
 
 /** The uniform "all blocks" row: sets one field of every block (the per-block rows below stay editable). */
-const ALL_BLOCK_FIELDS = [
+const allBlockFields = computed(() => [
   { key: 'bays', label: 'setup.yard.bays', min: 1, max: YARD_LIMITS.bays },
   { key: 'tiers', label: 'setup.yard.tiers', min: 1, max: YARD_LIMITS.tiers },
   { key: 'wtpPads', label: 'setup.yard.wtpPads', min: 1, max: YARD_LIMITS.pads },
-  { key: 'transferStalls', label: 'setup.yard.stalls', min: 0, max: YARD_LIMITS.stalls },
-] as const
+  { key: 'transferStalls', label: 'setup.yard.stalls', min: 0, max: maxStallsOf(d) },
+] as const)
 function setAllBlocks(key: keyof BlockDraft, raw: string): void {
   const n = Number(raw)
   if (raw === '' || !Number.isFinite(n)) return
@@ -29,7 +29,7 @@ function setAllBlocks(key: keyof BlockDraft, raw: string): void {
 /** The per-block rows start open only when the blocks are not all alike (the "all blocks" row covers the usual case). */
 const blocksDiffer = computed(() => {
   const first = d.yardBlocks[0]
-  return !!first && d.yardBlocks.some((b) => ALL_BLOCK_FIELDS.some((f) => b[f.key] !== first[f.key]))
+  return !!first && d.yardBlocks.some((b) => allBlockFields.value.some((f) => b[f.key] !== first[f.key]))
 })
 
 function setBlockCount(raw: string): void {
@@ -78,7 +78,7 @@ const yardReadout = computed(() => readoutOf(d))
     >
       <span class="blockname">{{ t('setup.yard.allBlocks') }}</span>
       <label
-        v-for="f in ALL_BLOCK_FIELDS"
+        v-for="f in allBlockFields"
         :key="f.key"
         class="mini"
       >
@@ -147,7 +147,7 @@ const yardReadout = computed(() => readoutOf(d))
               v-model.number="b.transferStalls"
               type="number"
               min="0"
-              :max="YARD_LIMITS.stalls"
+              :max="maxStallsOf(d)"
               step="1"
               :name="`yard-stalls-${i + 1}`"
             >
