@@ -107,7 +107,7 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   so the length of this road is in no KPI. Absent, trucks vanish behind the gate.
   A yard made bigger in the settings moves the out lanes, not the road: `toX` moves on past the last out lane, and there is no
   exit road once the gate stands less than a turn (`TRUCK_TURN_RADIUS_M`) before it: trucks vanish behind the gate, short of the access road. Blocks so
-  long that the gate reaches the access road are an error (`landsideGraph.ts#wayOutFits`).
+  long that such a gate at the far end reaches the access road are an error (`setup.check.wayOut`, `landsideGraph.ts#wayOutFits`).
 - **Holding positions** (`holding.positions`): dead-end spurs `ls:H<n>` (zone `H<n>`) off the inbound road, all west
   of every stall spur (`HOLDING_PITCH_M` 5.5, the first `HOLDING_BLOCK_GAP_M` 18.5 west of the westmost block's centre line,
   clear of its ASC fence), so every stall stays reachable on the one-way road. A truck leaves

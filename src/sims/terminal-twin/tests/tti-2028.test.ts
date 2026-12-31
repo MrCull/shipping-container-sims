@@ -97,7 +97,7 @@ describe('a way out at the far end of the road', () => {
   })
 
   it('stops behind the gate when the blocks are made so long that the gate stands on the exit road', () => {
-    const long = resized(850, 22, 68)
+    const long = resized(850, 22, 71)
     expect(long.gate.entryZ).toBeGreaterThan(config.landside!.exitRoad!.z)
     expect(long.exitRoad).toBeNull()
     for (const l of long.outLanes) {
@@ -112,8 +112,8 @@ describe('a way out at the far end of the road', () => {
       for (const b of c.yard!.blocks) b.bays = bays
       return validateScenario(c).errors.map((e) => e.key)
     }
-    expect(errors(68)).toEqual([])
-    expect(errors(80)).toEqual(['setup.check.wayOut'])
+    expect(errors(71)).toEqual([])
+    expect(errors(72)).toEqual(['setup.check.wayOut'])
   })
 
   it('is a gate of its own in the drawing, the plan and the scenery', async () => {

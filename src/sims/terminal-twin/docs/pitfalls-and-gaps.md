@@ -135,7 +135,7 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
   overlap there and at the turn off the access road (seen 4.8 m apart, centre to centre), at every terminal with an access road. No invariant sees it. Mending it moves every event log with trucks.
 - **Trucks on TTI's access road drive left of its middle** (`TTI_ACCESS_ROAD_Z`), where Spain keeps right. Mending it moves TTI's event logs.
 - **Gate bypass** admits a queued pick for a free block at once, but it takes a lane only at the head (#208).
-- **Exits despawn at the gate's outbound lanes**: trucks do not drive back out along the access road.
+- **Exits despawn at the gate's outbound lanes**, or at the end of the exit road where there is one (TTI 2028): trucks do not drive back out along the access road.
 
 ## Snapshots, CLI and measuring
 

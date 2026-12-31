@@ -103,8 +103,6 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   for (const detail of stallReverseProblems(config)) err('setup.check.stallReverse', { detail })
   for (const detail of handoverProblems(config)) err('setup.check.handover', { detail })
   for (const detail of railProblems(config)) err('setup.check.rail', { detail })
-  // worked out from the roads, which only a sound scenario has
-  if (errors.length === 0 && !wayOutFits(config)) err('setup.check.wayOut')
   const mode = config.yardStart?.mode
   const ready = config.yardStart?.importsReadyPct
   if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
@@ -121,6 +119,8 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
     config.vessels.length > STRESS_SCALE.vessels ||
     peak > STRESS_SCALE.trucksPerHour
   if (heavy) warn('setup.check.heavy')
+  // last: worked out from the roads, which only a sound scenario has
+  if (errors.length === 0 && !wayOutFits(config)) err('setup.check.wayOut')
   return { errors, warnings }
 }
 
