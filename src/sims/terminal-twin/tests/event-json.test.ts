@@ -3,9 +3,7 @@
  * comes in pieces, the hash reads bytes). Each must give the very characters `JSON.stringify` gives.
  */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, type DecisionHandler, type EngineEvent } from '../engine'
-import { createEventJson } from '../engine/eventJson'
-import { HASH_SEED, hashUpdate, type HashState } from '../engine/hash'
+import { createEventJson, createSimulation, HASH_SEED, hashUpdate, type DecisionHandler, type EngineEvent, type HashState } from '../engine'
 import { presets } from '../terminals/presets'
 
 /** The text as the hash's contract defines it (docs/kpis-and-reports.md, Event-log hash). */
