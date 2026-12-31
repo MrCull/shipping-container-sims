@@ -10,7 +10,7 @@
  * `queuing-to-deliver` (TT-R12): a loaded SHC resting at a block queue spot (`queuing-for-pad`) or choosing a pad there;
  * an empty SHC resting at a queue spot waiting for work (`queuing-for-work`) is `queuing-to-collect`.
  */
-import type { ShcState, ShcStatus } from './state'
+import type { LandCarrierState, LandCarrierStatus, ShcState, ShcStatus } from './state'
 
 export const SHC_OPERATIONAL_STATES = [
   'parked',
@@ -63,3 +63,17 @@ export function shcOperationalState(shc: Pick<ShcState, 'status' | 'motion'> & {
   if (shc.status === 'waiting-for-pad' && shc.carrying) return 'queuing-to-deliver' // asking for a pad at the queue spot
   return STATUS_STATE[shc.status]
 }
+
+/** What a land-side carrier (#577) is doing under each status. `available` = its box is down, it drives clear. */
+const LAND_CARRIER_STATE: Record<LandCarrierStatus, ShcOperationalState> = {
+  parked: 'parked',
+  'routing-empty': 'moving-to-collect',
+  locking: 'collecting',
+  'routing-loaded': 'moving-to-deliver',
+  lowering: 'delivering',
+  available: 'delivering',
+  returning: 'parked',
+}
+
+/** The same states for a land-side carrier, so both kinds read alike on screen. */
+export const landCarrierOperationalState = (carrier: Pick<LandCarrierState, 'status'>): ShcOperationalState => LAND_CARRIER_STATE[carrier.status]

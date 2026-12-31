@@ -8,7 +8,7 @@
 import type { EngineContext } from '../context'
 import { commitYield, countGantry, install, planJob, type JobPlan } from './ascReservations'
 import { ascKpi, ascsOfBlock, blockOf, blockedByOlderClaim, freePadFor, isRetrievable, isTruckJob, lockStack, pumpRehandle, stallOf } from './ascStorage'
-import { laneGraphOf, padPlace } from '../laneGraph'
+import { blockPadPlace } from '../landCarrierGraph'
 import { isPlaceFree } from '../twinPositions'
 import { reserve } from '../reservations'
 import { ascIndexOf, type AscJob, type AscState, type SimState } from '../state'
@@ -19,6 +19,7 @@ import {
   parseYardSlotId,
   slotZ,
 } from '../yardLayout'
+import { freeLandPads } from './landCarriers'
 import { earlyPickReady, preRetrievalOn, truckReadyForPick } from './landside'
 import { truncateParkHolds } from './ascRail'
 
@@ -110,14 +111,21 @@ function readyTruckPicks(state: SimState, blockId: string): AscJob[] {
   )
 }
 
-/** Next export retrieval to a WTP pad that can start now: oldest first, box on top, a pad free (set on the job). */
-function nextPadRetrieval(ctx: EngineContext, blockId: string): AscJob | undefined {
+/** #577: a retrieval to a landside pad may start: the truck it is for has its place beside the gate, so the pad is free again soon. */
+const landPickReady = (state: SimState, job: AscJob): boolean => job.landPad === true && state.trucks[job.truckId ?? '']?.stallId != null
+
+/**
+ * Next export retrieval to a WTP pad that can start now: oldest first, box on top, a pad free (set on the job). `land`: the
+ * next box a truck beside the gate waits for, to a landside pad (#577).
+ */
+function nextPadRetrieval(ctx: EngineContext, blockId: string, land = false): AscJob | undefined {
   const { state } = ctx
-  const open = Object.values(state.ascJobs).filter((j) => j.kind === 'retrieve' && j.blockId === blockId && j.ascId === null && !isTruckJob(j))
+  const open = Object.values(state.ascJobs).filter((j) => j.kind === 'retrieve' && j.blockId === blockId && j.ascId === null && (land ? landPickReady(state, j) : j.truckId === undefined))
   for (const job of open) {
     if (!isRetrievable(state, job)) continue
     if (Object.values(state.ascJobs).some((j) => j.kind === 'rehandle' && j.containerId === job.containerId)) continue
     const pad = freePadFor(ctx, job)
+    if (!pad && land) continue // the pad rule depends on the truck (`freePadFor`)
     if (!pad) return undefined // every pad is busy: all retrievals wait (jobs stay in claim order)
     job.wtpPadId = pad
     return job
@@ -140,7 +148,11 @@ function candidateJobs(ctx: EngineContext, blockId: string): AscJob[] {
     (j) => j.kind === 'rehandle' && j.blockId === blockId && j.ascId === null && j.targetSlotId && !blockedByOlderClaim(state, j),
   )
   const pad = nextPadRetrieval(ctx, blockId)
-  return [...stacks, ...rehandles, ...readyTruckPicks(state, blockId), ...(pad ? [pad] : []), ...earlyTruckPicks(ctx, blockId)]
+  const landPick = nextPadRetrieval(ctx, blockId, true)
+  // #577: a box on a landside pad holds no truck up, so it waits for a box a truck waits for while the block has pads to spare
+  const padsToSpare = landPick !== undefined && freeLandPads(ctx, blockId).length > 1
+  const first = padsToSpare ? [...stacks.filter((j) => !j.landPad), landPick, ...stacks.filter((j) => j.landPad)] : stacks
+  return [...first, ...rehandles, ...readyTruckPicks(state, blockId), ...(landPick && !padsToSpare ? [landPick] : []), ...(pad ? [pad] : []), ...earlyTruckPicks(ctx, blockId)]
 }
 
 /**
@@ -176,7 +188,7 @@ function requestDispatch(ctx: EngineContext, job: AscJob, ascs: AscState[], idle
   const { state } = ctx
   const block = blockOf(ctx, job.blockId)
   const stall = isTruckJob(job) ? stallOf(ctx, job.stallId as string) : null
-  const pad = padPlace(laneGraphOf(ctx.config), job.wtpPadId)
+  const pad = blockPadPlace(ctx.config, job.wtpPadId)
   if (!pad && !stall && job.kind !== 'rehandle') throw new Error(`Unknown WTP pad ${job.wtpPadId}`)
   const cell = job.yardSlotId ? parseYardSlotId(job.yardSlotId) : { bay: 1, row: 1, tier: 1 }
   const span = boxSpan(state.containers[job.containerId].size)
@@ -189,7 +201,7 @@ function requestDispatch(ctx: EngineContext, job: AscJob, ascs: AscState[], idle
       job: {
         jobId: job.id,
         containerId: job.containerId,
-        kind: stall ? 'transfer' : (job.kind ?? 'wtp'),
+        kind: stall || job.landPad ? 'transfer' : (job.kind ?? 'wtp'),
         ...(stall ? { stallId: stall.id } : {}),
         ...(isEarly(state, job) ? { early: true as const } : {}),
         wtpPadId: job.wtpPadId,
@@ -247,6 +259,10 @@ export function resolveDispatch(ctx: EngineContext, jobId: string, ascId: string
       }
       job.wtpPadId = again
     }
+  }
+  if (job.kind === 'retrieve' && job.landPad && !landPickReady(state, job)) {
+    maybeDispatchAsc(ctx, job.blockId)
+    return
   }
   const plan = planJob(ctx, asc, job)
   if (!plan) return // cannot serve it now (the other ASC is busy in the way); asked again later

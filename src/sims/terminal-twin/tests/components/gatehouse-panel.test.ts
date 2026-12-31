@@ -166,3 +166,14 @@ it('closes, and starts afresh with a new scenario', async () => {
   await store.openGatehouse() // no landside: there is no gatehouse to open
   expect(store.gatehouseOpen).toBe(false)
 })
+
+it('shows the truck places beside the gate and what their shuttles do (#577), and selects the truck or shuttle clicked', async () => {
+  const w = await open('trucks-beside-the-gate', { eventType: 'LandCarrierPicked' })
+  const card = id(w, 'tt-gate-places')
+  expect(card.findAll('.places li')).toHaveLength(3)
+  const shuttle = card.get('.shuttles li.is-carry')
+  const [, carrierId, truckId] = shuttle.text().match(/^(SHC\d+) ?(?:taking a box off|bringing a box from B\d+ to) truck (T\d+)/)!
+  expect(card.findAll('.places li.here').some((li) => li.text().includes(truckId))).toBe(true)
+  await shuttle.get('button').trigger('click')
+  expect(useTwinStore().selectedId).toBe(carrierId)
+})

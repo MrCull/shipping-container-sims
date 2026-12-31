@@ -4,7 +4,7 @@
  * (`worker/yardCraneWork.ts`), the quay crane logs and the engine state, and shows the yard as it stood at `nowS`, the time of
  * the 3D view (the engine runs ahead of it): a box is where its custody history had it then.
  */
-import { blockersOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
+import { blockersOf, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
 import { compareKeys, loadSequenceKey } from '../scenario/exportYard'
 import type { ScenarioConfig } from '../scenario/types'
 import type { CraneLog } from './craneWork'
@@ -82,7 +82,9 @@ export interface YardBlock {
   padsPerRow: number
   /** The LSTP: per truck bay, the truck that has it and since when it stands there (null: it is on its way). */
   truckBays: ({ truckId: string; atS: number | null } | null)[]
-  /** Trucks served in the period, and the seconds they stood in the block. */
+  /** Trucks served beside the gate (#577): per landside ground place, whether a box stands there. Empty with truck bays. */
+  landPads: boolean[]
+  /** Trucks served in the period, and the seconds they stood in the block; with `landPads` the boxes trucks collected, and the seconds from gate to ground place. */
   trucks: number
   truckS: number
 }
@@ -171,6 +173,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
   const waiting = waitingForYard(q, quayLogs.values(), nowS)
   const pads = wtpPadLayout(config)
   const stalls = q.transferStalls()
+  const landPads = landCarrierGraphOf(config)?.pads ?? []
 
   const blocks = q.yardBlocks().map((b): YardBlock => {
     const slots = byBlock.get(b.id) ?? []
@@ -205,7 +208,11 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
     })
     digs.sort((x, y) => Number(y.called) - Number(x.called) || (leaveS(x.id) === leaveS(y.id) ? compareKeys(x.key, y.key) : leaveS(x.id) - leaveS(y.id)))
     const flow = log.flows.get(b.id)
-    const served = log.stays.filter((s) => s.blockId === b.id && s.atS !== null && s.doneS !== null && s.doneS > nowS - periodS && s.doneS <= nowS)
+    const inPeriod = (s: number | null): s is number => s !== null && s > nowS - periodS && s <= nowS
+    const served =
+      landPads.length > 0
+        ? log.truckBoxes.filter((x) => x.blockId === b.id && inPeriod(x.readyS)).map((x) => x.readyS - log.truckInAt.get(x.truckId)!)
+        : log.stays.filter((s) => s.blockId === b.id && s.atS !== null && inPeriod(s.doneS)).map((s) => s.doneS! - s.atS!)
     return {
       id: b.id,
       bays: b.bays,
@@ -235,7 +242,8 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
           return stay && (stay.leftS === null || stay.leftS > nowS) ? { truckId: stay.truckId, atS: stay.atS !== null && stay.atS <= nowS ? stay.atS : null } : null
         }),
       trucks: served.length,
-      truckS: served.reduce((n, s) => n + s.doneS! - s.atS!, 0),
+      landPads: landPads.filter((p) => p.blockId === b.id).map((p) => atPad.has(p.id)),
+      truckS: served.reduce((n, s) => n + s, 0),
     }
   })
   let toCome = 0

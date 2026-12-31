@@ -5,7 +5,7 @@
  * them against `SceneModel`). Plan coordinates are scene metres: X along the quay,
  * Z from the quay edge (0) towards the yard, the sea at negative Z.
  */
-import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, hasLandside, landsideGraphOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
+import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, hasLandside, landCarrierGraphOf, landsideGraphOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 
 export interface PlanRect {
@@ -21,10 +21,12 @@ export interface PlanModel {
   sts: { id: string; x: number; z: number }[]
   /** Yard blocks: the stacks and the WTP pad row. */
   blocks: { id: string; x: number; stacks: PlanRect; pads: PlanRect }[]
-  /** Transfer stalls (landside end of each block). */
+  /** Where trucks stand: the transfer stalls at the landside end of each block, or the truck places beside the gate (#577). */
   stalls: { id: string; x: number; z: number }[]
   /** Gate cluster (lanes) and the landside road span; null without a landside. */
   gate: { lanes: PlanRect; roads: PlanRect } | null
+  /** The road of the shuttle carriers that serve trucks (#577), null where trucks drive to the blocks. */
+  carrierRoad: PlanRect | null
   /** Everything drawn, for scaling. */
   bounds: PlanRect
 }
@@ -55,7 +57,8 @@ export function planOf(config: ScenarioConfig): PlanModel {
       pads: { x0: Math.min(b.x - halfW, ...padXs), x1: Math.max(b.x + halfW, ...padXs), z0: apron.wtpZ - 3, z1: lastPadRowZ(apron) + 3 },
     }
   })
-  const stalls = specs.flatMap(transferStallLayout).map((s) => ({ id: s.id, x: s.x, z: s.z }))
+  const beside = landCarrierGraphOf(config)
+  const stalls = (beside ? beside.places : specs.flatMap(transferStallLayout)).map((s) => ({ id: s.id, x: s.x, z: s.z }))
   let gate: PlanModel['gate'] = null
   if (hasLandside(config)) {
     const g = landsideGraphOf(config)
@@ -68,5 +71,7 @@ export function planOf(config: ScenarioConfig): PlanModel {
   const sts = config.sts.map((s) => ({ id: s.id, x: s.gantryX, z: STS_RAIL_Z }))
   const all: PlanRect[] = [quay, ...blocks.flatMap((b) => [b.stacks, b.pads])]
   if (gate) all.push(gate.lanes, gate.roads)
-  return { quay, sts, blocks, stalls, gate, bounds: union(all) }
+  const carrierRoad = beside && { x0: beside.road.x0, x1: beside.road.x1, z0: beside.road.westboundZ, z1: beside.road.eastboundZ }
+  if (carrierRoad) all.push(carrierRoad)
+  return { quay, sts, blocks, stalls, gate, carrierRoad, bounds: union(all) }
 }

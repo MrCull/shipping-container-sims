@@ -19,6 +19,7 @@ import { boomAngleAt, type MotionSegment } from './kinematics'
 import { laneGraphOf } from './laneGraph'
 import { halfPlaceId, isPlaceFree, parsePlaceId } from './twinPositions'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
+import { CARRIER_CLEAR_M, isLandPadId, landCarrierGraphOf, landCarrierPositionAt } from './landCarrierGraph'
 import { overlappingNewReservations, overlappingReservations } from './reservations'
 import type { EngineEvent } from './events'
 import { columnKey, yardIndexOf } from './yardIndex'
@@ -120,6 +121,8 @@ function custodyHolders(state: SimState): { owner: CustodyRef; containerId: stri
     if (g.containerId) holders.push({ owner: { kind: 'groundPosition', id: g.id }, containerId: g.containerId })
   for (const s of Object.values(state.shcs))
     for (const c of [s.carrying, s.carryingTwin]) if (c) holders.push({ owner: { kind: 'shc', id: s.id }, containerId: c })
+  for (const c of Object.values(state.landside?.gateArea?.carriers ?? {}))
+    if (c.carrying) holders.push({ owner: { kind: 'shc', id: c.id }, containerId: c.carrying })
   for (const p of Object.values(state.wtpPads))
     if (p.containerId) holders.push({ owner: { kind: 'wtpPad', id: p.id }, containerId: p.containerId })
   for (const a of Object.values(state.ascs))
@@ -149,7 +152,7 @@ function heldAt(state: SimState, owner: CustodyRef): string[] {
     case 'vesselSlot': return one(state.vesselSlots[owner.id]?.containerId)
     case 'sts': return [...(state.sts[owner.id]?.carrying ?? [])]
     case 'groundPosition': return one(state.groundPositions[owner.id]?.containerId)
-    case 'shc': return [...one(state.shcs[owner.id]?.carrying), ...one(state.shcs[owner.id]?.carryingTwin)]
+    case 'shc': return [...one(state.landside?.gateArea?.carriers[owner.id]?.carrying), ...one(state.shcs[owner.id]?.carrying), ...one(state.shcs[owner.id]?.carryingTwin)]
     case 'wtpPad': return one(state.wtpPads[owner.id]?.containerId)
     case 'asc': return one(state.ascs[owner.id]?.carrying)
     case 'yardSlot': return one(state.yardSlots[owner.id]?.containerId)
@@ -540,8 +543,17 @@ function jobStartable(state: SimState, job: AscJob, rehandleBoxes: ReadonlySet<s
   if (job.kind === 'rehandle') return job.targetSlotId != null && !blockedByOlderClaim(state, job)
   if (!isRetrievable(state, job) || rehandleBoxes.has(job.containerId)) return false
   if (isTruckJob(job)) return truckReadyForPick(state, job)
+  // #577: a box for a truck beside the gate comes out once the truck has a place and a landside pad is free
+  if (job.landPad) return state.trucks[job.truckId ?? '']?.stallId != null && freeLandPad(state, job.blockId)
   return freePads
 }
+
+/** #577: is a landside ground pad of the block free? */
+const freeLandPad = (state: SimState, blockId: string): boolean =>
+  Object.values(state.wtpPads).some((p) => p.blockId === blockId && isLandPadId(p.id) && isPlaceFree(state.wtpPads, p.id))
+
+/** #577: the land-side carrier that stands on, or is still driving off, a pad or truck place. */
+const carrierAt = (state: SimState, placeId: string) => Object.values(state.landside?.gateArea?.carriers ?? {}).find((c) => c.standingAt === placeId)
 
 /** TT-183: is an event waiting in the queue whose subjects name one of `ids` (an ASC, job, box, truck or stall of the block)? */
 function pendingEventFor(state: SimState, ids: ReadonlySet<string>): boolean {
@@ -601,6 +613,8 @@ export function stuckYardBlocks(state: SimState, config: ScenarioConfig, now: nu
     if (open.some((j) => j.allocation === 'asked' || j.allocation === 'waiting' || j.dispatch === 'asked')) continue
     rehandleBoxes ??= new Set(Object.values(state.ascJobs).filter((r) => r.kind === 'rehandle').map((r) => r.containerId))
     const freePads = laneGraphOf(config).pads.some((p) => p.blockId === blockId && isPlaceFree(state.wtpPads, p.id))
+    // #577: a box whose carrier has not driven off its pad yet can be stacked in a moment
+    if (open.some((j) => j.landPad && !j.cleared && carrierAt(state, j.wtpPadId))) continue
     if (open.some((j) => jobStartable(state, j, rehandleBoxes as ReadonlySet<string>, freePads))) continue
     const ids = new Set<string>(ascs.map((a) => a.id))
     for (const j of open) {
@@ -1467,6 +1481,7 @@ export const INVARIANTS: Invariant[] = [
         // every transfer done: the truck waits for an outbound slot (its exit reservation), not for an ASC. TT-183: the exit-slot
         // wait has the same limit as the stall wait, per truck and slot (`exitSince`): trucks leaving by other lanes do not excuse it
         if (t.legs.every((l) => l.done)) {
+          if (carrierAt(state, t.stallId)) continue // #577: the last carrier still drives off its trailer
           const exitWaitS = state.now - exitSince(state, t)
           if (exitWaitS > STALL_STRAND_LIMIT_S)
             messages.push(
@@ -1479,6 +1494,16 @@ export const INVARIANTS: Invariant[] = [
         if (waitedS <= STALL_STRAND_LIMIT_S) continue
         const blockId = ls.stalls[t.stallId]?.blockId
         if (blockId === undefined) continue
+        if (ls.gateArea) {
+          // #577: beside the gate the truck waits for a carrier, and for the ASCs of the blocks its boxes come from
+          if (ls.gateArea.asking || Object.values(ls.gateArea.carriers).some((c) => c.status !== 'parked')) continue
+          const fetching = Object.values(state.ascJobs).filter((j) => j.truckId === t.id)
+          const blocks = new Set(fetching.map((j) => j.blockId))
+          if (Object.values(state.ascs).some((a) => blocks.has(a.blockId) && a.status !== 'idle')) continue
+          if (Object.values(state.ascJobs).some((j) => blocks.has(j.blockId) && j.ascId === null && jobCanStart(state, j))) continue
+          messages.push(`${t.id} has waited ${waitedS.toFixed(0)} s at place ${t.stallId} (limit ${STALL_STRAND_LIMIT_S} s) with every land-side carrier parked and no box that can come: ${t.legs.filter((l) => !l.done).map((l) => `${l.kind} ${l.containerId}`).join(', ')}`)
+          continue
+        }
         if (Object.values(state.ascs).some((a) => a.blockId === blockId && a.status !== 'idle')) continue
         const open = Object.values(state.ascJobs).filter((j) => j.blockId === blockId && j.ascId === null)
         if (open.some((j) => jobCanStart(state, j))) continue
@@ -1487,6 +1512,47 @@ export const INVARIANTS: Invariant[] = [
           `${t.id} has waited ${waitedS.toFixed(0)} s at stall ${t.stallId} (limit ${STALL_STRAND_LIMIT_S} s) with no ASC of ${blockId} working ` +
             `and no job that can start: ${jobs}`,
         )
+      }
+      return messages
+    },
+  },
+  {
+    id: 'landside.carriers-on-own-road',
+    reads: ['equipment'],
+    description:
+      'Land-side shuttle carriers (#577) stay on their own road, from the landside pads of the blocks to the truck places: never on the ' +
+      "trucks' roads, the waterside lanes or under each other's boxes, and a carrier and the job it works name each other.",
+    check(state, config) {
+      const messages: string[] = []
+      const area = state.landside?.gateArea
+      const graph = landCarrierGraphOf(config)
+      if (!area || !graph) return messages
+      for (const c of Object.values(area.carriers)) {
+        if (!graph.nodes[c.nodeId]) messages.push(`${c.id} is at ${c.nodeId}, which is not on the land-side carriers' road`)
+        if (c.jobId !== null && area.jobs[c.jobId]?.carrierId !== c.id) messages.push(`${c.id} works job ${c.jobId}, which names ${area.jobs[c.jobId]?.carrierId ?? 'no carrier'}`)
+      }
+      for (const j of Object.values(area.jobs)) if (j.carrierId !== null && area.carriers[j.carrierId]?.jobId !== j.id) messages.push(`job ${j.id} names ${j.carrierId}, which does not work it`)
+      return messages
+    },
+  },
+  {
+    id: 'landside.trailer-stands-still',
+    reads: ['equipment'],
+    description:
+      'A land-side carrier (#577) drives over a trailer only while its truck stands in its place: the carrier comes after the truck has ' +
+      'backed in, and the truck pulls out after the carrier has driven clear.',
+    check(state, config) {
+      const messages: string[] = []
+      const area = state.landside?.gateArea
+      const graph = landCarrierGraphOf(config)
+      if (!area || !graph) return messages
+      for (const c of Object.values(area.carriers)) {
+        const p = landCarrierPositionAt(graph, c, state.now)
+        // over a place: past the edge of the trailer, whose tail points at the carriers' road
+        const place = graph.places.find((s) => Math.abs(s.x - p.x) < 1 && s.z - p.z < CARRIER_CLEAR_M - 0.5)
+        if (!place) continue
+        const truck = Object.values(state.trucks).find((t) => t.stallId === place.id && t.status !== 'routing-to-exit')
+        if (!truck || (truck.status !== 'at-stall' && truck.status !== 'being-served')) messages.push(`${c.id} is over place ${place.id}, where ${truck ? `${truck.id} is ${truck.status}` : 'no truck stands'}`)
       }
       return messages
     },

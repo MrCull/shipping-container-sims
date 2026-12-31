@@ -138,9 +138,14 @@ function waitingJobs(q: SimQuery, log: YardLog, spans: readonly YardSpan[], bloc
   const open = q.ascJobs().filter((j) => j.blockId === blockId && j.ascId === null && j.kind !== 'rehandle')
   const jobs = [
     ...later.map((s) => ({ id: s.jobId!, boxId: s.boxId!, task: s.task, truckId: s.truckId })),
-    ...open.map((j) => ({ id: j.id, boxId: j.containerId, task: j.truckId ? (j.kind === 'retrieve' ? 'load' : 'unload') : j.kind === 'retrieve' ? 'fetch' : 'stack', truckId: j.truckId ?? null }) as const),
+    ...open.map((j) => {
+      const truckId = j.truckId ?? (j.landPad ? log.truckOf.get(j.containerId)! : null)
+      return { id: j.id, boxId: j.containerId, task: truckId ? (j.kind === 'retrieve' ? 'load' : 'unload') : j.kind === 'retrieve' ? 'fetch' : 'stack', truckId } as const
+    }),
   ]
+  const besideGate = q.landCarriers().length > 0
   const since = (j: (typeof jobs)[number]): number => {
+    if (j.truckId !== null && besideGate) return (j.task === 'unload' ? log.padAt.get(j.boxId) : log.truckInAt.get(j.truckId)) ?? Infinity
     if (j.truckId !== null) return log.stallAt.get(j.truckId) ?? Infinity
     if (j.task === 'stack') return log.padAt.get(j.boxId) ?? Infinity
     const n = jobNumber(j.id)

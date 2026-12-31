@@ -38,6 +38,8 @@ const lead = computed((): string => {
 
 const working = computed(() => busyYardCranes(props.data.cranes.cranes).length)
 const digs = computed(() => totalDigs(props.data.blocks))
+/** Trucks are served beside the gate (#577): what counts at a block is how fast it gets their boxes out. */
+const beside = computed(() => props.data.blocks.some((b) => b.landPads.length > 0))
 const facts = computed(() => {
   const trucks = total((b) => b.trucks)
   return [
@@ -47,7 +49,7 @@ const facts = computed(() => {
     { id: 'dig', label: t('info.yard.label.dig'), value: t('info.yard.ofWanted', { n: count(digs.value.toDig), of: count(digs.value.wanted) }), note: t('info.yard.fact.lifts', { n: count(total((b) => b.lifts)) }) },
     { id: 'waited', label: t('info.yard.label.waited'), value: minutes(total((b) => b.waitS)), note: t('info.yard.fact.waitedAll', { period: period.value }) },
     { id: 'cranes', label: t('info.yard.label.cranes'), value: t('info.yard.ofWanted', { n: count(working.value), of: count(props.data.cranes.cranes.length) }), note: t('info.yard.fact.cranes') },
-    { id: 'truck', label: t('info.yard.label.truckShort'), value: trucks > 0 ? minutes(total((b) => b.truckS) / trucks) : '–', note: trucks > 0 ? t('info.yard.fact.truckAll', { n: count(trucks), period: period.value }) : t('info.yard.fact.noTrucks', { period: period.value }) },
+    { id: 'truck', label: t(beside.value ? 'info.yard.label.boxReady' : 'info.yard.label.truckShort'), value: trucks > 0 ? minutes(total((b) => b.truckS) / trucks) : '–', note: trucks > 0 ? t(beside.value ? 'info.yard.fact.boxReadyAll' : 'info.yard.fact.truckAll', { n: count(trucks), period: period.value }) : t(beside.value ? 'info.yard.fact.noBoxReady' : 'info.yard.fact.noTrucks', { period: period.value }) },
   ]
 })
 

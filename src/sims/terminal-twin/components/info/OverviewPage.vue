@@ -47,6 +47,13 @@ const shipNote = computed(() => {
   ].filter(Boolean).join(', ')
 })
 
+/** What the ships' shuttles carried, and how many more only serve the trucks (#577). */
+function shuttleNote(boxes: number): string {
+  const carried = tCount('info.overview.carried', boxes, { n: count(boxes), when: lastHour.value })
+  const forTrucks = store.config?.landside?.handover?.carriers ?? 0
+  return forTrucks > 0 ? `${carried}. ${t('info.overview.forTrucks', { n: count(forTrucks) })}` : carried
+}
+
 const stages = computed((): Stage[] => {
   const { quay, shuttles, yard } = equipment.value
   const types = equipmentTypes(equipment.value)
@@ -58,7 +65,7 @@ const stages = computed((): Stage[] => {
   return [
     { id: 'ships', title: t('info.overview.ships'), jump: props.data.ships.length > 0, main: t('info.overview.atQuay', { n: count(props.data.ships.filter((s) => s.at === 'quay').length) }), note: shipNote.value },
     ...(quay ? [machines('sts', t('info.overview.waiting', { n: count(quay.cranes.filter((c) => c.now?.activity === 'box').length), of: count(quay.cranes.length) }), tCount('info.overview.moved', total('sts'), { n: count(total('sts')), when: lastHour.value }))] : []),
-    ...(shuttles ? [machines('shc', t('info.overview.busy', { n: count(shuttles.shuttles.filter((s) => s.now.activity !== 'idle').length), of: count(shuttles.shuttles.length) }), tCount('info.overview.carried', total('shc'), { n: count(total('shc')), when: lastHour.value }))] : []),
+    ...(shuttles ? [machines('shc', t('info.overview.busy', { n: count(shuttles.shuttles.filter((s) => s.now.activity !== 'idle').length), of: count(shuttles.shuttles.length) }), shuttleNote(total('shc')))] : []),
     ...(yard ? [machines('asc', t('info.overview.busy', { n: count(busyYardCranes(yard.cranes).length), of: count(yard.cranes.length) }), tCount('info.overview.dug', dug, { n: count(dug), when: lastHour.value }))] : []),
     ...(blocks ? [{ id: 'yard', title: t('info.overview.blocks'), to: { page: 'yard' }, main: t('info.overview.full', { n: count(100 * blocks.fill) }), note: t('info.overview.inWay', { n: count(blocks.toDig), of: count(blocks.wanted) }) } satisfies Stage] : []),
     ...(gate

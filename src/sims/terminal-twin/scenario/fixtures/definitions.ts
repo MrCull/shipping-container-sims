@@ -875,6 +875,44 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
   },
 
   /**
+   * #577 trucks beside the gate: ten scripted trucks of every kind at three places of a handover area, two land-side shuttle
+   * carriers between them and the ground pads at the landside end of two blocks. The numbers are not TTI values.
+   */
+  'trucks-beside-the-gate': {
+    group: 'gate',
+    name: 'Trucks: served beside the gate',
+    summary: 'Trucks stop beside the gate. Shuttles bring and fetch their boxes.',
+    description: 'Ten trucks stop at three places beside the gate and never drive to the yard. Two shuttle carriers of their own run the boxes between them and the ground places at the landside end of two blocks.',
+    watch: 'Watch a shuttle drive over the trailer from behind, lift the box and carry it to the yard.',
+    build: () =>
+    new ScenarioBuilder('trucks-beside-the-gate', 'Ten trucks at 3 places beside the gate, 2 land-side carriers, 2 blocks')
+      .hatch({ enabled: false })
+      .seed(12)
+      .moveVariation(10)
+      .driverVariability(10)
+      .quay(400, { mooringS: 60, unmooringS: 60 })
+      .sts('STS01', { gantryX: 60, groundPositions: 3 })
+      .vesselCall('V001', { name: 'Import Star', sizeClass: 'feeder', discharge: 16, maxSts: 1, sizeMix: { '20': 1, '40': 1 } })
+      .vesselCall('V002', { name: 'Export Star', sizeClass: 'feeder', arrivalS: 20000, load: 4, maxSts: 1 })
+      .shcs(2)
+      .block('B01', { x: 20, bays: 10, tiers: 3 })
+      .block('B02', { x: 60, bays: 10, tiers: 3 })
+      .ascsPerBlock(2)
+      .landside({
+        hourlyProfile: Array.from({ length: 24 }, () => 0),
+        importDwell: { kind: 'fixed', s: 300 },
+        exportWindow: { minBeforeEtaS: 3600, maxBeforeEtaS: 36000 },
+        gate: { inLanes: 2, outLanes: 2, inProcessingS: 30, outProcessingS: 20 },
+        handover: { kind: 'gate-area', places: 3, carriers: 2 },
+        scripted: (['pickImport', 'dropExport', 'dual', 'dropEmpty', 'pickImport', 'dropExport', 'dual', 'dropEmpty', 'pickEmpty', 'pickImport'] as const).map(
+          (transaction, i) => ({ atS: 3000 + i * 45, transaction }),
+        ),
+      })
+      .endWhen({ simDurationS: 7200 })
+      .build(),
+  },
+
+  /**
    * TT-R17 ASC pre-retrieval: one block with paired ASCs and 2 stalls, 16 imports discharged, then 6 import pickups 100 s
    * apart. The `pre-retrieval` ascDispatch strategy fetches each box to its stall while the truck is still driving in, so
    * the stall service time drops (the same scenario with the default strategy is the comparison in the test). The numbers

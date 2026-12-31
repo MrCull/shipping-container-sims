@@ -25,7 +25,9 @@ export interface InfraPlacement {
 export interface InfraLayoutInput {
   config: ScenarioConfig
   landside: LandsideGraph | null
-  pads: { x: number; z: number }[]
+  pads: readonly { x: number; z: number }[]
+  /** Trucks are served at the block ends (default); false = in a handover area beside the gate (#577), so the blocks have no truck bays. */
+  truckBays?: boolean
   blocks: BlockSpec[]
 }
 
@@ -231,7 +233,7 @@ export function yardPlacements(input: InfraLayoutInput): InfraPlacement[] {
       seenFence.add(x)
       out.push(...runAlongZ('yard-fence', z0, z1, x, FENCE_SEGMENT_M))
     }
-    for (const st of transferStallLayout(b)) out.push(place('yard-markings:transfer_stall', st.x, st.z, 0, 0.03))
+    for (const st of input.truckBays === false ? [] : transferStallLayout(b)) out.push(place('yard-markings:transfer_stall', st.x, st.z, 0, 0.03))
   }
   for (const p of input.pads) out.push(place('yard-markings:wtp_pad', p.x, p.z, 0, 0.03))
   for (const [x, z] of mastSpots(input)) out.push(place('yard-mast', x, z))

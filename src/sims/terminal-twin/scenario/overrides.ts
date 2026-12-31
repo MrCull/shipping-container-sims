@@ -29,6 +29,8 @@ export interface ScenarioOverrides {
   peakTrucksPerHour?: number
   /** Gate lanes (needs a landside). */
   gate?: { inLanes: number; outLanes: number }
+  /** Where trucks are served (#577): beside the gate with these places and shuttle carriers, or null for the block ends. */
+  handover?: { places: number; carriers: number } | null
   /** Decision points: async mode, strategy per point and latency injection; replaces the scenario's. */
   decisions?: DecisionsConfig
   /** Subsystem modes (V11-10: quay, berth, yard; merged over the scenario's own). */
@@ -64,6 +66,8 @@ export function applyOverrides(base: ScenarioConfig, o: ScenarioOverrides): Scen
     if (o.peakTrucksPerHour !== undefined && peak > 0)
       config.landside.hourlyProfile = config.landside.hourlyProfile.map((n) => Math.round((n * o.peakTrucksPerHour!) / peak))
     if (o.gate) config.landside.gate = { ...config.landside.gate, ...o.gate }
+    if (o.handover) config.landside.handover = { kind: 'gate-area', ...o.handover }
+    else if (o.handover === null) delete config.landside.handover
   }
   if (o.subsystems) config.subsystems = { ...config.subsystems, ...o.subsystems }
   if (o.decisions) config.decisions = JSON.parse(JSON.stringify(o.decisions))

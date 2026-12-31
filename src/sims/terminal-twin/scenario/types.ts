@@ -829,6 +829,21 @@ export interface LandsideConfig {
   accessRoad?: AccessRoadConfig
   /** How a truck reverses into its transfer stall (LSTP, #455); absent = the defaults (`DEFAULT_STALL_REVERSE`). */
   stallReverse?: StallReverseConfig
+  /**
+   * Where trucks hand their boxes over (#577). Absent = at the block ends, under the landside ASC (`block-end`). With
+   * `gate-area` every truck stands in a handover area beside the gate, and land-side shuttle carriers run the boxes to and
+   * from ground pads at the landside end of the blocks (as many per block as its `transferStalls`).
+   */
+  handover?: HandoverConfig
+}
+
+/** Trucks served beside the gate by land-side shuttle carriers (#577). The numbers are [A]: TTI publishes none. */
+export interface HandoverConfig {
+  kind: 'gate-area'
+  /** Truck places in the handover area. */
+  places: number
+  /** Shuttle carriers that serve the land side only (besides `ScenarioConfig.shcs`, which serve the ships). */
+  carriers: number
 }
 
 /**

@@ -1,6 +1,6 @@
 # Engine core: the discrete-event loop
 
-Checked against ENGINE_VERSION 0.90.0.
+Checked against ENGINE_VERSION 0.91.0.
 
 Read this when you change or debug how events are scheduled, processed, hashed, logged, snapshotted or replayed;
 when you add an event type or reactor; or when you hunt headless run time per event. The state the loop mutates is
@@ -129,6 +129,7 @@ runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word
 | Yard extras | `RehandleRequired`, `AscYieldAssigned` | asc |
 | Empties and transshipment | `EmptiesRequired`, `EmptiesAllocated`, `TransshipmentReady` | empties, transshipment |
 | Landside | `TruckArrivalDue`, `TruckArrived`, `TruckGateStarted`, `TruckGateIn`, `TruckStallReserved`, `TruckHoldingAssigned`, `TruckHeldOutside`, `TruckRoutingToHolding`, `TruckAtHolding`, `TruckWaitingForStall`, `TruckReachedGateHead`, `TruckStallAssigned`, `TruckRoutingToStall`, `TruckReversingIntoStall`, `TruckAtStall`, `TruckInterchangeDone`, `TruckRoutingToExit`, `TruckGateOut`, `TruckDeparted` | landside |
+| Shuttles serving trucks (#577) | `LandCarrierAssigned`, `LandCarrierLocking`, `LandCarrierPicked`, `LandCarrierCleared`, `LandCarrierLowering`, `LandCarrierDropped`, `LandCarrierReturning`, `LandCarrierParked` | landCarriers |
 
 Phase chains: equipment plans a whole cycle at once and keeps the remaining phase events in `plan`
 (`ShcState.plan`, `AscState.plan`, `TruckState.plan`); each phase event's reactor schedules the next. So one SHC trip

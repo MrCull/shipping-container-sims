@@ -49,7 +49,12 @@ export interface YardLog {
   /** When the truck that collects a box came to the gate: it was given that box then. */
   truckCameAt: Map<string, number>
   cranes: Map<string, YardCraneLog>
-  /** When a shuttle set a box down at a WSTP, and when a truck stood in its bay: from then on a crane can work it. */
+  /** When each truck was through the gate, and the boxes trucks collect beside the gate (#577): ready once they stand on the block's landside place. */
+  truckInAt: Map<string, number>
+  /** The truck that brings or collects each box: a crane's job on a landside ground place does not name it. */
+  truckOf: Map<string, string>
+  truckBoxes: { blockId: string; truckId: string; readyS: number }[]
+  /** When a shuttle set a box down at a block's ground place, and when a truck stood in its bay: from then on a crane can work it. */
   padAt: Map<string, number>
   stallAt: Map<string, number>
   /** When a quay crane got a place on the quay for a box: from then on it is fetched. */

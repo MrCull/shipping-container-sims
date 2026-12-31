@@ -7,7 +7,7 @@ import { NORMAL_ARRIVAL_FILL } from './robBays'
 import { DEFAULT_HOURLY_PROFILE, ScenarioBuilder } from './builder'
 import { deriveBlockXs, deriveSts } from './layout'
 import { TTI_FLOW_MIX, generateVessels } from './vesselGenerator'
-import type { AccessRoadConfig, ApronLayout, AppointmentConfig, EmptyPoolConfig, FlowMix, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, Weights, YardPlacement, YardStartConfig } from './types'
+import type { AccessRoadConfig, ApronLayout, AppointmentConfig, EmptyPoolConfig, FlowMix, HandoverConfig, HoldingConfig, PlanPaceConfig, PortRotation, ScenarioConfig, StsCraneClass, VesselConfig, Weights, YardPlacement, YardStartConfig } from './types'
 import {
   PEAK_DAY_CALL_LINES,
   PEAK_DAY_FLOW_MIX,
@@ -57,6 +57,8 @@ interface TerminalSpec {
   /** Truck appointment windows (TT-R15); absent = Poisson arrivals. */
   appointments?: AppointmentConfig
   holding?: HoldingConfig
+  /** Trucks served beside the gate by their own shuttle carriers (#577); absent = at the block ends. */
+  handover?: HandoverConfig
   /** The terminal's access road and teardrop loop (#146); absent = the generic landside layout. */
   accessRoad?: AccessRoadConfig
   /** Reefers (R19): share of full boxes and the powered rows of every block; absent = none. */
@@ -109,6 +111,7 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
       gate: { inLanes: spec.gate.inLanes, outLanes: spec.gate.outLanes, oogLane: true },
       ...(spec.appointments ? { appointments: spec.appointments } : {}),
       ...(spec.holding ? { holding: spec.holding } : {}),
+      ...(spec.handover ? { handover: spec.handover } : {}),
       ...(spec.accessRoad ? { accessRoad: spec.accessRoad } : {}),
     })
     .endWhen({ vesselsCompleted: spec.vessels.length })
@@ -142,6 +145,15 @@ export const TTI_MOVES_SCALE = 1
 export const TTI_LOAD_RELEASE_AHEAD = 4
 /** #188: share of every TTI block's stacks kept free of pre-fill and discharge (pairs of bays), so a dig always finds room for its blockers. [assumed] */
 export const TTI_YARD_RESERVE = 0.1
+
+/** TTI has 23 shuttle carriers; some of them serve the trucks beside the gate (#577). [A] how many: `docs/reports/gate-handover-report.md`. */
+export const TTI_SHUTTLES = 23
+export const TTI_LAND_SHUTTLES = 5
+export const PEAK_DAY_LAND_SHUTTLES = 8
+/** Truck places beside TTI's gate (#577): published, 2022 (`knowledge-base/dk_ops__rail_container_trains.md`, section 4). */
+export const TTI_TRUCK_PLACES = 8
+/** [A] Bookings the peak day takes per hour (#577). */
+export const PEAK_DAY_BOOKINGS_PER_HOUR = 90
 
 /**
  * #423: pace of the TTI layout for the crane plan's time estimates, measured on the peak day (seeds 1 and 2) and the
@@ -226,7 +238,7 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
     terminal({
       name: 'TTI Algeciras baseline',
       description:
-        '850 m quay, 8 STS (101-108), 16 blocks x 2 ASC x 8 rows x 45 bays x 5 tiers (bay count derived from 28,647 TEU: an assumption), 23 SHC, gate 3 in / 3 out + OOG, ~85% transshipment',
+        '850 m quay, 8 STS (101-108), 16 blocks x 2 ASC x 8 rows x 45 bays x 5 tiers (bay count derived from 28,647 TEU: an assumption), 23 SHC (5 of them serve the trucks beside the gate), gate 3 in / 3 out + OOG, ~85% transshipment',
       seed: 2026,
       quayM: 850,
       stsFirst: 101,
@@ -235,7 +247,8 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       bays: TTI_BAYS,
       tiers: TTI_TIERS,
       yardPlacement: TTI_YARD_PLACEMENT,
-      shc: 23,
+      shc: TTI_SHUTTLES - TTI_LAND_SHUTTLES,
+      handover: { kind: 'gate-area', places: TTI_TRUCK_PLACES, carriers: TTI_LAND_SHUTTLES },
       gate: { inLanes: 3, outLanes: 3 },
       vessels: hubVessels(4, 3 * 3600, 900, opts?.movesScale ?? TTI_MOVES_SCALE, 11, TTI_CALL_LINES),
       // #149: a hub yard holds mostly transshipment boxes waiting for their onward vessel, a minority of imports, and an empty depot
@@ -291,14 +304,16 @@ export const presets: Record<string, (opts?: PresetOptions) => ScenarioConfig> =
       bays: TTI_BAYS,
       tiers: TTI_TIERS,
       yardPlacement: TTI_YARD_PLACEMENT,
-      shc: 23,
+      shc: TTI_SHUTTLES - PEAK_DAY_LAND_SHUTTLES,
+      handover: { kind: 'gate-area', places: TTI_TRUCK_PLACES, carriers: PEAK_DAY_LAND_SHUTTLES },
       gate: { inLanes: 3, outLanes: 3 },
       vessels: hubVessels(5, 600, 300, opts?.movesScale ?? TTI_MOVES_SCALE, 21, PEAK_DAY_CALL_LINES, PEAK_DAY_FLOW_MIX),
       yardStart: { mode: 'prefilled', targetPct: 75, mix: { import: 15, export: 8, transshipment: 77 } },
       truckScale: 3,
       // Peak day: appointments bunched into the first two hours (x1.5, 4 windows). [A] unverified: TTI's real window
-      // length, caps and peak shape are not public; the cap itself comes from the gate and stall counts.
-      appointments: { windowS: 1800, bunching: [{ fromS: 0, toS: 7200, factor: 1.5 }], unverified: true },
+      // length, caps and peak shape are not public; the cap is what 8 truck places and their
+      // carriers can serve without a queue on the public road (#577).
+      appointments: { windowS: 1800, maxPerWindow: PEAK_DAY_BOOKINGS_PER_HOUR / 2, bunching: [{ fromS: 0, toS: 7200, factor: 1.5 }], unverified: true },
       // [A] unverified: TTI's real number of holding positions is not public.
       holding: { positions: 6, unverified: true },
       accessRoad: ttiAccessRoad(850),

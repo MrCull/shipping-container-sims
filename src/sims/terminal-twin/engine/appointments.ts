@@ -29,7 +29,7 @@ export function appointmentCap(config: ScenarioConfig): number {
   const windowS = appointmentWindowS(config)
   const gate = config.landside?.gate
   const gateCap = gate ? Math.floor((gate.inLanes * windowS) / Math.max(1, gate.inProcessingS)) : Infinity
-  const stalls = blockSpecs(config).reduce((n, b) => n + b.transferStalls, 0)
+  const stalls = config.landside?.handover?.places ?? blockSpecs(config).reduce((n, b) => n + b.transferStalls, 0)
   const stallCap = Math.floor((stalls * windowS) / Math.max(1, a.stallServiceS ?? DEFAULT_STALL_SERVICE_S))
   return Math.max(0, Math.min(gateCap, stallCap, a.maxPerWindow ?? Infinity))
 }

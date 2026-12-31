@@ -27,7 +27,7 @@ export function scenarioStats(config: ScenarioConfig): ScenarioStats {
     blocks: config.yard?.blocks.length ?? 0,
     vessels: config.vessels.length,
     sts: config.sts.length,
-    shcs: config.shcs?.length ?? 0,
+    shcs: (config.shcs?.length ?? 0) + (config.landside?.handover?.carriers ?? 0),
     trucksPerHour: Math.max(0, ...(config.landside?.hourlyProfile ?? [])),
     yardFillPct: start?.mode === 'prefilled' ? (start.targetPct ?? 60) : null,
   }

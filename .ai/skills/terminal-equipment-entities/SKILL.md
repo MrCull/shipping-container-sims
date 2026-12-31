@@ -9,6 +9,8 @@ description: >-
 
 # Terminal Equipment Entities
 
+Drawing one of these in 3D? It must look like a named real machine: read `docs/agents/realistic-equipment.md` first.
+
 ## 1. Four-Lens Equipment Model
 
 Every equipment type defines four lenses: **appearance**, **movement**, **capabilities**, **stop_conditions**. All equipment shares a base interface.

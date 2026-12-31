@@ -12,7 +12,7 @@ import { minFutureRehandles, nearestValidRehandle } from './rehandleStrategies'
 import { balancedAscDispatch, preRetrievalDispatch, watersideFirstDispatch } from './ascStrategies'
 import { groupedSlot, nearestWtpSlot, randomSlot, YARD_COST_DEFAULTS, type YardCostParams } from './yardStrategies'
 import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } from './emptyStrategies'
-import { leastLoadedBlockStall, leastUsedLane, lowestFreeLane, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
+import { LAND_WAIT_M_PER_S, leastLoadedBlockStall, leastUsedLane, longestWaitLandJob, lowestFreeLane, nearestLandJob, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
 import { justInTimeRelease, keepKAheadRelease } from './workPackageStrategies'
 import { asTodayPlan, bestFitBerth, equalBaysPlan, firstFitBerth } from './quayStrategies'
 import { HATCH_CLEAR_DEFAULTS, hatchClearPlan } from './hatchClearPlan'
@@ -363,6 +363,24 @@ export const strategies: StrategyRegistry = {
       },
     },
   },
+  landCarrierDispatch: {
+    default: 'nearest-job',
+    strategies: {
+      'nearest-job': tunable(
+        "The idle carrier and box with the least empty driving, less 1 m per second the truck has stood; a drop goes to the landside pad of lowest cost, as `spread-drops`.",
+        {
+          WAIT_M_PER_S: { default: LAND_WAIT_M_PER_S, unit: 'm/s', description: "Metres of empty driving one second of a truck's waiting is worth.", min: 0, max: 1000 },
+          SPREAD_FILL_M: metres(SPREAD_FILL_M, 'Metres of road one unit of block fill is worth for a drop.', 1_000_000),
+          SPREAD_TRUCK_M: metres(SPREAD_TRUCK_M, 'Metres of road one busy landside pad of the block is worth.'),
+        },
+        (params) => (msg) => nearestLandJob(msg.payload, { WAIT_M_PER_S: params.WAIT_M_PER_S, SPREAD_FILL_M: params.SPREAD_FILL_M, SPREAD_TRUCK_M: params.SPREAD_TRUCK_M }),
+      ),
+      'longest-wait': {
+        description: 'The box of the truck that has stood longest, by the idle carrier nearest to it.',
+        handler: (msg) => longestWaitLandJob(msg.payload),
+      },
+    },
+  },
   berthAllocation: {
     default: 'first-fit',
     strategies: {
@@ -457,4 +475,5 @@ export const defaultHandlers: HandlerSet = {
   rehandleTarget: getStrategy('rehandleTarget', strategies.rehandleTarget.default),
   gateLaneAssignment: getStrategy('gateLaneAssignment', strategies.gateLaneAssignment.default),
   transferStallSelection: getStrategy('transferStallSelection', strategies.transferStallSelection.default),
+  landCarrierDispatch: getStrategy('landCarrierDispatch', strategies.landCarrierDispatch.default),
 }

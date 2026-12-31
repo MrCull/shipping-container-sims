@@ -8,6 +8,7 @@
  */
 import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import GatePlaces from './GatePlaces.vue'
 import GateForecast from './GateForecast.vue'
 import GateVisitTypes from './GateVisitTypes.vue'
 import InfoLink from './info/InfoLink.vue'
@@ -30,6 +31,7 @@ import {
   type GateFilter,
   type GateGroupBy,
   type GateInsight,
+  type GatePhase,
   type GateRow,
   type GateSlot,
   type GateSort,
@@ -105,6 +107,8 @@ const pulseFacts = computed(() => {
   if (p.dueNextH !== null) out.push({ id: 'due-next', label: t('gatehouse.pulse.due'), value: num(p.dueNextH) })
   return out
 })
+/** The parts of a visit; beside the gate (#577) trucks go to a place there, not to a block. */
+const phaseText = (p: GatePhase): string => t(book.value?.handover && (p === 'in' || p === 'work') ? `gatehouse.phase.${p}.beside` : `gatehouse.phase.${p}`)
 const visit = computed(() => (book.value ? meanVisit(book.value) : null))
 
 /** Overview: what is on its way, leading to the forecast. */
@@ -149,7 +153,7 @@ const listed = computed(() => (book.value && store.gateView === 'list' ? sortRow
 const shown = computed(() => listed.value.slice(0, limit.value))
 /** The longest visit on show fills the track, so the bars compare. */
 const longestS = computed(() => Math.max(600, ...shown.value.map((r) => r.totalS ?? 0)))
-const journeyText = (r: GateRow): string => (r.phases ? GATE_PHASES.filter((p) => r.phases![p] > 0).map((p) => `${t(`gatehouse.phase.${p}`)}: ${durText(r.phases![p])}`).join('\n') : '')
+const journeyText = (r: GateRow): string => (r.phases ? GATE_PHASES.filter((p) => r.phases![p] > 0).map((p) => `${phaseText(p)}: ${durText(r.phases![p])}`).join('\n') : '')
 
 function showList(next: Partial<GateFilter>): void {
   filter.value = { ...ALL_TRUCKS, ...next }
@@ -340,6 +344,13 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
+        <GatePlaces
+          v-if="book.handover"
+          class="block"
+          :now="book.handover"
+          :now-s="book.nowS"
+        />
+
         <section class="block">
           <h3>
             {{ t('gatehouse.phases') }}
@@ -368,7 +379,7 @@ onBeforeUnmount(() => {
                 <span
                   class="swatch"
                   :class="`ph-${p}`"
-                />{{ t(`gatehouse.phase.${p}`) }} <strong>{{ durText(visit.phases[p]) }}</strong>
+                />{{ phaseText(p) }} <strong>{{ durText(visit.phases[p]) }}</strong>
               </li>
             </ul>
           </template>
@@ -742,7 +753,7 @@ onBeforeUnmount(() => {
             <span
               class="swatch"
               :class="`ph-${p}`"
-            />{{ t(`gatehouse.phase.${p}`) }}
+            />{{ phaseText(p) }}
           </li>
         </ul>
         <p

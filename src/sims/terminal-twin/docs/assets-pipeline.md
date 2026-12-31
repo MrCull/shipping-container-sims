@@ -1,6 +1,6 @@
 # Asset pipeline
 
-Checked against ENGINE_VERSION 0.89.0.
+Checked against ENGINE_VERSION 0.91.0.
 
 Read this when you add or change a GLB model, a livery or atlas, a sidecar, an asset budget, or a synthesized sound;
 when `tt:assets:check` or `tt:sounds:check` fails in CI; or when you need the dev asset viewer. How the renderer uses
@@ -314,6 +314,8 @@ Terminal-specific scenery is described in the terminal's folder (`terminals/<id>
   `i18n/messages.ts` for the sound panel. The generator leaves these files alone.
 
 ## Adding the next asset
+
+First read [Realistic equipment](../../../../docs/agents/realistic-equipment.md): name the real machine it must match, and judge the result against it close up.
 
 1. Add `tt_assets/<kind>.py` (use `parts.py` `Atlas` and `Part`), wire the group into `GROUPS` in `build.py` and `cli/assets/build.ts`.
 2. Follow the rig and sidecar conventions; tag every dimension `V`, `P`, `A` or `M`.

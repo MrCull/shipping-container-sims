@@ -9,11 +9,12 @@
  * stacked (not a claimed slot an ASC has not filled yet) and no ASC is on its
  * way to retrieve it.
  */
+import { incomingLandBoxes } from './landCarriers'
 import type { RehandleCandidate } from '../decisions/types'
 import { compareKeys, loadSequenceKey } from '../../scenario/exportYard'
 import type { ScenarioConfig } from '../../scenario/types'
 import type { AscJob, SimState, YardSlotState } from '../state'
-import { candidateSlots, reeferFields, stackIndex, type BlockSpec } from '../yardLayout'
+import { blockSpecs, candidateSlots, reeferFields, stackIndex, type BlockSpec } from '../yardLayout'
 import { columnKey, stackSpansOf, yardIndexOf } from '../yardIndex'
 
 /** Columns ("bay-row") a slot covers. */
@@ -188,6 +189,26 @@ export function rehandleCandidates(
 }
 
 /**
+ * Has the block promised a truck's pick its digging? Once the truck holds a stall (TT-215); for a truck served beside the gate
+ * (#577) also once the digging has begun, which may be before it has a place (`digReady`).
+ */
+export function pickAdmitted(state: SimState, job: AscJob): boolean {
+  const truck = state.trucks[job.truckId ?? '']
+  return truck !== undefined && (truck.stallId !== null || (job.landPad === true && job.rehandle !== undefined))
+}
+
+/**
+ * May the block dig a truck's box out now? For a promised pick always; beside the gate (#577) from the moment the truck is
+ * through the gate, if there is room for the boxes above it and the picks promised before keep theirs.
+ */
+export function digReady(state: SimState, config: ScenarioConfig, job: AscJob): boolean {
+  if (pickAdmitted(state, job)) return true
+  if (!job.landPad || state.trucks[job.truckId ?? '']?.gateInAt == null) return false
+  const spec = blockSpecs(config).find((b) => b.id === job.blockId)
+  return spec !== undefined && rehandleRoomFor(state, spec, job) && admittedPicksKeepRoom(state, spec, job.truckId as string)
+}
+
+/**
  * TT-185: do the rehandles a pick needs have target room? A pick-only truck is sent to its block only when this holds.
  * Counted in stack cells: every blocker above the box needs `span` cells (20 ft: one, 40 ft: two) of free height in a stack
  * that is not being dug out and that no truck holding a stall is coming for (the rule `rehandleCandidates` applies). A
@@ -201,7 +222,7 @@ export function rehandleRoomFor(state: SimState, block: BlockSpec, job: AscJob, 
   const forbidden = new Set([slot, ...blockers].flatMap(columnsOfSlot))
   for (const other of Object.values(state.ascJobs)) {
     if (other === job || other.kind !== 'retrieve' || other.truckId === undefined || other.ascId !== null) continue
-    if (state.trucks[other.truckId]?.stallId == null && other.truckId !== admitting) continue
+    if (!pickAdmitted(state, other) && other.truckId !== admitting) continue
     const s = state.yardSlots[other.yardSlotId ?? '']
     if (s && s.containerId === other.containerId) for (const c of columnsOfSlot(s)) forbidden.add(c)
   }
@@ -211,7 +232,7 @@ export function rehandleRoomFor(state: SimState, block: BlockSpec, job: AscJob, 
   const spans = blockers.map((b) => b.span)
   for (const other of Object.values(state.ascJobs)) {
     if (other === job || other.kind !== 'retrieve' || other.truckId === undefined || other.blockId !== block.id) continue
-    if (other.truckId === job.truckId || (state.trucks[other.truckId]?.stallId == null && other.truckId !== admitting)) continue
+    if (other.truckId === job.truckId || (!pickAdmitted(state, other) && other.truckId !== admitting)) continue
     const s = retrievalSlot(state, other)
     if (!s) continue
     for (const b of blockersOf(state, s)) {
@@ -226,6 +247,8 @@ export function rehandleRoomFor(state: SimState, block: BlockSpec, job: AscJob, 
   for (const st of Object.values(state.landside?.stalls ?? {})) if (st.blockId === block.id && st.truckId !== null) dropping.add(st.truckId)
   if (admitting !== undefined) dropping.add(admitting)
   dropping.delete(job.truckId ?? '')
+  // #577: boxes land-side carriers are bringing to the block
+  for (const id of incomingLandBoxes(state, block.id)) spans.push(state.containers[id].size === '20' ? 1 : 2)
   for (const id of dropping)
     for (const l of state.trucks[id]?.legs ?? []) if (l.kind === 'drop' && !l.done) spans.push(state.containers[l.containerId].size === '20' ? 1 : 2)
   return placesFor(state, block, spans, forbidden)
@@ -284,7 +307,7 @@ function placesFor(state: SimState, block: BlockSpec, spans: number[], forbidden
 export function admittedPicksKeepRoom(state: SimState, block: BlockSpec, truckId: string): boolean {
   for (const other of Object.values(state.ascJobs)) {
     if (other.kind !== 'retrieve' || other.truckId === undefined || other.truckId === truckId || other.blockId !== block.id) continue
-    if (state.trucks[other.truckId]?.stallId == null) continue
+    if (!pickAdmitted(state, other)) continue
     if (!rehandleRoomFor(state, block, other, truckId)) return false
   }
   return true

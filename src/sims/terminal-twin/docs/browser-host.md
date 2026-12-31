@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.89.0.
+Checked against ENGINE_VERSION 0.91.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -512,6 +512,8 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   of the next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour) and
   `gateInsights` (on time, jobs changed, worst slot, slowest block, next peak). Every stage and card opens the List
   with its trucks.
+- Truck places (`GatePlaces.vue`, counting in `modules/truckPlaces.ts`, only with `landside.handover`, #577): who stands on each place and for how
+  long, and what each shuttle that serves trucks is doing. A truck and a shuttle are selected by a click.
 - Forecast (`GateForecast.vue`, counting in `modules/gateForecast.ts`): the trucks still to come per slot for the next 4, 12
   or 24 hours, as figures, a chart and a table that sorts by any column. With bookings it counts them, with the places left
   per slot, and stops where the bookings stop. Without, it is an estimate: the mean of `hourlyProfile` at the usual `mix`

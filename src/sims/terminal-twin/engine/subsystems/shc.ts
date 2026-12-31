@@ -48,6 +48,7 @@ import { DEFAULT_PREDISPATCH_MARGIN_S, type ShcKinematics } from '../../scenario
 import { predictedReady } from '../predictions'
 import { resumeStsWaitingForBox, resumeStsWaitingForGroundPosition } from './quay'
 import { maybeDispatchAsc } from './asc'
+import { incomingLandBoxes } from './landCarriers'
 import { pumpLoadPrep } from './loadPrep'
 
 type PlannedType = ShcPlannedEvent['type']
@@ -260,7 +261,7 @@ export class TripBuilder<M extends string = PlannedType> {
   }
 
   /** First time (relative) the SHC reaches path distance `s`. */
-  private timeAt(s: number): number {
+  timeAt(s: number): number {
     for (const r of this.runs) {
       if (s <= r.s0 + 1e-9) return r.seg.t0
       if (s <= r.s1 + 1e-9) {
@@ -772,6 +773,7 @@ export function blockRoom(state: SimState, blockId: string): number {
     if (j.kind === 'load' || j.shcId === null || j.wtpPadId === null || state.wtpPads[j.wtpPadId].blockId !== blockId) continue
     if (state.containers[j.containerId].custody.kind !== 'wtpPad') free -= state.shcs[j.shcId].twinJobId ? 2 : 1
   }
+  free -= incomingLandBoxes(state, blockId).length // #577: boxes land-side carriers are bringing
   return free - BLOCK_FREE_RESERVE * y.heights.length * y.tiers
 }
 

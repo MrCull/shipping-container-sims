@@ -34,6 +34,7 @@
  * and turn right (-z) into the queue road at the gate. The out-of-gauge (OOG) lane between the
  * in and out lanes is drawn but never used.
  */
+import { HANDOVER_ID, handoverPlaces } from './landCarrierGraph'
 import { shortestPath, type PathGraph } from './laneGraph'
 import { blockSpecs, transferStallLayout, type TransferStallLayout } from './yardLayout'
 import type { GateConfig, ScenarioConfig, StallReverseConfig } from '../scenario/types'
@@ -166,7 +167,7 @@ export interface LandsideGraph {
   layout: { zoneClearanceM: number; clearanceM: Record<string, number> }
   /** The access road (#146): trucks enter at `ls:AS` and turn right (-z) into the terminal road at `ls:AJ`; null = they spawn on the terminal road. */
   access: { z: number; fromX: number; startNode: string; junctionNode: string } | null
-  /** The turnaround at the far end of the terminal road (#146): its corners in driving order. */
+  /** The turnaround at the far end of the terminal road (#146): its corners in driving order. Empty with a handover area beside the gate (#577). */
   loop: { x: number; z: number; nodeId: string }[]
   nodes: Record<string, LandsideNode>
   edges: LandsideEdge[]
@@ -245,7 +246,9 @@ const hasLandsideCache = new WeakMap<ScenarioConfig, boolean>()
 export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const gate = gateOf(config)
   const blocks = blockSpecs(config)
-  const stalls = blocks.flatMap(transferStallLayout)
+  // #577: with a handover area every stall is a truck place beside the gate, whatever the block
+  const handover = handoverPlaces(config)
+  const stalls = handover.length > 0 ? handover : blocks.flatMap(transferStallLayout)
   const nodes: Record<string, LandsideNode> = {}
   const edges: LandsideEdge[] = []
   const zones: Record<string, LandsideZone> = {}
@@ -299,7 +302,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const outX = (j: number) => laneX(gate.inLanes + (oogX === null ? 0 : 1) + j)
   const reverse = stallReverseOf(config)
   const setupX = (x: number) => r3(x + reverse.setupM)
-  const lanes = blocks
+  const lanes = (handover.length > 0 ? [{ id: HANDOVER_ID }] : blocks)
     .map((b) => ({ blockId: b.id, xs: stalls.filter((s) => s.blockId === b.id).map((s) => s.x) }))
     .filter((b) => b.xs.length > 0)
     .map(({ blockId, xs }) => ({ blockId, inX: r3(Math.min(...xs) - LANE_IN_M), outX: r3(Math.max(...xs) + LANE_OUT_M), z: laneZ, endX: Math.max(r3(Math.max(...xs) + LANE_OUT_M), setupX(Math.max(...xs))) }))
@@ -310,13 +313,17 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   // road X positions
   const riXs = new Set<number>()
   for (let k = 0; k < gate.inLanes; k++) riXs.add(inX(k))
-  for (const l of lanes) riXs.add(l.inX).add(l.outX)
-  riXs.add(eastX)
+  // #577: beside the gate every place has its own way in from the road and out across it, so trucks do not queue behind each other
+  const beside = handover.length > 0
+  for (const l of lanes) riXs.add(l.inX).add(beside ? l.inX : l.outX)
+  if (beside) for (const s of stalls) riXs.add(s.x)
+  else riXs.add(eastX)
   const holdingXs = Array.from({ length: holdingCount }, (_, k) => r3(firstHoldingX - k * HOLDING_PITCH_M))
   for (const x of holdingXs) riXs.add(x).add(r3(x - HOLDING_BACK_M))
   const roIds = new Set<number>()
   for (let j = 0; j < gate.outLanes; j++) roIds.add(outX(j))
-  roIds.add(eastX)
+  if (beside) for (const s of stalls) roIds.add(s.x)
+  else roIds.add(eastX)
   // a longer section of the inbound road is cut up, so trucks follow each other along it (as on the outbound road below)
   const riJoints = [...riXs].sort((a, b) => a - b)
   for (let i = 0; i + 1 < riJoints.length; i++) {
@@ -354,23 +361,34 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   }
   const clearanceM: Record<string, number> = {}
   for (const l of lanes) {
-    for (const [id, x] of [[`ls:LI@${l.inX}`, l.inX], [`ls:LO@${l.outX}`, l.outX]] as const) {
+    for (const [id, x] of [[`ls:LI@${l.inX}`, l.inX], ...(beside ? [] : [[`ls:LO@${l.outX}`, l.outX] as const])] as const) {
       zone(id, 'road', x - 2, x + 2, laneZ + 2, roadInZ - 2)
       clearanceM[id] = TURN_CLEARANCE_M
     }
     edge(roadId('I', l.inX), laneId(l.inX), `ls:LI@${l.inX}`)
+    if (beside) continue
     edge(laneId(l.outX), roadId('I', l.outX), `ls:LO@${l.outX}`)
   }
+  if (beside)
+    for (const s of stalls) {
+      // in from the road at the place itself, out straight across it to the outbound road
+      const id = `ls:LX@${s.x}`
+      zone(id, 'road', s.x - 2, s.x + 2, laneZ + 2, roadInZ - 2)
+      edge(roadId('I', s.x), laneId(s.x), id)
+      edge(laneId(s.x), roadId('I', s.x), id)
+      zone(`ls:SX@${s.x}`, 'road', s.x - 2, s.x + 2, roadInZ + 2, roadOutZ - 2)
+      edge(roadId('I', s.x), roadId('O', s.x), `ls:SX@${s.x}`)
+    }
   // the turnaround at the far end: east on the inbound road, a half circle to +z past the outbound road, back west, and
   // down onto the outbound road; a zone per leg, so trucks follow each other round
   const topZ = r3(roadInZ + 2 * TRUCK_TURN_RADIUS_M)
-  const loop: LandsideGraph['loop'] = [
+  const loop: LandsideGraph['loop'] = beside ? [] : [
     { x: r3(eastX + LOOP_REACH_M), z: roadInZ, nodeId: 'ls:LP1' },
     { x: r3(eastX + LOOP_REACH_M), z: topZ, nodeId: 'ls:LP2' },
     { x: r3(eastX + LOOP_RETURN_M), z: topZ, nodeId: 'ls:LP3' },
     { x: r3(eastX + LOOP_RETURN_M), z: roadOutZ, nodeId: 'ls:LP4' },
   ]
-  {
+  if (loop.length > 0) {
     const west = eastX + 2
     const east = loop[0].x
     zone('ls:loop1', 'road', west, east - 2, roadInZ - 2, roadInZ + 2)
@@ -538,7 +556,8 @@ export function landsideGraphOf(config: ScenarioConfig): LandsideGraph {
  */
 function firstMetres(graph: LandsideGraph, from: string, to: string): string[] {
   const stall = graph.stalls.find((s) => graph.stallNode[s.id] === from)
-  if (!stall) return [from]
+  // #577: beside the gate a truck pulls straight out of its place and across the road
+  if (!stall || stall.blockId === HANDOVER_ID) return [from]
   const path = [from, graph.stallJunction[stall.id]]
   while (path[path.length - 1] !== to) {
     const at = graph.nodes[path[path.length - 1]]

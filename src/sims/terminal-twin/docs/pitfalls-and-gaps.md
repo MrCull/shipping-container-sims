@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.80.0.
+Checked against ENGINE_VERSION 0.91.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -119,6 +119,8 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
   would deadlock the gate. A drop refused for geometry waits for a retrieval in its block; `landside.stranded-truck`
   reports it if none comes. [subsystems/landside.md](subsystems/landside.md)
 - **A truck with a pick keeps its box's block**: an ASC reaches only its own block's stalls.
+- **Trucks beside the gate (#577)** leave the blocks without transfer stalls, so code that looks for a block's
+  stalls finds none (`stalls` hold only the places, `blockId` `TH`). Use `query.landJobs()` and `modules/yardBlocks.ts` for a block's trucks.
 - **Gate bypass** admits a queued pick for a free block at once, but it takes a lane only at the head (#208).
 - **Exits despawn at the gate's outbound lanes**: trucks do not drive back out along the access road.
 
