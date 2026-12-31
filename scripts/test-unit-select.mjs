@@ -216,8 +216,15 @@ test('CI: the required check fails when a part failed or was skipped, and runs e
   assert.match(gate, /name: Lint, build and test/)
   assert.match(gate, /needs: \[checks, unit\]\n\s+if: \$\{\{ !cancelled\(\) \}\}/)
   assert.match(gate, /if: needs\.checks\.result != 'success' \|\| needs\.unit\.result != 'success'/)
-  const [, shards] = /shard: \[([\d, ]+)\]/.exec(yml)
-  assert.match(yml, new RegExp(`SHARD: \\$\\{\\{ matrix\\.shard \\}\\}/${shards.split(',').length}\\n`))
+  assert.match(gate, /unit: [^\n]*\n\s+exit 1\n/)
+})
+
+test('CI: every part of the unit tests runs once, and is told which part it is', () => {
+  const yml = readFileSync(new URL('../.github/workflows/pr-checks.yml', import.meta.url), 'utf8')
+  const shards = JSON.parse(/shard: (\[[\d, ]+\])/.exec(yml)[1])
+  assert.deepEqual(shards, shards.map((_, i) => i + 1))
+  assert.ok(yml.includes('SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}\n'))
+  assert.match(yml, /unit-select\.mjs --run .*--shard "\$SHARD"/)
 })
 
 test('every scripts/ file the vitest config or a unit test imports is in UNIT_IMPORTED_SCRIPTS', () => {

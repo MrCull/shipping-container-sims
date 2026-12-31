@@ -2,7 +2,7 @@
 /**
  * Merges three versions of the Terminal Twin render budget (tests/browser/renderBudget.budget.ts) and prints the result:
  * each count is main's plus what the branch added to or took from the base, since both changes are drawn after the merge.
- * It is an estimate: `verify` measures the merged scene against it. Of the text, main's is kept, and above the
+ * It is an estimate: CI's browser tests, or a local `verify`, measure the merged scene against it. Of the text, main's is kept, and above the
  * counts the comment lines only the branch has come first. Exits 1 (nothing printed) when a side changed anything else.
  *
  *   node scripts/merge-render-budget.mjs <base> <main> <branch>

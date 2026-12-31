@@ -5,7 +5,7 @@
 # Settled by the script (the resolvers of scripts/merge-ticket.sh): ENGINE_VERSION (the higher side, minor +1) with both
 # changelog comments, this branch's renumbered; when this branch changes the version, the "Checked against ENGINE_VERSION"
 # line of each doc it changed; table rows both sides added at one place of a Terminal Twin doc, main's first; the render
-# budget, each count main's plus what this branch added (scripts/merge-render-budget.mjs; `verify` then measures it);
+# budget, each count main's plus what this branch added (scripts/merge-render-budget.mjs; CI's browser tests, or a local `verify`, then measure it);
 # *.golden.json, tests/drawn-boxes.reference.json and tests/yard-peak-day.reference.json, regenerated on the merged tree
 # (always when this branch changes ENGINE_VERSION, else after a clash). Any other conflict stops with
 # exit 1 and its file names: resolve and `git add` them, then --continue.

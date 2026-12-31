@@ -2,7 +2,7 @@
 /**
  * Decide which unit tests (vitest projects) a change needs, and optionally run them. `pnpm run verify` uses it.
  *
- *   node scripts/unit-select.mjs [--run] [--json] [--files-from FILE] [base] [-- extra vitest args]
+ *   node scripts/unit-select.mjs [--run] [--json] [--event NAME] [--files-from FILE] [--summary FILE] [--shard i/n] [base] [-- extra vitest args]
  *
  * Rule, first match per path, the scope is the union over paths (spec #375, #396):
  *   - a doc that a unit test reads (`UNIT_READ_DOCS`): the sim of that test.

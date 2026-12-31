@@ -98,7 +98,7 @@ jobs:
   # scripts/unit-select.mjs runs a small selection whole on the first machine.
   unit:
     runs-on: ubuntu-latest
-    name: Unit tests (${{ matrix.shard }}/3)
+    name: Unit tests (${{ matrix.shard }}/${{ strategy.job-total }})
     timeout-minutes: 20
     strategy:
       fail-fast: false
@@ -157,12 +157,12 @@ jobs:
       # Unit tests scoped by the same rule as local `pnpm run verify` (scripts/unit-select.mjs, spec #375): a PR inside
       # one sim's folder runs that sim's vitest project, a shared or config change runs every project, a docs-only PR
       # runs none and passes. A push to main and a manual run test every project. The scope, the projects and one
-      # reason per path go to the log and the step summary. Lint and build above still cover the whole app.
+      # reason per path go to the log and the step summary. `checks` still lints and builds the whole app.
       - name: Test
         if: steps.passed.outputs.cache-hit != 'true'
         env:
           EVENT: ${{ github.event_name }}
-          SHARD: ${{ matrix.shard }}/3
+          SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}
         run: node scripts/unit-select.mjs --run --event "$EVENT" --files-from .unit-changed.txt --shard "$SHARD" --summary "$GITHUB_STEP_SUMMARY"
 
   verify:

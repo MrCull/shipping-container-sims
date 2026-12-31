@@ -126,11 +126,14 @@ function drawnFiles(files, scene) {
     .filter((f) => selectGroups({ labels: [], files: [f], ...selection }).groups.some((g) => g.group === 'weight'))
 }
 
-/** The terminal whose folder holds a path, or null for a file that every terminal shares. */
-const terminalOf = (f) => (f.startsWith(`${TWIN}terminals/`) ? (/^([^/]+)\//.exec(f.slice(`${TWIN}terminals/`.length))?.[1] ?? null) : null)
+/** The terminal whose folder holds a path, or undefined for a file that every terminal shares. */
+const terminalOf = (f) => /\/terminal-twin\/terminals\/([^/]+)\//.exec(f)?.[1]
 
 /** Whether one scene can hold a file of each list: any two, except files of two different terminals (#612 waited for a new CI run over #613). */
-const drawnTogether = (a, b) => a.some((x) => b.some((y) => !terminalOf(x) || !terminalOf(y) || terminalOf(x) === terminalOf(y)))
+function drawnTogether(a, b) {
+  const others = b.map(terminalOf)
+  return a.map(terminalOf).some((x) => others.some((y) => !x || !y || x === y))
+}
 
 /** What `staleReason` needs besides the changed paths, for commits this clone has: the PR's head, its base branch's tip and where they parted. */
 export function mergeFacts({ head, base, parted }) {

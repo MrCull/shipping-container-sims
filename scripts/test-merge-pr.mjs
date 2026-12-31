@@ -131,6 +131,7 @@ test('changes to two different terminals are never drawn together (#612 against 
   assert.match(staleReason(tti, [...london, at('tti-algeciras/scenery')], same), /changed what is drawn/)
   assert.match(staleReason(tti, [at('looks')], same), /changed what is drawn/)
   assert.match(staleReason(london, [`${tt}modules/water.ts`], same), /changed what is drawn/)
+  assert.match(staleReason([`${tt}modules/water.ts`], london, same), /changed what is drawn/)
 })
 
 test('main is red by its last finished run; cancelled runs say nothing and a newer one is mentioned', () => {
