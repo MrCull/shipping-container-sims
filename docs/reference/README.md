@@ -18,4 +18,4 @@ Not in the folder: the other 12 photos of the original `tti1.zip` pack (STS cran
 ## London Gateway (`london-gateway/`)
 
 A research pack in text, with one drawing and no photos: equipment counts, layout, trucks, cassettes, trains, surroundings and 41 sources. Read
-[REPO-NOTES.md](london-gateway/REPO-NOTES.md) first.
+[REPO-NOTES.md](london-gateway/REPO-NOTES.md) first; the yard, block by block, is in [MEASUREMENTS.md](london-gateway/MEASUREMENTS.md).
