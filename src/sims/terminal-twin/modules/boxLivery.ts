@@ -1,6 +1,6 @@
 /**
  * Livery tile drawn for a box in the default colour mode (#360). About half the yard shows a generic leasing or
- * old-stock box (rust, oxblood, brown, dull blue, faded green, grey, off-white; no line wordmark), like real lessor
+ * old-stock box (rust, oxblood, brown, dull blue, faded green, grey; no line wordmark), like real lessor
  * boxes. Render-only: the engine line (`ContainerState.line`) is untouched, and Colour by line and the other colour-by
  * modes keep using it. The choice hashes the box id only, so a box looks the same every frame and every reload.
  */
@@ -25,22 +25,21 @@ export function isLeasingTile(index: number): boolean {
   return LEASING_INDICES.has(index)
 }
 
-/** The off-white tile, that most reefers wear. */
+/** The off-white tile: every reefer wears it and no other box does, so the reefer places read at a glance. */
 export const WHITE_TILE = LEASING.find((l) => l.name === 'off-white')!.index
-/** [A] Share of the reefers painted white, whoever runs them: it keeps the sun's heat out. */
-export const WHITE_REEFER_SHARE = 0.9
+const DRY_LEASING = LEASING.filter((l) => l.index !== WHITE_TILE)
 
-/** Atlas tile for box `id` of `line` in the default colour mode: a weighted leasing variant for about LEASING_SHARE of the boxes, else its line's tile; white for most reefers. */
+/** Atlas tile for box `id` of `line` in the default colour mode: a weighted leasing variant for about LEASING_SHARE of the boxes, else its line's tile; white for a reefer (it keeps the sun's heat out). */
 export function liveryIndexForBox(id: string, line: string | null | undefined, reefer = false): number {
+  if (reefer) return WHITE_TILE
   const own = liveryIndexForLine(line)
-  if (reefer) return boxUnit(id, 'reefer-white') < WHITE_REEFER_SHARE ? WHITE_TILE : own
   if (own === atlas.genericIndex || boxUnit(id, 'leasing') >= LEASING_SHARE) return own
   let pick = boxUnit(id, 'leasing-variant') * LEASING_WEIGHT
-  for (const l of LEASING) {
+  for (const l of DRY_LEASING) {
     pick -= l.weight
     if (pick < 0) return l.index
   }
-  return LEASING[LEASING.length - 1].index
+  return DRY_LEASING[DRY_LEASING.length - 1].index // the grey one also takes the off-white's share
 }
 
 /** Largest brightness shift of a box's tone (#361): its colour is scaled by 1 plus or minus up to this. */

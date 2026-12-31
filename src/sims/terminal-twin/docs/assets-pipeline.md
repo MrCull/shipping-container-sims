@@ -229,7 +229,7 @@ photos into asset directories.
   prefixes match `LINE_OWNER_PREFIX` (`scenario/lines.ts`, re-exported by `scenario/builder.ts`); the last entry is the
   generic grey. 11 line tiles: HMM, MSC, Maersk, CMA CGM, Hapag-Lloyd, ONE, Evergreen, COSCO, ZIM, Yang Ming, generic.
   Then 7 leasing and old-stock tiles (#360, `LEASING_LIVERIES`): rust, oxblood, brown, dull blue, faded green, grey,
-  off-white, no owner code, each with a pick `weight`; the first five carry a leasing company's name small at the top left; `livery-atlas.json` lists them under `leasing`.
+  off-white (drawn on the reefers only), no owner code, each with a pick `weight`; the first five carry a leasing company's name small at the top left; `livery-atlas.json` lists them under `leasing`.
   Which tile a box draws (the leasing share, the id hash) and its per-box tone are render-time choices:
   [rendering-3d.md](rendering-3d.md), **Default-mode livery** and **Per-box tone**.
   Atlas 2048x3072 with 2x9 tiles (18, full; grown in height so a tile stays 1024x341.33 px and the regions are unchanged);

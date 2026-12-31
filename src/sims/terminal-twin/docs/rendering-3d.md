@@ -116,7 +116,7 @@ history behind the display time (display time never goes back). Ingest details: 
   switches the box to the generic tile and sets an instance colour of tint / generic body colour, so the grey tile comes
   out as the tint. The instance colour exists from the first frame so the shader never recompiles when a tint first appears.
 - **Default-mode livery (#360):** `liveryIndexForBox(id, line)` in `modules/boxLivery.ts` draws about `LEASING_SHARE`
-  (0.5) of the boxes with a known line in one of the 7 leasing and old-stock tiles (weighted by their atlas `weight`), the
+  (0.5) of the boxes with a known line in one of 6 leasing and old-stock tiles (weighted by their atlas `weight`; the off-white one is for reefers), the
   rest in their line's tile; unknown lines keep the generic grey. The choice hashes the box id only (`boxUnit(id, salt)`
   in `modules/boxHash.ts`, reusable for other stable per-box choices), so a box looks the same every frame and reload.
   Render-only: the engine line and every Colour by mode are unchanged, and the close-up markings of a leasing box carry
@@ -838,7 +838,7 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   the camera the tractors are the models of the simulation's own trucks, once loaded). `modules/paintedParts.ts` paints all of them: `PartPainter` puts
   faces with a colour and a shine each into one geometry, `createPaintedMaterial` takes some of the colours per vehicle.
 - **Reefer racks (`modules/reeferRacks.ts`, `modules/reeferUnits.ts`, #565):** a steel rack with grating decks, rails, a stair and a socket cabinet per
-  box at every `rackZs`. In the yard nine reefers in ten are white (`boxLivery.ts#WHITE_REEFER_SHARE` [A]), in the crates' shader through `boxTone`, and a
+  box at every `rackZs`. Every reefer is white and no other box is (`boxLivery.ts#WHITE_TILE` [A]), brightened in the crates' shader through `boxTone`, and a
   reefer turns so that its front faces its rack (`facesQuay`). `ReeferUnits` lays a cooling unit after a Carrier PrimeLINE over the front of every
   reefer the camera can see, wherever it goes: detailed within 55 m, plain to 420 m, two draw calls. The hero box closes its corrugated front
   behind it (`containerInstancer.ts` `coverFront`).
