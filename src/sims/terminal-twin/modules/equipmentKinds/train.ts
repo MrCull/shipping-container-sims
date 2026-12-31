@@ -38,13 +38,24 @@ const TAIL_LAMPS = [[1.32, -1.12], [1.32, 1.12]] as const
 class Fleet {
   readonly mesh: THREE.InstancedMesh
   private readonly at = new THREE.Matrix4()
+  private readonly around = new THREE.Box3()
+  private readonly place = new THREE.Vector3()
+  /** From a place to the farthest point of the mesh there (m). */
+  private readonly reachM: number
 
   constructor(part: { geometry: THREE.BufferGeometry; material: THREE.Material }, most: number, shadow = true) {
     this.mesh = new THREE.InstancedMesh(part.geometry, part.material, most)
     this.mesh.castShadow = shadow
     this.mesh.receiveShadow = true
-    this.mesh.frustumCulled = false
+    this.mesh.boundingSphere = new THREE.Sphere()
+    part.geometry.computeBoundingSphere()
+    this.reachM = part.geometry.boundingSphere!.center.length() + part.geometry.boundingSphere!.radius + 2
+    this.clear()
+  }
+
+  clear(): void {
     this.mesh.count = 0
+    this.around.makeEmpty()
   }
 
   add(x: number, z: number, turned = false, colour?: THREE.Color): void {
@@ -54,6 +65,9 @@ class Fleet {
     mesh.setMatrixAt(mesh.count, this.at)
     if (colour) mesh.setColorAt(mesh.count, colour)
     mesh.count++
+    // out of the camera's sight, nothing of it is drawn
+    this.around.expandByPoint(this.place.setFromMatrixPosition(this.at)).getBoundingSphere(mesh.boundingSphere!)
+    mesh.boundingSphere!.radius += this.reachM
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
@@ -278,7 +292,7 @@ class TrainRenderer implements KindRenderer {
       const first = Math.max(0, Math.min(track === z ? Infinity : Math.floor((this.throat!.startX - this.trackX0) / pitch) - nearSleepers.count, Math.round((c.x - this.trackX0) / pitch) - nearSleepers.count / 2))
       nearSleepers.position.x = this.trackX0 + first * pitch
     }
-    for (const fleet of Object.values(f)) fleet.mesh.count = 0
+    for (const fleet of Object.values(f)) fleet.clear()
     if (this.lamps) this.lamps.visible = false
     let moving: 'in' | 'out' | null = null
     const isNear = (x: number, atZ = z) => Math.hypot(c.x - x, c.y, c.z - atZ) < NEAR_M * frame.lodScale
