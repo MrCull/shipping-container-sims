@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { mkdtempSync, readdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { selectUnitScope, projectsFor, selectForEvent, summaryMarkdown, nodeTestedScripts, UNIT_IMPORTED_SCRIPTS } from './unit-select.mjs'
+import { selectUnitScope, projectsFor, selectForEvent, summaryMarkdown, nodeTestedScripts, UNIT_IMPORTED_SCRIPTS, UNIT_READ_DOCS } from './unit-select.mjs'
 
 const why = (r, path) => r.reasons.find((x) => x.path === path)?.why
 
@@ -211,4 +211,14 @@ test('every scripts/ file the vitest config or a unit test imports is in UNIT_IM
   }
   for (const s of imported) assert.ok(UNIT_IMPORTED_SCRIPTS.includes(s), `${s} is imported by a unit test or vitest config`)
   assert.ok(imported.has('scripts/vitest-projects.mjs'))
+})
+
+test('a doc that a unit test reads selects the sim of that test, and every such doc is in UNIT_READ_DOCS', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url))
+  const tests = spawnSync('git', ['ls-files', 'src/**/*.test.ts'], { cwd: root, encoding: 'utf8' }).stdout.split('\n').filter(Boolean)
+  const read = {}
+  for (const f of tests)
+    for (const m of readFileSync(join(root, f), 'utf8').matchAll(/new URL\(\s*['"]([^'"]+\.md)['"],\s*import\.meta\.url/g)) read[join(f, '..', m[1])] = f.split('/')[2]
+  assert.deepEqual(read, { ...UNIT_READ_DOCS })
+  for (const [doc, sim] of Object.entries(read)) assert.deepEqual(selectUnitScope([doc]).scope, [sim])
 })

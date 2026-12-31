@@ -179,6 +179,9 @@ Ordered by a per-invariant run after #269 (share of the 136 s of invariant time 
   `occupancySlotFilled` / `occupancySlotCleared`; a yard slot add or remove must go through `indexYardSlotAdded` /
   `indexYardSlotRemoved`; setting a `plannedContainerId` after start must call `notePlanChanged`. Tests:
   `tests/vessel-slot-index.test.ts`, `tests/vessel-occupancy.test.ts`, `tests/retrieval-ranks-cache.test.ts`.
+- `kpiReport()` and `query.yardSlots(blockId)` read the yard index too, so a missed upkeep call shows as wrong yard KPIs.
+- Nothing that runs after every worker request may call `kpiReport()`: its cost does not shrink with the request (#602). Use `query.completed()`
+  for the move and vessel counts. Test: `tests/kpi-host.test.ts`.
 - Callers must treat `retrievalRanks` maps and index lists as read-only.
 
 ## How to measure
@@ -191,7 +194,7 @@ behind the machine-wide lock).
 |---|---|
 | Wall time of one run | `scripts/bg.sh run --heavy /tmp/pd.log bash -c 'time pnpm run tt:run --preset "TTI Algeciras, peak day" --until vessels:5'` (`tt:run` prints no wall time; `/usr/bin/time` is not installed in cloud containers). Check `Event-log hash` and `Invariants: N checks, 0 violations`. Peak memory: `tt:bench` (RSS) |
 | Quick regression check | `pnpm run tt:run --preset "TTI Algeciras baseline" --until time:20000` before and after, same hash |
-| CPU profile | `node --cpu-prof --cpu-prof-dir /tmp/prof --import tsx src/sims/terminal-twin/cli/run.ts --preset "TTI Algeciras, peak day" --until vessels:5`, then sum self time per function and file from the `.cpuprofile` with a throwaway script outside the repo |
+| CPU profile | `pnpm run tt:cpu "TTI Algeciras, peak day" [--host] [--from s] [--for s]`: self time per function, for the bare engine or through the worker's host as in the browser ([cli-and-tooling.md](../cli-and-tooling.md), "tt:cpu"). `--save` keeps the `.cpuprofile` |
 | Benchmark against baseline | `pnpm run tt:bench [--preset "TTI Algeciras, peak day"] [--hours 24] [--sweep-every N]`: events/sec, wall-ms per sim-hour, invariant ms and us/event, peak RSS; regression flag above 20 % (`REGRESSION_THRESHOLD`). `perf/baseline.json` was recorded on older engines and other machines: re-record with `--update-baseline` on your machine before comparing |
 | Invariant time inside a run | `sim.invariantStats()` (incremental checks, sweeps, wall ms) |
 | Several variants in parallel | `scripts/proof-runner.sh "--fixture <a>" "--fixture <a> --seed 7"`: one table of exit, wall s, moves, violations, under the heavy lock. Variants are split on spaces, so preset names (which contain spaces) cannot be passed: use `scripts/bg.sh` for presets |

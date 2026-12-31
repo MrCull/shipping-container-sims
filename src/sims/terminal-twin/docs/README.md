@@ -28,6 +28,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [invariants.md](invariants.md) | Which invariants guard the run, how and when they are checked, and what they cost? |
 | [kpis-and-reports.md](kpis-and-reports.md) | Which KPIs and end conditions exist, and what do the summary, golden, profiler and productivity reports contain? |
 | [scenarios-and-persistence.md](scenarios-and-persistence.md) | How are presets, fixtures and layouts defined and validated; how do saves, snapshots and rewind work? |
+| [proving-changes.md](proving-changes.md) | Which command proves which kind of change, and what does "works" look like? |
 | [cli-and-tooling.md](cli-and-tooling.md) | What does every `tt:*` command and helper script do, with which flags and outputs? |
 | [experiments.md](experiments.md) | How do I find out whether config B is better than A: experiment file, KPI catalogue, verdict rules, example files, reading and reproducing a report? |
 | [browser-host.md](browser-host.md) | How does the browser run the engine (worker), and how do playback, dashboard, debugger, inspector, bay viewer and the `window.__tt` dev API work? |

@@ -204,4 +204,4 @@ Reading the output:
 - **Open ideas, not built:** crane split keeping bays `stsMinSpacingM` apart per crane; berth overtaking or look-ahead;
   fetching load boxes or their blockers while the crane still discharges; leaving a bay gap at split boundaries; start
   the load-box horizontal stage at job creation (`ShcJob.readyAt`) so the KPI stops counting pre-job pad time.
-- Proof commands for any change: [../../terminal-twin-AGENTS.md](../../terminal-twin-AGENTS.md) "How to prove a change works".
+- Proof commands for any change: [../proving-changes.md](../proving-changes.md).
