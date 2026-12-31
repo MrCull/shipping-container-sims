@@ -11,6 +11,8 @@ export interface SceneryContext {
   group: THREE.Group
   /** Quay length (m) of the scenario. */
   quayLengthM: number
+  /** The strip a way out at the far end of the truck road takes, up to the public road (x, m; #601): nothing may stand on it. Null without one. */
+  wayOut: { x0: number; x1: number } | null
   /** Flat-shaded, disposed with the backdrop. */
   flat(color: string): THREE.Material
   /** 1 by day, 0 at night: the sky's own uniform, for materials that light up after dark. */

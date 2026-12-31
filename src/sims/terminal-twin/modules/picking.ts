@@ -7,7 +7,7 @@
  * win because crane and hull boxes enclose the boxes they carry.
  */
 import { EQUIPMENT_KINDS } from './equipmentKinds'
-import { gateLaneSlots } from './infrastructureLayout'
+import { gateClusters } from './infrastructureLayout'
 import { CONTAINER_DIMS, type SceneModel, type Vec3 } from './sceneModel'
 
 export interface Ray {
@@ -94,18 +94,19 @@ export function gatehouseBounds(model: SceneModel): EntityBounds[] {
   const g = model.landside
   if (!g) return []
   const z = g.gate.kioskZ
-  const slots = gateLaneSlots(g)
-  const x0 = slots[0].x - slots[0].widthM / 2
-  const last = slots[slots.length - 1]
-  const x1 = last.x + last.widthM / 2
-  const kiosks = slots.slice(1).map((s, i) => {
-    const prev = slots[i]
-    return { x: (prev.x + prev.widthM / 2 + s.x - s.widthM / 2) / 2, y: GATE_KIOSK.sy / 2, z, sx: GATE_KIOSK.sx, sy: GATE_KIOSK.sy, sz: GATE_KIOSK.sz, yaw: 0 }
+  const gates = gateClusters(g).flatMap((slots): EntityBounds[] => {
+    const x0 = slots[0].x - slots[0].widthM / 2
+    const last = slots[slots.length - 1]
+    const x1 = last.x + last.widthM / 2
+    const kiosks = slots.slice(1).map((s, i) => {
+      const prev = slots[i]
+      return { x: (prev.x + prev.widthM / 2 + s.x - s.widthM / 2) / 2, y: GATE_KIOSK.sy / 2, z, sx: GATE_KIOSK.sx, sy: GATE_KIOSK.sy, sz: GATE_KIOSK.sz, yaw: 0 }
+    })
+    return [{ x: (x0 + x1) / 2, y: GATE_CANOPY.y, z, sx: x1 - x0, sy: GATE_CANOPY.sy, sz: GATE_CANOPY.sz, yaw: 0 }, ...kiosks]
   })
   return [
     { x: g.gate.westX - GATE_OFFICE.westM, y: GATE_OFFICE.sy / 2, z, sx: GATE_OFFICE.sx, sy: GATE_OFFICE.sy, sz: GATE_OFFICE.sz, yaw: 0 },
-    { x: (x0 + x1) / 2, y: GATE_CANOPY.y, z, sx: x1 - x0, sy: GATE_CANOPY.sy, sz: GATE_CANOPY.sz, yaw: 0 },
-    ...kiosks,
+    ...gates,
   ]
 }
 

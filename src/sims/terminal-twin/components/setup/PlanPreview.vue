@@ -174,6 +174,11 @@ const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.
           class="gate"
           v-bind="rect(plan.gate.lanes)"
         />
+        <rect
+          v-if="plan.gate.wayOut"
+          class="gate"
+          v-bind="rect(plan.gate.wayOut)"
+        />
       </g>
     </svg>
     <p

@@ -138,6 +138,9 @@ export function distanceToTruckPathM(g: LandsideGraph, x: number, z: number): nu
   return best
 }
 
+/** Where masts stand west and east of a gate (x, m). */
+const besideGate = (slots: GateLaneSlot[]): [number, number] => [slots[0].x - MAST_ROADSIDE_M, slots[slots.length - 1].x + MAST_ROADSIDE_M]
+
 /** Middles of equal stretches of about a mast pitch between `x0` and `x1`. */
 function evenly(x0: number, x1: number): number[] {
   const n = Math.max(1, Math.round((x1 - x0) / MAST_PITCH_M))
@@ -150,13 +153,17 @@ function evenly(x0: number, x1: number): number[] {
  */
 export function landsideMastSpots(g: LandsideGraph): [number, number][] {
   const spots: [number, number][] = []
-  const lanesX = gateLaneSlots(g).map((s) => s.x)
-  const west = Math.min(...lanesX) - MAST_ROADSIDE_M
-  const east = Math.max(...lanesX) + MAST_ROADSIDE_M
+  const [west, east] = besideGate(gateClusters(g)[0])
   // from behind the kiosks out along the queue, to the access road where there is one
   const outerZ = g.access ? g.access.z - MAST_ROADSIDE_M : g.gate.queueHeadZ + MAST_PITCH_M
   for (let z = g.gate.queueHeadZ; z <= outerZ; z += MAST_PITCH_M) spots.push([west, z], [east, z])
   for (const x of evenly(east, g.gate.eastX)) spots.push([x, g.gate.roadOutZ + MAST_ROADSIDE_M])
+  if (g.farExit) {
+    // both sides of the way out, from behind its kiosks to the access road
+    const sides = besideGate(gateClusters(g)[1])
+    const from = g.gate.queueHeadZ
+    for (const x of sides) for (const z of evenly(from, Math.max(from + MAST_PITCH_M, outerZ))) spots.push([x, z])
+  }
   if (g.access) for (const x of evenly(east, g.access.fromX)) spots.push([x, g.access.z + MAST_ROADSIDE_M])
   return spots.filter(([x, z]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M)
 }
@@ -188,16 +195,35 @@ export function gateLaneSlots(g: LandsideGraph): GateLaneSlot[] {
   return slots.sort((a, b) => a.x - b.x)
 }
 
+/** The lanes by gate: one gate, or the way in and the way out apart (`LandsideGraph.farExit`, #601). */
+export function gateClusters(g: LandsideGraph): GateLaneSlot[][] {
+  const slots = gateLaneSlots(g)
+  return g.farExit ? [slots.filter((s) => s.kind !== 'out'), slots.filter((s) => s.kind === 'out')] : [slots]
+}
+
+/** The strip the way out takes from its gate to the public road (x, m), with room to pass beside it; null without one of its own. */
+export function wayOutOf(g: LandsideGraph | null): { x0: number; x1: number } | null {
+  if (!g?.farExit) return null
+  const slots = gateClusters(g)[1]
+  return { x0: slots[0].x - 8, x1: slots[slots.length - 1].x + 8 }
+}
+
 const laneYaw = (kind: GateLaneSlot['kind']): number => (kind === 'out' ? 0 : Math.PI)
 
 /**
  * The gate assembly: a lane module per lane (3.5 m truck lanes, the 8 m out-of-gauge lane), an island between every
  * two neighbouring lanes and at both ends, and the control office west of the cluster. Modules tile the cluster
- * exactly: lane edge to island edge with no gap or overlap (tests check this for 1 to 6 lanes).
+ * exactly: lane edge to island edge with no gap or overlap (tests check this for 1 to 6 lanes). A way out at the far end
+ * of the road is a gate of its own, without an office.
  */
 export function gatePlacements(g: LandsideGraph): InfraPlacement[] {
-  const slots = gateLaneSlots(g)
-  const z = g.gate.kioskZ
+  const out = gateClusters(g).flatMap((slots) => clusterPlacements(slots, g.gate.kioskZ))
+  // control office: west of the lanes, its window side facing east (the lanes)
+  out.push(place('gate-office', g.gate.westX - 14, g.gate.kioskZ, Math.PI / 2))
+  return out
+}
+
+function clusterPlacements(slots: GateLaneSlot[], z: number): InfraPlacement[] {
   const out: InfraPlacement[] = slots.map((s) => place(s.kind === 'oog' ? 'gate-lane-oog' : 'gate-lane', s.x, z, laneYaw(s.kind)))
   const first = slots[0]
   const last = slots[slots.length - 1]
@@ -207,8 +233,6 @@ export function gatePlacements(g: LandsideGraph): InfraPlacement[] {
     out.push(place('gate-island', a.x + a.widthM / 2 + GATE_ISLAND_W_M / 2, z, laneYaw(slots[i + 1].kind)))
   }
   out.push(place('gate-island', last.x + last.widthM / 2 + GATE_ISLAND_W_M / 2, z, laneYaw(last.kind)))
-  // control office: west of the lanes, its window side facing east (the lanes)
-  out.push(place('gate-office', g.gate.westX - 14, z, Math.PI / 2))
   return out
 }
 

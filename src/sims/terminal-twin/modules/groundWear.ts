@@ -149,7 +149,7 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   for (const l of [...landside.inLanes, ...landside.outLanes]) oil(l.x, kioskZ + (l.direction === 'in' ? 3 : -3), 3, 1.6, 8)
   for (let i = 0; i < 6; i++) oil(queueX, queueHeadZ + i * 19, 2, 1.8, 6)
   // repairs: a rectangle of newer, darker asphalt every so often, inside one lane
-  for (const z of [roadInZ, roadOutZ]) {
+  for (const z of new Set([roadInZ, roadOutZ])) {
     for (let x = westX + 30 * random(); x < eastX - 12; x += 25 + 70 * random()) {
       const length = 2 + 5 * random()
       out.push({ kind: 'patch', x: x + length / 2, z: z + (random() < 0.5 ? -1 : 1) * 1.7, length, width: 1.4 + 1.2 * random(), alongX: true, strength: 0.1 + 0.1 * random() })

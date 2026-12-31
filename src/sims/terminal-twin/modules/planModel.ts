@@ -5,7 +5,8 @@
  * them against `SceneModel`). Plan coordinates are scene metres: X along the quay,
  * Z from the quay edge (0) towards the yard, the sea at negative Z.
  */
-import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, stacksEndZ, hasLandside, landCarrierGraphOf, landsideGraphOf, railLayoutOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
+import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, stacksEndZ, hasLandside, landCarrierGraphOf, landsideGraphOf, railLayoutOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ, ROAD_HALF_WIDTH_M } from '../engine'
+import { gateClusters } from './infrastructureLayout'
 import type { ScenarioConfig } from '../scenario/types'
 
 export interface PlanRect {
@@ -24,7 +25,8 @@ export interface PlanModel {
   /** Where trucks stand: the transfer stalls at the landside end of each block, or the truck places beside the gate (#577). */
   stalls: { id: string; x: number; z: number }[]
   /** Gate cluster (lanes) and the landside road span; null without a landside. */
-  gate: { lanes: PlanRect; roads: PlanRect } | null
+  /** `wayOut`: the outbound lanes where they stand apart from the inbound ones (#601). */
+  gate: { lanes: PlanRect; wayOut: PlanRect | null; roads: PlanRect } | null
   /** The road of the shuttle carriers that serve trucks (#577), null where trucks drive to the blocks. */
   carrierRoad: PlanRect | null
   /** The train at its place (#564), null where none come. */
@@ -64,15 +66,17 @@ export function planOf(config: ScenarioConfig): PlanModel {
   let gate: PlanModel['gate'] = null
   if (hasLandside(config)) {
     const g = landsideGraphOf(config)
-    const laneXs = [...g.inLanes, ...g.outLanes].map((l) => l.x).concat(g.oogX === null ? [] : [g.oogX])
+    const [lanes, wayOut] = gateClusters(g).map((slots) => ({ x0: slots[0].x - 1.8, x1: slots[slots.length - 1].x + 1.8, z0: g.gate.kioskZ - 6, z1: g.gate.kioskZ + 6 }))
     gate = {
-      lanes: { x0: Math.min(...laneXs) - 1.8, x1: Math.max(...laneXs) + 1.8, z0: g.gate.kioskZ - 6, z1: g.gate.kioskZ + 6 },
-      roads: { x0: g.gate.westX, x1: g.gate.eastX, z0: g.gate.roadInZ, z1: g.gate.roadOutZ },
+      lanes,
+      wayOut: wayOut ?? null,
+      // one road is as wide as it is drawn; two are the ground between their centre lines
+      roads: { x0: g.gate.westX, x1: g.gate.eastX, z0: g.gate.roadInZ - (g.farExit ? ROAD_HALF_WIDTH_M : 0), z1: g.gate.roadOutZ + (g.farExit ? ROAD_HALF_WIDTH_M : 0) },
     }
   }
   const sts = config.sts.map((s) => ({ id: s.id, x: s.gantryX, z: STS_RAIL_Z }))
   const all: PlanRect[] = [quay, ...blocks.flatMap((b) => [b.stacks, b.pads])]
-  if (gate) all.push(gate.lanes, gate.roads)
+  if (gate) all.push(gate.lanes, gate.roads, ...(gate.wayOut ? [gate.wayOut] : []))
   const carrierRoad = beside && { x0: beside.road.x0, x1: beside.road.x1, z0: beside.road.westboundZ, z1: beside.road.eastboundZ }
   if (carrierRoad) all.push(carrierRoad)
   const rail = railLayoutOf(config)
