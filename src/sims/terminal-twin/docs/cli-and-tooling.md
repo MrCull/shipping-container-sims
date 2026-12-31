@@ -135,7 +135,9 @@ Before running it prints validation warnings, the configs, the replicate count a
 replicates x (warm-up + horizon) sim-hours x ms per sim-hour / jobs (jobs capped at the replicate count). Ms per
 sim-hour comes from the `perf/baseline.json` entry for the base preset (`pnpm run tt:bench`), with its sweep share
 (taken as half its invariant time) scaled down to the experiment's `sweepEvery` 10000, else 4000 ms
-(`DEFAULT_MS_PER_SIM_HOUR`, about a peak day). Cost guard: above 10 minutes without `--yes`, it asks `Run it? [y/N]` on
+(`DEFAULT_MS_PER_SIM_HOUR`, about a peak day). With more than one job it is times `SHARED_MACHINE_FACTOR`, because
+replicates that share the cores slow each other down. Every scenario of the catalogue needs an entry
+(`tests/experiment-cli.test.ts`). Cost guard: above 10 minutes without `--yes`, it asks `Run it? [y/N]` on
 a TTY and exits 2 on anything but yes; on a non-TTY it exits 2 with a hint to pass `--yes`.
 
 Then it takes the machine-wide heavy lock (`cli/heavyLock.ts`: the same `bg-heavy.lock` flock and `bg-heavy.holder`

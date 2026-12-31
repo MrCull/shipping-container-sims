@@ -50,6 +50,6 @@ describe('every terminal, version and scenario', () => {
       sim.runUntil({ time: 1800 })
       expect(sim.invariantReport().violations).toEqual([])
       expect(sim.now).toBeGreaterThan(0)
-    })
+    }, 180_000) // London Gateway's set-up alone took most of the usual 60 s in CI (#618)
   })
 })

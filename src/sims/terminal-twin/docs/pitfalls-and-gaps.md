@@ -145,7 +145,8 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
 - **`STS0n waited N s for a free ground position`** in `tt:run` sums ground and load-box waits (`stsGroundPositionWaitS`
   is fed by both wait-end events); use `tt:sts` buckets to separate them. [optimising/terminal-throughput.md](optimising/terminal-throughput.md)
 - **`tt:profile` has no `--strategy`**; `scripts/proof-runner.sh` splits variants on spaces, so it cannot take preset
-  names; `tt:run` prints no wall time; `perf/baseline.json` of `tt:bench` is from older engines. [cli-and-tooling.md](cli-and-tooling.md)
+  names; `tt:run` prints no wall time; `perf/baseline.json` of `tt:bench` was recorded on engine 0.94.0, so record a
+  scenario again when the engine has become much slower or faster. [cli-and-tooling.md](cli-and-tooling.md)
 - **Run peak-day jobs one at a time** (`scripts/bg.sh run --heavy`): shared cores inflate wall time 50 to 75 %.
 - **Full-size peak day is 554 s wall**, 8 % under the 10 minute criterion: a new unscoped invariant can break it. [optimising/run-speed.md](optimising/run-speed.md)
 - **Never regenerate goldens to make a test pass** unless the behaviour change is intended; two branches that both
