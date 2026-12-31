@@ -21,8 +21,8 @@ Builds on the TTI 2028 branch (#601, PR 607). Separate pull request. Delete this
 
 ## Steps
 
-- [ ] 1. `rail.carriers`, validation, landside graph (loop, bays), rail layout without the truck area
-- [ ] 2. Tractors: jobs, trips, stacker lifts from and to trailers, crossing, invariants, KPIs
-- [ ] 3. Test terminal with block-end trucks and a train; one place wanted by a truck and a tractor
-- [ ] 4. Drawing: lane, bays, tractors, tracks in their new place, crossing
+- [x] 1. `rail.carriers`, validation, landside graph (loop, bays), rail layout without the truck area
+- [x] 2. Tractors: jobs, trips, stacker lifts from and to trailers, crossing, invariants, KPIs
+- [x] 3. Test terminal with block-end trucks and a train; one place wanted by a truck and a tractor
+- [x] 4. Drawing: lane, bays, tractors, tracks in their new place, crossing
 - [ ] 5. TTI 2028 days with trains, start screen texts, docs, report, checks, pull request

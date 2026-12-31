@@ -4,7 +4,7 @@
  * (`worker/yardCraneWork.ts`), the quay crane logs and the engine state, and shows the yard as it stood at `nowS`, the time of
  * the 3D view (the engine runs ahead of it): a box is where its custody history had it then.
  */
-import { BAYS_PER_RACK, blockCells, firstRackBay, blockersOf, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
+import { BAYS_PER_RACK, blockCells, firstRackBay, blockersOf, isRailTractorId, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
 import { leavesBy, type CarrierKind } from './carrierKind'
 import { compareKeys, loadSequenceKey } from '../scenario/exportYard'
 import type { ScenarioConfig } from '../scenario/types'
@@ -233,7 +233,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
     const served =
       landPads.length > 0
         ? log.truckBoxes.filter((x) => x.blockId === b.id && inPeriod(x.readyS)).map((x) => x.readyS - log.truckInAt.get(x.truckId)!)
-        : log.stays.filter((s) => s.blockId === b.id && s.atS !== null && inPeriod(s.doneS)).map((s) => s.doneS! - s.atS!)
+        : log.stays.filter((s) => s.blockId === b.id && !isRailTractorId(s.truckId) && s.atS !== null && inPeriod(s.doneS)).map((s) => s.doneS! - s.atS!)
     return {
       id: b.id,
       bays: b.bays,

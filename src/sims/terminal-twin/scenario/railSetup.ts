@@ -24,6 +24,16 @@ const STACKED_BOXES = 1.25
 /** Only a scenario that says so is somewhere bridges and wires are too low: the others are made-up places. */
 export const mayStack = (own: Pick<ScenarioConfig, 'rail'>): boolean => (own.rail?.maxStack ?? 2) === 2
 
+/** Somebody can run a train's boxes: the shuttles that serve the trucks beside the gate, or the scenario's own tractors where trucks drive to the blocks (#600). */
+export const trainsCanCome = (config: Pick<ScenarioConfig, 'rail' | 'landside'>): boolean => config.landside?.handover !== undefined || config.rail?.carriers?.kind === 'tractors'
+
+/** The same trains where shuttles run the boxes, over a row of ground places. */
+export function railWithShuttles(rail: RailConfig): RailConfig {
+  if (rail.carriers?.kind !== 'tractors') return rail
+  const { carriers: _, ...rest } = rail
+  return { ...rest, rowPlaces: rest.rowPlaces ?? SHORT_TRAIN.rowPlaces }
+}
+
 export const trainSetupOf = (config: Pick<ScenarioConfig, 'rail'>): TrainSetup => ({ perDay: config.rail?.timetable.length ?? 0, stacked: config.rail?.wagonType === 'well-40' })
 
 export function railFor(own: RailConfig | undefined, setup: TrainSetup): RailConfig | undefined {

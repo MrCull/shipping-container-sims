@@ -826,6 +826,9 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   that do not (`stoneBed`). `RailConfig.tracks` lays more beside it: the trains here use the first, empty wagons wait on the last.
   `handoverGround` paints the pale concrete, `mastSpots` puts masts behind the last track
   and a wagon's number stands beside every place of the train, the same number as on the Trains page.
+- **Tractors and the level crossing (#600, only with `rail.carriers` tractors):** the tractors are trucks in one plain white livery (`RAIL_TRACTOR_VARIANT`),
+  with numbered bays beside their lane (`landsideRenderer.ts`). Where the way out crosses the track, `modules/levelCrossing.ts` draws the raised road,
+  the rubber panels and the two signals, whose lamps flash while the train has the crossing; `modules/crossingRise.ts` (pure) lifts the trucks over it.
 - **Where the tracks meet (`modules/railThroat.ts`):** beyond the standing locomotive the other tracks run into the trains' track over 1 in 9
   turnouts. `railThroat` gives each track's centre line, and rails, stones, sleepers and kerbs all follow those lines; a branch lies 4 mm
   lower, so that two rails or beds never share a plane. `railTrack.ts` draws any line, not only straight ones.

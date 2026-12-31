@@ -85,6 +85,8 @@ const d = useSetupDraft()
             data-testid="tt-truck-shuttles"
           >
         </label>
+      </template>
+      <template v-if="d.mayHaveTrains">
         <label class="mini">
           <span>{{ t('setup.landside.trains') }}</span>
           <select
@@ -116,7 +118,7 @@ const d = useSetupDraft()
       </template>
     </div>
     <p
-      v-if="d.trucksAt === 'gate' && d.trainsPerDay > 0 && !d.mayDoubleStack"
+      v-if="d.mayHaveTrains && d.trainsPerDay > 0 && !d.mayDoubleStack"
       class="hint"
       data-testid="tt-no-double-stack"
     >

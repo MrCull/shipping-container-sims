@@ -40,12 +40,14 @@ export class LevelCrossingView {
       const near = trackZ + side * PANEL_HALF_M
       const far = near + side * RAMP_M
       const top = [[west, PANEL_Y, near], [east, PANEL_Y, near], [east, ROAD_Y, far], [west, ROAD_Y, far]]
+      // wound so that both ramps face up: a back face would turn its normal down and go black
+      if (side < 0) top.reverse()
       const faces = [top, ...[west, east].map((x) => [[x, 0, near], [x, PANEL_Y, near], [x, ROAD_Y, far], [x, 0, far]])]
       const g = new THREE.BufferGeometry()
       g.setAttribute('position', new THREE.Float32BufferAttribute(faces.flatMap((f) => [f[0], f[2], f[1], f[0], f[3], f[2]].flat()), 3))
       g.setAttribute('uv', new THREE.Float32BufferAttribute(faces.flatMap((f) => [f[0], f[2], f[1], f[0], f[3], f[2]].flatMap((p) => [p[0] / 4, p[2] / 4])), 2))
       g.computeVertexNormals()
-      // drawn from both sides: one of the two ramps winds the other way
+      // the flanks are seen from both sides
       road.side = THREE.DoubleSide
       const normals = g.getAttribute('normal')
       for (let i = 0; i < 6; i++) normals.setXYZ(i, 0, 1, 0)

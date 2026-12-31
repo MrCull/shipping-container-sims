@@ -5,7 +5,13 @@ Checked against ENGINE_VERSION 0.94.0. Scope: container trains beside the termin
 `engine/trainPlan.ts` (which box fits where), `engine/landCarrierGraph.ts` (the road to the row),
 `engine/subsystems/landCarriers.ts` (the shuttles). Real operations and sources: `knowledge-base/dk_ops__rail_container_trains.md`.
 
-Trains need `landside.handover` ([landside.md](landside.md)): the shuttles that serve the trucks also run the train's boxes.
+Who runs the boxes between the yard and the track is `rail.carriers`:
+
+| `carriers` | Needs | How |
+|---|---|---|
+| absent or `{ kind: 'shuttles' }` | `landside.handover` ([landside.md](landside.md)) | the shuttles that serve the trucks also run the train's boxes, over a row of ground places. Most of this page |
+| `{ kind: 'tractors', count }` (#600) | trucks at the block ends and `gate.outAt: 'far-end'` | terminal tractors with a trailer: [Tractors](#tractors-railcarriers-600) |
+
 Without `rail` nothing changes: no state, no events, no draws.
 
 ## The way of a box
@@ -61,6 +67,28 @@ Each lift: `StackerAssigned`, `StackerPicked`, `StackerSetDown`, `StackerReady`.
 - **Order of lifts:** the nearest box; a box for the train first when the row is filling up. A top box comes off before what is
   under it and goes on after it. On a well wagon all boxes come off before one goes on.
 
+## Tractors (`rail.carriers`, #600)
+
+```
+block <-> trailer in a truck stall <-> tractor <-> its bay beside the track <-> reach stacker <-> wagon
+     ASC                                             RL1 to RL<n>
+```
+
+- **A tractor is a `TruckState`** (`TT1` up, `landsideGraph.ts#isRailTractorId`) with `tractor: { bayId, section, box, trips }`. It never leaves, so the
+  stalls, the ASC's jobs, custody, drawing and picking are those of a truck. It is in no truck figure, and a box on it is still in the terminal
+  (`transit.ts#isTerminalCustody`).
+- **Trip** (`landside.ts#sendTractor`, `#planTrackTrip`): at-track -> waiting-for-stall (in its bay, `transferStallSelection`) -> routing-to-stall ->
+  at-stall -> being-served -> `TruckRoutingToTrack` (frees the stall) -> `TruckAtTrack`. It asks for a stall like a truck, in the same line.
+- **No box stands on the ground.** `count` is at least 2 for each stacker; every tractor has its own bay in one stacker's section, and works for that stacker only.
+- **A box off the train** needs an empty trailer in its section. **A box for the train** is called when the train is there and its wagon place is
+  clear (`wagonReady`): a trailer that waited hours with it would do nothing else. While boxes are still to come off, booked boxes take at
+  most 65 % of a section's tractors, as with the row.
+- **Roads** (`LandsideGraph.track`): past the last block a tractor leaves the truck road, drives back along a lane of its own 24 m landside of it, and joins
+  the road again before the first block. The bays lie beside that lane, `TRACTOR_BAY_PITCH_M` 40 apart, then the stackers' lane and the tracks.
+- **Level crossing** (`railLayout.ts#railCrossingOf`): the trucks' way out crosses the track. A train reserves the zones there while it passes, in and out
+  (`trains.ts#startRun`): trucks wait before it, and a train starts later when a truck has them. At its place it stands clear of the crossing.
+- **TTI 2028:** 10 tractors for 2 stackers. On the peak day a trip takes 7 to 8 minutes, and a train of 56 lifts is done 2.2 hours after work starts.
+
 ## Wagons
 
 | `wagonType` | Decks and 20 ft lengths | Limit | Use |
@@ -74,8 +102,8 @@ breaks a rule throws) and backs the invariant `rail.wagon-load`. A double-stacke
 ## Ids and state
 
 `state.rail`: `trains` (`TrainState`: times, `boxes` with way, stage and places, `wagonBoxes`, `missed`, `lifts`), `stackers`
-(`StackerState`), own RNG stream `rail`. Train `TRAIN01`, wagon place `TRAIN01-W05-2` (first 20 ft length, `T1` on the upper deck),
-row place `RL<n>` (a `wtpPads` entry of block `RAIL`), stacker `RS1`. New custody kinds: `wagon` and `stacker`. Boxes that come by
+(`StackerState`), own RNG stream `rail`; tractors stand in `state.trucks`. Train `TRAIN01`, wagon place `TRAIN01-W05-2` (first 20 ft length, `T1` on the upper deck),
+row place `RL<n>` (a `wtpPads` entry of block `RAIL`; with tractors the bay of `TT<n>`), stacker `RS1`. New custody kinds: `wagon` and `stacker`. Boxes that come by
 train use serials from 700000.
 
 ## Not modelled
@@ -84,4 +112,5 @@ Shunting and the locomotive's moves, trains on more than one track (`tracks` lay
 but every train here uses the first), moving boxes between wagons by hand, dangerous goods, and boxes booked
 on a train after the start.
 
-Tests: `tests/trains.test.ts`, `tests/trains-screens.test.ts`; fixtures `train-in-and-out` and `train-double-stacked`.
+Tests: `tests/trains.test.ts`, `tests/trains-screens.test.ts`; fixtures `train-in-and-out` and `train-double-stacked`;
+with tractors `tests/rail-tractors.test.ts`, fixture `train-with-tractors`.

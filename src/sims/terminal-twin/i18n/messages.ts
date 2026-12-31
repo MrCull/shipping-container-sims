@@ -1606,6 +1606,8 @@ const en = {
   'info.yard.truckBays': 'Truck bays at the LSTP',
   'info.yard.truckDue': 'Due',
   'info.yard.bookings': 'All trucks for this block',
+  'info.yard.tractorAt': 'Rail tractor {id}, here for {time}',
+  'info.yard.tractorComing': 'Rail tractor {id} is on its way',
   'info.yard.truckAt': 'Truck {id}, here for {time}',
   'info.yard.truckComing': 'Truck {id} is on its way',
   'info.yard.next': 'Next boxes to dig out',

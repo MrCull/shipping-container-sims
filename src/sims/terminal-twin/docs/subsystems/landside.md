@@ -97,6 +97,7 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   (`ls:EX@<x>` where a lane joins, corner `ls:EC`), then landward and end at `ls:ED`, `EXIT_ROAD_GAP_M` 22 m before the middle of the access
   road, clear of the trucks that come in on it. Its zones `ls:SE@...` are at most `OUT_ROAD_SECTION_M` long. A visit still ends at `TruckGateOut`,
   so the length of this road is in no KPI. Absent, trucks vanish behind the gate.
+- **Tractors' lane and bays** (`LandsideGraph.track`, only with `rail.carriers` tractors, #600): `ls:T@<x>`, bays `ls:RL<n>`; [trains.md](trains.md#tractors-railcarriers-600).
 - **Holding positions** (`holding.positions`): dead-end spurs `ls:H<n>` (zone `H<n>`) off the inbound road, all west
   of every stall spur (`HOLDING_PITCH_M` 5.5, the first `HOLDING_BLOCK_GAP_M` 18.5 west of the westmost block's centre line,
   clear of its ASC fence), so every stall stays reachable on the one-way road. A truck leaves
@@ -222,7 +223,7 @@ With `handover` the middle reads: `TruckAtStall` -> `LandCarrierAssigned` -> `La
 `LandCarrierLowering` -> `LandCarrierDropped` -> `LandCarrierCleared` -> `TruckInterchangeDone`, once per box.
 
 Statuses: `queued in-lane waiting-for-stall routing-to-holding holding routing-to-stall at-stall being-served
-routing-to-exit`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
+routing-to-exit`; tractors of the rail terminal also `routing-to-track at-track`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
 
 - **Gate** (`pumpGate`): when an in lane is free and no lane decision is pending, the head of the queue is offered to
   `gateLaneAssignment` (v1; strategies `lowest-free-lane` default, `least-used-lane`). A stale reply (head changed)

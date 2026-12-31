@@ -69,7 +69,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch` |
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, handover ([subsystems/landside.md](subsystems/landside.md)) |
-| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover` |
+| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover`, or `carriers: { kind: 'tractors', count }` with trucks at the block ends and `gate.outAt: 'far-end'` (#600) |
 | `site?` | `{ terminalId, versionId, dayId }`: place in the terminal catalogue, picks the scenery; ignored by the engine ("Terminal folders" below) |
 | `display?` | `{ locale, units }` written by the browser (`i18n/display.ts#runConfigFor`) |
 
@@ -261,6 +261,7 @@ Fixtures without SHCs give each crane enough ground positions for all its boxes,
 | `trucks-beside-the-gate` | gate | trucks served beside the gate by shuttles of their own (#577) |
 | `train-in-and-out` | gate | a train brings boxes and takes booked ones, over a row of ground places (#564) |
 | `train-double-stacked` | gate | the same with well wagons: top boxes off first and on last (#564) |
+| `train-with-tractors` | gate | trucks at the block ends; tractors with trailers run the train's boxes, and share the stalls with the trucks (#600) |
 | `truck-holding-overflow` | gate | 10 trucks at once: 2 in holding, the rest wait outside |
 | `asc-pre-retrieval` | yard | box already at the stall when the truck arrives |
 | `landside-morning-peak` | gate | random arrivals through a 4-lane gate to two paired-ASC blocks |
