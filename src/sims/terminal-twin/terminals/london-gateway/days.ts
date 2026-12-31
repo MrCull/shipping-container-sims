@@ -30,7 +30,10 @@ interface Call {
   atH: number
   boxesIn: number
   boxesOut: number
-  /** Quay cranes at most: 16 were shared out 5, 3, 4 and 4 over the four ships in the picture. */
+  /**
+   * [A] Quay cranes at most. In the picture 16 were shared out 5, 3, 4 and 4 over four ships, the largest 5. Here a fifth crane stands
+   * waiting for its neighbours: the largest ship of the normal day, alone at the quay, was done in 22.7 h with four and 26.8 h with five.
+   */
   cranes: number
 }
 
@@ -65,7 +68,7 @@ function shipsOf(calls: readonly Call[], scale: number, seed: number): VesselCon
 
 /** [A] Four ships of the lengths seen alongside in the picture, about 4,500 boxes: an average day by the 2025 figures is 4,600. */
 const NORMAL_CALLS: Call[] = [
-  { line: 'Maersk', size: 'ulcv', atH: 0, boxesIn: 1150, boxesOut: 950, cranes: 5 },
+  { line: 'Maersk', size: 'ulcv', atH: 0, boxesIn: 1150, boxesOut: 950, cranes: 4 },
   { line: 'Hapag-Lloyd', size: 'neo-panamax', atH: 1.5, boxesIn: 700, boxesOut: 600, cranes: 4 },
   { line: 'CMA CGM', size: 'panamax', atH: 3, boxesIn: 380, boxesOut: 350, cranes: 4 },
   { line: 'ONE', size: 'feedermax', atH: 5, boxesIn: 180, boxesOut: 190, cranes: 3 },
@@ -73,10 +76,10 @@ const NORMAL_CALLS: Call[] = [
 
 /** [A] Four large ships within an hour, which fill the quay, and a fifth that waits for a berth. */
 const PEAK_CALLS: Call[] = [
-  { line: 'Hapag-Lloyd', size: 'ulcv', atH: 0, boxesIn: 1500, boxesOut: 1200, cranes: 5 },
+  { line: 'Hapag-Lloyd', size: 'ulcv', atH: 0, boxesIn: 1500, boxesOut: 1200, cranes: 4 },
   { line: 'Maersk', size: 'ulcv', atH: 0.25, boxesIn: 1300, boxesOut: 1100, cranes: 4 },
   { line: 'ONE', size: 'neo-panamax', atH: 0.5, boxesIn: 850, boxesOut: 700, cranes: 4 },
-  { line: 'CMA CGM', size: 'panamax', atH: 0.75, boxesIn: 450, boxesOut: 400, cranes: 3 },
+  { line: 'CMA CGM', size: 'panamax', atH: 0.75, boxesIn: 450, boxesOut: 400, cranes: 4 },
   { line: 'Maersk', size: 'neo-panamax', atH: 1, boxesIn: 700, boxesOut: 600, cranes: 4 },
 ]
 

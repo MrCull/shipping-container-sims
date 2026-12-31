@@ -5,14 +5,14 @@ import { presets } from '../terminals/presets'
 import { sceneryFor } from './sceneryFor'
 
 describe('backdrop', () => {
-  it('uses the Algeciras backdrop for the TTI presets only', () => {
+  it('uses each terminal's own backdrop, and the coastline where there is none', () => {
     const kinds = Object.fromEntries(Object.keys(presets).map((name) => [name, sceneryFor(name).kind]))
-    expect(kinds).toEqual({ 'TTI Algeciras baseline': 'tti', 'Small automated': 'generic', 'TTI Algeciras, peak day': 'tti', 'TTI Algeciras 2028, normal day': 'tti', 'TTI Algeciras 2028, peak day': 'tti' })
+    expect(kinds).toEqual({ 'TTI Algeciras baseline': 'tti', 'Small automated': 'generic', 'TTI Algeciras, peak day': 'tti', 'TTI Algeciras 2028, normal day': 'tti', 'TTI Algeciras 2028, peak day': 'tti', 'London Gateway, normal day': 'london-gateway', 'London Gateway, peak day': 'london-gateway' })
     expect(sceneryFor('tracer').kind).toBe('generic')
   })
 
   it('builds the named parts, and only those', () => {
-    for (const scenery of [sceneryFor('TTI Algeciras baseline'), GENERIC_SCENERY]) {
+    for (const scenery of [sceneryFor('TTI Algeciras baseline'), sceneryFor('London Gateway, normal day'), GENERIC_SCENERY]) {
       const b = buildBackdrop(scenery, 1000)
       const names = b.group.children.map((c) => c.name).sort()
       expect(names).toEqual([...scenery.parts].sort())
