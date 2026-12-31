@@ -371,17 +371,20 @@ export function reeferFields(block: Pick<BlockSpec, 'poweredRows' | 'reeferRacks
 export function candidateSlots(stacks: YardStacks): YardCandidate[] {
   const span = boxSpan(stacks.size)
   const out: YardCandidate[] = []
+  // what a slot shares with its row or its bay is worked out once: the pre-fill asks for every slot of a block, box after box (#618)
+  const xs = Array.from({ length: stacks.rows }, (_, r) => rowX({ x: stacks.blockX, rows: stacks.rows }, r + 1))
   const bayVessels = (bay: number): string[] => {
-    const set = new Set<string>()
-    for (let r = 1; r <= stacks.rows; r++) {
-      const v = stacks.topVessels[(bay - 1) * stacks.rows + (r - 1)]
-      if (v) set.add(v)
+    const found: string[] = []
+    for (let i = (bay - 1) * stacks.rows; i < (bay - 1 + span) * stacks.rows; i++) {
+      const v = stacks.topVessels[i]
+      if (v && !found.includes(v)) found.push(v)
     }
-    return [...set]
+    return found.sort()
   }
   for (let bay = 1; bay + span - 1 <= stacks.bays; bay++) {
-    const vessels = span === 1 ? bayVessels(bay) : [...new Set([...bayVessels(bay), ...bayVessels(bay + 1)])]
-    vessels.sort()
+    if (!fitsRacks(stacks, bay, span, stacks.reefer === true)) continue
+    let vessels: string[] | null = null
+    const z = slotZ(stacks, bay, span)
     for (let row = 1; row <= stacks.rows; row++) {
       const i = (bay - 1) * stacks.rows + (row - 1)
       const h = stacks.heights[i]
@@ -389,13 +392,11 @@ export function candidateSlots(stacks: YardStacks): YardCandidate[] {
       if (stacks.reservedStacks && (stacks.reservedStacks[i] || (span === 2 && stacks.reservedStacks[i + stacks.rows]))) continue
       // a reefer needs a plug and goes at most REEFER_MAX_TIERS high
       if (stacks.reefer && (h >= REEFER_MAX_TIERS || !hasPlug(stacks, bay, row))) continue
-      if (!fitsRacks(stacks, bay, span, stacks.reefer === true)) continue
       if (span === 2 && stacks.heights[i + stacks.rows] !== h) continue
       // a stack takes the length of its bottom box: only that length goes on it until it is empty
       if (stacks.stackSpans[i] !== 0 && stacks.stackSpans[i] !== span) continue
       if (span === 2 && stacks.stackSpans[i + stacks.rows] !== stacks.stackSpans[i]) continue
-      const x = rowX({ x: stacks.blockX, rows: stacks.rows }, row)
-      const z = slotZ(stacks, bay, span)
+      const x = xs[row - 1]
       out.push({
         slotId: yardSlotId(stacks.blockId, bay, row, h + 1),
         bay,
@@ -406,7 +407,7 @@ export function candidateSlots(stacks: YardStacks): YardCandidate[] {
         z,
         distanceM: Math.round((Math.abs(x - stacks.wtpX) + Math.abs(z - stacks.wtpZ)) * 1000) / 1000,
         belowVesselId: h > 0 ? stacks.topVessels[i] : null,
-        bayVesselIds: vessels,
+        bayVesselIds: (vessels ??= bayVessels(bay)),
       })
     }
   }

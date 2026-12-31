@@ -120,8 +120,9 @@ kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard summ
 - Flat-out (`flatOut`, `busy` = true, rendering skipped): `runTo(time)` (top bar "Run to…", resumes at the current
   speed), `runToNextDeparture()` (`eventType: 'VesselDeparted'`, `tt-run-to-departure`), `runUntil(cond)` and `step()`
   (both pause, display jumps to engine time). `runTo` rejects a time not after the display.
-- Generation guard: `restart` (load, reset, restore, rewind) bumps `generation`, builds a new `SceneModel`, sets
-  display 0 and paused; replies of the old generation are dropped.
+- Generation guard: `restart` (load, reset, restore, rewind) bumps `generation`, sets display 0 and paused, sends the
+  request and builds a new `SceneModel` while the worker sets up (#618); replies of the old generation are dropped. When the
+  scene cannot be built the reply is dropped too, and the next reset or rewind first loads the shown scenario into the worker again.
 - After the end (`store.runEnded`: status not ready and display at `endT`): speed buttons, pause, Run to, Step and their
   shortcuts are no-ops; Reset and New Scenario work; scene, selection, inspector and feed stay usable.
 - `runUntil({ time })` leaves `now = time`, so the horizon is exact; playing in slices gives the same hash as one run

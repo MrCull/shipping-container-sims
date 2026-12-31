@@ -177,7 +177,7 @@ to the window and stall waits were inflated by the warm-up).
 
 **Event-log hash** (`engine/hash.ts`): a streaming cyrb53-style 53-bit hash, state two uint32s in `SimState.logHash`
 (seed `HASH_SEED`), so it survives snapshot and restore and is identical in Node and browsers. `commit()` feeds
-`JSON.stringify(event)` (with `DecisionResolved.payload.wallLatencyMs` removed) to `hashUpdate`; `hashDigest` prints 14 hex
+`JSON.stringify(event)` (with `DecisionResolved.payload.wallLatencyMs` removed) to `hashUpdate`, through the shortcuts of `engine/eventJson.ts`; `hashDigest` prints 14 hex
 characters. `InvariantViolated` and `ScenarioEnded` events are hashed like any other. Cost: about 2.8 % of peak-day wall
 time ([reports/throughput-and-speed-report.md](reports/throughput-and-speed-report.md)).
 

@@ -8,6 +8,7 @@ import type { SimSnapshot } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import { TwinController } from '../modules/twinController'
 import type { EngineResponse } from '../modules/engineClient'
+import { presets } from '../terminals/presets'
 import { openSaveStore, StorageUnavailableError } from '../persistence/saveStore'
 import { createEngineHost } from '../worker/engineHost'
 import type { Checkpoint, Delta, EngineInfo, WorkerRequest } from '../worker/protocol'
@@ -31,6 +32,40 @@ function custody(ctl: TwinController, t: number) {
   const m = ctl.model!
   return Object.fromEntries(m.containerIds.map((id) => [id, m.custodyAt(id, t)]))
 }
+
+describe('loading in the browser controller', () => {
+  it('asks the engine worker before it builds the scene, so the two set up side by side (#618)', async () => {
+    const real = link()
+    const seen: { op: string; model: unknown }[] = []
+    const ctl: TwinController = new TwinController(() => {}, {
+      ...real,
+      request<T>(req: WorkerRequest) {
+        seen.push({ op: req.op, model: ctl.model })
+        return real.request<T>(req)
+      },
+    })
+    await ctl.load(config, config.seed)
+    expect(seen).toEqual([{ op: 'load', model: null }])
+    expect(ctl.model).not.toBeNull()
+    expect(ctl.info?.status).toBe('ready')
+  })
+
+  it('resets and rewinds the scenario it shows after another one failed to build its scene (#618)', async () => {
+    const good = presets['Small automated']!()
+    const full = presets['Small automated']!() // valid, but its yard is too small for its boxes
+    for (const block of full.yard!.blocks) Object.assign(block, { bays: 4, tiers: 1 })
+    const ctl = new TwinController(() => {}, link())
+    await ctl.load(good, 1)
+    const { eventLogHash, eventsTotal } = ctl.info!
+    await expect(ctl.load(full, 1)).rejects.toThrow(/no room/)
+    expect(await ctl.rewind({ t: 0, events: eventsTotal, hash: eventLogHash } as Checkpoint)).toBeDefined()
+    expect(ctl.info!.status).toBe('ready')
+    await expect(ctl.load(full, 1)).rejects.toThrow(/no room/)
+    await ctl.reset()
+    expect(ctl.model!.config).toBe(good)
+    expect(ctl.info).toMatchObject({ status: 'ready', eventLogHash })
+  })
+})
 
 describe('snapshot load and rewind in the browser controller', () => {
   it('a restored run shows the same scene as the original and continues to the same hash', async () => {

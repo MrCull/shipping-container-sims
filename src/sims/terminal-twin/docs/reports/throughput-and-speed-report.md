@@ -505,3 +505,20 @@ No invariant violations in any run.
 **Older figures.** Every peak-day truck time in this file and in `realistic-volume-reports.md` measured before 0.83.0 comes from the skewed mix of mostly empty drop-offs, the 0.80.0, 0.81.0 and 0.82.0 steps above included. Both sides of those comparisons had the same mix, so their direction probably holds, but not their minutes. "TTI Algeciras baseline" had no exports or dual visits either (0 of 351 trucks in 12 h, now 195 of 402).
 
 **Not explained.** The crane moves lost in the first 4 h: the yard cranes now also dig out and hand over 265 more boxes to trucks, which probably delays the quay. Over the full day the same moves are done.
+
+## Step: setting up a pre-filled yard (#618, ENGINE_VERSION 0.94.0)
+
+**Question.** Where do the 22 s go that London Gateway's peak day takes to set up, and what does a player wait?
+
+**Method.** 4-core cloud machine, full-size day, one run each. Engine: `createSimulation` in Node, sweep-only checks. Player: `__tt.load` in headless Chromium on the smoke build, low quality, render off.
+
+| London Gateway, peak day | Before | After |
+|---|---|---|
+| Engine set-up | 21.7 s | 9.7 s |
+| Player's wait from load to ready | 18.1 s | 11.0 s |
+| Longest freeze of the page in it | 3.1 s | 2.3 s |
+| Event-log hash | `1565d7434c97fa` | `1565d7434c97fa` |
+
+TTI's peak day: the player's wait went from 6.7 s to 5.4 s. The set-up hash and the scene's yard plan are the same as before for all seven presets.
+
+**Where it went.** The set-up logs 65,000 events, 2.3 thousand million characters of JSON. Looking each filler box up from the start of the list took about 5.4 s, turning requests into text 6.6 s, hashing 3 s. Of the 9.7 s left, hashing is 2.8 s.
