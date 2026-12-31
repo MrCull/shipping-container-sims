@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation } from '../engine'
 import { buildShipCards, SHIP_CELLS, shipStatuses, type BayCard } from '../modules/bayShip'
-import { BAY_PLANS, buildBayView, remainingByPlan, type BayPlan, type BayViewData, type CellStatus } from '../modules/bayView'
+import { BAY_PLANS, buildBayView, remainingByPlan, stripOf, type BayPlan, type BayViewData, type CellStatus } from '../modules/bayView'
 import { collectBayViewData } from '../modules/bayViewData'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
@@ -19,6 +19,7 @@ sim.runUntil({ moves: 14 })
 const later = read()
 
 const spec = VESSEL_CLASSES[before.sizeClass]
+const cardsOf = (...a: Parameters<typeof buildShipCards>): BayCard[] => buildShipCards(...a).groups.flatMap((g) => g.cards)
 const squares = (path: string): number => path.split('M').length - 1
 const drawn = (c: BayCard): number => SHIP_CELLS.reduce((n, k) => n + squares(c.paths[k]), 0)
 const WORK: CellStatus[] = ['rob', 'done', 'planned-discharge', 'planned-load', 'in-progress']
@@ -45,7 +46,7 @@ describe('the whole ship as bay cards', () => {
   })
 
   it('tells boxes staying aboard from empty cells, unless they are hidden', () => {
-    const count = (rob: 'grey' | 'hide', k: 'aboard' | 'empty') => buildShipCards(before, 'discharge', rob).cards.reduce((n, c) => n + squares(c.paths[k]), 0)
+    const count = (rob: 'grey' | 'hide', k: 'aboard' | 'empty') => cardsOf(before, 'discharge', rob).reduce((n, c) => n + squares(c.paths[k]), 0)
     const cells = new Set(before.robBoxes.map((b) => `${b.bay}:${b.row}:${b.tier}`)).size
     expect(count('grey', 'aboard')).toBe(cells)
     expect(count('hide', 'aboard')).toBe(0)
@@ -56,13 +57,13 @@ describe('the whole ship as bay cards', () => {
     const slot = before.slots.find((s) => s.purpose === 'discharge')!
     const fore = { ...slot, half: 'fore' as const }
     const only = { ...before, slots: [fore], shared: undefined, robBoxes: [] }
-    const card = buildShipCards(only, 'discharge').cards.find((c) => c.bay === slot.bay)!
+    const card = cardsOf(only, 'discharge').find((c) => c.bay === slot.bay)!
     expect(squares(card.paths.toMove)).toBe(1)
     expect(card).toMatchObject({ state: 'toGo', total: 1, done: 0 })
   })
 
   it('gives a card per bay, bow first, each with every cell inside the hull drawn once', () => {
-    const { cards } = buildShipCards(before, 'discharge')
+    const cards = cardsOf(before, 'discharge')
     expect(cards).toHaveLength(spec.bays)
     expect(cards.map((c) => c.number)).toEqual(cards.map((c) => c.number).toSorted((a, b) => a - b))
     let usable = 0
@@ -70,19 +71,34 @@ describe('the whole ship as bay cards', () => {
     for (const c of cards) expect(drawn(c)).toBe(usable)
   })
 
+  const ONE_RUN = [['feeder', 7], ['feedermax', 10], ['panamax', 17]] as const
+  it.each(ONE_RUN)('%s: one run of bays without a heading or a gap', (sizeClass, bays) => {
+    const ship = { ...before, sizeClass, slots: [], shared: undefined, robBoxes: [] }
+    expect(buildShipCards(ship, 'discharge').groups.map((g) => [g.heading, g.cards.length])).toEqual([[null, bays]])
+    expect(stripOf(ship, 'discharge').some((e) => e.gap)).toBe(false)
+  })
+
+  const THREE_RUNS = [['neo-panamax', 10, 32], ['ulcv', 14, 40]] as const
+  it.each(THREE_RUNS)('%s: three runs of bays, with the bridge and the funnel between them', (sizeClass, between, aftmost) => {
+    const ship = { ...before, sizeClass, slots: [], shared: undefined, robBoxes: [] }
+    expect(buildShipCards(ship, 'discharge').groups.map((g) => [g.heading, g.cards.length])).toEqual([['beforeBridge', 6], ['between', between], ['behindFunnel', 4]])
+    // the gap is just aft of the bay that carries it
+    expect(stripOf(ship, 'discharge').flatMap((e) => (e.gap ? [[e.number, e.gap]] : []))).toEqual([[12, 'bridge'], [aftmost, 'funnel']])
+  })
+
   it('counts both plans on every card whichever is shown, and tells no work from finished', () => {
     for (const data of [before, during, later]) {
-      const [a, b] = BAY_PLANS.map((p) => buildShipCards(data, p).cards.map(({ done, total, state, cranes }) => ({ done, total, state, cranes })))
+      const [a, b] = BAY_PLANS.map((p) => cardsOf(data, p).map(({ done, total, state, cranes }) => ({ done, total, state, cranes })))
       expect(a).toEqual(b)
       const left = remainingByPlan(data)
       expect(a.reduce((n, c) => n + c.total - c.done, 0)).toBe(left.discharge + left.load)
       for (const c of a) expect(c.state).toBe(c.total === 0 ? 'none' : c.done === c.total ? 'finished' : 'toGo')
     }
-    expect(buildShipCards(before, 'load').cards.some((c) => c.state === 'none')).toBe(true) // the bays that stay aboard
+    expect(cardsOf(before, 'load').some((c) => c.state === 'none')).toBe(true) // the bays that stay aboard
   })
 
   it('keeps the path text of a bay that did not change, so only the others are drawn again', () => {
-    const [a, b] = [before, during].map((d) => buildShipCards(d, 'discharge').cards)
+    const [a, b] = [before, during].map((d) => cardsOf(d, 'discharge'))
     const same = a.filter((c, i) => SHIP_CELLS.every((k) => c.paths[k] === b[i].paths[k])).length
     expect(same).toBeGreaterThan(0)
     expect(same).toBeLessThan(a.length)

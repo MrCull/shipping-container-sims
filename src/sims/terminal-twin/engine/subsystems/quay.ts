@@ -44,7 +44,7 @@ import { stsCycleGeometry, stsNominalCycle } from '../cycleTime'
 import { hatchEnabled, hatchSettings } from '../hatch'
 import { pumpLoadPrep, slotGantryX } from './loadPrep'
 import { prepareNextPackage } from './workPackages'
-import { boomHeld, checkBoomWaits, gantryBlockedBy, needsLowering, passSuperstructure, startBoom } from './boom'
+import { boomHeld, checkBoomWaits, gantryBlockedBy, lowersLater, needsLowering, passSuperstructure, startBoom } from './boom'
 import { isInstant, planSequence } from './stsMotion'
 import { deckBoxChanged } from './hatch'
 import { apronLayout, laneGraphOf, laneZonesAt } from '../laneGraph'
@@ -81,15 +81,28 @@ function liftX(ctx: EngineContext, vesselId: string, containerIds: string[]): nu
 
 /**
  * Boom mode real with `canGantryWithBoomRaised` false (#302): a gantry move to `targetX` that would cross a
- * superstructure the lowered boom cannot clear is not started. StsGantryBlocked reports it and the crane stays idle
+ * bridge or funnel the lowered boom cannot clear is not started. StsGantryBlocked reports it and the crane stays idle
  * where it is (the crane split is unchanged). True when stopped.
  */
-function gantryStopped(ctx: EngineContext, sts: StsState, targetX: number, at: number): boolean {
-  const vesselId = gantryBlockedBy(ctx, sts, targetX)
+export function gantryStopped(ctx: EngineContext, sts: StsState, targetX: number, at: number, fromX?: number): boolean {
+  const vesselId = gantryBlockedBy(ctx, sts, targetX, fromX)
   if (vesselId === null) return false
   sts.status = 'idle'
   ctx.schedule('StsGantryBlocked', at, { equipment: [sts.id], vessels: [vesselId] }, { stsId: sts.id, vesselId, targetX })
   return true
+}
+
+/** Gantry X of the bay the crane works next (where it stands when nothing is left). */
+function nextBayX(ctx: EngineContext, sts: StsState): number {
+  const { state } = ctx
+  const busy = sts.workQueue.length > 0 || sts.hatchJob
+  const next = busy
+    ? sts.activePackageId
+    : cranePackageIds(state, sts).find((id) => id !== sts.activePackageId && state.workPackages[id].status !== 'complete')
+  if (!next) return sts.gantryX
+  const { vesselId, bay } = state.workPackages[next]
+  const vessel = state.vessels[vesselId]
+  return slotX(vesselClass(vessel.sizeClass), vessel.berthX ?? 0, bay)
 }
 
 /**
@@ -108,13 +121,20 @@ export function continueWork(ctx: EngineContext, sts: StsState, at: number, segm
   if (boomHeld(sts)) {
     releaseRail(sts)
     if (sts.boomDeg !== stsBoom(ctx.config).stowedDeg) startBoom(ctx, sts, at, 'raise')
-    else sts.status = 'idle'
+    else {
+      sts.status = 'idle'
+      checkBoomWaits(ctx) // up already (it stepped aside boom up): the vessel need not wait for it
+    }
     return
   }
-  // boom mode real (#298): lower the boom just before the first move on the vessel
+  // boom mode real (#298): lower the boom just before the first move on the vessel, but never onto a bridge or funnel (#568)
   if (needsLowering(ctx, sts)) {
-    startBoom(ctx, sts, at, 'lower')
-    return
+    const nextX = nextBayX(ctx, sts)
+    if (gantryStopped(ctx, sts, nextX, at)) return
+    if (!lowersLater(ctx, sts, nextX)) {
+      startBoom(ctx, sts, at, 'lower')
+      return
+    }
   }
   const vesselId = sts.vesselId
   const step = prepareNextPackage(ctx, sts, at)

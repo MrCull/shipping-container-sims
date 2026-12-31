@@ -3,21 +3,16 @@
  * (as the browser does), feeds every delta to a SceneModel, and checks the panel poses against the engine's panel state at
  * each hatch event: on the hatch, hanging from the crane, stacked in the laydown, back on the hatch.
  */
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { NodeIO, type Node as GltfNode } from '@gltf-transform/core'
-import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
-import { MeshoptDecoder } from 'meshoptimizer'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { HatchPanelState } from '../engine'
-import { MODELS_DIR } from '../cli/assets/budgetCheck'
 import { entityBounds, pickEntity } from '../modules/picking'
 import { SceneModel } from '../modules/sceneModel'
-import { HULL_COAMING_M, hullWithOpenHatches, hullHatchOpenings, openHatchBays, type HullHatchOpening, type HullMeshData } from '../modules/hullHatchOpening'
-import { HULL_ASSET_FILES, type HullMeta } from '../modules/vesselHull'
+import { HULL_COAMING_M, hullWithOpenHatches, hullHatchOpenings, openHatchBays, type HullHatchOpening } from '../modules/hullHatchOpening'
+import type { HullMeta } from '../modules/vesselHull'
 import { fixtures } from '../scenario/fixtures'
 import { HATCH_THICKNESS_M, VESSEL_CLASSES, VESSEL_SIZE_CLASSES } from '../scenario/vesselClasses'
-import type { ScenarioConfig, VesselSizeClass } from '../scenario/types'
+import type { ScenarioConfig } from '../scenario/types'
+import { hullGeometry } from '../cli/assets/hullGeometry'
 import { createEngineHost } from '../worker/engineHost'
 import type { Delta, EventSummary, WorkerRequest } from '../worker/protocol'
 
@@ -144,7 +139,7 @@ describe('hatch panels in the scene model', () => {
 
 describe('hull with open hatches', () => {
   // origin = aft edge of bay 0 (x 10), quay-side edge of row 0 (z 5), cover top (y 12); 4 rows of 2.5 m: z 5 .. -5
-  const meta = { bayGrid: { origin: [10, 12, 5], holdTopY: 11.5, holdTiers: 4, tierPitchM: 2.9, rows: 4, rowPitchM: 2.5, bayPitchM: 14, bays: 3 } } as unknown as HullMeta
+  const meta = { bayGrid: { origin: [10, 12, 5], holdTopY: 11.5, holdTiers: 4, tierPitchM: 2.9, rows: 4, rowPitchM: 2.5, bayPitchM: 14, bays: 3, bayAftX: [10, 24, 38] } } as unknown as HullMeta
   const deck = 11.5 - 1.7
   /** Two triangles of a flat quad at y spanning [x0, x1] x [z0, z1], positions only. */
   const quad = (x0: number, x1: number, y: number, z0: number, z1: number) => [x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z0, x1, y, z1, x0, y, z1]
@@ -236,61 +231,9 @@ function insideOpenings(p: Float32Array, openings: HullHatchOpening[], deckY: nu
 }
 
 describe('hull geometry of the GLBs with hatch covers off', () => {
-  beforeAll(async () => {
-    await MeshoptDecoder.ready
-  })
-
-  /** The three LODs of a hull GLB as non-indexed asset-frame positions (node transforms and meshopt quantisation applied), with its sidecar. */
-  async function hullLods(sizeClass: VesselSizeClass): Promise<{ meta: HullMeta; lods: HullMeshData[] }> {
-    const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder })
-    const doc = await io.read(join(MODELS_DIR, 'vessels', `${HULL_ASSET_FILES[sizeClass]}.glb`))
-    const nodes = doc.getRoot().listNodes()
-    const parent = new Map<GltfNode, GltfNode>()
-    for (const n of nodes) for (const c of n.listChildren()) parent.set(c, n)
-    // scale and translation of a node in the asset frame (the hull GLB has no rotations)
-    const frame = (nd: GltfNode) => {
-      const chain: GltfNode[] = []
-      for (let c: GltfNode | undefined = nd; c; c = parent.get(c)) chain.unshift(c)
-      let s = [1, 1, 1]
-      let t = [0, 0, 0]
-      for (const c of chain) {
-        t = t.map((v, i) => v + s[i] * c.getTranslation()[i])
-        s = s.map((v, i) => v * c.getScale()[i])
-      }
-      return { s, t }
-    }
-    const lod = (name: string): HullMeshData => {
-      const root = nodes.find((n) => n.getName() === name)
-      if (!root) throw new Error(`hull ${sizeClass} has no node ${name}`)
-      const out: number[] = []
-      const walk = (nd: GltfNode) => {
-        const mesh = nd.getMesh()
-        if (mesh) {
-          const { s, t } = frame(nd)
-          for (const prim of mesh.listPrimitives()) {
-            const acc = prim.getAttribute('POSITION')
-            if (!acc) throw new Error(`hull ${sizeClass} ${name} has a primitive without positions`)
-            const pos = acc.getArray()!
-            const unit = acc.getNormalized() ? ({ 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 } as Record<number, number>)[acc.getComponentType()] : 1
-            const idx = prim.getIndices()?.getArray() ?? null
-            const count = idx ? idx.length : pos.length / 3
-            for (let k = 0; k < count; k++) {
-              const v = idx ? idx[k] : k
-              for (let c = 0; c < 3; c++) out.push((pos[v * 3 + c] / unit) * s[c] + t[c])
-            }
-          }
-        }
-        for (const c of nd.listChildren()) walk(c)
-      }
-      walk(root)
-      return { index: null, attributes: { position: { array: Float32Array.from(out), itemSize: 3 } } }
-    }
-    const meta = JSON.parse(readFileSync(join(MODELS_DIR, 'vessels', `${HULL_ASSET_FILES[sizeClass]}.meta.json`), 'utf8')) as HullMeta
-    return { meta, lods: [lod('LOD0'), lod('LOD1'), lod('LOD2')] }
-  }
-
   it.each(VESSEL_SIZE_CLASSES)('%s: with every bay open no LOD keeps a cover over a bay, and the deck is cut open', async (sizeClass) => {
-    const { meta, lods } = await hullLods(sizeClass)
+    const { meta, part } = await hullGeometry(sizeClass)
+    const lods = [part('LOD0'), part('LOD1'), part('LOD2')]
     const bays = Array.from({ length: VESSEL_CLASSES[sizeClass].bays }, (_, i) => i)
     const openings = hullHatchOpenings(meta, bays)
     const deckY = meta.bayGrid.holdTopY - HULL_COAMING_M

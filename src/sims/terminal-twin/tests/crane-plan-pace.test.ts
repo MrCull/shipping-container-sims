@@ -1,6 +1,6 @@
 /** The crane plan's calibrated time estimates (#423): lift by lift work, the rail walk and the shared supply of boxes. */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, estimateTimes, walkRail, type PlanPackage, type RailCrane, type EstimatorParams } from '../engine'
+import { claimSite, createSimulation, estimateTimes, walkRail, type PlanPackage, type RailCrane, type EstimatorParams } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import { presets, TTI_PLAN_PACE } from '../scenario/presets'
 import type { ScenarioConfig } from '../scenario/types'
@@ -66,6 +66,60 @@ describe('a package that has begun', () => {
     const p = pkg({ kind: 'load', cells: cells(2) })
     const [whole, rest] = [p, { ...p, begun: true }].map((x) => lasts(paramsOf({ loadStartS: 100, boxWaitS: 10 }), [x])[0])
     expect(whole - rest).toBeCloseTo(100, 6)
+  })
+})
+
+describe('a bridge or funnel on the way (#568)', () => {
+  const boom = { A: { obstacles: [[40, 60] as [number, number]], passS: 330 } }
+  const trip = (from: number, list: PlanPackage[], o = {}) => estimateTimes({ ...paramsOf(), boom }, { x: from, s: 0, stsId: 'A', ...o }, list).map((t) => t.endS - t.startS)
+  const plain = (from: number, list: PlanPackage[]) => estimateTimes(paramsOf(), { x: from, s: 0, stsId: 'A' }, list).map((t) => t.endS - t.startS)
+  const list = [pkg({ bay: 0, bayX: 20, cells: cells(1) }), pkg({ bay: 1, bayX: 80, cells: cells(1) }), pkg({ bay: 2, bayX: 100, cells: cells(1) }), pkg({ bay: 1, bayX: 20, cells: cells(1) })]
+  const extra = (a: number[], b: number[]) => a.map((s, i) => Math.round(s - b[i]) + 0)
+
+  it('adds the raise and the lowering to the package past it, both ways, and to no other', () => {
+    expect(extra(trip(0, list), plain(0, list))).toEqual([0, 330, 0, 330])
+  })
+
+  it('costs a crane nothing extra on the trip it starts boom up', () => {
+    expect(extra(trip(100, list), plain(100, list))).toEqual([330, 330, 0, 330])
+    expect(extra(trip(100, list, { boomUp: true }), plain(100, list))).toEqual([0, 330, 0, 330])
+  })
+
+  it('gives the same times in the rail walk of a crane alone on the quay', () => {
+    const alone = (params: EstimatorParams, o = {}) => walk([crane('A', 0, 100, list, { params, ...o })]).times.A.map((t) => t.endS - t.startS)
+    expect(extra(alone({ ...paramsOf(), boom }), alone(paramsOf()))).toEqual([330, 330, 0, 330])
+    expect(extra(alone({ ...paramsOf(), boom }, { boomUp: true }), alone(paramsOf()))).toEqual([0, 330, 0, 330])
+  })
+
+  it('makes a neighbour wait while an idle crane raises its boom to step aside past it', () => {
+    const passing = { obstacles: [[72, 74] as [number, number]], passS: 330 }
+    // B wants bay X 50, so idle A must go from 70 to 77
+    const at = (o: Partial<EstimatorParams>) => walk([crane('B', 0, 0, [pkg({ bayX: 50, cells: cells(1) })]), crane('A', 1, 70, [], { params: { ...paramsOf(), ...o } })]).times.B[0].endS
+    expect(at({ boom: { A: passing } }) - at({})).toBeCloseTo(330 / 2, 6)
+  })
+
+  it('keeps a hatch cover on its own side of the obstacle, and never beside it', () => {
+    const claim = (x: number, taken: number[] = []) =>
+      claimSite(new Map(taken.map((i) => [i, { hatch: 'other', count: 3 }])), { hatch: 'h', x }, laydown, [[40, 60]])
+    expect(claim(38)).toBe(1) // laydown bay 2 (X 50) is beside the obstacle, 1 (X 25) is on this side
+    expect(claim(62)).toBe(3)
+    expect(claim(62, [3])).toBe(4)
+    expect(claim(38, [0, 1])).toBe(3) // its own side is full
+  })
+
+  it('reaches the plan of a ship with its bridge forward, for the cranes that must raise only', () => {
+    const config = structuredClone(fixtures['boom-bridge'])
+    const estimator = (c: ScenarioConfig) => {
+      const sim = createSimulation(c)
+      sim.runUntil({ time: 700 })
+      const e = sim.eventLog().find((x) => x.type === 'DecisionResolved' && x.payload.decisionPoint === 'cranePlan')
+      return (e?.payload as { request: { estimator: EstimatorParams } }).request.estimator
+    }
+    const { boom: passing } = estimator(config)
+    expect(passing?.STS01.obstacles).toEqual([[71, 83], [281.5, 294.5]])
+    expect(passing!.STS01.passS).toBeGreaterThan(300)
+    config.vessels = config.vessels.map((v) => ({ ...v, sizeClass: 'panamax' }))
+    expect(estimator(config).boom).toBeUndefined()
   })
 })
 

@@ -7,11 +7,12 @@
  * select the crane in the 3D view. Click a package to land on its bay in the Bays view. The columns share the width of
  * the chart, which scrolls under its header and opens at the now line. Over each crane's bays stands its card
  * (`CranePlanCard.vue`): how late it runs, its speed and its waiting. Every bay has a slim lane with its first plan, then
- * red for how far past that it ended (striped: should end), beside the bars of what really happens. The key sits right of the chart when the panel is
+ * red for how far past that it ended (striped: should end), beside the bars of what really happens. Where the bridge or the
+ * funnel stands between two bays (#568) the columns leave a slim gap with its name. The key sits right of the chart when the panel is
  * wide enough (a container query), under it otherwise.
  */
 import { computed, nextTick, ref, watch } from 'vue'
-import { isLate, ON_TIME_S, type PlanBar } from '../modules/cranePlanView'
+import { gapsAt, isLate, ON_TIME_S, type PlanBar } from '../modules/cranePlanView'
 import CranePlanCard from './CranePlanCard.vue'
 import { craneSummary, sharedWait, WAIT_KINDS, waitShares } from '../modules/craneWork'
 import { hoursMinutes, slipText } from '../modules/cranePlanText'
@@ -38,9 +39,15 @@ const scale = computed(() => {
   return Math.max(MIN_HEIGHT_PX, Math.min(MAX_HEIGHT_PX, span * 0.5)) / span
 })
 const heightPx = computed(() => (model.value ? Math.ceil((model.value.t1 - model.value.t0) * scale.value) : 0))
-/** Left edge and width in columns: CSS shares the width of the chart between them. */
-const colX = (col: number, inset = '0px'): string => `calc(var(--gutter) + ${col} * var(--col) + ${inset})`
-const colW = (cols: number, inset = '0px'): string => `calc(${cols} * var(--col) - 2 * ${inset})`
+/** Left edge of a column and width of a run of them: CSS shares the width of the chart between them and the gaps (#568). */
+const gaps = (col: number): number => gapsAt(model.value?.columns ?? [], col)
+const colX = (col: number, inset = '0px'): string => `calc(var(--gutter) + ${col} * var(--col) + ${gaps(col)} * var(--break) + ${inset})`
+const colW = (from: number, to: number, inset = '0px'): string => `calc(${to - from + 1} * var(--col) + ${gaps(to) - gaps(from)} * var(--break) - 2 * ${inset})`
+/** The middle of a fractional column position, and the distance between two of them. */
+const midX = (col: number): string => `calc(var(--gutter) + ${col + 0.5} * var(--col) + ${gaps(col)} * var(--break))`
+const midW = (a: number, b: number): string => `calc(${Math.abs(b - a)} * var(--col) + ${Math.abs(gaps(b) - gaps(a))} * var(--break))`
+/** The bridge and the funnel between the bays: each a slim break left of its column. */
+const breaks = computed(() => (model.value?.columns ?? []).flatMap((c, col) => c.gaps.map((kind, i) => ({ kind, left: `calc(${colX(col)} - ${c.gaps.length - i} * var(--break))` }))))
 
 /** Each crane's part: boxes done and left over its bays (both plans), and when its last package ends. */
 const parts = computed(() => {
@@ -261,7 +268,7 @@ function bayRangeText(nums: number[]): string {
           >
             <div
               class="chart"
-              :style="{ '--n': model.columns.length }"
+              :style="{ '--n': model.columns.length, '--breaks': breaks.length }"
             >
               <div
                 class="head-row"
@@ -272,7 +279,7 @@ function bayRangeText(nums: number[]): string {
                   :key="`card-${p.stsId}`"
                   :class="[`tt-crane-${p.colour}`, { dim: dim(p.stsId) }]"
                   :data-testid="`tt-crane-plan-card-${p.stsId}`"
-                  :style="{ left: colX(p.colFrom, 'var(--gap)'), width: colW(p.colTo - p.colFrom + 1, 'var(--gap)') }"
+                  :style="{ left: colX(p.colFrom, 'var(--gap)'), width: colW(p.colFrom, p.colTo, 'var(--gap)') }"
                   :slip="p.slip"
                   :summary="p.summary"
                   :left="p.left"
@@ -288,7 +295,7 @@ function bayRangeText(nums: number[]): string {
                   type="button"
                   class="band-head"
                   :class="[`tt-crane-${b.colour}`, { dim: dim(b.stsId), pinned: pinnedSts === b.stsId }]"
-                  :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colTo - b.colFrom + 1, 'var(--gap)') }"
+                  :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colFrom, b.colTo, 'var(--gap)') }"
                   :title="t('cranePlan.chipTip', { sts: b.stsId })"
                   @mouseenter="hoverSts = b.stsId"
                   @mouseleave="hoverSts = null"
@@ -304,7 +311,7 @@ function bayRangeText(nums: number[]): string {
                   :class="{ dim: dim(c.stsId) }"
                   :data-testid="`tt-crane-plan-col-${c.number}`"
                   :data-sts="c.stsId"
-                  :style="{ left: colX(i), width: colW(1) }"
+                  :style="{ left: colX(i), width: colW(i, i) }"
                   :title="t('cranePlan.colTip', { sts: c.stsId, bay: pad2(c.number) })"
                   @mouseenter="hoverSts = c.stsId"
                   @mouseleave="hoverSts = null"
@@ -338,8 +345,15 @@ function bayRangeText(nums: number[]): string {
                   class="band"
                   :class="[`tt-crane-${b.colour}`, { lit: lit === b.stsId }]"
                   :data-testid="`tt-crane-plan-band-${b.stsId}`"
-                  :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colTo - b.colFrom + 1, 'var(--gap)') }"
+                  :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colFrom, b.colTo, 'var(--gap)') }"
                 />
+                <span
+                  v-for="b in breaks"
+                  :key="b.kind"
+                  class="break"
+                  :data-testid="`tt-crane-plan-gap-${b.kind}`"
+                  :style="{ left: b.left }"
+                >{{ t(`bayViewer.gap.${b.kind}`) }}</span>
                 <div
                   v-for="c in model.conflicts"
                   :key="`${c.stsA}-${c.stsB}-${c.fromS}`"
@@ -347,8 +361,8 @@ function bayRangeText(nums: number[]): string {
                   data-testid="tt-crane-plan-conflict"
                   :title="conflictTitle(c)"
                   :style="{
-                    left: colX(Math.min(c.colA, c.colB) + 0.5),
-                    width: `max(6px, ${colW(Math.abs(c.colB - c.colA))})`,
+                    left: midX(Math.min(c.colA, c.colB)),
+                    width: `max(6px, ${midW(c.colA, c.colB)})`,
                     top: `${y(c.fromS)}px`,
                     height: `${Math.max(2, (c.toS - c.fromS) * scale)}px`,
                   }"
@@ -372,7 +386,7 @@ function bayRangeText(nums: number[]): string {
                     class="slip-tag"
                     :class="{ late: isLate(s.slipS), dim: dim(s.stsId) }"
                     :data-testid="`tt-crane-plan-slip-${model.columns[s.col].number}`"
-                    :style="{ left: colX(s.col), width: colW(1), top: `${y(Math.max(s.toS, s.planToS)) + 2}px` }"
+                    :style="{ left: colX(s.col), width: colW(s.col, s.col), top: `${y(Math.max(s.toS, s.planToS)) + 2}px` }"
                   ><span>{{ slipText(s.slipS, 'badge') }}</span></span>
                 </template>
                 <span
@@ -391,7 +405,7 @@ function bayRangeText(nums: number[]): string {
                     class="ghost"
                     :style="{
                       left: colX(b.col, '(var(--pad) - 1px)'),
-                      width: colW(1, '(var(--pad) - 1px)'),
+                      width: colW(b.col, b.col, '(var(--pad) - 1px)'),
                       top: `${y(b.ghost.fromS)}px`,
                       height: `${Math.max(3, (b.ghost.toS - b.ghost.fromS) * scale)}px`,
                     }"
@@ -427,7 +441,7 @@ function bayRangeText(nums: number[]): string {
                   class="obstacle"
                   data-testid="tt-crane-plan-obstacle"
                   :title="t('cranePlan.obstacle', { sts: o.stsId, vessel: o.vesselId })"
-                  :style="{ left: colX(o.col + 0.5) }"
+                  :style="{ left: midX(o.col) }"
                 >
                   <span>{{ o.stsId }}</span>
                 </div>
@@ -645,14 +659,15 @@ function bayRangeText(nums: number[]): string {
 .chart {
   --gutter: 5.2rem;
   /* the whole ship fits: a ULCV's 24 bays too, with slimmer bars */
-  --col: max(1.3rem, calc((100cqw - var(--gutter)) / var(--n)));
+  --break: 1.1rem;
+  --col: max(1.3rem, calc((100cqw - var(--gutter) - var(--breaks) * var(--break)) / var(--n)));
   --pad: clamp(1px, calc(var(--col) * 0.1 - 1px), 5px);
   --card: 11.7rem;
   /* the part of a column that holds the bay's first plan; the bars take the rest */
   --lane: calc(var(--col) * 0.28);
   --gap: clamp(1px, calc(var(--col) * 0.05), 2px);
   position: relative;
-  width: calc(var(--gutter) + var(--n) * var(--col));
+  width: calc(var(--gutter) + var(--n) * var(--col) + var(--breaks) * var(--break));
 }
 
 .head-row {
@@ -742,6 +757,22 @@ function bayRangeText(nums: number[]): string {
 
 .band.lit {
   background: color-mix(in srgb, var(--tt-crane) 16%, transparent);
+}
+
+/* No bays here: the band breaks off for the bridge or the funnel. */
+.break {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  box-sizing: border-box;
+  width: var(--break);
+  padding-top: 0.4rem;
+  background: var(--tt-surface);
+  color: var(--tt-text-muted);
+  font-size: var(--tt-text-xs);
+  line-height: var(--break);
+  white-space: nowrap;
+  writing-mode: vertical-rl;
 }
 
 /* Solid = really happened; pale with an edge = still a prediction. Opaque, so a ghost behind never shows through. */

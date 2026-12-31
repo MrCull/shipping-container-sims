@@ -10,7 +10,9 @@ import { describe, expect, it } from 'vitest'
 import { MODELS_DIR, checkAssetLibrary } from '../cli/assets/budgetCheck'
 import { readGlbJson, type GltfJson } from '../cli/assets/glb'
 import type { ContainerSize, VesselSizeClass } from '../scenario/types'
-import { slotCentre, VESSEL_CLASSES, VESSEL_SIZE_CLASSES, type SlotPosition } from '../scenario/vesselClasses'
+import { BAY_PITCH_M, bayAftM, cellCapacity, slotCentre, VESSEL_CLASSES, VESSEL_SIZE_CLASSES, type SlotPosition } from '../scenario/vesselClasses'
+import { HULL_COAMING_M } from '../modules/hullHatchOpening'
+import { hullGeometry } from '../cli/assets/hullGeometry'
 import { HULL_ASSET_FILES, hullPlacement, hullSlotCentre, type HullMeta } from '../modules/vesselHull'
 
 const DIR = join(MODELS_DIR, 'vessels')
@@ -74,7 +76,7 @@ describe('vessel hull assets', () => {
     const berthX = 137.5
     const tiers = spec.holdTiers + spec.deckTiers
     const slots: SlotPosition[] = []
-    for (const bay of [0, Math.floor(spec.bays / 2), spec.bays - 1])
+    for (let bay = 0; bay < spec.bays; bay++)
       for (const row of [0, spec.rows - 1])
         for (const tier of [0, spec.holdTiers - 1, spec.holdTiers, tiers - 1])
           for (const half of [null, 'aft', 'fore'] as const) slots.push({ bay, row, tier, half })
@@ -114,8 +116,9 @@ describe('vessel hull assets', () => {
     expect(Math.abs(hatch.max[1] - oy)).toBeLessThan(0.01)
     expect(hatch.min[0]).toBeLessThan(ox + 1)
     expect(hatch.min[0]).toBeGreaterThan(ox)
-    expect(hatch.max[0]).toBeGreaterThan(ox + spec.bays * m.bayGrid.bayPitchM - 1)
-    expect(hatch.max[0]).toBeLessThan(ox + spec.bays * m.bayGrid.bayPitchM)
+    const foreEnd = m.bayGrid.bayAftX[spec.bays - 1] + m.bayGrid.bayPitchM
+    expect(hatch.max[0]).toBeGreaterThan(foreEnd - 1)
+    expect(hatch.max[0]).toBeLessThan(foreEnd)
     expect(hatch.max[2]).toBeGreaterThanOrEqual(oz)
     expect(hatch.min[2]).toBeLessThanOrEqual(oz - spec.rows * m.bayGrid.rowPitchM)
     // Lashing bridges stand between bays, inside the beam.
@@ -127,21 +130,73 @@ describe('vessel hull assets', () => {
 })
 
 /**
- * #302: the engine's superstructure figures (`VesselClassSpec.superstructure`) mirror the committed hull sidecars, so
- * the boom clearance check runs against the hull that is drawn. The sidecar records the bay grid origin and the air
- * draft; the generator (`vessels.py`, `build_superstructure`) puts the accommodation block's fore end 1.5 m aft of bay 0
- * and makes it 0.4 x that distance long, clamped to 8 to 16 m.
+ * #302, #568: the engine's superstructure figures (`VesselClassSpec.superstructures`) mirror the committed hull sidecars, so
+ * the boom clearance check runs against the hull that is drawn.
  */
 describe('vessel superstructure figures', () => {
-  it.each(VESSEL_SIZE_CLASSES)('%s: house X range and air draft match the hull sidecar', (sizeClass) => {
+  it.each(VESSEL_SIZE_CLASSES)('%s: place and height of bridge and funnel match the hull sidecar', (sizeClass) => {
     const m = meta(sizeClass)
-    const s = VESSEL_CLASSES[sizeClass].superstructure
-    const gx0 = m.bayGrid.origin[0]
-    const length = Math.min(16, Math.max(8, 0.4 * gx0))
-    expect(s.houseToM).toBeCloseTo(gx0 - 1.5, 3)
-    expect(s.houseFromM).toBeCloseTo(gx0 - 1.5 - length, 3)
-    expect(s.airDraftM).toBeCloseTo(m.dimensions.airDraftM - m.waterline.quayLevelAboveWaterlineM, 3)
+    const spec = VESSEL_CLASSES[sizeClass]
+    expect(spec.superstructures.map((s) => s.kind)).toEqual(spec.bayGaps ? ['funnel', 'bridge'] : ['bridge'])
+    for (const s of spec.superstructures) {
+      const drawn = m.superstructures.find((x) => x.kind === s.kind)!
+      expect(s.fromM, s.kind).toBeCloseTo(drawn.fromX, 3)
+      expect(s.toM, s.kind).toBeCloseTo(drawn.toX, 3)
+      expect(s.topM, s.kind).toBeCloseTo(drawn.topY - m.waterline.quayLevelAboveWaterlineM, 3)
+    }
     // the mast top is the highest point of the drawn hull
+    const bridge = m.superstructures.find((x) => x.kind === 'bridge')!
+    expect(bridge.topY).toBeCloseTo(m.dimensions.airDraftM, 3)
     expect(meshBounds(glb(sizeClass), 'hull').max[1]).toBeCloseTo(m.dimensions.airDraftM, 1)
+  })
+})
+
+describe('bridge forward, funnel aft (#568)', () => {
+  const LAYOUT = {
+    ulcv: { groups: [[14, 70], [84, 280], [296, 380]], bays: 24, cells: 9288 },
+    'neo-panamax': { groups: [[30, 86], [106, 246], [262, 346]], bays: 20, cells: 4720 },
+  } as const
+  const BIG = Object.keys(LAYOUT) as (keyof typeof LAYOUT)[]
+
+  it.each(BIG)('%s: the bays stand in three runs with the bridge and the funnel in the gaps, and carry as many boxes', (sizeClass) => {
+    const spec = VESSEL_CLASSES[sizeClass]
+    const { groups, bays, cells } = LAYOUT[sizeClass]
+    const runs: number[][] = []
+    for (let bay = 0; bay < spec.bays; bay++) {
+      const x = bayAftM(spec, bay)
+      if (runs.length > 0 && Math.abs(runs[runs.length - 1][1] - x) < 1e-9) runs[runs.length - 1][1] += BAY_PITCH_M
+      else runs.push([x, x + BAY_PITCH_M])
+    }
+    expect(runs).toEqual(groups)
+    expect(spec.bays).toBe(bays)
+    expect(cellCapacity(spec)).toBe(cells)
+    for (const s of spec.superstructures) {
+      const between = groups.findIndex((g) => g[0] >= s.toM)
+      expect(between, s.kind).toBe(s.kind === 'funnel' ? 1 : 2)
+      expect(groups[between - 1][1], s.kind).toBeLessThanOrEqual(s.fromM)
+    }
+  })
+
+  it.each(BIG)('%s: no hatch cover, lashing bridge or box stands in a gap, and no outer row over the side', async (sizeClass) => {
+    const m = meta(sizeClass)
+    const spec = VESSEL_CLASSES[sizeClass]
+    const gaps = LAYOUT[sizeClass].groups.slice(1).map((g, i) => [LAYOUT[sizeClass].groups[i][1], g[0]])
+    const inGap = (x: number) => gaps.some(([a, b]) => x > a + 0.05 && x < b - 0.05)
+    const { part } = await hullGeometry(sizeClass)
+    const points = (node: string): number[][] => {
+      const p = Array.from(part(node).attributes.position.array)
+      return Array.from({ length: p.length / 3 }, (_, i) => p.slice(3 * i, 3 * i + 3))
+    }
+    expect(points('hatch_covers').filter((p) => inGap(p[0]))).toEqual([])
+    expect(points('lashing_bridges').filter((p) => inGap(p[0]))).toEqual([])
+    // the deck edge is at least as wide as the outer row all along the bays
+    const deckY = m.bayGrid.holdTopY - HULL_COAMING_M
+    const row = (spec.rows * m.bayGrid.rowPitchM) / 2
+    const edge = points('hull').filter((p) => Math.abs(p[1] - deckY) < 0.05 && p[0] >= bayAftM(spec, 0) - 0.1 && p[0] <= spec.loaM - 20 && !gaps.some(([a, b]) => p[0] > a - 0.1 && p[0] < b + 0.1))
+    const byX = new Map<number, number>()
+    for (const p of edge) byX.set(Math.round(p[0]), Math.max(byX.get(Math.round(p[0])) ?? 0, Math.abs(p[2])))
+    const widest = [...byX].filter(([, z]) => z > row - 2)
+    expect(widest.length).toBeGreaterThan(5)
+    for (const [x, z] of widest) expect(z, `deck edge at ${x} m`).toBeGreaterThanOrEqual(row - 0.02)
   })
 })

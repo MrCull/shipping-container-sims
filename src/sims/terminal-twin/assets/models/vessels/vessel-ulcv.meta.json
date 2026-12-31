@@ -30,7 +30,7 @@
   },
   "bayGrid": {
     "origin": [
-      44,
+      14,
       24.5,
       29.325
     ],
@@ -39,6 +39,32 @@
     "rows": 23,
     "holdTiers": 10,
     "deckTiers": 9,
+    "bayAftX": [
+      14,
+      28,
+      42,
+      56,
+      84,
+      98,
+      112,
+      126,
+      140,
+      154,
+      168,
+      182,
+      196,
+      210,
+      224,
+      238,
+      252,
+      266,
+      296,
+      310,
+      324,
+      338,
+      352,
+      366
+    ],
     "bayPitchM": 14,
     "rowPitchM": 2.55,
     "tierPitchM": 2.896,
@@ -48,8 +74,24 @@
       "row": "-Z",
       "tier": "+Y"
     },
-    "description": "origin = aft edge of bay 0, quay-side edge of row 0, deck-stack base (hatch-cover top); deck tier t stacks from origin.y + (t - holdTiers) * tierPitch, hold tier t from holdTopY - (holdTiers - t) * tierPitch; same grid as scenario/vesselClasses.ts"
+    "description": "origin = aft edge of bay 0, quay-side edge of row 0, deck-stack base (hatch-cover top); bay b starts at bayAftX[b] (gaps for a bridge or funnel between bays included); deck tier t stacks from origin.y + (t - holdTiers) * tierPitch, hold tier t from holdTopY - (holdTiers - t) * tierPitch; same grid as scenario/vesselClasses.ts"
   },
+  "superstructures": [
+    {
+      "kind": "funnel",
+      "fromX": 71.0,
+      "toX": 83.0,
+      "topY": 58.464,
+      "tag": "A"
+    },
+    {
+      "kind": "bridge",
+      "fromX": 281.5,
+      "toX": 294.5,
+      "topY": 61.564,
+      "tag": "A"
+    }
+  ],
   "nodes": [
     {
       "name": "LOD0",
@@ -167,7 +209,7 @@
       "position": [
         1.8,
         23.05,
-        26.937
+        27.9961
       ],
       "tag": "A"
     },
@@ -176,7 +218,7 @@
       "position": [
         1.8,
         23.05,
-        -26.937
+        -27.9961
       ],
       "tag": "A"
     },
@@ -185,7 +227,7 @@
       "position": [
         7.5,
         23.05,
-        27.295
+        28.195
       ],
       "tag": "A"
     },
@@ -194,7 +236,7 @@
       "position": [
         7.5,
         23.05,
-        -27.295
+        -28.195
       ],
       "tag": "A"
     },
@@ -756,7 +798,7 @@
         0,
         0.0
       ],
-      "widthM": 38.51,
+      "widthM": 39.873,
       "heightM": 2.23,
       "tag": "A",
       "description": "runtime name board: the renderer draws the vessel name here"
@@ -769,15 +811,15 @@
   },
   "lods": {
     "LOD0": {
-      "triangles": 19692,
+      "triangles": 19552,
       "material": "vessel_livery"
     },
     "LOD1": {
-      "triangles": 3844,
+      "triangles": 3784,
       "material": "vessel_livery"
     },
     "LOD2": {
-      "triangles": 484,
+      "triangles": 536,
       "material": "vessel_livery"
     }
   },
@@ -785,7 +827,7 @@
     "atlas": "vessel-livery-atlas.json",
     "uv": "TEXCOORD_0 is authored for atlas tile 0 (HMM); offset by the tile of the vessel's line",
     "wordmark": {
-      "centreX": 187.36,
+      "centreX": 174.16,
       "widthM": 74.024,
       "heightM": 10.428,
       "z0": 7.872
@@ -807,9 +849,9 @@
       "tag": "A"
     },
     {
-      "fact": "aft accommodation and funnel (the bay grid leaves no room for a forward bridge)",
-      "tag": "M",
-      "reason": "the engine bay plan is contiguous from the aft offset to 20 m from the bow"
+      "fact": "bridge forward and engine casing with funnel aft, each in its own gap between the bays",
+      "tag": "A",
+      "source": "scenario/vesselClasses.ts bayGaps"
     },
     {
       "fact": "wheelhouse floor 2 m above the top of a full deck stack (line of sight)",

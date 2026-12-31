@@ -110,15 +110,15 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
       .build(),
   },
 
-  /** STS booms real (#302): a crane crossing a ULCV's accommodation block raises, gantries boom up and lowers. */
+  /** STS booms real (#302, #568): each crane crosses one obstacle of a ULCV, the funnel or the bridge: it raises, gantries boom up and lowers. */
   'boom-bridge': {
     group: 'quay',
-    name: 'Booms up past the bridge',
-    summary: 'A crane raises its boom to pass a big ship\'s bridge, then lowers it to work.',
-    description: 'A ULCV berths at a 600 m quay with two cranes and booms switched on. The first crane waits aft of the ship, so its first move to the aft bays crosses the accommodation block: the bridge and mast are taller than its lowered boom, so it parks its trolley, raises the boom, drives past and lowers again. The second crane works the forward bays and steps from bay to bay with its boom down.',
-    watch: 'Watch the aft crane lift its boom over the bridge and drop it on the far side.',
+    name: 'Booms up past bridge and funnel',
+    summary: 'Cranes raise their booms to pass a big ship\'s bridge and funnel, then lower them to work.',
+    description: 'A ULCV berths at a 600 m quay with two cranes and booms switched on. On a ship this size the bridge stands forward and the funnel aft, each with bays on both sides, and both are taller than a lowered boom. The first crane has work on both sides of the funnel, the second on both sides of the bridge: each parks its trolley, raises the boom, drives past, lowers again and goes on. From bay to bay in between they keep their booms down.',
+    watch: 'Watch the aft crane lift its boom over the funnel, the other one over the bridge, and drop it on the far side.',
     build: () =>
-    new ScenarioBuilder('boom-bridge', 'One ULCV, two STS, booms real: the aft crane raises to pass the bridge')
+    new ScenarioBuilder('boom-bridge', 'One ULCV, two STS, booms real: one raises to pass the funnel, one to pass the bridge')
       .hatch({ enabled: false })
       .seed(5)
       .quay(600, { mooringS: 600, unmooringS: 600 })

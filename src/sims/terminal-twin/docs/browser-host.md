@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.83.0.
+Checked against ENGINE_VERSION 0.89.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -560,7 +560,8 @@ component in `components/bay/` that the window picks by `store.bayViewMode`.
   on every run start and kept across vessels. Each is a card with the boxes the vessel still has to move in that plan, over
   all bays (`tt-bay-plan-count-discharge|load`; a box on a spreader still counts), and done of total with a bar
   (`vesselProgress`, #427; `data-done`, `data-total`; the whole call in the tooltip).
-- Bay strip (`components/ShipStrip.vue`, `tt-bay-strip`): the ship from its side, bow left. Each bay has a deck stack and
+- Bay strip (`components/ShipStrip.vue`, `tt-bay-strip`): the ship from its side, bow left, with bridge and funnel between the bays where
+  the class has them there (`StripEntry.gap`, #568). Each bay has a deck stack and
   a hold stack as tall as the boxes the shown plan moves there (`StripEntry.deck`, `hold`; one scale per ship), the part
   still to move in the plan's colour, the rest in the moved colour, and the crane with an active package (`StripEntry.cranes`) over it.
   Under each bay number (`tt-bay-slip-<number>`) how late the bay runs, red from `LATE_S`; empty without a crane plan.
@@ -603,7 +604,8 @@ opening another vessel clears all three.
 
 `components/bay/WholeShip.vue` (`tt-bay-ship`): the ship's finish against its first plan (`tt-bay-ship-finish`: the crane plan's `finishS`
 and `plannedFinishS`), the plan cards, then a card per bay, bow first (`tt-bay-ship-<number>`; 8 across for more
-than 16 bays, else 5, fewer in a narrow window): how late the bay runs, its cells in the plan shown, a bar and the boxes to go over
+than 16 bays, else 5, fewer in a narrow window; on a ship with bridge and funnel between its bays (#568) in three groups with a
+heading, before the bridge, between them, behind the funnel): how late the bay runs, its cells in the plan shown, a bar and the boxes to go over
 **both** plans ("finished", or "no work" faded), and a green outline with the crane's name while one works there. A click or Enter opens
 the bay in This bay (`showBayFromPlan`). In a window the user has sized, the cards share its height.
 
@@ -659,7 +661,8 @@ Data for that: worker query `craneWork` (`worker/craneWork.ts` keeps one log per
 the `.tt-crane-0..7` classes of `skin.css`, shared with the ship profile). Hovering a crane (head, bar or key entry)
 highlights all its packages; a click pins that and selects the crane in the 3D view (`store.select`). Hovering a bar shows
 its times and waiting, and a dashed box where the plan first put it. The key gives each crane's
-boxes to go (its bays of the strip, both plans) and expected end. The columns share the chart's width, slim enough for a
+boxes to go (its bays of the strip, both plans) and expected end. Where the bridge or the funnel stands between two bays (#568) the columns leave a slim gap with its name (`PlanColumn.gaps`, `gapsAt`).
+The columns share the chart's width, slim enough for a
 whole ULCV in the default panel; the chart scrolls under its header and
 opens at the now line. The key sits right of the chart when the content is at least 600 px wide (a container query), else
 under it. Time ticks fall on whole hours of the run when at most 14 fit (`timeTicks`) and read as the time of day; bars

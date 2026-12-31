@@ -20,7 +20,7 @@
 import type { CustodyKind, TransitStatus, VesselSlotState, VesselStatus, WorkPackage } from '../engine'
 import type { RobBox } from '../scenario/robBays'
 import type { ContainerSize, VesselSizeClass } from '../scenario/types'
-import { isCellUsable, vesselSlotId, VESSEL_CLASSES, type CellHalf } from '../scenario/vesselClasses'
+import { gapBefore, isCellUsable, vesselSlotId, VESSEL_CLASSES, type CellHalf, type SuperstructureKind } from '../scenario/vesselClasses'
 import { colourOf, DEFAULT_ROB_DISPLAY, legendOf, robColourOf, type ColourBy, type ColourContext, type ColourSubject, type RobDisplay } from './colourBy'
 import { vesselBayNumber, vesselRowNumber, vesselTierNumber } from './locationNotation'
 import type { MovesCount } from './vesselStatus'
@@ -247,6 +247,8 @@ export interface BaySection {
 }
 
 export interface StripEntry {
+  /** What stands in the gap just aft of this bay (#568), null when the next bay aft is its neighbour. */
+  gap: SuperstructureKind | null
   /** Internal bay index (0 = aft). */
   bay: number
   /** Maritime bay number (the 40 ft bay is the even one). */
@@ -375,7 +377,7 @@ export function stripOf(raw: BayViewData, plan?: BayPlan): StripEntry[] {
     const d = deck.done + hold.done
     const rob = robBays.has(bay)
     const state: StripEntry['state'] = rob && t === 0 ? 'rob' : t === 0 ? 'empty' : d === 0 ? 'idle' : d === t ? 'complete' : 'active'
-    return { bay, number: vesselBayNumber(bay, spec.bays, null), rob, state, done: d, total: t, deck, hold, cranes: [...(cranes.get(bay) ?? [])].sort() }
+    return { bay, gap: gapBefore(spec, bay), number: vesselBayNumber(bay, spec.bays, null), rob, state, done: d, total: t, deck, hold, cranes: [...(cranes.get(bay) ?? [])].sort() }
   })
 }
 
