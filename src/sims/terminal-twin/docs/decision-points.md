@@ -228,10 +228,10 @@ lower mean stack height on `asc-1sts-10-boxes-1block`; `PREDISPATCH_MARGIN_S` 0 
 param: declare it in the entry's `tunable` params with today's constant as the default, read it from the bound `params`, and
 add a row here.
 
-### What the TTI presets select
+### What the presets select
 
-`terminals/composeDay.ts` sets `shcDispatch: chained-nearest`, `wtpPadSelection: balanced`,
-`transferStallSelection: spread-drops`; every other point runs its default. Fixtures run defaults unless their definition
+`terminals/composeDay.ts` sets `shcDispatch: chained-nearest`, `wtpPadSelection: balanced` (London Gateway:
+`balanced-stack-first`, its layout's `padSelection`), `transferStallSelection: spread-drops`; every other point runs its default. Fixtures run defaults unless their definition
 says otherwise (`scenario/fixtures/definitions.ts`).
 
 ## Selecting strategies
@@ -282,7 +282,7 @@ No files move. To replace a module, swap its strategies or pass custom handlers;
 
 1. Add a named entry `{ description, handler }` (or `tunable(description, params, make)` for tunable constants) to `strategies.<dp>.strategies` in `engine/decisions/strategies.ts`
    (put a non-trivial body in the point's `*Strategies.ts` file). Keep it to a handful per point (the registry comment says
-   1 to 3; `shcDispatch` has 5, `wtpPadSelection` 4).
+   1 to 3; `shcDispatch` has 5, `wtpPadSelection` 5).
 2. It must be synchronous and pure: payload in, reply out. No `Math.random` (use `request.random` where the request has
    it), no reading `query` for anything a remote TOS could not know.
 3. If it needs data the request lacks, add an optional field sent only when this strategy is selected (the pattern of

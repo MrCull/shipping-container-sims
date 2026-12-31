@@ -73,16 +73,17 @@ export function balancedPad(
 
 /**
  * The block `balanced` picks, but in it the free pad nearest the stacks (highest Z), so that the row behind fills before the one an
- * SHC drives over to reach it. In a row, a pad with no box in front of it comes first, then the one nearest the box; ties by list order.
+ * SHC drives over to reach it. In a row, a pad comes last where the SHC drives over a box to reach it, or where its box would stand in front
+ * of a pad still empty (another SHC is on its way there); then the nearest across; ties by list order.
  */
 export function balancedStackFirstPad(req: WtpPadSelectionRequest, w?: Parameters<typeof balancedPad>[1]): string | null {
   const picked = balancedPad(req, w)
   const blockId = req.wtpPads.find((p) => p.id === picked)?.blockId
   const inBlock = req.wtpPads.filter((p) => p.blockId === blockId)
-  const drivesOver = (p: ShcDispatchPad) => (inBlock.some((o) => o.x === p.x && o.z < p.z && o.occupiedBy !== null) ? 1 : 0)
+  const inTheWay = (p: ShcDispatchPad) => inBlock.some((o) => o.x === p.x && ((o.z < p.z && !isFree(o)) || (o.z > p.z && o.occupiedBy === null)))
   const [best] = inBlock
     .filter(isFree)
-    .sort((a, b) => b.z - a.z || drivesOver(a) - drivesOver(b) || Math.abs(a.x - req.x) - Math.abs(b.x - req.x))
+    .sort((a, b) => b.z - a.z || Number(inTheWay(a)) - Number(inTheWay(b)) || Math.abs(a.x - req.x) - Math.abs(b.x - req.x))
   return best?.id ?? null
 }
 

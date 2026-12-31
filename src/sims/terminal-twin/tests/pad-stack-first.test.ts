@@ -1,6 +1,6 @@
 /** `balanced-stack-first` pad selection: the block `balanced` picks, and in it the row nearest the stacks first. London Gateway uses it. */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, getStrategy, laneGraphOf, type WtpPadSelectionRequest } from '../engine'
+import { createSimulation, getStrategy, laneGraphOf, parsePlaceId, type WtpPadSelectionRequest } from '../engine'
 import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
 
 type Pad = WtpPadSelectionRequest['wtpPads'][number]
@@ -33,6 +33,10 @@ describe('balanced-stack-first', () => {
     expect(ask({ 'B01-front1': box, 'B01-rear2': box })).toBe('B01-rear1')
   })
 
+  it('puts a box in front of one already there rather than in front of a pad another SHC is on its way to', () => {
+    expect(ask({ 'B01-rear1': { claimedBy: 'S2' }, 'B01-rear2': box })).toBe('B01-front2')
+  })
+
   it('leaves the choice of block to `balanced`, and says so when nothing is free', () => {
     expect(ask({}, { B01: { fill: 0.9, queued: 0 }, B02: { fill: 0.3, queued: 0 } })).toBe('B02-rear1')
     expect(ask(Object.fromEntries(['B01', 'B02'].flatMap((b) => ['front1', 'front2', 'rear1', 'rear2'].map((p) => [`${b}-${p}`, box]))))).toBeNull()
@@ -52,7 +56,7 @@ describe('presets', () => {
     sim.runUntil({ time: 3 * 3600 })
     const rowOf = new Map(laneGraphOf(config).pads.map((p) => [p.id, p.row]))
     const rows = [0, 0]
-    for (const e of sim.eventLog()) if (e.type === 'ShcDroppedAtWtp') rows[rowOf.get(e.payload.wtpPadId)!]++
+    for (const e of sim.eventLog()) if (e.type === 'ShcDroppedAtWtp') rows[rowOf.get(parsePlaceId(e.payload.wtpPadId).placeId)!]++
     expect(rows[0] + rows[1]).toBeGreaterThan(20)
     expect(rows[1]).toBeGreaterThan(rows[0])
     expect(sim.firstError).toBeNull()

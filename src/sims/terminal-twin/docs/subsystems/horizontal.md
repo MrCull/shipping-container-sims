@@ -19,7 +19,7 @@ side and load preparation are [yard.md](yard.md). Terms: [GLOSSARY.md](../../../
 | `engine/kinematics.ts` | Axis profiles, `cornerSpeedCap`, `travelTime` |
 | `engine/predictions.ts` | `predictedReady` (quay and ASC predictions) for pre-dispatch |
 | `engine/subsystems/loadPrep.ts` | Creates export load jobs (`createLoadShcJob`) |
-| `engine/decisions/strategies.ts` | `shcDispatch` and `wtpPadSelection` built-ins, `PAIRING_RADIUS_M`, `balancedPad` |
+| `engine/decisions/strategies.ts` | `shcDispatch` and `wtpPadSelection` built-ins, `PAIRING_RADIUS_M`, `balancedPad`, `balancedStackFirstPad` |
 
 ## Config and defaults
 
@@ -238,7 +238,7 @@ with boxes that had no slot).
 `BALANCED_FILL_M` 6000 x block fill + `BALANCED_QUEUED_M` 60 x queued ASC jobs; request carries `blockLoad`; spreads a
 vessel's discharge over blocks; TTI presets). A pad is free when neither occupied nor claimed (so `block-full` pads are
 skipped). `balanced-stack-first` (London Gateway): the block `balanced` picks, then in it the free pad nearest the stacks; within that
-row one with no box in front of it first, then the nearest across.
+row, last come pads reached over a box and pads in front of one still empty; then the nearest across.
 
 ## Trip planning (`TripBuilder`)
 

@@ -29,6 +29,7 @@ Copy one of the checked-in examples in `experiments/`:
 |---|---|---|
 | [`experiments/pad-selection-baseline.json`](../experiments/pad-selection-baseline.json) | Strategy study: `wtpPadSelection` `balanced` (the preset's choice) against `nearest-box` on the TTI Algeciras baseline preset. Primary `grossMovesPerHour`, guard `truckTurnaroundS` within 5 %. | 2 configs x 10 seeds x (2 h warm-up + 24 h) |
 | [`experiments/peak-day-change.json`](../experiments/peak-day-change.json) | For `--before`: gross moves per hour on the peak day, guards on truck turnaround and SHC driving. | 2 sides x 8 seeds x 12 h |
+| [`experiments/london-pad-rows.json`](../experiments/london-pad-rows.json) | Strategy study: `wtpPadSelection` `balanced-stack-first` (the preset's choice) against `balanced` on London Gateway's peak day. | 2 configs x 8 seeds x (1 h warm-up + 4 h), about 20 minutes |
 | [`experiments/yard-shc-grid.json`](../experiments/yard-shc-grid.json) | Grid: `yardAllocation` (`nearest-wtp`, `grouped`) x two or four SHCs on the short `shc-paired-dual-cycle` fixture, each against the fixture as it is. `warmUpS: 0`, because the default 2 h warm-up would use up the fixture's whole workload. | 5 configs x 3 seeds x 1 h, about 2 s |
 
 ```
