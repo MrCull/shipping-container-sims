@@ -28,7 +28,7 @@ const lead = computed((): string => {
   const name = train ? trainName(train.id, props.config) : ''
   const now = lastHour.train > 0 ? t('gatehouse.land.lead.train', { n: num(lastHour.train), of: num(lastHour.all), all: num(shuttles.value) }) : t('gatehouse.land.lead.trucks', { of: num(lastHour.all), all: num(shuttles.value) })
   if (!train) return now
-  return `${now} ${train.comesS === null ? t('gatehouse.land.lead.left', { name, n: num(train.left), of: num(train.of) }) : t('gatehouse.land.lead.next', { name, time: trainClock(store.fmt, store.choice.startDateTime, train.comesS, props.book.nowS), of: num(train.of) })}`
+  return `${now} ${train.comesS === null ? t('gatehouse.land.lead.left', { name, n: num(train.left) }) : t('gatehouse.land.lead.next', { name, time: trainClock(store.fmt, store.choice.startDateTime, train.comesS, props.book.nowS), of: num(train.of) })}`
 })
 
 const total = (h: LandHour): number => h.done.truck + h.done.train + h.due.truck + h.due.train

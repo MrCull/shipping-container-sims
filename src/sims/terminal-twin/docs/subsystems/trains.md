@@ -79,7 +79,8 @@ train use serials from 700000.
 
 ## Not modelled
 
-Shunting and the locomotive's moves, more than one track, moving boxes between wagons by hand, dangerous goods, and boxes booked
+Shunting and the locomotive's moves, trains on more than one track (`tracks` lays and draws more, as at the rail terminal beside TTI,
+but every train here uses the first), moving boxes between wagons by hand, dangerous goods, and boxes booked
 on a train after the start.
 
 Tests: `tests/trains.test.ts`, `tests/trains-screens.test.ts`; fixtures `train-in-and-out` and `train-double-stacked`.

@@ -18,6 +18,12 @@ const top = computed(() => props.rail.maxStack * LAYER + 1)
 const aboard = computed(() => (isHere(props.train) ? props.train.boxes.filter((b) => b.place === 'train' && b.wagon !== null) : []))
 const place = computed(() => (width.value - LOCO) / props.row.length)
 const rowY = computed(() => top.value + 15)
+/** The locomotive from the side: a cab at both ends behind flat wagons, a hood and one cab behind wells. */
+const loco = computed(() =>
+  props.rail.maxStack === 1 || spec.value.deckSlots.length === 1
+    ? { body: 'M0 2.4v-4.6l1.9-4.6h18.6l1.9 4.6v4.6z', panes: 'M1.2-2.8l1.2-2.9h.6v2.9zM3.8-5.7h1.4v2.6h-1.4zM17.2-5.7h1.4v2.6h-1.4zM21.2-2.8l-1.2-2.9h-.6v2.9zM7-5.4h2.2v2h-2.2zM10.1-5.4h2.2v2h-2.2zM13.2-5.4h2.2v2h-2.2z' }
+    : { body: 'M0 2.4v-1.4h.8v-6.2h1v-1.3h4v1.3h7.6v-1.6h4.6v3.4h2.4l1.2 1.6v2.8h.8v1.4z', panes: 'M14.4-5.9h1.5v1.9h-1.5zM16.6-5.9h.9v1.9h-.9zM2.2-6h3.2v1.2h-3.2z' },
+)
 const label = computed(() => t('info.train.trackSays', { on: aboard.value.length, row: props.row.filter((p) => p.containerId !== null).length, of: props.row.length }))
 </script>
 
@@ -50,12 +56,12 @@ const label = computed(() => t('info.train.trackSays', { on: aboard.value.length
             height="1.4"
           />
           <circle
-            v-for="x in [3.4, 5.8, pitch - 5.8, pitch - 3.4]"
+            v-for="x in [2.8, 5.5, pitch - 5.5, pitch - 2.8]"
             :key="x"
             class="deck"
             :cx="x"
             cy="4"
-            r="1.4"
+            r="1.3"
           />
           <text
             :x="pitch / 2"
@@ -73,10 +79,24 @@ const label = computed(() => t('info.train.trackSays', { on: aboard.value.length
           :height="LAYER - 0.4"
           rx="0.5"
         />
-        <path
-          class="deck"
-          :d="`M${width - LOCO + 1} ${top + 4.5}v-9.5h18l3 4v5.5z`"
-        />
+        <g :transform="`translate(${width - LOCO + 0.6} ${top})`">
+          <path
+            class="deck"
+            :d="loco.body"
+          />
+          <path
+            class="pane"
+            :d="loco.panes"
+          />
+          <circle
+            v-for="x in [3.6, 6.3, 9, 13.4, 16.1, 18.8]"
+            :key="x"
+            class="deck"
+            :cx="x"
+            cy="4"
+            r="1.4"
+          />
+        </g>
       </template>
       <rect
         v-for="(p, i) in row"
@@ -124,6 +144,10 @@ svg {
 
 .deck {
   fill: var(--tt-text-muted);
+}
+
+.pane {
+  fill: var(--tt-surface);
 }
 
 .rail {

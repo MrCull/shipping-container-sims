@@ -9,16 +9,9 @@ import { patchFloodlight, patchLandAtNight } from './floodlight'
 import { patchStackShade } from './stackShade'
 import { surfaceTextures } from './surfaceTextures'
 
-export type GroundKind = 'concrete' | 'grass' | 'asphalt' | 'country' | 'gravel'
+export type GroundKind = 'concrete' | 'grass' | 'asphalt' | 'country'
 
 const DETAIL: Record<GroundKind, string> = {
-  // the bed of a railway track: single stones close by, an even brown-grey from afar
-  gravel: /* glsl */ `
-  float close = 1.0 - smoothstep(50.0, 220.0, length(vViewPosition));
-  float stone = texture2D(groundNoise, vGround.xz / 2.3).r;
-  float grit = texture2D(groundNoise, vGround.zx / 0.9 + 0.37).r;
-  diffuseColor.rgb *= 0.55 + 0.6 * texture2D(groundNoise, vGround.xz / 41.0).r + close * (1.4 * (stone - 0.5) + 1.1 * (grit - 0.5));
-  diffuseColor.rgb *= mix(vec3(1.0), vec3(1.12, 0.98, 0.84), smoothstep(0.5, 0.62, stone));`,
   concrete: /* glsl */ `
   float broadStain = texture2D(groundNoise, vGround.xz / 90.0).r;
   float stain = texture2D(groundNoise, vGround.zx / 13.0).r;

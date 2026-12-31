@@ -1671,7 +1671,7 @@ const en = {
   'gatehouse.view.land': 'Trucks and trains',
   'gatehouse.land.lead.train': 'In the last hour {n} of the {of} boxes the {all} shuttles here moved were for trains.',
   'gatehouse.land.lead.trucks': 'In the last hour the {all} shuttles here moved {of} boxes, all for trucks.',
-  'gatehouse.land.lead.left': '{name} still needs {n} of its {of} boxes moved.',
+  'gatehouse.land.lead.left': 'They still have {n} boxes to carry for {name}.',
   'gatehouse.land.lead.next': '{name} comes at {time}, with {of} boxes to move.',
   'gatehouse.land.hours': 'Boxes the {n} shuttles move, each hour',
   'gatehouse.land.for.truck': 'For trucks',

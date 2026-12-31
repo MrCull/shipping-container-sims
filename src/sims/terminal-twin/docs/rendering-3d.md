@@ -808,11 +808,16 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - **Truck places (`modules/handoverGround.ts`, #577, only with `landside.handover`):** paving, painted places, parking bays, the ground pads at
   the blocks and a warning line between the trucks and the shuttles. The shuttles are the SHC kind with plates 101 up (`landCarrierView`), the
   trucks' apron covers both roads and there is no turnaround (`landsideRenderer.ts`).
-- **Trains (`modules/railKit.ts`, `modules/reachStacker.ts`, `modules/stackerModels.ts`, `modules/equipmentKinds/{train,stacker}.ts`, #564, only with `rail`):** the track, flat and well wagons, the
-  locomotives and the reach stackers are built from code; the row and the pad belong to `handoverGround`. A train is one entity
-  with an offset along the track (`SceneModel.trainOffset`, null while it is out of sight), its boxes follow it through their wagon
-  places. A stacker's pose has a lane position, a heading, a reach and a lift (`stackerPose`).
-  The track lies in a bed of stone (`withGroundDetail` kind `gravel`) between two kerbs.
+- **Trains (`modules/equipmentKinds/train.ts`, `modules/trainModels.ts`, `modules/railTrack.ts`, #564, only with `rail`):** the locomotive,
+  wagons and sleepers are models ([assets-pipeline.md](assets-pipeline.md#trains)), loaded once the scenario has trains; flat wagons bring the
+  European set, wells the American one. Every mesh is instanced: the full model within 65 m of the camera (times `lodScale`), a plain one
+  beyond, sleepers with clips within 26 m. A train is one entity with an offset along the track (`SceneModel.trainOffset`, null while it is
+  out of sight); its boxes follow it through their wagon places. White lamps lead and red ones close the train, day and night.
+- **Track:** rails with a real section (`railGeometry`), Iberian gauge under flat wagons, a bed of stone whose picture repeats with colours
+  that do not (`stoneBed`). `RailConfig.tracks` lays more beside it: the trains here use the first, empty wagons wait on the last.
+  `handoverGround` paints the pale concrete, `mastSpots` puts masts behind the last track.
+- **Reach stackers (`modules/reachStacker.ts`, `modules/railKit.ts`, `modules/stackerModels.ts`, `modules/equipmentKinds/stacker.ts`):** built from
+  code, their spreader and boom end from a model. A stacker's pose has a lane position, a heading, a reach and a lift (`stackerPose`).
 - **Truck places beside the gate (`modules/truckPlaceSigns.ts`, #577):** a number painted in front of every place and a driver's shelter beside
   its cab. `tests/truck-path.test.ts` checks that no truck touches a shelter; move one only with that test.
 - **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no

@@ -159,7 +159,7 @@ export class AtmosphereRig {
     this.mastGlow.visible = false
     scene.add(this.mastGlow)
 
-    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length + model.stackerIds.length
+    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length
     this.equipPositions = new Float32Array(Math.max(1, equipIds) * 3)
     const equipGeo = new THREE.BufferGeometry()
     equipGeo.setAttribute('position', new THREE.BufferAttribute(this.equipPositions, 3))
@@ -306,7 +306,6 @@ export class AtmosphereRig {
     }
     for (const id of model.stackerIds) {
       const p = model.stackerPose(id, t)
-      put(p.x, 4.6, p.z)
       for (const yaw of [p.yaw, p.yaw + Math.PI]) lights.put(p.x + Math.cos(yaw) * STACKER_BUMPER_M, p.z - Math.sin(yaw) * STACKER_BUMPER_M, yaw)
     }
     const { rail } = model

@@ -65,7 +65,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch` |
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, handover ([subsystems/landside.md](subsystems/landside.md)) |
-| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover` |
+| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover` |
 | `display?` | `{ locale, units }` written by the browser (`i18n/display.ts#runConfigFor`) |
 
 Builder methods (`ScenarioBuilder`): `seed startAt clockStart quay layout stsKinematics moveVariation sts vesselCall

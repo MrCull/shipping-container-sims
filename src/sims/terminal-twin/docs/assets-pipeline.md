@@ -37,6 +37,8 @@ assets/
       shc.py, shc_meta.py      asc.py, asc_meta.py      sts.py, sts_atlas.py
       truck.py, truck_meta.py  vessels.py, vessel_liveries.py
       infrastructure.py, infrastructure_meta.py
+      trains.py                locomotives, wagons, sleepers and their sidecars; rail_kit.py bakes them, rail_drawing.py paints the liveries,
+                               ballast.py photographs a bed of broken stones
   models/<group>/              committed: <asset>.glb, <asset>.meta.json, atlas JSON, previews/*.webp
   sounds/                      cue MP3s (copied from available-media) and synthesized WAVs
 cli/assets/
@@ -49,7 +51,7 @@ dev/AssetViewer.vue, assetViewerScene.ts, assetViewerApi.ts    ?viewer=<asset>|y
 ```
 
 Groups (`GROUPS` in both `cli/assets/build.ts` and `assets/generators/build.py`): `containers`, `hero`, `hero-equipment`, `shc`, `asc`, `sts`,
-`trucks`, `vessels`, `infrastructure`. A new group must be added to both lists.
+`trucks`, `vessels`, `trains`, `infrastructure`. A new group must be added to both lists.
 
 ## Setup (once)
 
@@ -113,7 +115,7 @@ Format rules:
 ## Budgets and `tt:assets:check`
 
 `assets/budgets.json` holds per-kind budgets (per LOD subtree), `requiredNodes`, `maxFileBytes`, the library total
-`libraryMaxBytes` (15 MB), `requiredMetaFields`, and named `groups`. `pnpm run tt:assets:check`
+`libraryMaxBytes` (20 MB; a scenario with trains loads one locomotive, one wagon and one track, about 5 MB, and others none), `requiredMetaFields`, and named `groups`. `pnpm run tt:assets:check`
 (`cli/assets/budgetCheck.ts#checkAssetLibrary`) reads only each GLB's JSON chunk. It runs in `pnpm test`
 (`tests/asset-budgets.test.ts`) and as its own step in `.github/workflows/pr-checks.yml`. It fails on:
 
@@ -130,6 +132,9 @@ Budgets and current counts (from `tt:assets:check`, triangles / draw calls):
 | Kind | Budget LOD0 | Budget LOD1 | Budget LOD2 | File max | Current |
 |---|---|---|---|---|---|
 | `container` | 450 / 3 | 12 / 1 | | 400 KB | 188 / 3, 12 / 1 at every size; about 135 KB each (mostly the 2048 livery atlas) |
+| `train-loco` | 90 000 / 3 | 14 000 / 1 | | 2.6 MB | Euro 4000 53 484 / 3 and 8 572 / 1; SD70ACe about 41 000 / 3 and 5 600 / 1; 2.0 to 2.2 MB (see Trains) |
+| `train-wagon` | 40 000 / 3 | 4 500 / 1 | | 1.8 MB | flat 32 244 / 1 and 2 920 / 1; well about 26 000 / 3 and 1 600 / 1; 1.4 to 1.6 MB |
+| `train-track` | 1 300 / 2 | | | 1.0 MB | one sleeper 1 188 and the ballast picture; 0.9 MB |
 | `hero-container` | 520 / 3 (per face, LOD0 only) | | | 60 KB | 82 to 458 triangles, 2 to 3 draw calls; 20 to 29 KB per face (see Hero container faces) |
 | `hero-equipment` | 8 000 / 12 (per spreader, LOD0 only) | | | 300 KB | STS 2 408 / 12, ASC 2 512 / 7, SHC 2 584 / 7; 59 to 63 KB (see Hero spreaders) |
 | `hero-shc` | 30 000 / 12 (LOD0 only) | | | 1.2 MB | 28 980 / 12; about 435 KB (see Hero SHC body) |
@@ -149,6 +154,19 @@ Budgets and current counts (from `tt:assets:check`, triangles / draw calls):
 Group `tti-surroundings`: the four `scenery-*` assets, 8 000 triangles and 4 draw calls in all.
 It must equal `SURROUNDINGS` in `terminals/tti-algeciras/constants.ts` (`tests/surroundings.test.ts`). Library: 53
 assets, 5.83 MB. Draw calls in a budget are primitives in the GLB; the renderer may instance or merge them (see rendering-3d).
+
+## Trains
+
+`trains.py` models named machines: a Vossloh Euro 4000 (Spanish class 335) with 60 ft Sgnss wagons on Y25 bogies, and an EMD
+SD70ACe with 40 ft wells for terminals that may double stack. Unlike the other groups each mesh is unwrapped and **baked** in Cycles:
+its own colour (livery, dust, rust, worn edges), occlusion-roughness-metal and normal maps, 512 to 2 048 px. That costs file size
+and gives one draw call a mesh. The sidecars name each machine and the source of its measures; no photograph was read or copied.
+
+- A part alone: `TT_TRAINS_ONLY=loco-eu,wagon-flat pnpm run tt:assets --only trains --no-previews ...`. The build replaces the whole
+  group, so bring the other files back with `git checkout` afterwards. All six take about 8 minutes on 4 cores.
+- Nodes: `body`, `bogie` (placed at both `attachPoints`), `glass` (no maps, its material is made in `equipmentKinds/train.ts`), `far`;
+  `wagon`, `truck` and `end` (wells only), `far`; `sleeper`, `ballast` (a flat piece that repeats every `bedM[0]`).
+- Coplanar faces bake black: let one stand out by a centimetre.
 
 ## Rig and sidecar conventions
 
