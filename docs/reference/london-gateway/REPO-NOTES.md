@@ -34,20 +34,20 @@ The pack was checked against engine 0.92.0 at commit 4c8485d. #598 then split te
 
 The steps are in `src/sims/terminal-twin/docs/scenarios-and-persistence.md`, "Add a terminal or a version".
 
-## Checked against the code (engine 0.94.0)
+## Checked against the code (updated with #602's first step)
 
 | Need | Today | So |
 |---|---|---|
 | 1,690 m, 16 STS, 39 blocks, 60 SHCs | Limits are 3,000 m, 24, 40 and 120 (`scenario/limits.ts`) | Fits. It is above the stress warnings (12 STS, 24 blocks, 40 SHCs), so measure the frame rate |
 | 49 blocks with berth 5 | 40 at most | Raise the limit before berth 5 |
 | Trucks served at the block end | The default when `landside.handover` is absent | Works. Leave out the layout's `truckArea` |
-| 6 truck bays a block | 5 at most: they must fit the 25.4 m crane span at 4.5 m pitch | The real crane is about 30 m wide, so six fit there |
-| Gate in the west (high X) | `buildLandsideGraph` puts it next to the lowest X, the east here | Engine work: #602 |
-| Blocks of different length, in two groups | `BlockConfig` takes any `x` and `bays`; `TerminalLayout` gives all the same | Ran 6 simulated hours with no broken rule: #602 |
+| 6 truck bays a block | Six with ten rows (`yard.rows: 10`) | Done: #602 |
+| Gate in the west (high X) | `gate.end: 'high-x'` | Done: #602 |
+| Blocks of different length, in two groups | `BlockConfig` takes any `x` and `bays`; `TerminalLayout.blockBays` and `yardPlacement.at` too | Done: #602 |
 | Trains | `railProblems` refuses trains without `landside.handover` | Engine work: #600 |
 | Rail gantries, trains side by side, two rail areas | Reach stackers only, trains on the first track only, 4 tracks at most, one rail area | Engine work: #602 |
 | Cassettes | None | Engine work: #602 |
-| 10 rows a block | Fixed at 8 (`BLOCK_ROWS`) | Engine work, or a simplification to name on screen: #602 |
+| 10 rows a block | `yard.rows`, 8 to 10 | Done: #602 |
 
 ## Conflicts to keep in mind
 

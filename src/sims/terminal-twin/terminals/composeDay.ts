@@ -40,13 +40,14 @@ export function composeDay(terminal: Pick<CatalogueTerminal, 'id'>, version: Rea
     .queueAreas(layout.queueAreas)
     .decisions({ points: { shcDispatch: { strategy: 'chained-nearest' }, wtpPadSelection: { strategy: 'balanced' }, transferStallSelection: { strategy: 'spread-drops' } } })
     .ascsPerBlock(layout.ascsPerBlock)
-    .cargo({ ...(day.lines ? { lines: day.lines } : {}), ...(day.reeferShare !== undefined ? { reeferShare: day.reeferShare } : {}) })
+    .cargo({ ...(day.sizeMix ? { sizeMix: day.sizeMix } : {}), ...(day.emptyShare !== undefined ? { emptyShare: day.emptyShare } : {}), ...(day.lines ? { lines: day.lines } : {}), ...(day.reeferShare !== undefined ? { reeferShare: day.reeferShare } : {}) })
     .yardStart({ ...day.yardStart, importsReadyPct: IMPORTS_READY_PCT })
     .landside({
       // #525: the run's ships are all here within hours, so the exports trucks bring are for ships of the days after
       exportsForLaterCalls: true,
-      hourlyProfile: DEFAULT_HOURLY_PROFILE.map((n) => Math.round(n * day.truckScale)),
-      gate: { ...layout.gate, oogLane: true },
+      hourlyProfile: (day.truckProfile ?? DEFAULT_HOURLY_PROFILE).map((n) => Math.round(n * day.truckScale)),
+      gate: { oogLane: true, ...layout.gate },
+      ...(layout.truckRoad ? { truckRoad: layout.truckRoad } : {}),
       ...(day.appointments ? { appointments: day.appointments } : {}),
       ...(day.holding ? { holding: day.holding } : {}),
       ...(layout.truckArea ? { handover: { kind: 'gate-area', ...layout.truckArea, carriers: landShuttles } } : {}),
@@ -68,14 +69,15 @@ export function composeDay(terminal: Pick<CatalogueTerminal, 'id'>, version: Rea
     b.sts(s.id, { gantryX: s.gantryX, groundPositions: s.groundPositions, ...(craneClass ? { craneClass } : {}) })
   }
   // two racks take the room of one bay, so that the blocks end in line
-  const rackedBays = (id: string): { bays: number; reeferRacks?: number } => {
+  const rackedBays = (id: string, blockBays: number): { bays: number; reeferRacks?: number } => {
     const racks = layout.reeferRacks ? (layout.reeferRacks[id] ?? 1) : 0
-    return racks > 0 ? { bays: layout.bays - Math.round(((racks - 1) * RACK_GAP_M) / BAY_PITCH_M), reeferRacks: racks } : { bays: layout.bays }
+    return racks > 0 ? { bays: blockBays - Math.round(((racks - 1) * RACK_GAP_M) / BAY_PITCH_M), reeferRacks: racks } : { bays: blockBays }
   }
   deriveBlockXs(layout.quayM, layout.blocks, layout.yardPlacement).forEach((x, i) => {
     const id = `B${String(i + 1).padStart(2, '0')}`
-    b.block(id, { x, wtpPads: layout.padsPerRow, tiers: layout.tiers, ...rackedBays(id) })
+    b.block(id, { x, wtpPads: layout.padsPerRow, tiers: layout.tiers, ...(layout.truckPlaces ? { transferStalls: layout.truckPlaces } : {}), ...rackedBays(id, layout.blockBays?.[i] ?? layout.bays) })
   })
+  if (layout.rows) b.yardRows(layout.rows)
   if (layout.yardPlacement) b.yardPlacement(layout.yardPlacement)
   return {
     ...b.build(),

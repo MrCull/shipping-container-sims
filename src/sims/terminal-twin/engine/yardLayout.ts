@@ -4,7 +4,7 @@
  * A block lies perpendicular to the quay. Plan view (Z grows landside):
  *
  *   WTP pads (z = wtpZ)  →  stack bays 1…N along Z  →  transfer stalls (TT-13)
- *   8 rows across X, centred on the block's X. The ASC gantry runs along Z on
+ *   8 rows (or `YardConfig.rows`) across X, centred on the block's X. The ASC gantry runs along Z on
  *   rails either side, its trolley spans the rows (and the WTP pads), its hoist
  *   lowers the spreader into a stack.
  *
@@ -16,8 +16,20 @@ import type { BlockConfig, ContainerSize, ScenarioConfig } from '../scenario/typ
 import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
 import { apronLayout, lastPadRowZ } from './laneGraph'
 
-/** Rows across the block, fixed by the 25.4 m ASC span. */
+/** Rows across a block unless the terminal has other blocks (`YardConfig.rows`): what the 25.4 m ASC span takes. */
 export const BLOCK_ROWS = 8
+/** Between the rails of a yard crane over blocks of `BLOCK_ROWS` rows (m). */
+export const ASC_SPAN_M = 25.4
+/** [A] What a yard crane is wider per extra row (m): 30.6 m over ten rows, measured about 30 m at London Gateway (#602). */
+const ASC_SPAN_PER_ROW_M = 2.6
+/** Rows across the blocks of a terminal. */
+export const yardRows = (config: Pick<ScenarioConfig, 'yard'>): number => config.yard?.rows ?? BLOCK_ROWS
+/** How much wider than the usual crane the yard crane of a block with this many rows is (m). */
+export const extraSpanM = (rows: number): number => (rows - BLOCK_ROWS) * ASC_SPAN_PER_ROW_M
+/** Between the rails of the yard crane over a block (m). */
+export const ascSpanM = (rows: number): number => ASC_SPAN_M + extraSpanM(rows)
+/** Truck places side by side that fit under the yard crane at a block's landside end. */
+export const maxTransferStalls = (rows: number): number => Math.floor(ascSpanM(rows) / STALL_PITCH_M)
 export const ROW_PITCH_M = 2.9
 /** [A] One 20 ft bay (box 6.06 m + gap). */
 export const BAY_PITCH_M = 6.7
@@ -156,13 +168,13 @@ export function fillFor(b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'> & { rows: 
 }
 
 /** `reservedStacksOf` for a block with racks: the share of the places beside them and of the others each, in pairs that line up with the racks. */
-function reservedOf(bays: number, racks: number, share: number): boolean[] {
-  const key = `${bays}|${racks}|${share}`
+function reservedOf(bays: number, rows: number, racks: number, share: number): boolean[] {
+  const key = `${bays}|${rows}|${racks}|${share}`
   let out = reservedCache.get(key)
   if (!out) {
     const beside = BAYS_PER_RACK * racks
-    const part = (n: number) => (n > 0 ? Object.assign(new Array<boolean>(n * BLOCK_ROWS).fill(false), reservedStacksOf(n, BLOCK_ROWS, share)) : [])
-    out = racks === 0 || share <= 0 ? reservedStacksOf(bays, BLOCK_ROWS, share) : [...part(bays - beside), ...part(beside)]
+    const part = (n: number) => (n > 0 ? Object.assign(new Array<boolean>(n * rows).fill(false), reservedStacksOf(n, rows, share)) : [])
+    out = racks === 0 || share <= 0 ? reservedStacksOf(bays, rows, share) : [...part(bays - beside), ...part(beside)]
     reservedCache.set(key, out)
   }
   return out.slice()
@@ -175,12 +187,13 @@ export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec
   const { wtpZ } = apron
   const lastPadZ = lastPadRowZ(apron)
   const bays = block.bays ?? DEFAULT_BLOCK_BAYS
+  const rows = yardRows(config)
   const reeferRacks = block.reeferRacks ?? 0
   return {
     id: block.id,
     x: block.x,
     bays,
-    rows: BLOCK_ROWS,
+    rows,
     tiers: block.tiers ?? DEFAULT_BLOCK_TIERS,
     wtpPads: block.wtpPads,
     transferStalls: block.transferStalls ?? DEFAULT_TRANSFER_STALLS,
@@ -189,7 +202,7 @@ export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec
     wtpZ,
     lastPadZ,
     firstBayZ: lastPadZ + FIRST_BAY_GAP_M + BAY_PITCH_M / 2,
-    reserved: reservedOf(bays, reeferRacks, config.yard?.reserveShare ?? 0),
+    reserved: reservedOf(bays, rows, reeferRacks, config.yard?.reserveShare ?? 0),
   }
 }
 
@@ -217,7 +230,7 @@ export function parseYardSlotId(id: string): YardCell {
 }
 
 /** X of a row's centre line. */
-export const rowX = (block: Pick<BlockSpec, 'x'>, row: number): number => block.x + (row - (BLOCK_ROWS + 1) / 2) * ROW_PITCH_M
+export const rowX = (block: Pick<BlockSpec, 'x' | 'rows'>, row: number): number => block.x + (row - (block.rows + 1) / 2) * ROW_PITCH_M
 /** What a place along the block depends on. */
 export type BayLine = Pick<YardStacks, 'firstBayZ' | 'bays' | 'reeferRacks'>
 /** Racks between the quay and a bay. */
@@ -381,7 +394,7 @@ export function candidateSlots(stacks: YardStacks): YardCandidate[] {
       // a stack takes the length of its bottom box: only that length goes on it until it is empty
       if (stacks.stackSpans[i] !== 0 && stacks.stackSpans[i] !== span) continue
       if (span === 2 && stacks.stackSpans[i + stacks.rows] !== stacks.stackSpans[i]) continue
-      const x = rowX({ x: stacks.blockX }, row)
+      const x = rowX({ x: stacks.blockX, rows: stacks.rows }, row)
       const z = slotZ(stacks, bay, span)
       out.push({
         slotId: yardSlotId(stacks.blockId, bay, row, h + 1),

@@ -86,7 +86,10 @@ block <-> trailer in a truck stall <-> tractor <-> its bay beside the track <-> 
 - **Roads** (`LandsideGraph.track`): past the last block a tractor leaves the truck road, drives back along a lane of its own 24 m landside of it, and joins
   the road again before the first block. The bays lie beside that lane, `TRACTOR_BAY_PITCH_M` 40 apart, then the stackers' lane and the tracks.
 - **Level crossing** (`railLayout.ts#railCrossingOf`): the trucks' way out crosses the track. A train reserves the zones there while it passes, in and out
-  (`trains.ts#startRun`): trucks wait before it, and a train starts later when a truck has them. At its place it stands clear of the crossing.
+  (`trains.ts#startRun`): trucks wait before it, and a late train starts later when a truck has them. At its place it stands clear of the crossing
+  with its locomotive, and further towards the gate than its bays where the yard is short.
+- **Room** (`railLayout.ts#railFitProblems`, an error of the scenario): the bays must fit along the lane and the train between the gate and the way out. TTI 2028
+  needs 13 of its 22 blocks for its 20 wagons and ten tractors. A gate at the high-X end or a stepped truck road (London Gateway) is refused until it is built.
 - **TTI 2028:** 10 tractors for 2 stackers. On the peak day a trip takes 7 to 8 minutes, and a train of 56 lifts is done 2.2 hours after work starts.
 
 ## Wagons

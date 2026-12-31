@@ -18,7 +18,7 @@
 import type { ContainerSize, RailConfig, ScenarioConfig, WagonType } from '../scenario/types'
 import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
 import { landCarrierGraphOf, type LandPadLayout } from './landCarrierGraph'
-import { hasLandside, landsideGraphOf, railTractorsOf, type LandsideGraph } from './landsideGraph'
+import { BAY_WAY_M, buildLandsideGraph, hasLandside, landsideGraphOf, railTractorsOf, TRACTOR_BAY_PITCH_M, type LandsideGraph } from './landsideGraph'
 
 export interface WagonSpec {
   /** Coupler to coupler (m). */
@@ -100,18 +100,27 @@ export interface RailLayout {
 /** No train arrives earlier than this after the start (s): its boxes need time to come out of the stacks. */
 export const FIRST_TRAIN_S = 1800
 
+/** [A] A train's locomotive with its coupling (m): it stands at the end the train came from. */
+export const LOCOMOTIVE_M = 25
+/** [A] The trucks' way out is closed from when a train is this near to it until it is this far past (m); a standing train keeps as clear of it. */
+export const CROSSING_CLEAR_M = 10
+/** [A] The first wagon stands at least this far from the middle of the nearest gate lane trucks come in by (m). */
+const GATE_CLEAR_M = 10
+
 const cache = new WeakMap<ScenarioConfig, RailLayout | null>()
 
 export function railLayoutOf(config: ScenarioConfig): RailLayout | null {
   let l = cache.get(config)
-  if (l === undefined) cache.set(config, (l = build(config)))
+  if (l === undefined) cache.set(config, (l = build(config, railTractorsOf(config) && hasLandside(config) ? landsideGraphOf(config) : null)))
   return l
 }
 
-function build(config: ScenarioConfig): RailLayout | null {
+/** `graph`: the landside graph where tractors run the boxes, else null. */
+function build(config: ScenarioConfig, graph: LandsideGraph | null): RailLayout | null {
   const rail = config.rail
   const onTrailers = railTractorsOf(config) !== null
-  const row = onTrailers ? (hasLandside(config) ? landsideGraphOf(config).track?.bays : undefined) : landCarrierGraphOf(config)?.row
+  const track = graph?.track
+  const row = onTrailers ? track?.bays : landCarrierGraphOf(config)?.row
   if (!rail || !row || row.length === 0) return null
   const spec = WAGONS[rail.wagonType]
   const trainM = rail.wagons * spec.pitchM
@@ -125,7 +134,10 @@ function build(config: ScenarioConfig): RailLayout | null {
   const rowOf = Array.from({ length: rail.stackers }, (_, s) => row.filter((p) => borders.filter((b) => p.x > b).length === s))
   const trackZ = rowZ + 2 * REACH_M
   const tracksZ = Array.from({ length: rail.tracks ?? 1 }, (_, k) => trackZ + k * TRACK_PITCH_M)
-  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0: mid - trainM / 2, trainM, spec, borders, rowOf, onTrailers }
+  // beside its row, but with its locomotive clear of the trucks' way out across the track
+  const wayOutX = track ? Math.min(...graph!.outLanes.map((l) => l.x)) : Infinity
+  const trainX0 = Math.min(mid - trainM / 2, wayOutX - CROSSING_CLEAR_M - LOCOMOTIVE_M - trainM)
+  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, onTrailers }
 }
 
 /** Centre of a box of `size` on a wagon place, along the track (x), for a train standing at its place. */
@@ -163,11 +175,31 @@ export function railDefaults(rail: RailConfig) {
 
 /** Where the trucks' way out crosses the track (#600): the zones a train takes for itself while it passes, and between which x they lie. Null when nothing crosses. */
 export function railCrossingOf(layout: RailLayout, graph: LandsideGraph): { zones: string[]; x0: number; x1: number } | null {
+  if (!graph.track) return null
+  const wayOutX = Math.min(...graph.outLanes.map((l) => l.x))
   const over = graph.edges.filter((e) => {
     const [a, b] = [graph.nodes[e.from], graph.nodes[e.to]]
-    return e.axis === 'z' && e.zone !== null && a.x > layout.trainX0 + layout.trainM && (a.z - layout.trackZ) * (b.z - layout.trackZ) <= 0
+    return e.axis === 'z' && e.zone !== null && a.x >= wayOutX && (a.z - layout.trackZ) * (b.z - layout.trackZ) <= 0
   })
   if (over.length === 0) return null
   const xs = over.map((e) => graph.nodes[e.from].x)
   return { zones: [...new Set(over.map((e) => e.zone as string))], x0: Math.min(...xs), x1: Math.max(...xs) }
+}
+
+/** What does not fit between the gate and the trucks' way out when tractors run a train's boxes (#600): their bays, the train. A shorter yard has less room. */
+export function railFitProblems(config: ScenarioConfig): string[] {
+  const tractors = railTractorsOf(config)
+  if (!tractors || !config.rail || !hasLandside(config)) return []
+  // not the cached graph: the caller may still change the config it checks
+  const graph = buildLandsideGraph(config)
+  const { track } = graph
+  if (!track) return []
+  const out: string[] = []
+  const laneM = track.offX - track.onX
+  const mostTractors = Math.floor((laneM - 2 * BAY_WAY_M) / TRACTOR_BAY_PITCH_M) + 1
+  if (tractors.count > mostTractors) out.push(`the yard is too short for the bays of ${tractors.count} tractors, it has room for ${Math.max(0, mostTractors)}: add blocks or switch the trains off`)
+  const { trainX0, trainM } = build(config, graph) as RailLayout
+  const gateX = Math.max(...graph.inLanes.map((l) => l.x), graph.oogX ?? -Infinity) + GATE_CLEAR_M
+  if (trainX0 < gateX) out.push(`the yard is ${Math.ceil(gateX - trainX0)} m too short for a train of ${config.rail.wagons} wagons (${Math.round(trainM)} m): add blocks or switch the trains off`)
+  return out
 }

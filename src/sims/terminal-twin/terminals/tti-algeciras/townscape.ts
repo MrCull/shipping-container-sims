@@ -4,14 +4,13 @@
  * aerials (`docs/reference/tti-algeciras/`); [A] every size and place. Seeded, so it is the same on every load.
  */
 import type * as THREE from 'three'
-import { lcg } from '../../modules/backdropGeometry'
+import { lcg, rolling } from '../../modules/backdropGeometry'
 import { FACADE, footprintPoint, MeshPainter, type Footprint } from '../../modules/meshPainter'
 import type { ParkedCar } from '../../modules/parkedCars'
-import type { ParkedTruck } from '../../modules/parkedTrucks'
-import { liveryColours, truckVariantOf } from '../../modules/truckAssets'
+import { parkedTruckAt, type ParkedTruck } from '../../modules/parkedTrucks'
 import type { TreeSpot } from '../../modules/trees'
 import { TTI_GROUND } from './constants'
-import { BUILT_GROUND, inlandM, landHeight, rolling, townDensity } from './landscape'
+import { BUILT_GROUND, inlandM, landHeight, townDensity } from './landscape'
 
 type Random = () => number
 const pick = <T>(random: Random, list: readonly T[]): T => list[Math.floor(random() * list.length)]
@@ -140,29 +139,6 @@ function parkedCar(random: Random, x: number, z: number): ParkedCar {
   return { x: x + (own() - 0.5) * 0.3, z: z + (own() - 0.5) * 0.5, yaw: (own() < 0.6 ? 0 : Math.PI) + (own() - 0.5) * 0.05, paint }
 }
 
-const TRAILERS = ['#e4e4df', '#d3d7d9', '#8e3d30', '#2d5b8c', '#c9c2ae'] as const
-const STRIPES = ['#2f5f92', '#a03329', '#3c6e52', '#c98a2b', '#4a5058'] as const
-/** Trailers dark enough to carry a white stripe. */
-const DARK: readonly string[] = ['#8e3d30', '#2d5b8c']
-
-/** A lorry in its bay, a little off the middle and not quite straight. Which one it is follows from where it stands. */
-function parkedTruck(random: Random, x: number, z: number): ParkedTruck {
-  const { shape, livery } = truckVariantOf(Math.floor(random() * 997))
-  const trailer = pick(random, TRAILERS)
-  const own = lcg(Math.round(x * 7 + z * 131))
-  own()
-  return {
-    x: x + (own() - 0.5) * 0.4,
-    z: z + (own() - 0.5) * 0.9,
-    yaw: (own() - 0.5) * 0.03,
-    shape,
-    livery,
-    cab: liveryColours(livery).cab,
-    trailer,
-    stripe: DARK.includes(trailer) ? '#e4e4df' : pick(own, STRIPES),
-  }
-}
-
 /** Row of parked vehicles along x, about `fill` of the bays taken, with painted bay lines. */
 function addParking(p: MeshPainter, random: Random, x0: number, x1: number, z: number, bay: number, depth: number, fill: number, park: (x: number, z: number) => void): void {
   for (let x = x0; x <= x1; x += bay) {
@@ -201,7 +177,7 @@ export function portGeometry(): { geometry: THREE.BufferGeometry; fields: THREE.
   addPlot(p, plots.truckPark, '#5b5d60')
   const trucks: ParkedTruck[] = []
   const cars: ParkedCar[] = []
-  const parkTruck = (x: number, z: number) => void trucks.push(parkedTruck(random, x, z))
+  const parkTruck = (x: number, z: number) => void trucks.push(parkedTruckAt(random, x, z))
   const left = plots.truckPark.x - plots.truckPark.length / 2 + 8
   const right = plots.truckPark.x + plots.truckPark.length / 2 - 8
   addParking(p, random, left, right, plots.truckPark.z - 49.5, 4, 18, 0.55, parkTruck)

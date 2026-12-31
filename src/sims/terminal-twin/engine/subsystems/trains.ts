@@ -25,7 +25,8 @@ import type { EngineContext, ReactorMap } from '../context'
 import { planSegment, positionAt, type Axis, type MotionSegment } from '../kinematics'
 import { isRowPlaceId } from '../landCarrierGraph'
 import { landsideGraphOf } from '../landsideGraph'
-import { parseWagonPlaceId, railCrossingOf, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, type RailLayout } from '../railLayout'
+import { CONTAINER_HEIGHT_M } from '../../scenario/vesselClasses'
+import { CROSSING_CLEAR_M, LOCOMOTIVE_M, parseWagonPlaceId, railCrossingOf, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, type RailLayout } from '../railLayout'
 import { earliestStart, reserve, type WindowSpec } from '../reservations'
 import { yardGroupingOn } from '../decisions/yardGrouping'
 import { nextRandom } from '../rng'
@@ -379,7 +380,7 @@ function startLift(ctx: EngineContext, train: TrainState, stacker: StackerState,
   const rowM = layout.onTrailers ? TRUCK_DECK_M : 0
   const height = (end: LiftEnd) => (isRowPlaceId(end.id) ? rowM : wagonBaseY(layout, train.wagonBoxes, end.id, (id) => state.containers[id].size))
   // clear of whatever stands in the row, or on the wagons beside it
-  const travelM = (end: LiftEnd) => (isRowPlaceId(end.id) ? (layout.onTrailers ? rowM + 2.9 + 0.5 : TRAVEL_LIFT_M) : RAIL_TOP_M + layout.spec.floorM + layout.spec.deckSlots.length * 2.9 + 0.5)
+  const travelM = (end: LiftEnd) => (isRowPlaceId(end.id) ? (layout.onTrailers ? rowM + CONTAINER_HEIGHT_M['40HC'] + 0.5 : TRAVEL_LIFT_M) : RAIL_TOP_M + layout.spec.floorM + layout.spec.deckSlots.length * 2.9 + 0.5)
   const atRow: WindowSpec[] = []
 
   drive(stacker.x, from.x)
@@ -458,11 +459,6 @@ function finishWork(ctx: EngineContext): void {
   ctx.schedule('TrainWorkDone', state.now, { equipment: [train.id] }, { trainId: train.id, lifts: train.lifts })
   ctx.schedule('TrainReady', state.now + timesOf(ctx).checksS, { equipment: [train.id] }, { trainId: train.id, lateS: Math.max(0, Math.round(state.now + timesOf(ctx).checksS - train.deadlineS)) })
 }
-
-/** [A] A train's locomotive with its coupling (m): it stands at the end the train came from. */
-const LOCOMOTIVE_M = 25
-/** [A] The trucks' way out is closed from when a train is this near to it until it is this far past (m). */
-const CROSSING_CLEAR_M = 10
 
 /** How a train rolls between its place and the line outside, and, where the trucks' way out crosses the track (#600), when it has the crossing: seconds from its start. */
 function trainRun(ctx: EngineContext, trainId: string, fromM: number, toM: number): { segment: MotionSegment; windows: WindowSpec[] } {

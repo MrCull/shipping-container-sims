@@ -7,7 +7,7 @@
 import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from 'vue'
 import { randomSeed, resolveScenario, scenarioCatalogue, useTwinStore } from '../store/twinStore'
 import { fromLocalInputValue, toLocalInputValue } from '../modules/time'
-import { validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
+import { BLOCK_ROWS, validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
 import { startDateOf } from '../modules/startDate'
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_SHC_KINEMATICS, DEFAULT_STS_KINEMATICS, type YardSetup } from '../scenario/builder'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
@@ -155,6 +155,8 @@ function createSetupDraft() {
     }
   })
   const yardBlocks = ref<BlockDraft[]>([])
+  /** Rows a block of the chosen scenario: fixed here, as the yard crane is built for them. */
+  const yardRows = ref(BLOCK_ROWS)
   const ascK = ref<AscKinematics>(copy(DEFAULT_ASC_KINEMATICS))
   /** ASCs per block; the dialog defaults to two (TTI Algeciras), the engine config to one. */
   const ascsPerBlock = ref<1 | 2>(2)
@@ -176,6 +178,7 @@ function createSetupDraft() {
     } catch {
       base = null
     }
+    yardRows.value = base?.yard?.rows ?? BLOCK_ROWS
     yardBlocks.value =
       previous?.blocks.map((b) => ({ ...b })) ??
       (base?.yard?.blocks ?? []).map((b) => ({
@@ -353,7 +356,7 @@ function createSetupDraft() {
     stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, decisions, modes, arrivalStow, loadStowage,
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
-    scenarioBlocks, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
+    scenarioBlocks, yardBlocks, yardRows, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
     edits, edited, changed, undoEdits, draftConfig, check, imperial, speedFactor, accelFactor,
   })
 }

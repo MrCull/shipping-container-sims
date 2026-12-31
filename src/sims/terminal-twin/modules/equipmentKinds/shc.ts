@@ -7,6 +7,7 @@ import { CONTAINER_DIMS } from '../sceneModel'
 import { loadShcModel, ShcRig, SHC_RIG } from '../shcAssets'
 import { SpreaderMotion, spreaderLengthRatio } from '../spreaderMode'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
+import { inLivery, machineLiveryOf } from '../machineLivery'
 import { offerHeroEquipmentAtLod0 } from '../heroEquipmentMount'
 
 /** [A] How fast an empty spreader rises and lowers when the engine gives it no lift motion (m/s of display time). */
@@ -25,8 +26,9 @@ class ShcRenderer implements KindRenderer {
     for (const id of host.model.shcIds) this.addShc(id)
     if (host.model.shcIds.length > 0) {
       loadShcModel().then(
-        (shcModel) => {
+        (loaded) => {
           if (host.isDisposed()) return
+          const shcModel = { source: inLivery(loaded.source, 'shc', machineLiveryOf(host.model.config)) }
           for (const [id, entry] of this.shcs) {
             entry.rig = new ShcRig(shcModel, id)
             entry.group.visible = false

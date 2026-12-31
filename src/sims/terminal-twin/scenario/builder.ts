@@ -161,6 +161,7 @@ export function withYard(config: ScenarioConfig, setup: YardSetup): ScenarioConf
   }
   const ascsPerBlock = setup.ascsPerBlock ?? config.yard?.ascsPerBlock
   if (ascsPerBlock) next.yard.ascsPerBlock = ascsPerBlock
+  if (config.yard?.rows) next.yard.rows = config.yard.rows
   if (config.yard?.placement) next.yard.placement = { ...config.yard.placement }
   if (config.yard?.reserveShare) next.yard.reserveShare = config.yard.reserveShare
   if (config.yard?.loadReleaseAhead) next.yard.loadReleaseAhead = config.yard.loadReleaseAhead
@@ -370,6 +371,13 @@ export class ScenarioBuilder {
   yardReserve(share: number): this {
     this.config.yard ??= { blocks: [] }
     this.config.yard.reserveShare = share
+    return this
+  }
+
+  /** Rows of boxes across every block (`YardConfig.rows`). */
+  yardRows(rows: number): this {
+    this.config.yard ??= { blocks: [] }
+    this.config.yard.rows = rows
     return this
   }
 

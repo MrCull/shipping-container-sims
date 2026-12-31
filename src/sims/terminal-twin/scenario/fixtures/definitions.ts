@@ -937,27 +937,28 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
 
   /**
    * #600: trains where trucks are served at the block ends: four terminal tractors with a trailer run the boxes, between the trucks,
-   * and the trucks' way out crosses the track. The numbers are not TTI values.
+   * and the trucks' way out crosses the track. One place a block, so that tractors and trucks want the same one. The numbers are not TTI values.
    */
   'train-with-tractors': {
     group: 'gate',
     name: 'Train: tractors at the block ends',
     summary: 'Tractors with trailers run a train\'s boxes, between the trucks.',
-    description: 'A train with ten boxes stops beside the bays of four terminal tractors. Two reach stackers lift straight between the wagons and the trailers. The tractors back in at the ends of four blocks, between the trucks. The trucks cross the track on their way out.',
+    description: 'A train with ten boxes stops beside the bays of four terminal tractors. Two reach stackers lift straight between the wagons and the trailers. The tractors back in at the ends of five blocks, which have one place each, between the trucks. The trucks cross the track on their way out.',
     watch: 'Watch a tractor and a truck wait for a place at the same block, and the trucks wait while the train crosses their way out.',
     build: () => {
-      const base = trainScenario('train-with-tractors', 'One train of 8 wagons, 2 reach stackers, 4 terminal tractors, trucks at the ends of 4 blocks', { timetable: [{ arriveClockS: 36_000, departClockS: 43_200 }], carriers: { kind: 'tractors', count: 4 }, rowPlaces: undefined })
+      const base = trainScenario('train-with-tractors', 'One train of 8 wagons, 2 reach stackers, 4 terminal tractors, trucks at the ends of 5 blocks', { timetable: [{ arriveClockS: 36_000, departClockS: 43_200 }], carriers: { kind: 'tractors', count: 4 }, rowPlaces: undefined })
       const [first] = base.yard!.blocks
       const landside = base.landside!
       return {
         ...base,
         endConditions: { simDurationS: 16_200 },
-        yard: { ...base.yard!, blocks: [0, 1, 2, 3].map((k) => ({ ...first, id: `B0${k + 1}`, x: 20 + 40 * k })) },
+        yard: { ...base.yard!, blocks: [0, 1, 2, 3, 4].map((k) => ({ ...first, id: `B0${k + 1}`, x: 20 + 40 * k, transferStalls: 1 })) },
         landside: {
           ...landside,
           handover: undefined,
           gate: { ...landside.gate, outAt: 'far-end' },
-          scripted: Array.from({ length: 24 }, (_, i) => ({ atS: 4000 + i * 240, transaction: (['pickImport', 'dropExport', 'dual', 'dropEmpty'] as const)[i % 4] })),
+          // the last three are on their way out when the train wants to leave
+          scripted: [...Array.from({ length: 24 }, (_, i) => 4000 + i * 240), 14_080, 14_130, 14_180].map((atS, i) => ({ atS, transaction: (['pickImport', 'dropExport', 'dual', 'dropEmpty'] as const)[i % 4] })),
         },
       }
     },

@@ -61,7 +61,7 @@ export function truckVariantOf(n: number): { shape: TruckShape; livery: number }
   return { shape, livery: TRUCK_LIVERIES[shape][(h >>> 16) % TRUCK_LIVERIES[shape].length] }
 }
 
-/** The trucks that run the train's boxes (#600) are one haulier's: a day cab, all in one livery. */
+/** The trucks that run the train's boxes (#600) are one haulier's DAF XF day cabs (`truck-cab-day`), all in one livery: road tractors, as Ineco has them at Algeciras. */
 const RAIL_TRACTOR_VARIANT = 2
 
 /** Cab shape and livery tile for a truck id (`T17`). */

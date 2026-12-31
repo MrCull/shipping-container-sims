@@ -6,6 +6,7 @@ import type { EntityExtras, EntityView, Fact } from '../entityInspector'
 import { STS, stsBoundsYZ } from '../equipmentDims'
 import { stsBeaconOffsets } from '../gantryBeacons'
 import { SpreaderMotion } from '../spreaderMode'
+import { inLivery, machineLiveryOf } from '../machineLivery'
 import { loadStsTemplate, STS_CLASS_ASSETS, StsModel } from '../stsAssets'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 import { offerHeroEquipmentAtLod0 } from '../heroEquipmentMount'
@@ -38,9 +39,10 @@ class StsRenderer implements KindRenderer {
       loadStsTemplate(craneClass).then(
         (template) => {
           if (host.isDisposed()) return
+          const painted = inLivery(template, 'sts', machineLiveryOf(config))
           config.sts.forEach((s, i) => {
             if (stsLimits(config, s.id).craneClass !== craneClass) return
-            const m = new StsModel(template, i, STS_CLASS_ASSETS[craneClass].meta)
+            const m = new StsModel(painted, i, STS_CLASS_ASSETS[craneClass].meta)
             m.root.name = `${s.id}-model`
             host.scene.add(m.root)
             this.stsModels.set(s.id, m)

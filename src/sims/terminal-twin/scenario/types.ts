@@ -106,8 +106,8 @@ export interface AscKinematics {
 }
 
 /**
- * A yard block, perpendicular to the quay: 8 rows across X (fixed by the
- * 25.4 m ASC span), `bays` 20 ft bays along Z, `tiers` high. WTP pads sit at
+ * A yard block, perpendicular to the quay: 8 rows across X (or `YardConfig.rows`; the
+ * ASC span follows from them), `bays` 20 ft bays along Z, `tiers` high. WTP pads sit at
  * the waterside end, transfer stalls (truck handover, TT-13) at the landside end.
  */
 export interface BlockConfig {
@@ -123,7 +123,7 @@ export interface BlockConfig {
   /** Transfer stalls at the landside end (default 5; used by TT-13). */
   transferStalls?: number
   /**
-   * Rows (1-8, counted across X like the yard's other row numbers) with reefer plugs (R19). Reefers are only
+   * Rows (from 1, counted across X like the yard's other row numbers) with reefer plugs (R19). Reefers are only
    * allocated to these rows, at most `REEFER_MAX_TIERS` high. Default none: a block without powered rows takes no
    * reefer. The TTI preset values are unverified (`knowledge-base/dk_ops__tti_algeciras_operations.md`).
    */
@@ -142,10 +142,14 @@ export interface YardPlacement {
   firstBlockX: number
   /** Centre to centre distance of neighbouring blocks. */
   pitchM: number
+  /** Centres of the first blocks one by one, for blocks in groups (#602); more blocks than listed go on at `pitchM` past the last. */
+  at?: number[]
 }
 
 export interface YardConfig {
   blocks: BlockConfig[]
+  /** Rows of boxes across every block (default 8, at most 10). The yard cranes and the room for truck places grow with it (#602). */
+  rows?: number
   /**
    * Where the blocks stand along the quay when the setup dialog derives them (#563); absent = evenly spaced, centred on
    * the quay, at most `BLOCK_PITCH_M` apart.
@@ -761,6 +765,13 @@ export interface GateConfig {
    * the far end of the truck road, past the last block (one road, one way). Without effect while trucks are served beside the gate (`handover`).
    */
   outAt?: 'entrance' | 'far-end'
+  /**
+   * The end of the truck road the gate stands at (#602): beside the first block (`low-x`, default) or beyond the last one (`high-x`).
+   * `high-x` mirrors the whole road, so trucks keep right on it, where they keep left with `low-x`. Without effect with `handover`.
+   */
+  end?: 'low-x' | 'high-x'
+  /** From the nearest block's truck places to the gate lanes (m); absent = as near as the holding positions allow. */
+  distanceM?: number
 }
 
 /** Truck arrivals earlier than the vessel's ETA by `minBeforeEtaS` to `maxBeforeEtaS` may deliver its exports. */
@@ -853,9 +864,15 @@ export interface LandsideConfig {
   accessRoad?: AccessRoadConfig
   /**
    * The road from the out lanes at the far end (`gate.outAt`, #601): south along `z` to `toX`, then landward to the access road,
-   * where trucks join the traffic and vanish; absent = they vanish just behind the gate. No effect with the out lanes at the entrance.
+   * where trucks join the traffic and vanish; absent = they vanish just behind the gate. No effect with the out lanes at the entrance,
+   * nor when the gate stands at `z` or beyond; `toX` moves on when the out lanes stand past it (a yard made bigger in the settings).
    */
   exitRoad?: ExitRoadConfig
+  /**
+   * `stepped`: past a wide gap between blocks the truck road moves towards the quay, to the ends of the shorter blocks there (#602);
+   * absent = one straight road behind the longest block. Needs the gate beside the longest blocks.
+   */
+  truckRoad?: 'straight' | 'stepped'
   /** How a truck reverses into its transfer stall (LSTP, #455); absent = the defaults (`DEFAULT_STALL_REVERSE`). */
   stallReverse?: StallReverseConfig
   /**
@@ -889,11 +906,6 @@ export interface TrainTimes {
  */
 export type WagonType = 'flat-60' | 'well-40'
 
-/**
- * Container trains (#564). They need `landside.handover`: the shuttle carriers that serve the trucks also run the boxes
- * between the blocks and a row of ground places beside the track, where reach stackers load and unload the wagons.
- * Absent = no trains. How many trains, boxes and machines a terminal has is [A] unless its preset says otherwise.
- */
 /** Shuttle carriers run the boxes between the yard and the row beside the track: those of the truck area beside the gate (`landside.handover`). */
 export interface RailShuttlesConfig {
   kind: 'shuttles'
@@ -910,6 +922,10 @@ export interface RailTractorsConfig {
   count: number
 }
 
+/**
+ * Container trains (#564): reach stackers load and unload the wagons, and `carriers` run the boxes between them and the blocks.
+ * Absent = no trains. How many trains, boxes and machines a terminal has is [A] unless its preset says otherwise.
+ */
 export interface RailConfig {
   /** The trains of every day. */
   timetable: TrainTimes[]

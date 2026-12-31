@@ -627,6 +627,8 @@ Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two slidi
 - Blue ZPMC-style RMG. 25.4 m between rail centres, 8 rows, 40 t [V]; 29.2 m over the decks, 10.1 m along the rails
   (two fit the engine's 12 m minimum separation), 24.7 m high, bridge underside 20.0 m. glTF X = across rows (trolley),
   Z = along the rails (gantry). Placed at (block.x, 0, 0).
+- Blocks of more rows get a wider copy of the model (`ascAssets.ts#widenAscModel`): everything outside the middle of the gantry moves
+  outwards (`ascRig.ts#widenedX`), trolley and hoist stay. The numbered bridge panels still count to 8.
 - Rig: `gantry` (+Z) > `trolley` (+X, +-11 m) > `ropes` (stretch rule) and `hoist` (+Y, 0 to -15.4 m) > `spreader` >
   `twistlock_*` (LOD0 only). LOD2 keeps gantry, trolley, hoist, spreader, so far cranes still move.
 - `modules/ascRig.ts#ascRigValues` (pure) maps `SceneModel.ascPose` and the carried box height to rig values. Attach plane
@@ -709,7 +711,7 @@ top is clipped over every open bay (needed so a crane never works under a solid 
   `modules/infrastructureRenderer.ts#InfrastructureScene` (one InstancedMesh per geometry key: about 20 draw calls however long
   the quay). `yard-markings.glb` holds two markings side by side; the loader re-centres the parts.
 - Masts (`mastSpots`, shared with the night glow; at most `MAX_MASTS` 400) stand only mid-gap between neighbouring blocks
-  and beside the outermost blocks, never inside a block footprint (`BLOCK_FOOTPRINT_HALF_X_M`): a block's centre line is
+  and beside the outermost blocks, never inside a block footprint (`footprintHalfXM`): a block's centre line is
   where its ASCs travel. Beyond the yard `landsideMastSpots` lines the truck road, the access road, the gate and its queue,
   from the landside graph alone, and leaves out a spot within `MAST_ROAD_CLEARANCE_M` of a line trucks drive.
   `tests/infrastructure.test.ts` asserts all this for every preset and fixture.
@@ -813,6 +815,8 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   two gates, each with its own lanes, islands, canopy and masts, the office at the first only; the road, wear and plan sketch follow the graph.
   The exit road is drawn up to the public road. `wayOutOf` tells the scenery where it crosses (`SceneryContext.wayOut`): TTI leaves out the
   avenue's trees there. Its tank farm, sheds and plots stay clear of the road (`tests/tti-2028.test.ts`).
+- **A mirrored gate and a stepped road** (`LandsideGraph.dir`, `stretches`, London Gateway, #602): road, centre lines, aprons, wear, masts,
+  lot, office and plan sketch follow `stretches` and `dir`; nothing may assume the gate has the lowest X (`tests/london-gateway.test.ts`).
 - **Truck places (`modules/handoverGround.ts`, #577, only with `landside.handover`):** paving, painted places, parking bays, the ground pads at
   the blocks and a warning line between the trucks and the shuttles. The shuttles are the SHC kind with plates 101 up (`landCarrierView`), the
   trucks' apron covers both roads and there is no turnaround (`landsideRenderer.ts`).
@@ -898,6 +902,15 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   (`water.ts#lampsMirrored`); a ship alongside hides the masts behind her. All of it only after dark.
 - Not done: the sun is not seasonal.
 
+## Colours and names of the machines (#594, #602)
+
+`modules/machineLivery.ts`. The STS, ASC and SHC models are painted for TTI. Their colours are flat cells of one texture and their signs
+rectangles of it, so `inLivery(model, machine, machineLiveryOf(config))` paints a copy of the texture once per terminal and page.
+TTI gets the model as it is, London Gateway its own colours and name, every other terminal the models' colours with "CONTAINER TERMINAL".
+A new terminal's livery is an entry there. After a change to the cells or signs in `tt_assets/{sts_atlas,asc,shc}.py`, change `CELLS` and
+the sign rectangles with it. The hero shuttle carrier goes through the same function. Shuttle carriers may have orange sills
+(`orangeSillGeometry`: the low faces read another cell).
+
 ## Backdrop and terminal scenery
 
 - `terminals/looks.ts#loadScenery(config)` fetches the scenery of the config's terminal (`catalogue.ts#terminalOf`, read from `config.site`) when it is
@@ -925,6 +938,11 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
     the shader and lights some windows after dark.
 - Built ground (`TTI_GROUND`, #147): the shared apron stops at the North Quay (`apronNorthM`), then the 200 m sea channel at
   the sea's level with walls round it (`basinWalls`), then `northGround`; grey tarmac runs south.
+- London Gateway (`terminals/london-gateway/scenery.ts`, `fogFarM` 16 000, #602), all built in code: `landscape.ts` (both banks of the
+  Thames as one height field, mud, marsh), `estate.ts` (oil jetty, tanks, railway, warehouses, trees; `patches` = bare ground and creeks).
+  It brings a brown river (`waterTint`), the midday sun over the water (`sunOverWater`: the quay faces south) and stacked boxes in the
+  gap between the two groups of blocks (`groundStore`). The railway is scenery: rails lie low because trucks cross them at height 0.
+- Shared by both: `gridLines`, `rolling`, `landMesh` (`modules/backdropGeometry.ts`) and `parkedTruckAt` (`modules/parkedTrucks.ts`).
 - Water, land and the far plane were enlarged for the scenery: water plane 40 000 x 12 000 m, camera far 14 000 m.
 
 ### Scenery road at the north land edge (#172, #192)

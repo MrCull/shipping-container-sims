@@ -37,6 +37,9 @@
  * out lanes, which leave it towards +Z there, and may go on along an exit road (`landside.exitRoad`).
  * With terminal tractors for the trains (`rail.carriers`, #600) that road becomes a loop: from the last block a lane leads back
  * west beside the track, past a bay for every tractor, and joins the road again before the first block (`LandsideGraph.track`).
+ * With `gate.end: 'high-x'` (#602) the gate stands at the other end: the graph is built the same way from the blocks seen in a
+ * mirror and turned back at the end, so "east" and "west" above change places, and trucks keep right where they kept left. `dir` tells the two apart.
+ * With `truckRoad: 'stepped'` the roads and lanes move towards the quay past a wide gap, where the blocks beyond it are shorter.
  */
 import { HANDOVER_ID, handoverPlaces, RAIL_ROW_ID, type LandPadLayout } from './landCarrierGraph'
 import { shortestPath, type PathGraph } from './laneGraph'
@@ -97,6 +100,9 @@ const FAR_EXIT_GAP_M = TRUCK_TURN_RADIUS_M
 const EXIT_ROAD_GAP_M = 22
 /** Distance west of the first block that the gate cluster ends (m). */
 const GATE_WEST_GAP_M = 40
+/** A stepped road (#602) moves only where it gains at least two truck corners, and turns this far before the first lane beyond the gap (m). */
+const ROAD_STEP_MIN_M = 2 * TRUCK_TURN_RADIUS_M
+const ROAD_STEP_BEFORE_M = ROAD_PITCH_M + 2 * TRUCK_TURN_RADIUS_M
 /** [A] Pitch of the holding positions along the inbound road (m): wider than the stalls, no crane spans them. */
 export const HOLDING_PITCH_M = 5.5
 /**
@@ -120,7 +126,7 @@ const TRACK_LANE_DZ = 2 * TRUCK_TURN_RADIUS_M
 const TRACK_ON_GAP_M = 17
 /** From that lane to the row of bays (m), from a bay to its ways in and out (m), and from one bay to the next (m). */
 const BAY_DZ = LANE_TO_ROAD_M
-const BAY_WAY_M = 17
+export const BAY_WAY_M = 17
 export const TRACTOR_BAY_PITCH_M = 40
 
 /** The terminal tractors that run boxes between the blocks and the track (#600), or null when shuttle carriers do or no trains come. */
@@ -186,7 +192,21 @@ export interface HoldingLayout {
   backOut: string[]
 }
 
+/** A straight part of the truck road, in driving order from the gate; more than one only with `landside.truckRoad: 'stepped'`. */
+export interface RoadStretch {
+  laneZ: number
+  roadInZ: number
+  roadOutZ: number
+  /** Where the inbound and the outbound road reach this stretch, coming from the gate; the gate's end of them for the first. */
+  inX: number
+  outX: number
+}
+
 export interface LandsideGraph {
+  /** Which way trucks drive away from the gate along the inbound road: 1 = +X, -1 = -X (`gate.end: 'high-x'`). */
+  dir: 1 | -1
+  /** The truck road from the gate to its far end. `gate.roadInZ` and `roadOutZ` are those of the first stretch. */
+  stretches: RoadStretch[]
   /** `clearanceM`: zones with their own clearance (the lane links and the loop). */
   layout: { zoneClearanceM: number; clearanceM: Record<string, number> }
   /** The access road (#146): trucks enter at `ls:AS` and turn right (-z) into the terminal road at `ls:AJ`; null = they spawn on the terminal road. */
@@ -237,6 +257,7 @@ export interface LandsideGraph {
     roadInZ: number
     /** The outbound road; the inbound one with `farExit`, where there is only one. */
     roadOutZ: number
+    /** The gate's end of the truck road, and its far end: west and east as in the plan above, the other way round with `dir` -1. */
     westX: number
     eastX: number
     /** The single node trucks start the trip to a lane from. */
@@ -258,7 +279,7 @@ export const queueSlotZ = (g: LandsideGraph, index: number): number => r3(g.gate
 export function queueSlotAt(g: LandsideGraph, index: number): { x: number; z: number } {
   const z = queueSlotZ(g, index)
   if (!g.access || z <= g.access.z) return { x: g.gate.queueX, z }
-  return { x: r3(g.gate.queueX + (z - g.access.z)), z: g.access.z }
+  return { x: r3(g.gate.queueX + g.dir * (z - g.access.z)), z: g.access.z }
 }
 
 export function gateOf(config: ScenarioConfig): GateConfig {
@@ -279,10 +300,15 @@ const hasLandsideCache = new WeakMap<ScenarioConfig, boolean>()
 
 export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const gate = gateOf(config)
+  const dir: 1 | -1 = gate.end === 'high-x' && handoverPlaces(config).length === 0 ? -1 : 1
+  /** World X to the X this function works in, where the gate always stands at the low end, and back. */
+  const flip = (x: number) => (dir === 1 ? x : 0 - x)
   const blocks = blockSpecs(config)
+    .map((b) => ({ ...b, x: flip(b.x) }))
+    .sort((a, b) => (dir === 1 ? 0 : a.x - b.x))
   // #577: with a handover area every stall is a truck place beside the gate, whatever the block
   const handover = handoverPlaces(config)
-  const stalls = handover.length > 0 ? handover : blocks.flatMap(transferStallLayout)
+  const stalls = handover.length > 0 ? handover : blockSpecs(config).flatMap(transferStallLayout).map((s) => ({ ...s, x: flip(s.x) }))
   const nodes: Record<string, LandsideNode> = {}
   const edges: LandsideEdge[] = []
   const zones: Record<string, LandsideZone> = {}
@@ -300,8 +326,23 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     zones[id] = { id, kind, x0: r3(x0), x1: r3(x1), z0: r3(z0), z1: r3(z1) }
   }
 
-  const stallZmax = Math.max(...stalls.map((s) => s.z))
-  const laneZ = r3(stallZmax + LANE_GAP_M)
+  // the block runs a stretch of the road serves: one, or with steps a new one past each wide gap where all blocks beyond end nearer the quay
+  const byBlock = blocks.map((b) => stalls.filter((s) => s.blockId === b.id)).filter((s) => s.length > 0)
+  const farthestFrom = (i: number) => Math.max(...byBlock.slice(i).flat().map((s) => s.z))
+  const steps: { fromX: number; stallZ: number }[] = [{ fromX: -Infinity, stallZ: Math.max(...stalls.map((s) => s.z)) }]
+  if (config.landside?.truckRoad === 'stepped' && handover.length === 0)
+    for (let i = 1; i < byBlock.length; i++) {
+      const at = Math.min(...byBlock[i].map((s) => s.x)) - LANE_IN_M - ROAD_STEP_BEFORE_M
+      const room = at - (Math.max(...byBlock[i - 1].map((s) => s.x)) + LANE_OUT_M) >= TRUCK_TURN_RADIUS_M
+      const stallZ = farthestFrom(i)
+      if (room && steps[steps.length - 1].stallZ - stallZ >= ROAD_STEP_MIN_M) steps.push({ fromX: r3(at), stallZ })
+    }
+  const laneZs = steps.map((s) => r3(s.stallZ + LANE_GAP_M))
+  const laneZ = laneZs[0]
+  /** The stretch a place on the lanes or the inbound road belongs to. */
+  const stepAt = (x: number) => steps.reduce((k, s, i) => (x > s.fromX ? i : k), 0)
+  const laneZAt = (x: number) => laneZs[stepAt(x)]
+  const roadInZAt = (x: number) => r3(laneZAt(x) + LANE_TO_ROAD_M)
   const roadInZ = r3(laneZ + LANE_TO_ROAD_M)
   const beside = handover.length > 0
   const farExit = gate.outAt === 'far-end' && !beside
@@ -319,7 +360,8 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const firstStallX = Math.min(...stalls.map((s) => s.x))
   const firstHoldingX = Math.min(...blocks.map((b) => b.x)) - HOLDING_BLOCK_GAP_M
   // holding spurs lie between the gate and the first stall spur: widen that gap only when holding is configured
-  const westGap = holdingCount > 0 ? Math.max(GATE_WEST_GAP_M, firstStallX - firstHoldingX + HOLDING_WEST_CLEAR_M + holdingCount * HOLDING_PITCH_M) : GATE_WEST_GAP_M
+  const nearestGate = holdingCount > 0 ? Math.max(GATE_WEST_GAP_M, firstStallX - firstHoldingX + HOLDING_WEST_CLEAR_M + holdingCount * HOLDING_PITCH_M) : GATE_WEST_GAP_M
+  const westGap = Math.max(nearestGate, gate.distanceM ?? 0)
   const clusterRight = minX - westGap
   // lane centres west to east: in lanes, the out-of-gauge lane, out lanes, an island between neighbours; the last lane ends the cluster
   const widths = [
@@ -343,7 +385,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const lanes = (handover.length > 0 ? [{ id: HANDOVER_ID }] : blocks)
     .map((b) => ({ blockId: b.id, xs: stalls.filter((s) => s.blockId === b.id).map((s) => s.x) }))
     .filter((b) => b.xs.length > 0)
-    .map(({ blockId, xs }) => ({ blockId, inX: r3(Math.min(...xs) - LANE_IN_M), outX: r3(Math.max(...xs) + LANE_OUT_M), z: laneZ, endX: Math.max(r3(Math.max(...xs) + LANE_OUT_M), setupX(Math.max(...xs))) }))
+    .map(({ blockId, xs }) => ({ blockId, inX: r3(Math.min(...xs) - LANE_IN_M), outX: r3(Math.max(...xs) + LANE_OUT_M), z: laneZAt(xs[0]), endX: Math.max(r3(Math.max(...xs) + LANE_OUT_M), setupX(Math.max(...xs))) }))
   const lanesEndX = Math.max(...lanes.map((l) => l.outX))
   const outX = (j: number) => (farExit ? r3(lanesEndX + FAR_EXIT_GAP_M + j * (GATE_LANE_W_M + GATE_ISLAND_W_M)) : laneX(gate.inLanes + (oogX === null ? 0 : 1) + j))
   // the road runs on past the last lane, or to the last out lane
@@ -362,7 +404,12 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const trackOnX = r3(lanes[0].inX - TRACK_ON_GAP_M)
   if (tractors && farExit) riXs.add(trackOnX)
   for (const x of holdingXs) riXs.add(x).add(r3(x - HOLDING_BACK_M))
+  for (const s of steps.slice(1)) riXs.add(s.fromX)
   const roIds = new Set<number>()
+  // the outbound road turns this much later, so that the two stay side by side round a step
+  const outStepX = (s: { fromX: number }) => r3(s.fromX + ROAD_PITCH_M)
+  if (!farExit) for (const s of steps.slice(1)) roIds.add(outStepX(s))
+  const roadOutZAt = (x: number) => (farExit ? roadInZAt(x) : r3(laneZs[steps.reduce((k, s, i) => (x > outStepX(s) ? i : k), 0)] + LANE_TO_ROAD_M + ROAD_PITCH_M))
   for (let j = 0; j < gate.outLanes; j++) (farExit ? riXs : roIds).add(outX(j))
   if (beside) for (const s of stalls) roIds.add(s.x)
   else if (!farExit) roIds.add(eastX)
@@ -375,15 +422,42 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const riSorted = [...riXs].sort((a, b) => a - b)
   const roSorted = [...roIds].sort((a, b) => a - b)
 
-  for (const x of riSorted) node(roadId('I', x), x, roadInZ, 'road', roadId('I', x))
-  for (const x of roSorted) node(roadId('O', x), x, roadOutZ, 'road', roadId('O', x))
-  for (const x of riSorted) zone(roadId('I', x), 'intersection', x - 2, x + 2, roadInZ - 2, roadInZ + 2)
-  for (const x of roSorted) zone(roadId('O', x), 'intersection', x - 2, x + 2, roadOutZ - 2, roadOutZ + 2)
+  for (const x of riSorted) node(roadId('I', x), x, roadInZAt(x), 'road', roadId('I', x))
+  for (const x of roSorted) node(roadId('O', x), x, roadOutZAt(x), 'road', roadId('O', x))
+  for (const x of riSorted) zone(roadId('I', x), 'intersection', x - 2, x + 2, roadInZAt(x) - 2, roadInZAt(x) + 2)
+  for (const x of roSorted) zone(roadId('O', x), 'intersection', x - 2, x + 2, roadOutZAt(x) - 2, roadOutZAt(x) + 2)
+  // the steps (#602): on each road from the corner on the stretch nearer the gate (a road node) down to one on the next, cut up like the road
+  const stepNode = (road: 'I' | 'O', i: number) => `ls:S${road}${i}`
+  const stepLeg = (road: 'I' | 'O', x: number, i: number, z0: number, z1: number) => {
+    node(stepNode(road, i), x, z1, 'road', stepNode(road, i))
+    zone(stepNode(road, i), 'intersection', x - 2, x + 2, z1 - 2, z1 + 2)
+    const pieces = Math.max(1, Math.ceil((z0 - z1) / OUT_ROAD_SECTION_M - 1e-9))
+    const ids = [roadId(road, x), ...Array.from({ length: pieces - 1 }, (_, k) => `${stepNode(road, i)}.${k + 1}`), stepNode(road, i)]
+    ids.slice(1, -1).forEach((id, k) => node(id, x, z0 - ((k + 1) * (z0 - z1)) / pieces, 'road', null))
+    for (let k = 0; k < pieces; k++) {
+      const [a, b] = [nodes[ids[k]], nodes[ids[k + 1]]]
+      const id = `ls:ST${road}${i}.${k}`
+      zone(id, 'road', x - 2, x + 2, b.z + (k === pieces - 1 ? 2 : 0), a.z - (k === 0 ? 2 : 0))
+      if (road === 'I') edge(a.id, b.id, id)
+      else edge(b.id, a.id, id)
+    }
+  }
+  steps.forEach((s, i) => {
+    if (i === 0) return
+    stepLeg('I', s.fromX, i, roadInZAt(s.fromX), r3(laneZs[i] + LANE_TO_ROAD_M))
+    if (!farExit) stepLeg('O', outStepX(s), i, roadOutZAt(outStepX(s)), r3(laneZs[i] + LANE_TO_ROAD_M + ROAD_PITCH_M))
+  })
+  /** The node the road goes on from past `x`: the foot of a step that starts there, else the road node itself. */
+  const pastStep = (road: 'I' | 'O', x: number) => {
+    const i = steps.findIndex((s, k) => k > 0 && (road === 'I' ? s.fromX : outStepX(s)) === x)
+    return i > 0 ? stepNode(road, i) : roadId(road, x)
+  }
   // eastbound inbound road; each section is a conflict zone
   for (let i = 0; i + 1 < riSorted.length; i++) {
     const id = `ls:SI@${riSorted[i]}`
-    zone(id, 'road', riSorted[i] + 2, riSorted[i + 1] - 2, roadInZ - 2, roadInZ + 2)
-    edge(roadId('I', riSorted[i]), roadId('I', riSorted[i + 1]), id)
+    const z = roadInZAt(riSorted[i + 1])
+    zone(id, 'road', riSorted[i] + 2, riSorted[i + 1] - 2, z - 2, z + 2)
+    edge(pastStep('I', riSorted[i]), roadId('I', riSorted[i + 1]), id)
   }
   // the manoeuvring lanes (one-way, eastbound): a node per junction and set-up point (#455), a link from and to the road
   const laneXs = new Set<number>()
@@ -391,20 +465,20 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   for (const s of stalls) laneXs.add(s.x).add(setupX(s.x))
   const laneSorted = [...laneXs].sort((a, b) => a - b)
   for (const x of laneSorted) {
-    node(laneId(x), x, laneZ, 'lane', laneId(x))
-    zone(laneId(x), 'intersection', x - 2, x + 2, laneZ - 2, laneZ + 2)
+    node(laneId(x), x, laneZAt(x), 'lane', laneId(x))
+    zone(laneId(x), 'intersection', x - 2, x + 2, laneZAt(x) - 2, laneZAt(x) + 2)
   }
   for (let i = 0; i + 1 < laneSorted.length; i++) {
     const [west, east] = [laneSorted[i], laneSorted[i + 1]]
     if (!lanes.some((l) => l.inX <= west && east <= l.endX)) continue
     const id = `ls:SM@${west}`
-    zone(id, 'road', west + 2, east - 2, laneZ - 2, laneZ + 2)
+    zone(id, 'road', west + 2, east - 2, laneZAt(west) - 2, laneZAt(west) + 2)
     edge(laneId(west), laneId(east), id, 2)
   }
   const clearanceM: Record<string, number> = {}
   for (const l of lanes) {
     for (const [id, x] of [[`ls:LI@${l.inX}`, l.inX], ...(beside ? [] : [[`ls:LO@${l.outX}`, l.outX] as const])] as const) {
-      zone(id, 'road', x - 2, x + 2, laneZ + 2, roadInZ - 2)
+      zone(id, 'road', x - 2, x + 2, l.z + 2, roadInZAt(x) - 2)
       clearanceM[id] = TURN_CLEARANCE_M
     }
     edge(roadId('I', l.inX), laneId(l.inX), `ls:LI@${l.inX}`)
@@ -423,20 +497,22 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     }
   // the turnaround at the far end: east on the inbound road, a half circle to +z past the outbound road, back west, and
   // down onto the outbound road; a zone per leg, so trucks follow each other round
-  const topZ = r3(roadInZ + 2 * TRUCK_TURN_RADIUS_M)
+  const farInZ = roadInZAt(eastX)
+  const farOutZ = roadOutZAt(eastX)
+  const topZ = r3(farInZ + 2 * TRUCK_TURN_RADIUS_M)
   const loop: LandsideGraph['loop'] = beside || farExit ? [] : [
-    { x: r3(eastX + LOOP_REACH_M), z: roadInZ, nodeId: 'ls:LP1' },
+    { x: r3(eastX + LOOP_REACH_M), z: farInZ, nodeId: 'ls:LP1' },
     { x: r3(eastX + LOOP_REACH_M), z: topZ, nodeId: 'ls:LP2' },
     { x: r3(eastX + LOOP_RETURN_M), z: topZ, nodeId: 'ls:LP3' },
-    { x: r3(eastX + LOOP_RETURN_M), z: roadOutZ, nodeId: 'ls:LP4' },
+    { x: r3(eastX + LOOP_RETURN_M), z: farOutZ, nodeId: 'ls:LP4' },
   ]
   if (loop.length > 0) {
     const west = eastX + 2
     const east = loop[0].x
-    zone('ls:loop1', 'road', west, east - 2, roadInZ - 2, roadInZ + 2)
-    zone('ls:loop2', 'road', east - 2, east + 2, roadInZ - 2, topZ + 2)
+    zone('ls:loop1', 'road', west, east - 2, farInZ - 2, farInZ + 2)
+    zone('ls:loop2', 'road', east - 2, east + 2, farInZ - 2, topZ + 2)
     zone('ls:loop3', 'road', loop[2].x + 2, east - 2, topZ - 2, topZ + 2)
-    zone('ls:loop4', 'road', west, loop[2].x + 2, roadOutZ + 2, topZ + 2)
+    zone('ls:loop4', 'road', west, loop[2].x + 2, farOutZ + 2, topZ + 2)
     let prev = roadId('I', eastX)
     loop.forEach((p, i) => {
       node(p.nodeId, p.x, p.z, 'loop', null)
@@ -453,14 +529,15 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     const east = roSorted[i]
     const west = roSorted[i - 1]
     const pieces = Math.max(1, Math.ceil((east - west) / OUT_ROAD_SECTION_M - 1e-9))
+    const z = roadOutZAt(east)
     const xAt = (k: number) => r3(east - (k * (east - west)) / pieces)
     let prev = roadId('O', east)
     for (let k = 0; k < pieces; k++) {
       const last = k === pieces - 1
       const id = pieces === 1 ? `ls:SO@${west}` : `ls:SO@${west}.${k}`
-      const toId = last ? roadId('O', west) : `ls:RO@${west}.${k}`
-      if (!last) node(toId, xAt(k + 1), roadOutZ, 'road', null)
-      zone(id, 'road', k === pieces - 1 ? west + 2 : xAt(k + 1), k === 0 ? east - 2 : xAt(k), roadOutZ - 2, roadOutZ + 2)
+      const toId = last ? pastStep('O', west) : `ls:RO@${west}.${k}`
+      if (!last) node(toId, xAt(k + 1), z, 'road', null)
+      zone(id, 'road', k === pieces - 1 ? west + 2 : xAt(k + 1), k === 0 ? east - 2 : xAt(k), z - 2, z + 2)
       edge(prev, toId, id)
       prev = toId
     }
@@ -522,7 +599,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     node(`ls:${s.id}`, s.x, s.z, 'stall', s.id)
     stallNode[s.id] = `ls:${s.id}`
     stallJunction[s.id] = laneId(s.x)
-    zone(s.id, 'stall', s.x - 1.8, s.x + 1.8, s.z - 8.5, laneZ + 2)
+    zone(s.id, 'stall', s.x - 1.8, s.x + 1.8, s.z - 8.5, laneZAt(s.x) + 2)
     edge(laneId(s.x), `ls:${s.id}`, s.id)
     edge(`ls:${s.id}`, laneId(s.x), s.id)
   }
@@ -571,7 +648,9 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   }
   const outLanes: GateLaneLayout[] = []
   const exitCfg = farExit ? config.landside?.exitRoad : undefined
-  const exitRoad = exitCfg ? { z: r3(exitCfg.z), toX: r3(exitCfg.toX), endZ: r3(accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : exitCfg.z + DESPAWN_DZ) } : null
+  // a yard made wider or longer in the settings moves the out lanes, the road's own place is fixed: it never leads back past
+  // them, and there is none where the gate itself stands on it
+  const exitRoad = exitCfg && exitCfg.z > entryZ + TRUCK_TURN_RADIUS_M ? { z: r3(exitCfg.z), toX: r3(Math.max(flip(exitCfg.toX), outX(gate.outLanes - 1) + TRUCK_TURN_RADIUS_M)), endZ: r3(accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : exitCfg.z + DESPAWN_DZ) } : null
   /** A road to a node that exists, cut up into conflict zones, so that trucks follow each other along it. */
   const follow = (from: string, to: string) => {
     const [a, b] = [nodes[from], nodes[to]]
@@ -618,17 +697,26 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   // access road (#146): from the south end along z to the gate's queue X, then right (towards the water) into the terminal road
   let access: LandsideGraph['access'] = null
   if (accessCfg) {
-    node('ls:AS', accessCfg.fromX, accessCfg.z, 'access', null)
+    node('ls:AS', flip(accessCfg.fromX), accessCfg.z, 'access', null)
     node('ls:AJ', queueX, accessCfg.z, 'access', null)
     edge('ls:AS', 'ls:AJ')
     edge('ls:AJ', 'ls:QH')
-    access = { z: r3(accessCfg.z), fromX: r3(accessCfg.fromX), startNode: 'ls:AS', junctionNode: 'ls:AJ' }
+    access = { z: r3(accessCfg.z), fromX: r3(flip(accessCfg.fromX)), startNode: 'ls:AS', junctionNode: 'ls:AJ' }
   }
 
   const out: Record<string, LandsideEdge[]> = {}
   for (const id of Object.keys(nodes)) out[id] = []
   for (const e of edges) out[e.from].push(e)
-  return {
+  const stretches = steps.map((s, i): RoadStretch => ({
+    laneZ: laneZs[i],
+    roadInZ: r3(laneZs[i] + LANE_TO_ROAD_M),
+    roadOutZ: r3(laneZs[i] + LANE_TO_ROAD_M + (farExit ? 0 : ROAD_PITCH_M)),
+    inX: i === 0 ? inX(0) : s.fromX,
+    outX: i === 0 ? outX(0) : outStepX(s),
+  }))
+  const graph: LandsideGraph = {
+    dir,
+    stretches,
     layout: { zoneClearanceM: TRUCK_ZONE_CLEARANCE_M, clearanceM },
     access,
     farExit,
@@ -661,6 +749,28 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
       queueHeadNode: 'ls:QH',
     },
   }
+  return dir === 1 ? graph : mirrored(graph)
+}
+
+/** The graph with every X turned round, in place: the gate at the high-X end (#602). Ids keep the X they were built with. */
+function mirrored(g: LandsideGraph): LandsideGraph {
+  const turn = (p: { x: number }) => (p.x = 0 - p.x)
+  for (const list of [Object.values(g.nodes), g.stalls, g.holding, g.loop, g.inLanes, g.outLanes]) list.forEach(turn)
+  for (const l of [...g.lanes, ...g.stretches]) Object.assign(l, { inX: 0 - l.inX, outX: 0 - l.outX })
+  for (const z of Object.values(g.zones)) [z.x0, z.x1] = [0 - z.x1, 0 - z.x0]
+  if (g.oogX !== null) g.oogX = 0 - g.oogX
+  if (g.access) g.access.fromX = 0 - g.access.fromX
+  if (g.exitRoad) g.exitRoad.toX = 0 - g.exitRoad.toX
+  for (const k of ['queueX', 'westX', 'eastX'] as const) g.gate[k] = 0 - g.gate[k]
+  return g
+}
+
+/** The corners of the inbound or outbound road from the gate to its far end: two points, and two more a step (#602). */
+export function roadLine(g: LandsideGraph, road: 'in' | 'out', fromX: number, toX = g.gate.eastX): { x: number; z: number }[] {
+  const z = (s: RoadStretch) => (road === 'in' ? s.roadInZ : s.roadOutZ)
+  const at = (s: RoadStretch) => (road === 'in' ? s.inX : s.outX)
+  const steps = g.stretches.slice(1).flatMap((s, i) => [{ x: at(s), z: z(g.stretches[i]) }, { x: at(s), z: z(s) }])
+  return [{ x: fromX, z: z(g.stretches[0]) }, ...steps, { x: toX, z: z(g.stretches[g.stretches.length - 1]) }]
 }
 
 const cache = new WeakMap<ScenarioConfig, LandsideGraph>()
@@ -686,7 +796,7 @@ function firstMetres(graph: LandsideGraph, from: string, to: string): string[] {
   const path = [from, graph.stallJunction[stall.id]]
   while (path[path.length - 1] !== to) {
     const at = graph.nodes[path[path.length - 1]]
-    if (at.x >= stall.x + LANE_OUT_M) break
+    if (graph.dir * (at.x - stall.x) >= LANE_OUT_M) break
     const next = (graph.out[at.id] ?? []).find((e) => graph.nodes[e.to].kind === 'lane')
     if (!next) break
     path.push(next.to)

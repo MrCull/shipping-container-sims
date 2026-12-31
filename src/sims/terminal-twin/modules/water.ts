@@ -46,7 +46,7 @@ void main() {
   bounce.y = abs(bounce.y) + 0.02;
   bounce = normalize(bounce);
   float lit = getShadowMask();
-  vec3 deep = mix(vec3(0.07, 0.25, 0.35), vec3(0.12, 0.36, 0.44), gust) * mix(0.12, 1.0, skyDaylight) * mix(0.6, 1.0, lit);
+  vec3 deep = waterTint * mix(vec3(0.07, 0.25, 0.35), vec3(0.12, 0.36, 0.44), gust) * mix(0.12, 1.0, skyDaylight) * mix(0.6, 1.0, lit);
   vec3 colour = mix(deep, skyColour(bounce) * 0.94, mirror);
   colour += lit * skyDaylight * vec3(0.55, 0.51, 0.43) * pow(max(dot(bounce, sunDirection), 0.0), 220.0);
   if (floodGlow > 0.0) colour += floodGlow * (0.1 + mirror) * lampsMirrored(vWorld, bounce) * vec3(1.0, 0.8, 0.52);
@@ -163,7 +163,7 @@ void main() {
   vec4 layer = vec4(0.0);
   if (steep > 0.00002) {
     // the light a wave adds to the calm sea, or takes from it
-    vec3 deep = vec3(0.095, 0.305, 0.395) * mix(0.12, 1.0, skyDaylight);
+    vec3 deep = waterTint * vec3(0.095, 0.305, 0.395) * mix(0.12, 1.0, skyDaylight);
     vec3 calm = seaColour(vec3(0.0, 1.0, 0.0), view, deep);
     // its faces turned to the sun and away from it differ from above too, where the mirror shows little
     vec3 waves = seaColour(normalize(vec3(wake.slope.x, 1.0, wake.slope.y)), view, deep * (1.0 + 1.1 * dot(wake.slope, normalize(sunDirection.xz + 1e-4))));
@@ -230,6 +230,7 @@ void main() {
     fragmentShader: `
 varying vec3 vWorld;
 uniform sampler2D waveMap;
+uniform vec3 waterTint;
 #include <common>
 #include <packing>
 #include <lights_pars_begin>

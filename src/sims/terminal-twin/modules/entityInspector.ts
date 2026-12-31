@@ -139,10 +139,10 @@ function containerView(box: Readonly<ContainerState>, extras: EntityExtras): Ent
   }
 }
 
-/** Turn a query result into the inspector view of its kind (equipment kinds describe themselves: `modules/equipmentKinds/`). */
 /** What kind of thing the panel's heading and the label over the 3D view call it. The tractors of the rail terminal (#600) are no lorries. */
 export const kindNameKey = (kind: EntityKind, id: string): MessageKey => (kind === 'truck' && isRailTractorId(id) ? 'inspector.kind.railTractor' : (`inspector.kind.${kind}` as MessageKey))
 
+/** Turn a query result into the inspector view of its kind (equipment kinds describe themselves: `modules/equipmentKinds/`). */
 export function describeEntity(kind: EntityKind, state: unknown, extras: EntityExtras = {}): EntityView {
   if (kind === 'container') return containerView(state as ContainerState, extras)
   const def = EQUIPMENT_KINDS.find((d) => d.kind === kind)

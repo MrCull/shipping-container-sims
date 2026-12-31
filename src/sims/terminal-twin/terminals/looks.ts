@@ -11,6 +11,7 @@ type Sited = Pick<ScenarioConfig, 'name' | 'site'>
 
 const LOADERS: Record<string, () => Promise<TerminalScenery>> = {
   'tti-algeciras': () => import('./tti-algeciras/scenery').then((m) => m.TTI_SCENERY),
+  'london-gateway': () => import('./london-gateway/scenery').then((m) => m.LONDON_GATEWAY_SCENERY),
 }
 
 const loaded = new Map<string, TerminalScenery>()

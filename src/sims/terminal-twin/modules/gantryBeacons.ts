@@ -15,8 +15,8 @@ export function stsBeaconOffsets(): Vec3[] {
 }
 
 /** ASC lamp offsets from the sidecar's `beaconMounts`; `scaleY` is the model's vertical stretch for tall blocks (`ascScaleY`). */
-export function ascBeaconOffsets(scaleY: number): Vec3[] {
-  return ascMeta.beaconMounts.map((m) => ({ x: m.position[0], y: m.position[1] * scaleY, z: m.position[2] }))
+export function ascBeaconOffsets(scaleY: number, extraSpan = 0): Vec3[] {
+  return ascMeta.beaconMounts.map((m) => ({ x: m.position[0] + (Math.sign(m.position[0]) * extraSpan) / 2, y: m.position[1] * scaleY, z: m.position[2] }))
 }
 
 /** One full flash cycle (ms): lit for the first half. */

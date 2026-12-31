@@ -12,10 +12,10 @@
  * SceneModel timelines.
  */
 import * as THREE from 'three'
-import { ascIndexOf, BAY_PITCH_M as YARD_BAY_PITCH_M, bayZ, stacksEndZ, ROW_PITCH_M as YARD_ROW_PITCH_M, rowX, transferStallLayout, STALL_LENGTH_M } from '../engine'
+import { ascIndexOf, ascSpanM, BAY_PITCH_M as YARD_BAY_PITCH_M, bayZ, stacksEndZ, ROW_PITCH_M as YARD_ROW_PITCH_M, rowX, transferStallLayout, STALL_LENGTH_M } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { CONTAINER_DIMS, type SceneModel, type Vec3 } from './sceneModel'
-import { ASC, STS } from './equipmentDims'
+import { STS } from './equipmentDims'
 import { entityBounds } from './picking'
 import type { VesselLabelState } from './vesselCountdownLabels'
 import { OverlayLayers, type LabelScreen, type OverlayLayerStats } from './overlayLayers'
@@ -23,6 +23,8 @@ import { NO_OVERLAYS, type OverlayState } from './overlays'
 
 export type { OverlayState }
 import { ContainerCloseups, type CloseupSource } from './containerCloseups'
+import { loadHeroEquipment } from './heroEquipmentAssets'
+import { inLivery, machineLiveryOf } from './machineLivery'
 import { HeroEquipmentLevel, heroPieceAliases, type HeroPiece, type HeroPieceAliases, type HeroPieceInfo } from './heroEquipment'
 import { HeroLevel } from './heroRenderer'
 import type { HeroMarkStep } from './heroMarkings'
@@ -150,8 +152,13 @@ export class SceneRenderer {
   private containers: ContainerInstancer
   /** The hero level (#258): drawn over the close-up level; its cap comes from the quality profile. */
   private readonly hero = new HeroLevel()
-  /** The hero equipment level (#273): hero spreaders on the nearest rigs; its cap comes from the quality profile. */
-  private readonly heroEquipment = new HeroEquipmentLevel()
+  /** The hero equipment level (#273): hero spreaders on the nearest rigs; its cap comes from the quality profile. Close-up carriers wear the terminal's livery, as the models under them do. */
+  private readonly heroEquipment = new HeroEquipmentLevel({
+    load: async (kind) => {
+      const hero = await loadHeroEquipment(kind)
+      return kind === 'shc-body' ? inLivery(hero, 'shc', machineLiveryOf(this.model.config)) : hero
+    },
+  })
   private containerLivery: number[]
   /** Per-box tone shift in the default colour mode (#361), a pure function of the id. */
   private containerTone: BoxTone[]
@@ -232,7 +239,7 @@ export class SceneRenderer {
   ) {
     const { config } = model
     const scenery = (this.scenery = options.scenery ?? GENERIC_SCENERY)
-    this.atmosphere = new AtmosphereRig(this.scene, model, scenery.fogFarM)
+    this.atmosphere = new AtmosphereRig(this.scene, model, scenery)
     this.water = this.track(createWaterMaterial(this.atmosphere.sky))
     this.wakes = new VesselWakes(
       model.vesselIds.map((id) => ({ id, hull: model.vesselSpec(id) })),
@@ -331,8 +338,8 @@ export class SceneRenderer {
     if (blocks.length === 0) return null
     const map = this.track(
       new StackMap({
-        minX: Math.min(...blocks.map((b) => b.x)) - ASC.span / 2,
-        maxX: Math.max(...blocks.map((b) => b.x)) + ASC.span / 2,
+        minX: Math.min(...blocks.map((b) => b.x - ascSpanM(b.rows) / 2)),
+        maxX: Math.max(...blocks.map((b) => b.x + ascSpanM(b.rows) / 2)),
         minZ: Math.min(...blocks.map((b) => b.wtpZ)),
         maxZ: Math.max(...blocks.map((b) => stacksEndZ(b) + YARD_BAY_PITCH_M / 2)),
       }),
@@ -399,8 +406,9 @@ export class SceneRenderer {
       const z0 = b.lastPadZ + 7
       const endZ = stacksEndZ(b)
       const depth = endZ - z0 + 22
-      flat(ASC.span + 3.6, depth, b.x, 0.02, z0 + depth / 2, slab, true)
-      for (const dx of [-ASC.span / 2, ASC.span / 2]) {
+      const span = ascSpanM(b.rows)
+      flat(span + 3.6, depth, b.x, 0.02, z0 + depth / 2, slab, true)
+      for (const dx of [-span / 2, span / 2]) {
         const geo = new THREE.BoxGeometry(0.4, 0.2, depth)
         ph.add(geo, rail, { x: b.x + dx, y: 0.1, z: z0 + depth / 2 })
         geo.dispose()
@@ -573,7 +581,7 @@ export class SceneRenderer {
     )
     for (const b of this.model.blockList) {
       for (const seg of this.model.railSegments(b.id)) {
-        const m = new THREE.Mesh(this.track(new THREE.PlaneGeometry(ASC.span, seg.z1 - seg.z0)), this.railMaterials[0])
+        const m = new THREE.Mesh(this.track(new THREE.PlaneGeometry(ascSpanM(b.rows), seg.z1 - seg.z0)), this.railMaterials[0])
         m.rotation.x = -Math.PI / 2
         m.position.set(b.x, 0.35, (seg.z0 + seg.z1) / 2)
         m.renderOrder = 4

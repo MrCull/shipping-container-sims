@@ -227,7 +227,7 @@ segments (twin blocks), landside road zones. A parked twin-block ASC holds its r
 
 ## Yard
 
-`YardBlockState`: `id`, `bays`, `rows` (always `BLOCK_ROWS` = 8), `tiers`, `heights[]` and `topVessels[]` (flat,
+`YardBlockState`: `id`, `bays`, `rows` (`yard.rows`, else `BLOCK_ROWS` = 8), `tiers`, `heights[]` and `topVessels[]` (flat,
 index `(bay-1)*rows + (row-1)`, `engine/yardLayout.ts#stackIndex`), `progressAt?` (last ASC job start;
 `yard.no-progress`). **Claimed slots count in `heights`**: a slot is claimed when allocated and stacked later.
 
@@ -256,9 +256,10 @@ Geometry (`engine/yardLayout.ts`): `ROW_PITCH_M` 2.9, `BAY_PITCH_M` 6.7 (20 ft b
 `TruckState`: `transaction` (`dropExport`, `pickImport`, `dropEmpty`, `pickEmpty`, `dual`), `legs: TruckLeg[]`
 (`kind` drop/pick, `purpose` export/import/empty, `containerId`, `vesselId?`, `slotId?`, `done`), `status` (`queued`,
 `in-lane`, `waiting-for-stall`, `routing-to-holding`, `holding`, `routing-to-stall`, `at-stall`, `being-served`,
-`routing-to-exit`; removed from `trucks` at `TruckDeparted`), `queueIndex`, `promoted?`/`headWakeAt?` (#208 head
+`routing-to-exit`; with trains served by tractors also `routing-to-track`, `at-track`; removed from `trucks` at `TruckDeparted`), `queueIndex`, `promoted?`/`headWakeAt?` (#208 head
 bypass), lanes, `stallId`, `holdingId`, `holdingAt`, `heldOutside`, `nodeId`, `carrying`, timestamps, `booked`,
-`driveS`/`driveSince`, `motion`, `plan`.
+`driveS`/`driveSince`, `motion`, `plan`. `tractor?: RailTractorState` (#600): a terminal tractor `TT<n>` that runs a train's boxes. It is
+in `trucks` for the whole run, with the bay it stands in, and no truck figure counts it: [subsystems/trains.md](subsystems/trains.md#tractors-railcarriers-600).
 
 `LandsideState`: `rngState` (own stream), counters `nextTruck`, `nextBox`, `nextScripted`, `queue` (gate queue),
 `inLanes`, `laneAsking`, `stalls: Record<id, TransferStallState { blockId, x, z, truckId }>`, `stallWaiting`,

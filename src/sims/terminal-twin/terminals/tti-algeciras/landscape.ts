@@ -4,7 +4,7 @@
  * bay map and aerial (`docs/reference/tti-algeciras/`); [A] every height and curve. Scene axes: +x south, +z inland.
  */
 import * as THREE from 'three'
-import { lcg } from '../../modules/backdropGeometry'
+import { gridLines, landMesh, rolling } from '../../modules/backdropGeometry'
 
 /** Built ground (aprons, North Quay basin, tarmac) covers this strip: the land starts behind it. */
 export const BUILT_GROUND = { minX: -600, maxX: 3850, maxZ: 900 }
@@ -43,27 +43,6 @@ function headlandM(x: number, z: number): number {
 /** The headland's height (m), just under the asset's ground, which falls from 8 m above the sea to 2 m on its east side. */
 function headlandHeight(x: number, z: number): number {
   return SEA_Y + Math.min(THREE.MathUtils.clamp(headlandM(x, z) * 0.04, -6, 8), 1.3 + 6 * THREE.MathUtils.clamp((z + 8900) / 900, 0, 1))
-}
-
-/** Smooth noise, 0 to 1, over cells of 1 unit. */
-const NOISE = 64
-const noiseGrid = (() => {
-  const random = lcg(19)
-  return Float32Array.from({ length: NOISE * NOISE }, random)
-})()
-function noise(x: number, z: number): number {
-  const ix = Math.floor(x)
-  const iz = Math.floor(z)
-  const u = THREE.MathUtils.smoothstep(x - ix, 0, 1)
-  const v = THREE.MathUtils.smoothstep(z - iz, 0, 1)
-  const at = (i: number, j: number) => noiseGrid[(((iz + j) % NOISE) + NOISE) % NOISE * NOISE + ((((ix + i) % NOISE) + NOISE) % NOISE)]
-  const { lerp } = THREE.MathUtils
-  return lerp(lerp(at(0, 0), at(1, 0), u), lerp(at(0, 1), at(1, 1), u), v)
-}
-
-/** Several octaves of `noise`, about 0 to 1; `size` is the widest feature (m). */
-export function rolling(x: number, z: number, size: number): number {
-  return 0.58 * noise(x / size, z / size) + 0.28 * noise((x + 900) / (size * 0.43), z / (size * 0.43)) + 0.14 * noise(x / (size * 0.19), (z + 700) / (size * 0.19))
 }
 
 /** Height of the land (m, scene y); below the sea's height it is sea bed. */
@@ -107,41 +86,13 @@ export function townDensity(x: number, z: number): number {
   return alongCoast * uphill * smoothstep(rolling(x, z + 5000, 800), 0.27, 0.4)
 }
 
-/** Grid lines from `from` to `to`: `fine` metres apart inside [a, b], growing outside. */
-function lines(from: number, to: number, a: number, b: number, fine: number): number[] {
-  const out: number[] = []
-  for (let v = a; v <= b; v += fine) out.push(v)
-  for (let v = a, step = fine; v > from; ) out.unshift((v = Math.max(from, v - (step *= 1.06))))
-  for (let v = out[out.length - 1], step = fine; v < to; ) out.push((v = Math.min(to, v + (step *= 1.06))))
-  return out
-}
-
 /** The land as one smooth-shaded mesh in scene coordinates; squares wholly under water or under built ground are left out. */
 export function landGeometry(): THREE.BufferGeometry {
-  const xs = lines(-15000, 14000, -3600, 5000, 130)
-  const zs = lines(-12900, 12900, -200, 3200, 95)
-  const positions: number[] = []
-  for (const z of zs) for (const x of xs) positions.push(x, landHeight(x, z), z)
-  const indices: number[] = []
-  const w = xs.length
-  const y = (i: number) => positions[i * 3 + 1]
-  for (let j = 0; j + 1 < zs.length; j++) {
-    for (let i = 0; i + 1 < w; i++) {
-      const a = j * w + i
-      const quad = [a, a + w, a + w + 1, a + 1]
-      if (quad.every((k) => y(k) < SEA_Y - 2.5)) continue
-      if (xs[i] > BUILT_GROUND.minX && xs[i + 1] < BUILT_GROUND.maxX && zs[j + 1] < BUILT_GROUND.maxZ) continue
-      indices.push(a, a + w, a + w + 1, a, a + w + 1, a + 1)
-    }
-  }
-  const g = new THREE.BufferGeometry()
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
-  g.setIndex(indices)
-  g.computeVertexNormals()
-  const normal = g.getAttribute('normal')
-  const colours: number[] = []
-  const colour = new THREE.Color()
-  for (let i = 0; i < normal.count; i++) landColour(positions[i * 3], positions[i * 3 + 2], y(i), 1 - normal.getY(i), colour).toArray(colours, i * 3)
-  g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3))
-  return g
+  return landMesh({
+    xs: gridLines(-15000, 14000, -3600, 5000, 130),
+    zs: gridLines(-12900, 12900, -200, 3200, 95),
+    height: landHeight,
+    leftOut: (x0, x1, _z0, z1, ys) => ys.every((y) => y < SEA_Y - 2.5) || (x0 > BUILT_GROUND.minX && x1 < BUILT_GROUND.maxX && z1 < BUILT_GROUND.maxZ),
+    colour: landColour,
+  })
 }

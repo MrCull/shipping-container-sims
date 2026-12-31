@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "train-with-tractors",
-  "description": "One train of 8 wagons, 2 reach stackers, 4 terminal tractors, trucks at the ends of 4 blocks",
+  "description": "One train of 8 wagons, 2 reach stackers, 4 terminal tractors, trucks at the ends of 5 blocks",
   "seed": 5,
   "startDateTime": "2026-01-05T08:00:00Z",
   "quay": {
@@ -125,28 +125,40 @@
         "x": 20,
         "bays": 10,
         "tiers": 3,
-        "wtpPads": 5
+        "wtpPads": 5,
+        "transferStalls": 1
       },
       {
         "id": "B02",
         "x": 60,
         "bays": 10,
         "tiers": 3,
-        "wtpPads": 5
+        "wtpPads": 5,
+        "transferStalls": 1
       },
       {
         "id": "B03",
         "x": 100,
         "bays": 10,
         "tiers": 3,
-        "wtpPads": 5
+        "wtpPads": 5,
+        "transferStalls": 1
       },
       {
         "id": "B04",
         "x": 140,
         "bays": 10,
         "tiers": 3,
-        "wtpPads": 5
+        "wtpPads": 5,
+        "transferStalls": 1
+      },
+      {
+        "id": "B05",
+        "x": 180,
+        "bays": 10,
+        "tiers": 3,
+        "wtpPads": 5,
+        "transferStalls": 1
       }
     ],
     "ascsPerBlock": 2
@@ -308,6 +320,18 @@
       {
         "atS": 9520,
         "transaction": "dropEmpty"
+      },
+      {
+        "atS": 14080,
+        "transaction": "pickImport"
+      },
+      {
+        "atS": 14130,
+        "transaction": "dropExport"
+      },
+      {
+        "atS": 14180,
+        "transaction": "dual"
       }
     ]
   },

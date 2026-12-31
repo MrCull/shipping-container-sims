@@ -39,7 +39,8 @@ export const TTI_ALGECIRAS: CatalogueTerminal = {
       label: 'terminal.version.2028',
       // [V] fully working in the third quarter of 2028: the first Monday after it
       startDate: '2028-10-02',
-      planned: { assumed: ['terminal.tti2028.assumed.quay', 'terminal.tti2028.assumed.blocks', 'terminal.tti2028.assumed.cranes', 'terminal.tti2028.assumed.shuttles', 'terminal.tti2028.assumed.trucks', 'terminal.tti2028.assumed.traffic', 'terminal.tti2028.assumed.trains'] },
+      planned: true,
+      assumed: ['terminal.tti2028.assumed.quay', 'terminal.tti2028.assumed.blocks', 'terminal.tti2028.assumed.cranes', 'terminal.tti2028.assumed.shuttles', 'terminal.tti2028.assumed.trucks', 'terminal.tti2028.assumed.exit', 'terminal.tti2028.assumed.traffic', 'terminal.tti2028.assumed.trains'],
       layout: TTI_LAYOUT_2028,
       scenarios: [
         {

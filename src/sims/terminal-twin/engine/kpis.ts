@@ -394,7 +394,7 @@ function holdingReport(ls: LandsideState, k: LandsideKpiCounters, now: number, m
   }
 }
 
-const stallsAssigned = (state: SimState): number => (state.kpis.landside?.trucksIn ?? 0) - (state.landside?.stallWaiting.length ?? 0)
+const stallsAssigned = (state: SimState): number => (state.kpis.landside?.trucksIn ?? 0) - (state.landside?.stallWaiting ?? []).filter((id) => !state.trucks[id].tractor).length
 
 function dwellReport(state: SimState): KpiReport['dwell'] {
   const sums: Partial<Record<TransitDirection, { count: number; departed: number; sumS: number; maxS: number }>> = {}
