@@ -3,6 +3,8 @@
  * is "Routing to pad". The code itself stays in the event feed, the payload and the hover text.
  */
 
+import { isRailTractorId } from '../engine'
+
 /** Words the glossary writes another way. */
 const WORDS: Record<string, string> = { wtp: 'pad', ltp: 'truck place', sts: 'STS', asc: 'yard crane', shc: 'shuttle', tos: 'TOS', eta: 'ETA', oog: 'out-of-gauge', qc: 'quay crane' }
 const MACHINE = /^(Sts|Asc|Shc|Truck|Vessel|Stacker|Train)(?=[A-Z])/
@@ -25,12 +27,16 @@ export function eventMachine(of: { kind: string; id: string }): string | undefin
   if (/-ASC\d+$/.test(of.id)) return 'Asc'
   if (/^RS\d+$/.test(of.id)) return 'Stacker'
   if (/^TRAIN\d+$/.test(of.id)) return 'Train'
-  return /^T\d+$/.test(of.id) ? 'Truck' : undefined
+  return /^TT?\d+$/.test(of.id) ? 'Truck' : undefined
 }
 
-/** An event type. Its machine is left out where the panel is about that kind of machine (`about`: `Asc`, `Vessel`). */
-export function eventWords(type: string, about?: string): string {
+/**
+ * An event type. Its machine is left out where the panel is about that kind of machine (`about`: `Asc`, `Vessel`). The engine runs
+ * a rail tractor (#600) as a truck; with the event's `equipment` it is named as what it is.
+ */
+export function eventWords(type: string, about?: string, equipment: readonly string[] = []): string {
   const machine = MACHINE.exec(type)?.[1]
   const rest = machine && machine === about ? type.slice(machine.length) : type
-  return sentence(rest.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? [type])
+  const words = rest.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? [type]
+  return sentence(rest.startsWith('Truck') && equipment.some(isRailTractorId) ? ['rail', 'tractor', ...words.slice(1)] : words)
 }

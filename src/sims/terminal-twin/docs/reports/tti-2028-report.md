@@ -10,7 +10,7 @@ The plan is public only in part. The assumed figures are listed on the start scr
 
 12 hours from 08:00, seeds 1 to 8, differences paired by seed with 95 % confidence intervals. The same ships, bookings and yard fill in each version. Invariants on: 0 violations in all 48 runs. Two things differ besides the layout:
 
-- Today's version runs its trains, the 2028 version has none yet (#600). Without them it moves fewer boxes at the land side.
+- Today's version runs its trains, the 2028 version had none when this was run (#600 added them later). Without them it moved fewer boxes at the land side.
 - Today 5 shuttle carriers (8 on the peak day) serve trucks and trains, and 18 (15) the ships. In 2028 all 29 serve the ships.
 
 "Box ahead" is the 2028 version with `ascDispatch: pre-retrieval`: the yard crane brings a booked box to the truck end before its truck is there.
@@ -54,3 +54,43 @@ The plan is public only in part. The assumed figures are listed on the start scr
 | Normal day, 2028, either pace | 9:31 h | 9:37 h | 1,585 s |
 
 With today's pace the peak day's times were predicted hours too late: the plan shares the terminal's supply of load boxes (`planPace.loadBoxesPerHour`, 112) over all cranes at work, and in 2028 more cranes load at once with more blocks and shuttle carriers behind them. The 2028 layout uses 170, tried beside 230 (1,383 s) on the peak day's own seed; seed 1 was the check (9:49 h predicted, 10:18 h actual). The later ships are still predicted hours too late. The pace changes predicted times only: the ships finished at the same second with each value.
+
+## With trains (#600, ENGINE_VERSION 0.94.0)
+
+The tables above are from before the 2028 days had trains. Since #600 both have today's: 28 boxes in and 28 out at 08:30, on the peak day again at 20:00, run by ten tractors that stand in the same truck places as the trucks. Same method, 2028 without and with trains, 12 hours, seeds 1 to 8, 0 violations in all 32 runs:
+
+| KPI | Normal day, no trains | With trains | Difference | Peak day, no trains | With trains | Difference |
+|---|---|---|---|---|---|---|
+| Quay crane moves | 1,456 | 1,462 | +6 +/- 8 | 2,396 | 2,400 | +4 +/- 24 |
+| Truck visit, arrival to gate out | 622 s | 615 s | -7 +/- 13 s | 674 s | 678 s | +4 +/- 11 s |
+| Yard crane busy | 18.1 % | 18.4 % | +0.3 +/- 0.5 | 37.1 % | 37.3 % | +0.2 +/- 0.3 |
+| First ship's time at the berth | 9.7 h | 9.3 h | -0.4 +/- 0.8 h | 10.1 h | 10.7 h | +0.5 +/- 0.3 h |
+
+- The trains do not slow the trucks down, and the quay cranes make as many moves.
+- The half hour of the peak day's first ship is chance, not the trains: next section.
+- The morning train was ready in time in all 16 runs, 66 to 79 minutes before its deadline. One booked box missed it in 2 of them.
+- The evening train of the peak day comes when these runs end. One run of 15 hours, seed 7, had it worked in full: 56 lifts done 2 h 7 min after work began.
+
+### Why the first ship seemed to leave later (#609)
+
+It does not, on average. When that ship leaves depends so strongly on small things that eight runs cannot show half an hour.
+
+Peak day, run until the first ship has left, invariants on, three variants with the same seed: without trains, with trains, and without trains but with
+mooring one second longer (1,801 s), which can delay nobody by itself.
+
+| Compared with no trains | Pairs | First ship leaves later by, mean | Spread of one pair (standard deviation) |
+|---|---|---|---|
+| With trains | 18 | -4 +/- 21 min | 43 min |
+| Mooring one second longer | 12 | +6 +/- 25 min | 42 min |
+
+- One second of mooring moves the ship by as much as the trains do: from 29 minutes earlier to 127 minutes later.
+- In four pairs followed lift by lift (seeds 1 to 4) the ship has the same boxes in the same places on board and in the yard, and the same number of lifts. What differs is
+  how long its last crane waits for load boxes. That gap grows and shrinks all day (in seed 2 the ship with trains is 36 minutes ahead at one point and
+  3 at the end), and much of it comes after the train has gone.
+- The two lots of runs differ in how they end (after 12 hours, or with the first ship), which alone books other trucks: seed 1 without trains leaves 26 minutes
+  apart between them. So the table above is a fresh sample, not the first one made longer.
+- An effect of a few minutes cannot be ruled out. 24 seeds were planned; the runs were stopped at 18 pairs, with the answer clear. Seed 6 has no pair, see below.
+
+**Seed 6 without trains stopped at 5:13 h:** a truck with a box to drop and one to fetch stood at block B03, which had no room for the first and may not
+give it the second before (`landside.stranded-truck`). Left to run on, it stood there until the run ended at 7:13 h, while the terminal worked on around it. A known gap
+([pitfalls](../pitfalls-and-gaps.md), "A dual transaction's drop has no room filter"), older than TTI 2028; 1 of the 52 runs had it.

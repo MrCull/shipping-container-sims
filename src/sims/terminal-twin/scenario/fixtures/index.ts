@@ -15,6 +15,7 @@ import truckAppointmentWindows from './truck-appointment-windows.json'
 import truckHoldingOverflow from './truck-holding-overflow.json'
 import trainDoubleStacked from './train-double-stacked.json'
 import trainInAndOut from './train-in-and-out.json'
+import trainWithTractors from './train-with-tractors.json'
 import trucksBesideTheGate from './trucks-beside-the-gate.json'
 import ascPreRetrieval from './asc-pre-retrieval.json'
 import landsideMorningPeak from './landside-morning-peak.json'
@@ -75,6 +76,7 @@ export const fixtures: Record<string, ScenarioConfig> = {
   'truck-holding-overflow': truckHoldingOverflow as ScenarioConfig,
   'train-in-and-out': trainInAndOut as ScenarioConfig,
   'train-double-stacked': trainDoubleStacked as ScenarioConfig,
+  'train-with-tractors': trainWithTractors as ScenarioConfig,
   'trucks-beside-the-gate': trucksBesideTheGate as ScenarioConfig,
   'asc-pre-retrieval': ascPreRetrieval as ScenarioConfig,
   'yard-grouped': yardGrouped as ScenarioConfig,

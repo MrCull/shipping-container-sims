@@ -87,7 +87,7 @@ const note = computed(() => {
 })
 
 /** Trucks and trains share their shuttles only where trains come (#564). */
-const views = computed(() => GATE_VIEWS.filter((v) => v !== 'land' || store.config?.rail))
+const views = computed(() => GATE_VIEWS.filter((v) => v !== 'land' || (store.config?.rail && store.config.landside?.handover)))
 const stages = computed(() => GATE_STAGES.filter((s) => book.value?.booked || s !== 'due'))
 /** The stacked parts of a slot or a row, in the order trucks go through them, bottom first. */
 const parts = (g: GateTotals) => (['gone', 'inside', 'gate', 'due'] as const).map((stage) => ({ stage, n: g.stages[stage] })).filter((p) => p.n > 0)

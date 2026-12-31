@@ -67,7 +67,7 @@ export interface TerminalLayout {
   truckRoad?: 'straight' | 'stepped'
   /** Truck places beside the gate, served by shuttle carriers (#577); absent = trucks are served at the block ends. */
   truckArea?: { places: number; fetchAhead: boolean }
-  /** Tracks, trains' make-up and machines (#564); needs `truckArea`. A day brings the timetable. Absent = no trains. */
+  /** Tracks, trains' make-up and machines (#564); needs `truckArea`, or terminal tractors as `carriers` (#600). A day brings the timetable. Absent = no trains. */
   rail?: Omit<RailConfig, 'timetable'>
   /** The terminal's access road and teardrop loop (#146); absent = the generic landside layout. */
   accessRoad?: AccessRoadConfig

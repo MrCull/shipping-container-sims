@@ -34,7 +34,8 @@ describe('TTI Algeciras 2028', () => {
     const [a, b] = [presets[planned]!(), presets[today]!()]
     expect(a.vessels).toEqual(b.vessels)
     expect(a.landside!.hourlyProfile).toEqual(b.landside!.hourlyProfile)
-    expect(a.rail).toBeUndefined()
+    // the same trains, with tractors instead of shuttle carriers (#600)
+    expect(a.rail).toEqual({ ...b.rail, rowPlaces: undefined, carriers: { kind: 'tractors', count: 10 } })
     expect(a.landside!.handover).toBeUndefined()
   })
 
@@ -109,6 +110,7 @@ describe('a way out at the far end of the road', () => {
   it('is refused where the blocks are so long that the gate stands on the public road', () => {
     const errors = (bays: number) => {
       const c = structuredClone(config)
+      delete c.rail // trains need more room behind the blocks still (rail-tractors.test.ts)
       for (const b of c.yard!.blocks) b.bays = bays
       return validateScenario(c).errors.map((e) => e.key)
     }

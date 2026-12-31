@@ -17,6 +17,12 @@ it.each([
   ['DecisionRequested', 'Sts', 'Decision requested'],
 ])('event %s in the panel of %s reads "%s"', (type, about, words) => expect(eventWords(type, about)).toBe(words))
 
+it('names a rail tractor as one, not as a truck', () => {
+  expect(eventWords('TruckRoutingToStall', undefined, ['TT3'])).toBe('Rail tractor routing to stall')
+  expect(eventWords('TruckRoutingToStall', undefined, ['T0003'])).toBe('Truck routing to stall')
+  expect(eventWords('TruckAtTrack', 'Truck', ['TT3'])).toBe('At track')
+})
+
 it('knows the machine of a panel by its id', () => {
   const of = (id: string, kind = 'equipment') => eventMachine({ id, kind })
   expect([of('STS101'), of('SHC03'), of('B07-ASC1'), of('T0495'), of('V001', 'vessel'), of('HDMU4179745', 'container')]).toEqual(['Sts', 'Shc', 'Asc', 'Truck', 'Vessel', undefined])

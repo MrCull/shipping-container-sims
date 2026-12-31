@@ -47,14 +47,14 @@ export const TTI_ALGECIRAS: CatalogueTerminal = {
           day: 'normal-day',
           preset: TTI_2028_PRESET_NAME,
           description:
-            'Planned terminal (phase B1): 850 m quay, 10 STS (101-110), 22 blocks x 2 ASC x 8 rows x 45 bays x 5 tiers, 29 SHC, trucks served at the block ends, gate 3 in at the north / 3 out at the south; ships, trucks and starting yard of the baseline, no trains yet',
+            'Planned terminal (phase B1): 850 m quay, 10 STS (101-110), 22 blocks x 2 ASC x 8 rows x 45 bays x 5 tiers, 29 SHC, trucks served at the block ends, gate 3 in at the north / 3 out at the south; ships, trucks, trains and starting yard of the baseline, 10 tractors run the trains\' boxes',
           copy: { name: 'preset.tti2028.name', tagline: 'preset.tti2028.tagline', description: 'preset.tti2028.description', watch: 'preset.tti2028.watch' },
           operating: TTI_2028_NORMAL_DAY,
         },
         {
           day: 'peak-day',
           preset: TTI_2028_PEAK_DAY_PRESET_NAME,
-          description: 'Planned terminal (phase B1) with the ships, trucks and starting yard of today\'s peak day; no trains yet',
+          description: 'Planned terminal (phase B1) with the ships, trucks, trains and starting yard of today\'s peak day',
           copy: { name: 'preset.tti2028Peak.name', tagline: 'preset.tti2028Peak.tagline', description: 'preset.tti2028Peak.description', watch: 'preset.tti2028Peak.watch' },
           operating: TTI_2028_PEAK_DAY,
         },

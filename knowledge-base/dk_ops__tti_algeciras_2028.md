@@ -69,8 +69,8 @@ The rail terminal (T1) stays a port terminal beside TTI, not TTI's own. Alsa was
 | Date | | no promise that it is ready by the third quarter of 2028 [R] |
 
 **How boxes reach the train.** [Ineco][ineco]: road vehicles (terminal trailers or trucks) take them between T1 and the terminals, and the
-transfer between train and vehicle is direct. [P] The twin differs: its shuttle carriers set the boxes on the ground beside the track.
-In 2028 the yard crane could load the trailer itself, but no source says so [A].
+transfer between train and vehicle is direct. [P] In the twin of today shuttle carriers set the boxes on the ground
+beside the track; the 2028 version follows the study: tractors with trailers, and a direct transfer (#600). In 2028 the yard crane could load the trailer itself, but no source says so [A].
 
 **Two trains at once.** With all three tracks full, machines cannot reach the middle train, so at most two are worked. [P] [Ineco][ineco]
 

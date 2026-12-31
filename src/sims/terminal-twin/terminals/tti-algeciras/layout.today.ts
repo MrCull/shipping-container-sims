@@ -39,7 +39,7 @@ const ACCESS_ROAD: AccessRoadConfig = { z: TTI_ACCESS_ROAD_Z, fromX: QUAY_M + TT
  * [A] TTI's trains (#564): from and to Madrid. No source gives their length, the boxes or the machines. What is known is in
  * `knowledge-base/dk_ops__rail_container_trains.md`. The times are the day's (`days.ts`).
  */
-const RAIL: TerminalLayout['rail'] = { wagons: 20, wagonType: 'flat-60', maxStack: 1, boxesIn: 28, boxesOut: 28, rowPlaces: 28, stackers: 2, tracks: 3, liftsPerHour: 13, place: 'Madrid', unverified: true }
+export const TTI_RAIL: TerminalLayout['rail'] = { wagons: 20, wagonType: 'flat-60', maxStack: 1, boxesIn: 28, boxesOut: 28, rowPlaces: 28, stackers: 2, tracks: 3, liftsPerHour: 13, place: 'Madrid', unverified: true }
 
 export const TTI_LAYOUT_TODAY: TerminalLayout = {
   ...SHUTTLE_YARD,
@@ -62,6 +62,6 @@ export const TTI_LAYOUT_TODAY: TerminalLayout = {
   shuttles: TTI_SHUTTLES,
   gate: { inLanes: 3, outLanes: 3 },
   truckArea: { places: TTI_TRUCK_PLACES, fetchAhead: true },
-  rail: RAIL,
+  rail: TTI_RAIL,
   accessRoad: ACCESS_ROAD,
 }

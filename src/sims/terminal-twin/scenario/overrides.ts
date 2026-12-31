@@ -9,7 +9,7 @@ import type { ArrivalStow, LoadStowage, ScenarioConfig, StsConfig, StsKinematics
 import { DEFAULT_TRANSSHIPMENT } from './dwell'
 import { cellCapacity, vesselClass } from './vesselClasses'
 import { SCALE_LIMITS } from './limits'
-import { railFor, type TrainSetup } from './railSetup'
+import { railFor, railWithShuttles, trainsCanCome, type TrainSetup } from './railSetup'
 import { deriveSts } from './layout'
 
 export interface ScenarioOverrides {
@@ -32,7 +32,7 @@ export interface ScenarioOverrides {
   gate?: { inLanes: number; outLanes: number }
   /** Where trucks are served (#577): beside the gate with these places and shuttle carriers, or null for the block ends. */
   handover?: { places: number; carriers: number } | null
-  /** Trains (#564): how many a day and whether they are double-stacked. Needs trucks served beside the gate. */
+  /** Trains (#564): how many a day and whether they are double-stacked. Needs trucks served beside the gate, or a scenario with tractors of its own (#600). */
   trains?: TrainSetup
   /** Decision points: async mode, strategy per point and latency injection; replaces the scenario's. */
   decisions?: DecisionsConfig
@@ -69,12 +69,14 @@ export function applyOverrides(base: ScenarioConfig, o: ScenarioOverrides): Scen
     if (o.peakTrucksPerHour !== undefined && peak > 0)
       config.landside.hourlyProfile = config.landside.hourlyProfile.map((n) => Math.round((n * o.peakTrucksPerHour!) / peak))
     if (o.gate) config.landside.gate = { ...config.landside.gate, ...o.gate }
-    if (o.handover) config.landside.handover = { kind: 'gate-area', fetchAhead: true, ...o.handover }
-    else if (o.handover === null) {
+    if (o.handover) {
+      config.landside.handover = { kind: 'gate-area', fetchAhead: true, ...o.handover }
+      if (config.rail) config.rail = railWithShuttles(config.rail)
+    } else if (o.handover === null) {
       delete config.landside.handover
       delete config.rail // its boxes come over the same carriers
     }
-    if (o.trains && config.landside.handover) {
+    if (o.trains && trainsCanCome(config)) {
       const rail = railFor(config.rail, o.trains)
       if (rail) config.rail = rail
       else delete config.rail
