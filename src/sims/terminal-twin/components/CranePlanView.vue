@@ -274,51 +274,55 @@ function bayRangeText(nums: number[]): string {
                 class="head-row"
                 :aria-label="t('cranePlan.bayAxis')"
               >
-                <CranePlanCard
-                  v-for="p in parts"
-                  :key="`card-${p.stsId}`"
-                  :class="[`tt-crane-${p.colour}`, { dim: dim(p.stsId) }]"
-                  :data-testid="`tt-crane-plan-card-${p.stsId}`"
-                  :style="{ left: colX(p.colFrom, 'var(--gap)'), width: colW(p.colFrom, p.colTo, 'var(--gap)') }"
-                  :slip="p.slip"
-                  :summary="p.summary"
-                  :left="p.left"
-                  :now-s="model.nowS"
-                  :due="clockText(p.slip.dueS)"
-                  :end="at(p.slip.endS).day === at(p.slip.dueS).day ? at(p.slip.endS).time : clockText(p.slip.endS)"
-                  @mouseenter="hoverSts = p.stsId"
-                  @mouseleave="hoverSts = null"
-                />
-                <button
-                  v-for="b in model.bands"
-                  :key="b.stsId"
-                  type="button"
-                  class="band-head"
-                  :class="[`tt-crane-${b.colour}`, { dim: dim(b.stsId), pinned: pinnedSts === b.stsId }]"
-                  :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colFrom, b.colTo, 'var(--gap)') }"
-                  :title="t('cranePlan.chipTip', { sts: b.stsId })"
-                  @mouseenter="hoverSts = b.stsId"
-                  @mouseleave="hoverSts = null"
-                  @click="pin(b.stsId)"
-                >
-                  {{ b.stsId }}
-                </button>
-                <button
-                  v-for="(c, i) in model.columns"
-                  :key="c.bay"
-                  type="button"
-                  class="col-head"
-                  :class="{ dim: dim(c.stsId) }"
-                  :data-testid="`tt-crane-plan-col-${c.number}`"
-                  :data-sts="c.stsId"
-                  :style="{ left: colX(i), width: colW(i, i) }"
-                  :title="t('cranePlan.colTip', { sts: c.stsId, bay: pad2(c.number) })"
-                  @mouseenter="hoverSts = c.stsId"
-                  @mouseleave="hoverSts = null"
-                  @click="pin(c.stsId)"
-                >
-                  {{ pad2(c.number) }}
-                </button>
+                <div class="cards">
+                  <CranePlanCard
+                    v-for="p in parts"
+                    :key="`card-${p.stsId}`"
+                    :class="[`tt-crane-${p.colour}`, { dim: dim(p.stsId) }]"
+                    :data-testid="`tt-crane-plan-card-${p.stsId}`"
+                    :style="{ marginLeft: colX(p.colFrom, 'var(--gap)'), width: colW(p.colFrom, p.colTo, 'var(--gap)') }"
+                    :slip="p.slip"
+                    :summary="p.summary"
+                    :left="p.left"
+                    :now-s="model.nowS"
+                    :due="clockText(p.slip.dueS)"
+                    :end="at(p.slip.endS).day === at(p.slip.dueS).day ? at(p.slip.endS).time : clockText(p.slip.endS)"
+                    @mouseenter="hoverSts = p.stsId"
+                    @mouseleave="hoverSts = null"
+                  />
+                </div>
+                <div class="heads">
+                  <button
+                    v-for="b in model.bands"
+                    :key="b.stsId"
+                    type="button"
+                    class="band-head"
+                    :class="[`tt-crane-${b.colour}`, { dim: dim(b.stsId), pinned: pinnedSts === b.stsId }]"
+                    :style="{ left: colX(b.colFrom, 'var(--gap)'), width: colW(b.colFrom, b.colTo, 'var(--gap)') }"
+                    :title="t('cranePlan.chipTip', { sts: b.stsId })"
+                    @mouseenter="hoverSts = b.stsId"
+                    @mouseleave="hoverSts = null"
+                    @click="pin(b.stsId)"
+                  >
+                    {{ b.stsId }}
+                  </button>
+                  <button
+                    v-for="(c, i) in model.columns"
+                    :key="c.bay"
+                    type="button"
+                    class="col-head"
+                    :class="{ dim: dim(c.stsId) }"
+                    :data-testid="`tt-crane-plan-col-${c.number}`"
+                    :data-sts="c.stsId"
+                    :style="{ left: colX(i), width: colW(i, i) }"
+                    :title="t('cranePlan.colTip', { sts: c.stsId, bay: pad2(c.number) })"
+                    @mouseenter="hoverSts = c.stsId"
+                    @mouseleave="hoverSts = null"
+                    @click="pin(c.stsId)"
+                  >
+                    {{ pad2(c.number) }}
+                  </button>
+                </div>
               </div>
               <div
                 class="body"
@@ -662,7 +666,6 @@ function bayRangeText(nums: number[]): string {
   --break: 1.1rem;
   --col: max(1.3rem, calc((100cqw - var(--gutter) - var(--breaks) * var(--break)) / var(--n)));
   --pad: clamp(1px, calc(var(--col) * 0.1 - 1px), 5px);
-  --card: 11.7rem;
   /* the part of a column that holds the bay's first plan; the bars take the rest */
   --lane: calc(var(--col) * 0.28);
   --gap: clamp(1px, calc(var(--col) * 0.05), 2px);
@@ -674,8 +677,22 @@ function bayRangeText(nums: number[]): string {
   position: sticky;
   top: 0;
   z-index: 5;
-  height: calc(var(--card) + 3.3rem);
   background: var(--tt-surface);
+}
+
+/* All cards share one grid cell, so each is as tall as the tallest and no taller. */
+.cards {
+  display: grid;
+  grid-template-columns: 100%;
+}
+
+.cards > * {
+  grid-area: 1 / 1;
+}
+
+.heads {
+  position: relative;
+  height: 3.3rem;
 }
 
 .band-head,
@@ -690,7 +707,7 @@ function bayRangeText(nums: number[]): string {
 }
 
 .band-head {
-  top: var(--card);
+  top: 0;
   height: 1.6rem;
   overflow: hidden;
   background: color-mix(in srgb, var(--tt-crane) 24%, transparent);
@@ -705,7 +722,7 @@ function bayRangeText(nums: number[]): string {
 }
 
 .col-head {
-  top: calc(var(--card) + 1.6rem);
+  top: 1.6rem;
   height: 1.6rem;
   color: var(--tt-text-muted);
   font-variant-numeric: tabular-nums;

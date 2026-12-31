@@ -40,6 +40,15 @@ test('crane plan: the Crane plan view opens beside its key, drags and resizes, a
   const chartBox = await page.locator('.crane-plan .scroll').boundingBox()
   const keyBox = await page.getByTestId('tt-crane-plan-key').boundingBox()
   expect(keyBox!.x).toBeGreaterThanOrEqual(chartBox!.x + chartBox!.width - 2)
+  // the cards are as tall as the tallest one's text, also in a low window, which drops their pace chart
+  for (const height of [700, 960]) {
+    await page.setViewportSize({ width: 1500, height })
+    const spare = await page.locator('.crane-plan .cards > *').evaluateAll((cards) =>
+      Math.min(...cards.map((c) => c.getBoundingClientRect().bottom - c.lastElementChild!.getBoundingClientRect().bottom)),
+    )
+    expect(spare).toBeGreaterThanOrEqual(0)
+    expect(spare).toBeLessThan(16)
+  }
   await page.evaluate(() => window.__tt!.renderOnce()) // render is off: draw the frame the screenshot keeps
   await page.screenshot({ path: '.screenshots/crane-plan.png' })
   // drag the header, resize from the corner, and the geometry is remembered

@@ -92,11 +92,8 @@ const top = computed(() => Math.max(1, need.value ?? 0, ...(props.summary?.pace 
 
 <style scoped>
 .card {
-  position: absolute;
-  top: 0;
   box-sizing: border-box;
-  height: var(--card);
-  padding: 0.4rem 0.6rem 0;
+  padding: 0.4rem 0.6rem 0.45rem;
   overflow: hidden;
   container-type: inline-size;
   background: var(--tt-surface-raised);
