@@ -44,6 +44,7 @@ export const CHECK_KEY_TABS: Record<string, SetupTab> = {
   'setup.check.stallReverse': 'yard',
   'setup.check.handover': 'yard',
   'setup.check.rail': 'yard',
+  'setup.check.wayOut': 'yard',
   'setup.check.importsReady': 'yard',
   'setup.check.startNeedsLandside': 'yard',
   'setup.check.measurementWarmUp': 'yard',
