@@ -315,6 +315,8 @@ Terminal-specific scenery is described in the terminal's folder (`terminals/<id>
 
 ## Adding the next asset
 
+First read [Realistic equipment](../../../../docs/agents/realistic-equipment.md): name the real machine it must match, and judge the result against it close up.
+
 1. Add `tt_assets/<kind>.py` (use `parts.py` `Atlas` and `Part`), wire the group into `GROUPS` in `build.py` and `cli/assets/build.ts`.
 2. Follow the rig and sidecar conventions; tag every dimension `V`, `P`, `A` or `M`.
 3. Add or tune its kind in `budgets.json` (and a group cap if it belongs to one); run `pnpm run tt:assets --only <group>`.
