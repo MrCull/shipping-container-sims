@@ -24,8 +24,7 @@ export interface PlanModel {
   blocks: { id: string; x: number; stacks: PlanRect; pads: PlanRect }[]
   /** Where trucks stand: the transfer stalls at the landside end of each block, or the truck places beside the gate (#577). */
   stalls: { id: string; x: number; z: number }[]
-  /** Gate cluster (lanes) and the landside road span; null without a landside. */
-  /** `wayOut`: the outbound lanes where they stand apart from the inbound ones (#601). */
+  /** Gate cluster (lanes) and the landside road span; null without a landside. `wayOut`: the outbound lanes where they stand apart from the inbound ones (#601). */
   gate: { lanes: PlanRect; wayOut: PlanRect | null; /** One stretch, and one more after each step. */ roads: PlanRect[] } | null
   /** The road of the shuttle carriers that serve trucks (#577), null where trucks drive to the blocks. */
   carrierRoad: PlanRect | null

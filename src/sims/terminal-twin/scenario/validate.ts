@@ -9,6 +9,7 @@ import { t } from '../i18n/messages'
 import { validateContainerProps } from './containerProps'
 import { validateRob } from './robBays'
 import { isLoadStowage, LOAD_STOWAGES } from './loadBooking'
+import { wayOutFits } from '../engine/landsideGraph'
 import { BAYS_PER_RACK, extraSpanM, maxTransferStalls, yardRows } from '../engine/yardLayout'
 import { BLOCK_FRONTAGE_M, SCALE_LIMITS, STRESS_SCALE } from './limits'
 import { validateOverrides, type CheckMessage, type OverrideCheck } from './overrides'
@@ -118,6 +119,8 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
     config.vessels.length > STRESS_SCALE.vessels ||
     peak > STRESS_SCALE.trucksPerHour
   if (heavy) warn('setup.check.heavy')
+  // last: worked out from the roads, which only a sound scenario has
+  if (errors.length === 0 && !wayOutFits(config)) err('setup.check.wayOut')
   return { errors, warnings }
 }
 
@@ -206,6 +209,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.stallReverse',
   'setup.check.handover',
   'setup.check.rail',
+  'setup.check.wayOut',
   'setup.check.importsReady',
   'setup.check.modeNoSts',
   'setup.check.modeNoBlocks',
