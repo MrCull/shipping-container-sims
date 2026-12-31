@@ -4,7 +4,6 @@
  * `pictures.ts`. To add a terminal or a version: docs/scenarios-and-persistence.md, "Add a terminal or a version".
  */
 import type { MessageKey } from '../i18n/messages'
-import { defaultStartDate } from '../modules/time'
 import type { ScenarioConfig } from '../scenario/types'
 import { LONDON_GATEWAY } from './london-gateway'
 import { SMALL } from './small'
@@ -39,15 +38,6 @@ export function placeOf(preset: string, catalogue: readonly CatalogueTerminal[] 
 /** The preset a version starts on: the wanted day where it has one, else its first; null while it is still to come. */
 export function presetOf(version: { scenarios: readonly CatalogueScenario[] }, day: DayId | null): string | null {
   return (version.scenarios.find((s) => s.day === day) ?? version.scenarios[0])?.preset ?? null
-}
-
-/** When a run from the start screen begins (local time): this week, or for a planned version its own first day. */
-export function startDateOf(preset: string): Date {
-  const place = placeOf(preset)
-  if (!place?.version.planned) return defaultStartDate()
-  const day = new Date(`${place.version.startDate}T00:00:00`)
-  day.setSeconds(place.scenario.operating.startClockS)
-  return day
 }
 
 /** The version a terminal opens on: the one last used there, else its first that can run. */
