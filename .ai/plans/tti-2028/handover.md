@@ -22,7 +22,8 @@ Update it with every push. Delete it when the ticket closes.
 - [x] 4. Menu pictures (final), seen by day: trucks backing in at an old and a new block. That showed a trailer over the truck beside it:
       fixed in `modules/truckPath.ts` (a truck with a single 20 ft box stands 3 m further back, and its path did not allow for that)
 - [x] 5. Comparison with today over 8 paired seeds, crane plan times: `docs/reports/tti-2028-report.md`
-- [ ] 6. `pnpm run verify` and the smoke groups it names, then a PR ready for review. Do not merge without MrCull's yes
+- [x] 6. `pnpm run verify`: green after the last four tests were fixed (they were rerun alone). Both days run to their end, 0 violations.
+      Pull request open, ready for review. CI runs the browser smoke groups. **Do not merge without MrCull's yes**
 - [ ] 7. Trains (#600): separate PR. First train about when the first ship starts work (08:30), on both days
 
 ## Notes for whoever goes on

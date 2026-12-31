@@ -113,7 +113,7 @@ describe('normal scenarios arrive 60 to 80 % full', () => {
 
   // #165: the TTI presets carry larger calls (moves scale 0.1), so their load side keeps a share of each hull free and
   // the arrival fill can sit lower than Small automated's; the ROB bays shrink to make that room instead of overflowing.
-  const fullSize = new Set(['TTI Algeciras baseline', 'TTI Algeciras, peak day'])
+  const fullSize = new Set(['TTI Algeciras baseline', 'TTI Algeciras, peak day', 'TTI Algeciras 2028, normal day', 'TTI Algeciras 2028, peak day'])
   it.each(presetList)('%s', (name, config) => {
     expect(config.arrivalFill).toBe(NORMAL_ARRIVAL_FILL)
     for (const { id, share } of fill(config)) {
