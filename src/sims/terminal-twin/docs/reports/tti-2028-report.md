@@ -56,3 +56,20 @@ The plan is public only in part. The assumed figures are listed on the start scr
 | Normal day, 2028, either pace | 9:31 h | 9:37 h | 1,585 s |
 
 With today's pace the peak day's times were predicted hours too late: the plan shares the terminal's supply of load boxes (`planPace.loadBoxesPerHour`, 112) over all cranes at work, and in 2028 more cranes load at once with more blocks and shuttle carriers behind them. The 2028 layout uses 170, tried beside 230 (1,383 s) on the peak day's own seed; seed 1 was the check (9:49 h predicted, 10:18 h actual). The later ships are still predicted hours too late. The pace changes predicted times only: the ships finished at the same second with each value.
+
+## Queue at the gate (0.96.0, #614 and #615)
+
+Trucks used to drive into each other in the queue. Now each one keeps 20 m from the truck in front, centre to centre. Does that hold up the gate?
+
+12 hours from 08:00, seeds 1 to 5, engine 0.95.0 against 0.96.0, differences paired by seed with 95 % confidence intervals:
+
+| KPI | Today before | Today after | Difference | 2028 before | 2028 after | Difference |
+|---|---|---|---|---|---|---|
+| Truck visit, arrival to gate out | 583 s | 572 s | -11 +/- 42 s | 672 s | 678 s | +6 +/- 9 s |
+| Wait at the gate | 156 s | 149 s | -7 +/- 24 s | 108 s | 109 s | +0.9 +/- 0.2 s |
+| Longest queue at the gate, mean of the seeds | 16.6 | 16.6 | 0 +/- 6 | 11.2 | 11.2 | 0 |
+| Trucks served | 1,179 | 1,179 | 0 +/- 1 | 1,176 | 1,176 | +1 +/- 1 |
+
+- The gate lets as many trucks through as before. A truck in 2028 waits a second longer for its lane; no other difference can be told from noise.
+- Drawn overlaps before the gate, seed 1, once a second: 34 pairs of trucks for 1,823 truck-seconds in the first 7,200 s of the 2028 peak day (up to 4.2 m deep), 58 pairs in the first 6,300 s of today's. After: none in either.
+- Stuck trucks (#615): 24 seeds of the 2028 peak day run to their end with every truck out again. Seed 6 stopped at 18,781 s before.
