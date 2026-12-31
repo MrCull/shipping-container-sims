@@ -26,6 +26,6 @@ test('other browser test groups are another check', () => {
 test('CI reuses a pass on a pull request only, never on main, a manual run or a re-run by hand', () => {
   const yml = readFileSync(new URL('../.github/workflows/pr-checks.yml', import.meta.url), 'utf8')
   const lookups = yml.split('- name: ').filter((step) => step.includes('lookup-only: true'))
-  assert.equal(lookups.length, 2)
+  assert.equal(lookups.length, 3)
   for (const step of lookups) assert.match(step, /if: .*github\.event_name == 'pull_request' && github\.run_attempt == 1/)
 })
