@@ -98,7 +98,10 @@ export function estimateExperiment(plan: ExperimentPlan, jobs: number, perf: Ben
   const simHours = (plan.warmUpS + plan.horizonS) / 3600
   const replicates = plan.replicates.length
   const effectiveJobs = Math.max(1, Math.min(jobs, replicates))
-  if (effectiveJobs > 1) msPerSimHour = Math.round(msPerSimHour * SHARED_MACHINE_FACTOR)
+  if (effectiveJobs > 1) {
+    msPerSimHour = Math.round(msPerSimHour * SHARED_MACHINE_FACTOR)
+    source += `, x ${SHARED_MACHINE_FACTOR} for a shared machine`
+  }
   return { ms: (replicates * simHours * msPerSimHour) / effectiveJobs, msPerSimHour, source, replicates, simHours, jobs: effectiveJobs }
 }
 

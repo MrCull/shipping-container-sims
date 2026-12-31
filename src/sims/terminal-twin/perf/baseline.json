@@ -5,42 +5,48 @@
       "preset": "TTI Algeciras baseline",
       "simHours": 24,
       "sweepEvery": 1000,
-      "events": 38164,
-      "wallMs": 24661.6576,
-      "eventsPerSec": 1547.503441131224,
-      "wallMsPerSimHour": 1027.5690666666667,
-      "peakMemoryMb": 404.33203125,
-      "status": "ended",
+      "events": 167802,
+      "wallMs": 94044.580704,
+      "eventsPerSec": 1784.2814412469686,
+      "wallMsPerSimHour": 3918.5241960000003,
+      "peakMemoryMb": 1438.625,
+      "status": "ready",
       "invariantViolations": 0,
-      "invariantMs": 11692.963699999771,
-      "invariantMsPerEvent": 0.30638726810606254,
+      "invariantMs": 50984.86841299951,
+      "invariantMsPerEvent": 0.30383945610302326,
       "invariantChecks": {
-        "incremental": 38125,
-        "sweeps": 40
+        "incremental": 145051,
+        "sweeps": 146
       },
       "firstError": null,
       "env": {
-        "node": "v22.23.2",
-        "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz x8",
-        "load1": 0
+        "node": "v22.24.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz x4",
+        "load1": 1.07
       }
     },
     "TTI Algeciras, peak day|24h": {
       "preset": "TTI Algeciras, peak day",
       "simHours": 24,
-      "invariantsEvery": 144,
-      "events": 78057,
-      "wallMs": 93401.635814,
-      "eventsPerSec": 835.7134146498537,
-      "wallMsPerSimHour": 3891.734825583333,
-      "peakMemoryMb": 757.11328125,
+      "sweepEvery": 1000,
+      "events": 249380,
+      "wallMs": 242796.188186,
+      "eventsPerSec": 1027.1166193472375,
+      "wallMsPerSimHour": 10116.507841083334,
+      "peakMemoryMb": 2209.5234375,
       "status": "ready",
       "invariantViolations": 0,
+      "invariantMs": 139175.98169300068,
+      "invariantMsPerEvent": 0.5580879849747401,
+      "invariantChecks": {
+        "incremental": 216509,
+        "sweeps": 223
+      },
       "firstError": null,
       "env": {
-        "node": "v22.22.0",
-        "cpu": "Intel(R) Xeon(R) Processor x4",
-        "load1": 6.3
+        "node": "v22.24.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz x4",
+        "load1": 0.58
       }
     },
     "London Gateway, peak day|5h": {

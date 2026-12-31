@@ -329,7 +329,7 @@ pieces past the string limit; `restore(snap, { adopt: true })` avoids a second c
 - Replacing `state.yardSlots` or `state.vesselSlots` with a new object silently drops the cache (a full rebuild on next
   use); fine for a restore, a cost if done per event.
 - `query.*()` lists are fresh arrays over live objects: never mutate them, and copy before storing.
-- Adding a field to `SimState` or an entity changes the snapshot shape; if old snapshots cannot run with it, bump
-  `ENGINE_VERSION`. A field that feeds an event payload moves the hash and the goldens.
+- Adding a field to `SimState` or an entity changes the snapshot shape: see the `ENGINE_VERSION` table in
+  [engine-core.md](engine-core.md#engine_version). A field that feeds an event payload moves the hash and the goldens.
 - Containers outside the terminal (`external:outside`) are in `containers` from the start in empty, warm-up and
   pre-filled starts; filter by custody, not by presence.

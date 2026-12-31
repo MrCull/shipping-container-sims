@@ -18,11 +18,11 @@ export const MAX_PART = 28_000
 /** The diff of each file: `{ path, text, binary }`. Pure. */
 export function splitFiles(diff) {
   return diff
-    .split(/^(?=diff --git )/m)
+    .split(/(?<![^\n])(?=diff --git )/) // not ^ with m, which also matches after a bare carriage return
     .filter((t) => t.startsWith('diff --git '))
     .map((text) => ({
       // a deleted file has no new name; a rename without changes and a binary file have no ---/+++ lines
-      path: text.match(/^\+\+\+ b\/(.+?)\t?$/m)?.[1] ?? text.match(/^--- a\/(.+?)\t?$/m)?.[1] ?? text.match(/^diff --git a\/.+ b\/(.+)$/m)?.[1] ?? '?',
+      path: text.match(/^\+\+\+ "?b\/(.+?)"?\t?$/m)?.[1] ?? text.match(/^--- "?a\/(.+?)"?\t?$/m)?.[1] ?? text.match(/^diff --git "?a\/.+ "?b\/(.+?)"?$/m)?.[1] ?? '?',
       text,
       binary: /^(Binary files .* differ|GIT binary patch)$/m.test(text),
     }))
@@ -88,7 +88,7 @@ function main([range, dir]) {
     console.error(`${dir} is not empty: parts of an older diff would be read as this one. Name another folder.`)
     return 2
   }
-  const git = spawnSync('git', ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', range, '--'], { encoding: 'utf8', maxBuffer: 1 << 28 })
+  const git = spawnSync('git', ['-c', 'core.quotePath=false', 'diff', '--no-color', '--no-ext-diff', '--no-relative', '--src-prefix=a/', '--dst-prefix=b/', range, '--'], { encoding: 'utf8', maxBuffer: 1 << 28 })
   if (git.status !== 0) {
     console.error(git.stderr || git.error?.message)
     return 2

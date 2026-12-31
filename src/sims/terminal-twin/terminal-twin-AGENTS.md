@@ -91,4 +91,4 @@ Full detail: [docs/architecture.md#extending](docs/architecture.md#extending) an
 - New smoke spec: **Test levels** above, and the smoke spec review rules in `docs/agents/tooling.md`.
 - New KPI: `KPI_DEFS` and an `observe` case in `engine/kpi/collector.ts`, `KPI_GROUPS` in `modules/dashboardModel.ts`, a `dashboard.kpi.<id>` catalogue key.
 - New equipment kind: one `modules/equipmentKinds/<kind>.ts` added to `EQUIPMENT_KINDS`.
-- Any change that moves an event log: bump `ENGINE_VERSION`, update goldens deliberately, and update the docs.
+- Any change that moves an event log: decide on `ENGINE_VERSION` with the table in `docs/engine-core.md`, update goldens deliberately, and update the docs.

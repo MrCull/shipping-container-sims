@@ -198,7 +198,7 @@ describe('tt:experiment CLI (in process)', () => {
   it.each(Object.keys(presets))('estimates "%s" from its own measured speed (record a new scenario with tt:bench --update-baseline)', (preset) => {
     const dir = mkdtempSync(join(tmpdir(), 'tt-exp-'))
     const file = JSON.parse(readFileSync(writeExperiment(dir, { base: { preset } }), 'utf8')) as ExperimentFile
-    expect(estimateExperiment(planExperiment(file), 4).source).toBe(`perf baseline "${preset}"`)
+    expect(estimateExperiment(planExperiment(file), 4).source).toContain(`perf baseline "${preset}"`)
   })
 
   it('a London Gateway study of 40 minutes reaches the cost guard (it was estimated at 2.4 minutes)', () => {

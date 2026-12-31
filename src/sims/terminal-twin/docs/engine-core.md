@@ -271,6 +271,8 @@ settings can make (a yard with more blocks), not just the presets and fixtures.
 | Data of one terminal, version or day: layout, traffic, which strategy it names | no: old saves keep the old data, only new runs differ (#613) |
 | A new optional setting or strategy that does nothing until a config names it | no |
 | The default of a setting that a config may leave out | yes: old configs without it change |
+| A new field in `SimState` or in an entity that the engine needs and an old snapshot lacks | yes, even when no event log moves |
+| An edit to shared data the engine looks up by name while it runs: vessel classes, crane classes | yes: a config stores only the name |
 | Reads only: KPIs, invariants, derived statuses, container props | no |
 
 Say in the PR body which row applies. `SNAPSHOT_SCHEMA_VERSION` (1) is the snapshot shape.
@@ -278,7 +280,7 @@ The docs' "Checked against ENGINE_VERSION" lines follow it.
 
 ## Per-event cost walk-through
 
-What one `step()` does, in order, and what its cost scales with. Measured baseline (`perf/baseline.json`, TTI
+What one `step()` does, in order, and what its cost scales with. Measured baseline (an older engine on an i5 laptop, TTI
 baseline 24 h, invariants on, `sweepEvery` 1000): 38,164 events in 24.7 s wall, of which 11.7 s (0.31 ms per event,
 47 %) in invariant checks. The CPU profile in
 [reports/throughput-and-speed-report.md](reports/throughput-and-speed-report.md) (0.5 peak day, before the #226 and

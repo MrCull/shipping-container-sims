@@ -19,6 +19,11 @@ test('splits a diff by file: changed, deleted, renamed, binary, and a line that 
   assert.deepEqual(splitFiles(diff).map((f) => [f.path, f.binary]), [['src/a.ts', false], ['old.ts', false], ['two.ts', false], ['pic.png', true]])
 })
 
+test('a name git quotes keeps its path, and a carriage return in the content starts no new file', () => {
+  const diff = 'diff --git "a/docs/a\\tb.md" "b/docs/a\\tb.md"\n--- "a/docs/a\\tb.md"\n+++ "b/docs/a\\tb.md"\n@@ -1 +1 @@\n+x\rdiff --git a/no b/no\n'
+  assert.deepEqual(splitFiles(diff).map((f) => f.path), ['docs/a\\tb.md'])
+})
+
 test('an area is a folder of a sim, or the first two folders elsewhere', () => {
   assert.equal(areaOf('src/sims/terminal-twin/engine/subsystems/landside.ts'), 'terminal-twin-engine')
   assert.equal(areaOf('src/sims/terminal-twin/definition.ts'), 'terminal-twin')
