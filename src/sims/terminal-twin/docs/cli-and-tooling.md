@@ -24,6 +24,7 @@ module that takes `argv` and a `print` callback, so tests call the logic directl
 | `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log; `--rail-classes` classifies the rail wait (#417) |
 | `tt:plan` | `cli/plan.ts` -> `cli/planCli.ts#runPlanCli` | A vessel's crane plan as a text table with predicted conflict windows; `--until` adds actual times and plan accuracy (#288) |
 | `tt:profile` | `cli/profile.ts` -> `cli/profileCli.ts#runProfileCli` | Where a run's time goes (hourly moves, idle shares, box waits) |
+| `tt:cpu` | `cli/cpuProfile.ts` -> `cli/cpuProfileCli.ts#runCpuProfileCli` | Which code takes the computer's time, and the speed (sim seconds per wall second) |
 | `tt:baseline` | `cli/baselineCli.ts` -> `cli/baseline.ts#baselineMain` (+ `cli/headlessPose.ts`, `tests/browser/terminal-twin-baseline.smoke.ts`) | Frame-rate baseline (#246): posing ms per frame at the Overview camera in Node, plus achieved sim s per wall s per speed step x60 to x3600 for the engine in its worker in headless Chromium, no rendering. Local only, heavy (run it under `scripts/bg.sh run --heavy`). `--skip-rate` / `--skip-posing` / `--out <file>`. Numbers go in `docs/optimising/frame-rate.md` |
 | `tt:bench` | `cli/bench.ts` -> `cli/benchCli.ts#benchMain` (+ `cli/benchmark.ts`) | Engine speed benchmark against `perf/baseline.json` (local only) |
 | `tt:assets` | `cli/assets/build.ts` | Regenerate GLB assets with Blender `bpy` |
@@ -304,6 +305,13 @@ seconds per box for each path in `BOX_WAIT_PATHS` and stage in `BOX_WAIT_STAGES`
 `Top waits` (longest first, `open` if still waiting). `--json` writes `ProfileReport`
 (`format: 'terminal-twin-profile'`). Exit 0 ok, 1 engine error (`First error:` printed), 2 usage.
 This is the first tool for terminal throughput work ([optimising/terminal-throughput.md](optimising/terminal-throughput.md)).
+
+## tt:cpu
+
+`pnpm run tt:cpu <preset|fixture> [--host] [--from 3120] [--for 600] [--step 10] [--top 25] [--save <file>]`. Runs to
+`--from`, then profiles the next `--for` sim seconds in requests of `--step` and prints the speed and the functions with
+the most self time. `--host` goes through `worker/engineHost.ts`, as the browser does: a speed far below the bare
+engine's means that each request costs too much (#602: a KPI report per request). Exit 0 ok, 1 the run failed, 2 usage.
 
 ## tt:bench
 

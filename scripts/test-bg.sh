@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 # Tests scripts/bg.sh: exit code and log line, timeout, usage, heavy lock, clean-up of every process a job started, stop.
 set -u
-here=$(cd "$(dirname "$0")" && pwd); d=$(mktemp -d); fail=0
+d=$(mktemp -d); fail=0
+# a repo of its own, so a heavy job elsewhere on the machine (`bg.sh run --heavy ... pnpm run verify` itself) holds another lock
+git init -q "$d/repo"; cp -r "$(cd "$(dirname "$0")" && pwd)" "$d/repo/scripts"; here=$d/repo/scripts; unset BG_HEAVY_HELD; cd "$d/repo" || exit 2
+git add -A; git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c core.hooksPath= commit -qm t
 check() { [ "$2" = "$3" ] || { echo "FAIL $1: got '$2', want '$3'"; fail=1; }; }
 "$here/bg.sh" run "$d/a.log" bash -c 'echo hi; exit 3' >/dev/null
 out=$("$here/bg.sh" wait "$d/a.log" 30); rc=$?
