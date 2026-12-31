@@ -139,7 +139,7 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 - **Identity.** `config.site` (`terminalId`, `versionId`, `dayId`) says where a config stands; the engine ignores it. `terminalOf(config)` reads
   it, falls back on the preset name for a save made before it existed, and is null for test benches and unknown ids (generic coast).
 - Preset names are technical ids: they are in saves, experiment files and the event-log hash, so never rename one.
-- A version with no scenarios is "Coming soon": London Gateway (#602) today.
+- A version with no scenarios is "Coming soon"; none is today. `assumed` and `simplified` of a version are listed on the start screen.
 - `planned: true` marks a version of the future (no "planned" label: the owner's wish), and its
   runs start on the version's own `startDate` (`modules/startDate.ts#startDateOf`), not in the current week.
 - **Looks** are fetched when needed ([rendering-3d.md](rendering-3d.md)), so another terminal adds only its data and picture links to the first
