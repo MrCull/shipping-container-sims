@@ -26,7 +26,7 @@ describe('light under the high masts', () => {
 })
 
 it.each(['standard', 'lambert'] as const)('the patches find their places in the %s shader of this three.js', (name) => {
-  for (const [patch, added] of [[patchFloodlight, 'texture2D( floodMap'], [patchUnlitAtNight, '* floodGlow'], [patchLandAtNight, '* lampHere() )']] as const) {
+  for (const [patch, added] of [[patchFloodlight, 'texture2D(floodMap'], [patchUnlitAtNight, '* floodGlow'], [patchLandAtNight, '* lampHere() )']] as const) {
     const shader = { uniforms: {}, fragmentShader: THREE.ShaderLib[name].fragmentShader }
     patch(shader)
     expect(shader.fragmentShader).toContain('uniform float floodGlow;')

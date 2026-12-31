@@ -1,16 +1,33 @@
 /**
  * The sea and the channel: a flat plane whose shader adds moving waves, mirrors the sky (`modules/skyDome.ts`) and the
  * sun, and takes the sun's shadows (a ship darkens the water beside it). One material for every water plane, one draw
- * call each, no reflection pass. Display colours like the sky, so far water meets the horizon without a seam.
+ * call each, no reflection pass; at night it mirrors the terminal's lamps from their light maps (`floodlight.ts`). Display colours like the sky, so far water meets the horizon without a seam.
  *
  * `createWakeMaterial` draws what a ship under way does to it, as a thin layer over the sea (`vesselWake.ts`): only the foam, the
  * pale water and the light her waves add or take away. The sea below is not shaded again, and its own program knows nothing of it.
  */
 import * as THREE from 'three'
+import { LAMP_GLSL, lampUniforms } from './floodlight'
 import { SKY_GLSL, type SkyUniforms } from './skyDome'
 import { surfaceTextures } from './surfaceTextures'
 
 const SEA_GLSL = /* glsl */ `
+/** The terminal's lamps as the sea mirrors them after dark: where a mirrored ray meets the height of the lamps, is there one? */
+float lampsMirrored(vec3 from, vec3 ray) {
+  float rise = max(ray.y, 0.03);
+  float masts = mastLight(from.xz + ray.xz * (33.0 / rise));
+  masts *= masts;
+  masts *= masts;
+  vec2 high = from.xz + ray.xz * (50.0 / rise);
+  float cranes = quayAt(high.x).g * smoothstep(-85.0, -50.0, high.y) * (1.0 - smoothstep(0.0, 25.0, high.y));
+  if (from.z < 0.0 && ray.z > 0.001) {
+    // a ship alongside stands before the masts
+    float reach = -from.z / ray.z;
+    if (reach * rise < 32.0) masts *= 1.0 - quayAt(from.x + ray.x * reach).b;
+  }
+  return masts + 0.7 * cranes;
+}
+
 void main() {
   vec3 view = cameraPosition - vWorld;
   float away = length(view);
@@ -32,6 +49,7 @@ void main() {
   vec3 deep = mix(vec3(0.07, 0.25, 0.35), vec3(0.12, 0.36, 0.44), gust) * mix(0.12, 1.0, skyDaylight) * mix(0.6, 1.0, lit);
   vec3 colour = mix(deep, skyColour(bounce) * 0.94, mirror);
   colour += lit * skyDaylight * vec3(0.55, 0.51, 0.43) * pow(max(dot(bounce, sunDirection), 0.0), 220.0);
+  if (floodGlow > 0.0) colour += floodGlow * (0.1 + mirror) * lampsMirrored(vWorld, bounce) * vec3(1.0, 0.8, 0.52);
   colour = mix(colour, skyHorizon, 0.85 * smoothstep(1500.0, 14000.0, away));
   gl_FragColor = vec4(colour, 1.0);
 }`
@@ -180,7 +198,7 @@ function waterMaterial(sky: SkyUniforms, wake: boolean): THREE.ShaderMaterial {
     // the patch lies in the plane of the sea: drawn over it, never into the depth buffer
     ...(wake && { transparent: true, premultipliedAlpha: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }),
     // the light uniforms are this material's own (three.js fills them); the sky's are shared by reference
-    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...sky, waveMap: { value: surfaceTextures().waves } },
+    uniforms: { ...THREE.UniformsUtils.clone(THREE.UniformsLib.lights), ...sky, ...lampUniforms, waveMap: { value: surfaceTextures().waves } },
     lights: true,
     toneMapped: false,
     vertexShader: /* glsl */ `
@@ -218,6 +236,7 @@ uniform sampler2D waveMap;
 #include <shadowmap_pars_fragment>
 #include <shadowmask_pars_fragment>
 ${SKY_GLSL}
+${wake ? '' : LAMP_GLSL}
 ${wake ? WAKE_GLSL : SEA_GLSL}`,
   })
 }

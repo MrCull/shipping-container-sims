@@ -59,8 +59,8 @@ export function floodMapOf(spots: readonly (readonly [number, number])[]): Flood
   return { cols, rows, cellM, data: Uint8Array.from(light, (v) => Math.round(255 * Math.min(1, v / FULL))), frame: [minX, minZ, 1 / (cols * cellM), 1 / (rows * cellM)] }
 }
 
-const mapTexture = (data: Uint8Array<ArrayBuffer>, cols: number, rows: number): THREE.DataTexture => {
-  const t = new THREE.DataTexture(data, cols, rows, THREE.RedFormat)
+const mapTexture = (data: Uint8Array<ArrayBuffer>, cols: number, rows: number, format: THREE.PixelFormat = THREE.RedFormat): THREE.DataTexture => {
+  const t = new THREE.DataTexture(data, cols, rows, format)
   t.minFilter = t.magFilter = THREE.LinearFilter
   t.unpackAlignment = 1
   t.needsUpdate = true
@@ -69,14 +69,42 @@ const mapTexture = (data: Uint8Array<ArrayBuffer>, cols: number, rows: number): 
 
 const dark = (): THREE.DataTexture => mapTexture(new Uint8Array(1), 1, 1)
 
-/** Shared by every patched material. */
-const uniforms = { floodMap: { value: dark() }, floodFrame: { value: new THREE.Vector4() }, floodGlow: { value: 0 } }
+/** Shared by every patched material and by the water. */
+export const lampUniforms = {
+  floodMap: { value: dark() },
+  floodFrame: { value: new THREE.Vector4() },
+  floodGlow: { value: 0 },
+  /** The quay cranes' own lights and where ships lie, along the quay (`workLights.ts#QuayStrip`). */
+  quayMap: { value: mapTexture(new Uint8Array(4), 1, 1, THREE.RGBAFormat) },
+  quayFrame: { value: new THREE.Vector2() },
+}
+const uniforms = lampUniforms
+export const LAMP_GLSL = /* glsl */ `uniform sampler2D floodMap;
+uniform vec4 floodFrame;
+uniform float floodGlow;
+uniform sampler2D quayMap;
+uniform vec2 quayFrame;
+/** Under the portals, under the booms, a ship alongside: at a place along the quay. */
+vec3 quayAt(float x) {
+  return texture2D(quayMap, vec2((x - quayFrame.x) * quayFrame.y, 0.5)).rgb;
+}
+float mastLight(vec2 at) {
+  return texture2D(floodMap, (at - floodFrame.xy) * floodFrame.zw).r;
+}`
 
 /** Puts a terminal's map in force (null: no masts) and returns its texture, for the caller to dispose of. */
 export function useFloodMap(map: FloodMap | null): THREE.Texture {
   const texture = map ? mapTexture(map.data, map.cols, map.rows) : dark()
   uniforms.floodMap.value = texture
   uniforms.floodFrame.value.fromArray(map?.frame ?? [0, 0, 0, 0])
+  return texture
+}
+
+/** Puts a quay strip in force and returns its texture: set `needsUpdate` when its data changes, and dispose of it. */
+export function useQuayStrip(strip: { data: Uint8Array<ArrayBuffer>; frame: [number, number] }): THREE.Texture {
+  const texture = mapTexture(strip.data, strip.data.length / 4, 1, THREE.RGBAFormat)
+  uniforms.quayMap.value = texture
+  uniforms.quayFrame.value.fromArray(strip.frame)
   return texture
 }
 
@@ -91,13 +119,20 @@ type Shader = { uniforms: Record<string, THREE.IUniform>; fragmentShader: string
 export function patchFloodlight(shader: Shader): void {
   Object.assign(shader.uniforms, uniforms)
   shader.fragmentShader = shader.fragmentShader
-    .replace('#include <common>', '#include <common>\nuniform sampler2D floodMap;\nuniform vec4 floodFrame;\nuniform float floodGlow;')
+    .replace('#include <common>', `#include <common>\n${LAMP_GLSL}`)
     // in front of `main`, where the position in view space is declared
     .replace(
       'void main() {',
       /* glsl */ `float lampHere() {
   vec3 at = cameraPosition - transpose( mat3( viewMatrix ) ) * vViewPosition;
-  return texture2D( floodMap, ( at.xz - floodFrame.xy ) * floodFrame.zw ).r;
+  float lamp = mastLight( at.xz );
+  if ( at.z > -80.0 && at.z < 50.0 ) {
+    // the cranes' work lights: between their legs, and from the boom over the ship
+    vec3 quay = quayAt( at.x );
+    lamp += 0.85 * quay.r * smoothstep( -6.0, 4.0, at.z ) * ( 1.0 - smoothstep( 30.0, 50.0, at.z ) );
+    lamp += 1.0 * quay.g * smoothstep( -80.0, -62.0, at.z ) * ( 1.0 - smoothstep( -6.0, 4.0, at.z ) );
+  }
+  return min( lamp, 1.2 );
 }
 void main() {`,
     )
