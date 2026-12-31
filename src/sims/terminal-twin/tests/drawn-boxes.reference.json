@@ -36,139 +36,139 @@
           "containers-40HC-lod1": 4345,
           "containers-40-lod1": 2246
         },
-        "hash": "2f813aca3fde60cb"
+        "hash": "5025b139dc769f7c"
       },
       {
-        "count": 9452,
+        "count": 9453,
         "layers": {
           "containers-20-lod1": 2861,
           "containers-40HC-lod1": 4346,
-          "containers-40-lod1": 2245
+          "containers-40-lod1": 2246
         },
-        "hash": "23ebb9cd0eaddf25"
+        "hash": "01e5e1c441261646"
       }
     ],
     "custody close early": [
       {
-        "count": 381,
+        "count": 384,
         "layers": {
-          "containers-20-lod0": 107,
-          "containers-20-lod1": 38,
+          "containers-20-lod0": 106,
+          "containers-20-lod1": 40,
           "containers-40-lod1": 11,
-          "containers-40HC-lod1": 32,
-          "containers-40HC-lod0": 121,
-          "containers-40-lod0": 72
+          "containers-40-lod0": 73,
+          "containers-40HC-lod1": 33,
+          "containers-40HC-lod0": 121
         },
-        "hash": "f48e1ec4daa40cc4"
+        "hash": "5a926395f47e1067"
       }
     ],
     "colour by line": [
       {
-        "count": 9452,
+        "count": 9453,
         "layers": {
           "containers-20-lod1": 2861,
           "containers-40HC-lod1": 4346,
-          "containers-40-lod1": 2245
+          "containers-40-lod1": 2246
         },
-        "hash": "d36306a8c1267f9d"
+        "hash": "faa312078af731ea"
       }
     ],
     "colour by dwell": [
       {
-        "count": 9452,
+        "count": 9453,
         "layers": {
           "containers-20-lod1": 2861,
           "containers-40HC-lod1": 4346,
-          "containers-40-lod1": 2245
+          "containers-40-lod1": 2246
         },
-        "hash": "625f46cbadb236d5"
+        "hash": "04a81831058b5cc2"
       }
     ],
     "colour by flow": [
       {
-        "count": 9452,
+        "count": 9453,
         "layers": {
           "containers-20-lod1": 2861,
           "containers-40HC-lod1": 4346,
-          "containers-40-lod1": 2245
+          "containers-40-lod1": 2246
         },
-        "hash": "4ee6027bfadb4392"
+        "hash": "7a2208e82699326c"
       }
     ],
     "quality low": [
       {
-        "count": 381,
+        "count": 384,
         "layers": {
-          "containers-20-lod1": 133,
-          "containers-40-lod1": 68,
-          "containers-40HC-lod1": 120,
+          "containers-20-lod1": 134,
+          "containers-40-lod1": 69,
+          "containers-40HC-lod1": 121,
           "containers-40-lod0": 15,
           "containers-40HC-lod0": 33,
           "containers-20-lod0": 12
         },
-        "hash": "16510c72e04a67ab"
+        "hash": "31afe59b8b701375"
       }
     ],
     "quality medium": [
       {
-        "count": 381,
+        "count": 384,
         "layers": {
           "containers-20-lod0": 53,
-          "containers-20-lod1": 92,
-          "containers-40-lod1": 35,
-          "containers-40HC-lod1": 74,
+          "containers-20-lod1": 93,
+          "containers-40-lod1": 36,
+          "containers-40HC-lod1": 75,
           "containers-40HC-lod0": 79,
           "containers-40-lod0": 48
         },
-        "hash": "e33bd0de6bf25de5"
+        "hash": "a3a91183f0537515"
       }
     ],
     "quality high": [
       {
-        "count": 381,
+        "count": 384,
         "layers": {
-          "containers-20-lod0": 107,
-          "containers-20-lod1": 38,
+          "containers-20-lod0": 106,
+          "containers-20-lod1": 40,
           "containers-40-lod1": 11,
-          "containers-40HC-lod1": 32,
-          "containers-40HC-lod0": 121,
-          "containers-40-lod0": 72
+          "containers-40-lod0": 73,
+          "containers-40HC-lod1": 33,
+          "containers-40HC-lod0": 121
         },
-        "hash": "f48e1ec4daa40cc4"
+        "hash": "5a926395f47e1067"
       }
     ],
     "custody overview late": [
       {
         "count": 9451,
         "layers": {
-          "containers-20-lod1": 2862,
-          "containers-40HC-lod1": 4343,
-          "containers-40-lod1": 2246
+          "containers-20-lod1": 2863,
+          "containers-40HC-lod1": 4344,
+          "containers-40-lod1": 2244
         },
-        "hash": "e4b75bbfb814157d"
+        "hash": "80a8750f7c6e479f"
       },
       {
         "count": 9451,
         "layers": {
-          "containers-20-lod1": 2862,
+          "containers-20-lod1": 2863,
           "containers-40HC-lod1": 4344,
-          "containers-40-lod1": 2245
+          "containers-40-lod1": 2244
         },
-        "hash": "e5f2d36fe343671b"
+        "hash": "e306a8d6039b92cf"
       }
     ],
     "custody close late": [
       {
-        "count": 390,
+        "count": 391,
         "layers": {
-          "containers-20-lod0": 105,
+          "containers-20-lod0": 104,
           "containers-20-lod1": 42,
+          "containers-40-lod0": 74,
+          "containers-40HC-lod1": 36,
           "containers-40HC-lod0": 122,
-          "containers-40-lod0": 73,
-          "containers-40-lod1": 13,
-          "containers-40HC-lod1": 35
+          "containers-40-lod1": 13
         },
-        "hash": "43d09fbae839c3e3"
+        "hash": "8d720fdb4d1728a2"
       }
     ],
     "vessel arrival and departure": [
