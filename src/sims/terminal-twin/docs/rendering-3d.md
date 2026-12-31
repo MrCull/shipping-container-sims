@@ -659,8 +659,12 @@ wall-clock flash phase (`BEACON_PERIOD_MS` 800). A paused sim is never gantrying
   scupper runs, fender scuffs and a stained waterline, from one shared 256 px noise texture. Pixels are chosen by the atlas
   region the vertex is authored on, so a new hull region must be added there. No extra draw call. Corner shading is baked
   in the generator as vertex colour (`COLOR_0`, kept by `bakeLod`).
-- **Gangway** (`modules/gangway.ts`): the accommodation ladder from the main deck to the quay edge, beside a forward bridge or ahead of the stern
-  spring line. It lies behind the lines in the mooring-line mesh (no draw call of its own) and shows once every line is fast.
+  The white houses get welded seams, dirt and rust under every deck edge. After dark one cabin in three is lit, the door
+  lamps glow and the cranes' work lights fall on the ship (`patchFloodlight`).
+- **Gangway** (`modules/gangway.ts`): the accommodation ladder after ISO 5488 (0.6 m wide, a step every 0.35 m, stanchions at most 1.5 m
+  apart) from the main deck to a roller on the quay edge, with its safety net, bail, wires and davit, beside a forward bridge or
+  ahead of the stern spring line. It lies behind the lines in the mooring-line mesh (no draw call of its own) and shows once every
+  line is fast; from LOD1 on only its plain front part is drawn (`plainVertices`).
 - **Mooring lines** (`modules/mooringLines.ts`): seven or so lines from the hull's bollard attach points to the quay bollards while
   the vessel lies alongside, one mesh per vessel, hidden at LOD2. They go out and come in one by one (`VesselPlacement.lines`, a draw range).
 - **Sailing in and out** (`modules/vesselPassage.ts`, pure, drawing only): during `mooring` a vessel comes ahead from offshore (or

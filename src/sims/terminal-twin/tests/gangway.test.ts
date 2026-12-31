@@ -17,14 +17,27 @@ describe('gangway', () => {
     expect(landing[2]).toBeGreaterThan(-FENDER_GAP_M)
     expect(foot[2]).toBeGreaterThan(0)
     expect(landing[0]).toBeLessThan(m.dimensions.loaM * 0.8)
-    const { position, normal } = gangwayGeometry(m)
+    const { position, normal, colour, plainVertices } = gangwayGeometry(m)
     expect(position.length).toBe(normal.length)
-    expect(position.length / 9).toBeLessThan(700) // triangles
-    const zs = position.filter((_, i) => i % 3 === 2)
-    expect(Math.max(...zs)).toBeLessThan(STS_WATER_RAIL_Z - 1.5)
-    expect(Math.min(...zs)).toBeGreaterThan(-FENDER_GAP_M - 0.01)
+    expect(position.length).toBe(colour.length)
+    expect(position.length / 9).toBeLessThan(2600) // triangles close up
+    expect(plainVertices / 3).toBeLessThan(120) // and from the middle distance on
+    for (let i = 0; i < position.length; i += 3) {
+      const [, y, z] = position.slice(i, i + 3)
+      expect(z).toBeLessThan(STS_WATER_RAIL_Z - 1.4)
+      expect(y).toBeGreaterThanOrEqual(-0.01)
+      // only the davit stands inboard, on the deck
+      if (z < -FENDER_GAP_M - 0.01) expect(y).toBeGreaterThan(landing[1] - 0.05)
+    }
     for (const line of mooringLines(m, 60, 900)) {
       for (const p of line) expect(p[0] < foot[0] - 1 || p[0] > landing[0] + 3, `${p}`).toBe(true)
+    }
+  })
+
+  it('keeps the ladder to ISO 5488: no steeper than 55 degrees', () => {
+    for (const c of VESSEL_SIZE_CLASSES) {
+      const { landing, foot } = gangwayEnds(meta(HULL_ASSET_FILES[c]))
+      expect(Math.atan2(landing[1] - foot[1], Math.hypot(landing[0] - foot[0], landing[2] - foot[2])) * (180 / Math.PI)).toBeLessThan(55)
     }
   })
 

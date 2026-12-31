@@ -89,6 +89,8 @@ interface VesselEntry {
   lineCount: number
   /** Vertices of one line in that mesh. */
   lineVertices: number
+  /** Vertices of the lines and the plain gangway: from the middle distance on, its close-up parts behind these are left out. */
+  plainVertices: number
 }
 
 export class VesselHulls {
@@ -137,6 +139,7 @@ export class VesselHulls {
         linesAt: null,
         lineCount: 0,
         lineVertices: 0,
+        plainVertices: 0,
       }
       const rob = buildRobMesh(this.model.vesselSpec(v.id), model.robBoxesOf(v.id))
       if (rob) {
@@ -399,10 +402,10 @@ export class VesselHulls {
       const colour = new Float32Array(ropes.position.length + gangway.position.length)
       const rope = new THREE.Color('#cfc6ad')
       for (let i = 0; i < vertices; i++) rope.toArray(colour, i * 3)
-      const metal = new THREE.Color('#c9ced2')
-      for (let i = vertices; i * 3 < colour.length; i++) metal.toArray(colour, i * 3)
+      colour.set(gangway.colour, ropes.position.length)
       geometry.setAttribute('color', new THREE.BufferAttribute(colour, 3))
       e.lineVertices = vertices / Math.max(1, lines.length)
+      e.plainVertices = vertices + gangway.plainVertices
       this.ropeMaterial ??= this.track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }))
       e.lines = new THREE.Mesh(geometry, this.ropeMaterial)
       e.lines.name = 'mooring_lines'
@@ -415,7 +418,7 @@ export class VesselHulls {
     const drawn = Math.round(share * e.lineCount)
     e.lines.visible = alongsideX !== null && drawn > 0 && e.lod < 2
     // the gangway goes down once she is all fast
-    e.lines.geometry.setDrawRange(0, drawn === e.lineCount ? Infinity : e.lineVertices * drawn)
+    e.lines.geometry.setDrawRange(0, drawn < e.lineCount ? e.lineVertices * drawn : e.lod === 0 ? Infinity : e.plainVertices)
   }
 
   private ropeMaterial: THREE.MeshStandardMaterial | null = null
