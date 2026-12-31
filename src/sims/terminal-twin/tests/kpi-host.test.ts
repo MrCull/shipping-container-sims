@@ -2,12 +2,24 @@
  * The browser's view of KPIs (worker host protocol) is the same calculation as the CLI's:
  * same seed, same numbers (TT-07 acceptance).
  */
-import { describe, expect, it } from 'vitest'
-import { createSimulation, exportRun, headlineKpis, highlightsOf } from '../engine'
+import { describe, expect, it, vi } from 'vitest'
+import { createSimulation, exportRun, headlineKpis, highlightsOf, type KpiReport } from '../engine'
 import { runCli } from '../cli/runCli'
 import { fixtures } from '../scenario/fixtures'
 import { createEngineHost } from '../worker/engineHost'
 import type { WorkerReply, WorkerRequest } from '../worker/protocol'
+
+const reports = vi.hoisted(() => ({ built: 0 }))
+vi.mock('../engine/kpis', async (original) => {
+  const real = await original<{ buildKpiReport: (...args: unknown[]) => unknown }>()
+  return {
+    ...real,
+    buildKpiReport: (...args: unknown[]) => {
+      reports.built++
+      return real.buildKpiReport(...args)
+    },
+  }
+})
 
 const FIXTURE = 'asc-1sts-10-boxes-1block'
 
@@ -56,5 +68,37 @@ describe('KPI over the worker protocol', () => {
     expect(info.status).toBe('ended')
     expect(info.endReason).toMatch(/vesselsCompleted|simDurationS|moves/)
     expect(info.endT).toBeGreaterThan(0)
+  })
+
+  it('counts moves and vessels in the engine info without building the report (it runs after every request, #602)', async () => {
+    reports.built = 0
+    const call = await hostRun()
+    const { info } = await call({ op: 'advance', to: 1e6 })
+    expect(reports.built).toBe(0)
+    const full = (await call({ op: 'query', kind: 'kpis' })).result as KpiReport
+    expect(reports.built).toBe(1)
+    expect(full.movesCompleted).toBeGreaterThan(0)
+    expect([info.movesCompleted, info.vesselsCompleted]).toEqual([full.movesCompleted, full.vesselsCompleted])
+  })
+
+  it('counts the boxes of each block as a scan of the whole yard does, also half way and after a restore', () => {
+    const sim = createSimulation(fixtures[FIXTURE])
+    const check = () => {
+      const all = sim.query.yardSlots()
+      for (const [id, block] of Object.entries(sim.kpiReport().yard!.blocks)) {
+        const slots = all.filter((s) => s.blockId === id)
+        expect(sim.query.yardSlots(id)).toEqual(slots)
+        expect([block.boxes, block.cells, block.maxHeight]).toEqual([slots.length, slots.reduce((n, s) => n + s.span, 0), Math.max(0, ...slots.map((s) => s.tier))])
+      }
+      return all.length
+    }
+    check()
+    sim.runUntil({ moves: 5 })
+    const half = sim.snapshot()
+    check()
+    sim.runUntil()
+    expect(check()).toBeGreaterThan(0)
+    sim.restore(half)
+    check()
   })
 })

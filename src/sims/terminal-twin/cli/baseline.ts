@@ -86,7 +86,8 @@ export async function baselineMain(argv: string[], print: (line: string) => void
     const file = join(mkdtempSync(join(tmpdir(), 'tt-baseline-')), 'rate.json')
     const child = spawnSync(process.execPath, [fileURLToPath(import.meta.resolve('@playwright/test/cli')), 'test', '--project=dev', '--grep', '@baseline'], {
       stdio: ['ignore', 'inherit', 'inherit'],
-      env: { ...process.env, TT_BASELINE_OUT: file, TT_BASELINE_PRESET: preset, TT_BASELINE_STRICT: values.strict ? '1' : '0' },
+      // the spec imports source modules, which only the dev server serves; it is tagged @load
+      env: { ...process.env, SMOKE_SERVER: 'dev', SMOKE_LOAD: '1', TT_BASELINE_OUT: file, TT_BASELINE_PRESET: preset, TT_BASELINE_STRICT: values.strict ? '1' : '0' },
     })
     if (child.status === 0) rates = (JSON.parse(readFileSync(file, 'utf8')) as { rows: RateRow[] }).rows
     else {

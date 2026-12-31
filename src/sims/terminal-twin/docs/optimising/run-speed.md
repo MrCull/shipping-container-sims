@@ -179,6 +179,9 @@ Ordered by a per-invariant run after #269 (share of the 136 s of invariant time 
   `occupancySlotFilled` / `occupancySlotCleared`; a yard slot add or remove must go through `indexYardSlotAdded` /
   `indexYardSlotRemoved`; setting a `plannedContainerId` after start must call `notePlanChanged`. Tests:
   `tests/vessel-slot-index.test.ts`, `tests/vessel-occupancy.test.ts`, `tests/retrieval-ranks-cache.test.ts`.
+- `kpiReport()` and `query.yardSlots(blockId)` read the yard index too, so a missed upkeep call shows as wrong yard KPIs.
+- Nothing that runs after every worker request may call `kpiReport()`: its cost does not shrink with the request (#602). Use `query.completed()`
+  for the move and vessel counts. Test: `tests/kpi-host.test.ts`.
 - Callers must treat `retrievalRanks` maps and index lists as read-only.
 
 ## How to measure
