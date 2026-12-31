@@ -105,6 +105,8 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   (`ls:EX@<x>` where a lane joins, corner `ls:EC`), then landward and end at `ls:ED`, `EXIT_ROAD_GAP_M` 22 m before the middle of the access
   road, clear of the trucks that come in on it. Its zones `ls:SE@...` are at most `OUT_ROAD_SECTION_M` long. A visit still ends at `TruckGateOut`,
   so the length of this road is in no KPI. Absent, trucks vanish behind the gate.
+  A yard made bigger in the settings moves the out lanes, not the road: `toX` moves on past the last out lane, and there is no
+  exit road (trucks vanish behind the gate) once the gate stands on it.
 - **Holding positions** (`holding.positions`): dead-end spurs `ls:H<n>` (zone `H<n>`) off the inbound road, all west
   of every stall spur (`HOLDING_PITCH_M` 5.5, the first `HOLDING_BLOCK_GAP_M` 18.5 west of the westmost block's centre line,
   clear of its ASC fence), so every stall stays reachable on the one-way road. A truck leaves

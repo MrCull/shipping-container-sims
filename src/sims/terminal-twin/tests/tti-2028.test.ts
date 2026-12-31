@@ -4,8 +4,10 @@ import { blockSpecs, buildLandsideGraph, createSimulation, landsideRoute, OUT_RO
 import { buildBackdrop } from '../modules/backdrop'
 import { gateClusters, gatePlacements, wayOutOf } from '../modules/infrastructureLayout'
 import { planOf } from '../modules/planModel'
+import { composeScenario } from '../scenario/compose'
 import { applyOverrides } from '../scenario/overrides'
 import { startDateOf } from '../modules/startDate'
+import { defaultStartDate } from '../modules/time'
 import { loadScenery } from '../terminals/looks'
 import { presets } from '../terminals/presets'
 import { PEAK_DAY_PRESET_NAME, TTI_2028_PEAK_DAY_PRESET_NAME, TTI_2028_PRESET_NAME, TTI_PRESET_NAME, SURROUNDINGS } from '../terminals/tti-algeciras/constants'
@@ -39,7 +41,7 @@ describe('TTI Algeciras 2028', () => {
   it('starts on its own date, not this week', () => {
     expect(startDateOf(TTI_2028_PRESET_NAME).getFullYear()).toBe(2028)
     expect(startDateOf(TTI_2028_PRESET_NAME).getHours()).toBe(8)
-    expect(startDateOf(TTI_PRESET_NAME).getFullYear()).toBeLessThanOrEqual(new Date().getFullYear())
+    expect(startDateOf(TTI_PRESET_NAME)).toEqual(defaultStartDate())
   })
 })
 
@@ -79,6 +81,26 @@ describe('a way out at the far end of the road', () => {
         const apartZ = Math.max(Math.min(a.z, b.z) - (p.z + p.width / 2), p.z - p.width / 2 - Math.max(a.z, b.z))
         expect(Math.max(apartX, apartZ), `${a.id} beside x ${p.x}, z ${p.z}`).toBeGreaterThan(ROAD_HALF_WIDTH_M)
       }
+  })
+
+  /** The terminal as the settings make it: `blocks` of today's size but `bays` long. */
+  const resized = (quayLengthM: number, blocks: number, bays: number) => {
+    const block = { bays, tiers: 5, wtpPads: 5, transferStalls: 5 }
+    return buildLandsideGraph(composeScenario(config, { overrides: { quayLengthM, derive: true }, yard: { blocks: Array.from({ length: blocks }, () => block), asc: config.kinematics.asc! } }))
+  }
+
+  it('never leads back past its own out lanes, however wide the yard is made in the settings', () => {
+    const wide = resized(1400, 38, 45)
+    const lastOut = Math.max(...wide.outLanes.map((l) => l.x))
+    expect(lastOut).toBeGreaterThan(config.landside!.exitRoad!.toX)
+    expect(wide.exitRoad!.toX).toBeGreaterThan(lastOut)
+  })
+
+  it('stops behind the gate when the blocks are made so long that the gate stands on the exit road', () => {
+    const long = resized(850, 22, 80)
+    expect(long.gate.entryZ).toBeGreaterThan(config.landside!.exitRoad!.z)
+    expect(long.exitRoad).toBeNull()
+    for (const l of long.outLanes) expect(long.nodes[l.endNode]!.z).toBeGreaterThan(long.gate.entryZ)
   })
 
   it('is a gate of its own in the drawing, the plan and the scenery', async () => {

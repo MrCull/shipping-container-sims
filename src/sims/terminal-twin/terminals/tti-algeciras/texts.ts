@@ -19,10 +19,11 @@ export const TTI_TEXTS = {
   'preset.tti2028Peak.description': 'The ships and trucks of the peak day of today at the expanded terminal: five ships within 40 minutes and trucks at three times the usual rate, with six more blocks and two more quay cranes. Trains are not in this version yet.',
   'preset.tti2028Peak.watch': 'Watch the block ends and the way out at the south: with trucks and ships at their peak, the yard cranes work at both ends of their blocks.',
   'terminal.tti2028.assumed.quay': 'The quay stays 850 m long. Sources disagree.',
-  'terminal.tti2028.assumed.blocks': 'The six new blocks stand south of the others and have the same size. They hold 896 more reefers.',
-  'terminal.tti2028.assumed.cranes': 'The two new quay cranes are of the largest class.',
+  'terminal.tti2028.assumed.blocks': 'The six new blocks stand south of the others and have the same size and spacing. They hold 896 more reefers.',
+  'terminal.tti2028.assumed.cranes': 'The two new quay cranes stand at the south end and are of the largest class.',
   'terminal.tti2028.assumed.shuttles': '29 shuttle carriers: the 23 of today and six more.',
   'terminal.tti2028.assumed.trucks': 'Every block serves trucks, with five places each. The real plan starts with the new blocks.',
+  'terminal.tti2028.assumed.exit': 'Trucks leave through three lanes south of the last block, on a road behind the tank farm.',
   'terminal.tti2028.assumed.traffic': 'Ships, trucks and the boxes in the yard are those of today.',
   'terminal.tti2028.assumed.trains': 'Trains are not in this version yet.',
 } as const

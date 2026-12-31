@@ -573,7 +573,9 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   }
   const outLanes: GateLaneLayout[] = []
   const exitCfg = farExit ? config.landside?.exitRoad : undefined
-  const exitRoad = exitCfg ? { z: r3(exitCfg.z), toX: r3(flip(exitCfg.toX)), endZ: r3(accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : exitCfg.z + DESPAWN_DZ) } : null
+  // a yard made wider or longer in the settings moves the out lanes, the road's own place is fixed: it never leads back past
+  // them, and there is none where the gate itself stands on it
+  const exitRoad = exitCfg && exitCfg.z > entryZ + TRUCK_TURN_RADIUS_M ? { z: r3(exitCfg.z), toX: r3(Math.max(flip(exitCfg.toX), outX(gate.outLanes - 1) + TRUCK_TURN_RADIUS_M)), endZ: r3(accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : exitCfg.z + DESPAWN_DZ) } : null
   /** A road to a node that exists, cut up into conflict zones, so that trucks follow each other along it. */
   const follow = (from: string, to: string) => {
     const [a, b] = [nodes[from], nodes[to]]
