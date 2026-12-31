@@ -7,7 +7,7 @@ import type { LandCarrierGraph, RailLayout } from '../engine'
 import { SHC } from './equipmentDims'
 
 export interface GroundPiece {
-  kind: 'paving' | 'line' | 'warning'
+  kind: 'paving' | 'apron' | 'line' | 'warning'
   x: number
   z: number
   /** Metres along X and along Z. */
@@ -26,6 +26,8 @@ const HALF_BOX_M = 6.8
 /** Half a marked place of the row, and the way in and out beyond its ends (m). */
 const HALF_ROW_BOX_M = 6.6
 const ROW_WAY_M = 18
+/** From the middle of the track to the yellow line beside it (m): half a wagon and an arm's length. */
+const CLEAR_OF_TRAIN_M = 2.6
 
 export function handoverGround(graph: LandCarrierGraph, rail: RailLayout | null = null): GroundPiece[] {
   const { westboundZ, eastboundZ, x0, x1 } = graph.road
@@ -44,11 +46,13 @@ export function handoverGround(graph: LandCarrierGraph, rail: RailLayout | null 
   side(graph.places.map((p) => p.x), placeZ + HALF_BOX_M)
   side(parking.map((p) => p.x), parking[0].z + SHC.length / 2 + 1)
   if (rail) {
-    // the row beside the track, the reach stackers' lane and the track: one paved pad, every place marked
+    // the row beside the track, the reach stackers' lane and the track: one pad of pale concrete, as at the real rail terminal, every place marked
     const row = rail.rowOf.flat()
     const [a, b] = [Math.min(row[0].x - ROW_WAY_M, rail.trainX0 - 8), Math.max(row[row.length - 1].x + ROW_WAY_M, rail.trainX0 + rail.trainM + 30)]
-    const padS = rail.trackZ + 5
-    add('paving', (a + b) / 2, (south + padS) / 2, b - a, padS - south)
+    const padS = rail.tracksZ[rail.tracksZ.length - 1] + 5
+    add('apron', (a + b) / 2, (south + padS) / 2, b - a, padS - south)
+    // nobody on foot comes nearer to a train than this line
+    add('warning', (a + b) / 2, rail.trackZ - CLEAR_OF_TRAIN_M, b - a, LINE_M)
     for (const p of row) {
       for (const s of [-1, 1]) {
         add('line', p.x + s * HALF_ROW_BOX_M, p.z, LINE_M, 3.4)

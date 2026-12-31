@@ -114,7 +114,7 @@ describe('the painted ground', () => {
   it.each([TTI_PRESET_NAME])('%s: covers every place, parking bay and lane and the train’s row, and keeps off the trucks’ roads', (name) => {
     const config = presets[name]()
     const graph = landCarrierGraphOf(config)!
-    const paving = handoverGround(graph, railLayoutOf(config)).filter((p) => p.kind === 'paving')
+    const paving = handoverGround(graph, railLayoutOf(config)).filter((p) => p.kind === 'paving' || p.kind === 'apron')
     const covered = (x: number, z: number) => paving.some((p) => Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2)
     for (const n of Object.values(graph.nodes)) if (n.kind !== 'pad') expect(covered(n.x, n.z), n.id).toBe(true)
     const roads = landsideGraphOf(config)

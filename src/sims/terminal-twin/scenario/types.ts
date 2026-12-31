@@ -884,6 +884,8 @@ export interface RailConfig {
   /** Ground places in the row beside the track. */
   rowPlaces: number
   stackers: number
+  /** Tracks side by side (default 1). The trains here use the first; the others are drawn, with wagons that wait there. */
+  tracks?: number
   /** Lifts an hour a reach stacker makes in steady work, driving between places included. */
   liftsPerHour?: number
   /** The list of booked boxes closes this long before the train arrives (s, default 2 h). */

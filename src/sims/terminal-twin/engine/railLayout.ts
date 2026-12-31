@@ -38,6 +38,9 @@ const SLOT_M = 6.1
 /** [A] From the row to the stackers' lane and from there to the track (m): a stacker turns between the two. */
 const REACH_M = 9.5
 
+/** [M] From one track to the next (m): 5 to 6 m at the rail terminal beside TTI. */
+const TRACK_PITCH_M = 5.5
+
 /** The top of the rails above the ground (m). */
 export const RAIL_TOP_M = 0.2
 /** [A] How far a stacker's arm goes out from its travel position (m), and the height it carries a box at, clear of the boxes in the row (m). */
@@ -75,6 +78,8 @@ export interface RailLayout {
   /** The stackers' lane and the track (z), and where the first wagon's near end stands (x). */
   laneZ: number
   trackZ: number
+  /** Every track (z), the trains' own first. */
+  tracksZ: number[]
   rowZ: number
   trainX0: number
   /** Length of a train's wagons (m). */
@@ -111,7 +116,9 @@ function build(config: ScenarioConfig): RailLayout | null {
     return (row[i - 1].x + row[i].x) / 2
   })
   const rowOf = Array.from({ length: rail.stackers }, (_, s) => row.filter((p) => borders.filter((b) => p.x > b).length === s))
-  return { laneZ: rowZ + REACH_M, trackZ: rowZ + 2 * REACH_M, rowZ, trainX0: mid - trainM / 2, trainM, spec, borders, rowOf }
+  const trackZ = rowZ + 2 * REACH_M
+  const tracksZ = Array.from({ length: rail.tracks ?? 1 }, (_, k) => trackZ + k * TRACK_PITCH_M)
+  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0: mid - trainM / 2, trainM, spec, borders, rowOf }
 }
 
 /** Centre of a box of `size` on a wagon place, along the track (x), for a train standing at its place. */

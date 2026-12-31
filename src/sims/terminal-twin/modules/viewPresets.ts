@@ -88,7 +88,7 @@ function gateRegion(model: SceneModel): ViewRegion | null {
 function trainsRegion(model: SceneModel): ViewRegion | null {
   const rail = model.rail
   if (!rail) return null
-  return { minX: rail.trainX0 - 10, maxX: rail.trainX0 + rail.trainM + 25, minZ: rail.rowZ - 25, maxZ: rail.trackZ + 10 }
+  return { minX: rail.trainX0 - 10, maxX: rail.trainX0 + rail.trainM + 25, minZ: rail.rowZ - 25, maxZ: rail.tracksZ[rail.tracksZ.length - 1] + 10 }
 }
 
 function poseFor(region: ViewRegion, aspect: number): ViewPose {

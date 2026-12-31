@@ -161,7 +161,7 @@ export const TTI_TRUCK_PLACES = 8
  * the length, the boxes or the machines of TTI's trains; what is known is in `knowledge-base/dk_ops__rail_container_trains.md`.
  */
 const TTI_TRAIN = { arriveClockS: 11 * 3600, departClockS: 17 * 3600 }
-const TTI_RAIL: RailConfig = { timetable: [TTI_TRAIN], wagons: 20, wagonType: 'flat-60', maxStack: 1, boxesIn: 28, boxesOut: 28, rowPlaces: 28, stackers: 2, liftsPerHour: 13, place: 'Madrid', unverified: true }
+const TTI_RAIL: RailConfig = { timetable: [TTI_TRAIN], wagons: 20, wagonType: 'flat-60', maxStack: 1, boxesIn: 28, boxesOut: 28, rowPlaces: 28, stackers: 2, tracks: 3, liftsPerHour: 13, place: 'Madrid', unverified: true }
 
 /** [A] Bookings the peak day takes per hour (#577). */
 export const PEAK_DAY_BOOKINGS_PER_HOUR = 104

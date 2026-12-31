@@ -450,10 +450,11 @@ export class SceneRenderer {
     const standard = (color: string) => this.track(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }))
     const look: Record<GroundPiece['kind'], { y: number; mat: THREE.Material }> = {
       paving: { y: 0.025, mat: this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#7d8082', roughness: 0.95 }), 'concrete')) },
+      apron: { y: 0.025, mat: this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#c9c4b8', roughness: 0.95 }), 'concrete')) },
       line: { y: 0.04, mat: standard('#eef0f2') },
       warning: { y: 0.04, mat: standard('#f2c94c') },
     }
-    for (const { kind, x, z, w, d } of handoverGround(this.model.landCarriers, this.model.rail)) flat(w, d, x, look[kind].y, z, look[kind].mat, kind === 'paving')
+    for (const { kind, x, z, w, d } of handoverGround(this.model.landCarriers, this.model.rail)) flat(w, d, x, look[kind].y, z, look[kind].mat, kind === 'paving' || kind === 'apron')
   }
 
   /** Wear where the machines drive (`groundWear.ts`) and the parked trailers and cars of the bare landside (`landsideLot.ts`). */

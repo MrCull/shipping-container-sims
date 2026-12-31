@@ -8,17 +8,17 @@ export const TRACK_BED_HALF_M = 1.85
 const SECTION: [number, number][] = [[0.44, 0], [0.44, 0.07], [0.11, 0.18], [0.055, 0.26], [0.055, 0.68], [0.22, 0.76], [0.225, 0.93], [0.17, 1], [0, 1.004]]
 const RUNNING = SECTION.length - 2
 
-/** The two rails from `x0` to `x1`, foot at `y0` and top at `y1`: their rusty steel, and the bright strip the wheels run on. `gaugeM` is between the inner faces. */
-export function railGeometry(x0: number, x1: number, z: number, gaugeM: number, y0: number, y1: number): { steel: THREE.BufferGeometry; running: THREE.BufferGeometry } {
+/** The two rails of every track (middles `tracksZ`) from `x0` to `x1`, foot at `y0` and top at `y1`: their rusty steel, and the bright strip the wheels run on. `gaugeM` is between the inner faces. */
+export function railGeometry(x0: number, x1: number, tracksZ: readonly number[], gaugeM: number, y0: number, y1: number): { steel: THREE.BufferGeometry; running: THREE.BufferGeometry } {
   const h = y1 - y0
   const outline = [...SECTION.map(([a, b]) => [a * h, y0 + b * h]), ...SECTION.slice(0, -1).reverse().map(([a, b]) => [-a * h, y0 + b * h])]
   const middle = gaugeM / 2 + 0.225 * h
   const strip = (from: number, to: number) => {
     const p: number[] = []
-    for (const s of [-1, 1]) {
+    for (const rail of tracksZ.flatMap((z) => [z - middle, z + middle])) {
       for (let i = from; i < to; i++) {
         const [[za, ya], [zb, yb]] = [outline[i], outline[i + 1]]
-        const [a, b] = [z + s * middle + za, z + s * middle + zb]
+        const [a, b] = [rail + za, rail + zb]
         p.push(x0, ya, a, x1, ya, a, x1, yb, b, x0, ya, a, x1, yb, b, x0, yb, b)
       }
     }

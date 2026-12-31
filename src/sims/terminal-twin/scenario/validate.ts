@@ -149,7 +149,7 @@ function railProblems(config: ScenarioConfig): string[] {
   if (r === undefined) return []
   const out: string[] = []
   if (!config.landside?.handover) out.push('trains need landside.handover: its shuttle carriers run the boxes between the blocks and the track')
-  const count = (name: 'wagons' | 'boxesIn' | 'boxesOut' | 'rowPlaces' | 'stackers' | 'days', min: number, max: number) => {
+  const count = (name: 'wagons' | 'boxesIn' | 'boxesOut' | 'rowPlaces' | 'stackers' | 'days' | 'tracks', min: number, max: number) => {
     const v = r[name]
     if (v !== undefined && !(Number.isInteger(v) && v >= min && v <= max)) out.push(`${name} must be a whole number from ${min} to ${max}, got ${String(v)}`)
   }
@@ -159,6 +159,7 @@ function railProblems(config: ScenarioConfig): string[] {
   count('stackers', 1, 4)
   count('rowPlaces', 1, 60)
   count('days', 1, 14)
+  count('tracks', 1, 4)
   if (r.rowPlaces < 3 * r.stackers) out.push(`rowPlaces must be at least 3 for each reach stacker, got ${r.rowPlaces} for ${r.stackers}`)
   if (r.wagonType !== 'flat-60' && r.wagonType !== 'well-40') out.push(`wagonType must be flat-60 or well-40, got ${String(r.wagonType)}`)
   if (r.maxStack !== 1 && r.maxStack !== 2) out.push(`maxStack must be 1 or 2, got ${String(r.maxStack)}`)
