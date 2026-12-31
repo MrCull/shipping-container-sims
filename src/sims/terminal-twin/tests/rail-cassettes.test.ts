@@ -1,6 +1,7 @@
 /** A rail terminal with gantries over several tracks and boxes on cassettes, as at London Gateway (#602). */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, isCassetteId, isRailTractorId, landsideGraphOf, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment, type SimState } from '../engine'
+import { createSimulation, isCassetteId, isRailTractorId, landsideGraphOf, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment } from '../engine'
+import type { SimState } from '../engine/state'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
 import { validateScenario } from '../scenario/validate'
 import { presets } from '../terminals/presets'
@@ -84,9 +85,10 @@ describe('trains under rail gantries, their boxes on cassettes', () => {
     }
     let nearest = Infinity
     for (let t = 5000; t < 14_000; t += 5) {
-      const moving = [...plans.values()].flatMap((l) => at(l, t) ?? []).filter((p) => p.x !== null && p.z !== null && p.z > graph.gate.laneZ - 1)
+      const moving = [...plans.values()].flatMap((l) => at(l, t) ?? []).filter((p) => p.x !== null && p.z !== null && p.z > graph.stretches[0].laneZ - 1)
       moving.forEach((a, i) => moving.slice(i + 1).forEach((b) => (nearest = Math.min(nearest, Math.hypot(a.x! - b.x!, a.z! - b.z!)))))
     }
+    expect(nearest).toBeLessThan(100)
     expect(nearest).toBeGreaterThan(3)
   })
 })
