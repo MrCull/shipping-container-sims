@@ -9,10 +9,16 @@ import type { ScenarioConfig } from '../scenario/types'
 
 const START_S = 2400
 
+const runs = new Map<boolean, Simulation>()
+
+/** The peak day at `START_S`. Slow (the whole yard is filled first), so each setting runs once: tests only read it. */
 function peakDay(workAroundNeighbours: boolean): Simulation {
+  const done = runs.get(workAroundNeighbours)
+  if (done) return done
   const config: ScenarioConfig = presets[PEAK_DAY_PRESET_NAME]()
   const sim = createSimulation({ ...config, quay: { ...config.quay, workAroundNeighbours } })
   sim.runUntil({ time: START_S })
+  runs.set(workAroundNeighbours, sim)
   return sim
 }
 
@@ -27,8 +33,11 @@ describe('cranes that work around their neighbours', () => {
     expect([PEAK_DAY_PRESET_NAME, TTI_PRESET_NAME, SMALL_PRESET_NAME].map((n) => presets[n]().quay.workAroundNeighbours ?? false)).toEqual([true, true, false])
   })
 
-  it('starts with bay 4 while STS101 holds bay 3 up, and goes back to bay 3 after it', () => {
+  it('starts with bay 3 when it may not', () => {
     expect(firstBay(peakDay(false), 'STS102')).toBe(3)
+  })
+
+  it('starts with bay 4 while STS101 holds bay 3 up, and goes back to bay 3 after it', () => {
     const sim = peakDay(true)
     expect(firstBay(sim, 'STS102')).toBe(4)
     const next = sim.query.workPackages('STS102').filter((p) => p.status !== 'complete' && p.status !== 'active').sort((a, b) => a.seq - b.seq)

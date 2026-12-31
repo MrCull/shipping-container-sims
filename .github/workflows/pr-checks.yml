@@ -272,12 +272,17 @@ jobs:
 
       # Seconds as a rule, but a frozen package install once held a shard for 14 minutes: 3 minutes a try, two tries. `timeout`
       # runs under sudo, or it could not stop the root apt it waits for, whose lock would then fail the second try.
+      # The runner image already holds the libraries, so apt fetches little but fonts: when both tries fail on a slow
+      # mirror (issue 588), the shard goes on if Chromium starts without them.
       - name: Install Chromium system dependencies
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        timeout-minutes: 8
+        timeout-minutes: 10
         run: |
           install() { sudo timeout -k 10 180 "$(command -v node)" node_modules/@playwright/test/cli.js install-deps chromium; }
-          install || { echo "::warning::Chromium system install failed or took over 3 minutes: trying once more"; sudo timeout -k 10 60 dpkg --configure -a || true; install; }
+          install || { echo "::warning::Chromium system install failed or took over 3 minutes: trying once more"; sudo timeout -k 10 60 dpkg --configure -a || true; install; } || {
+            echo "::warning::Chromium system install failed twice: going on if Chromium starts without it"
+            timeout 60 node -e "require('@playwright/test').chromium.launch().then((b) => b.close())"
+          }
 
       - name: Download bundles
         uses: actions/download-artifact@v4
@@ -393,3 +398,23 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           EXPECT: ${{ needs.smoke-build.outputs.tests }}
         run: node scripts/smoke-ci.mjs red-main --repo "$GITHUB_REPOSITORY" --sha "$GITHUB_SHA" --run-url "$RUN_URL" --expect "${EXPECT:-0}" $(find smoke-report -name results.jsonl 2>/dev/null)
+
+  # The next green full run on main closes the issues the job above opened before it.
+  smoke-green-main:
+    needs: smoke
+    if: github.event_name == 'push' && needs.smoke.result == 'success'
+    runs-on: ubuntu-latest
+    name: Close the issue of a red main
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Close the issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SINCE: ${{ github.event.head_commit.timestamp }}
+        run: node scripts/smoke-ci.mjs green-main --repo "$GITHUB_REPOSITORY" --run-url "$RUN_URL" --since "$SINCE"

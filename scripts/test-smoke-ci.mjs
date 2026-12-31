@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
 import { GROUPS } from './smoke-groups.mjs'
 import { parseMap } from './smoke-select.mjs'
-import { githubRequest, planSmoke, prNumberOf, redMainIssue, selectionSummary, sourcesOf } from './smoke-ci.mjs'
+import { githubRequest, planSmoke, prNumberOf, redMainIssue, selectionSummary, settledRedMain, sourcesOf } from './smoke-ci.mjs'
 
 const map = parseMap(readFileSync(new URL('./smoke-map.txt', import.meta.url), 'utf8'))
 const plan = (event, labels, files, specGroup = () => null) => planSmoke({ event, labels, files, map, specGroup })
@@ -107,6 +107,19 @@ test('red-main issue with no failing test names the problem instead', () => {
   assert.match(issue.body, /No test failed/)
   assert.match(issue.body, /1 of 3 tests reported/)
   assert.match(issue.body, /- PR: not found/)
+})
+
+test('green-main closes only the bot\'s own issues from before the push', () => {
+  const issue = (number, over = {}) => ({ number, title: 'Smoke red on main at abc', user: { login: 'github-actions[bot]' }, created_at: '2026-12-31T01:15:49Z', ...over })
+  const open = [
+    issue(1),
+    issue(2, { title: 'Something else' }),
+    issue(3, { user: { login: 'someone' } }),
+    issue(4, { created_at: '2026-12-31T02:00:00Z' }),
+    issue(5, { pull_request: {} }),
+  ]
+  assert.deepEqual(settledRedMain(open, '2026-12-31T02:15:53+01:00').map((i) => i.number), [1])
+  assert.deepEqual(settledRedMain(open, ''), [])
 })
 
 test('githubRequest sends a bearer token; dry-run prints writes and never fetches', async () => {

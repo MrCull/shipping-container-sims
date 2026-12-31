@@ -118,7 +118,7 @@ class TrainRenderer implements KindRenderer {
       .then((models) => {
         if (!host.isDisposed()) this.addModels(models)
       })
-      .catch((e: unknown) => console.warn('Train models not loaded:', e))
+      .catch((e: unknown) => console.warn('Terminal Twin: train GLBs failed to load; drawing the tracks only', e))
   }
 
   /** What needs no model: kerbs, rails, the buffer stops at the west end and what stands beside the tracks. */

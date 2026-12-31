@@ -39,7 +39,7 @@ make_repo() { # make_repo <name>: $r is a clone on main; branch_off then starts 
   git -C "$r" remote add origin "$r.git"
   git -C "$r" config push.negotiate false # a global push.negotiate=true warns on these local remotes
   mkdir -p "$r/scripts"
-  cp "$here/sync-main.sh" "$here/merge-ticket.sh" "$here/check-engine-version.sh" "$r/scripts/"
+  cp "$here/sync-main.sh" "$here/merge-ticket.sh" "$here/check-engine-version.sh" "$here/merge-render-budget.mjs" "$r/scripts/"
   write "$vf=// 1.0.0: base\nexport const ENGINE_VERSION = '1.0.0'" "$gf=base" "$db=base" "$pd=base" "$doc=Checked against ENGINE_VERSION 1.0.0.\n\ntext" base.txt=base
   git -C "$r" push -q origin main
   git -C "$r" checkout -q -b pr
@@ -127,6 +127,20 @@ write "$doc=$head 1.2.0.\n\n| old | pr |"
 on_main_from "$doc=$head 1.2.0.\n\n| old | main |"
 sync; check "a row both sides changed is left for a person" "$([ $? -eq 1 ] && grep -qx "$doc" "$scratch/log"; echo $?)"
 check "with git's own markers in it" "$(grep -q '^<<<<<<< ' "$r/$doc"; echo $?)"
+
+# Case 8: render budget: main's counts plus this branch's change; a branch that changed the rest of the file is left.
+make_repo budget
+rb=$tt/tests/browser/renderBudget.budget.ts
+budget() { echo "$rb=export const RENDER_BUDGETS: X = {\n  // $1\n  start: { calls: $2, triangles: $3 },\n}${4:-}"; }
+write "$(budget old 700 1_000_000)"
+git -C "$r" push -q origin pr:main
+write "$(budget racks 705 1_010_000)"
+on_main_from "$(budget trains 720 1_050_500)"
+sync; check "a render budget clash is settled" $?
+check "with both changes and both reasons" "$([ "$(show $rb)" = "$(printf "export const RENDER_BUDGETS: X = {\n  // racks\n  // trains\n  start: { calls: 725, triangles: 1_060_500 },\n}")" ]; echo $?)"
+write "$(budget cranes 1 1 ' // other')"
+on_main_from "$(budget lamps 2 2)"
+sync; check "a branch that changed more of that file is left for a person" "$([ $? -eq 1 ] && grep -qx "$rb" "$scratch/log" && grep -q '^<<<<<<< ' "$r/$rb"; echo $?)"
 
 echo "$fails failing"
 [ "$fails" -eq 0 ]
