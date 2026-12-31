@@ -42,6 +42,126 @@
         "cpu": "Intel(R) Xeon(R) Processor x4",
         "load1": 6.3
       }
+    },
+    "London Gateway, peak day|5h": {
+      "preset": "London Gateway, peak day",
+      "simHours": 5,
+      "sweepEvery": 1000,
+      "events": 101052,
+      "wallMs": 201274.07341500002,
+      "eventsPerSec": 502.06168278635863,
+      "wallMsPerSimHour": 40254.814683000004,
+      "peakMemoryMb": 2571.21484375,
+      "status": "ready",
+      "invariantViolations": 0,
+      "invariantMs": 105171.01430000522,
+      "invariantMsPerEvent": 1.0407613337688044,
+      "invariantChecks": {
+        "incremental": 85660,
+        "sweeps": 90
+      },
+      "firstError": null,
+      "env": {
+        "node": "v22.24.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz x4",
+        "load1": 0.7
+      }
+    },
+    "London Gateway, normal day|5h": {
+      "preset": "London Gateway, normal day",
+      "simHours": 5,
+      "sweepEvery": 1000,
+      "events": 65505,
+      "wallMs": 95111.381511,
+      "eventsPerSec": 688.7188363721127,
+      "wallMsPerSimHour": 19022.2763022,
+      "peakMemoryMb": 1692.69140625,
+      "status": "ready",
+      "invariantViolations": 0,
+      "invariantMs": 47729.889087000076,
+      "invariantMsPerEvent": 0.7286449749942764,
+      "invariantChecks": {
+        "incremental": 55724,
+        "sweeps": 56
+      },
+      "firstError": null,
+      "env": {
+        "node": "v22.24.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz x4",
+        "load1": 1.03
+      }
+    },
+    "TTI Algeciras 2028, peak day|12h": {
+      "preset": "TTI Algeciras 2028, peak day",
+      "simHours": 12,
+      "sweepEvery": 1000,
+      "events": 152613,
+      "wallMs": 159372.691785,
+      "eventsPerSec": 957.58563333975,
+      "wallMsPerSimHour": 13281.05764875,
+      "peakMemoryMb": 1995.078125,
+      "status": "ready",
+      "invariantViolations": 0,
+      "invariantMs": 83776.52951199951,
+      "invariantMsPerEvent": 0.5489475307608102,
+      "invariantChecks": {
+        "incremental": 131583,
+        "sweeps": 133
+      },
+      "firstError": null,
+      "env": {
+        "node": "v22.24.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz x4",
+        "load1": 1.02
+      }
+    },
+    "TTI Algeciras 2028, normal day|12h": {
+      "preset": "TTI Algeciras 2028, normal day",
+      "simHours": 12,
+      "sweepEvery": 1000,
+      "events": 80947,
+      "wallMs": 49024.657273,
+      "eventsPerSec": 1651.1487178632665,
+      "wallMsPerSimHour": 4085.3881060833332,
+      "peakMemoryMb": 1052.2578125,
+      "status": "ready",
+      "invariantViolations": 0,
+      "invariantMs": 24746.330683000888,
+      "invariantMsPerEvent": 0.3057102880032724,
+      "invariantChecks": {
+        "incremental": 70152,
+        "sweeps": 71
+      },
+      "firstError": null,
+      "env": {
+        "node": "v22.24.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz x4",
+        "load1": 1.31
+      }
+    },
+    "Small automated|12h": {
+      "preset": "Small automated",
+      "simHours": 12,
+      "sweepEvery": 1000,
+      "events": 22213,
+      "wallMs": 4414.1703210000005,
+      "eventsPerSec": 5032.202743587791,
+      "wallMsPerSimHour": 367.84752675000004,
+      "peakMemoryMb": 200.21484375,
+      "status": "ended",
+      "invariantViolations": 0,
+      "invariantMs": 1811.891665000072,
+      "invariantMsPerEvent": 0.08156897605006401,
+      "invariantChecks": {
+        "incremental": 19205,
+        "sweeps": 21
+      },
+      "firstError": null,
+      "env": {
+        "node": "v22.24.0",
+        "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz x4",
+        "load1": 1.17
+      }
     }
   },
   "frames": {

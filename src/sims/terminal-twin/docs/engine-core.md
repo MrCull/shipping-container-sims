@@ -259,10 +259,21 @@ change, so diff before and after logs to locate a behaviour change.
 
 ## ENGINE_VERSION
 
-`engine/simulation.ts#ENGINE_VERSION` ("0.62.0"): bump it when engine behaviour changes in a way that invalidates
-snapshots, in practice any change that moves an event log. `restore` refuses a snapshot whose `engineVersion`
-differs; the browser offers "Restart from its config" instead. Changes that move no event (container props, derived
-statuses, invariant or KPI reads) have shipped without a bump. `SNAPSHOT_SCHEMA_VERSION` (1) is the snapshot shape.
+`engine/simulation.ts#ENGINE_VERSION` guards old saves: `restore` refuses a snapshot whose `engineVersion` differs, and the
+browser offers "Restart from its config" instead. A snapshot carries its own config, so one question decides:
+
+**Can a config that was valid before the change now give another event log?** Any config counts, also one that only the
+settings can make (a yard with more blocks), not just the presets and fixtures.
+
+| Change | Bump |
+|---|---|
+| Engine code that runs an existing config differently, or derives another road, graph or position from it | yes, even when no preset and no golden moves (#612: only enlarged 2028 yards) |
+| Data of one terminal, version or day: layout, traffic, which strategy it names | no: old saves keep the old data, only new runs differ (#613) |
+| A new optional setting or strategy that does nothing until a config names it | no |
+| The default of a setting that a config may leave out | yes: old configs without it change |
+| Reads only: KPIs, invariants, derived statuses, container props | no |
+
+Say in the PR body which row applies. `SNAPSHOT_SCHEMA_VERSION` (1) is the snapshot shape.
 The docs' "Checked against ENGINE_VERSION" lines follow it.
 
 ## Per-event cost walk-through

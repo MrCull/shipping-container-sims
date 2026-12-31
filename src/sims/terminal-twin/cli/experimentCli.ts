@@ -64,6 +64,9 @@ export const COST_GUARD_MS = 10 * 60 * 1000
 export const DEFAULT_MS_PER_SIM_HOUR = 4000
 const PERF_BASELINE_URL = new URL('../perf/baseline.json', import.meta.url)
 
+/** Replicates that share the machine run slower each: 1.5 to 1.75 times on 4 cores (docs/pitfalls-and-gaps.md; London Gateway 1.7). */
+export const SHARED_MACHINE_FACTOR = 1.6
+
 export interface ExperimentEstimate {
   ms: number
   msPerSimHour: number
@@ -77,7 +80,8 @@ export interface ExperimentEstimate {
 /**
  * Estimate = replicates x (warm-up + horizon) sim-hours x ms per sim-hour / jobs. Ms per sim-hour comes from the
  * perf baseline (`pnpm run tt:bench`) entry for the base preset, with its sweep share scaled to the experiment's
- * sparse sweeps (sweeps taken as half the invariant time), else `DEFAULT_MS_PER_SIM_HOUR`.
+ * sparse sweeps (sweeps taken as half the invariant time), else `DEFAULT_MS_PER_SIM_HOUR`; times `SHARED_MACHINE_FACTOR`
+ * when more than one job runs at once.
  */
 export function estimateExperiment(plan: ExperimentPlan, jobs: number, perf: BenchBaseline | null = readPerfBaseline()): ExperimentEstimate {
   const preset = 'preset' in plan.base ? plan.base.preset : undefined
@@ -94,6 +98,7 @@ export function estimateExperiment(plan: ExperimentPlan, jobs: number, perf: Ben
   const simHours = (plan.warmUpS + plan.horizonS) / 3600
   const replicates = plan.replicates.length
   const effectiveJobs = Math.max(1, Math.min(jobs, replicates))
+  if (effectiveJobs > 1) msPerSimHour = Math.round(msPerSimHour * SHARED_MACHINE_FACTOR)
   return { ms: (replicates * simHours * msPerSimHour) / effectiveJobs, msPerSimHour, source, replicates, simHours, jobs: effectiveJobs }
 }
 

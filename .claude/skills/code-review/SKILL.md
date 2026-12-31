@@ -20,6 +20,8 @@ Whatever the user said is the fixed point (a commit SHA, branch name, tag, `main
 
 Capture the diff command once: `git diff <fixed-point>...HEAD` (three-dot, so the comparison is against the merge-base). Also note the list of commits via `git log <fixed-point>..HEAD --oneline`.
 
+Then save the diff once for both sub-agents: `node scripts/review-diff.mjs <fixed-point>...HEAD <new empty folder outside the repo>`. It writes the diff in parts of one area each, small enough to read whole, plus an `index.md`. When the script is missing (an old branch), run it from a checkout that has it.
+
 Before going further, confirm the fixed point resolves (`git rev-parse <fixed-point>`) and the diff is non-empty. A bad ref or empty diff should fail here, not inside two parallel sub-agents.
 
 ### 2. Identify the spec source
@@ -63,13 +65,13 @@ Issue both sub-agent calls together, in the foreground, and aggregate the report
 
 **Standards sub-agent prompt** should include:
 
-- The full diff command and commit list.
+- The absolute path of the folder with the saved diff, and the commit list. Tell it: "Read `index.md`, then each part once, with one Read or `cat` call per part. Do not run `git diff` for the whole range: the output is cut at 30,000 characters."
 - The list of standards-source files you found in step 3, **plus the smell baseline from step 3** pasted in full (the sub-agent has no other access to it).
 - The brief: "Report, per file/hunk where relevant, (a) every place the diff violates a documented standard: cite the standard (file + the rule); and (b) any baseline smell you spot: name it and quote the hunk. Distinguish hard violations from judgement calls: documented-standard breaches can be hard, but baseline smells are always judgement calls, and a documented repo standard overrides the baseline. Skip anything tooling enforces. Under 400 words."
 
 **Spec sub-agent prompt** should include:
 
-- The diff command and commit list.
+- The same folder, commit list and reading instruction.
 - The path or fetched contents of the spec.
 - The brief: "Report: (a) requirements the spec asked for that are missing or partial; (b) behaviour in the diff that wasn't asked for (scope creep); (c) requirements that look implemented but where the implementation looks wrong. Quote the spec line for each finding. A changed golden, reference or expected-value file (`*.reference.json`, golden summaries, a test's expected colour or hash) is a finding unless a spec line asks for that change: name the file and the spec line it contradicts. For each gating figure the spec sets (a target, ratio or cap), check that it would go red under the bug it guards; one that holds by construction (spec #425's profiles per load package, 1.0 while bands split into several packages) is a finding: name the bug it misses. Under 400 words."
 

@@ -157,7 +157,9 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 6. `pnpm exec vitest run src/sims/terminal-twin/tests/terminal`: `terminal-contract.test.ts` checks every combination (valid, ids, texts, pictures,
    sketch, first half hour without a broken rule), `terminal-catalogue.test.ts` the names.
 8. Speed: `pnpm run tt:cpu "<technical name>" --host` for the busiest day, and the same for "TTI Algeciras, peak day". Put both speeds in
-   the pull request; when the new one is much slower, the printed functions say why.
+   the pull request; when the new one is much slower, the printed functions say why. Then record each new scenario for the time
+   estimates of `tt:experiment`: `pnpm run tt:bench --preset "<technical name>" --hours 5 --update-baseline` (`experiment-cli.test.ts`
+   fails without it).
 9. `/code-review` against the ticket before you ask for the merge (`AGENTS.md`, **Verification**).
 
 A terminal that works another way (blocks along the quay, straddle carriers) needs engine work and a decision record first (#594).
@@ -287,7 +289,7 @@ firstError }`. `cli/golden.ts#checkGolden` compares field by field (`jsonDiffere
 `UPDATE_GOLDEN=1 pnpm test`). `tests/golden.test.ts` runs every fixture. Any change to event order, timing, an RNG
 draw or a KPI field moves goldens. Rules: regenerate only for an intended, explained change; two branches that both
 regenerate conflict on merge, so regenerate on the merged tree; a change that moves every golden is its own ticket.
-Bump `ENGINE_VERSION` (`engine/simulation.ts`) whenever engine behaviour changes (`scripts/check-engine-version.sh`
+When to bump `ENGINE_VERSION`: the table in [engine-core.md](engine-core.md#engine_version) (`scripts/check-engine-version.sh`
 fails a merge that lowers it). Find the first divergence with `tt:diff` ([cli-and-tooling.md](cli-and-tooling.md)).
 
 ## Snapshots
