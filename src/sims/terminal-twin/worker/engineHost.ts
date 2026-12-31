@@ -445,15 +445,15 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     const log = s.eventLog()
     const last = log[log.length - 1]
     const ended = last?.type === 'ScenarioEnded' ? last : null
-    const kpis = s.kpiReport()
+    const completed = s.query.completed() // not kpiReport(): this runs after every request
     return {
       now: s.now,
       status: s.status,
       endT: ended ? ended.t : null,
       endReason: ended ? ended.payload.reason : null,
       eventsTotal: log.length,
-      movesCompleted: kpis.movesCompleted,
-      vesselsCompleted: kpis.vesselsCompleted,
+      movesCompleted: completed.moves,
+      vesselsCompleted: completed.vessels,
       eventLogHash: s.eventLogHash(),
       firstError: s.firstError ? s.firstError.message : null,
     }

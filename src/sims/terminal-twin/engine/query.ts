@@ -4,6 +4,7 @@
  * engine state: treat them as read-only (copy before keeping them).
  */
 import type { Reservation } from './reservations'
+import { yardIndexOf } from './yardIndex'
 import { parseWagonPlaceId, railLayoutOf, wagonBaseY, type RailLayout } from './railLayout'
 import { yardSlotBaseY } from './subsystems/ascStorage'
 import type { ScenarioConfig } from '../scenario/types'
@@ -66,6 +67,8 @@ export interface SimQuery {
   ascJobs(): readonly Readonly<AscJob>[]
   yardBlock(id: string): Readonly<YardBlockState>
   yardBlocks(): readonly Readonly<YardBlockState>[]
+  /** Moves and vessels completed so far: `kpiReport()`'s two counts without building the report, which is dear on a large yard. */
+  completed(): { moves: number; vessels: number }
   /** Stacked boxes (a block's, or all). */
   yardSlots(blockId?: string): readonly Readonly<YardSlotState>[]
   yardSlot(id: string): Readonly<YardSlotState>
@@ -152,10 +155,8 @@ export function createQuery(getState: () => SimState, config: ScenarioConfig): S
     ascJobs: () => Object.values(getState().ascJobs),
     yardBlock: (id) => get(getState().yardBlocks, id, 'yard block'),
     yardBlocks: () => Object.values(getState().yardBlocks),
-    yardSlots: (blockId) => {
-      const all = Object.values(getState().yardSlots)
-      return blockId === undefined ? all : all.filter((s) => s.blockId === blockId)
-    },
+    completed: () => ({ moves: getState().kpis.movesCompleted, vessels: getState().kpis.vesselsCompleted }),
+    yardSlots: (blockId) => (blockId === undefined ? Object.values(getState().yardSlots) : [...(yardIndexOf(getState()).byBlock.get(blockId) ?? [])]),
     yardSlot: (id) => get(getState().yardSlots, id, 'yard slot'),
     yardSlotBaseY: (slotId) => {
       const state = getState()
