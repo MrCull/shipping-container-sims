@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, placeOnTrain, railLayoutOf, trainPlanProblems, trainWagons, WAGONS, type EngineEvent, type EventOf, type Simulation, type TrainBoxToPlace, type TrainWagons } from '../engine'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
+import { PEAK_DAY_PRESET_NAME, TTI_PRESET_NAME, presets } from '../scenario/presets'
 import type { ContainerSize, RailConfig, ScenarioConfig } from '../scenario/types'
 import { validateScenario } from '../scenario/validate'
 
@@ -139,5 +140,26 @@ describe('other trains', () => {
     const details = validateScenario(c).errors.filter((m) => m.key === 'setup.check.rail').map((m) => String(m.params?.detail))
     expect(details.some((d) => d.includes('landside.handover'))).toBe(true)
     expect(details.some((d) => d.includes('maxStack'))).toBe(true)
+  })
+})
+
+describe('booking boxes that are still on a ship', () => {
+  it('counts on no ship that has to wait for a berth, unless it comes long before', () => {
+    const sim = createSimulation({ ...presets[PEAK_DAY_PRESET_NAME](), endConditions: { simDurationS: 1 } }, {}, { invariants: { perEvent: false } })
+    sim.runUntil()
+    const ships = (id: string) => new Set(Object.values(sim.query.train(id).boxes).filter((b) => b.way === 'out').map((b) => sim.query.container(b.containerId)).filter((c) => c.custody.kind === 'vesselSlot').map((c) => c.vesselId))
+    expect([...ships('TRAIN01')]).toEqual([])
+    // the next morning's train: two of the five ships fit on the quay together
+    expect([...ships('TRAIN03')].sort()).toEqual(['V001', 'V002'])
+    expect(ships('TRAIN05').size).toBeGreaterThan(2)
+  })
+})
+
+describe('the first train of a day at TTI', () => {
+  it.each([TTI_PRESET_NAME, PEAK_DAY_PRESET_NAME])('comes when the first ship starts work: %s', (name) => {
+    const sim = createSimulation({ ...presets[name](), endConditions: { simDurationS: 2700 } }, {}, { invariants: { perEvent: false } })
+    sim.runUntil()
+    const first = (type: EngineEvent['type']) => sim.eventLog().find((e) => e.type === type)!.t
+    expect(Math.abs(first('TrainArrived') - first('StsMoveStarted'))).toBeLessThan(600)
   })
 })

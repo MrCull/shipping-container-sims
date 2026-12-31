@@ -164,9 +164,10 @@ export const PEAK_DAY_LAND_SHUTTLES = 8
 export const TTI_TRUCK_PLACES = 8
 /**
  * [A] Trains at TTI (#564): one a day from and to Madrid, a second one in the evening of the peak day. No source gives the hours,
- * the length, the boxes or the machines of TTI's trains; what is known is in `knowledge-base/dk_ops__rail_container_trains.md`.
+ * the length, the boxes or the machines of TTI's trains. The first one arrives when the first ship berths, about when its first box moves
+ * (a rule for every TTI day: `tests/trains.test.ts`). What is known is in `knowledge-base/dk_ops__rail_container_trains.md`.
  */
-const TTI_TRAIN = { arriveClockS: 11 * 3600, departClockS: 17 * 3600 }
+const TTI_TRAIN = { arriveClockS: 8.5 * 3600, departClockS: 14.5 * 3600 }
 const TTI_RAIL: RailConfig = { timetable: [TTI_TRAIN], wagons: 20, wagonType: 'flat-60', maxStack: 1, boxesIn: 28, boxesOut: 28, rowPlaces: 28, stackers: 2, tracks: 3, liftsPerHour: 13, place: 'Madrid', unverified: true }
 
 /** [A] Bookings the peak day takes per hour (#577). */

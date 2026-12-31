@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.93.0
+Checked against ENGINE_VERSION 0.94.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -90,8 +90,9 @@ block X from `deriveBlockXs`.
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
 | `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout, 15 SHC for the ships + 8 for the trucks; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s, at most 45 per window; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
 
-The TTI presets have trains (`TTI_RAIL`, #564, all [A]): one a day from 11:00 to 17:00, on the peak day a second from 20:00 to 02:00. The setup dialog
-gives any scenario with trucks beside the gate trains of its own (`scenario/railSetup.ts`), double-stacked where `maxStack` allows.
+The TTI presets have trains (`TTI_RAIL`, #564, all [A]): one a day from 08:30 to 14:30, on the peak day a second from 20:00 to 02:00.
+The first one arrives when the first ship berths: keep that when a day or a version has other ship times (`tests/trains.test.ts`).
+The setup dialog gives any scenario with trucks beside the gate trains of its own (`scenario/railSetup.ts`), double-stacked where `maxStack` allows.
 
 Every preset has `yardStart.importsReadyPct` 75 (`IMPORTS_READY_PCT`, [A]) and `landside.exportsForLaterCalls` (#525).
 

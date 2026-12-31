@@ -1,6 +1,6 @@
 # Trains
 
-Checked against ENGINE_VERSION 0.92.0. Scope: container trains beside the terminal (#564, `config.rail`). Code:
+Checked against ENGINE_VERSION 0.94.0. Scope: container trains beside the terminal (#564, `config.rail`). Code:
 `engine/subsystems/trains.ts` (the train's day, the reach stackers), `engine/railLayout.ts` (track, row, wagons),
 `engine/trainPlan.ts` (which box fits where), `engine/landCarrierGraph.ts` (the road to the row),
 `engine/subsystems/landCarriers.ts` (the shuttles). Real operations and sources: `knowledge-base/dk_ops__rail_container_trains.md`.
@@ -39,6 +39,7 @@ Each lift: `StackerAssigned`, `StackerPicked`, `StackerSetDown`, `StackerReady`.
 `bookOutgoing` books `boxesOut` imports on every train at the start, never more than fit on it (`placeOnTrain`):
 
 - up to half of them [A] on ships that arrive at least 20 h [A] before the list closes, so that they are ashore in time;
+  40 h for a ship that finds no berth beside the ships before it (`importsAshoreS`);
 - the rest from the yard. With the `grouped` yard strategy whole tops of import stacks, so a train's boxes stand together as they
   would have been put there; with another strategy any import.
 
