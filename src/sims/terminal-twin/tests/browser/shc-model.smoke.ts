@@ -7,6 +7,7 @@
  */
 import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
+import { expectWithinTriangleLimits } from './assetLimits'
 import type {} from '../../dev/devApi' // window.__tt typing
 import type {} from '../../dev/assetViewerApi' // window.__ttAssets typing
 import { openTwin, twinUrl } from './openTwin'
@@ -110,9 +111,7 @@ test('the asset viewer shows the SHC with working rig sliders and a 40 ft box fi
   const first = await page.evaluate(() => window.__ttAssets!.show('shc', { lod: 'LOD0' }))
   expect(first.kind).toBe('shc')
   expect(first.lods.LOD0.triangles).toBeGreaterThan(9000)
-  expect(first.lods.LOD0.triangles).toBeLessThanOrEqual(14500)
-  expect(first.lods.LOD1.triangles).toBeLessThanOrEqual(3600)
-  expect(first.lods.LOD2.triangles).toBeLessThanOrEqual(800)
+  expectWithinTriangleLimits('shc', first.lods)
   const nodes = first.rig.map((r) => r.node)
   for (const n of ['steer_fl', 'steer_rr', 'wheel_fl', 'wheel_rr', 'hoist', 'spreader', 'twistlock_fl']) expect(nodes).toContain(n)
 

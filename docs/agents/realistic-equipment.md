@@ -6,7 +6,7 @@ Read this before you add or redraw anything that stands for a real machine in a 
 
 1. **Name one real machine**: maker and type, one that does this job in this place (at a Spanish terminal, a locomotive that hauls freight in Spain). Write the name in the module's header comment or the asset's sidecar. "A typical diesel" cannot be checked against anything.
 2. **Get its measures**: length, width, height, wheelbase, wheel diameter and the spacing of its main parts, each with its source. Mark a value you estimated as an estimate.
-3. **Collect pictures** of it from the front, the side, three-quarters and above, and of its joints. Photos stay out of the repository unless their licence allows it (`docs/reference/README.md`).
+3. **Collect pictures** of it from the front, the side, three-quarters and above, and of its joints. Look first in `docs/reference/tti-algeciras/` and `knowledge-base/images/tti-algeciras-sts/cc0/` (STS cranes). Commit a photo the user uploads (`docs/reference/README.md`); one you found yourself stays out unless its licence allows it.
 4. **Look for a finished model first**: `available-media/`, then free downloads. A good model with textures beats one built from boxes. Record its title, author, link and licence.
 
 ## What makes it real

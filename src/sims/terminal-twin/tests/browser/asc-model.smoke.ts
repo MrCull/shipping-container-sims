@@ -7,6 +7,7 @@
  */
 import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
+import { expectWithinTriangleLimits } from './assetLimits'
 import fixture from '../../scenario/fixtures/asc-2asc-block-conflict.json' with { type: 'json' }
 import type {} from '../../dev/devApi' // window.__tt typing
 import type {} from '../../dev/assetViewerApi' // window.__ttAssets typing
@@ -100,9 +101,7 @@ test('the asset viewer shows the ASC with working rig sliders and 8 rows of refe
   const first = await page.evaluate(() => window.__ttAssets!.show('asc', { lod: 'LOD0' }))
   expect(first.kind).toBe('asc')
   expect(first.lods.LOD0.triangles).toBeGreaterThan(11000)
-  expect(first.lods.LOD0.triangles).toBeLessThanOrEqual(15000)
-  expect(first.lods.LOD1.triangles).toBeLessThanOrEqual(4000)
-  expect(first.lods.LOD2.triangles).toBeLessThanOrEqual(600)
+  expectWithinTriangleLimits('asc', first.lods)
   const nodes = first.rig.map((r) => r.node)
   for (const n of ['gantry', 'trolley', 'hoist', 'spreader', 'twistlock_fl']) expect(nodes).toContain(n)
 

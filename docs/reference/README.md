@@ -6,14 +6,11 @@ Model tickets read it for real proportions. Without it, asset sidecars tag dimen
 
 ## TTI Algeciras photo set (`tti-algeciras/`)
 
-Committed. Files, by what the model and scenery tickets use them for:
+In the folder:
 
-| Files | Shows | Used by |
+| File | Shows | Used by |
 |---|---|---|
-| `aerial-tti-terminal-overview.png`, `aerial-bay-algeciras-la-linea-gibraltar.jpg`, `map-bay-of-gibraltar-algeciras-and-rock.webp`, `view-rock-of-gibraltar-from-algeciras-hills.jpg` | Terminal layout, surroundings, the Rock | Rock, surroundings, layout |
-| `sts-cranes-tti-quay.jpg`, `sts-crane-row-from-water.jpg`, `sts-cranes-working-vessel.jpg`, `sts-cranes-vessel-and-shc-aerial.webp` | STS cranes | STS crane model |
-| `shc-kalmar-shuttle-carriers-front.jpg`, `shc-carrying-container.jpg` | Kalmar shuttle carriers | Shuttle carrier model |
-| `asc-yard-crane.jpg`, `asc-yard-block-with-containers.jpg` | ASC and yard block | ASC model |
-| `container-40hc-door-end-weight-plate.jpg`, `container-20ft-side-and-door-on-chassis.jpg` | Container markings (MAX GROSS, TARE) | Close-up containers |
+| `aerial-tti-terminal-road-layout.webp` | TTI from above: blocks, quay, access road and terminal road | Road, layout and scenery tickets |
+| `aerial-bay-algeciras-la-linea-gibraltar.jpg`, `map-bay-of-gibraltar-algeciras-and-rock.webp` | The bay and the Rock | Surroundings |
 
-Photos not yet in the folder (the rest of the original `tti1.zip` pack) are added when the user uploads them. New: `aerial-tti-terminal-road-layout.webp` (the access road and terminal road, used by the road and scenery tickets).
+Not in the folder: the other 12 photos of the original `tti1.zip` pack (STS cranes, shuttle carriers, yard cranes, container markings, the terminal overview, the Rock). `tti-algeciras/PHOTOS.md` says what each showed, and marks them. Ask the user to upload the pack when a ticket needs one. For STS cranes, `knowledge-base/images/tti-algeciras-sts/cc0/` has photos.

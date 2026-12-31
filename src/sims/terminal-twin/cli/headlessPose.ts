@@ -56,7 +56,8 @@ function stubAssets(): ContainerAssets {
 
 /** Vessel countdown labels and a few other renderers draw into a canvas: a stub that swallows every call (nothing is rendered here). */
 function installCanvasStub(): void {
-  // no network here: the renderers' GLB loads fail and warn, and keep their procedural stand-ins, which is what is wanted
+  // no network here: the renderers' GLB loads fail and warn, and keep their procedural stand-ins, which is what is wanted.
+  // Known by the word GLB, so every such warning in modules/ must hold it.
   const warn = console.warn
   console.warn = (...args: unknown[]) => {
     if (!(typeof args[0] === 'string' && args[0].includes('GLB'))) warn(...args)

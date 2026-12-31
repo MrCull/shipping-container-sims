@@ -4,7 +4,8 @@
 #
 # Settled by the script (the resolvers of scripts/merge-ticket.sh): ENGINE_VERSION (the higher side, minor +1) with both
 # changelog comments, this branch's renumbered; when this branch changes the version, the "Checked against ENGINE_VERSION"
-# line of each doc it changed; table rows both sides added at one place of a Terminal Twin doc, main's first;
+# line of each doc it changed; table rows both sides added at one place of a Terminal Twin doc, main's first; the render
+# budget, each count main's plus what this branch added (scripts/merge-render-budget.mjs; `verify` then measures it);
 # *.golden.json, tests/drawn-boxes.reference.json and tests/yard-peak-day.reference.json, regenerated on the merged tree
 # (always when this branch changes ENGINE_VERSION, else after a clash). Any other conflict stops with
 # exit 1 and its file names: resolve and `git add` them, then --continue.
@@ -14,6 +15,7 @@
 # Nothing is pushed. Test: scripts/test-sync-main.sh
 set -euo pipefail
 
+budget=src/sims/terminal-twin/tests/browser/renderBudget.budget.ts
 references=(src/sims/terminal-twin/tests/drawn-boxes.reference.json src/sims/terminal-twin/tests/yard-peak-day.reference.json)
 
 # Reads "<branch> <regenerate 0|1>", written when the merge starts.
@@ -55,6 +57,21 @@ resolve_doc() {
   return "$status"
 }
 
+# Adds this branch's change of each count to main's. The file is left as git's merge left it when that cannot be done.
+resolve_budget() {
+  local tmp status=0
+  tmp="$(mktemp -d)"
+  { git show ":1:$1" > "$tmp/base" && git show ":2:$1" > "$tmp/main" && git show ":3:$1" > "$tmp/branch" &&
+    node scripts/merge-render-budget.mjs "$tmp/base" "$tmp/main" "$tmp/branch" > "$tmp/settled"; } || status=1
+  if [ "$status" = 0 ]; then
+    cat "$tmp/settled" > "$1"
+    git add -- "$1"
+    echo "Render budget: both sides' changes added together. Read the reasons above the counts and make them one."
+  fi
+  rm -rf "$tmp"
+  return "$status"
+}
+
 resolve_known_conflicts() {
   local f
   while IFS= read -r f; do
@@ -63,6 +80,8 @@ resolve_known_conflicts() {
     elif [[ "$f" == src/sims/terminal-twin/*.golden.json || " ${references[*]} " == *" $f "* ]]; then
       # a file one side deleted has no version to take: left for a person
       if git checkout -q --theirs -- "$f" 2>/dev/null; then git add -- "$f"; regenerate=1; fi
+    elif [ "$f" = "$budget" ]; then
+      resolve_budget "$f" || true
     elif [[ "$f" == src/sims/terminal-twin/docs/*.md || "$f" == src/sims/terminal-twin/terminal-twin-AGENTS.md ]]; then
       resolve_doc "$f" || true
     fi

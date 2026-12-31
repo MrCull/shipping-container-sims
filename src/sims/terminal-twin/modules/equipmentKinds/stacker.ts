@@ -245,7 +245,7 @@ class StackerRenderer implements KindRenderer {
         (models) => {
           if (!host.isDisposed()) for (const rig of this.rigs.values()) put(rig, models)
         },
-        (error: unknown) => console.warn('Terminal Twin: a reach stacker model did not load', error),
+        (error: unknown) => console.warn('Terminal Twin: reach stacker GLBs failed to load; the machine stays incomplete', error),
       )
     void mount(loadStackerBody(), (rig, models) => rig.mountBody(models))
     void mount(loadStackerModels(), (rig, models) => rig.mount(models))

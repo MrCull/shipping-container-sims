@@ -5,12 +5,15 @@
  *
  *   node scripts/smoke-ci.mjs plan --event <name> [--labels a,b] [--files-from F] [--github-output F] [--summary-out F]
  *   node scripts/smoke-ci.mjs red-main --repo owner/name --sha S --run-url U [--dry-run] <results.jsonl>...
+ *   node scripts/smoke-ci.mjs green-main --repo owner/name --run-url U --since <ISO time of the push> [--dry-run]
  *
  * plan: a pull_request event runs scripts/smoke-select.mjs's groups for its labels and changed files (none when no
  * file under src/ changed and no `smoke` or `smoke:<group>` label is set); push (a merge to main) and workflow_dispatch run every group. Writes `run=true|false` and
  * `grep=<pattern>` (empty: every group) to `--github-output`, and appends the selection as Markdown to `--summary-out`.
  * red-main: opens an issue (label needs-triage) naming the failing specs, the commit, its PR (from the merge commit
- * message in COMMIT_MESSAGE) and the run. Needs GITHUB_TOKEN. `--dry-run` prints the request instead of sending it.
+ * message in COMMIT_MESSAGE) and the run.
+ * green-main: closes the open issues red-main made before this push, each with a comment naming the green run.
+ * Both need GITHUB_TOKEN. `--dry-run` prints the request instead of sending it.
  *
  * Test: node --test scripts/test-smoke-ci.mjs
  */
@@ -105,6 +108,11 @@ export function redMainIssue({ shards, expect, repo, sha, message, runUrl }) {
   return { title, body, labels: ['needs-triage'] }
 }
 
+/** Of the open issues, those red-main opened before the push that is green now: a later one may be about newer code. */
+export function settledRedMain(issues, since) {
+  return issues.filter((i) => !i.pull_request && i.user?.login === 'github-actions[bot]' && i.title.startsWith('Smoke red on main at ') && Date.parse(i.created_at) < Date.parse(since))
+}
+
 /** A GitHub REST request function, or with dryRun one that prints writes and returns [] for reads. */
 export function githubRequest({ token, dryRun, log = console.log, fetchFn = globalThis.fetch }) {
   return async (method, path, body) => {
@@ -156,8 +164,17 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
     })
     const made = await request('POST', `/repos/${repo}/issues`, issue)
     console.log(`smoke-ci: ${dryRun ? 'would open:' : `opened ${made.html_url ?? 'an issue'}:`} ${issue.title}`)
+  } else if (cmd === 'green-main') {
+    const repo = opt('--repo')
+    const settled = settledRedMain(await request('GET', `/repos/${repo}/issues?state=open&labels=needs-triage&per_page=100`), opt('--since', ''))
+    for (const { number } of settled) {
+      await request('POST', `/repos/${repo}/issues/${number}/comments`, { body: `The full browser smoke run on \`main\` is green again: ${opt('--run-url', '')}` })
+      await request('PATCH', `/repos/${repo}/issues/${number}`, { state: 'closed', state_reason: 'completed' })
+      console.log(`smoke-ci: closed #${number}`)
+    }
+    if (!settled.length) console.log('smoke-ci: no red-main issue to close')
   } else {
-    console.error('usage: smoke-ci.mjs plan|red-main ... (see the header)')
+    console.error('usage: smoke-ci.mjs plan|red-main|green-main ... (see the header)')
     process.exit(2)
   }
 }
