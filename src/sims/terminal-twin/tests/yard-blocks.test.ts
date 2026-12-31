@@ -100,7 +100,7 @@ describe('what is in the way', () => {
 })
 
 describe('the colours', () => {
-  const box = (over: Partial<YardBox>): YardBox => ({ id: 'X', bay: 1, row: 1, tier: 1, span: 1, kind: 'import', sinceS: 0, inWay: null, over: [], vesselId: null, ...over })
+  const box = (over: Partial<YardBox>): YardBox => ({ id: 'X', bay: 1, row: 1, tier: 1, span: 1, kind: 'import', sinceS: 0, inWay: null, over: [], vesselId: null, leavesBy: 'truck', trainId: null, ...over })
 
   it('deepens with every box in the way, and has a grey for a box no ship wants', () => {
     expect([null, 0, 1, 3, 7].map((inWay) => boxClass('dig', box({ inWay }), 0))).toEqual(['rest', 'clear', 'dig-1', 'dig-3', 'dig-4'])

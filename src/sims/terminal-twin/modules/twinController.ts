@@ -62,6 +62,7 @@ const one = (): number => 1
 const ITEM_WEIGHTS: ItemWeights = {
   newContainers: one,
   entities: one,
+  bookings: one,
   nextLifts: one,
   motion: (p) => Math.max(1, p.segments.length),
   custody: one,

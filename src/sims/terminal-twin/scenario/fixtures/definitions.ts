@@ -12,7 +12,7 @@
  */
 import { ScenarioBuilder } from '../builder'
 import { SHIPPING_LINES } from '../lines'
-import type { ScenarioConfig } from '../types'
+import type { RailConfig, ScenarioConfig } from '../types'
 
 /** Headings of the start screen's Test benches list, in display order. */
 export const FIXTURE_GROUPS = [
@@ -913,6 +913,29 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
   },
 
   /**
+   * #564: one train, 8 flat wagons, stands at a row of 8 places for two reach stackers; two land-side carriers run its boxes to
+   * and from two blocks. Short checks and cut-offs keep the run short. The numbers are not TTI values.
+   */
+  'train-in-and-out': {
+    group: 'gate',
+    name: 'Train: boxes in and out',
+    summary: 'A train brings boxes and takes others away.',
+    description: 'A train with ten boxes stops beside a row of ground places. Two reach stackers lift its boxes off and put eight booked boxes on. Shuttle carriers run them to and from two blocks.',
+    watch: 'Watch the booked boxes gather beside the track before the train comes in.',
+    build: () => trainScenario('train-in-and-out', 'One train of 8 wagons, 2 reach stackers, 2 land-side carriers, 2 blocks'),
+  },
+
+  /** #564: the same with well wagons, which carry a second layer of boxes. */
+  'train-double-stacked': {
+    group: 'gate',
+    name: 'Train: two layers of boxes',
+    summary: 'A double-stacked train is unloaded and loaded.',
+    description: 'A train of well wagons brings twelve boxes, some of them on top of others, and takes twelve away. The reach stackers take the top boxes off first and put them on last, and a worker locks each one to the box below.',
+    watch: 'Watch the light boxes go on top of the heavy ones.',
+    build: () => ({ ...trainScenario('train-double-stacked', 'One double-stacked train of 7 well wagons, 2 reach stackers, 2 land-side carriers, 2 blocks', { timetable: [{ arriveClockS: 36_000, departClockS: 45_000 }], wagons: 7, wagonType: 'well-40', maxStack: 2, boxesIn: 12, boxesOut: 12 }), endConditions: { simDurationS: 16_800 } }),
+  },
+
+  /**
    * TT-R17 ASC pre-retrieval: one block with paired ASCs and 2 stalls, 16 imports discharged, then 6 import pickups 100 s
    * apart. The `pre-retrieval` ascDispatch strategy fetches each box to its stall while the truck is still driving in, so
    * the stall service time drops (the same scenario with the default strategy is the comparison in the test). The numbers
@@ -1093,6 +1116,36 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
       .endWhen({ vesselsCompleted: 2 })
       .build(),
   },
+}
+
+/** One train at a row of 8 places, two reach stackers, two land-side carriers and two blocks (#564). The numbers are not TTI values. */
+function trainScenario(name: string, title: string, train: Partial<RailConfig> = {}): ScenarioConfig {
+  return {
+    ...new ScenarioBuilder(name, title)
+      .startAt('2026-01-05T08:00:00Z') // as on the start screen: the trains keep to the clock
+      .hatch({ enabled: false })
+      .seed(5)
+      .moveVariation(10)
+      .driverVariability(10)
+      .quay(400, { mooringS: 60, unmooringS: 60 })
+      .sts('STS01', { gantryX: 60, groundPositions: 3 })
+      .vesselCall('V001', { name: 'Import Star', sizeClass: 'feeder', arrivalS: 40_000, discharge: 4, maxSts: 1 })
+      .shcs(2)
+      .block('B01', { x: 20, bays: 10, tiers: 3 })
+      .block('B02', { x: 60, bays: 10, tiers: 3 })
+      .ascsPerBlock(2)
+      .yardStart({ mode: 'prefilled', targetPct: 35, importsReadyPct: 50 })
+      .landside({
+        hourlyProfile: Array.from({ length: 24 }, () => 0),
+        importDwell: { kind: 'fixed', s: 300 },
+        gate: { inLanes: 2, outLanes: 2, inProcessingS: 30, outProcessingS: 20 },
+        handover: { kind: 'gate-area', places: 3, carriers: 2 },
+        scripted: (['pickImport', 'dropExport', 'dual', 'dropEmpty'] as const).map((transaction, i) => ({ atS: 5000 + i * 200, transaction })),
+      })
+      .endWhen({ simDurationS: 14_400 })
+      .build(),
+    rail: { timetable: [{ arriveClockS: 36_000, departClockS: 41_400 }], days: 1, wagons: 8, wagonType: 'flat-60', maxStack: 1, boxesIn: 10, boxesOut: 8, rowPlaces: 8, stackers: 2, listClosesS: 5400, readyS: 900, placingS: 300, checksS: 300, ...train },
+  }
 }
 
 /** Builders by technical id (the name in the CLI, the goldens and the JSON files). */

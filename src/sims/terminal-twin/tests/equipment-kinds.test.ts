@@ -1,5 +1,5 @@
 /**
- * V11-01: every equipment kind (STS, SHC, ASC, truck, vessel) registers in one module (`modules/equipmentKinds/`) and the
+ * V11-01: every equipment kind (STS, SHC, ASC, truck, vessel, train ...) registers in one module (`modules/equipmentKinds/`) and the
  * renderer, dev API, picking, labels and inspector iterate the registry. This test checks the registry and fails on a
  * half-registered kind, so the author learns it from the test run, not from a later merge.
  */
@@ -41,13 +41,28 @@ function modelWithTruck(): SceneModel {
   return model
 }
 
+/** The train of the fixture stands at its place, with a stacker at work. */
+function modelWithTrain(): SceneModel {
+  const model = new SceneModel(fixtures['train-in-and-out'])
+  model.apply(
+    emptyDelta({
+      entities: [
+        { kind: 'train', id: 'TRAIN1', t: 0, status: 'working' },
+        { kind: 'stacker', id: 'RS1', t: 0, status: 'idle' },
+      ],
+      motion: [{ entityId: 'TRAIN1', segments: [{ entityId: 'TRAIN1', axis: 'x', from: 500, to: 0, t0: 0, t1: 100, vPeak: 5, accel: 0.1, decel: 0.1 }] }],
+    }),
+  )
+  return model
+}
+
 const catalogue = readFileSync(new URL('../i18n/messages.ts', import.meta.url), 'utf8')
 
 describe('equipment-kind registry', () => {
-  it('registers the six kinds once each', () => {
+  it('registers all kinds once each', () => {
     const names = EQUIPMENT_KINDS.map((k) => k.kind)
     expect(new Set(names).size).toBe(names.length)
-    expect([...names].sort()).toEqual(['asc', 'hatch', 'shc', 'sts', 'truck', 'vessel'])
+    expect([...names].sort()).toEqual(['asc', 'hatch', 'shc', 'stacker', 'sts', 'train', 'truck', 'vessel'])
   })
 
   for (const def of EQUIPMENT_KINDS) {
@@ -61,7 +76,7 @@ describe('equipment-kind registry', () => {
       })
 
       it('is found by id, has bounds, and scene state for the dev API', async () => {
-        const model = def.kind === 'truck' ? modelWithTruck() : def.kind === 'hatch' ? new SceneModel(hatchConfig) : await modelAfterRun()
+        const model = def.kind === 'train' || def.kind === 'stacker' ? modelWithTrain() : def.kind === 'truck' ? modelWithTruck() : def.kind === 'hatch' ? new SceneModel(hatchConfig) : await modelAfterRun()
         const ids = def.ids(model)
         expect(ids.length).toBeGreaterThan(0)
         const id = ids[0]!

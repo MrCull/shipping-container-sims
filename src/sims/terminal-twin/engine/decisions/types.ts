@@ -17,7 +17,7 @@ import type { SimQuery } from '../query'
 import type { PlanPackage } from '../cranePlan/types'
 import type { EstimatorParams } from '../cranePlan/estimate'
 import type { YardCandidate, YardStacks } from '../yardLayout'
-import type { ContainerSize, TransitDirection, TruckTransactionKind } from '../../scenario/types'
+import type { ContainerSize, TransitDirection, TruckTransactionKind, WagonType } from '../../scenario/types'
 
 // ── stsGroundPosition ──────────────────────────────────────────────────────
 
@@ -155,6 +155,8 @@ export interface YardBoxView {
   isoType: string
   /** Outbound vessel of an export or transshipment box (absent: it leaves by truck or on a call outside the scenario). */
   outboundVesselId?: string
+  /** The train an import is booked on (#564; absent: it leaves by truck). */
+  trainId?: string
   pod: string
   weightClass: 'LIGHT' | 'MEDIUM' | 'HEAVY'
   /** Sim time (s) the box is planned to leave. */
@@ -556,14 +558,17 @@ export interface LandPadOption {
 
 export interface LandCarrierJobOption {
   jobId: string
-  /** `drop`: off the truck to a landside pad. `pick`: from a landside pad onto the truck. */
+  /** `drop`: off the truck, or out of the row beside the track, to a landside pad. `pick`: from a landside pad onto the truck or into the row. */
   kind: 'drop' | 'pick'
-  truckId: string
+  /** The truck it serves; null for a train's box (#564). */
+  truckId: string | null
+  /** The train it serves, and how much time that train has to spare before it is late (s, below 0: it will be late). */
+  train?: { trainId: string; spareS: number }
   containerId: string
   size: ContainerSize
-  /** The truck place. */
+  /** The truck place, or the place in the row beside the track. */
   placeId: string
-  /** Seconds the truck has stood at its place. */
+  /** Seconds the truck has stood at its place, or the box has been ready. */
   waitedS: number
   /** Where the box goes (a drop's choices) or stands (a pick: the one pad that holds it). Never empty. */
   pads: LandPadOption[]
@@ -586,6 +591,30 @@ export interface LandCarrierDispatchReply {
   assignment: { carrierId: string; jobId: string; padId: string } | null
 }
 
+// ── trainLoadPlan ──────────────────────────────────────────────────────────
+
+/** The list of a train's booked boxes has closed (#564): which box goes on which wagon place, and in what order do they come? */
+export interface TrainLoadPlanRequest {
+  trainId: string
+  wagonType: WagonType
+  /** Per wagon, the section (reach stacker) that works it. */
+  sections: number[]
+  /** The booked boxes that stand in the yard, as they were booked. */
+  boxes: {
+    containerId: string
+    size: ContainerSize
+    grossKg: number
+    blockId: string
+    /** Boxes above it in its stack. */
+    blockers: number
+  }[]
+}
+
+export interface TrainLoadPlanReply {
+  /** In the order the boxes are to be fetched. A box left out goes on the next train. The rules: `engine/trainPlan.ts`. */
+  places: { containerId: string; wagon: number; deck: number; slot: number }[]
+}
+
 // ── catalogue ──────────────────────────────────────────────────────────────
 
 export interface DecisionRequests {
@@ -602,6 +631,7 @@ export interface DecisionRequests {
   gateLaneAssignment: GateLaneAssignmentRequest
   transferStallSelection: TransferStallSelectionRequest
   landCarrierDispatch: LandCarrierDispatchRequest
+  trainLoadPlan: TrainLoadPlanRequest
 }
 
 export interface DecisionReplies {
@@ -618,6 +648,7 @@ export interface DecisionReplies {
   gateLaneAssignment: GateLaneAssignmentReply
   transferStallSelection: TransferStallSelectionReply
   landCarrierDispatch: LandCarrierDispatchReply
+  trainLoadPlan: TrainLoadPlanReply
 }
 
 export type DecisionPointId = keyof DecisionRequests
@@ -637,6 +668,7 @@ export const DECISION_CONTRACT_VERSIONS: Record<DecisionPointId, number> = {
   gateLaneAssignment: 1,
   transferStallSelection: 1,
   landCarrierDispatch: 1,
+  trainLoadPlan: 1,
 }
 
 export const DECISION_POINT_IDS = Object.keys(DECISION_CONTRACT_VERSIONS) as DecisionPointId[]

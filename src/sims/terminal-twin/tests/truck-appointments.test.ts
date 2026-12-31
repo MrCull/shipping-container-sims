@@ -57,6 +57,21 @@ describe('planAppointments', () => {
     expect(plan.rejected).toBeGreaterThan(0)
   })
 
+  it('moves a truck from a full window to the nearest one with room, and turns it away beyond the reach', () => {
+    const bunched = (moveWithinS?: number) => planAppointments(base({ windowS: 1800, maxPerWindow: 22, bunching: [{ fromS: 1800, toS: 3600, factor: 1.2 }], stallServiceS: 60, moveWithinS }), golden())
+    const strict = bunched()
+    const near = bunched(1800)
+    expect(strict.rejected).toBe(2)
+    expect(near.rejected).toBe(0)
+    expect(near.appointments).toHaveLength(strict.appointments.length + 2)
+    const moved = near.appointments.filter((a) => a.askedWindow !== undefined)
+    expect(moved.map((a) => [a.askedWindow, a.windowIndex])).toEqual([[1, 2], [1, 2]])
+    for (const a of moved) expect(Math.floor(a.arriveAtS / 1800)).toBe(a.windowIndex)
+    // with nowhere near enough room the rest is still turned away
+    const packed = planAppointments(base({ windowS: 1800, maxPerWindow: 20, bunching: [{ fromS: 0, toS: 7200, factor: 1.2 }], stallServiceS: 60, moveWithinS: 7200 }), golden())
+    expect(packed.rejected).toBe(16)
+  })
+
   it('spreads arrivals inside their window', () => {
     const plan = planAppointments(base({ windowS: 1800 }), golden())
     for (const a of plan.appointments) {

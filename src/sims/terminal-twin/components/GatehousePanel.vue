@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /**
- * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Six views of the same trucks: an
- * overview (how the gate is coping, where the trucks are, where their time goes, what stands out), a forecast of the trucks still to come (`GateForecast.vue`), the trucks per hour by visit type (`GateVisitTypes.vue`), a chart per time slot
+ * Truck bookings, opened by clicking the gatehouse in 3D or from the bottom bar. Views of the same trucks: an
+ * overview (how the gate is coping, where the trucks are, where their time goes, what stands out), where trains come what they and the trucks ask of the shuttles they share (`GateLand.vue`), a forecast of the trucks still to come (`GateForecast.vue`), the trucks per hour by visit type (`GateVisitTypes.vue`), a chart per time slot
  * with the queueing time under it, a breakdown by job, time slot, yard block or ship, and a list to filter, sort and
  * search. Figures, bars and findings open the list on their trucks; a truck that is here can be picked out in 3D. All
  * counting is in `modules/gateBookings.ts`; this only draws it. Refreshes once a second while open (never per frame).
@@ -10,6 +10,7 @@ import { storeToRefs } from 'pinia'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import GatePlaces from './GatePlaces.vue'
 import GateForecast from './GateForecast.vue'
+import GateLand from './GateLand.vue'
 import GateVisitTypes from './GateVisitTypes.vue'
 import InfoLink from './info/InfoLink.vue'
 import PanelBack from './info/PanelBack.vue'
@@ -85,6 +86,8 @@ const note = computed(() => {
   return b.booked ? t('gatehouse.note.booked', { slot: num(b.slotS / 60), cap: num(b.capPerSlot ?? 0) }) : t('gatehouse.note.walkIn')
 })
 
+/** Trucks and trains share their shuttles only where trains come (#564). */
+const views = computed(() => GATE_VIEWS.filter((v) => v !== 'land' || store.config?.rail))
 const stages = computed(() => GATE_STAGES.filter((s) => book.value?.booked || s !== 'due'))
 /** The stacked parts of a slot or a row, in the order trucks go through them, bottom first. */
 const parts = (g: GateTotals) => (['gone', 'inside', 'gate', 'due'] as const).map((stage) => ({ stage, n: g.stages[stage] })).filter((p) => p.n > 0)
@@ -250,7 +253,7 @@ onBeforeUnmount(() => {
         :aria-label="t('gatehouse.view')"
       >
         <button
-          v-for="v in GATE_VIEWS"
+          v-for="v in views"
           :key="v"
           type="button"
           role="radio"
@@ -412,6 +415,9 @@ onBeforeUnmount(() => {
           data-testid="tt-gate-note"
         >
           {{ note }}
+          <template v-if="book.moved > 0">
+            <span :title="t('gatehouse.fact.movedHint')">{{ t('gatehouse.fact.moved') }}: {{ num(book.moved) }}.</span>
+          </template>
           <template v-if="book.refused > 0">
             <span :title="t('gatehouse.fact.refusedHint')">{{ t('gatehouse.fact.refused') }}: {{ num(book.refused) }}.</span>
           </template>
@@ -420,6 +426,13 @@ onBeforeUnmount(() => {
           </template>
         </p>
       </template>
+
+      <GateLand
+        v-else-if="store.gateView === 'land' && store.config && book.land"
+        :book="book"
+        :land="book.land"
+        :config="store.config"
+      />
 
       <GateForecast
         v-else-if="store.gateView === 'forecast' && store.config"

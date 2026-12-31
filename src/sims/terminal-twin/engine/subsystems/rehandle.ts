@@ -199,11 +199,13 @@ export function pickAdmitted(state: SimState, job: AscJob): boolean {
 
 /**
  * May the block dig a truck's box out now? For a promised pick always; beside the gate (#577) from the moment the truck is
- * through the gate, if there is room for the boxes above it and the picks promised before keep theirs.
+ * through the gate (with `fetchAhead`: from its arrival), if there is room for the boxes above it and the picks promised before keep theirs.
  */
 export function digReady(state: SimState, config: ScenarioConfig, job: AscJob): boolean {
   if (pickAdmitted(state, job)) return true
-  if (!job.landPad || state.trucks[job.truckId ?? '']?.gateInAt == null) return false
+  const truck = state.trucks[job.truckId ?? '']
+  if (!job.landPad || !truck) return false
+  if (truck.gateInAt === null && !config.landside?.handover?.fetchAhead) return false
   const spec = blockSpecs(config).find((b) => b.id === job.blockId)
   return spec !== undefined && rehandleRoomFor(state, spec, job) && admittedPicksKeepRoom(state, spec, job.truckId as string)
 }

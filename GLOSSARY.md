@@ -247,6 +247,10 @@ Domain terms used in code, tests, docs and conversations. Most are from **Termin
 - **Truck place:** a standing place beside the gate where a truck is served by a shuttle carrier, when trucks do not drive to the blocks (`landside.handover`, ids `TH<n>`, #577). *Avoid:* "stall" on screens, "bay".
 - **Truck shuttle:** a shuttle carrier that only runs boxes between the truck places and the landside pads (ids `SHC101` up). The ships' shuttles are `SHC01` up.
 - **Landside pad:** a ground position at the landside end of a block where a truck shuttle and the ASC hand over (`<block>-LP<n>`).
+- **Train visit:** one container train from its list closing to its departure (`TrainState`, `TRAIN<nn>`, #564). Code says `train` or `railPad`: "rail" alone means crane rail. **List closing:** the moment no more boxes can be booked on a train and its load plan is made.
+- **Row beside the track:** ground places (`RL<n>`) where truck shuttles and reach stackers hand boxes over. *Avoid:* "buffer", "rail yard".
+- **Wagon place:** where one box stands on a train (`TRAIN01-W05-2`). **Well wagon:** a wagon with a low floor for two layers of boxes, on lines that allow it.
+- **Reach stacker:** the machine that lifts boxes between the row and the wagons (`RS<n>`), each in its own section.
 - **Interchange:** the ASC lifting a box off a chassis (drop) or setting one on it (pick) at a stall.
 - **Import dwell / export window:** how long an import stands in the yard before a truck may collect it (default lognormal, median 3 days); the period before a vessel's ETA (default 1 to 5 days) in which trucks may deliver its exports.
 - **Segregation:** trucks never enter the waterside network and SHCs never use the gate (invariant `landside.segregation`).

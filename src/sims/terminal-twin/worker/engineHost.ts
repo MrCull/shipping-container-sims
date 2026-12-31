@@ -11,6 +11,9 @@ import { collectOverview, type OverviewData } from '../modules/infoOverview'
 import { PERIOD_S } from '../modules/infoPeriod'
 import { collectQuayCranes } from '../modules/quayCranes'
 import { collectShuttles, shuttlesByCrane } from '../modules/shuttles'
+import { collectLandWork } from '../modules/landWork'
+import { collectTrains } from '../modules/trains'
+import { landMachines } from '../modules/landMachines'
 import { collectYard, startAges } from '../modules/yardBlocks'
 import { collectYardCranes, yardCraneIds, type YardCranesData } from '../modules/yardCranes'
 import { createCraneWorkReader } from './craneWork'
@@ -133,6 +136,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   let motionRefs = new Map<string, unknown>()
   let statusRefs = new Map<string, string>()
   let lastReservationId = -1
+  /** The train each booked box was on when it was last read. */
+  let trainOf = new Map<string, string>()
   /** Containers created during the run that the scene has been told about. */
   const announced = new Set<string>()
   let breakpoints: Breakpoint[] = []
@@ -174,6 +179,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         announced.add(id)
         ;(delta.newContainers ??= []).push({ id, size: box.size, line: box.line, full: box.full, isoType: box.props?.isoType, heavy: box.props?.weightClass === 'HEAVY', props: box.props })
         const firstChange: CustodyChange = { containerId: id, t: first.t, owner: { ...first.owner }, eventId: first.eventId }
+        if (first.owner.kind === 'wagon' && first === box.custodyHistory[box.custodyHistory.length - 1]) firstChange.baseY = sim.query.wagonBaseY(first.owner.id)
         if (first.owner.kind === 'yardSlot' && first === box.custodyHistory[box.custodyHistory.length - 1]) firstChange.baseY = sim.query.yardSlotBaseY(first.owner.id)
         delta.custody.push(firstChange)
       }
@@ -186,6 +192,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
               ? ev.payload.x
               : sim.query.sts(sim.query.groundPosition(last.owner.id).stsId).gantryX
         }
+        if (last.owner.kind === 'wagon') change.baseY = sim.query.wagonBaseY(last.owner.id)
         if (last.owner.kind === 'yardSlot') change.baseY = sim.query.yardSlotBaseY(last.owner.id)
         if (last.owner.kind === 'sts' && ev.type === 'StsPicked' && ev.payload.twin) {
           change.dx = id === ev.payload.twin.containerId ? HALF_OFFSET_M : -HALF_OFFSET_M
@@ -200,7 +207,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     if (hatchChange) (delta.hatch ??= []).push(hatchChange)
     // a hatch panel is lifted with the spreader at 40 ft
     if (ev.type === 'StsHatchStarted') (delta.nextLifts ??= []).push({ equipmentId: ev.payload.stsId, t: ev.t, count: 1, size: '40' })
-    if (ev.type === 'AscJobAssigned' || ev.type === 'ShcJobAssigned' || ev.type === 'LandCarrierAssigned' || ev.type === 'StsMoveStarted' || ev.type === 'StsLoadStarted') {
+    if (ev.type === 'AscJobAssigned' || ev.type === 'ShcJobAssigned' || ev.type === 'LandCarrierAssigned' || ev.type === 'StackerAssigned' || ev.type === 'StsMoveStarted' || ev.type === 'StsLoadStarted') {
       const boxes = ev.subjects.containers ?? []
       const equipmentId = ev.subjects.equipment?.[0]
       if (equipmentId && boxes.length > 0) (delta.nextLifts ??= []).push({ equipmentId, t: ev.t, count: boxes.length, size: sim.query.container(boxes[boxes.length - 1]).size })
@@ -228,6 +235,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         delta.entities.push({ kind: 'truck', id, t: ev.t, status: 'gone' })
       }
     }
+    if (ev.type === 'ScenarioStarted' || ev.type === 'TrainListClosed' || ev.type === 'TrainBoxMoved') scanBookings(sim)
+    if (ev.type.startsWith('Train') || ev.type.startsWith('Stacker')) scanRail(sim, ev.t)
     for (const r of sim.query.reservations()) {
       if (r.id <= lastReservationId) continue
       lastReservationId = r.id
@@ -239,6 +248,32 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     if (recount && 'vesselId' in ev.payload && typeof ev.payload.vesselId === 'string' && vesselIndex.has(ev.payload.vesselId) && !named.vessels.includes(ev.payload.vesselId)) {
       scanVessel(sim, ev.payload.vesselId, ev.t, true)
     }
+  }
+
+  /** Boxes that go by train, or no longer do, since the last read. */
+  function scanBookings(s: Simulation): void {
+    const now = new Map(s.query.trains().flatMap((train) => Object.values(train.boxes).filter((b) => b.way === 'out').map((b) => [b.containerId, train.id] as const)))
+    for (const id of new Set([...now.keys(), ...trainOf.keys()])) {
+      if (now.get(id) === trainOf.get(id)) continue
+      const { outbound, plannedDepartureS } = s.query.container(id).props
+      ;(delta.bookings ??= []).push({ containerId: id, outbound: { ...outbound }, plannedDepartureS })
+    }
+    trainOf = now
+  }
+
+  /** Trains and reach stackers (#564) whose motion or status changed since they were last read. */
+  function scanRail(s: Simulation, t: number): void {
+    for (const [kind, units] of [['train', s.query.trains()], ['stacker', s.query.stackers()]] as const)
+      for (const unit of units) {
+        if (motionRefs.get(unit.id) !== unit.motion) {
+          motionRefs.set(unit.id, unit.motion)
+          if (unit.motion.length > 0) delta.motion.push({ entityId: unit.id, segments: unit.motion.map((m) => ({ ...m })) })
+        }
+        const key = `${kind}:${unit.id}`
+        if (statusRefs.get(key) === unit.status) continue
+        statusRefs.set(key, unit.status)
+        delta.entities.push({ kind, id: unit.id, t, status: unit.status })
+      }
   }
 
   type EquipmentKind = 'sts' | 'shc' | 'asc'
@@ -321,6 +356,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     const t = s.now
     for (const kind of EQUIPMENT_KINDS) for (const id of idsOfKind(kind)) scanEquipment(kind, s, id, t)
     for (const id of vesselIds) scanVessel(s, id, t)
+    scanRail(s, t)
     missed += delta.motion.length + delta.entities.length - before
   }
 
@@ -373,7 +409,11 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       motionRefs.set(asc.id, asc.motion)
       statusRefs.set(`asc:${asc.id}`, asc.status)
     }
+    for (const x of s.query.trains()) statusRefs.set(`train:${x.id}`, x.status)
+    for (const x of [...s.query.trains(), ...s.query.stackers()]) motionRefs.set(x.id, x.motion)
+    for (const x of s.query.stackers()) statusRefs.set(`stacker:${x.id}`, x.status)
     lastReservationId = -1
+    trainOf = new Map()
     prevHash = s.eventLogHash()
   }
 
@@ -381,6 +421,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   function compactDelta(): void {
     delta.motion = compactMotion(delta.motion)
     delta.custody = latestBy(delta.custody, (c) => c.containerId)
+    if (delta.bookings) delta.bookings = latestBy(delta.bookings, (b) => b.containerId)
     if (delta.hatch) delta.hatch = latestBy(delta.hatch, (c) => c.panelId)
     if (delta.nextLifts) delta.nextLifts = latestBy(delta.nextLifts, (l) => l.equipmentId)
     delta.entities = latestBy(delta.entities, (e) => `${e.kind}:${e.id}`)
@@ -499,6 +540,11 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     }
   }
 
+  function landMachinesAt(s: Simulation, nowS: number): Pick<EquipmentData, 'land'> {
+    const places = gateBook.read(s.eventLog(), s.query.appointmentBook()).handover
+    return places ? { land: landMachines(places, s.config.rail ? collectTrains(s.query, s.config, nowS) : null, nowS, Math.min(PERIOD_S, nowS)) } : {}
+  }
+
   function overview(s: Simulation, nowS: number): OverviewData {
     const blocks = yardCraneIds(s.config).length > 0 ? yard(s, nowS) : null
     return collectOverview(s.query, s.config, equipment(s, nowS, blocks?.cranes), blocks, gateBook.read(s.eventLog(), s.query.appointmentBook()), craneWork.cranes(s.eventLog()))
@@ -533,7 +579,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       case 'yardCranes':
         return yardCranes(s, at ?? s.now)
       case 'equipment':
-        return equipment(s, at ?? s.now)
+        return { ...equipment(s, at ?? s.now), ...landMachinesAt(s, at ?? s.now) }
       case 'overview':
         return overview(s, at ?? s.now)
       case 'yard':
@@ -566,6 +612,16 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return s.query.truck(need())
       case 'trucks':
         return s.query.trucks()
+      case 'train':
+        return s.query.train(need())
+      case 'trains':
+        return s.query.trains()
+      case 'trainsPage':
+        return collectTrains(s.query, s.config, at ?? s.now)
+      case 'stacker':
+        return s.query.stackers().find((x) => x.id === need())
+      case 'stackers':
+        return s.query.stackers()
       case 'hatch':
         return s.query.hatchPanel(need())
       case 'hatchList':
@@ -573,7 +629,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       case 'transferStalls':
         return s.query.transferStalls()
       case 'gateBook':
-        return gateBook.read(s.eventLog(), s.query.appointmentBook())
+        return { ...gateBook.read(s.eventLog(), s.query.appointmentBook()), land: s.config.rail ? collectLandWork(s.query, s.config) : null }
       case 'yardBlocks':
         return s.query.yardBlocks()
       case 'yardSlots':

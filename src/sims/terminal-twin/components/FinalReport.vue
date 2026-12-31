@@ -6,6 +6,7 @@ import { useTwinStore } from '../store/twinStore'
 import { describeEndReason } from '../modules/endReason'
 import { highlightText } from '../modules/highlights'
 import { stripItems } from '../modules/kpiStrip'
+import { trainName } from '../modules/trainText'
 import { t } from '../i18n/messages'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
 
@@ -89,6 +90,26 @@ const vessels = computed(() => {
     anchorage: span(v.anchorageWaitS),
     turnaround: span(v.turnaroundS),
   }))
+})
+
+/** Trains (#564): one line for all of them, a row for each. */
+const trains = computed(() => {
+  const r = report.value?.kpis.rail
+  const config = store.config
+  if (!r || !config) return null
+  const n = (v: number) => fmt.value.number(v, 0)
+  return {
+    says: t('report.trains.says', { inTime: n(r.trainsInTime), ready: n(r.trainsReady), boxes: n(r.boxesIn + r.boxesOut), share: r.landSharePct === null ? t('unit.none') : t('info.percent', { n: n(r.landSharePct) }) }),
+    rows: Object.entries(r.trains).map(([id, k]) => ({
+      id,
+      name: trainName(id, config),
+      boxesIn: n(k.boxesIn),
+      boxesOut: n(k.boxesOut),
+      missed: n(k.missed),
+      work: k.workStartedS === null || k.workDoneS === null ? t('unit.none') : fmt.value.duration(k.workDoneS - k.workStartedS),
+      spare: k.spareS === null ? t('report.plan.open') : t(k.spareS >= 0 ? 'report.trains.early' : 'report.trains.late', { time: fmt.value.duration(Math.abs(k.spareS)) }),
+    })),
+  }
 })
 
 const planRows = computed(() => {
@@ -262,6 +283,44 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
               <td>{{ v.sizeClass }}</td>
               <td>{{ v.anchorage }}</td>
               <td>{{ v.turnaround }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section
+        v-if="trains && trains.rows.length > 0"
+        class="card"
+        data-testid="tt-report-trains"
+      >
+        <h3>{{ t('report.trains') }}</h3>
+        <p class="muted">
+          {{ trains.says }}
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th
+                v-for="c in (['train', 'in', 'out', 'missed', 'work', 'ready'] as const)"
+                :key="c"
+              >
+                {{ t(`report.trains.${c}`) }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="r in trains.rows"
+              :key="r.id"
+            >
+              <th scope="row">
+                {{ r.name }}
+              </th>
+              <td>{{ r.boxesIn }}</td>
+              <td>{{ r.boxesOut }}</td>
+              <td>{{ r.missed }}</td>
+              <td>{{ r.work }}</td>
+              <td>{{ r.spare }}</td>
             </tr>
           </tbody>
         </table>

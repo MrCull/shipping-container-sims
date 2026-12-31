@@ -23,7 +23,7 @@ import type {
 import type { Breakpoint } from '../modules/breakpoints'
 import type { MovesCount } from '../modules/vesselStatus'
 import type { ContainerSize, ScenarioConfig } from '../scenario/types'
-import type { ContainerProps } from '../scenario/containerProps'
+import type { CarrierRef, ContainerProps } from '../scenario/containerProps'
 
 /** Serialisable subset of the engine's RunCondition (no predicate). */
 export type WorkerRunCondition = Omit<RunCondition, 'predicate'>
@@ -66,6 +66,13 @@ export type QueryKind =
   | 'planAccuracy'
   /** `VesselStatusInput` of one vessel (spec #126): ETA, berth times, mooring time and moves per STS. */
   | 'vesselStatus'
+  /** `TrainState` and `StackerState` (#564), one or all. */
+  | 'train'
+  | 'trains'
+  /** `TrainsData` at sim time `at`: every train, its boxes and the row beside the track, for the info window. */
+  | 'trainsPage'
+  | 'stacker'
+  | 'stackers'
   | 'sts'
   | 'stsList'
   | 'groundPosition'
@@ -184,7 +191,7 @@ export interface NextLift {
 }
 
 export interface EntityStateChange {
-  kind: 'sts' | 'vessel' | 'shc' | 'asc' | 'truck'
+  kind: 'sts' | 'vessel' | 'shc' | 'asc' | 'truck' | 'train' | 'stacker'
   id: string
   t: number
   status: string
@@ -235,6 +242,8 @@ export interface Delta {
   /** Hatch panel state changes in this batch (TT-R10; absent when none). */
   hatch?: HatchPanelChange[]
   entities: EntityStateChange[]
+  /** Boxes whose way out changed in this batch: booked on a train, or moved to the next one or a truck (#564; absent when none). */
+  bookings?: { containerId: string; outbound: CarrierRef; plannedDepartureS: number }[]
   /** Lifts assigned in this batch (absent when none). */
   nextLifts?: NextLift[]
   /** Conflict-zone reservations made in this batch (overlay). */

@@ -1,18 +1,20 @@
 <script setup lang="ts">
 /** The ships at the terminal: how far each at the quay is, with its cranes, and what waits at anchor. */
 import InfoLink from './InfoLink.vue'
-import type { OverviewShip } from '../../modules/infoOverview'
+import type { OverviewData, OverviewShip } from '../../modules/infoOverview'
+import { trainName } from '../../modules/trainText'
+import { liftsDone } from '../../modules/trains'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-defineProps<{ ships: readonly OverviewShip[] }>()
+defineProps<{ ships: readonly OverviewShip[]; /** The train at the track, if there is one. */ train?: OverviewData['train'] }>()
 const store = useTwinStore()
 const count = (n: number): string => store.fmt.number(n, 0)
 </script>
 
 <template>
   <ul
-    v-if="ships.length > 0"
+    v-if="ships.length > 0 || train"
     class="list"
     data-testid="tt-info-ships"
   >
@@ -54,6 +56,30 @@ const count = (n: number): string => store.fmt.number(n, 0)
           </template>
         </p>
       </template>
+    </li>
+    <li
+      v-if="train"
+      :data-id="train.view.id"
+    >
+      <div class="line">
+        <InfoLink
+          class="ship"
+          :to="{ page: 'train', id: train.view.id }"
+        >
+          {{ trainName(train.view.id, store.config!) }}
+        </InfoLink>
+        <span>{{ t('info.overview.shipDone', { n: count(liftsDone(train.view)), of: count(train.view.boxes.length) }) }}</span>
+      </div>
+      <span
+        class="track"
+        aria-hidden="true"
+      ><i
+        class="state-train"
+        :style="{ width: `${(100 * liftsDone(train.view)) / Math.max(1, train.view.boxes.length)}%` }"
+      /></span>
+      <p class="note">
+        {{ t('info.overview.itsStackers', { ids: train.stackers.join(', ') }) }}
+      </p>
     </li>
   </ul>
   <p

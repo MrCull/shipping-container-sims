@@ -301,6 +301,6 @@ export function planPrefill(config: ScenarioConfig, plan: CargoPlan, seed: numbe
 /** The pre-fill of a configured start: only for `yardStart.mode === 'prefilled'` with yard blocks. */
 export function prefillOf(config: ScenarioConfig, plan: CargoPlan, seed: number, custom?: DecisionHandler<'yardAllocation'>, state?: SimState): PrefillPlan | null {
   if (config.yardStart?.mode !== 'prefilled' || blockSpecs(config).length === 0) return null
-  const query = createQuery(() => state as SimState)
+  const query = createQuery(() => state as SimState, config)
   return planPrefill(config, plan, seed, yardPlacerOf(config, custom), query)
 }

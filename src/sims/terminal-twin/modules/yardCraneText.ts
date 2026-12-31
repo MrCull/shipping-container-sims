@@ -22,7 +22,7 @@ export const yardActivityLabel = (a: YardActivity): string => t(`info.asc.state.
 
 /** The states of a split bar. A crane that works one end shows only that end's work, unless it did help out at the other. */
 export const yardStates = (split: YardSplit, end: YardEnd) =>
-  YARD_ACTIVITIES.filter((a) => split[a] > 0 || !((a === 'ship' && end === 'lstp') || (a === 'truck' && end === 'wstp'))).map((a) => ({ id: a, label: yardActivityLabel(a), value: split[a] }))
+  YARD_ACTIVITIES.filter((a) => split[a] > 0 || !((a === 'ship' && end === 'lstp') || (a === 'truck' && end === 'wstp') || a === 'train')).map((a) => ({ id: a, label: yardActivityLabel(a), value: split[a] }))
 
 /** What a crane is doing now, as a sentence. */
 export function yardCraneDoing({ now }: Pick<YardCrane, 'now'>, nowS: number): string {

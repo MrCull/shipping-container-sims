@@ -34,7 +34,7 @@ export function nextRandom(state: number): [number, number] {
 export type RngStream = `sts:${string}` | `shc:${string}` | 'decisions' | 'reactor'
 
 /** A side stream kept in its own state: injected decision latency, and the landside (trucks, transactions, dwell). */
-export type SideStream = 'latency' | 'landside'
+export type SideStream = 'latency' | 'landside' | 'rail'
 
 /** Any stream `streamSeedState` seeds: a reactor stream or a side stream. */
 export type SeededStream = RngStream | SideStream
@@ -45,6 +45,7 @@ type NamedStream = Exclude<SeededStream, `sts:${string}` | `shc:${string}`>
 const SALTS: Record<NamedStream, number> = {
   latency: 0x1b873593,
   landside: 0x5bd1e995,
+  rail: 0x3c6ef372,
   decisions: 0x27d4eb2f,
   reactor: 0x165667b1,
 }

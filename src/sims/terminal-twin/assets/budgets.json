@@ -1,6 +1,6 @@
 {
   "$comment": "Phase 2 asset budgets (spec #24, 'Phase 2 asset pipeline'). Groups (#123): named sets of assets whose totals over all LODs are capped together; tti-surroundings must equal SURROUNDINGS in terminals/tti-algeciras/constants.ts. Checked by `pnpm run tt:assets:check` and tests/asset-budgets.test.ts. Triangles and draw calls are per LOD subtree; maxFileBytes is per GLB; libraryMaxBytes is all GLBs together.",
-  "libraryMaxBytes": 15000000,
+  "libraryMaxBytes": 20000000,
   "groups": {
     "tti-surroundings": {
       "assets": [
@@ -52,6 +52,30 @@
     "provenance"
   ],
   "kinds": {
+    "train-loco": {
+      "$comment": "#564: a locomotive with its own baked maps. LOD0 is body, one bogie (drawn twice) and glass, drawn within 65 m; LOD1 beyond.",
+      "lods": { "LOD0": { "maxTriangles": 90000, "maxDrawCalls": 3 }, "LOD1": { "maxTriangles": 14000, "maxDrawCalls": 1 } },
+      "maxFileBytes": 2600000,
+      "requiredNodes": ["LOD0", "LOD1", "body", "bogie", "glass", "far"]
+    },
+    "train-wagon": {
+      "$comment": "#564: a wagon with its own baked maps, instanced: LOD0 within 65 m, LOD1 beyond. A well wagon also has the truck between two wells and the outer end of the set.",
+      "lods": { "LOD0": { "maxTriangles": 40000, "maxDrawCalls": 3 }, "LOD1": { "maxTriangles": 4500, "maxDrawCalls": 1 } },
+      "maxFileBytes": 1800000,
+      "requiredNodes": ["LOD0", "LOD1", "wagon", "far"]
+    },
+    "train-track": {
+      "$comment": "#564: one sleeper with its rail seats and clips (drawn within 26 m), and the picture of the ballast on a flat piece.",
+      "lods": { "LOD0": { "maxTriangles": 1300, "maxDrawCalls": 2 } },
+      "maxFileBytes": 1000000,
+      "requiredNodes": ["LOD0", "sleeper", "ballast"]
+    },
+    "stacker-spreader": {
+      "$comment": "#564: the reach stacker's detailed spreader, a model from outside (source and licence in its sidecar), drawn within 140 m only.",
+      "lods": { "LOD0": { "maxTriangles": 18000, "maxDrawCalls": 5 } },
+      "maxFileBytes": 800000,
+      "requiredNodes": ["LOD0", "frame", "end", "head"]
+    },
     "hero-container": {
       "$comment": "#255. One GLB per size and face kind (hero-<size>-<face>), loaded on demand, never at page load. Triangles and draw calls are per face (LOD0 is the only level); maxFileBytes is per face file with its two 256 px detail maps. Per-level caps: heroCaps.",
       "lods": {

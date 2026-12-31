@@ -5,7 +5,7 @@
 
 /** Words the glossary writes another way. */
 const WORDS: Record<string, string> = { wtp: 'pad', ltp: 'truck place', sts: 'STS', asc: 'yard crane', shc: 'shuttle', tos: 'TOS', eta: 'ETA', oog: 'out-of-gauge', qc: 'quay crane' }
-const MACHINE = /^(Sts|Asc|Shc|Truck|Vessel)(?=[A-Z])/
+const MACHINE = /^(Sts|Asc|Shc|Truck|Vessel|Stacker|Train)(?=[A-Z])/
 
 const sentence = (words: string[]): string => {
   const text = words.map((w) => WORDS[w.toLowerCase()] ?? w.toLowerCase()).join(' ')
@@ -23,6 +23,8 @@ export function eventMachine(of: { kind: string; id: string }): string | undefin
   if (of.id.startsWith('STS')) return 'Sts'
   if (of.id.startsWith('SHC')) return 'Shc'
   if (/-ASC\d+$/.test(of.id)) return 'Asc'
+  if (/^RS\d+$/.test(of.id)) return 'Stacker'
+  if (/^TRAIN\d+$/.test(of.id)) return 'Train'
   return /^T\d+$/.test(of.id) ? 'Truck' : undefined
 }
 

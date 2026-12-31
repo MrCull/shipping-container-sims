@@ -1,6 +1,6 @@
 # Browser host
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this when you change the engine Web Worker or its protocol, playback and time controls, `SceneModel`, the Pinia
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
@@ -345,7 +345,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   (status labels above STS, SHC, ASC and vessels, decluttered by `modules/labelDeclutter.ts`: world size 36 x 8 m,
   priority selected then registry order), `ascRail` (ASC rail segments reserved or held, per ASC). `O` is the master
   switch. `scene().layers` reports counts.
-- View presets (`modules/viewPresets.ts#viewPresetPose`): quay, yard, gate (null without landside), overview; region
+- View presets (`modules/viewPresets.ts#viewPresetPose`): quay, yard, gate (null without landside), trains (null without `rail`), overview; region
   centre as target, distance fitted to the aspect (FOV 45). `K Y G V`, `tt-view-<preset>`, `__tt.viewPreset`; all
   release follow.
 
@@ -477,6 +477,8 @@ null for a type the scenario lacks. `modules/infoEquipment.ts` only joins them; 
 
 - `modules/infoEquipmentText.ts#equipmentTypes`: each type's machines and states in one shape, for `MachineTypeCard` (tiles by what
   each does now; per state how many now, and its share of the period). Text on a filled tile: `--on-state`, beside `--state` in `skin.css`.
+- `modules/landMachines.ts` (`LandMachinesCard.vue`, only with `landside.handover`): the shuttles for trucks and trains and the reach stackers, from
+  the gate book's shuttle spans and `collectTrains`. The host adds it for the equipment page only, not for the overview.
 - Shares are of the whole period, time without work included, so sentence, table and bar say the same number.
 - Who waits for whom (`waitingCranes`, `yardCause`, drawn by `WaitingCranes`): the box, and the yard crane that digs for it, brings it
   or has another job first.
@@ -494,11 +496,26 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
 - The figures "in the last hour" are the last bar of the hours below or of the machine page.
 - Tests: `tests/info-overview.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`.
 
+## Trains (only with `rail`, #564)
+
+- **Trains** (`TrainsPage.vue`) and **one train** (`TrainPage.vue`): `modules/trains.ts#collectTrains` (query `trainsPage`), text in
+  `modules/trainText.ts`. A box is where its custody history had it at the display time, so the page never runs ahead of the 3D view.
+  Expected ready time: the lifts left at the train's own pace (the planned pace before its 8th lift), plus the checks.
+- **Overview:** a Trains stage and a line for the train at the track beside the ships. **Yard:** boxes wanted by the next and by later
+  trains (`forTrain`, `trainToDig`, `forLaterTrains` of `modules/yardBlocks.ts`), the bar strip switches between ships and trains, and the
+  maps have a **Leaves by** colour. **Yard cranes:** activity `train` next to ship and truck.
+- **What brings or takes a box** is decided in one place, `modules/carrierKind.ts` (`cameBy`, `leavesBy`): the 3D colours, bay view,
+  yard maps and counts all ask it. Trains book boxes at the start and move those that missed one; the scene hears of it
+  through `Delta.bookings`.
+- **Final report:** `KpiReport.rail`. **Setup dialog:** trains a day and one layer or double-stacked (`scenario/railSetup.ts`), only
+  with trucks served beside the gate, and no second layer where the scenario's `rail.maxStack` is 1.
+- Tests: `tests/trains-screens.test.ts`.
+
 ## Truck bookings (gatehouse)
 
 `components/GatehousePanel.vue` (popup, floats like the bay viewer). Opens on a click on the gatehouse in 3D or
 `tt-gatehouse-button` in the bottom bar; both exist only with a landside. State: `store.gatehouseOpen`, `gateFilter`, `gateView`
-(Overview, Forecast, Visit types, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
+(Overview, Trucks and trains with `rail`, Forecast, Visit types, By time, Breakdown, List; back to Overview on a new scenario), `gateBook`; re-read every second while open.
 
 - Gatehouse hit: `modules/picking.ts#gatehouseBounds` (control office, canopy, kiosks; not the open lanes).
   `picksGatehouse` gives way to an entity that stands in front of it. Hovering it sets a pointer cursor and a title.
@@ -514,6 +531,11 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   with its trucks.
 - Truck places (`GatePlaces.vue`, counting in `modules/truckPlaces.ts`, only with `landside.handover`, #577): who stands on each place and for how
   long, and what each shuttle that serves trucks is doing. A truck and a shuttle are selected by a click.
+  A truck that waits says for what (`TruckWait`): its block digs, its box is set out, or a shuttle comes.
+- Trucks and trains (`GateLand.vue`, counting in `modules/landWork.ts`, only with `rail`, #564): boxes the shared shuttles set down each hour
+  for trucks and for trains, and those booked or expected in the next 6 hours, against the most they did in an hour so far. Below it the
+  truck places, the imports by what takes them away (`modules/carrierKind.ts#leavesBy`) and the length of truck visits with and
+  without a train at the track. `collectLandWork` reads the trains and the imports beside the engine (`GateBookData.land`).
 - Forecast (`GateForecast.vue`, counting in `modules/gateForecast.ts`): the trucks still to come per slot for the next 4, 12
   or 24 hours, as figures, a chart and a table that sorts by any column. With bookings it counts them, with the places left
   per slot, and stops where the bookings stop. Without, it is an estimate: the mean of `hourlyProfile` at the usual `mix`
@@ -680,7 +702,7 @@ refresh, engine time, not display time); model: `modules/cranePlanView.ts` (test
   and on a pointer-down outside. ROB display in the Display menu: `tt-rob-display`, `tt-rob-show`, `tt-rob-grey` (default),
   `tt-rob-hide`. Both remembered in localStorage (`modules/colourBySettings.ts`, key `terminal-twin.colourBy`,
   `{ mode, robDisplay }`; old `hideRob: true` reads as hide; every access guarded). `sceneState().colour` reports them.
-- `modules/colourBy.ts` (pure): modes `default` (line livery), `line pod weight iso length special flow dwell
+- `modules/colourBy.ts` (pure): modes `default` (line livery), `leavesBy`, `cameBy` (ship, train or truck, #564), `line pod weight iso length special flow dwell
   departure transit call`. `colourOf(mode, subject, t, ctx)` -> `{ key, hex }`; `legendOf` lists every key, including
   `other`/`unknown`/`none`, and ends with `rob`; `subjectOfBox` builds the subject counting custody up to `t`.
   `isTimeBased` = dwell, departure, transit. Dwell ramp `DWELL_PALETTE` (< 1 day, 1 to 3, 3 to 7, > 7); length from ISO

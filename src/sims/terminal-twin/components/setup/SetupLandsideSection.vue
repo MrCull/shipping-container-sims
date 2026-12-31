@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { SCALE_LIMITS } from '../../scenario/limits'
+import { MAX_TRAINS_A_DAY } from '../../scenario/railSetup'
 import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
 
@@ -84,8 +85,43 @@ const d = useSetupDraft()
             data-testid="tt-truck-shuttles"
           >
         </label>
+        <label class="mini">
+          <span>{{ t('setup.landside.trains') }}</span>
+          <select
+            v-model.number="d.trainsPerDay"
+            name="trains"
+            data-testid="tt-trains"
+          >
+            <option
+              v-for="n in MAX_TRAINS_A_DAY + 1"
+              :key="n"
+              :value="n - 1"
+            >{{ n === 1 ? t('setup.landside.trains.none') : n - 1 }}</option>
+          </select>
+        </label>
+        <label
+          v-if="d.trainsPerDay > 0 && d.mayDoubleStack"
+          class="mini"
+        >
+          <span>{{ t('setup.landside.stack') }}</span>
+          <select
+            v-model="d.doubleStack"
+            name="double-stack"
+            data-testid="tt-double-stack"
+          >
+            <option :value="false">{{ t('setup.landside.stack.single') }}</option>
+            <option :value="true">{{ t('setup.landside.stack.double') }}</option>
+          </select>
+        </label>
       </template>
     </div>
+    <p
+      v-if="d.trucksAt === 'gate' && d.trainsPerDay > 0 && !d.mayDoubleStack"
+      class="hint"
+      data-testid="tt-no-double-stack"
+    >
+      {{ t('setup.landside.stack.no') }}
+    </p>
   </fieldset>
 </template>
 

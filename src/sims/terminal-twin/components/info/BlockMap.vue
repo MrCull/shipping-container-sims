@@ -8,15 +8,15 @@ import { BOX_COLOURS, boxClass, boxKey, type BoxColour } from '../../modules/yar
 import { useInfoStore } from '../../store/infoStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ blocks: readonly YardBlock[]; nowS: number }>()
+const props = defineProps<{ blocks: readonly YardBlock[]; nowS: number; nextTrainId: string | null }>()
 const info = useInfoStore()
 
 const by = ref<BoxColour>('dig')
 const colours = BOX_COLOURS.map((id) => ({ id, label: t(`info.yard.colour.${id}`) }))
-const key = computed(() => boxKey(by.value, Math.max(...props.blocks.map((b) => b.tiers))))
-const plans = computed(() => props.blocks.map((block) => ({ block, stacks: stacksOf(block) })))
+const key = computed(() => boxKey(by.value, Math.max(...props.blocks.map((b) => b.tiers)), props.nextTrainId !== null))
+const plans = computed(() => props.blocks.map((block) => ({ block, stacks: stacksOf(block, props.nextTrainId) })))
 /** The box of a stack that a colouring is about. */
-const colour = (s: YardStack): string => `box-${boxClass(by.value, by.value === 'dig' ? s.worst : by.value === 'age' ? s.oldest : s.top, props.nowS)}`
+const colour = (s: YardStack): string => `box-${boxClass(by.value, by.value === 'dig' ? s.worst : by.value === 'age' ? s.oldest : by.value === 'leaves' ? s.leaving : s.top, props.nowS, props.nextTrainId)}`
 
 const pointed = ref<{ id: string; bay: number } | null>(null)
 const says = computed((): string => {

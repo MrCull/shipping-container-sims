@@ -3,8 +3,8 @@
  * only; the pages' figures come from `modules/yardCranes.ts`, cut at the time the 3D view shows. Pure types.
  */
 
-/** `stack` and `fetch` work a ship's box, `unload` and `load` a truck; `dig` moves a box that stands on a wanted one. */
-export type YardTask = 'stack' | 'fetch' | 'unload' | 'load' | 'dig'
+/** `stack` and `fetch` work a ship's box, `unload` and `load` a truck, `offTrain` and `toTrain` a train's box (#564); `dig` moves a box that stands on a wanted one. */
+export type YardTask = 'stack' | 'fetch' | 'unload' | 'load' | 'offTrain' | 'toTrain' | 'dig'
 
 /** A stretch of a crane's time that was not free: a job, or stepping aside for the block's other crane (`clear`). */
 export interface YardSpan {

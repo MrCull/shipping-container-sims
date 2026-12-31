@@ -22,7 +22,8 @@ The `available-media/` folder contains pre-sourced assets that can be copied int
 | `quay-cranes-six-different-types.glb` | GLB | Six STS quay crane variants (~56 MB) |
 | `crane-rubber-tired-gantry-rtd.glb` | GLB | RTG yard crane (~36 MB) |
 | `sts-crane-tevy-harbour-crane-lod0-cc0.glb` | GLB | Articulated STS crane, **CC0** ([tevy.dev](https://tevy.dev/models/harbour-crane), v2 LOD0, 2.6 MB, 64.6k tris). Named nodes: `boom` (hinged, children `boom_mesh`, `boom_fittings`), `forestay`, `trolley` (children `hoist_ropes`, `spreader`, `door_cab`), `cable_reel`, `body`. About 51 m tall, 30 m rail separation, 50 m boom reach (generic, not TTI). Downloaded 2026-11-21, unmodified. Notes: [knowledge-base/dk_equipment__tti_algeciras_sts_cranes.md](../knowledge-base/dk_equipment__tti_algeciras_sts_cranes.md) |
-| `reach-stacker-spreaker.glb` | GLB | Reach stacker with spreader (~47 MB) |
+| `reach-stacker-spreaker.glb` | GLB | Spreader, turning head and boom end of a reach stacker (~47 MB, 18k tris, named parts): ["Kalmar reachstacker spreader"](https://sketchfab.com/3d-models/kalmar-reachstacker-spreader-421a02a29b9245909e903142d5dd129e) by All_Klem, **CC BY 4.0**, credit the author. Used by Terminal Twin |
+| `reach-stacker-rivana.glb`, `reach-stacker-rivana2.glb`, `reach-stacker-rivana.3mf` | GLB, 3MF | Whole reach stacker made for 3D printing (558k tris, no textures): too heavy to draw |
 | `truck-no-trailer.glb`, `truck-no-trailer2.glb` | GLB | Terminal tractor / truck cab (no chassis) |
 | `toll-which-might-be-able-to-be-used-as-gatehouse.glb` | GLB | Toll booth structure, usable as a gatehouse (~37 MB) |
 

@@ -1,0 +1,76 @@
+{
+  "asset": "wagon-well",
+  "kind": "train-wagon",
+  "machine": "40 ft well of an articulated double-stack set, Gunderson Maxi-Stack type",
+  "dimensions": {
+    "boundsMin": [
+      -9.449,
+      -0.03,
+      -1.58
+    ],
+    "boundsMax": [
+      8.06,
+      2.376,
+      1.58
+    ],
+    "truckCentresM": 16.2,
+    "floorM": 0.36,
+    "wheelM": 0.965
+  },
+  "axes": {
+    "up": "+Y",
+    "forward": "+X",
+    "origin": "middle of the vehicle on the top of the rail"
+  },
+  "nodes": [
+    {
+      "name": "LOD0",
+      "role": "lod"
+    },
+    {
+      "name": "wagon",
+      "role": "mesh"
+    },
+    {
+      "name": "truck",
+      "role": "mesh"
+    },
+    {
+      "name": "end",
+      "role": "mesh"
+    },
+    {
+      "name": "LOD1",
+      "role": "lod"
+    },
+    {
+      "name": "far",
+      "role": "mesh"
+    }
+  ],
+  "travelLimits": {},
+  "attachPoints": [],
+  "groundContact": {
+    "y": 0,
+    "points": [],
+    "note": "y 0 is the top of the rail"
+  },
+  "provenance": [
+    {
+      "fact": "measures",
+      "tag": "V",
+      "source": "knowledge-base/dk_ops__rail_container_trains.md"
+    },
+    {
+      "fact": "shape and small parts",
+      "tag": "A",
+      "source": "known shape of the machine; no photograph was read or copied"
+    }
+  ],
+  "triangles": {
+    "wagon": 4744,
+    "truck": 9996,
+    "end": 1404,
+    "far": 1576
+  }
+}

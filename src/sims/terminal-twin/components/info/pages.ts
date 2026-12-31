@@ -11,11 +11,12 @@ import { hasLandside } from '../../engine'
 import { isPanel, type InfoPage, type InfoTarget, type MachineKind } from '../../modules/infoPages'
 import type { QueryKind } from '../../worker/protocol'
 import { yardCraneIds } from '../../modules/yardCranes'
+import { trainIds, trainName } from '../../modules/trainText'
 import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { t, type MessageKey } from '../../i18n/messages'
 
 /** The components of the pages, by name: `pageComponents.ts` has them, so that a page can import this file for its links. */
-export type PageView = 'OverviewPage' | 'ChartsHost' | 'ReportPage' | 'EquipmentPage' | 'QuayCranesPage' | 'QuayCranePage' | 'YardCranesPage' | 'YardCranePage' | 'ShuttlesPage' | 'ShuttlePage' | 'YardPage' | 'BlockPage'
+export type PageView = 'OverviewPage' | 'ChartsHost' | 'ReportPage' | 'EquipmentPage' | 'QuayCranesPage' | 'QuayCranePage' | 'YardCranesPage' | 'YardCranePage' | 'ShuttlesPage' | 'ShuttlePage' | 'YardPage' | 'BlockPage' | 'TrainsPage' | 'TrainPage'
 
 export interface InfoLinkTo {
   to: InfoPage
@@ -95,6 +96,7 @@ const mainTabs = (config: ScenarioConfig): InfoLinkTo[] => [
   { to: HOME.to, label: t('info.overview.tab') },
   ...(machineTypes(config).length > 0 ? [{ to: EQUIPMENT, label: t('info.all.path') }] : []),
   ...((config.yard?.blocks ?? []).length > 0 ? [{ to: { page: 'yard' }, label: t('info.yard.name') } satisfies InfoLinkTo] : []),
+  ...(config.rail ? [{ to: { page: 'trains' }, label: t('info.train.trains') } satisfies InfoLinkTo] : []),
   { to: { page: 'charts' }, label: t('dashboard.tab.charts') },
   { to: { page: 'report' }, label: t('dashboard.tab.report') },
 ]
@@ -128,6 +130,23 @@ function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig
   }
 }
 
+function trainPageDef(page: InfoPage & { page: 'trains' | 'train' }, config: ScenarioConfig): InfoPageDef | null {
+  if (!config.rail) return null
+  const all: InfoLinkTo = { to: { page: 'trains' }, label: t('info.train.trains') }
+  if (page.page === 'trains') return { view: 'TrainsPage', title: all.label, path: [HOME], tabs: mainTabs(config), tab: page, machines: [], query: 'trainsPage', entityId: null }
+  const ids = trainIds(config)
+  if (!ids.includes(page.id)) return null
+  return {
+    view: 'TrainPage',
+    title: trainName(page.id, config),
+    path: [HOME, all],
+    tabs: [],
+    machines: [{ to: all.to, label: t('info.train.all') }, ...ids.map((id): InfoLinkTo => ({ to: { page: 'train', id }, label: trainName(id, config) }))],
+    query: 'trainsPage',
+    entityId: page.id,
+  }
+}
+
 function dashboardPageDef(page: InfoPage & { page: 'overview' | 'charts' | 'report' }, config: ScenarioConfig): InfoPageDef {
   const base = { tabs: mainTabs(config), tab: page, machines: [], entityId: null }
   if (page.page === 'overview') return { ...base, view: 'OverviewPage', title: HOME.label, path: [], query: 'overview' }
@@ -145,6 +164,7 @@ export function targetExists(target: InfoTarget, config: ScenarioConfig): boolea
 export function infoPageDef(page: InfoPage, config: ScenarioConfig): InfoPageDef | null {
   if (page.page === 'yard') return yardPageDef(config)
   if (page.page === 'block') return blockPageDef(page, config)
+  if (page.page === 'trains' || page.page === 'train') return trainPageDef(page, config)
   if (page.page === 'overview' || page.page === 'charts' || page.page === 'report') return dashboardPageDef(page, config)
   const above: InfoLinkTo[] = [HOME, { to: EQUIPMENT, label: t('info.all.path') }]
   const types = machineTypes(config)

@@ -13,6 +13,8 @@ import hatchCoverCycle from './hatch-cover-cycle.json'
 import hatchDeckOnly from './hatch-deck-only-no-open.json'
 import truckAppointmentWindows from './truck-appointment-windows.json'
 import truckHoldingOverflow from './truck-holding-overflow.json'
+import trainDoubleStacked from './train-double-stacked.json'
+import trainInAndOut from './train-in-and-out.json'
 import trucksBesideTheGate from './trucks-beside-the-gate.json'
 import ascPreRetrieval from './asc-pre-retrieval.json'
 import landsideMorningPeak from './landside-morning-peak.json'
@@ -71,6 +73,8 @@ export const fixtures: Record<string, ScenarioConfig> = {
   'hatch-deck-only-no-open': hatchDeckOnly as ScenarioConfig,
   'truck-appointment-windows': truckAppointmentWindows as ScenarioConfig,
   'truck-holding-overflow': truckHoldingOverflow as ScenarioConfig,
+  'train-in-and-out': trainInAndOut as ScenarioConfig,
+  'train-double-stacked': trainDoubleStacked as ScenarioConfig,
   'trucks-beside-the-gate': trucksBesideTheGate as ScenarioConfig,
   'asc-pre-retrieval': ascPreRetrieval as ScenarioConfig,
   'yard-grouped': yardGrouped as ScenarioConfig,

@@ -38,6 +38,14 @@ import {
   yardBaseHeights,
   travelHoistM,
   TRUCK_DECK_M,
+  parseWagonPlaceId,
+  RAIL_ROW_ID,
+  railLayoutOf,
+  sectionMiddle,
+  STACKER_TRAVEL_M,
+  wagonPlaceX,
+  type RailLayout,
+  type TrainStatus,
   type BlockSpec,
   type Axis,
   type ContainerState,
@@ -53,6 +61,7 @@ import {
 } from '../engine'
 import { planCargo } from '../scenario/bayPlan'
 import { isoTypeOf, type ContainerProps } from '../scenario/containerProps'
+import { cameBy, leavesBy } from './carrierKind'
 import { subjectOfBox, type ColourSubject } from './colourBy'
 import type { RobBox } from '../scenario/robBays'
 import { planExportYard } from '../scenario/exportYard'
@@ -284,7 +293,18 @@ export interface ContainerPose extends Vec3 {
   yard?: true
 }
 
-const emptyAxes = (): Record<Axis, MotionSegment[]> => ({ gantry: [], trolley: [], hoist: [], boom: [], x: [], z: [], lift: [] })
+const emptyAxes = (): Record<Axis, MotionSegment[]> => ({ gantry: [], trolley: [], hoist: [], boom: [], x: [], z: [], lift: [], turn: [], reach: [] })
+
+/** Middle of a carried box ahead of the middle of its reach stacker with the arm in (m); with the arm out it stands over the row or the wagon. */
+export const STACKER_BOX_AHEAD_M = 5.9
+
+export interface StackerPose {
+  x: number
+  z: number
+  yaw: number
+  reach: number
+  lift: number
+}
 
 /** Index of the last entry with t <= time (entries sorted by t), or -1. */
 function lastAtOrBefore<T>(list: T[], time: number, getT: (item: T) => number): number {
@@ -322,17 +342,25 @@ export class SceneModel {
   /** Pre-filled imports by id: their properties are drawn when a colour mode first asks. */
   private readonly prefillImports = new Map<string, PrefillImport>()
   private readonly vesselIdSet: ReadonlySet<string>
+  /** Goes up when a box's way out changes: colours read from it are stale. */
+  bookingsVersion = 0
   /** The carriers' state at `colourT`, for the transit status of `colourSubjectAt`. */
   private colourT = 0
   private readonly colourWorld: TransitWorld = {
     vesselStatus: (id) => this.statusAt('vessel', id, this.colourT) as VesselStatus,
     truckStatus: (id) => this.statusAt('truck', id, this.colourT) as TruckStatus,
+    trainStatus: (id) => this.statusAt('train', id, this.colourT) as TrainStatus,
   }
   readonly graph: LaneGraph
   /** Landside roads, gate and stalls (null without a landside). */
   readonly landside: LandsideGraph | null
   /** The road of the land-side shuttle carriers with the truck places and landside pads (#577), null where trucks are served at the block ends. */
   readonly landCarriers: LandCarrierGraph | null
+  /** The rail pad (#564), null without trains. */
+  readonly rail: RailLayout | null
+  /** Trains that have come into view, in order of arrival. */
+  readonly trainIds: string[] = []
+  readonly stackerIds: string[] = []
   /** Every ground pad of the blocks, waterside first. */
   readonly pads: readonly { id: string; blockId: string; x: number; z: number }[]
   /** Trucks the scene knows (arrived and not pruned after leaving), in arrival order. */
@@ -404,6 +432,13 @@ export class SceneModel {
     this.graph = buildLaneGraph(config)
     this.landside = hasLandside(config) ? landsideGraphOf(config) : null
     this.landCarriers = landCarrierGraphOf(config)
+    this.rail = railLayoutOf(config)
+    this.rail?.rowOf.forEach((_, i) => {
+      const id = `RS${i + 1}`
+      this.stackerIds.push(id)
+      this.axisSegments[id] = emptyAxes()
+      this.status[`stacker:${id}`] = [{ t: 0, status: 'idle' }]
+    })
     this.pads = [...this.graph.pads, ...(this.landCarriers?.pads ?? [])]
     this.blocks = Object.fromEntries(blockSpecs(config).map((b) => [b.id, b]))
     const ascCount = config.yard?.ascsPerBlock ?? 1
@@ -555,10 +590,19 @@ export class SceneModel {
     this.truckIds.push(id)
   }
 
+  private ensureTrain(id: string): void {
+    if (this.axisSegments[id]) return
+    this.axisSegments[id] = emptyAxes()
+    this.status[`train:${id}`] = []
+    this.trainIds.push(id)
+  }
+
   apply(delta: Delta): void {
     for (const c of delta.newContainers ?? []) this.addContainer(c)
     for (const e of delta.entities) if (e.kind === 'truck') this.ensureTruck(e.id)
     for (const plan of delta.motion) if (this.landside && /^T\d+$/.test(plan.entityId)) this.ensureTruck(plan.entityId)
+    for (const e of delta.entities) if (e.kind === 'train') this.ensureTrain(e.id)
+    for (const plan of delta.motion) if (this.rail && /^TRAIN\d+$/.test(plan.entityId)) this.ensureTrain(plan.entityId)
     for (const plan of delta.motion) {
       const axes = this.axisSegments[plan.entityId]
       if (!axes) continue
@@ -584,6 +628,12 @@ export class SceneModel {
       this.status[`${e.kind}:${e.id}`]?.push({ t: e.t, status: e.status, berthX: e.berthX, firstMoveS: e.firstMoveS, moves: e.moves })
       if (e.kind === 'truck') this.truckArrival[e.id] ??= e.t
       if (e.kind === 'truck' && e.loadSize) this.truckLoad[e.id] = e.loadSize
+    }
+    for (const { containerId, outbound, plannedDepartureS } of delta.bookings ?? []) {
+      const detail = this.containerDetail[containerId]
+      const props = detail?.props ?? this.prefillImports.get(containerId)?.props
+      if (detail && props) detail.props = { ...props, outbound, plannedDepartureS }
+      this.bookingsVersion++
     }
     for (const l of delta.nextLifts ?? []) {
       const list = (this.nextLifts[l.equipmentId] ??= [])
@@ -763,6 +813,28 @@ export class SceneModel {
     const i = lastAtOrBefore(list, time, (e) => e.t)
     if (i < 0) return 'waiting'
     return list[i].status === 'gone' ? 'gone' : 'present'
+  }
+
+  /** How far a train stands from its place along the track (m, + = east, on its way in or out), or null while it is not in sight. */
+  trainOffset(id: string, time: number): number | null {
+    const list = this.axisSegments[id]?.x ?? []
+    const i = lastAtOrBefore(list, time, (s) => s.t0)
+    // the way in ends where it stands (0), the way out starts there
+    return i < 0 || (list[i].from === 0 && time >= list[i].t1) ? null : positionAt(list[i], time)
+  }
+
+  /** A reach stacker at `time`: along its lane, heading (yaw 0 = along it, to the east), arm out from its travel position and spreader height (m). */
+  stackerPose(id: string, time: number): StackerPose {
+    const rail = this.rail as RailLayout
+    const value = (axis: Axis, initial: number) => {
+      const list = this.axisSegments[id]?.[axis] ?? []
+      const i = lastAtOrBefore(list, time, (s) => s.t0)
+      return i < 0 ? (list[0]?.from ?? initial) : positionAt(list[i], time)
+    }
+    const x = value('x', sectionMiddle(rail, this.stackerIds.indexOf(id)))
+    // the engine counts degrees from the row (0) over east (90) to the track (180)
+    const yaw = ((90 - value('turn', 90)) * Math.PI) / 180
+    return { x, z: rail.laneZ, yaw, reach: value('reach', 0), lift: value('lift', STACKER_TRAVEL_M) }
   }
 
   shcPose(shcId: string, time: number): ShcPose {
@@ -983,7 +1055,7 @@ export class SceneModel {
     return { ...base, ...at, y: spec.deckHeightM - half, stsId: null, yaw: placement.yaw }
   }
 
-  statusAt(kind: 'sts' | 'vessel' | 'shc' | 'asc' | 'truck' | 'hatch', id: string, time: number): string {
+  statusAt(kind: 'sts' | 'vessel' | 'shc' | 'asc' | 'truck' | 'hatch' | 'train' | 'stacker', id: string, time: number): string {
     if (kind === 'hatch') return this.hatchEntry(id, time)?.status ?? 'secured'
     const list = this.status[`${kind}:${id}`] ?? []
     const i = lastAtOrBefore(list, time, (e) => e.t)
@@ -1136,7 +1208,7 @@ export class SceneModel {
     return {
       line,
       full,
-      ...(props ? { isoType: props.isoType, pod: props.pod, weightClass: props.weightClass, direction: props.direction, plannedDepartureS: props.plannedDepartureS } : { isoType: d?.isoType }),
+      ...(props ? { isoType: props.isoType, pod: props.pod, weightClass: props.weightClass, direction: props.direction, plannedDepartureS: props.plannedDepartureS, cameBy: cameBy(props), leavesBy: leavesBy(props, full) } : { isoType: d?.isoType }),
       onCall: props ? onCall(props.inbound) || onCall(props.outbound) : false,
     }
   }
@@ -1165,20 +1237,31 @@ export class SceneModel {
     const dims = CONTAINER_DIMS[this.containerSize[containerId]]
     const { kind, id } = entry.owner
     const alongZ = Math.PI / 2
-    this.poseRest = kind === 'shc' || kind === 'asc' || kind === 'sts' || kind === 'truck' ? 0 : 1
+    this.poseRest = kind === 'shc' || kind === 'asc' || kind === 'sts' || kind === 'truck' || kind === 'wagon' || kind === 'stacker' ? 0 : 1
     if (kind === 'shc') {
       const p = this.shcPose(id, time)
       const dx = entry.dx ?? 0
       return { x: p.x + dx * Math.cos(p.yaw), y: p.lift + dims.height / 2, z: p.z - dx * Math.sin(p.yaw), yaw: p.yaw, carriedBy: id }
     }
     if (kind === 'external') return null
+    if (kind === 'wagon') {
+      const place = parseWagonPlaceId(id)
+      const offset = this.trainOffset(place.trainId, time)
+      if (offset === null || !this.rail) return null
+      return { x: wagonPlaceX(this.rail, place, this.containerSize[containerId]) + offset, y: (entry.baseY ?? 0) + dims.height / 2, z: this.rail.trackZ, yaw: 0 }
+    }
+    if (kind === 'stacker') {
+      const p = this.stackerPose(id, time)
+      const ahead = STACKER_BOX_AHEAD_M + p.reach
+      return { x: p.x + Math.cos(p.yaw) * ahead, y: p.lift + dims.height / 2, z: p.z - Math.sin(p.yaw) * ahead, yaw: p.yaw + alongZ, carriedBy: id }
+    }
     if (kind === 'truck') {
       const p = this.truckPose(id, time)
       return p.visible ? { x: p.x, y: TRUCK_DECK_M + dims.height / 2, z: p.z, yaw: p.yaw + Math.PI } : null // doors at the rear, away from the cab
     }
     if (kind === 'wtpPad') {
       const pad = blockPadPlace(this.config, id)
-      return pad ? { x: pad.x, y: dims.height / 2, z: pad.z, yaw: alongZ } : null
+      return pad ? { x: pad.x, y: dims.height / 2, z: pad.z, yaw: pad.blockId === RAIL_ROW_ID ? 0 : alongZ } : null
     }
     if (kind === 'asc') {
       const p = this.ascPose(id, time)
@@ -1246,6 +1329,13 @@ export class SceneModel {
       const p = this.ascPose(id, time)
       return { x: p.x, y: 6, z: p.z }
     }
+    if (this.stackerIds.includes(id)) {
+      const p = this.stackerPose(id, time)
+      return { x: p.x, y: 3, z: p.z }
+    }
+    const train = this.rail && /^TRAIN\d+$/.test(id) ? this.trainOffset(id, time) : null
+    // a train is as long as the yard is wide: aim at its middle
+    if (this.rail && typeof train === 'number') return { x: this.rail.trainX0 + this.rail.trainM / 2 + train, y: 2, z: this.rail.trackZ }
     if (this.landside && id === 'gate') return { x: this.landside.gate.queueX + 20, y: 3, z: this.landside.gate.kioskZ }
     if (this.landside && id.startsWith('stalls:')) {
       const atBlock = (p: { blockId: string }): boolean => p.blockId === id.slice(7)

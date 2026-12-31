@@ -15,16 +15,13 @@ export const RENDER_BUDGET_FILE = 'src/sims/terminal-twin/tests/browser/renderBu
 export const RENDER_BUDGET_TOLERANCE = 0.02
 
 export const RENDER_BUDGETS: Record<'start' | 'overview' | 'yard-closeup', RenderCounts> = {
-  // Measured 29 Dec 2026 on engine 0.82.0: start 878 to 870 calls and 1,214,750 to 1,216,196 triangles;
-  // overview 362 to 356 calls and 531,812 to 533,076 triangles; yard-closeup 149 to 149 calls and 674,416 to 691,454 triangles.
-  // No model got heavier: trucks no longer queue behind a reversing one, so more of them, and other yard machines and boxes, are
-  // in view at this run point. The turnaround, reversing lanes and their tyre tracks are a few thousand triangles in no new draw calls.
-  // Over ten moments of the first 3 h, before the tracks were made coarser, the averages went from 837 to 831 calls (start),
-  // 359 to 355 (overview) and 128 to 130 (yard close-up), triangles +0.7 to +1.1 %.
-  // What the overview pays for: coast, town and port (#474, about 86k triangles), the parked trailers (#476, about 38k) and the
-  // parked lorries (#502).
-  // Overview raised on 30 Dec 2026 for the boxes and trailers north of TTI's yard (#562): 532,748 to 564,030 triangles in the same 352 draw calls.
-  start: { calls: 870, triangles: 1_216_196 },
-  overview: { calls: 352, triangles: 564_030 },
-  'yard-closeup': { calls: 149, triangles: 691_454 },
+  // Measured 30 Dec 2026 on engine 0.91.0. Against the change before it (#577: start 738, overview 350, yard-closeup 142 calls; 1,008,636,
+  // 524,104 and 541,098 triangles) this is what container trains (#564) and the numbers and shelters at the truck places add: the track,
+  // two reach stackers of six moving parts with their shadows, and the row beside the track. From afar a stacker leaves out its rams and panes.
+  // The start and close-up views had become lighter with the yard and gate of #563 and #577; the budget now follows them down.
+  // What the overview pays for besides: coast, town and port (#474, about 86k triangles), the parked trailers (#476, about 38k), the
+  // parked lorries (#502) and the boxes and trailers north of the yard (#562).
+  start: { calls: 744, triangles: 1_051_012 },
+  overview: { calls: 381, triangles: 563_602 },
+  'yard-closeup': { calls: 151, triangles: 577_254 },
 }

@@ -98,6 +98,10 @@ body:has(.terminal-twin) {
   --tt-state-dig: #e07a2c;
   --tt-on-state-light: #14253f; /* text on the light ones: all but moving, waiting and no work */
   /* Boxes in the yard (info window). Orange deepens with every box to dig out; no colour here may also mean something a crane does. */
+  --tt-train-on: #9a7be0; /* boxes of trains (#564) */
+  --tt-on-train: #14253f;
+  --tt-train-near: #7a64b4;
+  --tt-train-moving: #55497d;
   --tt-box-text: #14253f;
   --tt-box-rest: #3d4b61;
   --tt-box-clear: #3f9a70;
@@ -218,6 +222,10 @@ html[data-tt-theme='light'] body:has(.terminal-twin) {
   --tt-state-wait: #14253f;
   --tt-state-idle: #cfd6e1;
   --tt-state-dig: #d9691e;
+  --tt-train-on: #7c4fd6;
+  --tt-on-train: #ffffff;
+  --tt-train-near: #a98de6;
+  --tt-train-moving: #d3c4f4;
   --tt-box-rest: #c6ced9;
   --tt-box-clear: #4fae83;
   --tt-box-step-1: #e2d9f8;
@@ -399,9 +407,24 @@ body:has(.tt-home) .top-right-controls .header-slot {
 /* yard cranes: ship boxes and trucks are both moving boxes, so two blues */
 .terminal-twin .state-ship { --state: var(--tt-state-move); --on-state: #ffffff; }
 .terminal-twin .state-truck { --state: var(--tt-state-hatch); --on-state: var(--tt-on-state-light); }
+.terminal-twin .state-train { --state: var(--tt-train-on); --on-state: var(--tt-on-train); }
+.terminal-twin .state-lorry { --state: var(--tt-data-1); --on-state: var(--tt-on-state-light); }
+/* boxes of a train, by where they are (`modules/trains.ts`): those it takes get darker as they come closer to it */
+.terminal-twin .at-in { --at: var(--tt-data-0); }
+.terminal-twin .at-train { --at: var(--tt-train-on); }
+.terminal-twin .at-beside { --at: var(--tt-train-near); }
+.terminal-twin .at-moving { --at: var(--tt-train-moving); }
+.terminal-twin .at-yard { --at: var(--tt-box-rest); }
+.terminal-twin .at-dig { --at: var(--tt-box-dig-2); }
 .terminal-twin .state-jobs { --state: var(--tt-text-muted); }
 .terminal-twin .state-dig { --state: var(--tt-state-dig); --on-state: var(--tt-on-state-light); }
 .terminal-twin .state-clear { --state: var(--tt-state-other); --on-state: var(--tt-on-state-light); }
+/* what takes a box away (`modules/carrierKind.ts`), as in the 3D view */
+.terminal-twin .box-by-ship { --box: var(--tt-data-0); }
+.terminal-twin .box-by-train { --box: var(--tt-train-on); }
+.terminal-twin .box-by-later { --box: var(--tt-train-near); }
+.terminal-twin .box-by-truck { --box: var(--tt-data-1); }
+.terminal-twin .box-by-none { --box: var(--tt-box-rest); }
 /* yard boxes, by the colouring chosen on the yard pages (`modules/yardBoxColours.ts`) */
 .terminal-twin .box-rest { --box: var(--tt-box-rest); }
 .terminal-twin .box-clear { --box: var(--tt-box-clear); }

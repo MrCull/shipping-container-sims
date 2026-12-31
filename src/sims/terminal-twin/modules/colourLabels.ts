@@ -2,16 +2,20 @@
 import { t, type MessageKey } from '../i18n/messages'
 import type { ColourBy } from './colourBy'
 
-const GENERIC = new Set(['other', 'unknown', 'rob', 'none'])
+const GENERIC = new Set(['other', 'unknown', 'rob'])
 
 export function colourKeyLabel(mode: ColourBy, key: string): string {
   if (GENERIC.has(key)) return t(`colourBy.key.${key}` as MessageKey)
   switch (mode) {
+    case 'leavesBy':
+    case 'cameBy':
+      return t(`carrierKind.${key}` as MessageKey)
     case 'weight':
       return t(`inspector.weightClass.${key}` as MessageKey)
     case 'transit':
       return t(`inspector.transitStatus.${key}` as MessageKey)
     case 'dwell':
+      if (key === 'none') return t('colourBy.key.none')
       return t(`colourBy.dwell.${key}` as MessageKey)
     case 'length':
       return t(`colourBy.length.${key}` as MessageKey)

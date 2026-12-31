@@ -5,7 +5,7 @@
  * them against `SceneModel`). Plan coordinates are scene metres: X along the quay,
  * Z from the quay edge (0) towards the yard, the sea at negative Z.
  */
-import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, hasLandside, landCarrierGraphOf, landsideGraphOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
+import { BAY_PITCH_M, blockSpecs, BLOCK_ROWS, ROW_PITCH_M, hasLandside, landCarrierGraphOf, landsideGraphOf, railLayoutOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 
 export interface PlanRect {
@@ -27,6 +27,8 @@ export interface PlanModel {
   gate: { lanes: PlanRect; roads: PlanRect } | null
   /** The road of the shuttle carriers that serve trucks (#577), null where trucks drive to the blocks. */
   carrierRoad: PlanRect | null
+  /** The train at its place (#564), null where none come. */
+  train: PlanRect | null
   /** Everything drawn, for scaling. */
   bounds: PlanRect
 }
@@ -73,5 +75,8 @@ export function planOf(config: ScenarioConfig): PlanModel {
   if (gate) all.push(gate.lanes, gate.roads)
   const carrierRoad = beside && { x0: beside.road.x0, x1: beside.road.x1, z0: beside.road.westboundZ, z1: beside.road.eastboundZ }
   if (carrierRoad) all.push(carrierRoad)
-  return { quay, sts, blocks, stalls, gate, carrierRoad, bounds: union(all) }
+  const rail = railLayoutOf(config)
+  const train = rail && { x0: rail.trainX0, x1: rail.trainX0 + rail.trainM, z0: rail.trackZ - 1.6, z1: rail.trackZ + 1.6 }
+  if (train) all.push(train)
+  return { quay, sts, blocks, stalls, gate, carrierRoad, train, bounds: union(all) }
 }

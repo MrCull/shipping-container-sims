@@ -18,14 +18,15 @@ import type { EngineContext, ReactorMap } from '../context'
 import type { LandCarrierJobOption, LandPadOption } from '../decisions/types'
 import type { EventOf, LandCarrierPhasePayload } from '../events'
 import type { AxisProfile } from '../kinematics'
-import { CARRIER_CLEAR_M, HANDOVER_ID, landCarrierDistance, landCarrierGraphOf, landCarrierRoute, type LandCarrierGraph } from '../landCarrierGraph'
+import { CARRIER_CLEAR_M, HANDOVER_ID, isRowPlaceId, landCarrierDistance, landCarrierGraphOf, landCarrierRoute, type LandCarrierGraph } from '../landCarrierGraph'
 import { earliestStart, reserve } from '../reservations'
-import type { AscJob, GateAreaState, LandCarrierPlannedEvent, LandCarrierState, LandCarrierStatus, LandJob, SimState, TruckState } from '../state'
+import type { AscJob, GateAreaState, LandCarrierPlannedEvent, LandCarrierState, LandCarrierStatus, LandJob, RailState, SimState, TruckState } from '../state'
 import { isPlaceFree } from '../twinPositions'
 import { TRUCK_DECK_M } from '../yardLayout'
 import { DEFAULT_SHC_KINEMATICS } from '../../scenario/builder'
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { landsideRoomFor, legDone, truckPlaceCleared } from './landside'
+import { pumpRail, trainSpareS } from './trains'
 import { cornerOf, TripBuilder, waypoints } from './shc'
 
 type PlannedType = LandCarrierPlannedEvent['type']
@@ -60,16 +61,21 @@ export function incomingLandBoxes(state: SimState, blockId: string): string[] {
 
 // ── work ────────────────────────────────────────────────────────────────────
 
-function addJob(state: SimState, job: Omit<LandJob, 'id' | 'placeId' | 'carrierId' | 'picked'>): void {
+function addJob(state: SimState, job: Omit<LandJob, 'id' | 'placeId' | 'carrierId' | 'picked'> & { placeId?: string }): void {
   const area = gateArea(state) as GateAreaState
   const id = `L${++area.nextJob}`
-  area.jobs[id] = { id, ...job, placeId: null, carrierId: null, picked: false }
+  area.jobs[id] = { id, ...job, placeId: job.placeId ?? null, carrierId: null, picked: false }
 }
 
 /** The truck stands in its place: its drops become carrier work (its picks do when the ASC has put them on a landside pad). */
 export function startHandover(ctx: EngineContext, truck: TruckState): void {
   for (const leg of truck.legs) if (leg.kind === 'drop') addJob(ctx.state, { kind: 'drop', truckId: truck.id, containerId: leg.containerId, padId: null })
   pumpLandCarriers(ctx)
+}
+
+/** #564: a train's box stands in the row beside the track (`drop`: to a block), or on a landside pad for its place in the row (`pick`). */
+export function addTrainJob(ctx: EngineContext, job: { kind: 'drop' | 'pick'; trainId: string; containerId: string; padId: string | null; placeId: string }): void {
+  addJob(ctx.state, { ...job, truckId: null, readyAt: ctx.state.now })
 }
 
 /** A carrier stands on, or is still driving off, the place. */
@@ -82,14 +88,14 @@ function openJobs(ctx: EngineContext, idle: LandCarrierState[]): LandCarrierJobO
   const out: LandCarrierJobOption[] = []
   for (const job of Object.values((gateArea(state) as GateAreaState).jobs)) {
     if (job.carrierId !== null) continue
-    const truck = state.trucks[job.truckId]
-    const placeId = truck.stallId
-    if (truck.atStallAt === null || placeId === null) continue
+    const truck = job.truckId === null ? null : state.trucks[job.truckId]
+    const placeId = truck ? truck.stallId : job.placeId
+    if (placeId === null || truck?.atStallAt === null) continue
     const placeNode = graph.nodeOf[placeId]
     let pads: LandPadOption[]
     if (job.kind === 'pick') {
       // the trailer must be empty and no other carrier over it
-      if (truck.carrying !== null || truck.legs.some((l) => l.kind === 'drop' && !l.done) || placeBusy(state, placeId)) continue
+      if (truck && (truck.carrying !== null || truck.legs.some((l) => l.kind === 'drop' && !l.done) || placeBusy(state, placeId))) continue
       const pad = state.wtpPads[job.padId as string]
       pads = [{ padId: pad.id, blockId: pad.blockId, distanceM: landCarrierDistance(graph, graph.nodeOf[pad.id], placeNode) }]
     } else {
@@ -101,7 +107,8 @@ function openJobs(ctx: EngineContext, idle: LandCarrierState[]): LandCarrierJobO
         return ok
       }
       pads = graph.pads
-        .filter((p) => isPlaceFree(state.wtpPads, p.id) && takes(p.blockId))
+        // a train's box never takes the last free pad of a block: a truck may need it
+        .filter((p) => isPlaceFree(state.wtpPads, p.id) && (truck !== null || freeLandPads(ctx, p.blockId).length > 1) && takes(p.blockId))
         .map((p) => ({ padId: p.id, blockId: p.blockId, distanceM: landCarrierDistance(graph, placeNode, graph.nodeOf[p.id]) }))
       if (pads.length === 0) continue
     }
@@ -109,11 +116,12 @@ function openJobs(ctx: EngineContext, idle: LandCarrierState[]): LandCarrierJobO
     out.push({
       jobId: job.id,
       kind: job.kind,
-      truckId: truck.id,
+      truckId: job.truckId,
+      ...(job.trainId === undefined ? {} : { train: { trainId: job.trainId, spareS: Math.round(trainSpareS(ctx, job.trainId)) } }),
       containerId: job.containerId,
       size: state.containers[job.containerId].size,
       placeId,
-      waitedS: Math.round((state.now - truck.atStallAt) * 1000) / 1000,
+      waitedS: Math.round((state.now - (truck ? (truck.atStallAt as number) : (job.readyAt as number))) * 1000) / 1000,
       pads,
       emptyM: Object.fromEntries(idle.map((c) => [c.id, landCarrierDistance(graph, c.nodeId, from)])),
     })
@@ -187,25 +195,28 @@ function assign(ctx: EngineContext, carrier: LandCarrierState, job: LandJob, pad
   const { state } = ctx
   const graph = graphOf(ctx)
   const k = kinematics(ctx)
-  const truck = state.trucks[job.truckId]
-  const placeId = truck.stallId as string
+  const placeId = job.truckId === null ? (job.placeId as string) : (state.trucks[job.truckId].stallId as string)
+  /** Spreader height at the place: a trailer's deck, or the ground in the row beside the track. */
+  const placeM = job.truckId === null ? 0 : TRUCK_DECK_M
   const drop = job.kind === 'drop'
   const from = graph.nodeOf[drop ? placeId : padId]
   const to = graph.nodeOf[drop ? padId : placeId]
   const trip = newTrip(ctx, carrier)
   // over a trailer the spreader stays above the box on it, over a pad above the box on the ground
-  if (drop) trip.liftTo(OVER_DECK_M, k.lift)
+  if (drop || placeM === 0) trip.liftTo(OVER_DECK_M, k.lift)
   const emptyM = carrier.nodeId === from ? 0 : drive(ctx, trip, carrier.nodeId, from, k.driveEmpty, carrier.standingAt !== null)
   trip.mark('LandCarrierLocking')
-  trip.liftTo(drop ? TRUCK_DECK_M : 0, k.lift)
+  trip.liftTo(drop ? placeM : 0, k.lift)
   trip.dwell(k.lockS)
   trip.mark('LandCarrierPicked')
   trip.liftTo(OVER_DECK_M, k.lift)
   const loadedM = drive(ctx, trip, from, to, k.driveLoaded, true)
   trip.mark('LandCarrierLowering')
-  trip.liftTo(drop ? 0 : TRUCK_DECK_M, k.lift)
+  trip.liftTo(drop ? 0 : placeM, k.lift)
   trip.dwell(k.unlockS)
   trip.mark('LandCarrierDropped')
+  // the row is a way through: no carrier waits in it, so the trip goes on to the parking spot
+  const onM = !drop && placeM === 0 ? parkAfter(ctx, trip, to, graph.parkingNode[carrier.id]) : 0
 
   job.carrierId = carrier.id
   job.padId = padId
@@ -216,21 +227,21 @@ function assign(ctx: EngineContext, carrier: LandCarrierState, job: LandJob, pad
   const start = earliestStart(state, windows, state.now)
   const reservations = reserve(state, carrier.id, windows, start)
   install(carrier, trip, start)
-  carrier.nodeId = to
+  carrier.nodeId = onM > 0 ? graph.parkingNode[carrier.id] : to
   carrier.status = 'routing-empty'
   const kpi = state.kpis.landside?.carriers?.[carrier.id]
   if (kpi) {
     kpi.jobs++
-    kpi.emptyDistanceM += emptyM
+    kpi.emptyDistanceM += emptyM + onM
     kpi.loadedDistanceM += loadedM
     kpi.busyS += trip.t
     kpi.reservationWaitS += start - state.now
   }
-  ctx.schedule('LandCarrierAssigned', state.now, { equipment: [carrier.id, truck.id], containers: [job.containerId], jobs: [job.id] }, {
+  ctx.schedule('LandCarrierAssigned', state.now, { equipment: [carrier.id, ...(job.truckId === null ? [] : [job.truckId])], containers: [job.containerId], jobs: [job.id] }, {
     carrierId: carrier.id,
     jobId: job.id,
     kind: job.kind,
-    truckId: truck.id,
+    truckId: job.truckId,
     containerId: job.containerId,
     placeId,
     padId,
@@ -238,6 +249,16 @@ function assign(ctx: EngineContext, carrier: LandCarrierState, job: LandJob, pad
     distanceM: Math.round(trip.s * 1000) / 1000,
     reservations,
   })
+}
+
+/** Drive on to the parking spot after a box has been set down in the row. Returns the distance (m). */
+function parkAfter(ctx: EngineContext, trip: TripBuilder<PlannedType>, from: string, to: string): number {
+  const k = kinematics(ctx)
+  trip.liftTo(OVER_DECK_M, k.lift)
+  const m = drive(ctx, trip, from, to, k.driveEmpty, true)
+  trip.liftTo(0, k.lift)
+  trip.mark('LandCarrierParked')
+  return m
 }
 
 function goPark(ctx: EngineContext, carrier: LandCarrierState): void {
@@ -279,7 +300,7 @@ function scheduleNext(ctx: EngineContext, carrier: LandCarrierState): void {
   }
   if (!job) throw new Error(`${carrier.id}: ${next.type} without a job`)
   const base: LandCarrierPhasePayload = { carrierId: carrier.id, jobId: job.id, truckId: job.truckId, containerId: job.containerId, segments: next.segments }
-  const subjects = { equipment: [carrier.id, job.truckId], containers: [job.containerId], jobs: [job.id] }
+  const subjects = { equipment: job.truckId === null ? [carrier.id] : [carrier.id, job.truckId], containers: [job.containerId], jobs: [job.id] }
   const placeId = job.placeId as string
   const padId = job.padId as string
   if (next.type === 'LandCarrierPicked') ctx.schedule(next.type, next.at, subjects, { ...base, from: job.kind === 'drop' ? placeId : padId })
@@ -296,6 +317,12 @@ function advance<K extends PlannedType>(ctx: EngineContext, e: EventOf<K>, after
   after?.(carrier)
   scheduleNext(ctx, carrier)
   return carrier
+}
+
+function trainBoxTaken(state: SimState, trainId: string, containerId: string): void {
+  const box = (state.rail as RailState).trains[trainId].boxes[containerId]
+  box.stage = 'moving'
+  if (box.way === 'in') box.rowPlaceId = null
 }
 
 /** The stacking job of a box a carrier has put on a landside pad; the ASC may take it once the carrier is clear. */
@@ -351,18 +378,21 @@ export const landCarrierReactors: ReactorMap = {
     const { state } = ctx
     const { containerId, from, jobId, truckId } = e.payload
     const job = (gateArea(state) as GateAreaState).jobs[jobId]
-    const truck = state.trucks[truckId]
-    const found = job.kind === 'drop' ? truck.carrying : state.wtpPads[from].containerId
+    const truck = truckId === null ? null : state.trucks[truckId]
+    const onTruck = job.kind === 'drop' ? truck : null
+    const found = onTruck ? onTruck.carrying : state.wtpPads[from].containerId
     if (found !== containerId) throw new Error(`${e.payload.carrierId}: box ${containerId} is not at ${from} (found ${found ?? 'nothing'})`)
     job.picked = true
-    if (job.kind === 'drop') truck.carrying = null
+    if (onTruck) onTruck.carrying = null
     else state.wtpPads[from].containerId = null
     advance(ctx, e, (carrier) => {
       carrier.carrying = containerId
       carrier.standingAt = from
     })
     ctx.transferCustody(containerId, { kind: 'shc', id: e.payload.carrierId })
-    if (job.kind === 'drop') legDone(ctx, truckId, containerId)
+    if (job.trainId !== undefined) trainBoxTaken(state, job.trainId, containerId)
+    if (onTruck) legDone(ctx, truckId as string, containerId)
+    else if (isRowPlaceId(from)) pumpRail(ctx) // a place in the row is free
     else {
       maybeDispatchAsc(ctx, state.wtpPads[from].blockId) // a landside pad is free: the ASC may bring the next box
       pumpLandCarriers(ctx)
@@ -381,6 +411,7 @@ export const landCarrierReactors: ReactorMap = {
       pumpLandCarriers(ctx) // the truck's pick may come now
       return
     }
+    if (isRowPlaceId(placeId)) return
     for (const j of Object.values(state.ascJobs)) if (j.landPad && j.wtpPadId === placeId && j.kind === undefined) j.cleared = true
     maybeDispatchAsc(ctx, pad.blockId)
   },
@@ -398,6 +429,7 @@ export const landCarrierReactors: ReactorMap = {
       carrier.carrying = null
       carrier.jobId = null
       carrier.standingAt = to
+      if (isRowPlaceId(to)) carrier.status = 'returning'
     })
     delete area.jobs[jobId]
     if (job.kind === 'drop') {
@@ -406,6 +438,13 @@ export const landCarrierReactors: ReactorMap = {
       if (pad.claimedBy === carrierId) pad.claimedBy = null
       ctx.transferCustody(containerId, { kind: 'wtpPad', id: to })
       stackFromPad(ctx, job, state.containers[containerId].vesselId)
+    } else if (truckId === null) {
+      const place = state.wtpPads[to]
+      place.containerId = containerId
+      place.claimedBy = null
+      ctx.transferCustody(containerId, { kind: 'wtpPad', id: to })
+      ;(state.rail as RailState).trains[job.trainId as string].boxes[containerId].stage = 'row'
+      pumpRail(ctx)
     } else {
       state.trucks[truckId].carrying = containerId
       ctx.transferCustody(containerId, { kind: 'truck', id: truckId })
@@ -423,7 +462,15 @@ export const landCarrierReactors: ReactorMap = {
   AscDroppedAtWtp: (e, ctx) => {
     const { state } = ctx
     const box = state.containers[e.payload.containerId]
-    if (!gateArea(state) || !graphOf(ctx).nodeOf[e.payload.wtpPadId] || box.truckClaim === undefined) return
+    if (!gateArea(state) || !graphOf(ctx).nodeOf[e.payload.wtpPadId]) return
+    const trainBox = state.rail && box.props.outbound.kind === 'rail' ? state.rail.trains[box.props.outbound.id as string]?.boxes[box.id] : undefined
+    if (trainBox) {
+      trainBox.stage = 'pad'
+      addTrainJob(ctx, { kind: 'pick', trainId: box.props.outbound.id as string, containerId: box.id, padId: e.payload.wtpPadId, placeId: trainBox.rowPlaceId as string })
+      pumpLandCarriers(ctx)
+      return
+    }
+    if (box.truckClaim === undefined) return
     addJob(state, { kind: 'pick', truckId: box.truckClaim, containerId: box.id, padId: e.payload.wtpPadId })
     pumpLandCarriers(ctx)
   },

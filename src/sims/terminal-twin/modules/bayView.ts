@@ -21,6 +21,7 @@ import type { CustodyKind, TransitStatus, VesselSlotState, VesselStatus, WorkPac
 import type { RobBox } from '../scenario/robBays'
 import type { ContainerSize, VesselSizeClass } from '../scenario/types'
 import { gapBefore, isCellUsable, vesselSlotId, VESSEL_CLASSES, type CellHalf, type SuperstructureKind } from '../scenario/vesselClasses'
+import type { CarrierKind } from './carrierKind'
 import { colourOf, DEFAULT_ROB_DISPLAY, legendOf, robColourOf, type ColourBy, type ColourContext, type ColourSubject, type RobDisplay } from './colourBy'
 import { vesselBayNumber, vesselRowNumber, vesselTierNumber } from './locationNotation'
 import type { MovesCount } from './vesselStatus'
@@ -72,6 +73,8 @@ export interface BayBox {
   leftS?: number | null
   /** On a vessel call of this scenario. */
   onCall?: boolean
+  cameBy?: CarrierKind
+  leavesBy?: CarrierKind
 }
 
 /** Everything the viewer needs about one vessel, in plain data (a worker query result). */
@@ -150,6 +153,8 @@ export interface BayViewData {
   now?: number
   /** Ports of the scenario's rotation (the POD legend). Absent: the ports found on this vessel. */
   ports?: string[]
+  /** Trains carry boxes here (#564). */
+  trains?: boolean
 }
 
 export interface BayViewOptions {
@@ -407,11 +412,11 @@ export function vesselProgress(raw: BayViewData, plan: BayPlan): VesselProgress 
 
 /** The colour context of a vessel's data: the scenario's ports, else the ports on this vessel. */
 function contextOf(data: BayViewData): ColourContext {
-  if (data.ports && data.ports.length > 0) return { ports: data.ports }
+  if (data.ports && data.ports.length > 0) return { ports: data.ports, trains: data.trains }
   const ports = new Set<string>()
   for (const b of Object.values(data.boxes)) if (b.pod) ports.add(b.pod)
   for (const b of data.robBoxes) ports.add(b.pod)
-  return { ports: [...ports].sort() }
+  return { ports: [...ports].sort(), trains: data.trains }
 }
 
 /** What a colour mode needs about a cell's box (its slot's booked empty counts as an empty of its line). */
@@ -428,6 +433,8 @@ function subjectOf(d: CellDetails, box: BayBox | undefined): ColourSubject {
     arrivedS: box?.arrivedS,
     leftS: box?.leftS,
     onCall: box?.onCall ?? false,
+    cameBy: box?.cameBy,
+    leavesBy: box?.leavesBy,
   }
 }
 

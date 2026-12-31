@@ -317,7 +317,12 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
     )
     if (ls.holding)
       lines.push(`  holding: ${ls.holding.positions} positions, ${ls.holding.utilisationPct} % used (max ${ls.holding.maxInUse}), ${ls.holding.heldOutside} trucks waited outside`)
-    if (ls.appointments) lines.push(`  appointments: ${ls.appointments.booked} booked, ${ls.appointments.rejected} rejected, ${ls.appointments.swapped} given another job while booking, ${ls.appointments.delayed} delayed`)
+    if (ls.appointments) lines.push(`  appointments: ${ls.appointments.booked} booked, ${ls.appointments.moved === undefined ? '' : `${ls.appointments.moved} given another time, `}${ls.appointments.rejected} rejected, ${ls.appointments.swapped} given another job while booking, ${ls.appointments.delayed} delayed`)
+  }
+  const rail = s.kpis.rail
+  if (rail) {
+    lines.push(`Trains:           ${rail.trainsInTime} of ${rail.trainsReady} ready in time, ${rail.boxesIn} boxes in, ${rail.boxesOut} out, ${rail.missed} missed their train, ${num(rail.landSharePct, ' %')} of the boxes by land`)
+    for (const [id, k] of Object.entries(rail.trains)) lines.push(`  ${id.padEnd(15)} ${k.boxesIn} in, ${k.boxesOut} out, ${k.missed} missed, ${k.spareS === null ? 'not ready yet' : `ready ${Math.round(Math.abs(k.spareS) / 60)} min ${k.spareS >= 0 ? 'before' : 'after'} its deadline`}`)
   }
   lines.push('TOS handlers:')
   for (const [dp, h] of Object.entries(s.kpis.handlers)) {
