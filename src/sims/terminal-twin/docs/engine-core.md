@@ -213,7 +213,8 @@ from a prediction. `sim.predictedReady()` exposes them. Details: [subsystems/hor
 ## Hashing
 
 `engine/hash.ts`: cyrb53-style streaming hash over two uint32 (`state.logHash`, seed `HASH_SEED`).
-`commit` folds `JSON.stringify(event)` of every committed event into it, so the hash covers type, time, ids, causes,
+`commit` folds `JSON.stringify(event)` of every committed event into it (in pieces from `engine/eventJson.ts`, which
+turns a pre-run request into text once; the characters are the same, #618), so the hash covers type, time, ids, causes,
 subjects and full payloads (including motion segments). `DecisionResolved.wallLatencyMs` is removed before hashing (a
 measured wall time is not reproducible). `hashDigest` gives 14 hex digits; `sim.eventLogHash()` returns it.
 Because JSON key order is insertion order, building a payload with keys in a different order changes the hash even
@@ -294,7 +295,7 @@ baseline 24 h, invariants on, `sweepEvery` 1000): 38,164 events in 24.7 s wall, 
 | 3 | `heapPop` | log2 of queued events |
 | 4 | `makeContext`: one object and five closures | constant (GC pressure) |
 | 5 | `react`: 13 map lookups, then the reactors. This is the subsystem logic: dispatch scans (SHC jobs, ASC jobs), `candidateSlots`, rehandle helpers, gate pumping, reservations (`earliestStart` filters the whole reservation list per plan) | the subsystem and the state it scans; `DecisionResolved` runs up to 9 reactors that each narrow on `decisionPoint` |
-| 6 | `commit`: `log.push`, `byId.set`, `feed` (KPI collector `ingest`; a shifted copy during a warm-up), `JSON.stringify` + char-by-char hash, listeners (logger, worker `observe`) | payload size (segments arrays), listeners |
+| 6 | `commit`: `log.push`, `byId.set`, `feed` (KPI collector `ingest`; a shifted copy during a warm-up), the event's JSON (`eventJson.ts`) + byte-by-byte hash, listeners (logger, worker `observe`) | payload size (segments arrays), listeners |
 | 7 | `endConditionMet` | constant |
 | 8 | invariants: skipped for `STATE_NEUTRAL_EVENTS` (`DecisionRequested`) and inside the pre-run phase; otherwise `InvariantTracker.check` runs the invariants whose `reads` overlap the event's subjects (scoped ones only over touched containers, yard columns, equipment, vessels), or a full `sweep` every `sweepEvery` events and on the last event | subjects touched; a sweep scales with the whole state |
 

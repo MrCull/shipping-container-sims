@@ -414,7 +414,7 @@ export function createSimulation(
     heapPush(state.queue, ev)
   }
 
-  const hashedJson = createEventJson()
+  const hashedJsonPieces = createEventJson()
 
   /** Append a processed event to the log, hash it and notify subscribers. */
   function commit(ev: EngineEvent): void {
@@ -422,7 +422,7 @@ export function createSimulation(
     log.push(ev)
     byId.set(ev.id, ev)
     feed(ev)
-    for (const piece of hashedJson(ev)) state.logHash = hashUpdate(state.logHash, piece)
+    for (const piece of hashedJsonPieces(ev)) state.logHash = hashUpdate(state.logHash, piece)
     for (const l of listeners) if (!l.types || l.types.has(ev.type)) l.fn(ev)
   }
 

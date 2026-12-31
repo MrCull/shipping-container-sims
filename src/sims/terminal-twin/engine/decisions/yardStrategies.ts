@@ -121,7 +121,7 @@ export function groupedSlot(req: YardAllocationRequest, p: YardCostParams = YARD
   const topKeys = tops.map((t) => (t ? yardGroupKey(t) : null))
   /** The top box of the stack under position `k` (0-based) of a candidate slot's span, or null for an empty stack. */
   const topAt = (c: YardCandidate, k: number) => tops[(c.bay + k - 1) * req.rows + (c.row - 1)]
-  /** Per bay: what opening a stack there costs or gains (the same for every row, so worked out once). */
+  /** Per bay: what opening a stack there costs or gains (the same for every row, and one request has one span, so worked out once). */
   const openingCosts: (number | undefined)[] = []
   const openingCost = (bay: number, span: number): number => {
     // prefer a bay that already holds this group, avoid a bay of other groups

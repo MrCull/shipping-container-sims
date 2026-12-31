@@ -8,6 +8,7 @@ import type { SimSnapshot } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import { TwinController } from '../modules/twinController'
 import type { EngineResponse } from '../modules/engineClient'
+import { presets } from '../terminals/presets'
 import { openSaveStore, StorageUnavailableError } from '../persistence/saveStore'
 import { createEngineHost } from '../worker/engineHost'
 import type { Checkpoint, Delta, EngineInfo, WorkerRequest } from '../worker/protocol'
@@ -47,6 +48,22 @@ describe('loading in the browser controller', () => {
     expect(seen).toEqual([{ op: 'load', model: null }])
     expect(ctl.model).not.toBeNull()
     expect(ctl.info?.status).toBe('ready')
+  })
+
+  it('resets and rewinds the scenario it shows after another one failed to build its scene (#618)', async () => {
+    const good = presets['Small automated']!()
+    const full = presets['Small automated']!() // valid, but its yard is too small for its boxes
+    for (const block of full.yard!.blocks) Object.assign(block, { bays: 4, tiers: 1 })
+    const ctl = new TwinController(() => {}, link())
+    await ctl.load(good, 1)
+    const { eventLogHash, eventsTotal } = ctl.info!
+    await expect(ctl.load(full, 1)).rejects.toThrow(/no room/)
+    expect(await ctl.rewind({ t: 0, events: eventsTotal, hash: eventLogHash } as Checkpoint)).toBeDefined()
+    expect(ctl.info!.status).toBe('ready')
+    await expect(ctl.load(full, 1)).rejects.toThrow(/no room/)
+    await ctl.reset()
+    expect(ctl.model!.config).toBe(good)
+    expect(ctl.info).toMatchObject({ status: 'ready', eventLogHash })
   })
 })
 

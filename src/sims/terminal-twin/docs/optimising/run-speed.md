@@ -136,14 +136,12 @@ checkInvariants(ev, forceSweep)         skipped for STATE_NEUTRAL_EVENTS unless 
 | `stowage.order` answered from the occupied-cell map (`cellsInOrder`), the scan only on a failure; the cell scans no longer build an object per cell (#269) | `stowage.order` 24.5 s to 13.5 s, `stowage.no-floating` 18.2 s to 11.2 s, `hull.profile` 8.9 s to 4.1 s (before the per-cell change) | this change |
 | `asc.no-passing` returns at once when the event names no ASC; `landside.waiting-off-road` and `landside.stranded-truck` no longer build a set or an array per call (#269) | `waiting-off-road` 22.1 s to 5.9 s, `stranded-truck` 15.8 s to 1.0 s, `asc.no-passing` 9.0 s to 4.6 s | this change |
 | Scoped yard slot list kept per event (`slotsToCheck`, #269) | the eight yard invariants share one list instead of building eight | this change |
-| Setting up a pre-filled yard (#618): a filler box is looked up from the end of the list, a pre-run request is turned into text once, the hash loop runs on whole numbers over bytes, slot costs shared by a row or bay are worked out once | London Gateway's peak day sets up in 9.7 s, was 22 s; TTI's in about 60 % of the time or less | this change |
+| Setting up a pre-filled yard (#618): a filler box is looked up from the end of the list, a pre-run request is turned into text once, the hash loop runs on whole numbers over bytes, slot costs shared by a row or bay are worked out once | London Gateway's peak day sets up in 9.7 s, was 22 s; the other presets in 50 to 80 % of the time | this change |
 
-What is left of a set-up is mostly the hash itself (2.8 of 9.7 s for London Gateway: 2.3 thousand million characters, one after the
-other). Less of it means smaller pre-run requests, which moves every event-log hash. In the browser the worker sets up while the
-main thread builds the scene (`modules/twinController.ts#restart`), so a player waits for the slower of the two: 11 s for London Gateway's peak day, was 18 s (headless Chromium, smoke build, 4-core
-cloud machine).
-
-Event-log hashes did not move for any of these: they read state only.
+Event-log hashes did not move for any of these: all but #618 read state only, and #618 gives the same characters and the same
+slots by a shorter way. Its measurements: [../reports/throughput-and-speed-report.md](../reports/throughput-and-speed-report.md),
+**Step: setting up a pre-filled yard**. What is left of a set-up is mostly the hash itself; less of it means smaller pre-run
+requests, which moves every event-log hash.
 
 ## Levers not yet pulled
 

@@ -31,6 +31,7 @@ export function hashUpdate(state: HashState, text: string): HashState {
       h2 = Math.imul(h2 ^ ch, 1597334677)
     }
   } else {
+    // the same loop over character codes: keep the two in step
     for (let i = 0; i < n; i++) {
       const ch = text.charCodeAt(i)
       h1 = Math.imul(h1 ^ ch, 2654435761)

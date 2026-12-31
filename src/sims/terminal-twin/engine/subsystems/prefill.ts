@@ -53,7 +53,7 @@ export function createPrefillDriver(getState: () => SimState, config: ScenarioCo
   }
 
   /** The filler box just placed: at most one newer one has been drawn since, so it is looked for from the end (#618). */
-  function importOf(containerId: string): PrefillImport | undefined {
+  function recentImport(containerId: string): PrefillImport | undefined {
     for (let i = out.imports.length - 1; i >= 0; i--) if (out.imports[i].id === containerId) return out.imports[i]
     return undefined
   }
@@ -127,7 +127,7 @@ export function createPrefillDriver(getState: () => SimState, config: ScenarioCo
         const reply = (e.payload.reply as { slotId: string | null }).slotId
         ctx.state.prefill.replies.push(reply)
         current = (steps as NonNullable<typeof steps>).next(reply)
-        for (const p of out.placements.slice(applied)) place(ctx, p, importOf(p.containerId))
+        for (const p of out.placements.slice(applied)) place(ctx, p, recentImport(p.containerId))
         applied = out.placements.length
         advance(ctx)
       },

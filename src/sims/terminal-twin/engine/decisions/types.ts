@@ -181,6 +181,7 @@ export interface YardAllocationRequest extends YardStacks {
    * The box's grouping properties and the top box of every stack (same indexing as `heights`, null = empty). Sent
    * only when the active strategy is `grouped` (so the event log of every other run stays as it was); absent in
    * the pre-fill, whose boxes do not exist yet (the pre-fill of a grouped yard sends them from the box's planned properties).
+   * Read-only for a handler: the pre-fill sends the same objects again in later requests, and the log hash keeps their text (#618).
    */
   box?: YardBoxView
   stackTops?: (YardBoxView | null)[]

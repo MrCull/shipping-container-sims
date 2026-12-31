@@ -11,6 +11,7 @@ import type { EngineEvent } from './events'
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
 const REVERSE_MARK_JSON = ',"reverse":true'
+const withoutReverseMark = (json: string): string => (json.includes(REVERSE_MARK_JSON) ? json.split(REVERSE_MARK_JSON).join('') : json)
 /** Stands in for a value whose text is already known. No earlier field of a pre-run event can hold it. */
 const HOLE = '\u0001'
 const HOLE_JSON = JSON.stringify(HOLE)
@@ -59,11 +60,10 @@ export function createEventJson(): (ev: EngineEvent) => string[] {
       return [JSON.stringify(ev, (k, v) => (k === 'wallLatencyMs' ? undefined : v))]
     }
     if ((ev.type === 'DecisionRequested' || ev.type === 'DecisionResolved') && ev.payload.preRun) {
-      // a pre-run request holds no motion leg, so there is no reverse mark to cut out
+      // the request, always the pre-fill's own, holds no motion leg; the reply is the handler's and may hold anything
       const [before, after] = aroundHole({ ...ev, payload: { ...ev.payload, request: HOLE } })
-      return [before, ...requestPieces(ev.payload.request as YardAllocationRequest), after]
+      return [before, ...requestPieces(ev.payload.request as YardAllocationRequest), withoutReverseMark(after)]
     }
-    const json = JSON.stringify(ev)
-    return [json.includes(REVERSE_MARK_JSON) ? json.split(REVERSE_MARK_JSON).join('') : json]
+    return [withoutReverseMark(JSON.stringify(ev))]
   }
 }

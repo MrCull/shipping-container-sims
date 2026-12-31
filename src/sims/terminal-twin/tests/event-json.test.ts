@@ -51,6 +51,15 @@ describe('the event JSON the log hash takes', () => {
   })
 })
 
+describe('a reply with more in it than a slot', () => {
+  it('loses its reverse mark, as every event does', () => {
+    const marking: DecisionHandler<'yardAllocation'> = () => ({ slotId: null, note: 1, reverse: true }) as { slotId: null }
+    const log = createSimulation(presets['Small automated']!(), { yardAllocation: marking }, { invariants: { enabled: false } }).eventLog()
+    expect(log.some((e) => JSON.stringify(e).includes(',"reverse":true'))).toBe(true)
+    expect(firstDifference(log)).toBeUndefined()
+  })
+})
+
 describe('the hash of a text', () => {
   it.each([
     ['plain', '{"id":1}'],

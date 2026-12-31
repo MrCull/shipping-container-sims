@@ -78,6 +78,7 @@ engine/
 ├── query.ts            SimQuery: read-only live views (used by the API and by handlers)
 ├── rng.ts              mulberry32 streams: seedState, nextRandom, streamSeedState, drawFrom
 ├── hash.ts             Streaming cyrb53-style event-log hash
+├── eventJson.ts        An event's JSON for that hash, in pieces, with the pre-run shortcuts (#618)
 ├── kinematics.ts       AxisProfile, MotionSegment, planSegment, positionAt, travelTime, cornerSpeedCap
 ├── cycleTime.ts        Nominal STS/SHC/ASC cycle readouts for the setup dialog
 ├── predictions.ts      predictedReady: when quay and pad boxes become collectable (SHC pre-dispatch)
