@@ -43,6 +43,20 @@ Why peak-day visits get shorter was not looked into.
 
 The two reach stackers set the pace: 56 lifts at 13 an hour each take 2.15 h.
 
+## Measured again before the merge
+
+The tables above were made before the yard moved to its real place (#563) and the quay cranes got their published pace (#571). With both, seeds 1 to 4 (normal day, 28 hours) and 1 to 3 (peak day, 26 hours), paired by seed:
+
+| | Normal day without | With | Peak day without | With |
+|---|---|---|---|---|
+| Truck visit | 466 s | 461 s | 525 s | 526 s |
+| Quay crane moves | 3,855 | 3,876 | 3,990 | 3,995 |
+| Trains ready in time | | 4 of 4 | | 6 of 6 |
+| Ready before the deadline | | 70 to 73 min | | 67 to 75 min |
+| Boxes that missed their train | | 0 | | 0 |
+
+Single seeds differ by more, up and down, so this says only that no large loss shows.
+
 ## Keeping a train's boxes together
 
 Boxes moved out of the way for the booked boxes, in a run on the normal day:
