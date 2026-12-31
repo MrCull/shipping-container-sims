@@ -62,9 +62,9 @@ At the start of the peak day, same settings, the scenery before and after the re
 | View | Invented sheds | Real surroundings |
 |---|---|---|
 | Quay | 618 / 1.00 M | 620 / 1.03 M |
-| Yard | 646 / 1.03 M | 646 / 1.06 M |
-| Gate | 652 / 1.06 M | 654 / 1.10 M |
-| Overview | 652 / 1.05 M | 654 / 1.10 M |
+| Yard | 646 / 1.03 M | 646 / 1.05 M |
+| Gate | 652 / 1.06 M | 654 / 1.09 M |
+| Overview | 652 / 1.05 M | 654 / 1.09 M |
 
 ## The acceptance tests of the reference pack
 

@@ -11,15 +11,15 @@ import type { ParkedTruck } from '../../modules/parkedTrucks'
 import type { TreeSpot } from '../../modules/trees'
 import { addEastSide } from './eastSide'
 import { APRON, essexM, GATE_GROUND, kentM, landHeight } from './landscape'
-import { addLogisticsPark } from './logisticsPark'
-import { BARE_PLOTS, EAST_SHORE, OCEAN_BOULEVARD, ROADS, THAMES_HAVEN, WOOD, type Line, type Spot } from './mapData'
-import { along, beside, groundOf, inside, plotOf, ribbon } from './paint'
+import { addLogisticsPark, PLOT_Y } from './logisticsPark'
+import { BARE_PLOTS, BYPASS, EAST_SHORE, OCEAN_BOULEVARD, ROADS, THAMES_HAVEN, WOOD, type Line, type Spot } from './mapData'
+import { along, beside, distanceTo, groundOf, inside, plotOf, ribbon, smooth } from './paint'
 
-/** The tracks run at 7.8 degrees to the quay: map bearing 87.4 against 79.6. `along` is west, `inland` away from the river. */
+/** The tracks run at 7.8 degrees to the quay: map bearing 87.4 against 79.6. `alongM` is west, `inland` away from the river. */
 const RAIL: Footprint = { x: 1677.5, z: 620, length: 0, width: 0, heading: (-7.76 * Math.PI) / 180 }
-const railPoint = (along: number, inland: number): [number, number] => footprintPoint(RAIL, along, inland)
-const plot = (along: number, inland: number, length: number, width: number): Footprint => {
-  const [x, z] = railPoint(along, inland)
+const railPoint = (alongM: number, inland: number): [number, number] => footprintPoint(RAIL, alongM, inland)
+const plot = (alongM: number, inland: number, length: number, width: number): Footprint => {
+  const [x, z] = railPoint(alongM, inland)
   return { x, z, length, width, heading: RAIL.heading }
 }
 
@@ -79,9 +79,9 @@ function groundPatches(): THREE.BufferGeometry {
   // north of the railway the terminal's concrete ends
   const northOfRails = (alongM: number) => railPoint(alongM, RAIL_EDGE_M)
   plotOf(p, [northOfRails(-785), northOfRails(1240), [GATE_GROUND.maxX, GATE_GROUND.maxZ], [899, APRON.maxZ]], 0.05, GRASS)
-  for (const plot of BARE_PLOTS) groundOf(p, plot, 0.12, '#b09870')
+  for (const outline of BARE_PLOTS) groundOf(p, outline, PLOT_Y, '#b09870')
   groundOf(p, THAMES_HAVEN, 0.1, '#8d8468')
-  plotOf(p, WOOD, 0.12, '#4d5a38')
+  plotOf(p, WOOD, PLOT_Y, '#4d5a38')
   // the made bank from the creek to the quay: its flat top, and the stones down into the river
   const bank: Line = [...EAST_SHORE.slice(EAST_SHORE.findIndex(([x]) => x > -1000)), [APRON.minX, 72]]
   ribbon(p, beside(bank, -BANK_M / 2 - 9), BANK_M, 0.02, GRASS)
@@ -142,11 +142,16 @@ const PARK: Line = [[2650, 760], [2650, 2300], [2230, 1990], [1900, 1905], [1464
 /** Uneven belts along the bypass, bushes beside Ocean Boulevard, the wood east of the yard, hedges on the marsh and a few trees in Kent. */
 function trees(random: () => number): TreeSpot[] {
   const out: TreeSpot[] = []
-  const add = (x: number, z: number, height: number) => out.push({ x, z, y: Math.max(landHeight(x, z), z < APRON.maxZ ? -0.1 : -Infinity) - 0.2, height, variety: random(), kind: 'broadleaf' })
+  const roads = [...ROADS, ...BYPASS, ...[OCEAN_BOULEVARD.north, OCEAN_BOULEVARD.south].map((line) => ({ width: 8.4, line })), { width: 13, line: OCEAN_BOULEVARD.single }]
+    .map(({ width, line }) => ({ reachM: width / 2 + 1.5, line: smooth(line) }))
+  const add = (x: number, z: number, height: number) => {
+    if (roads.some(({ reachM, line }) => distanceTo(line, x, z) < reachM)) return
+    out.push({ x, z, y: Math.max(landHeight(x, z), z < APRON.maxZ ? -0.1 : -Infinity) - 0.2, height, variety: random(), kind: 'broadleaf' })
+  }
   const row = (line: Line, step: number, share: number, height: () => number) => {
     for (const { x, z } of along(line, step, random() * step)) if (random() < share) add(x + (random() - 0.5) * 5, z + (random() - 0.5) * 5, height())
   }
-  for (const { line } of ROADS.slice(-3)) row(beside(line, line[0]![0] > line[line.length - 1]![0] ? -14 : 14), 19, 0.8, () => 5 + random() * 6)
+  for (const { line, belt } of BYPASS) row(beside(line, belt), 19, 0.8, () => 5 + random() * 6)
   row(beside(OCEAN_BOULEVARD.single, -13), 24, 0.7, () => 3 + random() * 4)
   row(beside(OCEAN_BOULEVARD.south, 13), 26, 0.7, () => 3.5 + random() * 4.5)
   for (let i = 0; i < 420; i++) {

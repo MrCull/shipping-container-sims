@@ -80,7 +80,7 @@ function landColour(x: number, z: number, _y: number, _steep: number, target: TH
   // the land made for berths 5 and 6 west of the quay, and the estate's plots inland
   const made = smoothstep(x, -1300, -900) * (1 - smoothstep(x, 2900, 3150)) * smoothstep(essex, 10, 60) * (1 - smoothstep(essex, 1700, 1900))
   target.lerp(YARD, 0.75 * made)
-  return target.lerp(MUD, 1 - smoothstep(inland * (1 + 5 * bankedAt(x)), 90, 190))
+  return target.lerp(MUD, 1 - smoothstep(inland * (essex > 0 ? 1 + 5 * bankedAt(x) : 1), 90, 190))
 }
 
 /** Grid lines that also fall on the edges of the concrete, so that the land meets it without a gap. */

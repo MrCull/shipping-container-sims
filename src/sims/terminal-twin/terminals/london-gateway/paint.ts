@@ -6,6 +6,23 @@ import type { Line, Spot } from './mapData'
 
 const flat = ([x, z]: Spot, y: number): Point => [x, y, z]
 
+/** A part of a building: `a` along and `b` across from the middle of `f`, turned with it. */
+export function part(f: Footprint, a: number, b: number, length: number, width: number): Footprint {
+  const [x, z] = footprintPoint(f, a, b)
+  return { x, z, length, width, heading: f.heading }
+}
+
+function boundsOf(outline: Line): { x0: number; x1: number; z0: number; z1: number } {
+  const xs = outline.map(([x]) => x)
+  const zs = outline.map(([, z]) => z)
+  return { x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) }
+}
+
+export function middleOf(outline: Line): { x: number; z: number } {
+  const { x0, x1, z0, z1 } = boundsOf(outline)
+  return { x: (x0 + x1) / 2, z: (z0 + z1) / 2 }
+}
+
 /** A flat plot of any outline, seen from above. */
 export function plotOf(p: MeshPainter, outline: Line, y: number, colour: string): void {
   const corners = outline.map(([x, z]) => new THREE.Vector2(x, z))
@@ -20,11 +37,10 @@ export function plotOf(p: MeshPainter, outline: Line, y: number, colour: string)
 export function groundOf(p: MeshPainter, outline: Line, y: number, colour: string): void {
   plotOf(p, outline, y, colour)
   const cell = 24
-  const xs = outline.map(([x]) => x)
-  const zs = outline.map(([, z]) => z)
+  const { x0, x1, z0, z1 } = boundsOf(outline)
   const tone = ([x, , z]: Point) => 0.78 + 0.45 * rolling(x, z * 2.2, 130)
-  for (let x = Math.min(...xs); x < Math.max(...xs); x += cell) {
-    for (let z = Math.min(...zs); z < Math.max(...zs); z += cell) {
+  for (let x = x0; x < x1; x += cell) {
+    for (let z = z0; z < z1; z += cell) {
       const corners: Point[] = [[x, y + 0.12, z + cell], [x + cell, y + 0.12, z + cell], [x + cell, y + 0.12, z], [x, y + 0.12, z]]
       if (corners.every(([cx, , cz]) => inside(outline, cx, cz))) p.face(corners, colour, undefined, corners.map(tone))
     }
@@ -79,6 +95,18 @@ export function* along(line: Line, step: number, from = 0): Generator<{ x: numbe
     }
     passed += f.length
   }
+}
+
+/** How far a spot is from a line (m). */
+export function distanceTo(line: Line, x: number, z: number): number {
+  let nearest = Infinity
+  for (let i = 0; i + 1 < line.length; i++) {
+    const [[ax, az], [bx, bz]] = [line[i]!, line[i + 1]!]
+    const [dx, dz] = [bx - ax, bz - az]
+    const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
+    nearest = Math.min(nearest, Math.hypot(x - ax - t * dx, z - az - t * dz))
+  }
+  return nearest
 }
 
 export function inside(outline: Line, x: number, z: number): boolean {

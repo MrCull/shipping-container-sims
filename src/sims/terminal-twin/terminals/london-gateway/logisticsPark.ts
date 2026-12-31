@@ -7,8 +7,8 @@ import { lcg } from '../../modules/backdropGeometry'
 import { FACADE, footprintPoint, type Footprint, type MeshPainter, type Point } from '../../modules/meshPainter'
 import type { ParkedCar } from '../../modules/parkedCars'
 import { parkedTruckAt, type ParkedTruck } from '../../modules/parkedTrucks'
-import { BARE_PLOTS, CAR_PARKS, DHL, OCEAN_BOULEVARD, PARK_HEADING, ROADS, ROUNDABOUTS, SHEDS, TRUCK_PARK, UPS, type Line, type Shed, type Side } from './mapData'
-import { along, beside, between, inside, plotOf, ribbon, smooth } from './paint'
+import { BYPASS, CAR_PARKS, DHL, OCEAN_BOULEVARD, PARK_HEADING, ROADS, ROUNDABOUTS, SHEDS, SOUTH_PLOT, TRUCK_PARK, UPS, type Line, type Shed, type Side, type Spot } from './mapData'
+import { along, beside, between, inside, middleOf, part, plotOf, ribbon, smooth } from './paint'
 
 export interface Parked {
   trucks: ParkedTruck[]
@@ -24,12 +24,6 @@ const ROAD = '#5d6063'
 const WALLS = ['#d3d7d8', '#c4cacd', '#dcdcd6', '#b7c0c5', '#cdd3ce'] as const
 const TRIMS = ['#5b6770', '#8b9499', '#4b5a66', '#737c80'] as const
 const pick = <T>(random: () => number, list: readonly T[]): T => list[Math.floor(random() * list.length)]!
-
-/** A part of a building: `a` along and `b` across from the middle of `f`, turned with it. */
-const part = (f: Footprint, a: number, b: number, length: number, width: number): Footprint => {
-  const [x, z] = footprintPoint(f, a, b)
-  return { x, z, length, width, heading: f.heading }
-}
 
 /** Low double-pitched bays behind the parapet, with strips of roof lights across each, or rows of solar panels. */
 function addRoof(p: MeshPainter, random: () => number, f: Footprint, eaves: number, wall: string, panels: boolean): void {
@@ -48,7 +42,7 @@ function addRoof(p: MeshPainter, random: () => number, f: Footprint, eaves: numb
       p.face(side > 0 ? face : face.reverse(), colour)
     }
     for (const side of [-1, 1]) {
-      if (panels && (b + side) % 2 !== 0) for (let a = -f.length / 2 + 8; a < f.length / 2 - 26; a += 22) strip(a, 19, 0.25, 0.75, side, '#3d4652')
+      if (panels && b % 2 === 0) for (let a = -f.length / 2 + 8; a < f.length / 2 - 26; a += 22) strip(a, 19, 0.25, 0.75, side, '#3d4652')
       else for (let a = -f.length / 2 + 9; a < f.length / 2 - 6; a += 15) strip(a, 1.6, 0.14, 0.86, side, '#e4eaec')
     }
   }
@@ -121,7 +115,8 @@ function addDhl(p: MeshPainter, random: () => number, trucks: ParkedTruck[]): vo
   // the stair and lift house over the edge of the roof, the low offices on the road
   p.box(part(tall, tall.length / 2 - 5, DHL.tallWidth / 2 - 6, 9, 11), DHL.lowM, DHL.tallM + 4, '#94979a')
   p.box(part(whole, -80, -whole.width / 2 - 7, 92, 14), -0.5, 11, '#58616a', '#8f9599', FACADE.windows)
-  addDocks(p, random, trucks, part(facing(whole, 'east').f, 0, 0, whole.width, DHL.length), -1, 0.4)
+  // doors on the car park's side; no lorries stood there
+  for (const half of [low, tall]) addDocks(p, random, trucks, facing(half, 'east').f, -1, 0)
 }
 
 /** UPS: a long bar with two legs towards the road, doors all along them and trailers parked in rows. */
@@ -129,8 +124,7 @@ function addUps(p: MeshPainter, random: () => number, trucks: ParkedTruck[]): vo
   const site: Footprint = { x: UPS.x, z: UPS.z, length: 0, width: 0, heading: PARK_HEADING }
   const top = UPS.eavesM
   p.box(part(site, 0, 8, 336, 246), -0.5, PLOT_Y, TARMAC)
-  /** One wing from a0 to a1 along and b0 to b1 across. */
-  const wing = (a0: number, a1: number, b0: number, b1: number, panels: boolean) => {
+  const wing = ({ along: [a0, a1], across: [b0, b1], panels }: (typeof UPS.wings)[keyof typeof UPS.wings]) => {
     const f = part(site, (a0 + a1) / 2, (b0 + b1) / 2, a1 - a0, b1 - b0)
     p.walls(f, -0.5, 1, '#8b8f90')
     p.walls(f, 1, top - 2.4, '#d9dbd8', FACADE.cladding)
@@ -138,9 +132,9 @@ function addUps(p: MeshPainter, random: () => number, trucks: ParkedTruck[]): vo
     addRoof(p, random, f.width > f.length ? facing(f, 'west').f : f, top, '#d9dbd8', panels)
     return f
   }
-  const bar = wing(-146, 155, 73.7, 103, false)
-  wing(-146, 1.5, 21, 73.7, true)
-  const legs = [wing(-44, 1.5, -92, 21, true), wing(-146, -102, -92, 21, false)]
+  const bar = wing(UPS.wings.bar)
+  wing(UPS.wings.hall)
+  const legs = [wing(UPS.wings.westLeg), wing(UPS.wings.eastLeg)]
   addDocks(p, random, trucks, part(bar, 75, 0, 150, bar.width), -1, 0.45)
   for (const leg of legs) for (const side of ['west', 'east'] as const) {
     const { f, across } = facing(leg, side)
@@ -157,7 +151,7 @@ function addUps(p: MeshPainter, random: () => number, trucks: ParkedTruck[]): vo
 
 function addRoads(p: MeshPainter): void {
   const { north, south, single } = OCEAN_BOULEVARD
-  for (const { width, line } of ROADS) ribbon(p, smooth(line), width, ROAD_Y, ROAD)
+  for (const { width, line } of [...ROADS, ...BYPASS]) ribbon(p, smooth(line), width, ROAD_Y, ROAD)
   for (const line of [north, south]) ribbon(p, line, 8.4, ROAD_Y, ROAD)
   ribbon(p, single, 13, ROAD_Y, ROAD)
   // red lines along the kerbs: no stopping
@@ -168,7 +162,7 @@ function addRoads(p: MeshPainter): void {
     for (const { x, z, heading } of along(line, step, 30)) p.slab({ x, z, length: step / 3, width: 0.16, heading }, LINE_Y, colour)
   }
   for (const line of [north, south, single]) dash(line, 9)
-  for (const { line } of ROADS.slice(0, 4)) dash(line, 12)
+  for (const { line, dashed } of ROADS) if (dashed) dash(smooth(line), 12)
   for (const { x, z, radius } of ROUNDABOUTS) {
     const ring = (r: number): Line => Array.from({ length: 24 }, (_, i) => [x + r * Math.cos((i / 12) * Math.PI), z + r * Math.sin((i / 12) * Math.PI)] as const)
     plotOf(p, ring(radius), ROAD_Y + 0.02, ROAD)
@@ -181,7 +175,7 @@ const LAMP_BLUE = '#33436f'
 /** What lines Ocean Boulevard: blue lamp posts, the hedge and barrier between the carriageways, reeds and a silt fence. */
 function addRoadside(p: MeshPainter): void {
   const random = lcg(83)
-  const { north, single } = OCEAN_BOULEVARD
+  const { north, single, median } = OCEAN_BOULEVARD
   const lamps = [...along(beside(single, 10), 46, 12), ...along(beside(north, -8), 46, 12)].filter((at) => at.x < 2500)
   for (const { x, z, heading } of lamps) {
     const post: Footprint = { x, z, length: 0.24, width: 0.24, heading }
@@ -191,20 +185,19 @@ function addRoadside(p: MeshPainter): void {
     p.box(part(post, 0, -2.9, 0.3, 0.9), 9.85, 10.05, '#aeb4ba')
   }
   // between the carriageways
-  const median: Line = [[1766, 1049], [1862, 1050], [1938, 1052], [2013, 1053], [2090, 1061], [2210, 1081], [2300, 1094]]
   for (let i = 0; i + 1 < median.length; i++) {
-    p.box(between(median[i]!, median[i + 1]!, 1.3), 0, 0.95, '#59683a', '#6b7a42')
-    const rail = beside([median[i]!, median[i + 1]!], -1.1)
+    p.box(between(median[i]!, median[i + 1]!, 1.1), 0, 0.95, '#59683a', '#6b7a42')
+    const rail = beside([median[i]!, median[i + 1]!], -0.65)
     p.box(between(rail[0]!, rail[1]!, 0.12), 0.45, 0.78, '#a6abad')
   }
   // reeds in the ditch south of the road, up to the black fence of the building plot
-  const plot = BARE_PLOTS[0]!
-  p.box(between([plot[0]![0], plot[0]![1] + 3], [plot[1]![0], plot[1]![1] + 3], 0.15), 0, 1, '#23282b')
-  for (const aside of [-17, -19.5, -22, -25, -28]) {
+  const [[ax, az], [bx, bz]] = SOUTH_PLOT as readonly [Spot, Spot, ...Spot[]]
+  p.box(between([ax, az + 3], [bx, bz + 3], 0.15), 0, 1, '#23282b')
+  for (const aside of [-17, -19.5, -22.5, -26.5]) {
     let last: { foot: Point; tip: Point } | null = null
-    for (const { x, z } of along(beside(single, aside), 1.7, random())) {
-      const [px, pz] = [x + (random() - 0.5) * 0.8, z + (random() - 0.5) * 1.8]
-      if (inside(plot, px, pz - 4)) {
+    for (const { x, z } of along(beside(single, aside), 2.4, random())) {
+      const [px, pz] = [x + (random() - 0.5) * 1.1, z + (random() - 0.5) * 1.8]
+      if (inside(SOUTH_PLOT, px, pz - 4)) {
         last = null
         continue
       }
@@ -223,17 +216,21 @@ function addRoadside(p: MeshPainter): void {
 const CAR_PAINTS = ['#d9dbdc', '#1f2225', '#7d8388', '#2f4f86', '#a02a2a', '#e8e8e4', '#3a3f44', '#5c6f7e', '#9aa0a5'] as const
 
 function addCarParks(p: MeshPainter, random: () => number, cars: ParkedCar[]): void {
+  /** Clear of DHL's wall and doors, whose car park the map draws up to the building. */
+  const atDhl = (x: number, z: number) => {
+    const [dx, dz] = [x - DHL.x, z - DHL.z]
+    const [c, s] = [Math.cos(PARK_HEADING), Math.sin(PARK_HEADING)]
+    return Math.abs(dx * c - dz * s) < DHL.length / 2 + 9 && Math.abs(dx * s + dz * c) < (DHL.lowWidth + DHL.tallWidth) / 2 + 9
+  }
   for (const outline of CAR_PARKS) {
     plotOf(p, outline, PLOT_Y, TARMAC)
-    const xs = outline.map(([x]) => x)
-    const zs = outline.map(([, z]) => z)
-    const middle: Footprint = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2, length: 0, width: 0, heading: PARK_HEADING }
+    const middle: Footprint = { ...middleOf(outline), length: 0, width: 0, heading: PARK_HEADING }
     // pairs of rows nose to nose, an aisle of 6 m between the pairs
     for (let a = -110; a <= 110; a += 16) {
       for (const [row, yaw] of [[-2.6, Math.PI / 2], [2.6, -Math.PI / 2]] as const) {
         for (let b = -110; b <= 110; b += 2.6) {
           const [x, z] = footprintPoint(middle, a + row, b)
-          if (random() < 0.4 || ![-3, 3].every((d) => inside(outline, x + d, z + d) && inside(outline, x + d, z - d))) continue
+          if (random() < 0.4 || atDhl(x, z) || ![-3, 3].every((d) => inside(outline, x + d, z + d) && inside(outline, x + d, z - d))) continue
           cars.push({ x, z, yaw: yaw + PARK_HEADING, paint: pick(random, CAR_PAINTS) })
         }
       }
@@ -243,7 +240,7 @@ function addCarParks(p: MeshPainter, random: () => number, cars: ParkedCar[]): v
 
 function addTruckPark(p: MeshPainter, random: () => number, trucks: ParkedTruck[]): void {
   plotOf(p, TRUCK_PARK, PLOT_Y, TARMAC)
-  const middle: Footprint = { x: 2765, z: 977, length: 0, width: 0, heading: PARK_HEADING }
+  const middle: Footprint = { ...middleOf(TRUCK_PARK), length: 0, width: 0, heading: PARK_HEADING }
   for (const b of [-80, -45, -5, 30, 70]) {
     for (let a = -110; a <= 110; a += 4.4) {
       const [x, z] = footprintPoint(middle, a, b)

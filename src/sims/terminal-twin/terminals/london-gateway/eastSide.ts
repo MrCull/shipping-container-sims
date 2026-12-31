@@ -4,12 +4,12 @@
  */
 import { lcg } from '../../modules/backdropGeometry'
 import { FACADE, footprintPoint, type Footprint, type MeshPainter, type Point } from '../../modules/meshPainter'
-import { CHIMNEY_M, CHIMNEYS, CONDENSER, CORYTON, OLD_JETTY, TANKS, type Line } from './mapData'
-import { along, between } from './paint'
+import { CHIMNEY_M, CHIMNEYS, CONDENSER, CORYTON, OLD_JETTY, PIPE_RACK, TANK_BANK, TANKS } from './mapData'
+import { along, between, part } from './paint'
 
 /** An upright cylinder: on a tank a shallow cone and, on those near the port, a wind girder and a stair up the shell. */
 function addTank(p: MeshPainter, x: number, z: number, radius: number, height: number, colour: string, near: boolean): void {
-  const sides = near ? 28 : 14
+  const sides = near ? 28 : 12
   const at = (i: number, r: number, y: number): Point => [x + r * Math.cos((i / sides) * 2 * Math.PI), y, z - r * Math.sin((i / sides) * 2 * Math.PI)]
   for (let i = 0; i < sides; i++) {
     p.face([at(i, radius, -0.5), at(i + 1, radius, -0.5), at(i + 1, radius, height), at(i, radius, height)], colour)
@@ -30,10 +30,11 @@ function addTanks(p: MeshPainter): void {
     addTank(p, x, z, radius, height * (0.92 + 0.16 * random()), random() < 0.75 ? '#e8e8e3' : '#d3cfc0', x > 0)
   }
   // the low bank round the four big tanks nearest the yard
-  const bank: Footprint = { x: 318, z: 718, length: 122, width: 122, heading: -0.17 }
-  for (const [a, b, length, width] of [[0, -60, 122, 3], [0, 60, 122, 3], [-60, 0, 3, 122], [60, 0, 3, 122]] as const) {
-    const [x, z] = footprintPoint(bank, a, b)
-    p.box({ x, z, length, width, heading: bank.heading }, -0.5, 1.6, '#7c7f5c', '#7f8a5b')
+  const { sideM } = TANK_BANK
+  const bank: Footprint = { x: TANK_BANK.x, z: TANK_BANK.z, length: sideM, width: sideM, heading: TANK_BANK.heading }
+  for (const at of [-1, 1]) {
+    p.box(part(bank, 0, (at * sideM) / 2, sideM, 3), -0.5, 1.6, '#7c7f5c', '#7f8a5b')
+    p.box(part(bank, (at * sideM) / 2, 0, 3, sideM), -0.5, 1.6, '#7c7f5c', '#7f8a5b')
   }
 }
 
@@ -41,16 +42,12 @@ function addPowerStation(p: MeshPainter): void {
   const c = CONDENSER
   const heading = (c.degrees * Math.PI) / 180
   const f: Footprint = { x: c.x, z: c.z, length: c.length, width: c.width, heading }
-  const at = (a: number, b: number, length: number, width: number): Footprint => {
-    const [x, z] = footprintPoint(f, a, b)
-    return { x, z, length, width, heading }
-  }
   // the condenser: columns, the fan deck, and the ribbed wind wall above it
-  for (let a = -c.length / 2 + 2; a <= c.length / 2 - 2; a += (c.length - 4) / 6) for (const b of [-c.width / 2 + 2, 0, c.width / 2 - 2]) p.walls(at(a, b, 1.6, 1.6), -0.5, c.legsM, '#6d757a')
+  for (let a = -c.length / 2 + 2; a <= c.length / 2 - 2; a += (c.length - 4) / 6) for (const b of [-c.width / 2 + 2, 0, c.width / 2 - 2]) p.walls(part(f, a, b, 1.6, 1.6), -0.5, c.legsM, '#6d757a')
   p.box(f, c.legsM - 1.5, c.legsM, '#59626a')
   p.walls(f, c.legsM, c.topM, '#8b9498')
-  for (let a = -c.length / 2; a <= c.length / 2; a += c.length / 12) p.walls(at(a, 0, 0.8, c.width + 0.8), c.legsM, c.topM, '#6b757b')
-  for (let i = 0; i < 6; i++) p.roof(at(-c.length / 2 + (i + 0.5) * (c.length / 6), 0, c.length / 6 - 1, c.width), c.topM - 4, 3.5, '#70797e', 0)
+  for (let a = -c.length / 2; a <= c.length / 2; a += c.length / 12) p.walls(part(f, a, 0, 0.8, c.width + 0.8), c.legsM, c.topM, '#6b757b')
+  for (let i = 0; i < 6; i++) p.roof(part(f, -c.length / 2 + (i + 0.5) * (c.length / 6), 0, c.length / 6 - 1, c.width), c.topM - 4, 3.5, '#70797e', 0)
   for (const [x, z, length, width, degrees, height] of CORYTON) p.box({ x, z, length, width, heading: (degrees * Math.PI) / 180 }, -0.5, height, height > 15 ? '#9aa3a7' : '#c3c8c8', '#a9b0b2', FACADE.cladding)
   for (const [x, z] of CHIMNEYS) {
     const ring = (i: number, y: number): Point => [x + 3 * Math.cos((i / 10) * 2 * Math.PI), y, z - 3 * Math.sin((i / 10) * 2 * Math.PI)]
@@ -62,12 +59,8 @@ const RUST = ['#6b4a38', '#7a5743', '#5a4334'] as const
 
 /** The disused pipe rack that starts beside the bend of Ocean Boulevard: rusty frames, a few pipes, one lifted over the end. */
 function addPipeRack(p: MeshPainter): void {
-  const line: Line = [[720, 867], [432, 809]]
-  const f = between(line[0]!, line[1]!, 5)
-  const beam = (a: number, b: number, length: number, width: number, y0: number, y1: number, colour: string) => {
-    const [x, z] = footprintPoint(f, a, b)
-    p.box({ x, z, length, width, heading: f.heading }, y0, y1, colour)
-  }
+  const f = between(...PIPE_RACK, 5)
+  const beam = (a: number, b: number, length: number, width: number, y0: number, y1: number, colour: string) => p.box(part(f, a, b, length, width), y0, y1, colour)
   let i = 0
   for (let a = -f.length / 2; a <= f.length / 2; a += 9, i++) {
     for (const b of [-2.3, 2.3]) beam(a, b, 0.3, 0.3, -0.5, 6, RUST[i % 3]!)

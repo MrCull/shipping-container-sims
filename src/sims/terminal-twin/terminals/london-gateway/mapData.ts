@@ -48,19 +48,35 @@ export const SHEDS: readonly Shed[] = [
 
 /** [P] The tall half is 42 m high; [E] the lower half. Middle of both halves together, on the ground. */
 export const DHL = { x: 1040, z: 1089, length: 255, lowWidth: 84, tallWidth: 86, lowM: 24, tallM: 42 }
-export const UPS = { x: 2255, z: 1314, eavesM: 14 }
+/** Its wings run from `along` to `along` and `across` to `across` (m) from the middle, turned with the park. */
+export const UPS = {
+  x: 2255, z: 1314, eavesM: 14,
+  wings: {
+    bar: { along: [-146, 155], across: [73.7, 103], panels: false },
+    hall: { along: [-146, 1.5], across: [21, 73.7], panels: true },
+    westLeg: { along: [-44, 1.5], across: [-92, 21], panels: true },
+    eastLeg: { along: [-146, -102], across: [-92, 21], panels: false },
+  },
+} as const
 
 /** Roads: their middle line and width (m). */
-export const OCEAN_BOULEVARD: { north: Line; south: Line; single: Line } = {
+export const OCEAN_BOULEVARD: { north: Line; south: Line; single: Line; median: Line } = {
   north: [[1756, 1060], [1774, 1055], [1862, 1055], [1938, 1057], [2013, 1058], [2090, 1066], [2216, 1087], [2301, 1099], [2410, 1115], [2489, 1131], [2595, 1159], [2687, 1190], [2786, 1219], [2952, 1246], [3300, 1240]],
   south: [[1754, 1032], [1779, 1041], [1862, 1045], [1938, 1047], [2013, 1048], [2089, 1056], [2210, 1075], [2303, 1089], [2454, 1109], [2542, 1123], [2603, 1140], [2731, 1189], [2804, 1211], [2899, 1229], [3015, 1233], [3300, 1226]],
   single: [[1712, 1044], [1651, 1036], [916, 939], [834, 930]],
+  median: [[1766, 1049], [1862, 1050], [1938, 1052], [2013, 1053], [2090, 1061], [2210, 1081], [2300, 1094]],
 }
-export const ROADS: readonly { width: number; line: Line }[] = [
-  { width: 11, line: [[1735, 1070], [1727, 1108], [1696, 1328], [1668, 1497], [1662, 1545]] }, // Atlantic Avenue
-  { width: 10, line: [[1654, 1590], [1631, 1722], [1612, 1836], [1617, 1871]] },
-  { width: 9, line: [[1637, 1566], [1484, 1541], [1283, 1512], [1053, 1475], [943, 1457], [725, 1422]] }, // North Sea Crossing
-  { width: 9, line: [[806, 957], [783, 1049], [769, 1131], [738, 1320], [725, 1422]] }, // Baltic Avenue
+export interface Road {
+  width: number
+  line: Line
+  /** A dashed line down the middle. */
+  dashed?: true
+}
+export const ROADS: readonly Road[] = [
+  { dashed: true, width: 11, line: [[1735, 1070], [1727, 1108], [1696, 1328], [1668, 1497], [1662, 1545]] }, // Atlantic Avenue
+  { dashed: true, width: 10, line: [[1654, 1590], [1631, 1722], [1612, 1836], [1617, 1871]] },
+  { dashed: true, width: 9, line: [[1637, 1566], [1484, 1541], [1283, 1512], [1053, 1475], [943, 1457], [725, 1422]] }, // North Sea Crossing
+  { dashed: true, width: 9, line: [[806, 957], [783, 1049], [769, 1131], [738, 1320], [725, 1422]] }, // Baltic Avenue
   { width: 8, line: [[1684, 1571], [1742, 1590], [1800, 1580], [1890, 1595], [1935, 1610], [1960, 1650]] },
   { width: 7, line: [[1157, 1491], [1138, 1606], [1114, 1748], [1100, 1785]] }, // Channel Close
   { width: 7, line: [[1004, 1287], [750, 1246]] }, // Caspian Close
@@ -69,24 +85,29 @@ export const ROADS: readonly { width: number; line: Line }[] = [
   { width: 9, line: [[2534, 1303], [2539, 1262], [2554, 1187], [2575, 1130], [2602, 1041], [2615, 963], [2617, 904]] }, // Pacific Avenue
   { width: 7, line: [[405, 1315], [375, 1271], [361, 1218], [363, 1151], [378, 1088], [415, 864], [439, 750], [451, 666], [479, 545]] }, // Arctic Avenue
   { width: 8, line: [[-192, 1142], [-140, 1106], [-100, 1056], [20, 845], [28, 816], [12, 691], [26, 645], [77, 588]] }, // Barkers Boulevard
-  // the A1014, The Manorway: two carriageways, one lane each way east of Ziegler
-  { width: 9, line: [[1464, 1908], [1561, 1882], [1646, 1868], [1750, 1868], [1908, 1879], [2044, 1909], [2232, 1954], [2417, 2040], [2521, 2117], [2650, 2347], [2753, 2463], [2963, 2535]] },
-  { width: 9, line: [[1492, 1890], [1594, 1857], [1722, 1853], [1890, 1864], [2048, 1896], [2233, 1941], [2421, 2023], [2518, 2093], [2670, 2362], [2758, 2454], [2996, 2529]] },
-  { width: 10, line: [[1464, 1908], [1342, 1956], [1251, 1970], [1163, 1960], [1070, 1919], [961, 1842], [629, 1597], [453, 1466], [359, 1380], [288, 1314], [234, 1293], [174, 1290], [-116, 1323]] },
+]
+/** The A1014, The Manorway: two carriageways, one lane each way east of Ziegler. `belt`: the side its trees stand on (m, as `beside`). */
+export const BYPASS: readonly (Road & { belt: number })[] = [
+  { belt: -14, width: 9, line: [[1464, 1908], [1561, 1882], [1646, 1868], [1750, 1868], [1908, 1879], [2044, 1909], [2232, 1954], [2417, 2040], [2521, 2117], [2650, 2347], [2753, 2463], [2963, 2535]] },
+  { belt: 14, width: 9, line: [[1492, 1890], [1594, 1857], [1722, 1853], [1890, 1864], [2048, 1896], [2233, 1941], [2421, 2023], [2518, 2093], [2670, 2362], [2758, 2454], [2996, 2529]] },
+  { belt: -14, width: 10, line: [[1464, 1908], [1342, 1956], [1251, 1970], [1163, 1960], [1070, 1919], [961, 1842], [629, 1597], [453, 1466], [359, 1380], [288, 1314], [234, 1293], [174, 1290], [-116, 1323]] },
 ]
 export const ROUNDABOUTS: readonly { x: number; z: number; radius: number }[] = [
   { x: 1735, z: 1047, radius: 25 }, { x: 811, z: 934, radius: 25 }, { x: 1660, z: 1567, radius: 25 }, { x: -163, z: 1337, radius: 33 },
 ]
 
-/** Ground stripped for building, and the empty land east of the yard. */
+/** The plot between Ocean Boulevard and the railway; its first two corners are the edge on the road. */
+export const SOUTH_PLOT: Line = [[1736, 1011], [848, 876], [891, 592], [1787, 730]]
+/** Ground stripped for building. */
 export const BARE_PLOTS: readonly Line[] = [
-  [[1736, 1011], [848, 876], [891, 592], [1787, 730]],
+  SOUTH_PLOT,
   [[2001, 1377], [1727, 1331], [1767, 1112], [1812, 1072], [2045, 1086]],
   [[1331, 1286], [1328, 1303], [1676, 1344], [1711, 1110], [1691, 1068], [1660, 1056], [1233, 1000], [1190, 1263]],
 ]
-export const THAMES_HAVEN: Line = [[-75, 655], [-384, 560], [-565, 449], [-470, 262], [-87, 427], [-70, 540]]
+/** The empty land east of the yard, up to the port's workshop. */
+export const THAMES_HAVEN: Line = [[-75, 655], [-384, 560], [-565, 449], [-470, 262], [-150, 400], [-150, 500], [-72, 500]]
 /** The wood between the yard's east end and Thames Haven. */
-export const WOOD: Line = [[-75, 415], [-440, 245], [-390, 150], [-215, 75], [-160, 180], [-140, 330]]
+export const WOOD: Line = [[-150, 378], [-440, 245], [-390, 150], [-215, 75], [-160, 180], [-140, 330]]
 
 export const CAR_PARKS: readonly Line[] = [
   [[518, 737], [478, 728], [512, 572], [580, 587], [571, 624], [552, 620], [544, 655], [532, 672]], // the port's staff
@@ -114,6 +135,11 @@ export const TANKS: readonly (readonly [x: number, z: number, radius: number])[]
   [-1550, 356, 24], [-1551, 731, 9], [-1553, 755, 9], [-1554, 434, 24], [-1557, 241, 40], [-1568, 815, 15], [-1614, 691, 17], [-1616, 730, 17],
   [-1616, 351, 24], [-1621, 430, 24], [-1649, 711, 17],
 ]
+
+/** The low bank round the four big tanks nearest the yard: middle, and length of a side (m). */
+export const TANK_BANK = { x: 318, z: 718, sideM: 122, heading: -0.17 }
+/** The disused pipe rack, from the bend of Ocean Boulevard eastwards. */
+export const PIPE_RACK: readonly [Spot, Spot] = [[720, 867], [432, 809]]
 
 /** Coryton: middle, length, width (m), heading (degrees) and [E] height of the power station and what stands round it. */
 export const CORYTON: readonly (readonly [x: number, z: number, length: number, width: number, degrees: number, height: number])[] = [
