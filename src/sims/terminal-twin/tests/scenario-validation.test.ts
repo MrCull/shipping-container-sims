@@ -23,11 +23,11 @@ describe('validateScenario', () => {
     for (const [name, f] of Object.entries(fixtures)) expect({ name, errors: validateScenario(f).errors }).toEqual({ name, errors: [] })
   })
 
-  it('errors when the blocks need more frontage than the quay has (16 blocks need 512 m; quay is 400 m)', () => {
+  it('errors when the blocks need more frontage than the quay has (16 blocks need 496 m; quay is 400 m)', () => {
     const check = validateScenario(withBlocks(base(), 16, 400))
     expect(keys(check.errors)).toContain('setup.check.frontage')
     const msg = check.errors.find((e) => e.key === 'setup.check.frontage')!
-    expect(t(msg.key, msg.params)).toBe('16 blocks need 512 m of frontage; the quay is 400 m')
+    expect(t(msg.key, msg.params)).toBe('16 blocks need 496 m of frontage; the quay is 400 m')
     expect(keys(validateScenario(withBlocks(base(), 12, 400)).errors)).not.toContain('setup.check.frontage')
   })
 

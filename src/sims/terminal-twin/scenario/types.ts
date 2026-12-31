@@ -130,8 +130,21 @@ export interface BlockConfig {
   poweredRows?: number[]
 }
 
+/** Blocks at a fixed distance from each other, from a fixed place along the quay (m). */
+export interface YardPlacement {
+  /** Centre of the first block, from the quay's low-X end (north at TTI). */
+  firstBlockX: number
+  /** Centre to centre distance of neighbouring blocks. */
+  pitchM: number
+}
+
 export interface YardConfig {
   blocks: BlockConfig[]
+  /**
+   * Where the blocks stand along the quay when the setup dialog derives them (#563); absent = evenly spaced, centred on
+   * the quay, at most `BLOCK_PITCH_M` apart.
+   */
+  placement?: YardPlacement
   /**
    * ASCs per block (TT-08): 1 (default) or 2 sharing the block's rails
    * (waterside `<block>-ASC1`, landside `<block>-ASC2`).
@@ -189,6 +202,11 @@ export interface ApronLayout {
   queueZ: number
   /** Spacing of the spots of one queue area along X. */
   queuePitchM: number
+  /**
+   * How far a queue spot may lie from the STS or block it belongs to, either way along X (m); a spot with no room in reach is
+   * left out (#563). Absent = every area gets all its spots, in the next room towards +X however far that is.
+   */
+  queueReachM?: number
   /**
    * SHCs keep the room their bodies fill (`engine/shcClearance.ts`): a trip departs only once it stays clear of every
    * other SHC's plan, and goes in and out of the STS lanes clear of standing boxes. Absent = conflict zones alone.
@@ -518,6 +536,10 @@ export interface QuayConfig {
    * unchanged. It changes predictions only: the engine never waits for a predicted time.
    */
   planPace?: PlanPaceConfig
+  /** Cranes lay hatch covers clear of their neighbours' bays and start another bay when a neighbour holds them up (#563). Absent = off. */
+  workAroundNeighbours?: boolean
+  /** A ship waits for cranes about to come free when that gets it finished sooner than starting with fewer (#563). Absent = off. */
+  waitForCranes?: boolean
 }
 
 /** How discharge boxes are generated. */

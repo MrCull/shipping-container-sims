@@ -1176,7 +1176,9 @@ function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, fr
   const backing: AxisProfile = { vMax: cfg.reverseSpeedMps, accel: drive.accel, decel: drive.decel }
   const holding = graph.holding.find((h) => h.nodeId === from)
   if (holding) trip.driveThrough(backwards(graph, holding.backOut), backing, undefined, { reverseRuns: Infinity })
-  const path = landsideRoute(graph, holding ? (holding.backOut[holding.backOut.length - 1]) : from, rev.setupNode)
+  // through the junction: the next block's lane may start between the junction and the set-up point (#563)
+  const toJunction = landsideRoute(graph, holding ? (holding.backOut[holding.backOut.length - 1]) : from, graph.stallJunction[stallId])
+  const path = [...toJunction, ...rev.path.slice(0, -2).reverse()]
   trip.driveThrough(waypoints(graph, path).slice(1), drive)
   // the last run reaches the set-up point eastbound along the manoeuvring lane, through the junction
   const atJunction = trip.s - rev.edges[0].lengthM

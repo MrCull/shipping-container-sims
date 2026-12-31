@@ -36,7 +36,7 @@ import {
 } from './types'
 import { DEFAULT_WTP_PADS } from '../engine/yardLayout'
 import type { DecisionsConfig } from '../engine/decisions/types'
-import type { ContainerPropsConfig, DwellDistribution, EmptyPoolConfig, HatchConfig, VesselPlanningConfig, VesselSizeClass, YardStartConfig } from './types'
+import type { ContainerPropsConfig, DwellDistribution, EmptyPoolConfig, HatchConfig, VesselPlanningConfig, VesselSizeClass, YardPlacement, YardStartConfig } from './types'
 
 export { LINE_OWNER_PREFIX }
 
@@ -146,7 +146,7 @@ export function withYard(config: ScenarioConfig, setup: YardSetup): ScenarioConf
   next.yard = {
     blocks: setup.blocks.map((b, i) => {
       const kept = old[i]
-      lastX = kept?.x ?? lastX + BLOCK_PITCH_M
+      lastX = kept?.x ?? lastX + (config.yard?.placement?.pitchM ?? BLOCK_PITCH_M)
       return {
         id: kept?.id ?? `B${String(i + 1).padStart(2, '0')}`,
         x: lastX,
@@ -160,6 +160,7 @@ export function withYard(config: ScenarioConfig, setup: YardSetup): ScenarioConf
   }
   const ascsPerBlock = setup.ascsPerBlock ?? config.yard?.ascsPerBlock
   if (ascsPerBlock) next.yard.ascsPerBlock = ascsPerBlock
+  if (config.yard?.placement) next.yard.placement = { ...config.yard.placement }
   if (config.yard?.reserveShare) next.yard.reserveShare = config.yard.reserveShare
   if (config.yard?.loadReleaseAhead) next.yard.loadReleaseAhead = config.yard.loadReleaseAhead
   if (setup.start) {
@@ -368,6 +369,13 @@ export class ScenarioBuilder {
   yardReserve(share: number): this {
     this.config.yard ??= { blocks: [] }
     this.config.yard.reserveShare = share
+    return this
+  }
+
+  /** Where the setup dialog puts the blocks along the quay (#563); the blocks themselves keep the X they are given. */
+  yardPlacement(placement: YardPlacement): this {
+    this.config.yard ??= { blocks: [] }
+    this.config.yard.placement = placement
     return this
   }
 
