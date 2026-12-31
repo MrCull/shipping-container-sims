@@ -52,6 +52,7 @@ import type {
   ContainerState,
   LandsideKpiCounters,
   LandsideState,
+  RailTractorState,
   SimState,
   TruckLeg,
   TruckPlannedEvent,
@@ -98,6 +99,8 @@ const STATUS_AFTER: Record<PlannedType, TruckStatus | null> = {
   TruckRoutingToExit: 'routing-to-exit',
   TruckGateOut: null,
   TruckDeparted: null,
+  TruckRoutingToTrack: 'routing-to-track',
+  TruckAtTrack: 'at-track',
 }
 
 /** [A] Seconds between 'a truck is in the queue' and its first move: none. A truck that leaves the stall waits for no one. */
@@ -522,14 +525,18 @@ function scheduleNext(ctx: EngineContext, truck: TruckState): void {
       ctx.schedule(next.type, next.at, subjects, { ...base, holdingId: truck.holdingId as string })
       break
     case 'TruckRoutingToStall':
-      ctx.schedule(next.type, next.at, subjects, { ...base, stallId: truck.stallId as string, laneId: truck.laneId as string })
+      ctx.schedule(next.type, next.at, subjects, { ...base, stallId: truck.stallId as string, laneId: truck.laneId })
       break
     case 'TruckReversingIntoStall':
     case 'TruckAtStall':
       ctx.schedule(next.type, next.at, subjects, { ...base, stallId: truck.stallId as string })
       break
     case 'TruckRoutingToExit':
-      break // scheduled by planExit with its reservations
+    case 'TruckRoutingToTrack':
+      break // scheduled by planExit and planTrackTrip with their reservations
+    case 'TruckAtTrack':
+      ctx.schedule(next.type, next.at, subjects, { ...base, bayId: (truck.tractor as RailTractorState).bayId })
+      break
     case 'TruckGateOut':
       ctx.schedule(next.type, next.at, subjects, { ...base, laneId: truck.outLaneId as string, turnS: r3(next.at - (truck.gateInAt ?? next.at)) })
       break
@@ -540,7 +547,7 @@ function scheduleNext(ctx: EngineContext, truck: TruckState): void {
 }
 
 /** Common phase handling: pop the plan, set the status, schedule the next phase. */
-function advance(ctx: EngineContext, e: EventOf<PlannedType>): TruckState {
+export function advance(ctx: EngineContext, e: EventOf<PlannedType>): TruckState {
   const truck = ctx.state.trucks[e.payload.truckId]
   const head = truck.plan.shift()
   if (head?.type !== e.type) throw new Error(`${truck.id}: unexpected ${e.type} (planned ${head?.type ?? 'nothing'})`)
@@ -1065,6 +1072,7 @@ function reachableStall(ctx: EngineContext, truck: TruckState): (s: LandsideGrap
   if (!rerouting(ctx, truck)) return () => true
   const here = landside(ctx.state).stalls[truck.stallId as string]
   const from = graphOf(ctx).stalls.find((s) => s.id === here.id) as LandsideGraph['stalls'][number]
+  if (truck.tractor) return (s) => s.blockId !== here.blockId // its lane beside the track leads round to every block
   return (s) => s.x > from.x + 1e-9 && s.blockId !== here.blockId
 }
 
@@ -1100,6 +1108,7 @@ function touchHolding(state: SimState): void {
 
 /** TT-R18: a truck starts (`+1`) or ends (`-1`) a drive on the internal roads; `driveS` accumulates its inbound driving. */
 function driveStep(state: SimState, truck: TruckState, delta: 1 | -1, inbound: boolean): void {
+  if (truck.tractor) return
   const k = counters(state)
   k.roadBusyS += k.roadNow * (state.now - k.roadLastT)
   k.roadLastT = state.now
@@ -1263,10 +1272,13 @@ function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): 
   install(truck, trip, start)
   truck.nodeId = graph.stallNode[stallId]
   for (const job of Object.values(state.ascJobs)) if (job.truckId === truckId && job.kind === 'retrieve' && !job.landPad) job.stallId = stallId
-  const waited = state.now - (truck.gateInAt as number)
-  const k = counters(state)
-  k.stallAllocWaitSumS += waited
-  k.stallAllocWaitMaxS = Math.max(k.stallAllocWaitMaxS, waited)
+  // a tractor waits from when its box was on its trailer, or when it was called for one (`sendTractor`)
+  const waited = state.now - (truck.tractor ? truck.arrivedAt : (truck.gateInAt as number))
+  if (!truck.tractor) {
+    const k = counters(state)
+    k.stallAllocWaitSumS += waited
+    k.stallAllocWaitMaxS = Math.max(k.stallAllocWaitMaxS, waited)
+  }
   ctx.schedule('TruckStallAssigned', state.now, { equipment: [truck.id] }, {
     truckId,
     stallId,
@@ -1338,6 +1350,60 @@ function planExit(ctx: EngineContext, truck: TruckState): void {
     departAt: chosen.start,
     reservations,
   })
+}
+
+// ── the tractors of the rail terminal (#600, `trains.ts`) ───────────────────
+
+/**
+ * Send a tractor out of its bay: with the box on its trailer to a block that takes it (`way` in), or for a box of its train to the
+ * block that has it (`way` out). It waits for a place at the block ends in the same line as the trucks, in its bay, off the road.
+ */
+export function sendTractor(ctx: EngineContext, truck: TruckState, trainId: string, containerId: string, way: 'in' | 'out'): void {
+  const { state } = ctx
+  const tractor = truck.tractor as RailTractorState
+  tractor.box = { trainId, containerId }
+  tractor.trips++
+  state.containers[containerId].truckClaim = truck.id
+  Object.assign(truck, {
+    transaction: way === 'in' ? 'dropExport' : 'pickImport',
+    legs: [{ kind: way === 'in' ? 'drop' : 'pick', purpose: way === 'in' ? 'export' : 'import', containerId, done: false }],
+    status: 'waiting-for-stall',
+    arrivedAt: state.now,
+    stallAssignedAt: null,
+    serviceStartedAt: null,
+    interchangeDoneAt: null,
+  } satisfies Partial<TruckState>)
+  announcePicks(ctx, truck)
+  dispatchPicks(ctx, truck)
+  landside(state).stallWaiting.push(truck.id)
+  pumpStalls(ctx)
+}
+
+/** Plan and reserve the way from a block end to the tractor's own bay, which nobody else uses. */
+function planTrackTrip(ctx: EngineContext, truck: TruckState): void {
+  const { state } = ctx
+  const graph = graphOf(ctx)
+  const { bayId } = truck.tractor as RailTractorState
+  const stallId = truck.stallId as string
+  const bay = graph.track!.bays.find((b) => b.id === bayId)!
+  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [truck.nodeId])[0], isInstant(state), TRUCK_CORNER)
+  trip.mark('TruckRoutingToTrack')
+  trip.driveThrough(waypoints(graph, landsideRoute(graph, truck.nodeId, bay.nodeId)).slice(1), driveOf(ctx))
+  trip.mark('TruckAtTrack')
+  const windows = trip.windows()
+  const start = earliestStart(state, windows, state.now)
+  const reservations = reserve(state, truck.id, windows, start)
+  install(truck, trip, start)
+  truck.nodeId = bay.nodeId
+  ctx.schedule('TruckRoutingToTrack', start, { equipment: [truck.id], containers: truck.carrying ? [truck.carrying] : undefined }, { truckId: truck.id, stallId, bayId, departAt: start, reservations })
+}
+
+/** The truck has driven out of its transfer stall: the next one may have it. */
+function leaveStall(ctx: EngineContext, truck: TruckState, stallId: string): void {
+  const stall = landside(ctx.state).stalls[stallId]
+  if (stall.truckId === truck.id) stall.truckId = null
+  pumpStalls(ctx)
+  if (holdingOn(ctx)) pumpGate(ctx)
 }
 
 // ── jobs ────────────────────────────────────────────────────────────────────
@@ -1444,11 +1510,8 @@ export function legDone(ctx: EngineContext, truckId: string, containerId: string
   const truck = state.trucks[truckId]
   const leg = truck.legs.find((l) => l.containerId === containerId) as TruckLeg
   leg.done = true
-  const k = counters(state)
-  if (leg.kind === 'drop') {
-    k.boxesDropped++
-    delete state.containers[containerId].truckClaim // the box is in the yard now: other trucks may collect it later
-  } else k.boxesPicked++
+  if (!truck.tractor) counters(state)[leg.kind === 'drop' ? 'boxesDropped' : 'boxesPicked']++
+  if (leg.kind === 'drop') delete state.containers[containerId].truckClaim // the box is in the yard now: other trucks may collect it later
   if (truck.legs.every((l) => l.done)) {
     // #577: a carrier still stands over the trailer: the truck may go once it has driven clear (`truckPlaceCleared`)
     if (!placeBusy(state, truck.stallId as string)) finishInterchange(ctx, truck)
@@ -1459,7 +1522,7 @@ function finishInterchange(ctx: EngineContext, truck: TruckState): void {
   const { state } = ctx
   truck.interchangeDoneAt = state.now
   const serviceS = state.now - (truck.atStallAt as number)
-  counters(state).serviceSumS += serviceS
+  if (!truck.tractor) counters(state).serviceSumS += serviceS
   ctx.schedule('TruckInterchangeDone', state.now, { equipment: [truck.id] }, { truckId: truck.id, stallId: truck.stallId as string, serviceS: r3(serviceS) })
 }
 
@@ -1633,7 +1696,8 @@ export const landsideReactors: ReactorMap = {
     const truck = advance(ctx, e)
     const ls = landside(state)
     driveStep(state, truck, 1, true)
-    if (ls.inLanes[e.payload.laneId].truckId === truck.id) ls.inLanes[e.payload.laneId].truckId = null
+    const lane = e.payload.laneId === null ? undefined : ls.inLanes[e.payload.laneId]
+    if (lane?.truckId === truck.id) lane.truckId = null
     if (truck.holdingId !== null) {
       touchHolding(state)
       // driving out of the holding position frees it for the next admission
@@ -1656,8 +1720,7 @@ export const landsideReactors: ReactorMap = {
       // TT-R17: the box was fetched ahead of the truck, so service starts at once and the stall wait is zero
       truck.serviceStartedAt = e.t
       truck.status = 'being-served'
-      const k = counters(ctx.state)
-      k.stallWaitCount++
+      if (!truck.tractor) counters(ctx.state).stallWaitCount++
     }
     startInterchange(ctx, truck)
   },
@@ -1672,6 +1735,7 @@ export const landsideReactors: ReactorMap = {
     if (e.payload.early) return // TT-R17: the ASC fetches the box ahead of the truck; service starts when the truck is at its stall
     truck.serviceStartedAt = e.payload.departAt
     truck.status = 'being-served'
+    if (truck.tractor) return
     const waited = e.payload.departAt - (truck.atStallAt as number)
     const k = counters(state)
     k.stallWaitSumS += waited
@@ -1712,17 +1776,22 @@ export const landsideReactors: ReactorMap = {
   /** Every leg is done: plan the way out (the stall is released when the truck leaves it). */
   TruckInterchangeDone: (e, ctx) => {
     const truck = ctx.state.trucks[e.payload.truckId]
-    planExit(ctx, truck)
+    if (truck.tractor) planTrackTrip(ctx, truck)
+    else planExit(ctx, truck)
+  },
+
+  TruckRoutingToTrack: (e, ctx) => {
+    const truck = advance(ctx, e)
+    truck.stallId = null
+    truck.atStallAt = null
+    leaveStall(ctx, truck, e.payload.stallId)
   },
 
   TruckRoutingToExit: (e, ctx) => {
     const { state } = ctx
     const truck = advance(ctx, e)
     driveStep(state, truck, 1, false)
-    const stall = landside(state).stalls[e.payload.stallId]
-    if (stall.truckId === truck.id) stall.truckId = null
-    pumpStalls(ctx)
-    if (holdingOn(ctx)) pumpGate(ctx)
+    leaveStall(ctx, truck, e.payload.stallId)
   },
 
   TruckGateOut: (e, ctx) => {

@@ -6,7 +6,7 @@
 import type { ExitRoadConfig } from '../../scenario/types'
 import type { TerminalLayout } from '../types'
 import { TTI_BLOCKS, TTI_REEFER_RACKS } from './constants'
-import { TTI_LAYOUT_TODAY, TTI_PLAN_PACE } from './layout.today'
+import { TTI_LAYOUT_TODAY, TTI_PLAN_PACE, TTI_RAIL } from './layout.today'
 
 /** [V] 22 blocks with two yard cranes each. [A] The six new ones stand south of today's, at the same pitch and of the same size. */
 export const TTI_2028_BLOCKS = 22
@@ -25,11 +25,16 @@ export const TTI_2028_REEFER_RACKS: Record<string, number> = {
 /** [A] The way out to the Isla Verde road: between the scrub and the field north of it and the tank farm south of it, then behind the farm. */
 const EXIT_ROAD: ExitRoadConfig = { z: 635, toX: 1160 }
 
+/**
+ * [A] Today's train and reach stackers. No shuttle carrier serves the land side any more, so terminal tractors with trailers run the
+ * boxes (#600), as Ineco describes for the rail terminal beside TTI; how many: five for each stacker.
+ */
+const RAIL: TerminalLayout['rail'] = { ...TTI_RAIL!, rowPlaces: undefined, carriers: { kind: 'tractors', count: 10 } }
+
 export const TTI_LAYOUT_2028: TerminalLayout = {
   ...TTI_LAYOUT_TODAY,
   truckArea: undefined,
-  // no trains yet: they need another way between the yard and the track once no shuttle carrier serves the land side (#600)
-  rail: undefined,
+  rail: RAIL,
   sts: TTI_2028_STS,
   blocks: TTI_2028_BLOCKS,
   reeferRacks: TTI_2028_REEFER_RACKS,

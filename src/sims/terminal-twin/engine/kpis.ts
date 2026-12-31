@@ -548,7 +548,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
   const landside: LandsideKpiReport | undefined = ls && {
     trucksIn: ls.trucksIn,
     trucksOut: ls.trucksOut,
-    trucksInside: Object.keys(state.trucks).length,
+    trucksInside: Object.values(state.trucks).filter((t) => !t.tractor).length,
     gateQueue: state.landside?.queue.length ?? 0,
     gateQueueMax: ls.gateQueueMax,
     turnTimeS: { mean: ls.trucksOut > 0 ? r3(ls.turnSumS / ls.trucksOut) : 0, max: r3(ls.turnMaxS) },

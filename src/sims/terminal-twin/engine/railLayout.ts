@@ -9,12 +9,16 @@
  *          ───────◊────────◊───       the reach stackers' lane, each keeps to its own section
  *   ══════▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬════►   the track: a train comes in from the east and leaves the same way
  *
+ * With terminal tractors (`rail.carriers`, #600) the row is not on the ground: its places are the bays where the tractors' trailers
+ * stand (`LandsideGraph.track`), and the stackers lift between trailer and wagon.
+ *
  * A wagon has decks (one, or two on a well wagon) and each deck has 20 ft lengths. Loading, drawing and the rules read the
  * wagon type, so a double-stacked train is no special case.
  */
 import type { ContainerSize, RailConfig, ScenarioConfig, WagonType } from '../scenario/types'
 import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
 import { landCarrierGraphOf, type LandPadLayout } from './landCarrierGraph'
+import { hasLandside, landsideGraphOf, railTractorsOf, type LandsideGraph } from './landsideGraph'
 
 export interface WagonSpec {
   /** Coupler to coupler (m). */
@@ -89,6 +93,8 @@ export interface RailLayout {
   borders: number[]
   /** The places of the row, per section. */
   rowOf: LandPadLayout[][]
+  /** The row's places are trailers in their bays (#600), not places on the ground. */
+  onTrailers: boolean
 }
 
 /** No train arrives earlier than this after the start (s): its boxes need time to come out of the stacks. */
@@ -103,8 +109,9 @@ export function railLayoutOf(config: ScenarioConfig): RailLayout | null {
 }
 
 function build(config: ScenarioConfig): RailLayout | null {
-  const row = landCarrierGraphOf(config)?.row
   const rail = config.rail
+  const onTrailers = railTractorsOf(config) !== null
+  const row = onTrailers ? (hasLandside(config) ? landsideGraphOf(config).track?.bays : undefined) : landCarrierGraphOf(config)?.row
   if (!rail || !row || row.length === 0) return null
   const spec = WAGONS[rail.wagonType]
   const trainM = rail.wagons * spec.pitchM
@@ -118,7 +125,7 @@ function build(config: ScenarioConfig): RailLayout | null {
   const rowOf = Array.from({ length: rail.stackers }, (_, s) => row.filter((p) => borders.filter((b) => p.x > b).length === s))
   const trackZ = rowZ + 2 * REACH_M
   const tracksZ = Array.from({ length: rail.tracks ?? 1 }, (_, k) => trackZ + k * TRACK_PITCH_M)
-  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0: mid - trainM / 2, trainM, spec, borders, rowOf }
+  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0: mid - trainM / 2, trainM, spec, borders, rowOf, onTrailers }
 }
 
 /** Centre of a box of `size` on a wagon place, along the track (x), for a train standing at its place. */
@@ -152,4 +159,15 @@ export function railDefaults(rail: RailConfig) {
     checksS: rail.checksS ?? 1200,
     connectorS: rail.connectorS ?? 60,
   }
+}
+
+/** Where the trucks' way out crosses the track (#600): the zones a train takes for itself while it passes, and between which x they lie. Null when nothing crosses. */
+export function railCrossingOf(layout: RailLayout, graph: LandsideGraph): { zones: string[]; x0: number; x1: number } | null {
+  const over = graph.edges.filter((e) => {
+    const [a, b] = [graph.nodes[e.from], graph.nodes[e.to]]
+    return e.axis === 'z' && e.zone !== null && a.x > layout.trainX0 + layout.trainM && (a.z - layout.trackZ) * (b.z - layout.trackZ) <= 0
+  })
+  if (over.length === 0) return null
+  const xs = over.map((e) => graph.nodes[e.from].x)
+  return { zones: [...new Set(over.map((e) => e.zone as string))], x0: Math.min(...xs), x1: Math.max(...xs) }
 }

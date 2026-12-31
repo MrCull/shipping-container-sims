@@ -11,7 +11,7 @@ import { HASH_SEED, type HashState } from './hash'
 import type { MotionSegment } from './kinematics'
 import { createHatchPanels, hatchEnabled, hatchLaydownProblems } from './hatch'
 import { laneGraphOf, validateLaneLayout } from './laneGraph'
-import { hasLandside, landsideGraphOf } from './landsideGraph'
+import { hasLandside, landsideGraphOf, railTractorId } from './landsideGraph'
 import { DAY_S, kpiClockOf } from './kpi/clock'
 import { landCarrierGraphOf } from './landCarrierGraph'
 import { FIRST_TRAIN_S, railDefaults, railLayoutOf, sectionMiddle, type RailLayout } from './railLayout'
@@ -454,6 +454,8 @@ export interface TruckLeg {
  * → being-served (the landside ASC works the chassis) → routing-to-exit → (gone: removed at TruckDeparted).
  * With stall admission (TT-R16, `config.landside.holding`) a truck with a reserved stall goes on to routing-to-stall at
  * once, and one without drives to a holding position: in-lane → routing-to-holding → holding → routing-to-stall.
+ * A terminal tractor of the rail terminal (#600, `TruckState.tractor`) goes round for ever: at-track (its trailer stands in its bay)
+ * → routing-to-stall → at-stall → being-served → routing-to-track → at-track.
  */
 export type TruckStatus =
   | 'queued'
@@ -465,6 +467,8 @@ export type TruckStatus =
   | 'at-stall'
   | 'being-served'
   | 'routing-to-exit'
+  | 'routing-to-track'
+  | 'at-track'
 
 /** One planned phase event of a truck's trip (the next one is scheduled by the previous). */
 export interface TruckPlannedEvent {
@@ -478,14 +482,28 @@ export interface TruckPlannedEvent {
     | 'TruckRoutingToExit'
     | 'TruckGateOut'
     | 'TruckDeparted'
+    | 'TruckRoutingToTrack'
+    | 'TruckAtTrack'
   at: number
   segments: MotionSegment[]
   /** TruckGateIn: the processing time spent at the kiosk (s). */
   processingS?: number
 }
 
+/** What makes a truck a terminal tractor of the rail terminal (#600). */
+export interface RailTractorState {
+  /** Its own bay beside the track, a place of the row, and the reach stacker whose section that is in. */
+  bayId: string
+  section: number
+  /** The train box it is out for or has on its trailer, or the one a stacker is about to set on it; null = it stands empty and free. */
+  box: { trainId: string; containerId: string } | null
+  trips: number
+}
+
 export interface TruckState {
   id: string
+  /** Set on the tractors that run the train's boxes (#600): they never leave, and no truck figure counts them. */
+  tractor?: RailTractorState
   transaction: TruckTransactionKind
   legs: TruckLeg[]
   status: TruckStatus
@@ -1390,7 +1408,46 @@ function initRail(state: SimState, config: ScenarioConfig, seed: number): void {
   )
   const layout = railLayoutOf(config) as RailLayout
   const stackers = Array.from({ length: rail.stackers }, (_, section): StackerState => ({ id: `RS${section + 1}`, section, status: 'idle', x: sectionMiddle(layout, section), carrying: null, lift: null, motion: [], lifts: 0, busyS: 0 }))
+  layout.rowOf.forEach((bays, section) => {
+    if (!layout.onTrailers || !state.landside) return
+    for (const bay of bays) {
+      const id = railTractorId(bay.index)
+      state.trucks[id] = makeRailTractor(id, bay.id, section)
+    }
+  })
   state.rail = { rngState: streamSeedState(seed, 'rail'), trains: Object.fromEntries(trains.map((t) => [t.id, t])), stackers: Object.fromEntries(stackers.map((s) => [s.id, s])) }
+}
+
+/** A tractor with its empty trailer in its bay. */
+function makeRailTractor(id: string, bayId: string, section: number): TruckState {
+  return {
+    id,
+    tractor: { bayId, section, box: null, trips: 0 },
+    transaction: 'dropExport',
+    legs: [],
+    status: 'at-track',
+    arrivedAt: 0,
+    queueIndex: 0,
+    laneId: null,
+    outLaneId: null,
+    stallId: null,
+    holdingId: null,
+    holdingAt: null,
+    heldOutside: false,
+    nodeId: `ls:${bayId}`,
+    carrying: null,
+    gateStartedAt: null,
+    gateInAt: null,
+    stallAssignedAt: null,
+    booked: false,
+    driveS: 0,
+    driveSince: null,
+    atStallAt: null,
+    serviceStartedAt: null,
+    interchangeDoneAt: null,
+    motion: [],
+    plan: [],
+  }
 }
 
 /** Landside state: own RNG stream, the gate lanes, the stalls, KPI counters; pool boxes get their pickup dwell. */
@@ -1705,7 +1762,7 @@ export function createInitialState(
     state.kpis.yard = yard
     state.kpis.horizontal = horizontal
     if (subsystems.landside !== 'off' && config.landside) initLandside(state, config, seed)
-    if (state.landside?.gateArea && config.rail) initRail(state, config, seed)
+    if (state.landside && railLayoutOf(config)) initRail(state, config, seed)
     // export boxes booked to the vessels start in the stacks
     for (const p of exportPlacement.values()) {
       const blk = state.yardBlocks[p.blockId]
