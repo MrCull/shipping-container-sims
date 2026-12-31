@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.92.0.
+Checked against ENGINE_VERSION 0.93.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -111,7 +111,10 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
 - **Pre-fill ignores load order**, so many export retrievals are buried; `grouped` and `pod-weight` reduce, not remove, rehandles.
 - **Mixed lines in the pre-fill (#163)**: filler imports group by flow, not line; empties keep to blocks by size and ISO
   type (each empty stack still one line). The run-time `grouped` strategy keeps its groups.
-- **Reefers** go only to powered rows below tier 5 (`REEFER_MAX_TIERS` 4); TTI preset values are unverified.
+- **Reefers** go only beside racks or to powered rows, below tier 5 (`REEFER_MAX_TIERS` 4); the TTI share is unverified.
+- **A block with racks is two yards in one (#565)**: ask for room with the box (`blockRoom(ctx, blockId, box)`), and take the
+  places from `blockCells` and Z from `bayZ` / `stacksEndZ`, never from `bays * rows * tiers` or `bays * BAY_PITCH_M`. A block can have
+  thousands of free cells and none for a 20 ft reefer (every stack there holds 40s): sent there, it blocks its pad for good.
 
 ## Landside
 

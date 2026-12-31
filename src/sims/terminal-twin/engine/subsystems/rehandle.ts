@@ -13,8 +13,8 @@ import { incomingLandBoxes } from './landCarriers'
 import type { RehandleCandidate } from '../decisions/types'
 import { compareKeys, loadSequenceKey } from '../../scenario/exportYard'
 import type { ScenarioConfig } from '../../scenario/types'
-import type { AscJob, SimState, YardSlotState } from '../state'
-import { blockSpecs, candidateSlots, reeferFields, stackIndex, type BlockSpec } from '../yardLayout'
+import type { AscJob, ContainerState, SimState, YardSlotState } from '../state'
+import { blockSpecs, boxSpan, candidateSlots, fitsRacks, reeferFields, stackIndex, tierLimit, type BlockSpec } from '../yardLayout'
 import { columnKey, stackSpansOf, yardIndexOf } from '../yardIndex'
 
 /** Columns ("bay-row") a slot covers. */
@@ -231,14 +231,14 @@ export function rehandleRoomFor(state: SimState, block: BlockSpec, job: AscJob, 
   // TT-215: the room is already promised to the picks of trucks that hold a stall of this block: their blockers still have
   // to go somewhere, and the stacks they are dug out of are no target either. Without this, each admitted pick saw the
   // same free cells and the picks together overcommitted the block (a deadlock on rehandle room)
-  const spans = blockers.map((b) => b.span)
+  const boxes: Pick<ContainerState, 'size' | 'reefer'>[] = blockers.map((b) => state.containers[b.containerId as string])
   for (const other of Object.values(state.ascJobs)) {
     if (other === job || other.kind !== 'retrieve' || other.truckId === undefined || other.blockId !== block.id) continue
     if (other.truckId === job.truckId || (!pickAdmitted(state, other) && other.truckId !== admitting)) continue
     const s = retrievalSlot(state, other)
     if (!s) continue
     for (const b of blockersOf(state, s)) {
-      spans.push(b.span)
+      boxes.push(state.containers[b.containerId as string])
       for (const c of columnsOfSlot(b)) forbidden.add(c)
     }
   }
@@ -250,31 +250,33 @@ export function rehandleRoomFor(state: SimState, block: BlockSpec, job: AscJob, 
   if (admitting !== undefined) dropping.add(admitting)
   dropping.delete(job.truckId ?? '')
   // #577: boxes land-side carriers are bringing to the block
-  for (const id of incomingLandBoxes(state, block.id)) spans.push(state.containers[id].size === '20' ? 1 : 2)
+  for (const id of incomingLandBoxes(state, block.id)) boxes.push(state.containers[id])
   for (const id of dropping)
-    for (const l of state.trucks[id]?.legs ?? []) if (l.kind === 'drop' && !l.done) spans.push(state.containers[l.containerId].size === '20' ? 1 : 2)
-  return placesFor(state, block, spans, forbidden)
+    for (const l of state.trucks[id]?.legs ?? []) if (l.kind === 'drop' && !l.done) boxes.push(state.containers[l.containerId])
+  return placesFor(state, block, boxes, forbidden)
 }
 
 /**
- * Can boxes of these lengths all be stacked in the block's stacks outside `forbidden` (columns `bay-row`)? A greedy
+ * Can these boxes all be stacked in the block's stacks outside `forbidden` (columns `bay-row`)? A greedy
  * packing under the stacking rules (`candidateSlots`): a stack takes the length of its bottom box, a 40 ft box needs
  * two neighbouring stacks of equal height and length (or both empty), up to the tier limit. 40 ft boxes go first and
  * prefer stacks already locked to their length, so empty stacks stay free for either length.
+ * Beside reefer racks only reefers find a place, and they only there.
  */
-function placesFor(state: SimState, block: BlockSpec, spans: number[], forbidden: Set<string>): boolean {
+function placesFor(state: SimState, block: BlockSpec, boxes: readonly Pick<ContainerState, 'size' | 'reefer'>[], forbidden: Set<string>): boolean {
   const yard = state.yardBlocks[block.id]
   const lock = stackSpansOf(state, block.id)
   const height = yard.heights.slice()
-  const ok = (bay: number, row: number): boolean => !forbidden.has(`${bay}-${row}`) && height[stackIndex(yard, bay, row)] < block.tiers
-  for (const span of [...spans].sort((x, y) => y - x)) {
+  const ok = (bay: number, row: number): boolean => !forbidden.has(`${bay}-${row}`) && height[stackIndex(yard, bay, row)] < tierLimit(block, bay)
+  const list = boxes.map((b) => ({ span: boxSpan(b.size), reefer: b.reefer === true }))
+  for (const { span, reefer } of list.sort((x, y) => y.span - x.span)) {
     let placed = false
     if (span === 1) {
       for (const want of [1, 0]) {
         for (let bay = 1; bay <= block.bays && !placed; bay++)
           for (let row = 1; row <= block.rows && !placed; row++) {
             const i = stackIndex(yard, bay, row)
-            if (!ok(bay, row) || lock[i] !== want) continue
+            if (!ok(bay, row) || lock[i] !== want || !fitsRacks(block, bay, 1, reefer)) continue
             height[i]++
             lock[i] = 1
             placed = true
@@ -287,7 +289,7 @@ function placesFor(state: SimState, block: BlockSpec, spans: number[], forbidden
           for (let row = 1; row <= block.rows && !placed; row++) {
             const i = stackIndex(yard, bay, row)
             const j = stackIndex(yard, bay + 1, row)
-            if (!ok(bay, row) || !ok(bay + 1, row) || lock[i] !== want || lock[j] !== want || height[i] !== height[j]) continue
+            if (!ok(bay, row) || !ok(bay + 1, row) || lock[i] !== want || lock[j] !== want || height[i] !== height[j] || !fitsRacks(block, bay, 2, reefer)) continue
             height[i]++
             height[j]++
             lock[i] = lock[j] = 2

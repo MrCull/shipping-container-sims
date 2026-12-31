@@ -5,7 +5,7 @@
  * by day and by night and needs no light or shadow of its own.
  */
 import * as THREE from 'three'
-import { STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph } from '../engine'
+import { STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ } from '../engine'
 import { ASC, SHC, STS } from './equipmentDims'
 import { surfaceTextures } from './surfaceTextures'
 import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
@@ -109,7 +109,7 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
     const [a, b] = [sorted[i], sorted[i + 1]]
     if (b.x - a.x < ASC.span + 6) continue
     const z0 = a.firstBayZ
-    const length = (a.bays - 1) * 6.7
+    const length = bayZ(a, a.bays) - z0
     out.push({ kind: 'drain', x: (a.x + b.x) / 2 + 1.6, z: z0 + length / 2, length, width: 0.4, alongX: false, strength: 0.35 })
   }
   if (!landside) return out

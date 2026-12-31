@@ -3,7 +3,7 @@
  * yard blocks, transfer stalls, WTP pads, the gate, STS cranes, SHCs, ASCs and vessels. Null only for unknown ids.
  */
 import { describe, expect, it } from 'vitest'
-import { transferStallId } from '../engine'
+import { transferStallId, bayZ } from '../engine'
 import { SceneModel } from '../modules/sceneModel'
 import { presets, TTI_PRESET_NAME } from '../scenario/presets'
 import { fixtures } from '../scenario/fixtures'
@@ -48,8 +48,8 @@ describe.each(cases)('entityCentre on the %s', (_name, make) => {
   it('puts a block, stall, pad and the gate at their centres', () => {
     const b = model.entityCentre(block.id, T)!
     expect(b.x).toBeCloseTo(block.x, 6)
-    // centre of the stacked bays (bay pitch 6.7 m, bay 1 at firstBayZ)
-    expect(b.z).toBeCloseTo(block.firstBayZ + ((block.bays - 1) * 6.7) / 2, 6)
+    // centre of the stacked bays (the racks between them included)
+    expect(b.z).toBeCloseTo((bayZ(block, 1) + bayZ(block, block.bays)) / 2, 6)
     const stall = model.landside!.stalls[0]
     const s = model.entityCentre(stall.id, T)!
     expect([s.x, s.z]).toEqual([stall.x, stall.z])

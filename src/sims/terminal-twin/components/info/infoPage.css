@@ -281,3 +281,12 @@ button.row:hover {
   border-radius: 2px;
   background: var(--box);
 }
+
+/* Places for refrigerated boxes in a picture of a block, and the racks between them. */
+.reefer-places {
+  fill: color-mix(in srgb, var(--tt-text) 12%, transparent);
+}
+
+.rack {
+  fill: var(--tt-text);
+}

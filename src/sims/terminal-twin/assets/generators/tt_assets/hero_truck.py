@@ -23,7 +23,7 @@ import math
 
 from . import truck as T
 from . import truck_meta as TM
-from .blender import empty, textured_material
+from .blender import bake_occlusion, empty
 
 TYRE_SEGS = 24
 LUGS = 14          # tread lugs per tyre half
@@ -63,7 +63,7 @@ def tyre(p, yc, width, outer):
     # rim: dished white disc and a ring of wheel nuts on the outer face
     face = 'a+' if outer > 0 else 'a-'
     yf = yc + outer * 0.8 * w
-    p.revolve((0, 0, 0), 'y', [(0.27, yf, 'r', 'white'), (0.27, yf + outer * 0.012, face, 'white'), (0.1, yf + outer * 0.012, face, 'white')], 16, lambda k, e: 'white')
+    p.revolve((0, 0, 0), 'y', [(0.27, yf, 'r', 'grey'), (0.27, yf + outer * 0.012, face, 'grey'), (0.1, yf + outer * 0.012, face, 'grey')], 16, lambda k, e: 'grey')
     for i in range(NUTS):
         a = i * 2 * math.pi / NUTS
         x, z = 0.17 * math.cos(a), 0.17 * math.sin(a)
@@ -149,67 +149,7 @@ def chassis_mesh():
 
 # ---- tractor -----------------------------------------------------------------
 def tractor_mesh(cab):
-    c = T.CABS[cab]
-    H, x0, x1 = c['height'], c['x0'], T.CAB_X1
-    p = T.tractor_mesh(cab, 0)
-    lower_top = 2.05
-    top = H - (0.32 if c['sleeper'] else 0.2)
-    win_top = top - 0.12
-    # glazing: windscreen seals along the pillars and the bottom edge, side-window frames
-    for sy in (-1, 1):
-        p.beam((x1 + 0.01, sy * 1.15, lower_top - 0.05), (x1 - 0.19, sy * 1.15, top), 0.06, 0.04, 'black')
-        p.box((x1 - 1.62, sy * 1.25, win_top), (x1 - 0.23, sy * 1.25 + sy * 0.02, win_top + 0.04), 'black', ('+y' if sy > 0 else '-y', '+z', '-z'))
-        p.box((x1 - 1.62, sy * 1.25, 1.68), (x1 - 0.23, sy * 1.25 + sy * 0.02, 1.72), 'black', ('+y' if sy > 0 else '-y', '+z', '-z'))
-        p.box((x1 - 0.66, sy * 1.25, 1.72), (x1 - 0.63, sy * 1.25 + sy * 0.02, win_top), 'black', ('+y' if sy > 0 else '-y', '+x', '-x'))  # quarter-light bar
-    p.box((x1 - 0.005, -1.15, lower_top - 0.08), (x1 + 0.02, 1.15, lower_top - 0.04), 'black', ('+x', '+z'))
-    # wipers: pivots and blades along the bottom of the screen
-    for sy in (-0.55, 0.45):
-        p.revolve((x1 + 0.02, sy, lower_top - 0.02), 'x', [(0.03, 0.0, 'r', 'dark'), (0.03, 0.03, 'a+', 'dark'), (0.0, 0.03, 'a+', 'dark')], 6, lambda k, e: 'dark')
-        p.beam((x1 + 0.025, sy - 0.05, lower_top + 0.02), (x1 - 0.02, sy + 0.55, lower_top + 0.3), 0.02, 0.025, 'black')
-    # mirrors: housings with glass faces, lower arm, kerb mirror over the right (passenger) door
-    for sy in (-1, 1):
-        p.lens((x1 - 0.51, sy * 1.52, 2.3), (0.004, 0.05, 0.62), 'glass', 'x', -1)
-        p.lens((x1 - 0.46, sy * 1.35, 1.675), (0.004, 0.05, 0.22), 'glass', 'x', -1)
-        p.beam((x1 - 0.4, sy * 1.26, 1.9), (x1 - 0.4, sy * 1.5, 2.0), 0.035, 0.035, 'zinc')
-        p.box((x1 - 0.52, sy * 1.52 - 0.035, 2.63), (x1 - 0.28, sy * 1.52 + 0.035, 2.67), 'cab_dark')
-    p.beam((x1 - 0.2, -1.1, H - 0.05), (x1 - 0.05, -1.3, H - 0.25), 0.035, 0.035, 'zinc')
-    p.box((x1 - 0.12, -1.4, H - 0.5), (x1 - 0.02, -1.22, H - 0.25), 'dark')
-    # grille: surround, vertical bars between the slats, badge bar under the wordmark
-    for y0, y1, z0, z1 in ((-0.65, 0.65, 1.75, 1.79), (-0.65, 0.65, 1.04, 1.08), (-0.66, -0.62, 1.04, 1.79), (0.62, 0.66, 1.04, 1.79)):
-        p.box((x1 - 0.01, y0, z0), (x1 + 0.05, y1, z1), 'cab_dark', ('+x', '+y', '-y', '+z', '-z'))
-    for i in range(9):
-        y = -0.52 + i * 0.13
-        p.box((x1 + 0.03, y - 0.008, 1.1), (x1 + 0.04, y + 0.008, 1.27), 'dark', ('+x', '+y', '-y'))
-        p.box((x1 + 0.03, y - 0.008, 1.55), (x1 + 0.04, y + 0.008, 1.73), 'dark', ('+x', '+y', '-y'))
-    p.box((x1 + 0.03, -0.45, 1.29), (x1 + 0.045, 0.45, 1.31), 'zinc', ('+x', '+z', '-z'))
-    # steps and handles: tread strips on both steps, grab handles on the A-pillars and the rear cab corners
-    for sy in (-1, 1):
-        for z in (0.56, 0.86):
-            for k in range(4):
-                xs = x1 - 0.9 + k * 0.17
-                p.box((xs, sy * 1.16, z), (xs + 0.06, sy * 1.44, z + 0.008), 'black', ('+z', '+x', '-x'))
-        p.beam((x1 - 0.17, sy * 1.28, 1.1), (x1 - 0.17, sy * 1.28, 1.95), 0.03, 0.03, 'zinc')
-        for z in (1.1, 1.95):
-            p.beam((x1 - 0.17, sy * 1.25, z), (x1 - 0.17, sy * 1.28, z), 0.025, 0.025, 'zinc')
-        p.beam((x0 + 0.08, sy * 1.27, 1.2), (x0 + 0.08, sy * 1.27, 1.9), 0.03, 0.03, 'zinc')
-    # exhaust: perforated heat shield, clamps, tail pipe and rain cap (below the stack top)
-    ex, ey, ez = x0 - 0.25, -1.0, 1.0
-    p.revolve((ex, ey, ez), 'z', [(0.085, 0.6, 'r', 'steel'), (0.085, 1.5, 'a+', 'steel'), (0.065, 1.5, 'a+', 'steel')], 10, lambda k, e: 'steel' if k % 2 else 'zinc', phase=-math.pi / 2)
-    for h in (0.55, 1.55, H - 1.6):
-        p.revolve((ex, ey, ez + h), 'z', [(0.07, 0.0, 'r', 'dark'), (0.07, 0.04, 'a+', 'dark'), (0.06, 0.04, 'a+', 'dark')], 8, lambda k, e: 'dark')
-    p.box((ex - 0.06, ey - 0.03, ez + 0.3), (ex + 0.06, ey + 0.03, ez + 0.36), 'dark')
-    p.beam((ex, ey + 0.06, ez + 0.33), (x0 - 0.01, ey + 0.06, ez + 0.33), 0.03, 0.03, 'dark')   # bracket to the cab
-    p.slant([(ex - 0.06, ey - 0.06, H - 0.1), (ex + 0.06, ey - 0.06, H - 0.1), (ex + 0.06, ey + 0.06, H - 0.08), (ex - 0.06, ey + 0.06, H - 0.08)], 'black', (0, 0.2, 1))
-    # fifth wheel: lead-in ramps at the rear, lock handle on the left, mounting brackets, grease grooves on the plate
-    kx = T.KING_X
-    for sy in (-1, 1):
-        p.slant([(kx - 0.55, sy * 0.15, 1.25), (kx - 0.55, sy * 0.5, 1.25), (kx - 0.85, sy * 0.5, 1.12), (kx - 0.85, sy * 0.15, 1.12)], 'steel', (-0.4, 0, 1))
-        p.box((kx - 0.3, sy * 0.42 - 0.03, 0.95), (kx + 0.3, sy * 0.42 + 0.03, 1.12), 'dark')
-    p.beam((kx - 0.1, 0.42, 1.15), (kx - 0.1, 0.72, 1.15), 0.03, 0.03, 'zinc')
-    p.box((kx - 0.14, 0.72, 1.12), (kx - 0.06, 0.78, 1.18), 'lens_red')
-    for dx in (-0.25, 0.0, 0.25):
-        p.box((kx + dx - 0.01, -0.45, 1.25), (kx + dx + 0.01, 0.45, 1.252), 'black', ('+z',))
-    return p
+    return T.tractor_mesh(cab, -1)
 
 
 # ---- the assets ----------------------------------------------------------------
@@ -237,6 +177,7 @@ class _Builder:
                 self.lo[i], self.hi[i] = min(self.lo[i], v[i] + origin[i]), max(self.hi[i], v[i] + origin[i])
         self.tris += part.triangles
         self.meshes += 1
+        bake_occlusion([part.m], **T.AO)
         o = part.m.to_object(name, self.material, parent)
         o.location = loc
         return o
@@ -252,19 +193,19 @@ class _Builder:
         return {'name': name, 'cab': cab, 'triangles': self.tris, 'meshes': self.meshes, 'bounds': bounds}
 
 
-def build_chassis(atlas_image):
+def build_chassis(atlas_image, surface_image):
     """The hero chassis; returns (root, info)."""
-    b = _Builder(CHASSIS, textured_material(MATERIAL, atlas_image, roughness=0.6, metallic=0.1))
+    b = _Builder(CHASSIS, T.truck_material(atlas_image, surface_image))
     b.obj(chassis_mesh(), 'chassis', b.lod, (0, 0, 0), (0, 0, 0))
     for name, pivot in TRAILER_RIG:
         b.rig(trailer_wheel_mesh(), name, b.lod, pivot, pivot)
     return b.root, b.info(CHASSIS, None)
 
 
-def build_cab(atlas_image, cab):
+def build_cab(atlas_image, surface_image, cab):
     """The hero tractor of one cab shape (the `fifth_wheel` subtree of truck-cab-<cab>.glb LOD0); returns (root, info)."""
     name = CAB_NAMES[cab]
-    b = _Builder(name, textured_material(MATERIAL, atlas_image, roughness=0.6, metallic=0.1))
+    b = _Builder(name, T.truck_material(atlas_image, surface_image))
     fw = empty('fifth_wheel', b.lod, KING)
     b.obj(tractor_mesh(cab), 'tractor', fw, (-T.KING_X, 0, 0), (0, 0, 0))
     for steer_name, wheel_name, sy, pivot in STEER_RIG:
@@ -308,7 +249,7 @@ def sidecar(info, source):
     else:
         nodes.append({'name': 'fifth_wheel', 'parent': 'LOD0', 'role': 'rig', 'pivot': _gl(KING), 'axis': '+Y', 'description': 'articulation pivot through the kingpin'})
         nodes.append({'name': 'tractor', 'parent': 'fifth_wheel', 'role': 'mesh', 'livery': True,
-                      'description': 'truck.py tractor plus glazing seals, wipers, mirror glass and kerb mirror, grille bars, step treads and grab handles, exhaust heat shield, fifth-wheel ramps and lock'})
+                      'description': 'the tractor of cab.py with finer curves'})
         for steer_name, wheel_name, _, pivot in STEER_RIG:
             nodes.append({'name': steer_name, 'parent': 'fifth_wheel', 'role': 'rig', 'pivot': _gl(pivot), 'axis': '+Y', 'description': 'steering knuckle'})
             nodes.append({'name': wheel_name, 'parent': steer_name, 'role': 'rig', 'pivot': _gl(pivot), 'axis': '+Z', 'description': 'front tyre with tread lugs, rim nuts'})

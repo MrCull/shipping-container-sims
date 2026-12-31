@@ -9,7 +9,7 @@ import { t } from '../i18n/messages'
 import { validateContainerProps } from './containerProps'
 import { validateRob } from './robBays'
 import { isLoadStowage, LOAD_STOWAGES } from './loadBooking'
-import { BLOCK_ROWS } from '../engine/yardLayout'
+import { BAYS_PER_RACK, BLOCK_ROWS } from '../engine/yardLayout'
 import { BLOCK_FRONTAGE_M, SCALE_LIMITS, STRESS_SCALE } from './limits'
 import { validateOverrides, type CheckMessage, type OverrideCheck } from './overrides'
 import { MAX_LOAD_RELEASE_AHEAD, MAX_YARD_RESERVE, type ScenarioConfig, type SubsystemModes } from './types'
@@ -64,6 +64,9 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
       if (config.yard?.placement && (b.x < BLOCK_FRONTAGE_M / 2 || b.x > L - BLOCK_FRONTAGE_M / 2)) err('setup.check.blockOffQuay', { n: i + 1 })
       else if (b.x < 0 || b.x > L) warn('setup.check.blockOffQuay', { n: i + 1 })
       if ((b.poweredRows ?? []).some((r) => !Number.isInteger(r) || r < 1 || r > BLOCK_ROWS)) err('setup.check.poweredRows', { n: i + 1, rows: BLOCK_ROWS })
+      const racks = b.reeferRacks ?? 0
+      if (!Number.isInteger(racks) || racks < 0 || racks * BAYS_PER_RACK > bays) err('setup.check.reeferRacks', { n: i + 1, bays: Math.max(0, racks) * BAYS_PER_RACK })
+      else if (racks > 0 && (b.poweredRows ?? []).length > 0) err('setup.check.racksAndRows', { n: i + 1 })
     })
   }
   const reserve = config.yard?.reserveShare ?? 0
@@ -78,7 +81,7 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   }
   const reeferShare = config.cargo.reeferShare ?? 0
   if (!(reeferShare >= 0 && reeferShare <= 1)) err('setup.check.reeferShare')
-  else if (reeferShare > 0 && blocks.length > 0 && !blocks.some((b) => (b.poweredRows ?? []).length > 0)) err('setup.check.reeferNoPower')
+  else if (reeferShare > 0 && blocks.length > 0 && !blocks.some((b) => (b.poweredRows ?? []).length > 0 || (b.reeferRacks ?? 0) > 0)) err('setup.check.reeferNoPower')
   for (const detail of [...validateContainerProps(config.containerProps), ...validateRob(config)]) err('setup.check.containerProps', { detail })
   const ordering = config.vesselPlanning?.ordering
   if (ordering !== undefined && ordering !== 'as-today' && ordering !== 'pod-weight')

@@ -1,6 +1,6 @@
 # Yard: ASC blocks, allocation, rehandles and yard starts
 
-Checked against ENGINE_VERSION 0.92.0
+Checked against ENGINE_VERSION 0.93.0
 
 Read this when you change how boxes are stacked, retrieved or dug out of an ASC block, touch ASC dispatch or the
 twin-ASC rail, tune a yard strategy (`yardAllocation`, `rehandleTarget`, `ascDispatch`, `emptyAllocation`), work on
@@ -50,6 +50,7 @@ A block lies perpendicular to the quay, centred on its X. Z grows landside.
 | `DEFAULT_BLOCK_BAYS` / `DEFAULT_BLOCK_TIERS` | 20 / 5 | `BlockConfig.bays` / `tiers` |
 | `DEFAULT_WTP_PADS` / `DEFAULT_TRANSFER_STALLS` | 5 / 5 | at most 5 fit the span: pads at 5.5 m (`padPitchM`), stalls at 4.5 m (`STALL_PITCH_M`), so the ASC legs clear the trucks in the outer stalls |
 | `REEFER_MAX_TIERS` | 4 | reefers stack at most this high |
+| `RACK_GAP_M` / `BAYS_PER_RACK` | 3.35 [V] / 4 | room a reefer rack takes between two bays; 20 ft bays it serves |
 | `travelHoistM(block)` | tiers x 2.896 + 0.6 | spreader travel height (a clearance: all high cubes) |
 
 - **Box height in a stack (#267):** a box rests on the boxes under it (2.591 m for 20 and 40, 2.896 m for 40HC,
@@ -85,7 +86,8 @@ the pre-fill, the legacy start, rehandle candidates and the stall room check cal
 
 1. the stack is below `tiers`;
 2. the stack is not reserved (`reservedStacks`; a 40 ft box needs both stacks unreserved);
-3. a reefer goes only to a `poweredRows` row and only below `REEFER_MAX_TIERS` + 1 (R19);
+3. a reefer goes only where it has a plug (`hasPlug`: beside a reefer rack, or a `poweredRows` row) and only below
+   `REEFER_MAX_TIERS` + 1 (R19); beside a rack stand only reefers (`fitsRacks`, #565);
 4. **one length per stack (R06):** the stack is empty or holds the box's length (`stackSpans`: 0 empty, 1 = 20 ft,
    2 = 40 ft-locked);
 5. a 40 ft box needs two neighbouring stacks (same row, bay and bay+1) of equal height, both empty or both
@@ -100,6 +102,20 @@ Invariants: `yard.slot-bounds`, `yard.stack-height`, `yard.no-floating`, `yard.n
 `yard.no-mixed-length-overlap`, `yard.no-mixed-length-stack`, `yard.reefer-powered`, all scoped per touched column.
 The engine trusts a non-null reply (it only rejects a slot outside the block, `engine/subsystems/ascStorage.ts#claimSlot`); these
 invariants catch a handler that ignores the candidates. Detail: [invariants.md](../invariants.md).
+
+## Reefer racks (`BlockConfig.reeferRacks`, #565)
+
+- `n` racks stand at the truck end, each with a 40 ft bay (two 20 ft bays) on either side: the last `4 n` bays from
+  `firstRackBay`. All 8 rows there have a plug, only reefers stand there, four high. A 40 lines up with the rack: never across it.
+  A block has racks or `poweredRows`, not both; without racks nothing changes.
+- A rack takes `RACK_GAP_M` between two bays. `bayZ` and `slotZ` include it; `stacksEndZ` is the truck end of the stacks, `rackZs` the
+  racks' places, `bayAtZ` the way back, `blockCells` the places (yard fill, KPIs). Rails, stalls and the truck roads follow the stacks.
+- `yard.reserveShare` is kept per part (`reservedOf`), so a dig always finds room on its own side.
+- **Room (`engine/subsystems/shc.ts#blockRoom`)** is that of the part the box goes to: `plainRoom`, or `reeferRoom`, which counts by
+  length what the stacks still take and the reefers on their way. `balanced` compares the fill of that part (`blockLoads`).
+- The pre-fill fills each part on its own. The reefer places are few, so a reefer may stand on another group's box there, and once all are
+  taken the filler goes on without reefers.
+- Cost: every reefer from or to a ship travels the whole block. Measured: [reefer-racks-report.md](../reports/reefer-racks-report.md).
 
 ## ASC cycle (discharge box from a pad)
 
@@ -148,7 +164,7 @@ Costs are metres of plan distance and are preferences only; every legal slot sta
 
 - Pairing: a 40 anchored on an even bay +`MISALIGNED_40_COST_M` 30; a 20 opening an empty stack whose pair-mate
   (bays 1-2, 3-4, ...) is also empty +`BREAK_EMPTY_PAIR_COST_M` 12. So 20 ft and 40 ft areas form naturally.
-- Powered rows: a non-reefer in a powered row +`POWERED_ROW_COST_M` 60.
+- Beside racks the bay pairs line up with the racks. Powered rows: a non-reefer in a powered row +`POWERED_ROW_COST_M` 60.
 - Grouped: on a box of another group +`MIXED_STACK_COST_M` 90; same group, wrong order +`ORDER_BROKEN_COST_M` 45;
   opening a stack in a bay of other groups only +`FOREIGN_BAY_COST_M` 25; in a bay already holding the group
   -`OWN_BAY_BONUS_M` 10. A request without `box`/`stackTops` falls back to `vesselGroupedSlot` (own-vessel bay, then

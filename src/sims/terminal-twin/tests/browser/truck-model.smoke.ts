@@ -4,6 +4,7 @@
  * (rig sliders, 20 ft and 40 ft reference boxes on the chassis twist-locks). Screenshots go to .screenshots/assets/.
  * Run with `pnpm run test:smoke`.
  */
+import { readFileSync } from 'node:fs'
 import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
@@ -11,6 +12,8 @@ import type {} from '../../dev/assetViewerApi' // window.__ttAssets typing
 import { openTwin, twinUrl } from './openTwin'
 
 const FIXTURE = 'truck-gate-queue'
+/** The triangle limits the asset tests use. */
+const LIMITS = JSON.parse(readFileSync('src/sims/terminal-twin/assets/budgets.json', 'utf8')).kinds.truck.lods as Record<string, { maxTriangles: number }>
 
 function watch(page: Page): { errors: string[]; external: string[] } {
   const errors: string[] = []
@@ -122,9 +125,9 @@ test('the asset viewer rolls and steers the wheels, articulates the chassis and 
 
   const first = await page.evaluate(() => window.__ttAssets!.show('truck-cab-mid', { lod: 'LOD0' }))
   expect(first.kind).toBe('truck')
-  expect(first.lods.LOD0.triangles).toBeLessThanOrEqual(8000)
-  expect(first.lods.LOD1.triangles).toBeLessThanOrEqual(2000)
-  expect(first.lods.LOD2.triangles).toBeLessThanOrEqual(300)
+  expect(first.lods.LOD0.triangles).toBeLessThanOrEqual(LIMITS.LOD0.maxTriangles)
+  expect(first.lods.LOD1.triangles).toBeLessThanOrEqual(LIMITS.LOD1.maxTriangles)
+  expect(first.lods.LOD2.triangles).toBeLessThanOrEqual(LIMITS.LOD2.maxTriangles)
   const nodes = first.rig.map((r) => r.node)
   for (const n of ['wheel_fl', 'wheel_r', 'wheel_t1', 'steer_fl', 'steer_fr', 'fifth_wheel']) expect(nodes).toContain(n)
 

@@ -2,6 +2,7 @@
  * KPI report: a plain, rounded (3 dp) summary derived from SimState. Later
  * tickets (TT-07) add time series, hourly/shift buckets and more groups.
  */
+import { blockCells } from './yardLayout'
 import type { TransitDirection } from '../scenario/types'
 import { zeroStateS, type ShcOperationalState } from './shcStates'
 import { dwellS, isTerminalCustody } from './transit'
@@ -517,7 +518,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
           {
             boxes: slots.length,
             cells: slots.reduce((n, s) => n + s.span, 0),
-            capacityCells: b.bays * b.rows * b.tiers,
+            capacityCells: blockCells(b),
             maxHeight: slots.reduce((m, s) => Math.max(m, s.tier), 0),
             rehandles: y.perBlock[b.id].rehandles,
             productiveMoves: y.perBlock[b.id].productiveMoves,

@@ -1,6 +1,6 @@
-"""Haulier truck assets (TT-26): European cab-over tractors with a skeletal container chassis.
+"""Haulier truck assets (TT-26): a Volvo FH, a Scania R and a DAF XF (cab.py) with a skeletal container chassis.
 
-Three cab shapes (`truck-cab-high`, `truck-cab-mid`, `truck-cab-day`), each GLB holding the tractor AND the
+Three tractors (`truck-cab-high`, `truck-cab-mid`, `truck-cab-day`), each GLB holding the tractor AND the
 chassis, plus `truck-chassis` (the chassis alone). Hierarchy (glTF names; every LOD repeats the rig names, the
 build step strips the `@LODn` suffix that keeps Blender's object names unique):
 
@@ -20,7 +20,8 @@ Every dimension is [A] (generic European tractor, typical 3-axle 40 ft skeletal)
 """
 import math
 
-from .blender import empty, textured_material
+from . import cab as K
+from .blender import bake_occlusion, empty, textured_material
 from .parts import Atlas, Part as _Part
 
 # ---- dimensions (m) --------------------------------------------------------
@@ -43,7 +44,7 @@ MAX_STEER_DEG = 35
 MAX_ARTIC_DEG = 40
 CORNERS = (('fl', 1), ('fr', -1))  # steered front corners: name, Blender Y sign
 
-CAB_X1 = 9.35                    # cab front face (bumper at +0.12)
+CAB_X1 = 9.76                    # foremost point of the cab: the bumper
 
 # ---- atlas -----------------------------------------------------------------
 ATLAS_W, ATLAS_H = 2048, 1024
@@ -59,18 +60,24 @@ REGIONS = {                      # pixel rects inside a tile (x0, y0, x1, y1), o
 
 # Base swatch colours that do not depend on the livery (the livery overrides `cab`, `cab_dark`, `chassis`).
 BASE_SWATCHES = {
-    'steel': '#8b9198', 'dark': '#2b2e33', 'rubber': '#18181a', 'black': '#0d0d0e', 'glass': '#6f97ad', 'white': '#f1f1ef',
+    'steel': '#8b9198', 'dark': '#2b2e33', 'rubber': '#18181a', 'black': '#0d0d0e', 'glass': '#1c262d', 'white': '#f1f1ef',
     'yellow': '#f2b705', 'orange': '#e8641b', 'amber': '#ffb43a', 'lens_red': '#d11818', 'zinc': '#a8adb3', 'grey': '#b9bdc2',
     'seat': '#3a3d44',
 }
 
-# Order = the livery index the renderer picks. maker = the wordmark on the cab; no logo artwork, no haulier branding.
+# Surface per swatch: (roughness, metalness); the rest is SURFACE_DEFAULT (paint).
+SURFACE_DEFAULT = (0.42, 0.0)
+SURFACE = {'glass': (0.08, 0.0), 'zinc': (0.32, 0.75), 'steel': (0.55, 0.5), 'rubber': (0.95, 0.0), 'black': (0.6, 0.0), 'dark': (0.7, 0.1), 'chassis': (0.6, 0.0),
+           'white': (0.25, 0.0), 'amber': (0.25, 0.0), 'lens_red': (0.25, 0.0), 'orange': (0.6, 0.0), 'yellow': (0.6, 0.0)}
+
+# Order = the livery index the renderer picks: it takes one whose maker is the cab's (cab.py). The wordmark stands on the cab;
+# no logo artwork, no haulier branding.
 LIVERIES = [
     {'maker': 'Volvo', 'cab': '#1f4e9c', 'chassis': '#2b2e33', 'font': 'Montserrat-SemiBold.ttf', 'spacing': 1.35, 'text': '#f1f1ef'},
     {'maker': 'Scania', 'cab': '#b3122b', 'chassis': '#3a3f45', 'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.1, 'text': '#f1f1ef'},
     {'maker': 'DAF', 'cab': '#f1f1ef', 'chassis': '#5a6169', 'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'text': '#1b3a82'},
-    {'maker': 'MAN', 'cab': '#2c3f4e', 'chassis': '#2b2e33', 'font': 'Montserrat-ExtraBold.ttf', 'spacing': 1.1, 'text': '#f1f1ef'},
-    {'maker': 'Mercedes-Benz', 'cab': '#b7bcc2', 'chassis': '#2b2e33', 'font': 'Montserrat-SemiBold.ttf', 'spacing': 1.15, 'text': '#1d1d1b'},
+    {'maker': 'Volvo', 'cab': '#2c3f4e', 'chassis': '#2b2e33', 'font': 'Montserrat-SemiBold.ttf', 'spacing': 1.35, 'text': '#f1f1ef'},
+    {'maker': 'Scania', 'cab': '#b7bcc2', 'chassis': '#2b2e33', 'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.1, 'text': '#1d1d1b'},
     {'maker': 'Volvo', 'cab': '#e9eaec', 'chassis': '#1f4e9c', 'font': 'Montserrat-SemiBold.ttf', 'spacing': 1.35, 'text': '#1d1d1b'},
     {'maker': 'Scania', 'cab': '#16294d', 'chassis': '#16294d', 'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.1, 'text': '#f1f1ef'},
     {'maker': 'DAF', 'cab': '#d65a1a', 'chassis': '#3a3f45', 'font': 'Archivo-ExtraBold.ttf', 'spacing': 1.0, 'text': '#ffffff'},
@@ -108,6 +115,48 @@ class TruckAtlas(Atlas):
 
 
 ATLAS_SPEC = TruckAtlas()
+
+
+def write_surface_map(path, size=512):
+    """The surface map of every tile, one flat cell per swatch: G = roughness, B = metalness. Laid out like tile 0 only: the
+    runtime shifts the colour map to a livery's tile, not this one."""
+    import bpy
+    cell = CELL * size // TILE
+    img = bpy.data.images.new('truck-surface', size * TILE_COLS, size * TILE_ROWS)
+    img.colorspace_settings.name = 'Non-Color'
+    w, h = size * TILE_COLS, size * TILE_ROWS
+    px = [1.0, SURFACE_DEFAULT[0], SURFACE_DEFAULT[1], 1.0] * (w * h)
+    for name, (rough, metal) in SURFACE.items():
+        i = SWATCH_NAMES.index(name)
+        cx, cy = (i % 8) * cell, (i // 8) * cell
+        for y in range(cy, cy + cell):
+            o = ((h - 1 - y) * w + cx) * 4
+            px[o:o + cell * 4] = [1.0, rough, metal, 1.0] * cell
+    img.pixels = px
+    img.filepath_raw = path
+    img.file_format = 'PNG'
+    img.save()
+    bpy.data.images.remove(img)
+
+
+def truck_material(atlas_image, surface_image):
+    """`truck_atlas`: the livery atlas with a roughness / metalness map on the same UVs."""
+    mat = textured_material('truck_atlas', atlas_image)
+    nt = mat.node_tree
+    bsdf = nt.nodes['Principled BSDF']
+    uv = next(n for n in nt.nodes if n.type == 'UVMAP')
+    tex = nt.nodes.new('ShaderNodeTexImage')
+    tex.image = surface_image
+    tex.extension = 'EXTEND'
+    nt.links.new(uv.outputs['UV'], tex.inputs['Vector'])
+    split = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(tex.outputs['Color'], split.inputs['Color'])
+    nt.links.new(split.outputs['Green'], bsdf.inputs['Roughness'])
+    nt.links.new(split.outputs['Blue'], bsdf.inputs['Metallic'])
+    return mat
+
+
+AO = {'reach': 1.6, 'rays': 24, 'strength': 0.6, 'sky': 0.5}   # shade where parts meet; no dirt
 
 
 class Part(_Part):
@@ -268,121 +317,13 @@ def chassis_mesh(detail, with_wheels=False):
 
 
 # ---- tractor ----------------------------------------------------------------
-CABS = {
-    # name: roof height, cab rear face x, sleeper (extra raised roof), extenders, roof spoiler
-    'high': {'height': 3.95, 'x0': 6.95, 'sleeper': True, 'extenders': True, 'spoiler': True},
-    'mid': {'height': 3.55, 'x0': 6.95, 'sleeper': True, 'extenders': False, 'spoiler': True},
-    'day': {'height': 3.15, 'x0': 7.45, 'sleeper': False, 'extenders': False, 'spoiler': False},
-}
+CABS = K.CABS
 
 
 def tractor_mesh(cab, detail):
-    """Frame, fifth wheel, tanks, mudguards, cab and furniture in truck coordinates."""
-    c = CABS[cab]
-    H, x0, x1 = c['height'], c['x0'], CAB_X1
+    """The tractor of `cab` (see cab.py) in truck coordinates; detail -1 is the close-up model's."""
     p = Part()
-    # chassis frame, axles, differential, fifth wheel
-    for sy in (-1, 1):
-        p.box((3.0, sy * 0.42 - 0.07, 0.72), (8.95, sy * 0.42 + 0.07, 1.0), 'dark')
-    p.box((FRONT_X - 0.07, -0.95, 0.42), (FRONT_X + 0.07, 0.95, 0.56), 'dark')   # steer axle beam
-    p.box((DRIVE_X - 0.28, -0.3, 0.3), (DRIVE_X + 0.28, 0.3, 0.72), 'dark')       # differential
-    p.box((KING_X - 0.55, -0.42, 1.0), (KING_X + 0.55, 0.42, 1.08), 'dark')
-    p.revolve((KING_X, 0, 1.08), 'z', [(0.55, 0.0, 'r', 'steel'), (0.55, 0.17, 'a+', 'steel'), (0.0, 0.17, 'a+', 'steel')], 16 if detail == 0 else 8, lambda k, e: 'steel')
-    p.box((KING_X + 0.08, -0.55, 1.08), (KING_X + 0.55, 0.55, 1.25), 'black') if detail < 2 else None  # slot
-    if detail == 2:
-        p.box((3.0, -0.5, 0.72), (8.95, 0.5, 1.25), 'dark')
-    # mudguards and side skirts
-    for sy in (-1, 1):
-        p.box((DRIVE_X - 0.75, sy * 0.68 - (0 if sy > 0 else 0.62), 1.04), (DRIVE_X + 0.75, sy * 0.68 + (0.62 if sy > 0 else 0), 1.1), 'cab_dark') if detail < 2 else None
-        p.box((3.2, sy * 1.2 - 0.02, 0.62), (6.5, sy * 1.2 + 0.02, 1.02), 'cab_dark') if detail < 2 else None
-    if detail < 2:
-        # fuel tank (left), battery / AdBlue box (right), air tanks
-        p.revolve((6.0, 1.0, 0.72), 'x', [(0.33, -0.6, 'r', 'zinc'), (0.33, 0.6, 'a+', 'zinc'), (0.0, 0.6, 'a+', 'zinc')], 12 if detail == 0 else 6, lambda k, e: 'zinc')
-        p.box((5.6, -1.2, 0.45), (6.5, -0.7, 0.95), 'dark')
-        if detail == 0:
-            p.box((5.55, -1.22, 0.55), (6.55, -1.18, 0.9), 'steel', ('-y',))
-            for sx in (-1, 1):
-                p.revolve((3.8, sx * 0.25, 0.86), 'x', [(0.14, -0.5, 'r', 'zinc'), (0.14, 0.5, 'a+', 'zinc'), (0.0, 0.5, 'a+', 'zinc')], 8, lambda k, e: 'zinc')
-    # exhaust stack behind the cab, right side
-    p.revolve((x0 - 0.25, -1.0, 1.0), 'z', [(0.06, 0.0, 'r', 'zinc'), (0.06, H - 1.1, 'a+', 'zinc'), (0.0, H - 1.1, 'a+', 'zinc')], 8 if detail == 0 else 4, lambda k, e: 'zinc') if detail < 2 else None
-    if detail == 0:
-        # coiled brake and electrical lines from the cab back to the trailer front, resting on the gooseneck
-        for sy, swatch in ((-0.34, 'lens_red'), (-0.12, 'yellow'), (0.12, 'black'), (0.34, 'lens_red')):
-            p.beam((x0 - 0.04, sy, 1.55), (x0 - 0.45, sy, 1.62), 0.045, 0.045, swatch)
-            p.beam((x0 - 0.45, sy, 1.62), (x0 - 0.95, sy, 1.34), 0.045, 0.045, swatch)
-            p.beam((x0 - 0.95, sy, 1.34), (x0 - 1.4, sy, 1.3), 0.045, 0.045, swatch)
-        # mud flaps behind the drive wheels, straps round the fuel tank
-        for sy in (-1, 1):
-            p.box((DRIVE_X - 0.95, sy * 1.12 - 0.15, 0.25), (DRIVE_X - 0.91, sy * 1.12 + 0.15, 0.7), 'black')
-        for dx in (-0.35, 0.35):
-            p.box((6.0 + dx - 0.02, 0.66, 0.38), (6.0 + dx + 0.02, 1.0, 1.08), 'steel', ('+x', '-x', '+y'))
-    # ---- cab ---------------------------------------------------------------
-    lower_top = 2.05
-    p.box((x0, -1.25, 0.95), (x1, 1.25, lower_top), 'cab')                                  # lower cab: doors, front, rear
-    p.box((x0, -1.22, lower_top), (x1 - 0.2, 1.22, H if c['sleeper'] else H - 0.15), 'cab')       # upper cab
-    if detail == 2:
-        return p
-    p.box((x0 + 0.02, -1.255, 0.92), (x1 - 0.02, 1.255, 1.0), 'cab_dark', ('+y', '-y', '-z'))   # sill
-    # windscreen (raked), side windows
-    top = H - (0.32 if c['sleeper'] else 0.2)
-    p.slant([(x1 + 0.005, -1.12, lower_top - 0.05), (x1 + 0.005, 1.12, lower_top - 0.05), (x1 - 0.2, 1.12, top), (x1 - 0.2, -1.12, top)], 'glass', (1, 0, 0.1))
-    p.box((x1 - 0.2, -1.2, top), (x1 + 0.01, 1.2, top + 0.06), 'cab_dark', ('+x', '+z'))
-    win_top = top - 0.12
-    for sy in (-1, 1):
-        p.box((x1 - 1.6, sy * 1.25 - 0.005, 1.7), (x1 - 0.25, sy * 1.25 + 0.012, win_top), 'glass', ('+y' if sy > 0 else '-y',))
-        p.box((x1 - 1.64, sy * 1.25 - 0.003, 0.97), (x1 - 1.62, sy * 1.25 + 0.012, win_top + 0.05), 'cab_dark', ('+y' if sy > 0 else '-y',))     # door seam
-        p.box((x1 - 0.22, sy * 1.25 - 0.003, 0.97), (x1 - 0.2, sy * 1.25 + 0.012, win_top + 0.05), 'cab_dark', ('+y' if sy > 0 else '-y',))
-    # grille, headlamps, bumper, wordmark, number plate, steps
-    p.box((x1 - 0.01, -0.62, 1.08), (x1 + 0.03, 0.62, 1.75), 'dark', ('+x',))
-    p.plate((x1 + 0.03, -0.4, 1.32), (0, 1, 0), (0, 0, 1), 0.8, 0.2, 'wordmark', normal=(1, 0, 0))
-    for sy in (-1, 1):
-        p.lens((x1 + 0.01, sy * 0.95, 1.3), (0.03, 0.34, 0.2), 'white', 'x', 1)
-        p.lens((x1 + 0.01, sy * 0.95, 1.05), (0.03, 0.34, 0.1), 'amber', 'x', 1)
-    p.box((x1 - 0.02, -1.25, 0.62), (x1 + 0.12, 1.25, 0.95), 'dark')
-    p.plate((x1 + 0.125, -0.26, 0.7), (0, 1, 0), (0, 0, 1), 0.52, 0.11, 'plate', normal=(1, 0, 0))
-    for sy in (-1, 1):
-        p.box((x1 - 0.95, sy * 1.15, 0.5), (x1 - 0.25, sy * 1.45, 0.56), 'zinc')            # entry steps
-        p.box((x1 - 0.95, sy * 1.15, 0.8), (x1 - 0.25, sy * 1.45, 0.86), 'zinc')
-        # mirrors: arm, main mirror, wide-angle mirror; door handle; side wordmark
-        p.beam((x1 - 0.4, sy * 1.26, 2.35), (x1 - 0.35, sy * 1.52, 2.45), 0.05, 0.05, 'zinc')
-        p.box((x1 - 0.5, sy * 1.52 - 0.03, 1.95), (x1 - 0.3, sy * 1.52 + 0.03, 2.65), 'dark')
-        p.box((x1 - 0.45, sy * 1.35 - 0.03, 1.55), (x1 - 0.3, sy * 1.35 + 0.03, 1.8), 'dark')
-        p.box((x1 - 1.45, sy * 1.25 - 0.005, 1.4), (x1 - 1.25, sy * 1.25 + 0.025, 1.46), 'zinc', ('+y' if sy > 0 else '-y',))
-        p.plate((x1 - 0.4 if sy > 0 else x1 - 1.25, sy * 1.25, 1.1), (-1 if sy > 0 else 1, 0, 0), (0, 0, 1), 0.85, 0.2, 'wordmark', lift=0.012, normal=(0, sy, 0))
-    # roof: visor, lamps, spoiler / extenders, sleeper rear
-    p.box((x1 - 0.25, -1.2, H - 0.02), (x1 + 0.05, 1.2, H + 0.1), 'cab_dark')              # sun visor
-    for i in range(4):
-        p.lens((x1 - 0.1, -0.45 + i * 0.3, H + 0.11), (0.1, 0.18, 0.06), 'white' if i % 3 else 'amber', 'z', 1)
-    if c['spoiler']:
-        p.slant([(x0 + 0.05, -1.2, H), (x0 + 0.05, 1.2, H), (x0 + 1.25, 1.2, H + 0.35 if cab != 'mid' else H + 0.25), (x0 + 1.25, -1.2, H + 0.35 if cab != 'mid' else H + 0.25)], 'cab', (0, 0, 1))
-        p.box((x0 + 0.05, -1.2, H - 0.01), (x0 + 1.25, 1.2, H), 'cab_dark', ('-z',))
-    if c['extenders']:
-        for sy in (-1, 1):
-            p.slant([(x0, sy * 1.22, H - 0.3), (x0 + 1.3, sy * 1.22, H - 0.3), (x0 + 1.3, sy * 1.35, H - 0.5), (x0, sy * 1.35, H - 0.5)], 'cab_dark', (0, sy, 0.3))
-    # rear wall details: two panels and a ladder step
-    p.box((x0 - 0.03, -1.0, 1.1), (x0 + 0.01, 1.0, 1.9), 'cab_dark', ('-x',))
-    if detail == 0:
-        # interior seen through the glass: seats, dash, steering wheel
-        for sy in (-0.5, 0.5):
-            p.box((x1 - 1.6, sy - 0.25, 1.3), (x1 - 1.2, sy + 0.25, 1.75), 'seat')
-            p.box((x1 - 1.35, sy - 0.25, 1.75), (x1 - 1.25, sy + 0.25, 2.35), 'seat')
-        p.box((x1 - 0.55, -1.1, 1.45), (x1 - 0.1, 1.1, 1.75), 'dark')
-        p.beam((x1 - 0.65, 0.5, 1.75), (x1 - 0.95, 0.5, 1.95), 0.04, 0.04, 'dark')
-        if c['sleeper']:
-            p.box((x0 + 0.1, -0.85, 1.5), (x0 + 1.1, 0.85, 1.7), 'seat')                    # bunk
-        # grille slats and door recesses
-        for i in range(7):
-            p.box((x1 + 0.025, -0.58, 1.12 + i * 0.085), (x1 + 0.045, 0.58, 1.15 + i * 0.085), 'zinc' if i % 2 else 'dark') if i != 3 else None
-        for sy in (-1, 1):
-            p.box((x1 - 1.55, sy * 1.25, 1.05), (x1 - 0.3, sy * 1.25 + sy * 0.012, 1.6), 'cab_dark', ('+y' if sy > 0 else '-y',))
-            p.box((x1 - 1.55, sy * 1.25, 0.93), (x1 - 0.2, sy * 1.25 + sy * 0.02, 1.0), 'dark', ('+y' if sy > 0 else '-y',))
-        # air horn, fog lamps, wipers, cab-corner marker lamps, air intake
-        p.box((x0 + 0.3, 0.7, H + 0.0), (x0 + 0.5, 0.9, H + 0.22), 'zinc') if c['spoiler'] else None
-        for sy in (-1, 1):
-            p.lens((x1 + 0.015, sy * 0.6, 0.85), (0.03, 0.1, 0.07), 'white', 'x', 1)
-            p.beam((x1 - 0.22, sy * 0.3, 1.58), (x1 - 0.25, sy * 0.95, 1.9), 0.03, 0.03, 'black')
-            p.lens((x1 - 0.02, sy * 1.25, H - 0.3), (0.05, 0.06, 0.05), 'amber', 'y', sy)
-        p.box((x0 + 0.1, 1.255, 1.65), (x0 + 0.5, 1.28, 1.9), 'dark', ('+y',))
+    K.tractor_mesh(p, cab, detail)
     return p
 
 
@@ -404,6 +345,7 @@ def build_lod(root, level, material, cab=None):
         if pivot is not None:
             part.m.shift(pivot)
         tris += part.triangles
+        bake_occlusion([part.m], **AO)
         return _obj(part, name + suffix, material, parent, loc)
 
     if level == 2:
@@ -411,7 +353,7 @@ def build_lod(root, level, material, cab=None):
         if cab is not None:
             fw = empty('fifth_wheel' + suffix, lod, (KING_X, 0, 0))
             t = tractor_mesh(cab, 2)
-            t.box((DRIVE_X - R * 0.8, -1.25, 0.05), (DRIVE_X + R * 0.8, 1.25, 2 * R - 0.05), 'rubber', ('+x', '-x', '+y', '-y', '+z'))
+            t.box((DRIVE_X - R * 0.8, -1.2, 0.05), (DRIVE_X + R * 0.8, 1.2, 2 * R - 0.05), 'rubber', ('+x', '-x', '+y', '-y', '+z'))
             t.box((FRONT_X - R * 0.8, -1.15, 0.05), (FRONT_X + R * 0.8, 1.15, 2 * R - 0.05), 'rubber', ('+x', '-x', '+y', '-y', '+z'))
             add(t, 'tractor', fw, (-KING_X, 0, 0))
         return lod, tris
@@ -431,9 +373,9 @@ def build_lod(root, level, material, cab=None):
     return lod, tris
 
 
-def build_truck(atlas_image, cab):
+def build_truck(atlas_image, surface_image, cab):
     """Returns (root, info): `cab` is a CABS key, or None for the chassis-only asset."""
-    material = textured_material('truck_atlas', atlas_image, roughness=0.6, metallic=0.1)
+    material = truck_material(atlas_image, surface_image)
     name = f'truck-cab-{cab}' if cab else 'truck-chassis'
     root = empty(name)
     triangles = {}

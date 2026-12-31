@@ -12,7 +12,7 @@
  * SceneModel timelines.
  */
 import * as THREE from 'three'
-import { ascIndexOf, BAY_PITCH_M as YARD_BAY_PITCH_M, ROW_PITCH_M as YARD_ROW_PITCH_M, rowX, transferStallLayout, STALL_LENGTH_M } from '../engine'
+import { ascIndexOf, BAY_PITCH_M as YARD_BAY_PITCH_M, bayZ, stacksEndZ, ROW_PITCH_M as YARD_ROW_PITCH_M, rowX, transferStallLayout, STALL_LENGTH_M } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { CONTAINER_DIMS, type SceneModel, type Vec3 } from './sceneModel'
 import { ASC, STS } from './equipmentDims'
@@ -30,7 +30,9 @@ import { ContainerInstancer, type DrawnBox } from './containerInstancer'
 import { describeMarkings, type MarkingsInput } from './containerMarkings'
 import { colourContextOf, colourOf, DEFAULT_COLOUR_BY, DEFAULT_ROB_DISPLAY, hexToInt, isTimeBased, type ColourBy, type ColourContext, type RobDisplay } from './colourBy'
 import { liveryBodyColour, loadContainerAssets, type ContainerAssets } from './containerAssets'
-import { boxTone, liveryIndexForBox, toneFraction, tonedColour, type BoxTone } from './boxLivery'
+import { ReeferUnits } from './reeferUnits'
+import { buildReeferRacks } from './reeferRacks'
+import { boxTone, liveryIndexForBox, WHITE_TILE, toneFraction, tonedColour, type BoxTone } from './boxLivery'
 import { QUAY_ABOVE_WATER_M } from '../scenario/vesselClasses'
 import { beaconFlashOn, GantryBeacons } from './gantryBeacons'
 import type { SoundSource } from './soundMixer'
@@ -183,6 +185,7 @@ export class SceneRenderer {
   private sounds: SoundSource[] = []
   // Reuse the incremental box pose pass. A stack of reefers should sound like one fan bed.
   private readonly yardReefers = new Map<number, SoundSource>()
+  private readonly reeferUnits = new ReeferUnits()
   private shots = new ShotTracker()
   private gulls = new GullCalls()
   /** True while the sim clock runs: cranes only gantry (alarm, beacons) when time moves. */
@@ -293,10 +296,12 @@ export class SceneRenderer {
       )
     })
     // default-mode tile: the line's livery or a leasing variant, from the box id (#360); colour-by tints use the true line
-    this.containerLivery = model.containerIds.map((id) => liveryIndexForBox(id, model.containerLine[id]))
+    this.containerLivery = model.containerIds.map((id) => liveryIndexForBox(id, model.containerLine[id], model.isReefer(id)))
     this.containerTone = model.containerIds.map((id) => boxTone(id))
     this.colourCtx = colourContextOf(config)
-    this.scene.add(this.containers.group)
+    this.scene.add(this.containers.group, this.reeferUnits.group)
+    const racks = buildReeferRacks(model.blockList, (x) => this.track(x))
+    if (racks) this.scene.add(racks)
     loadContainerAssets().then(
       (assets) => {
         if (!this.disposed) this.useContainerAssets(assets)
@@ -325,7 +330,7 @@ export class SceneRenderer {
         minX: Math.min(...blocks.map((b) => b.x)) - ASC.span / 2,
         maxX: Math.max(...blocks.map((b) => b.x)) + ASC.span / 2,
         minZ: Math.min(...blocks.map((b) => b.wtpZ)),
-        maxZ: Math.max(...blocks.map((b) => b.firstBayZ + b.bays * YARD_BAY_PITCH_M)),
+        maxZ: Math.max(...blocks.map((b) => stacksEndZ(b) + YARD_BAY_PITCH_M / 2)),
       }),
     )
     this.containers.setStackMap(map)
@@ -388,7 +393,7 @@ export class SceneRenderer {
     }
     for (const b of this.model.blockList) {
       const z0 = b.lastPadZ + 7
-      const endZ = b.firstBayZ + (b.bays - 0.5) * YARD_BAY_PITCH_M
+      const endZ = stacksEndZ(b)
       const depth = endZ - z0 + 22
       flat(ASC.span + 3.6, depth, b.x, 0.02, z0 + depth / 2, slab, true)
       for (const dx of [-ASC.span / 2, ASC.span / 2]) {
@@ -406,9 +411,8 @@ export class SceneRenderer {
       lines.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3))
       this.track(lines)
       this.scene.add(new THREE.LineSegments(lines, this.track(new THREE.LineBasicMaterial({ color: '#8d9091' }))))
-      for (let bay = 0; bay <= b.bays; bay++) {
-        flat(b.rows * YARD_ROW_PITCH_M, 0.12, b.x, 0.04, b.firstBayZ + (bay - 0.5) * YARD_BAY_PITCH_M, mark)
-      }
+      flat(b.rows * YARD_ROW_PITCH_M, 0.12, b.x, 0.04, bayZ(b, 1) - YARD_BAY_PITCH_M / 2, mark)
+      for (let bay = 1; bay <= b.bays; bay++) flat(b.rows * YARD_ROW_PITCH_M, 0.12, b.x, 0.04, bayZ(b, bay) + YARD_BAY_PITCH_M / 2, mark)
       // transfer stalls (truck handover, TT-13) at the landside end
       for (const st of this.model.landCarriers ? [] : transferStallLayout(b)) {
         flat(3.2, STALL_LENGTH_M, st.x, 0.03, st.z, stall, false, ph)
@@ -707,7 +711,8 @@ export class SceneRenderer {
     for (const i of visit) {
       const id = ids[i]
       const c = model.containerPose(id, t)
-      if (model.containerDetail[id]?.isoType[2] === 'R') {
+      if (model.isReefer(id)) {
+        this.reeferUnits.set(i, c && { ...c, size: model.containerSize[id] })
         if (c?.yard) this.yardReefers.set(i, { id: 'fans', machine: 'reefer', motion: 'idle', x: c.x, y: c.y, z: c.z })
         else this.yardReefers.delete(i)
       }
@@ -731,8 +736,9 @@ export class SceneRenderer {
         containers.remove(this.storedBoxes + i)
         continue
       }
-      this.containerLivery[i] ??= liveryIndexForBox(id, model.containerLine[id])
-      this.containerTone[i] ??= boxTone(id)
+      if (model.isReefer(id)) containers.coverFront(this.storedBoxes + i)
+      this.containerLivery[i] ??= liveryIndexForBox(id, model.containerLine[id], model.isReefer(id))
+      this.containerTone[i] ??= boxTone(id, this.containerLivery[i] === WHITE_TILE && model.isReefer(id))
       containers.set(this.storedBoxes + i, model.containerSize[id], c.x, c.y, c.z, this.containerLivery[i], c.yaw, this.tintOf(i, id, t, colourBudget), c.yard === true, this.containerTone[i])
       if (c.carriedBy) carried.set(c.carriedBy, CONTAINER_DIMS[model.containerSize[id]].height)
       if (wantsOwners && rest === 0) {
@@ -749,6 +755,7 @@ export class SceneRenderer {
     if (full) this.posedBucket = colourBucket
     this.posedCount = ids.length
     containers.end(cameraPosition, frustum)
+    this.reeferUnits.update(cameraPosition)
 
     this.lastT = t
     this.atmosphere.update(t)
@@ -953,6 +960,7 @@ export class SceneRenderer {
     for (const { renderer } of this.renderers) renderer.dispose()
     for (const d of this.disposables) d.dispose()
     this.containers.dispose()
+    this.reeferUnits.dispose()
     this.layers.dispose()
     this.disposables = []
   }

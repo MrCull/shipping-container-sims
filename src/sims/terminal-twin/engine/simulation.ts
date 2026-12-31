@@ -122,7 +122,9 @@ import { assertValidScenario } from '../scenario/validate'
 // `rail.wagon-load`; `landCarrierDispatch` reads trains too. On in the TTI presets, whose blocks also start on a truck's box when the
 // truck arrives (`handover.fetchAhead`); the peak day takes 104 bookings an hour and finds a free window for a truck whose window is
 // full (`appointments.moveWithinS`). Event-log hashes of the TTI presets change; goldens and the other presets do not.
-export const ENGINE_VERSION = '0.92.0'
+// 0.93.0 (#565): reefer racks (`BlockConfig.reeferRacks`): reefers stand on both sides of them at the truck end of a block, and nothing
+// else does. On in the TTI presets, in place of powered rows; their event-log hashes change, goldens and the other presets do not.
+export const ENGINE_VERSION = '0.93.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

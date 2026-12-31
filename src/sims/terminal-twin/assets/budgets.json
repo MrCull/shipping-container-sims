@@ -284,14 +284,14 @@
       ]
     },
     "truck": {
-      "$comment": "TT-26: tractor + chassis per cab variant. One mesh node per rolling axle (wheel_fl, wheel_fr, wheel_r, wheel_t1-3) plus chassis and tractor = 8 draw calls at LOD0 and LOD1 (the rig is kept); LOD2 merges the wheels (chassis + tractor).",
+      "$comment": "TT-26: tractor + chassis per cab variant. One mesh node per rolling axle (wheel_fl, wheel_fr, wheel_r, wheel_t1-3) plus chassis and tractor = 8 draw calls at LOD0 and LOD1 (the rig is kept); LOD2 merges the wheels (chassis + tractor). LOD0 is drawn within 60 m only, so it can afford the curves of a real cab.",
       "lods": {
         "LOD0": {
-          "maxTriangles": 8000,
+          "maxTriangles": 11000,
           "maxDrawCalls": 8
         },
         "LOD1": {
-          "maxTriangles": 2000,
+          "maxTriangles": 2300,
           "maxDrawCalls": 8
         },
         "LOD2": {
