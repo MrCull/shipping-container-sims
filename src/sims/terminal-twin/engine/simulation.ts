@@ -124,7 +124,9 @@ import { assertValidScenario } from '../scenario/validate'
 // full (`appointments.moveWithinS`). Event-log hashes of the TTI presets change; goldens and the other presets do not.
 // 0.93.0 (#565): reefer racks (`BlockConfig.reeferRacks`): reefers stand on both sides of them at the truck end of a block, and nothing
 // else does. On in the TTI presets, in place of powered rows; their event-log hashes change, goldens and the other presets do not.
-export const ENGINE_VERSION = '0.93.0'
+// 0.94.0 (#564): a train books boxes that are still on a ship only when that ship finds a berth on arrival or comes 40 h before the list
+// closes. The TTI presets' first train comes with the first ship (08:30). Event-log hashes of scenarios with trains change.
+export const ENGINE_VERSION = '0.94.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

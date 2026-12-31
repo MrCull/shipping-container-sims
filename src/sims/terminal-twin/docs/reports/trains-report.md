@@ -1,4 +1,4 @@
-# Trains at the terminal (ENGINE_VERSION 0.92.0)
+# Trains at the terminal (ENGINE_VERSION 0.92.0 to 0.94.0)
 
 **Question.** A daily train to Madrid takes 28 boxes away and brings 28 (#564). It uses the yard cranes and the five shuttle carriers that also serve the trucks. Is it ready in time, and what does it cost the trucks and the ships?
 
@@ -57,6 +57,22 @@ The tables above were made before the yard moved to its real place (#563) and th
 
 Single seeds differ by more, up and down, so this says only that no large loss shows.
 
+## The train comes with the first ship
+
+From engine 0.94.0 the first train of the TTI presets arrives at 08:30, when the first ship berths and two minutes before its first box moves. It came at 11:00 before. Both times on the same seeds, engine 0.92.0, means and paired differences with 95 % confidence intervals:
+
+| | Normal day, 11:00 | 08:30 | Difference (6 seeds, 28 h) | Peak day, 11:00 | 08:30 | Difference (4 seeds, 26 h) |
+|---|---|---|---|---|---|---|
+| Quay crane moves | 3,901 | 3,913 | +12 +/- 60 | 3,950 | 3,952 | +2 +/- 187 |
+| Boxes on and off ships before 15:00 | 824 | 837 | +13 +/- 31 | 1,280 | 1,308 | +28 +/- 36 |
+| Truck visit | 460 s | 464 s | +4 +/- 9 s | 519 s | 529 s | +10 +/- 51 s |
+| Longest truck visit, mean of the seeds | 28 min | 31 min | +3 +/- 4 min | 40 min | 53 min | +12 +/- 14 min |
+| Boxes that missed their train, all seeds | 0 | 2 | | 1 | 36 | |
+
+Every train that finished in these runs was ready in time, 65 to 78 minutes before its deadline.
+
+**Why boxes missed the peak day's train of the next morning.** Its list closes at 06:30, 2.5 hours earlier than before. Five ships arrive within 40 minutes and only two fit on the quay, so the others were still at anchor with boxes booked on that train. From 0.94.0 a ship that finds no berth on arrival counts only when it comes 40 h before the list closes. The missed boxes fell from 13 to 2 (seed 1) and from 8 to 4 (seed 4), all from the second ship, still unloading; they take the next train.
+
 ## Keeping a train's boxes together
 
 Boxes moved out of the way for the booked boxes, in a run on the normal day:
@@ -71,7 +87,7 @@ Half as many, not the third the plan for #564 aimed at. Before the boxes were bo
 ## What the runs showed
 
 - **A train must be booked by what it can load.** A flat wagon takes one 40 ft box. Booked by number alone, up to 21 boxes in a run stood in the yard when the list closed and had no place on the train.
-- **Boxes still on a ship need a ship that is early.** Of a ship that comes 20 h before the list closes the boxes were ashore in time.
+- **Boxes still on a ship need a ship that is early.** Of a ship that comes 20 h before the list closes the boxes were ashore in time, if it found a berth.
 
 ## Not covered
 

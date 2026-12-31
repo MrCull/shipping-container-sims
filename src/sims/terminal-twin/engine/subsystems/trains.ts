@@ -30,7 +30,8 @@ import { makeContainerState } from '../../scenario/containerFactory'
 import { drawContainerProps } from '../../scenario/containerProps'
 import { makeIso6346Id } from '../../scenario/iso6346'
 import { LINE_OWNER_PREFIX } from '../../scenario/lines'
-import type { ContainerSize, RailConfig } from '../../scenario/types'
+import type { ContainerSize, RailConfig, ScenarioConfig } from '../../scenario/types'
+import { vesselClass } from '../../scenario/vesselClasses'
 import { maybeDispatchAsc } from './asc'
 import { stackIndex } from '../yardLayout'
 import { addTrainJob, pumpLandCarriers } from './landCarriers'
@@ -121,6 +122,19 @@ const BOOKED_AT_SEA = 0.5
 /** [A] A ship that arrives this long before a train's list closes has its imports in the yard by then (s). */
 const SHIP_LEAD_S = 20 * 3600
 
+/** When the imports of every ship are in the yard, as far as known at the start: a ship that finds no berth beside those before it takes twice as long. */
+function importsAshoreS({ vessels, quay }: ScenarioConfig): Map<string, number> {
+  const before: { arrivalS: number; m: number }[] = []
+  return new Map(
+    [...vessels].sort((a, b) => a.arrivalS - b.arrivalS).map((v) => {
+      const m = vesselClass(v.sizeClass).loaM + quay.berthGapM
+      const taken = before.filter((o) => o.arrivalS + SHIP_LEAD_S > v.arrivalS).reduce((sum, o) => sum + o.m, 0)
+      before.push({ arrivalS: v.arrivalS, m })
+      return [v.id, v.arrivalS + (taken + m - quay.berthGapM <= quay.lengthM ? 1 : 2) * SHIP_LEAD_S]
+    }),
+  )
+}
+
 /**
  * Imports are booked on the trains at the start, as many as each takes: some on ships that come in time, the rest in the yard.
  * With grouped decking the boxes of a train stand together there, as they would have been put; else any import may be booked.
@@ -129,14 +143,14 @@ function bookOutgoing(ctx: EngineContext): void {
   const { state, config } = ctx
   const bookable = Object.values(state.containers).filter((c) => c.full && c.props.direction === 'IMPORT' && c.props.outbound.kind === 'truck' && c.truckClaim === undefined && c.allocatedTo === undefined && !c.reefer)
   const draw = <T>(from: T[]): T => from.splice(Math.min(from.length - 1, Math.floor(random(state) * from.length)), 1)[0]
-  const arrivals = new Map(config.vessels.map((v) => [v.id, v.arrivalS]))
+  const ashoreS = importsAshoreS(config)
   const atSea = bookable.filter((c) => c.custody.kind === 'vesselSlot')
   const inYard = bookable.filter((c) => c.custody.kind === 'yardSlot')
   const wagons = trainWagons(layoutOf(ctx), configOf(ctx).wagons)
   const together = yardGroupingOn(config) ? importStacks(state, inYard) : inYard.map((c) => [c.id])
   for (const train of Object.values(railOf(state).trains)) {
     const want = configOf(ctx).boxesOut
-    const inTime = atSea.filter((c) => (arrivals.get(c.vesselId) ?? Infinity) + SHIP_LEAD_S <= train.listClosesS && c.props.outbound.kind === 'truck')
+    const inTime = atSea.filter((c) => (ashoreS.get(c.vesselId) ?? Infinity) <= train.listClosesS && c.props.outbound.kind === 'truck')
     // a train is booked no fuller than it can be loaded
     const booked: TrainBoxToPlace[] = []
     const accept = (id: string): boolean => {
