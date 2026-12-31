@@ -1,0 +1,47 @@
+{
+  "format": "terminal-twin-experiment",
+  "version": 1,
+  "name": "London pads: stack-first against balanced",
+  "description": "Does filling the pads nearest the stacks first (balanced-stack-first, the preset) cost London Gateway pace against balanced on its peak day?",
+  "base": {
+    "preset": "London Gateway, peak day"
+  },
+  "warmUpS": 3600,
+  "horizonS": 14400,
+  "seeds": {
+    "count": 8,
+    "from": 1
+  },
+  "baseline": "balanced",
+  "primary": {
+    "kpi": "grossMovesPerHour"
+  },
+  "guards": [
+    {
+      "kpi": "truckTurnaroundS",
+      "tolerance": {
+        "pct": 5
+      }
+    },
+    {
+      "kpi": "shcBusyPct",
+      "tolerance": {
+        "abs": 2
+      }
+    }
+  ],
+  "configs": [
+    {
+      "name": "balanced",
+      "strategies": {
+        "wtpPadSelection": "balanced"
+      }
+    },
+    {
+      "name": "balanced-stack-first",
+      "strategies": {
+        "wtpPadSelection": "balanced-stack-first"
+      }
+    }
+  ]
+}
