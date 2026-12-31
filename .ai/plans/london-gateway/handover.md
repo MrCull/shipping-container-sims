@@ -17,14 +17,31 @@ screen, and this one uses its list of assumed figures. #601 should be merged fir
 - **Blocks that differ:** a layout may list its blocks (`x`, `bays`) instead of giving a count and one bay number.
 - **World X** = 1,677.5 less `u` of `MEASUREMENTS.md`: berth 1 (east) at X = 0, berth 4 (west) at X = 1,690.
 
+## Agreed with TTI 2028 (#601)
+
+- #601 keeps the lead on `gate.outAt`, `exitRoad` and trains without a truck area (#600, waits for the owner's go). When it starts, "who
+  carries boxes between yard and train" becomes a setting of its own, open to London Gateway's two rail areas and to boxes that wait on a cassette.
+- This branch (#602) does `yard.rows` and the wider yard crane, six truck places, `gate.end` and `gate.distanceM`, the stepped truck
+  road, blocks that differ, assumed figures shown for any terminal (not only a planned one), and machines in their own terminal's colours
+  and name (`modules/machineLivery.ts`). TTI and TTI 2028 keep TTI's.
+- Both changed `landsideGraph.ts`, `landsideRenderer.ts`, `infrastructureLayout.ts`, `groundWear.ts` and `StartHome.vue`. This branch holds
+  their merge: on a conflict with #601, take this branch's version and add what is new in the other.
+
 ## Steps
 
-- [ ] 1. Engine: rows, six truck places, mirrored gate, stepped truck road, tests
-- [ ] 2. Layout, two days, texts, assumed and simplified figures; both days run with no rule broken
-- [ ] 3. Drawing: wider yard crane, gate at the other end, two block groups, plan sketch
-- [ ] 4. No TTI name on the machines (#594, slice 4)
-- [ ] 5. Scenery (oil jetty, marsh, warehouses, Kent shore) and menu pictures
-- [ ] 6. Frame rate and a report; `simulation/Tests.md` gone through; docs; `pnpm run verify`; PR ready for review
+- [x] 1. Engine: rows, six truck places, mirrored gate, stepped truck road
+- [x] 2. Layout, two days, texts, assumed and simplified figures; full normal day: 4 ships, 4,500 moves, 2,476 trucks, no rule broken
+- [x] 3. Drawing: wider yard crane, gate at the other end, two block groups, plan sketch
+- [x] 4. No TTI name on the machines (#594, slice 4)
+- [x] 5a. Scenery: `terminals/london-gateway/{landscape,estate,scenery}.ts`
+- [ ] 5b. Menu pictures: `scripts/tt-menu-art.mjs`, `terminals/pictures.ts` (`terminal-contract.test.ts` fails until they exist)
+- [ ] 6. Full peak day; setup dialog follows the rows; tests; frame rate and a report; `simulation/Tests.md` gone through; docs; `pnpm run verify`; PR ready for review
 - [ ] 7. Trains and cassettes: decision record first, separate PR
 
 ## Notes for whoever goes on
+
+- Pictures: `pnpm run tt:looks <label> --software --scenario "London Gateway, normal day" --view name=x,y,z,distance,azimuth,polar@0.2`,
+  output in `.screenshots/looks/`. Keep the time low (0.2 h): simulated hours are slow in software WebGL.
+- A full day takes about 25 minutes with `pnpm run tt:run`; two hours (`--end time:7200`) about one.
+- On the normal day the 20,000 TEU ship took 30 h against 15 h planned: one of its five cranes stood waiting for its neighbours for 14 h.
+  That is the crane plan ("as today"), not a broken rule. Look at it when the pace is checked (ticket, point 7).
