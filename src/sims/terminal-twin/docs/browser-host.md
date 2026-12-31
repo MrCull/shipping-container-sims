@@ -185,7 +185,7 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   (`tt-setup-back`) returns with the edits kept (`tt-home-edited` says so); a chosen bench shows as `tt-home-bench`; a
   problem shows as `tt-home-problem` and disables or redirects Start to its tab. Over a run ("New scenario") the
   settings open alone, with Cancel. The choices are data, `terminals/catalogue.ts` ([scenarios-and-persistence.md](scenarios-and-persistence.md),
-  Terminal folders); one still to come says "Coming soon" and is disabled. A planned version has a "Planned" badge and a folded list
+  Terminal folders); one still to come says "Coming soon" and is disabled. A version of the future has a folded list
   of its assumed figures (`tt-home-assumed`), and its run starts on its own date. A switch of terminal or version keeps the day the
   user asked for where it exists, and a terminal opens on the version last used there. `modules/lastScenario.ts` remembers the
   last scenario started from the dialog on the device (never a bench); a fresh load opens on it.

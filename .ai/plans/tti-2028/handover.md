@@ -13,6 +13,7 @@ Update it with every push. Delete it when the ticket closes.
 - **Trains:** a first version without them, said on the start screen. They follow with #600.
 - **Days:** today's ships, trucks and yard, without `trains` and `landShuttles`.
 - **Racks:** 14 in the six new blocks (2, 2, 2, 2, 3, 3) = 896 places, for the published "some 900".
+- **Start screen:** no "Planned" badge and no "not built yet" (the owner's wish, 2026-12-31); the folded list of assumed figures stays.
 
 ## Steps
 
@@ -24,7 +25,7 @@ Update it with every push. Delete it when the ticket closes.
 - [x] 5. Comparison with today over 8 paired seeds, crane plan times: `docs/reports/tti-2028-report.md`
 - [x] 6. `pnpm run verify`: green after the last four tests were fixed (they were rerun alone). Both days run to their end, 0 violations.
       Pull request open, ready for review. CI runs the browser smoke groups. **Do not merge without MrCull's yes**
-- [ ] 7. Trains (#600): separate PR. First train about when the first ship starts work (08:30), on both days
+- [ ] 7. Trains (#600): built and checked, see the status comment on #600; not pushed yet, its branch waits for the owner's go. Separate PR. First train about when the first ship starts work (08:30), on both days
 
 ## Notes for whoever goes on
 

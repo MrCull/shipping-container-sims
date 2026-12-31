@@ -193,10 +193,6 @@ onBeforeUnmount(() => window.clearTimeout(preload))
                 v-if="!versionReady(version)"
                 class="badge"
               >{{ t('home.soon') }}</span>
-              <span
-                v-else-if="version.planned"
-                class="badge"
-              >{{ t('home.planned') }}</span>
             </label>
           </div>
         </fieldset>
@@ -206,7 +202,7 @@ onBeforeUnmount(() => window.clearTimeout(preload))
           class="assumed"
           data-testid="tt-home-assumed"
         >
-          <summary>{{ t(place.version.simplified ? 'home.assumedAndSimplified' : place.version.planned ? 'home.assumedPlan' : 'home.assumed') }}</summary>
+          <summary>{{ t(place.version.simplified ? 'home.assumedAndSimplified' : 'home.assumed') }}</summary>
           <p
             v-if="place.version.simplified"
             class="part"

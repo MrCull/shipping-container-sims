@@ -135,7 +135,7 @@ interface VersionLabel {
 export interface ReadyVersion extends VersionLabel {
   /** Date of sim t = 0 (yyyy-mm-dd). */
   startDate: string
-  /** Not built yet: the start screen says so. Its runs start on `startDate`, not on today's date. */
+  /** A version of the future: its runs start on `startDate`, not on today's date. */
   planned?: boolean
   /** What is assumed, and what is simpler than at the real terminal: listed on the start screen. */
   assumed?: readonly MessageKey[]
