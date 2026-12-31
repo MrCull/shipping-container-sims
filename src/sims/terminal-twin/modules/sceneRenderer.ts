@@ -23,6 +23,8 @@ import { NO_OVERLAYS, type OverlayState } from './overlays'
 
 export type { OverlayState }
 import { ContainerCloseups, type CloseupSource } from './containerCloseups'
+import { loadHeroEquipment } from './heroEquipmentAssets'
+import { inLivery, machineLiveryOf } from './machineLivery'
 import { HeroEquipmentLevel, heroPieceAliases, type HeroPiece, type HeroPieceAliases, type HeroPieceInfo } from './heroEquipment'
 import { HeroLevel } from './heroRenderer'
 import type { HeroMarkStep } from './heroMarkings'
@@ -151,7 +153,13 @@ export class SceneRenderer {
   /** The hero level (#258): drawn over the close-up level; its cap comes from the quality profile. */
   private readonly hero = new HeroLevel()
   /** The hero equipment level (#273): hero spreaders on the nearest rigs; its cap comes from the quality profile. */
-  private readonly heroEquipment = new HeroEquipmentLevel()
+  /** Close-up carriers wear the terminal's livery, as the models under them do. */
+  private readonly heroEquipment = new HeroEquipmentLevel({
+    load: async (kind) => {
+      const hero = await loadHeroEquipment(kind)
+      return kind === 'shc-body' ? inLivery(hero, 'shc', machineLiveryOf(this.model.config)) : hero
+    },
+  })
   private containerLivery: number[]
   /** Per-box tone shift in the default colour mode (#361), a pure function of the id. */
   private containerTone: BoxTone[]

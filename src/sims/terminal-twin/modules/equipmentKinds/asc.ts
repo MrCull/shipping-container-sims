@@ -8,6 +8,7 @@ import { ASC, ascHeightM } from '../equipmentDims'
 import { ascBeaconOffsets } from '../gantryBeacons'
 import { SpreaderMotion, spreaderLengthRatio } from '../spreaderMode'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
+import { inLivery, machineLiveryOf } from '../machineLivery'
 import { offerHeroEquipmentAtLod0 } from '../heroEquipmentMount'
 
 interface AscParts {
@@ -38,9 +39,10 @@ class AscRenderer implements KindRenderer {
       loadAscModel().then(
         (loaded) => {
           if (host.isDisposed()) return
+          const painted = { source: inLivery(loaded.source, 'asc', machineLiveryOf(host.model.config)) }
           // every block of a terminal has the same rows
-          const ascModel = widenAscModel(loaded, extraSpanM(host.model.blockOfAsc(host.model.ascIds[0]!).rows))
-          if (ascModel !== loaded) ascModel.source.traverse((o) => (o as THREE.Mesh).isMesh && host.track((o as THREE.Mesh).geometry))
+          const ascModel = widenAscModel(painted, extraSpanM(host.model.blockOfAsc(host.model.ascIds[0]!).rows))
+          if (ascModel !== painted) ascModel.source.traverse((o) => (o as THREE.Mesh).isMesh && host.track((o as THREE.Mesh).geometry))
           for (const [id, entry] of this.ascs) {
             entry.rig = new AscRig(ascModel, id)
             entry.group.visible = false
