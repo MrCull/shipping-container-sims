@@ -190,14 +190,15 @@ describe('start screen', () => {
     expect(choice.get('input').attributes('disabled')).toBeDefined()
   })
 
-  it('a planned version says so, lists what is assumed, keeps the day and starts in its own year', async () => {
+  it('a version of the future lists what is assumed, keeps the day and starts in its own year', async () => {
     const w = mountHome()
     expect(w.find('[data-testid=tt-home-assumed]').exists()).toBe(false)
-    expect(w.get('[data-version="2028"]').text()).toContain('Planned')
+    expect(w.get('[data-version="2028"]').text()).toBe('2028')
     await card(w, 'TTI Algeciras, peak day').setValue()
     await w.get('[data-version="2028"] input').setValue()
     expect(checked(card(w, 'TTI Algeciras 2028, peak day'))).toBe(true)
     expect(w.get('[data-testid=tt-home-assumed]').text()).toContain('850 m')
+    expect(w.text()).not.toMatch(/planned|not built/i)
     const sent = await start(w)
     expect(sent.name).toBe('TTI Algeciras 2028, peak day')
     expect(new Date(sent.startDateTime as string).getFullYear()).toBe(2028)
