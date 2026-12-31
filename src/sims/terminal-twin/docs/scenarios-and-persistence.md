@@ -134,7 +134,13 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 - `constants.ts` must stay free of THREE (the engine and CLI import it). It also holds scenery figures (`TTI_GROUND`,
   `ROCK`, `SURROUNDINGS`, `TTI_ROAD_NORTH_END_X`, `TTI_SEA_CHANNEL_Y`, `NORTH_QUAY_LENGTH_M`); `SURROUNDINGS` repeats
   `groups['tti-surroundings']` in `assets/budgets.json` ([assets-pipeline.md](assets-pipeline.md)).
-- Add a terminal: folder `terminals/<id>/` with an `index.ts` exporting a `TerminalProfile`, then list it in `TERMINALS`.
+- `terminals/catalogue.ts#TERMINAL_CATALOGUE` (pure, no THREE) is what the start screen offers: terminals, their versions and each
+  version's scenarios (`day` + preset name). A version with no scenarios is "Coming soon": TTI 2028 and London Gateway today.
+  `tests/terminal-catalogue.test.ts` checks that every preset is listed once and that its plain name says terminal, version and day.
+- Preset names are technical ids: they are in saves, experiment files and the event-log hash, so never rename one.
+- Add a terminal: folder `terminals/<id>/` with an `index.ts` exporting a `TerminalProfile`, then list it in `TERMINALS` and in
+  `TERMINAL_CATALOGUE`, with its pictures in `modules/menuArt.ts`. Add a version: its presets, and an entry under `versions`.
+  The split of layout and day, so that a version is only data, is planned in #594.
 
 ## Layout derivation
 

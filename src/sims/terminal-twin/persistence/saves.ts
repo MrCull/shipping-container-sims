@@ -15,7 +15,7 @@
  * `planLoad` reports a mismatch so the UI can warn and offer a restart from its config.
  */
 import { checkSnapshotCompat, ENGINE_VERSION, type SimSnapshot } from '../engine'
-import type { MessageKey, MessageParams } from '../i18n/messages'
+import { t, type MessageKey, type MessageParams } from '../i18n/messages'
 import { scenarioDisplayName } from '../modules/scenarioPicker'
 import { SCENARIO_SCHEMA_VERSION, type DisplaySettings, type ScenarioConfig } from '../scenario/types'
 
@@ -196,16 +196,19 @@ export function saveFileName(file: SaveFile): string {
   return `${slugify(file.name) || 'save'}.tt-${file.type}.json`
 }
 
+/** The plain name of a run: its terminal, version and day, marked when its settings differ from the scenario as shipped. */
+export const runName = (scenario: string, edited = false): string => (edited ? t('saves.changedName', { name: scenarioDisplayName(scenario) }) : scenarioDisplayName(scenario))
+
 /**
  * Save name used when the name field is blank (#156): the scenario's plain name and seed, plus the elapsed sim
  * time for a snapshot. `scenario` is the technical id; it is not shown.
  */
-export function defaultSaveName(scenario: string, seed: number, elapsed?: string): string {
-  const base = `${scenarioDisplayName(scenario)} / seed ${seed}`
+export function defaultSaveName(scenario: string, seed: number, elapsed?: string, edited = false): string {
+  const base = `${runName(scenario, edited)} / seed ${seed}`
   return elapsed === undefined ? base : `${base} / ${elapsed}`
 }
 
 /** Download file name of a KPI report or event log (#156): the slugified plain scenario name, the seed and the suffix. */
-export function exportFileName(scenario: string, seed: number, suffix: string): string {
-  return `${slugify(scenarioDisplayName(scenario)) || 'run'}-seed${seed}-${suffix}`
+export function exportFileName(scenario: string, seed: number, suffix: string, edited = false): string {
+  return `${slugify(runName(scenario, edited)) || 'run'}-seed${seed}-${suffix}`
 }
