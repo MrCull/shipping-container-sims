@@ -3,7 +3,7 @@
   "seed": 5,
   "status": "ended",
   "endReason": "simDurationS >= 14400",
-  "eventLogHash": "1d6ee5f80791b0",
+  "eventLogHash": "0f42d03ce5071e",
   "kpis": {
     "simTimeS": 14400,
     "eventsProcessed": 899,
@@ -327,8 +327,8 @@
         "max": 51.941
       },
       "totalTurnaroundS": {
-        "mean": 216.777,
-        "max": 265.042
+        "mean": 217.353,
+        "max": 265.617
       },
       "road": {
         "meanTrucks": 0.026,
@@ -385,7 +385,7 @@
       "IMPORT": {
         "count": 100,
         "departed": 9,
-        "meanS": 14031.281,
+        "meanS": 14031.286,
         "maxS": 14698
       },
       "EXPORT": {
@@ -397,8 +397,8 @@
       "STORAGE": {
         "count": 3,
         "departed": 0,
-        "meanS": 8847.744,
-        "maxS": 9047.744
+        "meanS": 8847.169,
+        "maxS": 9047.169
       }
     }
   },

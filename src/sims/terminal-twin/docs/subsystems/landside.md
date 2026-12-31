@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.96.0
+Checked against ENGINE_VERSION 0.97.0
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -85,9 +85,11 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   them, so the links and the turnaround have a larger zone clearance (`layout.clearanceM`, 13 m).
 - **Gate:** lanes west to east: in lanes, the OOG lane (8 m, drawn, never routed), out lanes; lane width
   `GATE_LANE_W_M` 3.5, islands `GATE_ISLAND_W_M` 1.2. The cluster ends `GATE_WEST_GAP_M` 40 m west of the first block,
-  more with holding. Queue slots `QUEUE_PITCH_M` 19 m apart behind the in lanes (`queueSlotZ`, `queueSlotAt`).
+  more with holding. Queue slots (`queueSlotAt`) stand `QUEUE_PITCH_M` 21 m apart, the head `QUEUE_HEAD_DZ`
+  11 m before the lanes, and none near the turn off an access road (`QUEUE_CORNER_M`).
 - **Access road** (`accessRoad {z, fromX}`, TTI only, #146): trucks appear at `ls:AS`, drive north along it and turn
-  into the terminal road at `ls:AJ` without stopping (`arrivalMotion`); a long queue backs up along the access road.
+  into the terminal road at `ls:AJ` without stopping; a long queue backs up along the access road. `z` is the middle of the lane they
+  drive in: at TTI the right-hand half of the road (`TTI_ACCESS_ROAD_Z`).
   Exits still despawn at the out lanes.
 - **A way out at the far end** (`gate.outAt: 'far-end'`, TTI 2028, #601; `LandsideGraph.farExit`): the out lanes stand
   `FAR_EXIT_GAP_M` 12 m past the last manoeuvring lane and leave the inbound road towards +z. There is no outbound road (`gate.roadOutZ`
@@ -240,6 +242,10 @@ routing-to-exit`; tractors of the rail terminal also `routing-to-track at-track`
   `gateLaneAssignment` (v1; strategies `lowest-free-lane` default, `least-used-lane`). A stale reply (head changed)
   re-pumps. Processing time `inProcessingS`, varied by `processingVariationPct` (landside RNG). Queued trucks move up
   slot by slot (`planQueueMoves`).
+- **Distance in the queue** (`engine/gateQueue.ts`, #614): no zones, for the queue is one file. A drive (`arrivalDrive`, `moveUpDrive`) starts as
+  soon as the truck stays `QUEUE_GAP_M` 20 m behind the drives planned for the truck in front, and for those on their way to a lane, all the
+  way, measured along the curves trucks are drawn on. A truck that turns up right behind another appears that far behind it. A lane may be
+  given while the truck still drives up: `TruckState.motion` then holds both drives. Test: `tests/gate-queue.test.ts`, on the trucks as drawn.
 - **Without holding:** after `TruckGateIn` the truck waits at its kiosk (`waiting-for-stall`) and **holds its gate
   lane** until it drives to a stall; `TruckWaitingForStall` marks a wait with no free stall at all. `pumpStalls` serves
   `stallWaiting` in order but skips a truck with no free legal stall, so a truck whose block is full does not hold up
@@ -277,8 +283,10 @@ Invariants: `landside.stall-exclusive`, `landside.waiting-off-road`, `landside.l
 free stall, and is drop-only, or no holding position is free, or no stall of any occupancy could take it, queued trucks
 with a pick leg and a free legal stall are promoted to the front in queue order, at most one per free stall of their
 block and one lane in all. A promoted truck is admitted at once but asks for a lane only when it physically stands at
-the head (`atSlotAt`; `TruckReachedGateHead` wakes it; `TruckState.promoted`, `headWakeAt`). Otherwise first come,
+the head (`gateQueue.ts#restAt`; `TruckReachedGateHead` wakes it; `TruckState.promoted`, `headWakeAt`). Otherwise first come,
 first served.
+A promoted truck drives past the others in a file of its own on their left (`PASSING_FILE_M`), one at a time, and the others keep their slots; before
+0.97.0 it changed places with them on the same road.
 
 ### Stall legality
 
@@ -355,8 +363,11 @@ A truck at its stall with its box on the chassis must never wait on nothing (#17
   last departure through its own out lane (`lastDepartureByLane`): a moving lane is a queue, a blocked slot is
   reported although other lanes move. Checked at its deadline too (`invariantDeadline`), and the closing sweep of a
   duration-ended run moves the clock to the end first.
+- **A dual's drop may use the yard reserve** (#615): the truck can go to no other block and gets its box only once its trailer is empty, so with
+  no other legal slot its `yardAllocation` request leaves the reserved stacks out (`ascStorage.ts#requestAllocation`). It was a 20 ft reefer that
+  got stuck: a block may have places for it only beside its racks, and those that were free were reserved.
 - **Not covered:** a dual transaction's drop has no room filter (filtering would deadlock the gate); a drop refused for
-  geometry while cells are loose waits for a retrieval in its block and is reported if none comes.
+  geometry while cells are loose, the reserve included, waits for a retrieval in its block and is reported if none comes.
 
 Proof: `tests/stranded-trucks.test.ts`, `tests/pick-admission.test.ts`, `tests/exit-road-pipeline.test.ts`,
 `tests/yard-no-progress.test.ts`; full-block yard rule in `tests/asc-yard-rules.test.ts`.

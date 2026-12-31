@@ -2,6 +2,8 @@
 
 **Question.** The planned terminal has 22 yard blocks instead of 16 and 10 quay cranes instead of 8, and its trucks drive to the block ends (#601). What does that change for the same ships and trucks?
 
+Note (0.97.0, #614 and #615): trucks now queue clear of each other, see "Queue at the gate" at the end. The tables below are from 0.94.0.
+
 **Answer.** On the peak day the quay cranes make about 15 % more moves in 12 hours. On the normal day the ships do not need the extra cranes, and nothing changes that can be told from noise. A truck visit takes 1.5 to 2.5 minutes longer at the blocks than in today's truck area, but the queue at the gate is shorter on the peak day.
 
 The plan is public only in part. The assumed figures are listed on the start screen and in `terminals/tti-algeciras/layout.2028.ts`; sources: `knowledge-base/dk_ops__tti_algeciras_2028.md`.
@@ -93,4 +95,21 @@ mooring one second longer (1,801 s), which can delay nobody by itself.
 
 **Seed 6 without trains stopped at 5:13 h:** a truck with a box to drop and one to fetch stood at block B03, which had no room for the first and may not
 give it the second before (`landside.stranded-truck`). Left to run on, it stood there until the run ended at 7:13 h, while the terminal worked on around it. A known gap
-([pitfalls](../pitfalls-and-gaps.md), "A dual transaction's drop has no room filter"), older than TTI 2028; 1 of the 52 runs had it.
+([pitfalls](../pitfalls-and-gaps.md), "A dual transaction's drop has no room filter"), older than TTI 2028; 1 of the 52 runs had it. Mended in 0.97.0 (#615): see the next section.
+
+## Queue at the gate (ENGINE_VERSION 0.97.0, #614 and #615)
+
+Trucks used to drive into each other in the queue. Now each one keeps 20 m from the truck in front, centre to centre. Does that hold up the gate?
+
+12 hours from 08:00, seeds 1 to 5, engine 0.95.0 against this change, both without the 2028 trains, differences paired by seed with 95 % confidence intervals:
+
+| KPI | Today before | Today after | Difference | 2028 before | 2028 after | Difference |
+|---|---|---|---|---|---|---|
+| Truck visit, arrival to gate out | 583 s | 572 s | -11 +/- 42 s | 672 s | 678 s | +6 +/- 9 s |
+| Wait at the gate | 156 s | 149 s | -7 +/- 24 s | 108 s | 109 s | +0.9 +/- 0.2 s |
+| Longest queue at the gate, mean of the seeds | 16.6 | 16.6 | 0 +/- 6 | 11.2 | 11.2 | 0 |
+| Trucks served | 1,179 | 1,179 | 0 +/- 1 | 1,176 | 1,176 | +1 +/- 1 |
+
+- The gate lets as many trucks through as before. A truck in 2028 waits a second longer for its lane; no other difference can be told from noise.
+- Drawn overlaps before the gate, seed 1, once a second: 34 pairs of trucks for 1,823 truck-seconds in the first 7,200 s of the 2028 peak day (up to 4.2 m deep), 58 pairs in the first 6,300 s of today's. After: none in either.
+- Stuck trucks (#615): 24 seeds of the 2028 peak day run to their end with every truck out again. Seed 6 stopped at 18,781 s before.

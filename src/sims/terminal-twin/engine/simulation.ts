@@ -131,7 +131,11 @@ import { assertValidScenario } from '../scenario/validate'
 // left out where the gate reaches it. Event logs change only for such yards; presets and goldens do not.
 // 0.96.0 (#600): trains where trucks are served at the block ends (`rail.carriers`: tractors). TTI 2028 has trains now, so its event logs change;
 // scenarios without tractors keep theirs, and so do the goldens.
-export const ENGINE_VERSION = '0.96.0'
+// 0.97.0 (#614, #615): trucks keep their distance in the queue before the gate and on the way into it (`engine/gateQueue.ts`), with slots 21 m
+// apart (19 before) that leave the turn off the access road free, and the head 3 m further from the lanes; TTI's trucks keep right on the
+// access road. A truck that brings a box and collects one may drop it in the yard reserve when its block has no other place. Event-log
+// hashes and goldens of every scenario with trucks change; others do not.
+export const ENGINE_VERSION = '0.97.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
