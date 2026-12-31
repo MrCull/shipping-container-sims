@@ -8,12 +8,34 @@ export type HashState = [number, number]
 
 export const HASH_SEED: HashState = [0xdeadbeef, 0x41c6ce57]
 
+const encoder = new TextEncoder()
+let bytes = new Uint8Array(1 << 16)
+
+/**
+ * Takes in the text's character codes. A text of plain ASCII (every event so far) is read from a byte buffer: V8 reads a
+ * string that was sliced or added together two to three times slower, character by character (#618).
+ */
 export function hashUpdate(state: HashState, text: string): HashState {
-  let [h1, h2] = state
-  for (let i = 0; i < text.length; i++) {
-    const ch = text.charCodeAt(i)
-    h1 = Math.imul(h1 ^ ch, 2654435761)
-    h2 = Math.imul(h2 ^ ch, 1597334677)
+  const n = text.length
+  if (n > bytes.length) bytes = new Uint8Array(n * 2)
+  // `| 0`: whole numbers from the first round on, or V8 may run the loop on floats at half the speed
+  let h1 = state[0] | 0
+  let h2 = state[1] | 0
+  const { read, written } = encoder.encodeInto(text, bytes)
+  // one byte per character, all of them: only then is each byte the character's code
+  if (read === n && written === n) {
+    const buf = bytes
+    for (let i = 0; i < n; i++) {
+      const ch = buf[i]
+      h1 = Math.imul(h1 ^ ch, 2654435761)
+      h2 = Math.imul(h2 ^ ch, 1597334677)
+    }
+  } else {
+    for (let i = 0; i < n; i++) {
+      const ch = text.charCodeAt(i)
+      h1 = Math.imul(h1 ^ ch, 2654435761)
+      h2 = Math.imul(h2 ^ ch, 1597334677)
+    }
   }
   return [h1 >>> 0, h2 >>> 0]
 }

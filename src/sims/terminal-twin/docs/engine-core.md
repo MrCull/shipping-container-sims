@@ -189,8 +189,8 @@ a given STS or SHC: experiments on one seed compare strategies, not luck (`tests
 - Reverse mark (#454): an `x`/`z` segment may carry `reverse: true`, meaning the vehicle backs along it tail first;
   absent means "not marked", and a renderer infers backing up from the turn as before (over 135 deg). `TripBuilder.driveThrough`
   marks the first `reverseRuns` straight runs of a drive (a truck out of a holding position, a truck backing into its
-  transfer stall (#455), an SHC clearing its WTP pad). The mark is set last on the segment and cut out of the event-log hash (`hashedJson` in
-  `simulation.ts`), so marking a leg changes no hash or golden.
+  transfer stall (#455), an SHC clearing its WTP pad). The mark is set last on the segment and cut out of the event-log hash (`createEventJson` in
+  `eventJson.ts`), so marking a leg changes no hash or golden.
 - Axes: `gantry`, `trolley`, `hoist`, `boom` (cranes; `boom` is the STS boom angle in degrees, #298), `x`, `z`, `lift` (vehicles). Each crane move plans one segment per
   axis; the event is scheduled at the end of the last one plus lock/unlock time.
 - Instant subsystem mode sets `t1 = t0` (same events, zero durations).

@@ -258,9 +258,16 @@ export class TwinController {
     this.chunk = INITIAL_CHUNK_SIM_S
     this.displayTime = 0
     this.info = null
-    this.model = new SceneModel(config, seed)
-    const res = await this.call<ReplayResult | null>(req)
-    return res?.result ?? null
+    // The worker sets up its engine while this thread builds the scene (#618): the reply is taken after both.
+    const reply = this.call<ReplayResult | null>(req)
+    try {
+      this.model = new SceneModel(config, seed)
+    } catch (err) {
+      this.generation++ // the reply belongs to a scene that does not exist
+      reply.catch(() => {})
+      throw err
+    }
+    return (await reply)?.result ?? null
   }
 
   /** Advance the playback clock; call once per animation frame. */

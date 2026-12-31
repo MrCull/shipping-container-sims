@@ -14,6 +14,7 @@ import { buildKpiReport, type KpiReport } from './kpis'
 import { kpiClockOf } from './kpi/clock'
 import { createKpiCollector, type KpiSeriesReport } from './kpi/collector'
 import { warmUpReactors } from './subsystems/warmUp'
+import { createEventJson } from './eventJson'
 import { createPrefillDriver } from './subsystems/prefill'
 import { createEventLogger, type LogOptions } from './logging'
 import { createQuery, type SimQuery } from './query'
@@ -128,9 +129,6 @@ import { assertValidScenario } from '../scenario/validate'
 // closes. The TTI presets' first train comes with the first ship (08:30). Event-log hashes of scenarios with trains change.
 export const ENGINE_VERSION = '0.94.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
-
-/** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
-const REVERSE_MARK_JSON = ',"reverse":true'
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
 const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, landCarrierReactors, warmUpReactors]
@@ -416,18 +414,7 @@ export function createSimulation(
     heapPush(state.queue, ev)
   }
 
-  /**
-   * The event's JSON for the log hash. A measured wall latency is not reproducible with a real async handler, so it is
-   * not hashed. Nor is a motion leg's `reverse` mark (#454): it says how a leg the trip already fixes is drawn, so
-   * marking it changes no hash (the segment sets it last, so its text is always `,"reverse":true`).
-   */
-  function hashedJson(ev: EngineEvent): string {
-    if (ev.type === 'DecisionResolved' && ev.payload.wallLatencyMs !== undefined) {
-      return JSON.stringify(ev, (k, v) => (k === 'wallLatencyMs' ? undefined : v))
-    }
-    const json = JSON.stringify(ev)
-    return json.includes(REVERSE_MARK_JSON) ? json.split(REVERSE_MARK_JSON).join('') : json
-  }
+  const hashedJson = createEventJson()
 
   /** Append a processed event to the log, hash it and notify subscribers. */
   function commit(ev: EngineEvent): void {
@@ -435,7 +422,7 @@ export function createSimulation(
     log.push(ev)
     byId.set(ev.id, ev)
     feed(ev)
-    state.logHash = hashUpdate(state.logHash, hashedJson(ev))
+    for (const piece of hashedJson(ev)) state.logHash = hashUpdate(state.logHash, piece)
     for (const l of listeners) if (!l.types || l.types.has(ev.type)) l.fn(ev)
   }
 

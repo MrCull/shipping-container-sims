@@ -179,9 +179,10 @@ export function* prefillSteps(
     const minFill = Math.min(...blocks.map(fill))
     const spreadKey = exportCells.has(box.vesselId) ? box.vesselId : view?.direction === 'IMPORT' ? IMPORT_SPREAD : null
     const cells = (b: (typeof blocks)[number]) => (spreadKey ? (b.spreadCells.get(spreadKey) ?? 0) : 0)
+    const cap = spreadKey ? spreadCap(spreadKey) : 0
     const own = (b: (typeof blocks)[number]) =>
-      view && (b.groups.get(key) ?? 0) > 0 && fill(b) < GROUP_BLOCK_MAX_FILL && fill(b) <= minFill + GROUP_BLOCK_FILL_BAND && (!spreadKey || cells(b) < spreadCap(spreadKey)) ? 0 : 1
-    const order = blocks.map((b, i) => ({ b, i })).sort((x, y) => own(x.b) - own(y.b) || cells(x.b) - cells(y.b) || fill(x.b) - fill(y.b) || x.i - y.i)
+      view && (b.groups.get(key) ?? 0) > 0 && fill(b) < GROUP_BLOCK_MAX_FILL && fill(b) <= minFill + GROUP_BLOCK_FILL_BAND && (!spreadKey || cells(b) < cap) ? 0 : 1
+    const order = blocks.map((b, i) => ({ b, i, own: own(b), cells: cells(b), fill: fill(b) })).sort((x, y) => x.own - y.own || x.cells - y.cells || x.fill - y.fill || x.i - y.i)
     for (const { b } of order) {
       const request: YardAllocationRequest = {
         containerId: box.id,

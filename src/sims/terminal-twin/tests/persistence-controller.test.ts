@@ -32,6 +32,24 @@ function custody(ctl: TwinController, t: number) {
   return Object.fromEntries(m.containerIds.map((id) => [id, m.custodyAt(id, t)]))
 }
 
+describe('loading in the browser controller', () => {
+  it('asks the engine worker before it builds the scene, so the two set up side by side (#618)', async () => {
+    const real = link()
+    const seen: { op: string; model: unknown }[] = []
+    const ctl: TwinController = new TwinController(() => {}, {
+      ...real,
+      request<T>(req: WorkerRequest) {
+        seen.push({ op: req.op, model: ctl.model })
+        return real.request<T>(req)
+      },
+    })
+    await ctl.load(config, config.seed)
+    expect(seen).toEqual([{ op: 'load', model: null }])
+    expect(ctl.model).not.toBeNull()
+    expect(ctl.info?.status).toBe('ready')
+  })
+})
+
 describe('snapshot load and rewind in the browser controller', () => {
   it('a restored run shows the same scene as the original and continues to the same hash', async () => {
     const a = new TwinController(() => {}, link())
