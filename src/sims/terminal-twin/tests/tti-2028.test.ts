@@ -1,6 +1,6 @@
 /** TTI Algeciras 2028 (#601): six more blocks, trucks at the block ends, in at the north and out at the south. */
 import { describe, expect, it } from 'vitest'
-import { blockSpecs, buildLandsideGraph, createSimulation, landsideRoute, OUT_ROAD_SECTION_M, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M, type EngineEvent } from '../engine'
+import { blockSpecs, buildLandsideGraph, createSimulation, landsideRoute, OUT_ROAD_SECTION_M, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M, validateScenario, type EngineEvent } from '../engine'
 import { buildBackdrop } from '../modules/backdrop'
 import { gateClusters, gatePlacements, wayOutOf } from '../modules/infrastructureLayout'
 import { planOf } from '../modules/planModel'
@@ -97,10 +97,23 @@ describe('a way out at the far end of the road', () => {
   })
 
   it('stops behind the gate when the blocks are made so long that the gate stands on the exit road', () => {
-    const long = resized(850, 22, 80)
+    const long = resized(850, 22, 68)
     expect(long.gate.entryZ).toBeGreaterThan(config.landside!.exitRoad!.z)
     expect(long.exitRoad).toBeNull()
-    for (const l of long.outLanes) expect(long.nodes[l.endNode]!.z).toBeGreaterThan(long.gate.entryZ)
+    for (const l of long.outLanes) {
+      expect(long.nodes[l.endNode]!.z).toBeGreaterThan(long.gate.entryZ)
+      expect(long.nodes[l.endNode]!.z + TRUCK_FRONT_M).toBeLessThan(long.access!.z - 2 * ROAD_HALF_WIDTH_M)
+    }
+  })
+
+  it('is refused where the blocks are so long that the gate stands on the public road', () => {
+    const errors = (bays: number) => {
+      const c = structuredClone(config)
+      for (const b of c.yard!.blocks) b.bays = bays
+      return validateScenario(c).errors.map((e) => e.key)
+    }
+    expect(errors(68)).toEqual([])
+    expect(errors(80)).toEqual(['setup.check.wayOut'])
   })
 
   it('is a gate of its own in the drawing, the plan and the scenery', async () => {

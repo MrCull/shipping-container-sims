@@ -28,14 +28,10 @@ Update it with every push. Delete it when the ticket closes.
 
 ## Notes for whoever goes on
 
-- `ENGINE_VERSION` is not bumped: the new settings are optional, so no old event log moves.
 - **Shared with London Gateway (#602, branch `claude/project-thread-ov0oel`, built on this branch; this one merges to main first).** Agreed:
   this branch leads on `gate.outAt`, `exitRoad`, the planned/assumed list on the start screen and trains without the truck area (#600).
   #602 does rows per terminal, a wider yard crane, up to 6 truck places, `gate.end`, a stepped truck road, blocks listed one by one, the
   assumed list for a version that is not planned, and the terminal's name on the machines (#594, slice 4). `buildLandsideGraph` is not restructured here.
-- **Found by the review, not fixed, older than this version:** trucks in the queue before the gate (and turning into it off the access road) are
-  not kept apart: `arrivalMotion` and `planQueueMoves` in `engine/subsystems/landside.ts` reserve nothing, so two can overlap, today's terminal
-  included. And trucks on TTI's access road drive left of its middle (`TTI_ACCESS_ROAD_Z`). Mending either moves every event log with trucks.
 - The comparison is an experiment file (see `docs/` on `tt:experiment`) with three variants: today, 2028, and 2028 with
   `ascDispatch: pre-retrieval`. Run it 12 h, 8 seeds, once per day type. It keeps four cores busy; browser tools time out next to it.
 - Tests for this ticket: `tests/tti-2028.test.ts`. Pass vitest exact file paths: the filter `terminal` matches every file.

@@ -418,6 +418,7 @@ const en = {
   'setup.check.stallReverse': 'landside.stallReverse: {detail}',
   'setup.check.handover': 'landside.handover: {detail}',
   'setup.check.rail': 'rail: {detail}',
+  'setup.check.wayOut': 'The blocks are too long: the trucks\' way out would stand on the public road. Use fewer bays.',
   'setup.check.importsReady': 'Imports ready at the start must be from 0 to 100 %',
   'setup.check.containerProps': 'Container properties: {detail}',
   'setup.check.loadStowage': 'Load stowage must be {allowed}, got {value}',

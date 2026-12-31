@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.93.0.
+Checked against ENGINE_VERSION 0.95.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -131,6 +131,9 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
 - **A tiny, nearly full yard beside the gate can jam for good (#577):** a truck stands in its place with a box no stack has room for,
   and the picks that would make room wait for a place or a pad. 4 of 60 seeds of the full small yard in `tests/gate-handover.test.ts`
   (16 without `fetchAhead`), no TTI run. `landside.stranded-truck` or `yard.no-progress` reports it.
+- **Trucks in the queue before the gate are not kept apart (found in the review of #607):** `landside.ts#arrivalMotion` and `#planQueueMoves` reserve no zone, so two can
+  overlap there and at the turn off the access road (seen 4.8 m apart, centre to centre), at every terminal with an access road. No invariant sees it. Mending it moves every event log with trucks.
+- **Trucks on TTI's access road drive left of its middle** (`TTI_ACCESS_ROAD_Z`), where Spain keeps right. Mending it moves TTI's event logs.
 - **Gate bypass** admits a queued pick for a free block at once, but it takes a lane only at the head (#208).
 - **Exits despawn at the gate's outbound lanes**: trucks do not drive back out along the access road.
 

@@ -329,7 +329,8 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const kioskZ = r3(outerZ + KIOSK_DZ)
   const entryZ = r3(outerZ + ENTRY_DZ)
   const accessCfg = config.landside?.accessRoad
-  const despawnZ = r3(outerZ + DESPAWN_DZ)
+  // short of the access road where the way out leads towards it
+  const despawnZ = r3(farExit && accessCfg ? Math.min(outerZ + DESPAWN_DZ, accessCfg.z - EXIT_ROAD_GAP_M) : outerZ + DESPAWN_DZ)
   const queueHeadZ = r3(entryZ + 8)
   const minX = Math.min(...stalls.map((s) => s.x)) - 3
   const maxX = Math.max(...stalls.map((s) => s.x)) + 3
@@ -574,8 +575,10 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const outLanes: GateLaneLayout[] = []
   const exitCfg = farExit ? config.landside?.exitRoad : undefined
   // a yard made wider or longer in the settings moves the out lanes, the road's own place is fixed: it never leads back past
-  // them, and there is none where the gate itself stands on it
-  const exitRoad = exitCfg && exitCfg.z > entryZ + TRUCK_TURN_RADIUS_M ? { z: r3(exitCfg.z), toX: r3(Math.max(flip(exitCfg.toX), outX(gate.outLanes - 1) + TRUCK_TURN_RADIUS_M)), endZ: r3(accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : exitCfg.z + DESPAWN_DZ) } : null
+  // them, and there is none where a truck out of the gate has no room to turn on to it
+  const pastLanesX = outX(gate.outLanes - 1) + TRUCK_TURN_RADIUS_M
+  const roomToTurn = exitCfg !== undefined && exitCfg.z > entryZ + TRUCK_TURN_RADIUS_M
+  const exitRoad = roomToTurn ? { z: r3(exitCfg.z), toX: r3(Math.max(flip(exitCfg.toX), pastLanesX)), endZ: r3(accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : exitCfg.z + DESPAWN_DZ) } : null
   /** A road to a node that exists, cut up into conflict zones, so that trucks follow each other along it. */
   const follow = (from: string, to: string) => {
     const [a, b] = [nodes[from], nodes[to]]
@@ -733,4 +736,15 @@ export function landsideRoute(graph: LandsideGraph, from: string, to: string): s
   const path = shortestPath(graph as PathGraph, start[start.length - 1], to)
   if (!path) throw new Error(`No landside route ${from} → ${to}`)
   return [...start.slice(0, -1), ...path]
+}
+
+/** [A] From the gate to where trucks vanish at least (m): the cab is through it before the truck goes. */
+const WAY_OUT_MIN_M = 10
+
+/** Whether trucks that leave at the far end have room between the gate and the access road (#609): blocks made much longer push the gate on to it. */
+export function wayOutFits(config: ScenarioConfig): boolean {
+  if (!hasLandside(config)) return true
+  // not the cached graph: the caller may still change the config it checks
+  const g = buildLandsideGraph(config)
+  return !g.farExit || g.outLanes.every((l) => g.nodes[l.endNode].z >= g.gate.entryZ + WAY_OUT_MIN_M)
 }

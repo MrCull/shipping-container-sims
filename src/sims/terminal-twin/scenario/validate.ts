@@ -9,6 +9,7 @@ import { t } from '../i18n/messages'
 import { validateContainerProps } from './containerProps'
 import { validateRob } from './robBays'
 import { isLoadStowage, LOAD_STOWAGES } from './loadBooking'
+import { wayOutFits } from '../engine/landsideGraph'
 import { BAYS_PER_RACK, extraSpanM, maxTransferStalls, yardRows } from '../engine/yardLayout'
 import { BLOCK_FRONTAGE_M, SCALE_LIMITS, STRESS_SCALE } from './limits'
 import { validateOverrides, type CheckMessage, type OverrideCheck } from './overrides'
@@ -102,6 +103,8 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   for (const detail of stallReverseProblems(config)) err('setup.check.stallReverse', { detail })
   for (const detail of handoverProblems(config)) err('setup.check.handover', { detail })
   for (const detail of railProblems(config)) err('setup.check.rail', { detail })
+  // worked out from the roads, which only a sound scenario has
+  if (errors.length === 0 && !wayOutFits(config)) err('setup.check.wayOut')
   const mode = config.yardStart?.mode
   const ready = config.yardStart?.importsReadyPct
   if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
@@ -206,6 +209,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.stallReverse',
   'setup.check.handover',
   'setup.check.rail',
+  'setup.check.wayOut',
   'setup.check.importsReady',
   'setup.check.modeNoSts',
   'setup.check.modeNoBlocks',
