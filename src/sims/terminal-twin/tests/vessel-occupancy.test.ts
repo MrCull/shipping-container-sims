@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { cellKey, cellOfKey, createSimulation, occupancySlotCleared, occupancySlotFilled, vesselOccupancyOf, type VesselSlotState } from '../engine'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 
 const slot = (id: string, bay: number, row: number, tier: number): VesselSlotState =>
   ({ id, vesselId: 'V1', bay, row, tier, half: null, purpose: 'load', containerId: null, plannedContainerId: null }) as unknown as VesselSlotState

@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest'
 import { claimSite, createSimulation, estimateTimes, walkRail, type PlanPackage, type RailCrane, type EstimatorParams } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets, TTI_PLAN_PACE } from '../scenario/presets'
+import { presets } from '../terminals/presets'
+import { TTI_PLAN_PACE } from '../terminals/tti-algeciras/layout.today'
 import type { ScenarioConfig } from '../scenario/types'
 import { validateScenario } from '../scenario/validate'
 

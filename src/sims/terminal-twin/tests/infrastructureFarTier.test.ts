@@ -10,7 +10,7 @@ import { FAR_TIER, FarTierSelector, standInGeometry } from '../modules/farTier'
 import type { InfraAssets, InfraKey } from '../modules/infrastructureAssets'
 import { countByKey, type InfraLayoutInput } from '../modules/infrastructureLayout'
 import { InfrastructureScene } from '../modules/infrastructureRenderer'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 
 const tti = presets[TTI_PRESET_NAME]()
 const input: InfraLayoutInput = { config: tti, landside: buildLandsideGraph(tti), pads: wtpPadLayout(tti), blocks: blockSpecs(tti) }

@@ -6,12 +6,12 @@
  */
 import { describe, expect, it } from 'vitest'
 import { buildLaneGraph, shortestPath, type LaneGraph } from '../engine'
-import { sceneryFor } from '../modules/backdrop'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { withShcFleet } from '../scenario/builder'
 import type { ScenarioConfig } from '../scenario/types'
 import { TTI_GROUND } from '../terminals/tti-algeciras/constants'
+import { sceneryFor } from './sceneryFor'
 
 /** The painted parking bay (`sceneRenderer`): 13.6 m along the spur an SHC drives in on, 3.6 m across. */
 const BAY_LENGTH_M = 13.6

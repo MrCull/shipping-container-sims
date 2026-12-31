@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import { candidateSlots, createSimulation, yardSlotId, type YardAllocationRequest, type YardStacks } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 
 const BAYS = 6

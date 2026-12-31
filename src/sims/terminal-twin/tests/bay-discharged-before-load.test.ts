@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, INVARIANTS, restoreSimulation, type Simulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 
 /** Moves scale of the preset sweep: small, so every preset runs to the end in seconds. */
 const PRESET_SCALE = 0.02

@@ -17,7 +17,7 @@ import {
   type ContainerProps,
 } from '../scenario/containerProps'
 import { fixtures } from '../scenario/fixtures'
-import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
+import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
 import { validateScenario } from '../scenario/validate'
 import type { ScenarioConfig } from '../scenario/types'
 

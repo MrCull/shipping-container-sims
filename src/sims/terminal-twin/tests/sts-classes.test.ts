@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, planSegment, restoreSimulation, stsCanWork, stsLimits, type Simulation } from '../engine'
 import { ScenarioBuilder } from '../scenario/builder'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { STS_CRANE_CLASSES, type VesselSizeClass } from '../scenario/types'
 import { TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 

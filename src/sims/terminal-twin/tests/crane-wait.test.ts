@@ -1,7 +1,7 @@
 /** #563: a ship waits for cranes about to come free when that gets it finished sooner (`quay.waitForCranes`, both TTI presets). */
 import { describe, expect, it } from 'vitest'
 import { soonerByWaiting, type WaitCrane } from '../engine'
-import { PEAK_DAY_PRESET_NAME, presets, SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, presets, SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../terminals/presets'
 
 const HOUR = 3600
 const free: WaitCrane = { able: true, freeInS: 0, side: 0 }

@@ -2,11 +2,14 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, validateScenario } from '../engine'
 import { DEFAULT_ASC_KINEMATICS } from '../scenario/builder'
-import { IMPORTS_READY_PCT, presets, TTI_BAYS, TTI_MOVES_SCALE } from '../scenario/presets'
+import { IMPORTS_READY_PCT } from '../terminals/composeDay'
+import { presets } from '../terminals/presets'
+import { TTI_BAYS } from '../terminals/tti-algeciras/constants'
+import { TTI_MOVES_SCALE } from '../terminals/tti-algeciras/days'
 
 describe('presets', () => {
   it('offers TTI Algeciras baseline, Small automated and TTI Algeciras, peak day', () => {
-    expect(Object.keys(presets)).toEqual(['TTI Algeciras baseline', 'Small automated', 'TTI Algeciras, peak day'])
+    expect(Object.keys(presets)).toEqual(['TTI Algeciras baseline', 'TTI Algeciras, peak day', 'Small automated'])
   })
 
   it('TTI baseline has the published layout counts', () => {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, placeOnTrain, railLayoutOf, trainPlanProblems, trainWagons, WAGONS, type EngineEvent, type EventOf, type Simulation, type TrainBoxToPlace, type TrainWagons } from '../engine'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
-import { PEAK_DAY_PRESET_NAME, TTI_PRESET_NAME, presets } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, TTI_PRESET_NAME, presets } from '../terminals/presets'
 import type { ContainerSize, RailConfig, ScenarioConfig } from '../scenario/types'
 import { validateScenario } from '../scenario/validate'
 

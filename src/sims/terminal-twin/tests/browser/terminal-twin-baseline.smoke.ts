@@ -23,7 +23,7 @@ test('engine rate per speed step, rendering excluded @load @baseline', { tag: '@
       async (o) => {
         const load = (path: string): Promise<any> => import(/* @vite-ignore */ path) // eslint-disable-line @typescript-eslint/no-explicit-any
         const { TwinController } = await load('/src/sims/terminal-twin/modules/twinController.ts')
-        const { presets } = await load('/src/sims/terminal-twin/scenario/presets.ts')
+        const { presets } = await load('/src/sims/terminal-twin/terminals/presets.ts')
         const config = presets[o.preset]()
         const controller = new TwinController()
         await controller.load(config, config.seed, o.strict)

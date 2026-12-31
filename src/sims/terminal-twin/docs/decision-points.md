@@ -230,7 +230,7 @@ add a row here.
 
 ### What the TTI presets select
 
-`scenario/presets.ts` `terminal()` sets `shcDispatch: chained-nearest`, `wtpPadSelection: balanced`,
+`terminals/composeDay.ts` sets `shcDispatch: chained-nearest`, `wtpPadSelection: balanced`,
 `transferStallSelection: spread-drops`; every other point runs its default. Fixtures run defaults unless their definition
 says otherwise (`scenario/fixtures/definitions.ts`).
 

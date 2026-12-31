@@ -17,7 +17,7 @@ import { closeView, makeHeadlessRenderer, overviewView, startHeadlessRun, type C
 import type { ColourBy } from '../modules/colourBy'
 import type { DrawnBox } from '../modules/containerInstancer'
 import { QUALITY_PROFILES, type QualityLevel } from '../modules/quality'
-import { TTI_PRESET_NAME, presets } from '../scenario/presets'
+import { TTI_PRESET_NAME, presets } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 
 const REFERENCE = new URL('./drawn-boxes.reference.json', import.meta.url)

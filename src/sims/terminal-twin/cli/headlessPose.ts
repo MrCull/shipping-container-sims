@@ -15,6 +15,7 @@ import { SceneModel } from '../modules/sceneModel'
 import { SceneRenderer } from '../modules/sceneRenderer'
 import { createEngineHost } from '../worker/engineHost'
 import type { WorkerRequest } from '../worker/protocol'
+import { loadScenery, sceneryNow } from '../terminals/looks'
 
 /** Sim seconds per `advance` request: the look-ahead the controller asks for at x600 to x1200. */
 const ADVANCE_STEP_S = 900
@@ -27,6 +28,7 @@ export interface HeadlessRun {
 
 /** The engine in-process (the worker's host) feeding a scene model, as the browser's controller does. */
 export async function startHeadlessRun(config: ScenarioConfig, seed: number = config.seed): Promise<HeadlessRun> {
+  await loadScenery(config)
   const host = createEngineHost()
   const model = new SceneModel(config, seed)
   let rid = 0
@@ -68,11 +70,13 @@ function installCanvasStub(): void {
   g.document = { createElement: () => ({ width: 0, height: 0, getContext: () => noop, style: {} }) }
 }
 
-/** A scene renderer with the container LOD layers (stub meshes) and a close-up level that paints nothing. */
+/** A scene renderer with the container LOD layers (stub meshes) and a close-up level that paints nothing. Load the scenery first (`loadScenery`); `startHeadlessRun` does. */
 export function makeHeadlessRenderer(model: SceneModel): SceneRenderer {
   const backend: AtlasBackend = { createPage: () => ({ texture: new THREE.Texture(), ctx: null }), paint: () => {} }
+  const scenery = sceneryNow(model.config)
+  if (!scenery) throw new Error(`await loadScenery(config) before drawing "${model.config.name}"`)
   installCanvasStub()
-  const renderer = new SceneRenderer(model, { closeups: new ContainerCloseups(backend) })
+  const renderer = new SceneRenderer(model, { scenery, closeups: new ContainerCloseups(backend) })
   renderer.useContainerAssets(stubAssets())
   return renderer
 }

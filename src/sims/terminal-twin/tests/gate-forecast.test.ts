@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createSimulation } from '../engine'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
 import { buildGateBook, createGateBookReader, type GateBook } from '../modules/gateBookings'

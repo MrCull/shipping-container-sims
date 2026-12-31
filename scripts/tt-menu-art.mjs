@@ -8,7 +8,7 @@
  *   pnpm run tt:menu-art --draft         fast and small, into .screenshots/, to try a camera
  *   pnpm run tt:menu-art --base <url>    an already-running dev server, instead of starting one
  *
- * Output (committed; modules/menuArt.ts imports it): src/sims/terminal-twin/assets/menu/<id>.webp (1920x1080, behind the
+ * Output (committed; terminals/pictures.ts imports it): src/sims/terminal-twin/assets/menu/<id>.webp (1920x1080, behind the
  * menu) and <id>-card.webp (480x270, on the scenario's card); the home page cover, which is also the page's share image, is
  * assets/home-card.jpg (1200x630; definition.ts imports it). Headless Chromium with software WebGL, about a minute each.
  */

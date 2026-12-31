@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../i18n/messages'
 import { scenarioDisplayName } from '../modules/scenarioPicker'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { DAY_NAMES, placeOf, presetOf, TERMINAL_CATALOGUE, terminalReady, versionOf, type CatalogueTerminal } from '../terminals/catalogue'
 
 const TTI = TERMINAL_CATALOGUE[0]!

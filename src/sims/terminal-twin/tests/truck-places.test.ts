@@ -9,7 +9,7 @@ import { handoverGround } from '../modules/handoverGround'
 import { collectYard, startAges } from '../modules/yardBlocks'
 import { fixtures } from '../scenario/fixtures'
 import { applyOverrides } from '../scenario/overrides'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import { createCraneWorkReader } from '../worker/craneWork'
 import { createYardCraneReader } from '../worker/yardCraneWork'
 

@@ -31,7 +31,7 @@ side and load preparation are [yard.md](yard.md). Terms: [GLOSSARY.md](../../../
 | `driverVariabilityPct` | 0 (presets 10): one factor 1 +/- pct per trip from that SHC's own RNG stream (`shc:<id>`) | `engine/subsystems/shc.ts#driverFactor` |
 | `yard.blocks: [{id, x, wtpPads}]` | `DEFAULT_WTP_PADS` 5 pads per block, in each row | `engine/yardLayout.ts` |
 | `apron` | `DEFAULT_APRON_LAYOUT` (below) | `engine/laneGraph.ts` |
-| `queueAreas: {stsCapacity?, blockCapacity?, predispatchMarginS?}` | absent = no queue areas; margin `DEFAULT_PREDISPATCH_MARGIN_S` 15 s; TTI presets 3 / 3 [unverified] | `scenario/types.ts`, `scenario/presets.ts` |
+| `queueAreas: {stsCapacity?, blockCapacity?, predispatchMarginS?}` | absent = no queue areas; margin `DEFAULT_PREDISPATCH_MARGIN_S` 15 s; TTI presets 3 / 3 [unverified] | `scenario/types.ts`, `terminals/shuttleYard.ts` |
 | `subsystems.shc` | `real` when SHCs and blocks exist, else `off` | `engine/state.ts#resolveSubsystemModes` |
 
 `DEFAULT_APRON_LAYOUT` (m): `westboundZ` 40, `eastboundZ` 46, `padClearZ` 52, `parkingZ` 54, `queueZ` 58, `wtpZ` 64,
@@ -91,7 +91,7 @@ at least 1 m after it (**Keeping clear of the cranes** below); `walk` = lane nod
 ## Lanes behind the crane, and shuttles that keep apart (presets, since 0.85.0)
 
 As at the real TTI (sources: `knowledge-base/dk_ops__tti_algeciras_operations.md`), the presets put the STS lanes in the backreach,
-behind the landside rail, and the whole yard further back (`scenario/presets.ts`: `BACKREACH_LAYOUT`, `BACKREACH_APRON`).
+behind the landside rail, and the whole yard further back (`terminals/shuttleYard.ts`: `BACKREACH_LAYOUT`, `BACKREACH_APRON`).
 
 | Z (m) | What |
 |---|---|

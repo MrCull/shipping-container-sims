@@ -628,6 +628,13 @@ export interface LayoutConfig {
   stsGroundRetryS?: number
 }
 
+/** Where a scenario stands in the terminal catalogue (`terminals/catalogue.ts`). */
+export interface ScenarioSite {
+  terminalId: string
+  versionId: string
+  dayId: string
+}
+
 export interface ScenarioConfig {
   schemaVersion: typeof SCENARIO_SCHEMA_VERSION
   name: string
@@ -714,6 +721,8 @@ export interface ScenarioConfig {
   rail?: RailConfig
   /** Landside: external trucks, gate and transfer stalls (TT-13); optional (no trucks without it). */
   landside?: LandsideConfig
+  /** The terminal, version and day it is: picks the scenery. The engine ignores it. Absent = a test bench, a hand-made config or an older save. */
+  site?: ScenarioSite
 }
 
 /** Scenario-level hatch cover settings (TT-R09). All optional; the vessel class supplies the defaults. */

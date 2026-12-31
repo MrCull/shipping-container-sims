@@ -28,10 +28,10 @@ Three ways to drive it, all through the same engine API (`engine/index.ts`):
 transport, STS cranes on a continuous quay, a road gate, and truck places beside it where shuttle carriers bring and fetch the boxes (#577).
 Background research, with every figure tagged general [G], sim value [S] or unverified [U]:
 [knowledge-base/dk_ops__tti_algeciras_operations.md](../../../../knowledge-base/dk_ops__tti_algeciras_operations.md). How container trains work, for the planned rail feature (#564): [knowledge-base/dk_ops__rail_container_trains.md](../../../../knowledge-base/dk_ops__rail_container_trains.md).
-The engine stays generic: TTI numbers live in presets and in `terminals/tti-algeciras/constants.ts`, never in engine
-code. Generic modules ask the terminal registry (`terminals/index.ts`), never a preset name.
+The engine stays generic: TTI numbers live in `terminals/tti-algeciras/`, never in engine
+code. Generic modules ask the terminal catalogue (`terminals/catalogue.ts`), never a preset name.
 
-Presets (`scenario/presets.ts#presets`):
+Presets (`terminals/presets.ts#presets`):
 
 | Preset | Layout | Start |
 |---|---|---|
@@ -40,7 +40,7 @@ Presets (`scenario/presets.ts#presets`):
 | `TTI Algeciras, peak day` | TTI layout, 5 vessels within 40 min, about 3x truck traffic, 89 % transshipment, 15 SHC for the ships and 8 for the trucks | pre-filled to 75 % |
 
 `TTI_BAYS` (45) is derived from 28,647 TEU / (16 x 8 x 5): an assumption (`terminals/tti-algeciras/constants.ts`).
-Vessel volumes scale with `scenario/presets.ts#TTI_MOVES_SCALE` (1 since #222), which needs
+Vessel volumes scale with `terminals/tti-algeciras/days.ts#TTI_MOVES_SCALE` (1 since #222), which needs
 `TTI_YARD_RESERVE` 0.1 (stacks kept free so a dig always finds room) and `TTI_LOAD_RELEASE_AHEAD` 4. Fixtures
 (`scenario/fixtures/definitions.ts`, 31 with goldens) are small hand-placed scenarios, one per behaviour.
 

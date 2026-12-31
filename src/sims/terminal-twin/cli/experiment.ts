@@ -22,7 +22,7 @@ import {
 import { fixtures } from '../scenario/fixtures'
 import { applyDecisionOverrides } from './decisionOverrides'
 import { mergePatch, shellQuote } from './scenarioPatch'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { DEFAULT_WARM_UP_S, type ArrivalStow, type ScenarioConfig } from '../scenario/types'
 
 export { mergePatch } from './scenarioPatch'

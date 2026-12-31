@@ -1,13 +1,12 @@
 /**
  * Distant backdrop (TT-21): a handful of flat-shaded low-poly meshes (the nearby land gets
  * light and dark patches in its shader, `groundDetail.ts`). The generic backdrop is a coastline;
- * a scenario that belongs to a terminal (`terminals/`) gets that terminal's scenery instead (TTI Algeciras: the Rock of
+ * a scenario that belongs to a terminal (`terminals/`) gets that terminal's scenery instead (`terminals/looks.ts`; TTI Algeciras: the Rock of
  * Gibraltar, the hills, the North Quay). This module never names a terminal or a preset. Scene axes: quay along +x,
  * water towards -z.
  */
 import * as THREE from 'three'
-import { terminalForScenario } from '../terminals'
-import type { SceneryContext, TerminalScenery } from '../terminals/types'
+import type { SceneryContext, TerminalScenery } from '../terminals/sceneryTypes'
 import { jaggedRidge, ridge } from './backdropGeometry'
 import { landAtNight } from './floodlight'
 import { withGroundDetail } from './groundDetail'
@@ -31,11 +30,6 @@ export const GENERIC_SCENERY: TerminalScenery = {
     ctx.add('coast', ridge(jaggedRidge(14000, 400, 10, 60, 3), 600), ctx.flat('#7f8a74'), midX, -0.5, -4200)
     ctx.add('headland', ridge([[-900, 0], [-600, 40], [-250, 95], [150, 120], [500, 70], [900, 0]], 500), ctx.flat('#76826a'), midX + 2600, -0.5, -3300)
   },
-}
-
-/** The scenery for a scenario name: its terminal's, else the generic coastline. */
-export function sceneryFor(scenarioName: string): TerminalScenery {
-  return terminalForScenario(scenarioName)?.scenery ?? GENERIC_SCENERY
 }
 
 /**

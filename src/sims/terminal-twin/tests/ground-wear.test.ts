@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { blockSpecs, landCarrierGraphOf, landsideGraphOf, laneGraphOf } from '../engine'
 import { buildGroundWear, createWearMaterial, laneRuns, wearPieces, type WearPiece } from '../modules/groundWear'
 import { buildLandsideLot, lotLayout } from '../modules/landsideLot'
-import { presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import { PORT_PLOTS } from '../terminals/tti-algeciras/townscape'
 import { atBlockEnds } from './blockEnds'
 

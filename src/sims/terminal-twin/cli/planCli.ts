@@ -12,7 +12,7 @@
 import { parseArgs } from 'node:util'
 import { createSimulation, getStrategy, strategies } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { formatCranePlan, formatPlanAccuracy } from './planFormat'
 import { loadScenario, parseUntil } from './runCli'
 

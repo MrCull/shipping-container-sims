@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { SHIPPING_LINES } from '../scenario/lines'
-import { PEAK_DAY_PRESET_NAME, presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, presets, TTI_PRESET_NAME } from '../terminals/presets'
 import { generateVessels } from '../scenario/vesselGenerator'
 import { lineFromVesselName, vesselLine, vesselName } from '../scenario/vesselNames'
 

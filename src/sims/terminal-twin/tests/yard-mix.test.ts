@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { prefillOf, yardCapacityCells, yardGroupKey, yardViewOfProps } from '../engine'
 import { planCargo } from '../scenario/bayPlan'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 
 const BIG = ['TTI Algeciras baseline', 'TTI Algeciras, peak day']
 

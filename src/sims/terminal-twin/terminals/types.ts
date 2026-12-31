@@ -1,71 +1,142 @@
 /**
- * Per-terminal folders (spec #116, ticket #120). A real terminal's layout constants, presets' presentation and
- * scenery live in `terminals/<id>/`; generic modules ask the registry (`terminals/index.ts`) instead of comparing
- * preset names. A scenario no terminal claims renders the generic coastline and no terminal-specific behaviour.
+ * A terminal as data (#594): the terminal, its versions, and the scenarios (days) of each version. A version holds the
+ * layout, everything that stays put when the ships change; a day holds what comes and goes on it. `composeDay.ts` puts
+ * the two together into the `ScenarioConfig` the engine reads. Types only, no THREE; how a terminal looks is `looks.ts`.
  */
-import type * as THREE from 'three'
 import type { MessageKey } from '../i18n/messages'
-import type { GroundSite, GroundStore } from '../modules/groundStore'
-import type { InfraAssetName } from '../modules/infrastructureAssets'
+import type { AccessRoadConfig, AppointmentConfig, ApronLayout, EmptyPoolConfig, HoldingConfig, LayoutConfig, PlanPaceConfig, PortRotation, RailConfig, StsCraneClass, TrainTimes, VesselConfig, Weights, YardPlacement, YardStartConfig } from '../scenario/types'
 
-/** What a scenery builder gets to add its procedural parts with (scene axes: quay along +x, water towards -z). */
-export interface SceneryContext {
-  group: THREE.Group
-  /** Quay length (m) of the scenario. */
-  quayLengthM: number
-  /** Flat-shaded, disposed with the backdrop. */
-  flat(color: string): THREE.Material
-  /** 1 by day, 0 at night: the sky's own uniform, for materials that light up after dark. */
-  daylight: { value: number }
-  /** The scene's moving water (shared, disposed by the scene); wear it on a horizontal plane. */
-  water: THREE.Material
-  /** Adds a named mesh at a position; its geometry is disposed with the backdrop. */
-  add(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, x: number, y: number, z: number): THREE.Mesh
-  /** Registers something to dispose with the backdrop. */
-  track(thing: { dispose(): void }): void
+interface HoistPace {
+  vMax: number
+  accel: number
+  decel: number
 }
 
-/** The distant scenery of one terminal (or the generic coastline). */
-export interface TerminalScenery {
-  /** Reported by `__tt.atmosphere().scene.backdrop.kind`. */
-  kind: string
-  /** Named parts the builder adds (dev API / tests). */
-  parts: string[]
-  /** Parts a phase 2 GLB replaces once loaded: part name to asset. Parts not listed stay procedural. */
-  modelParts: Partial<Record<string, InfraAssetName>>
-  /**
-   * Ticket #172: world x (m) a model part is cut at once its GLB loads: the part keeps the side x >= this value. For a part
-   * whose baked geometry runs past where it should stop (over water), so the GLB matches its stand-in. Parts not listed are not cut.
-   */
-  modelClipX?: Partial<Record<string, number>>
-  /** The scenery brings its own land: the plain plane behind the terminal is not drawn. */
-  ownLand?: boolean
-  /** How far the terminal's apron runs north of the quay (m, along -x); absent = 600. */
-  apronNorthM?: number
-  /** Fog far distance (m): far enough that the farthest scenery is hazy, not erased. */
-  fogFarM: number
-  /**
-   * Where the opening camera stands relative to the overview target (scene metres, +z landward). A low, seaward-facing
-   * pose shows the scenery on the horizon; absent = the generic three-quarter pose from above.
-   */
-  defaultCameraOffset?: { x: number; y: number; z: number }
-  /** Boxes and trailers standing on the terminal's spare ground; null where the scenario's layout leaves no room. */
-  groundStore?(site: GroundSite): GroundStore | null
-  build(ctx: SceneryContext): void
-}
-
-/** How the UI and renderer treat one named preset of a terminal. */
-export interface TerminalPresetInfo {
-  /** Catalogue keys of its plain name, tagline, description and what to watch (start screen, #145). */
-  copy: { name: MessageKey; tagline: MessageKey; description: MessageKey; watch: MessageKey }
+/** Quay, cranes, yard, shuttles, gate and rail equipment. A version that differs a little from another spreads its layout. */
+export interface TerminalLayout {
+  quayM: number
+  /** First STS number: TTI numbers its cranes 101-108. */
+  stsFirst: number
+  sts: number
+  /** STS class by crane id (#303); cranes not listed are the default class (Malaccamax). */
+  stsClasses?: Record<string, StsCraneClass>
+  /** STS booms raise and lower around berthing (#298, subsystem mode `boom: 'real'`); absent = off. */
+  booms?: boolean
+  /** Measured pace for the crane plan's time estimates (#423): see `QuayConfig.planPace`; absent = nominal cycles. */
+  planPace?: PlanPaceConfig
+  /** `QuayConfig.workAroundNeighbours` and `waitForCranes`. */
+  cranesCooperate?: boolean
+  /** Where the cranes set boxes down. */
+  groundLanes: Partial<LayoutConfig>
+  apron: Partial<ApronLayout>
+  /** WTP pads across a block, in each row. */
+  padsPerRow: number
+  blocks: number
+  bays: number
   /** The bay count comes from a published capacity, not a layout drawing: the setup dialog says so. */
-  derivedBays?: boolean
+  baysDerived?: boolean
+  tiers: number
+  ascsPerBlock: 1 | 2
+  ascHoist: { loaded: HoistPace; empty: HoistPace }
+  /** Where the blocks stand along the quay (#563), and how near its crane or block an SHC waits; absent = centred on the quay. */
+  yardPlacement?: YardPlacement
+  /** Reefer racks of each block that has other than one (R19); absent = no racks anywhere. */
+  reeferRacks?: Record<string, number>
+  /** Load release-ahead (#186): see `YardConfig.loadReleaseAhead`; absent = off. */
+  loadReleaseAhead?: number
+  /** Yard reserve (#184, #188): see `YardConfig.reserveShare`; absent = none. */
+  yardReserve?: number
+  /** Every shuttle carrier of the terminal; a day says how many of them serve the trucks. */
+  shuttles: number
+  /** How high a carrier holds its box (m). */
+  shuttleLiftM: number
+  /** SHC queue areas (TT-R12). */
+  queueAreas: { stsCapacity: number; blockCapacity: number }
+  gate: { inLanes: number; outLanes: number }
+  /** Truck places beside the gate, served by shuttle carriers (#577); absent = trucks are served at the block ends. */
+  truckArea?: { places: number; fetchAhead: boolean }
+  /** Tracks, trains' make-up and machines (#564); needs `truckArea`. A day brings the timetable. Absent = no trains. */
+  rail?: Omit<RailConfig, 'timetable'>
+  /** The terminal's access road and teardrop loop (#146); absent = the generic landside layout. */
+  accessRoad?: AccessRoadConfig
 }
 
-export interface TerminalProfile {
+/** The ships, trucks, trains and starting yard of one scenario. */
+export interface OperatingDay {
+  seed: number
+  /** Time of day the run starts (s after midnight). */
+  startClockS: number
+  /** The vessel calls; `movesScale` replaces the day's own scale of moves per call. */
+  ships(movesScale?: number): VesselConfig[]
+  /** Multiplier on the default hourly truck profile. */
+  truckScale: number
+  /** Shuttle carriers that serve the trucks beside the gate; only with the layout's `truckArea`. */
+  landShuttles?: number
+  /** Trains of the day; only with the layout's `rail`. */
+  trains?: TrainTimes[]
+  /** Truck appointment windows (TT-R15); absent = Poisson arrivals. */
+  appointments?: AppointmentConfig
+  holding?: HoldingConfig
+  yardStart: YardStartConfig
+  /** Empty pool (#149): the starting stock of empties. */
+  emptyPool?: EmptyPoolConfig
+  /** Share of the full boxes that are reefers (R19). */
+  reeferShare?: number
+  /** Shipping line mix of the boxes (#561); absent = the generic `DEFAULT_LINE_WEIGHTS`. */
+  lines?: Weights<string>
+  /** Port rotation of the service (spec #106): sets POL and POD; absent = the generic default rotation. */
+  portRotation?: PortRotation
+}
+
+/** The kind of day, shared between terminals, so that a switch of terminal or version can keep it. */
+export type DayId = 'normal-day' | 'peak-day'
+
+/** Catalogue keys of a scenario's plain name, tagline, description and what to watch (start screen, #145). */
+export interface ScenarioCopy {
+  name: MessageKey
+  tagline: MessageKey
+  description: MessageKey
+  watch: MessageKey
+}
+
+export interface CatalogueScenario {
+  day: DayId
+  /** Technical name of the preset (`presets.ts`): in event logs, saves and experiment files, so it never changes. */
+  preset: string
+  /** Technical description (`ScenarioConfig.description`). */
+  description: string
+  copy: ScenarioCopy
+  operating: OperatingDay
+}
+
+interface VersionLabel {
   id: string
-  label: string
-  /** Presets of this terminal, by preset name. */
-  presets: Record<string, TerminalPresetInfo>
-  scenery: TerminalScenery
+  label: MessageKey
+}
+
+/** A version that can run. */
+export interface ReadyVersion extends VersionLabel {
+  /** Date of sim t = 0 (yyyy-mm-dd). */
+  startDate: string
+  layout: TerminalLayout
+  /** The first is chosen where the wanted day does not exist. */
+  scenarios: readonly CatalogueScenario[]
+}
+
+/** A version still to come: shown as "Coming soon", cannot be chosen. */
+export interface ComingVersion extends VersionLabel {
+  layout?: undefined
+  scenarios: readonly []
+}
+
+export type CatalogueVersion = ReadyVersion | ComingVersion
+
+export interface CatalogueTerminal {
+  id: string
+  name: MessageKey
+  place: MessageKey
+  /** The quick start: it leads the list of scenarios in the settings. */
+  quickStart?: boolean
+  /** In time order; the start screen shows the choice only when there is more than one. */
+  versions: readonly CatalogueVersion[]
 }

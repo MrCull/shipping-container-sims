@@ -10,14 +10,15 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
 
 | Layer | Folder(s) | Runs in | May import | Owns |
 |---|---|---|---|---|
-| Scenario | `scenario/` | anywhere | `engine/` leaf files, nothing UI | `ScenarioConfig` (SI units, `schemaVersion` 1), builder, presets, fixtures, bay plan, container factory, validation, layout derivation |
+| Scenario | `scenario/` | anywhere | `engine/` leaf files, nothing UI | `ScenarioConfig` (SI units, `schemaVersion` 1), builder, fixtures, bay plan, container factory, validation, layout derivation |
 | Headless engine | `engine/` | Node, Web Worker | `engine/`, `scenario/` only | `createSimulation`, event loop, reactors (`engine/subsystems/`), `SimState`, invariants, KPIs, logging, diff |
 | Decisions (TOS seams) | `engine/decisions/` | with the engine | engine | 12 decision points, built-in strategies, async/latency runtime |
 | CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
 | Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, some pure `modules/` | one `Simulation`, request/reply protocol, compact `Delta` per request, checkpoints |
 | Browser host | `store/`, `components/`, `composables/`, `modules/` | main thread | `engine/index.ts` only | playback clock, `SceneModel`, Three.js renderers, dashboard, debugger, inspector, setup dialog |
 | Persistence | `persistence/` | main thread | `engine/index.ts` | save formats and migrations (pure), IndexedDB list |
-| Terminals | `terminals/` | main thread | types only from engine | per-terminal constants, scenery, preset presentation |
+| Terminals, data | `terminals/` except the files below | anywhere | `scenario/`, `engine/` leaf files, nothing UI | every terminal, version, layout and day; the presets built from them |
+| Terminals, looks | `terminals/looks.ts`, `pictures.ts`, `<id>/scenery.ts` and its parts | main thread | terminals' data, `modules/` | scenery (loaded on demand) and start screen pictures |
 | Assets | `assets/` | build time / browser | n/a | GLB models, budgets, Blender generators, sounds |
 
 ### Import rules (enforced by `eslint.config.js`, `pnpm run lint`)
@@ -26,7 +27,8 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
   code only from `engine/index.ts`. `scenario/` deep-imports a few leaf engine files (`engine/rng`,
   `engine/vesselOrdering`, `engine/yardLayout`, `engine/kinematics`, `engine/state` types,
   `engine/decisions/types`) because the engine imports `scenario/` and the barrel would cycle.
-- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/` and `worker/` import no `vue`, `pinia`, `three`,
+- **One way**: `engine/`, `scenario/`, then the terminals' data, then their looks. `engine/` and `scenario/` never import `terminals/`; data never imports looks.
+- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/`, `worker/` and the terminals' data files (`TERMINAL_DATA`) import no `vue`, `pinia`, `three`,
   Node built-ins, `@/*` or `cli/`. They may not touch the globals `window`, `document`, `localStorage`, `process`,
   and may not call `Math.random` (`no-restricted-properties`).
 - **Type-checking:** `cli/`, `*.test.ts` and `*.smoke.ts` are checked by `tsconfig.tools.json` (Node types plus DOM
@@ -44,7 +46,7 @@ terminal-twin/
 ├── skin.css                 Sim skin (#122): the --tt-* colour, font, radius and shadow tokens, scoped to .terminal-twin
 ├── docs/                    This doc set (index: docs/README.md); reports/ holds measurement records
 ├── engine/                  Headless engine (see below)
-├── scenario/                Scenario config types, builder, presets, fixtures, bay plan, container factory, validation
+├── scenario/                Scenario config types, builder, fixtures, bay plan, container factory, validation
 ├── worker/                  Engine Web Worker: engine.worker.ts (entry), engineHost.ts (serves requests), protocol.ts
 ├── store/                   Pinia: twinStore.ts (UI facade over the run), perfStore.ts (quality level, frame stats), hudStore.ts, themeStore.ts
 ├── composables/             useTwinScene.ts (Three.js view, render loop), useTwinShortcuts.ts, useSetupDraft.ts, useHudMenu.ts,
@@ -52,7 +54,7 @@ terminal-twin/
 ├── components/              Vue UI: top bar, KPI strip, dashboard, bay viewer, colour-by, final report; debug/, modals/, setup/, ui/
 ├── modules/                 Main-thread TS: controller, SceneModel, renderers, rigs, assets, quality, sound, dashboard models, inspector, i18n glue
 ├── persistence/             saves.ts (formats, migrations, planLoad), saveStore.ts (IndexedDB)
-├── terminals/               types.ts, index.ts (registry), tti-algeciras/ (constants, scenery, profile)
+├── terminals/               catalogue.ts, composeDay.ts, presets.ts, looks.ts, pictures.ts, one folder per terminal
 ├── i18n/                    messages.ts (catalogue), format.ts, display.ts, dateInput.ts (no Vue)
 ├── dev/                     devApi.ts (window.__tt), AssetViewer.vue + assetViewerScene.ts (?viewer=<asset>|yard)
 ├── cli/                     Node-only tt:* commands; assets/ (tt:assets*), sounds/ (tt:sounds*)

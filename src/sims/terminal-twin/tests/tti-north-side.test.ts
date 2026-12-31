@@ -6,13 +6,15 @@ import { groundSiteOf, type GroundSite } from '../modules/groundStore'
 import { infrastructurePlacements } from '../modules/infrastructureLayout'
 import { ParkedVehicles } from '../modules/parkedVehicles'
 import { CONTAINER_DIMS, SceneModel } from '../modules/sceneModel'
-import { presets, SMALL_PRESET_NAME } from '../scenario/presets'
+import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
 import { PEAK_DAY_PRESET_NAME, TTI_GROUND, TTI_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 import { northSideStore, northStrips } from '../terminals/tti-algeciras/northSide'
+import { loadScenery } from '../terminals/looks'
 
 const model = new SceneModel(presets[TTI_PRESET_NAME]())
 const site = groundSiteOf(model)!
 const store = northSideStore(site)!
+await loadScenery(model.config)
 
 interface Rect {
   x0: number

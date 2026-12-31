@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { buildLaneGraph, createSimulation, restoreSimulation, type EngineEvent, type Simulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { PEAK_DAY_PRESET_NAME, presets } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 
 const FIXTURE = 'shc-queue-chained'

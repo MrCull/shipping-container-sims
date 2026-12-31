@@ -6,8 +6,8 @@
 import { t, type MessageKey } from '../i18n/messages'
 import { FIXTURE_GROUPS, fixtureCopy, type FixtureGroupId } from '../scenario/fixtures/definitions'
 import { planOf } from './planModel'
-import { SMALL_PRESET_NAME } from '../scenario/presets'
-import { terminalPresetInfo } from '../terminals'
+import { placeOf } from '../terminals/catalogue'
+import type { ScenarioCopy } from '../terminals/types'
 import type { ScenarioConfig } from '../scenario/types'
 
 export interface ScenarioStats {
@@ -73,15 +73,8 @@ export function statChips(stats: ScenarioStats): ChipSpec[] {
   return chips.filter((c) => c.value > 0)
 }
 
-/** Catalogue keys of a preset's plain name, tagline, description and watch hint; null for a preset without copy. */
-export function presetCopy(name: string): { name: MessageKey; tagline: MessageKey; description: MessageKey; watch: MessageKey } | null {
-  const terminalPreset = terminalPresetInfo(name)
-  if (terminalPreset) return terminalPreset.copy
-  if (name === SMALL_PRESET_NAME) {
-    return { name: 'preset.small.name', tagline: 'preset.small.tagline', description: 'preset.small.description', watch: 'preset.small.watch' }
-  }
-  return null
-}
+/** Catalogue keys of a preset's plain name, tagline, description and watch hint; null for anything else. */
+export const presetCopy = (name: string): ScenarioCopy | null => placeOf(name)?.scenario.copy ?? null
 
 export type PickerSection = 'scenarios' | 'benches'
 
@@ -154,8 +147,9 @@ export function pickerModel(catalogue: readonly { name: string; kind: 'fixture' 
       watch: copy?.watch ?? '',
     })
   }
-  // The small preset is the quick start: it leads, then the rest in catalogue order.
-  scenarios.sort((x, y) => Number(y.id === SMALL_PRESET_NAME) - Number(x.id === SMALL_PRESET_NAME))
+  // The quick start leads, then the rest in catalogue order.
+  const quickStart = (item: PickerItem): number => Number(placeOf(item.id)?.terminal.quickStart === true)
+  scenarios.sort((x, y) => quickStart(y) - quickStart(x))
   const benches = FIXTURE_GROUPS.map((g) => ({ id: g.id, title: g.title, items: byGroup.get(g.id)! })).filter((g) => g.items.length > 0)
   return { scenarios, benches, benchCount: benches.reduce((n, g) => n + g.items.length, 0) }
 }

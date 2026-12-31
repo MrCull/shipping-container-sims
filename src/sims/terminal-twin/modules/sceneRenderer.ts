@@ -53,8 +53,8 @@ import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
 import { createWaterMaterial } from './water'
 import { VesselWakes } from './vesselWake'
-import { backdropModelAssets, buildBackdrop, sceneryFor, type Backdrop, type BackdropKind } from './backdrop'
-import type { TerminalScenery } from '../terminals'
+import { backdropModelAssets, buildBackdrop, GENERIC_SCENERY, type Backdrop, type BackdropKind } from './backdrop'
+import type { TerminalScenery } from '../terminals/sceneryTypes'
 import { InfrastructureScene, type InfrastructureStats } from './infrastructureRenderer'
 import { loadInfrastructureAssets } from './infrastructureAssets'
 import { defaultNumberFormat } from '../i18n/format'
@@ -211,7 +211,7 @@ export class SceneRenderer {
   private atmosphere: AtmosphereRig
   private readonly stackMap: StackMap | null
   private backdrop: Backdrop
-  private scenery: TerminalScenery
+  private readonly scenery: TerminalScenery
   /** Scenery boxes and trailers on spare ground. The boxes take the container instancer's first keys; the model's box `i` has key `storedBoxes + i`. */
   private readonly store: GroundStore | null
   private readonly storedBoxes: number
@@ -221,13 +221,16 @@ export class SceneRenderer {
   /** Phase 1 procedural quay lines, ASC rails and ground markings: hidden once the phase 2 infrastructure draws. */
   private infraPlaceholders: THREE.Object3D[] = []
 
-  /** `closeups` and `useContainerAssets` let a headless host (the drawn-box reference test, the posing baseline) run the posing loop without a canvas or the GLBs. */
+  /**
+   * `scenery`: what stands round the terminal (`terminals/looks.ts`); absent = the generic coastline.
+   * `closeups` and `useContainerAssets` let a headless host (the drawn-box reference test, the posing baseline) run the posing loop without a canvas or the GLBs.
+   */
   constructor(
     private model: SceneModel,
-    options: { closeups?: ContainerCloseups } = {},
+    options: { closeups?: ContainerCloseups; scenery?: TerminalScenery } = {},
   ) {
     const { config } = model
-    const scenery = (this.scenery = sceneryFor(config.name))
+    const scenery = (this.scenery = options.scenery ?? GENERIC_SCENERY)
     this.atmosphere = new AtmosphereRig(this.scene, model, scenery.fogFarM)
     this.water = this.track(createWaterMaterial(this.atmosphere.sky))
     this.wakes = new VesselWakes(

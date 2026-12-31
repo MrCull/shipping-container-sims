@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
 import { resolveScenario, useTwinStore } from '../../store/twinStore'
-import { terminalPresetInfo } from '../../terminals'
+import { placeOf } from '../../terminals/catalogue'
 import { layoutSketch, pickerModel, scenarioDisplayName, scenarioDurationS, scenarioStats, statChips } from '../../modules/scenarioPicker'
 import LayoutSketchView from './LayoutSketch.vue'
 
@@ -23,7 +23,7 @@ const item = computed(() => {
 const isBench = computed(() => item.value?.section === 'benches')
 
 /** The preset's bay count comes from a published capacity, not a layout drawing: say so. */
-const derivedBaysNote = computed(() => terminalPresetInfo(d.name)?.derivedBays === true)
+const derivedBaysNote = computed(() => placeOf(d.name)?.version.layout.baysDerived === true)
 
 /** The chosen scenario as shipped (not as edited): its sketch, chips and run length. */
 const base = computed(() => {

@@ -6,9 +6,17 @@
  * Placeholders are `{name}`, filled from `t(key, { name })`.
  *
  * `tests/message-catalogue.test.ts` fails if a component (.vue) contains
- * hard-coded text, so new UI strings must be added here.
+ * hard-coded text, so new UI strings must be added here (a terminal's own
+ * names and texts in its folder, `terminals/<id>/texts.ts`).
  */
+import { LONDON_GATEWAY_TEXTS } from '../terminals/london-gateway/texts'
+import { SMALL_TEXTS } from '../terminals/small/texts'
+import { TTI_TEXTS } from '../terminals/tti-algeciras/texts'
+
 const en = {
+  ...TTI_TEXTS,
+  ...LONDON_GATEWAY_TEXTS,
+  ...SMALL_TEXTS,
   'sounds.title': 'Advanced sounds',
   'sounds.hint': 'Tick sounds to use them in the simulation. Select Play to hear a sample on its own.',
   'sounds.mix': 'Terminal mix',
@@ -187,28 +195,10 @@ const en = {
   'setup.sketch.sts': 'Quay cranes: {n}',
   'setup.sketch.blocks': 'Yard blocks: {n}',
   'setup.sketch.gate': 'Truck gate',
-  'terminal.tti.name': 'TTI Algeciras',
-  'terminal.tti.place': 'Spain',
-  'terminal.londonGateway.name': 'London Gateway',
-  'terminal.londonGateway.place': 'England',
-  'terminal.small.name': 'Small terminal',
-  'terminal.small.place': 'Quick demo',
   'terminal.version.today': 'Today',
   'terminal.version.2028': '2028',
   'day.normal': 'Normal day',
   'day.peak': 'Peak day',
-  'preset.baseline.name': 'TTI Algeciras today: normal day',
-  'preset.baseline.watch': 'Watch the whole chain at work: ships berthing, cranes and carriers moving boxes, stacking cranes in the yard and trucks at the gate. Open the dashboard to see how the terminal is coping.',
-  'preset.peakDay.name': 'TTI Algeciras today: peak day',
-  'preset.peakDay.watch': 'Watch the gate and the yard first: queues form when trucks and ships peak together. This run is long, so use a high speed and keep the daylight lock on.',
-  'preset.small.name': 'Small terminal',
-  'preset.small.watch': 'Watch the ships being worked from berthing to departure, and follow a single box from the ship to a yard stack.',
-  'preset.baseline.tagline': 'A normal day at a big hub',
-  'preset.baseline.description': 'A big automated container hub with a long quay, a yard of automated stacking cranes and a steady stream of ships and trucks. A good first run.',
-  'preset.peakDay.tagline': 'Everything at once',
-  'preset.peakDay.description': 'Five ships berth within 40 minutes, all 8 STS are working, the yard is 75% full and trucks arrive at three times the usual rate.',
-  'preset.small.tagline': 'Quick to run, easy to follow',
-  'preset.small.description': 'A small automated terminal with a short quay and a few cranes. Runs fast, so it suits learning how things fit together.',
   'setup.seed': 'Seed',
   'setup.reroll': 'Re-roll',
   'setup.rerollHint': 'Random seed',

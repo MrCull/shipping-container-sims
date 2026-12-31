@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, INVARIANTS, restoreSimulation, type Simulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { planCargo } from '../scenario/bayPlan'
 import { isStackBase, vesselClass, type CellHalf } from '../scenario/vesselClasses'
 import type { ScenarioConfig } from '../scenario/types'

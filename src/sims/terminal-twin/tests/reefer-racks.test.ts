@@ -12,7 +12,7 @@ import type { EngineContext } from '../engine/context'
 import type { SimState } from '../engine/state'
 import { withYard } from '../scenario/builder'
 import { fixtures } from '../scenario/fixtures'
-import { PEAK_DAY_PRESET_NAME, presets, TTI_PRESET_NAME } from '../scenario/presets'
+import { PEAK_DAY_PRESET_NAME, presets, TTI_PRESET_NAME } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { validateScenario } from '../scenario/validate'
 

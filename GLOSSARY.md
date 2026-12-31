@@ -317,7 +317,7 @@ Domain terms used in code, tests, docs and conversations. Most are from **Termin
 - **Backdrop:** the distant low-poly scenery: a terminal's own scenery (TTI Algeciras: the Rock of Gibraltar at true scale, hills, North Quay, and the surroundings) when a terminal folder owns the scenario, a generic coastline otherwise.
 - **Surroundings:** the TTI Algeciras scenery beyond the Rock and hills: the Gibraltar and La Línea shore, vessels at anchor, storage tanks, the Isla Verde road and rail with warehouses, and Algeciras town blocks. Five merged `scenery-*` GLBs, one draw call each, inside the `tti-surroundings` group budget.
 - **Group budget:** a cap in `assets/budgets.json` (`groups`) on the summed triangles and draw calls of a named set of assets, checked by `tt:assets:check` beside the per-asset budgets.
-- **Terminal folder:** `terminals/<id>/`, the home of one real terminal's constants, preset presentation and scenery; generic modules reach it through the registry in `terminals/index.ts`.
+- **Terminal folder:** `terminals/<id>/`, the home of one terminal: its versions, layouts, days, texts and scenery; generic modules reach it through `terminals/catalogue.ts` (data) and `terminals/looks.ts` (scenery).
 - **North Quay:** TTI's 550 m of quay beside the working berths, drawn idle (non-operational).
 - **North land edge:** the terminal's northern limit of land, the North Quay's water face (scene x = -70 m). A 200 m sea channel lies beyond it, so the scenery's Isla Verde road stops there (#172). *Avoid:* "shoreline" for it, since the channel is not the coast.
 - **Cue:** a moment (box landed, vessel horn, scenario complete) that may make a sound or banner when the display clock reaches it.

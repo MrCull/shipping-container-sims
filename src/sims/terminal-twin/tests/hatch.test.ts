@@ -10,7 +10,7 @@ import {
   type Simulation,
 } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { hatchPanelOfRow, hatchPanelRows, hatchPanelWidthM, VESSEL_CLASSES, type VesselClassSpec } from '../scenario/vesselClasses'
 

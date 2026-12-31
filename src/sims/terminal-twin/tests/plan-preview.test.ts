@@ -4,7 +4,7 @@ import { planOf } from '../modules/planModel'
 import { SceneModel } from '../modules/sceneModel'
 import { applyOverrides } from '../scenario/overrides'
 import { relayoutBlocks } from '../scenario/layout'
-import { presets } from '../scenario/presets'
+import { presets } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
 
