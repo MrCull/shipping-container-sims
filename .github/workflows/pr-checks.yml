@@ -20,12 +20,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  verify:
+  # `checks` and three `unit` machines run side by side; `verify` (Lint, build and test), the required check, gives their one verdict.
+  checks:
     # Runs on label events too: a label event cancels the run in flight, and a skipped check would read as passed.
     runs-on: ubuntu-latest
-    name: Lint, build and test
-    # Normally about 10 min; run 41302517094 once hung for 4 h 28 min with no timeout.
-    timeout-minutes: 20
+    name: Repo checks, lint and build
+    # Run 41302517094 once hung for 4 h 28 min with no timeout.
+    timeout-minutes: 15
+    outputs:
+      hash: ${{ steps.code.outputs.hash }}
+      reused: ${{ steps.passed.outputs.cache-hit == 'true' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,17 +69,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Vitest's per-file durations from the last run (a few KB): with them it starts the slowest files first, so a
-      # long engine file does not start last and run on alone. Without them it orders by file size. Restored after
-      # the install so the install cannot touch it; saved at the end of the job under a new key every run.
-      - name: Restore vitest durations
-        if: steps.passed.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
-        with:
-          path: node_modules/.vite/vitest
-          key: vitest-results-${{ github.run_id }}
-          restore-keys: vitest-results-
-
       # The same list as local `pnpm run verify`, so a check added there runs here too. The bases are the PR merge
       # commit's base parent.
       - name: Repo checks and script tests
@@ -93,6 +86,68 @@ jobs:
         if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm run build
 
+      - name: Asset budgets (Terminal Twin GLBs + sidecars; no Blender needed)
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: pnpm run tt:assets:check
+
+      - name: Sounds (regenerate and compare the synthesized Terminal Twin sounds)
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: pnpm run tt:sounds:check
+
+  # The unit tests, split by file over three machines: on one they took 8 to 12 minutes, longer than everything else.
+  # scripts/unit-select.mjs runs a small selection whole on the first machine.
+  unit:
+    runs-on: ubuntu-latest
+    name: Unit tests (${{ matrix.shard }}/3)
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The PR merge commit and its base parent, for the list of changed files.
+          fetch-depth: 2
+
+      # As in `checks`: code that passed before is not tested again.
+      - name: Hash the code to check
+        id: code
+        run: node scripts/checked-code.mjs --github-output "$GITHUB_OUTPUT"
+
+      - name: Look for an earlier pass of the same code
+        id: passed
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        uses: actions/cache/restore@v4
+        with:
+          path: .checks-passed
+          key: checks-passed-${{ steps.code.outputs.hash }}
+          lookup-only: true
+
+      # Before setup-node: its pnpm cache needs the pnpm binary. Version comes from package.json `packageManager`.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Vitest's per-file durations from the last run (a few KB): with them it starts the slowest files first, so a
+      # long engine file does not start last and run on alone. Without them it orders by file size. Restored after
+      # the install so the install cannot touch it; saved at the end of the job under a new key every run.
+      - name: Restore vitest durations
+        if: steps.passed.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: node_modules/.vite/vitest
+          key: vitest-results-${{ matrix.shard }}-${{ github.run_id }}
+          restore-keys: vitest-results-${{ matrix.shard }}-
+
       # The PR's changed paths: the checkout is GitHub's merge commit, and HEAD^1 (fetched by fetch-depth 2, as the
       # quarantine check uses it) is the base branch tip it merged into, so this diff is what the PR brings in.
       - name: List the PR's changed files for the unit-test scope
@@ -107,28 +162,36 @@ jobs:
         if: steps.passed.outputs.cache-hit != 'true'
         env:
           EVENT: ${{ github.event_name }}
-        run: node scripts/unit-select.mjs --run --event "$EVENT" --files-from .unit-changed.txt --summary "$GITHUB_STEP_SUMMARY"
+          SHARD: ${{ matrix.shard }}/3
+        run: node scripts/unit-select.mjs --run --event "$EVENT" --files-from .unit-changed.txt --shard "$SHARD" --summary "$GITHUB_STEP_SUMMARY"
 
-      - name: Asset budgets (Terminal Twin GLBs + sidecars; no Blender needed)
-        if: steps.passed.outputs.cache-hit != 'true'
-        run: pnpm run tt:assets:check
-
-      - name: Sounds (regenerate and compare the synthesized Terminal Twin sounds)
-        if: steps.passed.outputs.cache-hit != 'true'
-        run: pnpm run tt:sounds:check
+  verify:
+    # The required check (branch protection names it). `!cancelled()`: without it a failed job above would leave this one
+    # skipped, which reads as passed.
+    needs: [checks, unit]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    name: Lint, build and test
+    timeout-minutes: 5
+    steps:
+      - name: Fail unless every part passed
+        if: needs.checks.result != 'success' || needs.unit.result != 'success'
+        run: |
+          echo "checks: ${{ needs.checks.result }}, unit: ${{ needs.unit.result }}"
+          exit 1
 
       # Reached only when every step above passed. A PR sees its own entries and those of main.
       - name: Note that this code passed
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: needs.checks.outputs.reused != 'true'
         run: date -u > .checks-passed
 
       - name: Save the note
-        if: steps.passed.outputs.cache-hit != 'true'
+        if: needs.checks.outputs.reused != 'true'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
           path: .checks-passed
-          key: checks-passed-${{ steps.code.outputs.hash }}
+          key: checks-passed-${{ needs.checks.outputs.hash }}
 
   # Browser smoke tests run in four jobs: `smoke-select` picks the groups (the run summary says why), `smoke-build`
   # makes both bundles once and splits the selected tests into 1 to 6 shards by recorded time, `smoke-shard` runs them,

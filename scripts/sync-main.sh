@@ -119,7 +119,7 @@ finish() {
   git checkout -q "$branch"
   git merge -q --ff-only "$merged"
   rm -f "$state"
-  echo "OK: origin/main merged into $branch. Next: pnpm run verify, then git push."
+  echo "OK: origin/main merged into $branch. Next: git push. CI runs every check on it, so no local verify first unless you resolved code by hand."
   if [ "$regenerate" = 1 ]; then
     echo "Goldens regenerated: check that the change is the one this PR intends: git diff origin/main HEAD -- '*.golden.json' '*.reference.json'"
   fi

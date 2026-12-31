@@ -15,7 +15,7 @@ Package manager: **pnpm**. Stack, versions and scripts: `package.json`.
 - **PR that needs a code review**: a restructuring (moves or splits modules, or changes an interface other modules build on), a new terminal or terminal version, or a change to simulation code that several terminals share. Before you ask for the merge, run `/code-review` against `origin/main`, naming the ticket as the spec. Fix each finding or answer it in the PR body.
 - **Bug you find and leave unfixed**: file it at once as a GitHub issue labelled `needs-triage`, with the command or steps that show it, and link it in the PR body. A plan or handover file is not enough. An implementer reports it, and the orchestrator files it.
 - Whether `main` is green, which open PRs are ready to merge and which ones collide: `node scripts/pr-status.mjs`. Run it before starting on an area others may be changing.
-- PR branch behind `main`: merge `main` in with `scripts/sync-main.sh`. It settles the `ENGINE_VERSION` and golden clashes that two Terminal Twin PRs always have.
+- PR branch behind `main`: merge `main` in with `scripts/sync-main.sh`. It settles the `ENGINE_VERSION` and golden clashes that two Terminal Twin PRs always have. Push the result at once: CI is its `verify`, unless you resolved code by hand.
 - pnpm hands a literal `--` to the script: write `pnpm run lint --fix`.
 - In a unit test, read engine state every event through `sim.query`, not `sim.snapshot()`, which clones the state and the whole event log.
 - How tests are selected, smoke labels, CI jobs, where each file is type-checked: `docs/agents/tooling.md`. Terminal Twin scripts (`tt:*`) and which test level a behaviour belongs to: its sim guide.

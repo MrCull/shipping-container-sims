@@ -3,6 +3,9 @@
 One row per kind of change: the command, and what "works" looks like. Search it for the subsystem you changed. The rows every task needs are in
 [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
 
+**Order:** run `/code-review` and fix its findings before the long measurements (`tt:experiment` on a peak day, whole days run to the end). A fix to the engine
+afterwards makes every figure stale: #613 measured its pad rows a second time for one, 37 minutes.
+
 | Kind of change | Command | What "works" looks like |
 |---|---|---|
 | Anything | `pnpm run verify` | lint, build (incl. `vue-tsc` for engine, CLI and tests) and `pnpm test` all pass |

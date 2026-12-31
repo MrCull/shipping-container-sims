@@ -26,6 +26,7 @@
  * Output: human lines (`unit-select: base ...`, `unit-select: scope ...`, one reason per path, the projects), or with
  * `--json` one object `{ base, how, scope, projects, skipped, reasons }` (`projects` is `"all"` or a list; for CI).
  * `--run` then runs `vitest run` with those projects.
+ * `--shard i/n` runs part i of n, split by file; fewer than `SPLIT_FROM` test files all run in part 1.
  *
  * CI (#380, .github/workflows/pr-checks.yml): `--event NAME` is the GitHub event; `pull_request` selects from
  * `--files-from`, any other event (push to main, workflow_dispatch) is scope `all` without reading paths.
@@ -37,7 +38,7 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { appendFileSync, readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { scriptTests } from './script-tests.mjs'
-import { simIdsWithTests } from './vitest-projects.mjs'
+import { listTestFiles, projectsOf, SHARED_PROJECT, simIdsWithTests } from './vitest-projects.mjs'
 
 const IGNORED = /\.md$|(^|\/)docs\//
 const SIM = /^src\/sims\/([^/]+)\//
@@ -56,7 +57,7 @@ const SMOKE_ONLY = /^scripts\/smoke-map\.txt$|\.smoke\.ts$|^src\/tests\/browser\
  * The `scripts/` files the vitest config or a unit test imports: these select `all` even when they have their own
  * `node --test` file. `scripts/test-unit-select.mjs` fails when a new import is missing here.
  */
-export const UNIT_IMPORTED_SCRIPTS = ['scripts/vitest-projects.mjs', 'scripts/vitest-projects.d.mts']
+export const UNIT_IMPORTED_SCRIPTS = ['scripts/slow-unit-tests.mjs', 'scripts/slow-unit-tests.d.mts', 'scripts/vitest-projects.mjs', 'scripts/vitest-projects.d.mts']
 
 /**
  * The scripts with a `node --test` file of their own, given the file names in `scripts/`: each `test-<name>.mjs` and its
@@ -134,6 +135,23 @@ export function selectForEvent(event, files, opts) {
   return { scope: 'all', reasons: [{ path: `(event ${event})`, why: `all (a ${event} run tests every project)` }] }
 }
 
+/** From this many test files on, `--shard` splits a selection: below it, starting more machines costs more than it saves. */
+export const SPLIT_FROM = 100
+
+/**
+ * What one part of a split run does: `{ args }` for vitest, or `{ idle }` with the reason it runs nothing. Pure.
+ * @param {string | undefined} shard `i/n`
+ * @param {number} testFiles how many the selected projects hold
+ * @returns {{ args: string[], idle?: string }}
+ */
+export function shardPlan(shard, testFiles) {
+  if (!shard) return { args: [] }
+  const [, i, n] = /^(\d+)\/(\d+)$/.exec(shard) ?? []
+  if (!i || Number(i) < 1 || Number(i) > Number(n)) throw new Error(`--shard ${shard}: expected i/n`)
+  if (testFiles >= SPLIT_FROM) return { args: [`--shard=${shard}`] }
+  return i === '1' ? { args: [] } : { args: [], idle: `${testFiles} test files all run in part 1 of ${n}` }
+}
+
 /** Markdown for the CI step summary: scope, projects, skipped sims and one line per changed path. Pure. */
 export function summaryMarkdown({ scope, projects, skipped, reasons }) {
   const list = (x) => (Array.isArray(x) ? (x.length ? x.join(' ') : '(none)') : x)
@@ -192,7 +210,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const vitestArgs = dd >= 0 ? argv.slice(dd + 1) : []
   const json = args.includes('--json')
   const runIt = args.includes('--run')
-  const valued = ['--files-from', '--event', '--summary']
+  const valued = ['--files-from', '--event', '--summary', '--shard']
   const valueOf = (flag) => (args.indexOf(flag) >= 0 ? args[args.indexOf(flag) + 1] : undefined)
   const filesFrom = valueOf('--files-from')
   const event = valueOf('--event')
@@ -201,7 +219,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const positional = args.filter((a, i) => !a.startsWith('--') && !valueAt.has(i))
   const unknown = args.filter((a) => a.startsWith('--') && !['--json', '--run', ...valued].includes(a))
   if (unknown.length || positional.length > 1) {
-    console.error('usage: node scripts/unit-select.mjs [--run] [--json] [--event NAME] [--files-from FILE] [--summary FILE] [base] [-- vitest args]')
+    console.error('usage: node scripts/unit-select.mjs [--run] [--json] [--event NAME] [--files-from FILE] [--summary FILE] [--shard i/n] [base] [-- vitest args]')
     process.exit(2)
   }
 
@@ -237,9 +255,21 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     out('unit-select: no unit tests to run for this change: OK')
     process.exit(0)
   }
+  const inProjects = (f) => projects === 'all' || projects.includes(projectsOf([f]).sims[0] ?? SHARED_PROJECT)
+  let part
+  try {
+    part = shardPlan(valueOf('--shard'), listTestFiles(root).filter(inProjects).length)
+  } catch (e) {
+    console.error(`unit-select: ${e.message}`)
+    process.exit(2)
+  }
+  if (part.idle) {
+    out(`unit-select: nothing to run here: ${part.idle}: OK`)
+    process.exit(0)
+  }
   const projArgs = projects === 'all' ? [] : projects.flatMap((p) => ['--project', p])
   const start = performance.now()
-  const r = spawnSync('pnpm', ['exec', 'vitest', 'run', ...projArgs, ...vitestArgs], { cwd: root, stdio: 'inherit' })
+  const r = spawnSync('pnpm', ['exec', 'vitest', 'run', ...projArgs, ...part.args, ...vitestArgs], { cwd: root, stdio: 'inherit' })
   const seconds = ((performance.now() - start) / 1000).toFixed(1)
   out(`unit-select: ran projects ${projects === 'all' ? 'all' : projects.join(' ')} in ${seconds} s (exit ${r.status ?? 1})`)
   process.exit(r.status ?? 1)

@@ -123,6 +123,16 @@ test('a terminal counts as drawn by its layout and scenery, not by its names and
   for (const f of ['tti-algeciras/texts', 'pictures']) assert.equal(staleReason([`${tt}terminals/${f}.ts`], drawing, same), null)
 })
 
+test('changes to two different terminals are never drawn together (#612 against #613)', () => {
+  const at = (f) => `${tt}terminals/${f}.ts`
+  const tti = [at('tti-algeciras/layout.2028'), `${tt}engine/landsideGraph.ts`]
+  const london = [at('london-gateway/layout.today')]
+  assert.equal(staleReason(tti, london, same), null)
+  assert.match(staleReason(tti, [...london, at('tti-algeciras/scenery')], same), /changed what is drawn/)
+  assert.match(staleReason(tti, [at('looks')], same), /changed what is drawn/)
+  assert.match(staleReason(london, [`${tt}modules/water.ts`], same), /changed what is drawn/)
+})
+
 test('main is red by its last finished run; cancelled runs say nothing and a newer one is mentioned', () => {
   const run = (id, status, conclusion) => ({ id, status, conclusion, head_sha: `${id}bcdef0123`, html_url: 'https://x/1' })
   const red = mainState([run(1, 'completed', 'success'), run(2, 'completed', 'failure'), run(3, 'completed', 'cancelled'), run(4, 'in_progress', null)])
