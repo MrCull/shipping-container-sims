@@ -12,6 +12,10 @@ import type { ScenarioConfig, StsConfig, YardPlacement } from './types'
 export function deriveBlockXs(quayLengthM: number, count: number, placement?: YardPlacement): number[] {
   if (count <= 0) return []
   const r1 = (n: number) => Math.round(n * 10) / 10
+  if (placement?.at?.length) {
+    const { at, pitchM } = placement
+    return Array.from({ length: count }, (_, i) => r1(at[i] ?? at[at.length - 1]! + (i - at.length + 1) * pitchM))
+  }
   if (placement) return Array.from({ length: count }, (_, i) => r1(placement.firstBlockX + i * placement.pitchM))
   const pitch = Math.max(BLOCK_FRONTAGE_M, Math.min(BLOCK_PITCH_M, quayLengthM / count))
   return Array.from({ length: count }, (_, i) => r1(quayLengthM / 2 + (i - (count - 1) / 2) * pitch))

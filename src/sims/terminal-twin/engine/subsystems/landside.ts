@@ -1065,7 +1065,8 @@ function reachableStall(ctx: EngineContext, truck: TruckState): (s: LandsideGrap
   if (!rerouting(ctx, truck)) return () => true
   const here = landside(ctx.state).stalls[truck.stallId as string]
   const from = graphOf(ctx).stalls.find((s) => s.id === here.id) as LandsideGraph['stalls'][number]
-  return (s) => s.x > from.x + 1e-9 && s.blockId !== here.blockId
+  const { dir } = graphOf(ctx)
+  return (s) => dir * (s.x - from.x) > 1e-9 && s.blockId !== here.blockId
 }
 
 /** TT-184: the yardAllocation reply for a truck's drop was "full": the truck is sent elsewhere when a stall of another block takes it. */
