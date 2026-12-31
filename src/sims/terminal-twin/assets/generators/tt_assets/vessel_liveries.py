@@ -39,6 +39,9 @@ REGIONS = {
     'notice': (440, 314, 700, 332),       # house-front notice
     'draught': (962, 166, 988, 333),      # draught marks on the hull colour
     'thruster': (992, 166, 1016, 190),    # bow thruster mark on the hull colour
+    'door': (992, 196, 1016, 246),        # weathertight door: sill, dogs, port and handle
+    'lifebuoy': (992, 252, 1016, 276),    # lifebuoy on its white board
+    'hosebox': (992, 282, 1016, 306),     # fire hose box
 }
 WINDOW_DECK_M = 2.9                       # height of the `windows` region on the house
 WINDOW_SPAN_M = 28.8                      # width of the `windows` region on the house (12 cabins)
@@ -48,7 +51,7 @@ SWATCH = 36
 SWATCH_ORIGIN = (440, 166)
 SWATCH_COLS = 12
 SWATCH_NAMES = ['white', 'deck', 'hatch', 'steel', 'lashing', 'glass', 'lifeboat', 'machinery', 'red', 'hull',
-                'soot', 'light', 'boot', 'topside', 'funnel', 'mark', 'yellow', 'rope']
+                'soot', 'light', 'boot', 'topside', 'funnel', 'mark', 'yellow', 'rope', 'lamp']
 
 # Hull strip height mapping (m above the waterline).
 HULL_Z_MIN = -20.0
@@ -71,7 +74,7 @@ HULLS = {
                'funnel': '#3a93c3', 'funnel_bands': [], 'mark': '*star', 'mark_colour': '#ffffff',
                'hatch': '#3a93c3', 'deck': '#7d4a3a'},
     'CMA CGM': {'hull': '#16306b', 'text': '#ffffff', 'topside': '#f4f5f6',
-                'funnel': '#16306b', 'funnel_bands': [('#e2001a', 0.3, 0.36), ('#ffffff', 0.36, 0.4)], 'mark': 'CMA CGM', 'mark_colour': '#ffffff',
+                'funnel': '#16306b', 'funnel_bands': [('#e2001a', 0.58, 0.64), ('#ffffff', 0.64, 0.68)], 'mark': 'CMA CGM', 'mark_colour': '#ffffff',
                 'hatch': '#56606c', 'deck': '#6a7a5c'},
     'Hapag-Lloyd': {'hull': '#0d2b52', 'text': '#ffffff',
                     'funnel': '#ef7d00', 'funnel_bands': [('#0d2b52', 0.72, 0.8)], 'mark': 'HL', 'mark_colour': '#0d2b52',
@@ -99,7 +102,7 @@ HULLS = {
 COMMON_SWATCHES = {
     'white': '#eef0f2', 'steel': '#8e979f', 'lashing': '#c8ccd0', 'glass': '#1b2633', 'lifeboat': '#f26b1d',
     'machinery': '#2f3438', 'red': ANTIFOULING, 'soot': '#151719', 'light': '#c9ced3', 'boot': BOOT,
-    'yellow': '#e5b80b', 'rope': '#d8c9a3',
+    'yellow': '#e5b80b', 'rope': '#d8c9a3', 'lamp': '#f6efdc',
 }
 
 
@@ -217,6 +220,28 @@ def _house_regions(canvas, ox, oy, h):
     x0, y0, x1, y1 = REGIONS['notice']
     canvas.rect(ox + x0, oy + y0, ox + x1, oy + y1, white)
     canvas.text('SAFETY FIRST   NO SMOKING', 'Archivo-ExtraBold.ttf', '#b3202a', ox + (x0 + x1) / 2, oy + (y0 + y1) / 2, (x1 - x0) * 0.96, (y1 - y0) * 0.8)
+    x0, y0, x1, y1 = (v + (ox if k % 2 == 0 else oy) for k, v in enumerate(REGIONS['door']))
+    canvas.rect(x0, y0, x1, y1, '#a9b0b6')                             # frame
+    canvas.rect(x0 + 2, y0 + 2, x1 - 2, y1 - 5, '#dfe3e6')
+    canvas.rect(x0, y1 - 5, x1, y1, '#6d757c')                         # sill
+    canvas.rect(x0 + 7, y0 + 8, x1 - 7, y0 + 18, '#8b939a')
+    canvas.rect(x0 + 8.5, y0 + 9.5, x1 - 8.5, y0 + 16.5, glass)
+    canvas.rect(x0 + 4, y0 + 27, x0 + 10, y0 + 29.5, '#2f3438')        # handle
+    for y in (6, 21, 36):                                              # dogs and hinges
+        canvas.rect(x0 + 1, y0 + y, x0 + 4, y0 + y + 2, '#5b636a')
+        canvas.rect(x1 - 4, y0 + y, x1 - 1, y0 + y + 2, '#5b636a')
+    disc = lambda cx, cy, rad: [(cx + rad * math.cos(2 * math.pi * k / 20), cy + rad * math.sin(2 * math.pi * k / 20)) for k in range(20)]  # noqa: E731
+    x0, y0, x1, y1 = (v + (ox if k % 2 == 0 else oy) for k, v in enumerate(REGIONS['lifebuoy']))
+    canvas.rect(x0, y0, x1, y1, white)
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    _polygon(canvas, disc(cx, cy, 11), '#ee5a1c')
+    for dx, dy in ((0, -8.5), (0, 8.5), (-8.5, 0), (8.5, 0)):
+        canvas.rect(cx + dx - 2, cy + dy - 2, cx + dx + 2, cy + dy + 2, '#f4f5f6')
+    _polygon(canvas, disc(cx, cy, 6), white)
+    x0, y0, x1, y1 = (v + (ox if k % 2 == 0 else oy) for k, v in enumerate(REGIONS['hosebox']))
+    canvas.rect(x0, y0, x1, y1, '#8f1a1f')
+    canvas.rect(x0 + 1.5, y0 + 1.5, x1 - 1.5, y1 - 1.5, '#c8242b')
+    canvas.rect(x0 + 5, y0 + 9, x1 - 5, y0 + 14, '#f4f5f6')
     x0, y0, x1, y1 = REGIONS['draught']
     z0, z1 = DRAUGHT_Z
     y_of = lambda z: oy + y1 - (z - z0) / (z1 - z0) * (y1 - y0)  # noqa: E731
