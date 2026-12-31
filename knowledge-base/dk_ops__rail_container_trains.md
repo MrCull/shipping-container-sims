@@ -3,9 +3,9 @@ title: Container Trains at a Port Terminal (research notes)
 category: ops
 topic: rail_container_trains
 filename: dk_ops__rail_container_trains.md
-version: 1.3
+version: 1.4
 status: draft
-last_updated: 2026-12-30
+last_updated: 2026-12-31
 priority: P2
 sources:
   - Linked at each figure; collected for issue #564 (Terminal Twin trains that carry boxes)
@@ -36,7 +36,11 @@ Each figure is tagged: **[P]** published, with the link; **[M]** measured on the
 | Destinations | Madrid (Abroñigal, Coslada), Azuqueca, Zaragoza, Barcelona, Marín | [P] Cadena de Suministro, above |
 | Line | Single track, not electrified, 176 km to Bobadilla | [P] [El Canal](https://www.diarioelcanal.com/puerto-de-algeciras/) |
 
-**Not found:** TTI's own boxes by rail, today's timetable, who works the trains, how boxes travel between TTI's yard and T1.
+**Found later** (31 December 2026): road vehicles carry the boxes between T1 and the terminals and hand them straight to the train, and only two
+trains can be worked at once ([P], Ineco). Alsa was named to work the trains in December 2024. The time a train takes, step by step, and the plans
+for 2028: [dk_ops__tti_algeciras_2028.md](dk_ops__tti_algeciras_2028.md), section 3.
+
+**Not found:** TTI's own boxes by rail, today's timetable.
 
 ## 2. How a train is worked
 
@@ -110,7 +114,7 @@ From the yard inland, in the photo, to within about 5%: [M]
 
 Trucks drive north past the rail terminal, turn at the north end and go through the gate there. The tracks end south of it, so no truck crosses them.
 
-**Planned:** ABB will automate truck loading "at the landside transfer zone" and new cranes enter service in 2028. [P] [Hellenic Shipping News](https://www.hellenicshippingnews.com/tti-algeciras-selects-abb-systems-to-support-terminal-growth/). TTI also asked to move the truck entrance from the north to a new place. [P] El Estrecho Digital, 2025, above. Where trucks will be served then is not stated.
+**Planned** (more in [dk_ops__tti_algeciras_2028.md](dk_ops__tti_algeciras_2028.md)): ABB will automate truck loading "at the landside transfer zone" and new cranes enter service in 2028. [P] [Hellenic Shipping News](https://www.hellenicshippingnews.com/tti-algeciras-selects-abb-systems-to-support-terminal-growth/). TTI also asked to move the truck entrance from the north to a new place. [P] El Estrecho Digital, 2025, above. Where trucks will be served then: at the block ends, by the yard cranes (the CEO, same file).
 
 ### Between the yard and the train at automated terminals
 
@@ -119,7 +123,7 @@ Trucks drive north past the rail terminal, turn at the north end and go through 
 | Internal trailers | Long Beach LBCT, Barcelona BEST, Busan BNCT, APM Virginia, DP World Brisbane |
 | Straddle carriers to boxes on the ground beside the rail cranes | TraPac Los Angeles |
 | Automated vehicles | Maasvlakte II APMT |
-| Trailers with cassettes | Maasvlakte II RWG, London Gateway |
+| Trailers with cassettes | Maasvlakte II RWG, London Gateway (`docs/reference/london-gateway/operations/Cassettes.md`) |
 
 [P] IAPH report, above, read through a summary.
 

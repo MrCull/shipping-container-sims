@@ -1,0 +1,242 @@
+{
+  "asOf": "2026-12-31",
+  "purpose": "Research inputs, not a ScenarioConfig. Refer to sources/Index.md.",
+  "published": {
+    "sources": [
+      1,
+      2,
+      14
+    ],
+    "quayM": 1690,
+    "berths": 4,
+    "sts": 16,
+    "modules": 39,
+    "asc": 78,
+    "carriers": 60,
+    "railRmg": 5,
+    "reachStackersSite": 4,
+    "tracksTotal": 8,
+    "gateLanesTotal": 12,
+    "reeferPointsExclusiveLowerBound": 3000,
+    "emptyParks": 3,
+    "emptyParksCombinedTEU": 19000,
+    "annualCapacityTEU": 3400000
+  },
+  "otherSnapshots": [
+    {
+      "sources": [
+        12
+      ],
+      "electricCarrierSubset": 21
+    },
+    {
+      "sources": [
+        38,
+        39
+      ],
+      "chargingDispensers": 8,
+      "totalPowerKW": null
+    },
+    {
+      "sources": [
+        9
+      ],
+      "translifters": 18,
+      "cassettes": 200
+    }
+  ],
+  "rail": {
+    "sources": [
+      1,
+      2,
+      3,
+      11
+    ],
+    "east": {
+      "tracks": 6,
+      "handling": "RMG",
+      "inferredRmgAllocation": 5
+    },
+    "west": {
+      "tracks": 2,
+      "handling": "reach stacker",
+      "actualInterface": null
+    }
+  },
+  "trialOnly": {
+    "planFrame": "X increases eastwards from B4, Z increases inland. See simulation/Scenery.md",
+    "blocks": [
+      {
+        "display": "L39",
+        "planXm": 47
+      },
+      {
+        "display": "L38",
+        "planXm": 89
+      },
+      {
+        "display": "L37",
+        "planXm": 131
+      },
+      {
+        "display": "L36",
+        "planXm": 173
+      },
+      {
+        "display": "L35",
+        "planXm": 215
+      },
+      {
+        "display": "L34",
+        "planXm": 257
+      },
+      {
+        "display": "L33",
+        "planXm": 299
+      },
+      {
+        "display": "L32",
+        "planXm": 341
+      },
+      {
+        "display": "L31",
+        "planXm": 383
+      },
+      {
+        "display": "L30",
+        "planXm": 425
+      },
+      {
+        "display": "L29",
+        "planXm": 467
+      },
+      {
+        "display": "L28",
+        "planXm": 509
+      },
+      {
+        "display": "L27",
+        "planXm": 551
+      },
+      {
+        "display": "L26",
+        "planXm": 593
+      },
+      {
+        "display": "L25",
+        "planXm": 635
+      },
+      {
+        "display": "L24",
+        "planXm": 677
+      },
+      {
+        "display": "L23",
+        "planXm": 719
+      },
+      {
+        "display": "L22",
+        "planXm": 761
+      },
+      {
+        "display": "L21",
+        "planXm": 803
+      },
+      {
+        "display": "L20",
+        "planXm": 845
+      },
+      {
+        "display": "L19",
+        "planXm": 887
+      },
+      {
+        "display": "L18",
+        "planXm": 929
+      },
+      {
+        "display": "L17",
+        "planXm": 971
+      },
+      {
+        "display": "L16",
+        "planXm": 1013
+      },
+      {
+        "display": "L15",
+        "planXm": 1055
+      },
+      {
+        "display": "L14",
+        "planXm": 1097
+      },
+      {
+        "display": "L13",
+        "planXm": 1139
+      },
+      {
+        "display": "L12",
+        "planXm": 1181
+      },
+      {
+        "display": "L11",
+        "planXm": 1223
+      },
+      {
+        "display": "L10",
+        "planXm": 1265
+      },
+      {
+        "display": "L09",
+        "planXm": 1307
+      },
+      {
+        "display": "L08",
+        "planXm": 1349
+      },
+      {
+        "display": "L07",
+        "planXm": 1391
+      },
+      {
+        "display": "L06",
+        "planXm": 1433
+      },
+      {
+        "display": "L05",
+        "planXm": 1475
+      },
+      {
+        "display": "L04",
+        "planXm": 1517
+      },
+      {
+        "display": "L03",
+        "planXm": 1559
+      },
+      {
+        "display": "L02",
+        "planXm": 1601
+      },
+      {
+        "display": "L01",
+        "planXm": 1643
+      }
+    ],
+    "rows": 8,
+    "bays20ft": 48,
+    "tiers": 5,
+    "gateIn": 6,
+    "gateOut": 6,
+    "berthWidthsWestToEastM": [
+      430,
+      420,
+      420,
+      420
+    ],
+    "poweredRows": null,
+    "activeWestStackers": 2,
+    "westExpansionEnabled": false,
+    "berth5Active": false
+  }
+}
