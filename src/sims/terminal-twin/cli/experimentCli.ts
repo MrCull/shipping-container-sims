@@ -64,7 +64,7 @@ export const COST_GUARD_MS = 10 * 60 * 1000
 export const DEFAULT_MS_PER_SIM_HOUR = 4000
 const PERF_BASELINE_URL = new URL('../perf/baseline.json', import.meta.url)
 
-/** Replicates that share the machine run slower each: 1.5 to 1.75 times on 4 cores (docs/pitfalls-and-gaps.md; London Gateway 1.7). */
+/** Replicates that share the machine run slower each: 1.5 to 1.75 times on 4 cores (docs/pitfalls-and-gaps.md), more on London Gateway. */
 export const SHARED_MACHINE_FACTOR = 1.6
 
 export interface ExperimentEstimate {
