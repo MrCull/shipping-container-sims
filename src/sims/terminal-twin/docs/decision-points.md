@@ -1,6 +1,6 @@
 # Decision points (TOS seams)
 
-Checked against ENGINE_VERSION 0.92.0.
+Checked against ENGINE_VERSION 0.93.0.
 
 Read this when you want to change how the terminal decides (which job, which pad, which slot, which crane, which lane),
 compare strategies, plug in an external TOS, inject TOS latency, or add a strategy or a decision point. It is the main
@@ -117,7 +117,7 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 | `rehandleTarget` | an export retrieval is blocked: where does the top blocker go in the same block | `blockId, jobId, containerId, size, from{slotId,...}, retrieval, blockersLeft, retrievalRank, candidates[{slotId, soonestRank, ...}], random` | `{ slotId \| null }` (null: retrieval stays blocked) | **`nearest-valid`** (default); `min-future-rehandles` | `rehandleStrategies.ts` | `subsystems/ascStorage.ts` `requestRehandleTarget` |
 | `gateLaneAssignment` | the truck at the head of the gate queue and at least one free inbound lane | `truckId, transaction, queueLength, waitedS, lanes[{laneId, index, free, processed}]` | `{ laneId \| null }` (null: stays queued) | **`lowest-free-lane`** (default); `least-used-lane` | `landsideStrategies.ts` | `subsystems/landside.ts` |
 | `transferStallSelection` | a truck is through the gate and at least one stall is free | `truckId, transaction, legs[{kind, purpose, blockId}], stalls[{stallId, blockId, occupiedBy, distanceM}], blockLoad, blockFill?` | `{ stallId \| null }` (null: held at the gate) | **`nearest-to-box`** (default); `spread-drops`; `least-loaded-block` | `landsideStrategies.ts` | `subsystems/landside.ts` `askStall` |
-| `landCarrierDispatch` (#577, only with `landside.handover`) | a shuttle that serves trucks is idle and a box can move between a truck and a landside pad (one request at a time) | `carriers[], jobs[{jobId, kind: drop\|pick, truckId, containerId, size, placeId, waitedS, pads[{padId, blockId, distanceM}], emptyM{carrierId: m}}], blockFill, padsInUse` | `{ assignment: { carrierId, jobId, padId } \| null }` (null: nothing for now, idle shuttles park) | **`nearest-job`** (default); `longest-wait` | `landsideStrategies.ts` | `engine/subsystems/landCarriers.ts#pumpLandCarriers` |
+| `landCarrierDispatch` (#577, only with `landside.handover`) | a shuttle that serves trucks is idle and a box can move between a truck and a landside pad (one request at a time) | `carriers[], jobs[{jobId, kind: drop\|pick, truckId, containerId, size, placeId, waitedS, pads[{padId, blockId, distanceM, fill? (a reefer beside racks, #565)}], emptyM{carrierId: m}}], blockFill, padsInUse` | `{ assignment: { carrierId, jobId, padId } \| null }` (null: nothing for now, idle shuttles park) | **`nearest-job`** (default); `longest-wait` | `landsideStrategies.ts` | `engine/subsystems/landCarriers.ts#pumpLandCarriers` |
 | `trainLoadPlan` (#564, only with `rail`) | the list of a train's booked boxes has closed | `trainId, wagonType, sections[] (per wagon, its stacker), boxes[{containerId, size, grossKg, blockId, blockers}]` | `{ places[{containerId, wagon, deck, slot}] }` in the order they are fetched; a box left out takes the next train | **`fewest-digs`** (default); `booking-order` | `trainStrategies.ts` | `engine/subsystems/trains.ts` |
 
 ### Strategy notes and tuning constants
@@ -142,8 +142,8 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
   `engine/subsystems/shc.ts#blockRoom` keeps `BLOCK_FREE_RESERVE` = 0.1 of a block's cells free for rehandles and load, #165).
   `balanced` (#207) cost = plan distance + `BALANCED_FILL_M` (6000 m) x block fill + `BALANCED_QUEUED_M` (60 m) x queued ASC
   jobs; the TTI presets use it (the nearest pad sent every box to the blocks by the cranes).
-- **yardAllocation**: every strategy picks from `engine/yardLayout.ts#candidateSlots(request)` (legal slots; reefers only in
-  powered rows). `nearest-wtp` cost = distance + `TIER_COST_M` (6 m) per tier + bay pairing (`MISALIGNED_40_COST_M` 30,
+- **yardAllocation**: every strategy picks from `engine/yardLayout.ts#candidateSlots(request)` (legal slots; reefers only beside
+  reefer racks or in powered rows, other boxes never beside racks: `reeferRacks` in the request). `nearest-wtp` cost = distance + `TIER_COST_M` (6 m) per tier + bay pairing (`MISALIGNED_40_COST_M` 30,
   `BREAK_EMPTY_PAIR_COST_M` 12) + `POWERED_ROW_COST_M` (60) for a plain box in a powered row. `grouped` (#106, #111) adds
   `MIXED_STACK_COST_M` 90, `ORDER_BROKEN_COST_M` 45, `FOREIGN_BAY_COST_M` 25, `OWN_BAY_BONUS_M` -10; groups are
   `engine/decisions/yardGrouping.ts#yardGroupKey` (imports by line, exports and transshipment by outbound vessel and POD, storage empties by

@@ -35,10 +35,11 @@ export const TTI_YARD_PLACEMENT: YardPlacement = { firstBlockX: 150, pitchM: 31 
 export const TTI_BAYS = Math.round(TTI_YARD_TEU / (TTI_BLOCKS * TTI_ROWS * TTI_TIERS))
 
 /**
- * [A] unverified (R19): TTI's real reefer share and plug layout are not public. 8% of the full boxes are reefers and
- * rows 1-2 of every block are powered (the first two of the 8 rows across the ASC span).
+ * Reefers at TTI (R19, #565). [V] Racks stand at the truck end of the blocks, a 40 ft bay on either side: one in most blocks, three in
+ * B07, B09 and B10 (aerial photo in `docs/reference/tti-algeciras/`), and TTI publishes 1,518 plugs. [A] B08's truck end is cleared on the photo:
+ * with three racks there too the yard has 1,536 places. [A] 8 % of the full boxes are reefers: TTI's share is not public.
  */
-export const TTI_REEFERS = { share: 0.08, poweredRows: [1, 2] }
+export const TTI_REEFERS = { share: 0.08, racks: { B07: 3, B08: 3, B09: 3, B10: 3 } as Record<string, number> }
 
 /**
  * [A] unverified (spec #106): the peak-day service rotation, an Asia - Mediterranean loop (UN/LOCODEs: Shanghai, Singapore,

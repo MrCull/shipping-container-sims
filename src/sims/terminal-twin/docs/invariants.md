@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.92.0.
+Checked against ENGINE_VERSION 0.93.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in
@@ -39,7 +39,7 @@ below).
 | `yard.no-double-occupied` | no stack cell holds two boxes of the same length | yardSlot | yes |
 | `yard.no-mixed-length-overlap` | a 40 ft box never overlaps a 20 ft box in a cell | yardSlot | yes |
 | `yard.no-mixed-length-stack` | a stack (one row x one 20 ft bay position) holds one length only: that of its bottom box | yardSlot | yes |
-| `yard.reefer-powered` | every reefer in a powered row, at most `engine/yardLayout.ts#REEFER_MAX_TIERS` high (R19) | yardSlot | yes |
+| `yard.reefer-powered` | every reefer beside a reefer rack or in a powered row, at most `engine/yardLayout.ts#REEFER_MAX_TIERS` high (R19); only reefers beside a rack, and no 40 ft box across one (#565) | yardSlot | yes |
 | `asc.wtp-handover` | an ASC never enters a WTP pad's lifting envelope (spreader below travel height within `PAD_HALF_X_M` 1.6 m / `PAD_HALF_Z_M` 6.5 m of the pad) while an SHC is on the pad | time | no |
 | `asc.no-passing` | the two ASCs of a block never pass or collide: waterside stays waterside, centres at least `ASC_MIN_SEPARATION_M` apart, now and at every breakpoint (start, middle, end of each planned segment) | equipment | yes: blocks whose ASCs the event named; skipped unless `subsystems.asc` is `real` |
 | `sts.rail-order` | STS cranes keep rail order: each crane inside its rail reservation, reservations on the quay and `stsMinSpacingM` apart | time | no |

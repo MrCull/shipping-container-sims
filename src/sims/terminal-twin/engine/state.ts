@@ -394,6 +394,8 @@ export interface YardBlockState {
   bays: number
   rows: number
   tiers: number
+  /** Reefer racks at the truck end (`BlockConfig.reeferRacks`); absent = none. */
+  reeferRacks?: number
   /** Bay-major: index (bay-1)*rows + (row-1). */
   heights: number[]
   /** Vessel of each stack's top box (null if empty). */
@@ -1669,6 +1671,7 @@ export function createInitialState(
         bays: b.bays,
         rows: b.rows,
         tiers: b.tiers,
+        ...(b.reeferRacks > 0 ? { reeferRacks: b.reeferRacks } : {}),
         heights: new Array<number>(b.bays * b.rows).fill(0),
         topVessels: new Array<string | null>(b.bays * b.rows).fill(null),
       }

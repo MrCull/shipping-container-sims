@@ -155,6 +155,7 @@ export function withYard(config: ScenarioConfig, setup: YardSetup): ScenarioConf
         tiers: b.tiers,
         transferStalls: b.transferStalls,
         ...(kept?.poweredRows ? { poweredRows: [...kept.poweredRows] } : {}),
+        ...(kept?.reeferRacks ? { reeferRacks: kept.reeferRacks } : {}),
       }
     }),
   }

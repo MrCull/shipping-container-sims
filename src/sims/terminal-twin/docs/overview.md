@@ -1,6 +1,6 @@
 # Overview: what the Terminal Twin models
 
-Checked against ENGINE_VERSION 0.92.0.
+Checked against ENGINE_VERSION 0.93.0.
 
 Read this when you are new to the Terminal Twin and need the big picture before touching code: what is simulated,
 at what fidelity, which real terminal it is modelled on, where it deliberately differs from reality and what it does
@@ -35,7 +35,7 @@ Presets (`scenario/presets.ts#presets`):
 
 | Preset | Layout | Start |
 |---|---|---|
-| `TTI Algeciras baseline` | 850 m quay, 8 STS (STS101 to STS108), 16 blocks x 2 ASC x 8 rows x 45 bays x 5 tiers, 18 SHC for the ships and 5 for the trucks, gate 3 in / 3 out + OOG, about 85 % transshipment, 4 vessels 3 h apart | pre-filled to 60 % |
+| `TTI Algeciras baseline` | 850 m quay, 8 STS (STS101 to STS108), 16 blocks x 2 ASC x 8 rows x 45 bays (44 in the four blocks with three reefer racks) x 5 tiers, 18 SHC for the ships and 5 for the trucks, gate 3 in / 3 out + OOG, about 85 % transshipment, 4 vessels 3 h apart | pre-filled to 60 % |
 | `Small automated` | 400 m quay, 3 STS, 6 blocks (4 tiers), 8 SHC, gate 2 / 2 | pre-filled to 60 % |
 | `TTI Algeciras, peak day` | TTI layout, 5 vessels within 40 min, about 3x truck traffic, 89 % transshipment, 15 SHC for the ships and 8 for the trucks | pre-filled to 75 % |
 
@@ -117,8 +117,9 @@ From the knowledge base "Sim deviations" section, plus engine rules that are sim
 3. No 40-on-20 exception on board: the sim never stows a 40 on a 20 (`stowage.order` invariant).
 4. No ANPR and no early/late truck handling: identification is a fixed kiosk time; appointments are honoured, or a
    window cap delays or rejects them.
-5. Reefers are plugged rows only: a share of full boxes (`cargo.reeferShare`) go only to `BlockConfig.poweredRows`,
-   at most `engine/yardLayout.ts#REEFER_MAX_TIERS` (4) high. TTI presets assume 8 % reefers in rows 1 and 2.
+5. Reefers need a plug: a share of full boxes (`cargo.reeferShare`) stand only beside the reefer racks at the truck end of a
+   block (`BlockConfig.reeferRacks`, #565, the TTI presets) or in its `poweredRows`, at most
+   `engine/yardLayout.ts#REEFER_MAX_TIERS` (4) high. The share of the TTI presets (8 %) is an assumption.
 6. Hatch panel counts per class and hatch timings are sim configuration (`ScenarioConfig.hatch`, lashing release
    about 5 min, securing about 3 min, one hatch move about 4 min).
 7. One length per yard stack: a stack takes the length of its bottom box until empty (R06).

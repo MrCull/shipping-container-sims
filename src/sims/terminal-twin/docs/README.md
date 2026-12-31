@@ -1,6 +1,6 @@
 # Terminal Twin docs index
 
-Checked against ENGINE_VERSION 0.92.0.
+Checked against ENGINE_VERSION 0.93.0.
 
 Written for AI agents that need to learn the Terminal Twin quickly and help decide what to change or optimise. Each file answers one question and can be read alone. Code references are `path#symbol` relative to `src/sims/terminal-twin/` (no line numbers: grep the symbol). Domain terms: [GLOSSARY.md](../../../../GLOSSARY.md). Commands that prove a change: "How to prove a change works" in [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
 
@@ -44,6 +44,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/yard-placement-report.md](reports/yard-placement-report.md) | The TTI yard with its blocks 31 m apart instead of 40: moves per hour, shuttle driving, truck turnaround and plan times (engine 0.89.0). |
 | [reports/gate-handover-report.md](reports/gate-handover-report.md) | Trucks served beside the gate instead of at the blocks: truck visits, ship moves and how many shuttles to give the trucks (engine 0.91.0), and boxes fetched ahead with more bookings on the peak day (0.92.0). |
 | [reports/trains-report.md](reports/trains-report.md) | Trains with and without: ready in time, truck visits, ship moves and boxes moved out of the way (engine 0.92.0). |
+| [reports/reefer-racks-report.md](reports/reefer-racks-report.md) | Reefer racks at the truck end instead of powered rows: moves per hour, yard crane driving and truck visits (engine 0.93.0). |
 | [reports/pad-rows-report.md](reports/pad-rows-report.md) | A second row of WTP pads: moves per hour, overlaps and plan times with one row and two (engine 0.88.0). |
 | [reports/yard-crane-hoist-report.md](reports/yard-crane-hoist-report.md) | Yard cranes at the published hoist speed: quay crane pace against TTI's 28, where a crane's time goes, plan times (#571). |
 | [reports/bridge-forward-report.md](reports/bridge-forward-report.md) | The largest ships with the bridge forward: moves per hour, boom passes and drawing cost before and after (engine 0.89.0). |

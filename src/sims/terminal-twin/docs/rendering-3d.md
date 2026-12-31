@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.92.0.
+Checked against ENGINE_VERSION 0.93.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -831,10 +831,17 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   ground store below). Keep it a strip: the ground
   beyond it belongs to the terminal's scenery. At most five draw calls, shadows included.
 - **Parked vehicles (`modules/parkedVehicles.ts`, `tests/parked-trucks.test.ts`):** `ParkedVehicles` draws a whole park with two `InstancedMesh`es:
-  the detailed shape within 120 m of the camera, a plain one beyond, nothing for vehicles well out of view, sorted per vehicle when the
+  the detailed shape within 120 m of the camera (a distance per use), a plain one beyond, nothing for vehicles well out of view, sorted per vehicle when the
   camera moves. It is a `THREE.LOD` so that the renderer calls `update(camera)` before the shadow pass. Shadows come from the plain shape only: the
-  far mesh raises its `count` in `onBeforeShadow`. Used by the empty trailers and the parked lorries (`modules/parkedTrucks.ts`: one
-  shape built in code, 686 / 100 triangles, with a cab, trailer and stripe colour per truck).
+  far mesh raises its `count` in `onBeforeShadow`. Used by the empty trailers, the parked cars (`modules/parkedCars.ts`, a
+  SEAT León), the reefer racks and the parked lorries (`modules/parkedTrucks.ts`: a curtain-side trailer after a Schmitz Cargobull built in code; near
+  the camera the tractors are the models of the simulation's own trucks, once loaded). `modules/paintedParts.ts` paints all of them: `PartPainter` puts
+  faces with a colour and a shine each into one geometry, `createPaintedMaterial` takes some of the colours per vehicle.
+- **Reefer racks (`modules/reeferRacks.ts`, `modules/reeferUnits.ts`, #565):** a steel rack with grating decks, rails, a stair and a socket cabinet per
+  box at every `rackZs`. In the yard nine reefers in ten are white (`boxLivery.ts#WHITE_REEFER_SHARE` [A]), in the crates' shader through `boxTone`, and a
+  reefer turns so that its front faces its rack (`facesQuay`). `ReeferUnits` lays a cooling unit after a Carrier PrimeLINE over the front of every
+  reefer the camera can see, wherever it goes: detailed within 55 m, plain to 420 m, two draw calls. The hero box closes its corrugated front
+  behind it (`containerInstancer.ts` `coverFront`).
 - **Ground store (`modules/groundStore.ts`, `TerminalScenery.groundStore`, #562, `tests/tti-north-side.test.ts`):** boxes and trailers on a
   terminal's spare ground, unknown to the simulation. Only TTI has one: `terminals/tti-algeciras/northSide.ts` fills the ground between the yard and
   the North Quay in three strips after the aerial photo. It places them from `groundSiteOf(model)` (first block, truck road, how far inland
@@ -896,7 +903,8 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
     grid square and not flatter than about 0.04, or the shoreline turns into teeth from afar (depth precision).
   - `townscape.ts`: `town` (street blocks in 1.7 km chunks, so only those in view are drawn), `port` (sheds, truck park and its cars; the lorries
     on it are `parkedTrucks`),
-    `fields` (scrub plots) and `trees` (three instanced meshes). Plots and sheds keep off the engine's roads (tested).
+    `fields` (scrub plots) and `trees` (`modules/trees.ts`: stone pines and broadleaf trees; twigs with a cut-out leaf picture within 260 m, a plain
+    crown beyond, chosen per tree when the camera moves). Plots and sheds keep off the engine's roads (tested).
   - Buildings are painted boxes (`modules/meshPainter.ts`); `modules/facadeMaterial.ts` draws windows and cladding ribs in
     the shader and lights some windows after dark.
 - Built ground (`TTI_GROUND`, #147): the shared apron stops at the North Quay (`apronNorthM`), then the 200 m sea channel at

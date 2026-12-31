@@ -62,14 +62,16 @@ describe('truck models', () => {
     }
   })
 
-  it('names the five truck makers on the cabs (wordmarks only, no logos) and tags approximations', () => {
+  it('is a Volvo, a Scania and a DAF, each with liveries that carry its own name, and tags approximations', () => {
     const makers = new Set<string>()
     for (const name of CABS) {
       const m = meta(name)
-      for (const v of m.liveries as { maker: string }[]) makers.add(v.maker)
+      expect(m.cab.model, name).toContain(m.cab.maker)
+      expect((m.liveries as { maker: string }[]).filter((v) => v.maker === m.cab.maker).length, name).toBeGreaterThanOrEqual(2)
+      makers.add(m.cab.maker)
       expect(m.provenance.some((p: { tag: string }) => p.tag === 'A')).toBe(true)
     }
-    expect([...makers].sort()).toEqual(['DAF', 'MAN', 'Mercedes-Benz', 'Scania', 'Volvo'])
+    expect([...makers].sort()).toEqual(['DAF', 'Scania', 'Volvo'])
   })
 
   it('has a standalone chassis with the same pins and wheels', () => {

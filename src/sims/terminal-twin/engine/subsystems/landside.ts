@@ -61,7 +61,7 @@ import type {
 } from '../state'
 import { indexVesselSlotAdded } from '../vesselSlotIndex'
 import { occupancySlotCleared } from '../vesselOccupancy'
-import { blockSpecs, candidateSlots, parseYardSlotId, reeferFields, reserveFields } from '../yardLayout'
+import { blockSpecs, candidateSlots, fillFor, parseYardSlotId, reeferFields, reserveFields } from '../yardLayout'
 import { notePlanChanged, stackSpansOf } from '../yardIndex'
 import { withoutPendingPickups } from './ascStorage'
 import { kpiClockOf, HOUR_S } from '../kpi/clock'
@@ -844,7 +844,7 @@ function legalCells(ctx: EngineContext, blockId: string, box: ContainerState): n
   const { state } = ctx
   const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
   const yard = state.yardBlocks[blockId]
-  if (!spec || !yard || blockRoom(state, blockId) <= 0) return 0
+  if (!spec || !yard || blockRoom(ctx, blockId, box) <= 0) return 0
   const slots = candidateSlots({
     blockId,
     bays: spec.bays,
@@ -907,8 +907,13 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
   const committed = committedDropCells(ctx.state, blockId, truck.id)
   if (committed === 0) return true
   // free cells no drop may use (reserved stacks, stacks a truck is coming for) are no room for the drops ahead either
-  const legal = Math.min(...truck.legs.filter((l) => l.kind === 'drop').map((l) => room(blockId, ctx.state.containers[l.containerId])))
-  return Math.min(blockRoom(ctx.state, blockId), legal) - committed >= dropCells(ctx.state, truck)
+  const legal = Math.min(
+    ...truck.legs
+      .filter((l) => l.kind === 'drop')
+      .map((l) => ctx.state.containers[l.containerId])
+      .map((box) => Math.min(blockRoom(ctx, blockId, box), room(blockId, box))),
+  )
+  return legal - committed >= dropCells(ctx.state, truck)
 }
 
 /**
@@ -936,8 +941,11 @@ function placeLegal(ctx: EngineContext, truck: TruckState, room: (blockId: strin
 /** #577: cells of the block a box like `box` may still take, less the boxes carriers are bringing. */
 function landRoom(ctx: EngineContext, blockId: string, box: ContainerState, room: (blockId: string, box: ContainerState) => number): number {
   const { state } = ctx
-  const coming = incomingLandBoxes(state, blockId).reduce((n, id) => n + cellsOfSize(state.containers[id].size), 0)
-  return Math.min(blockRoom(state, blockId), room(blockId, box) - coming)
+  const racks = state.yardBlocks[blockId]?.reeferRacks !== undefined
+  const coming = incomingLandBoxes(state, blockId)
+    .map((id) => state.containers[id])
+    .reduce((n, c) => n + (racks && c.reefer !== box.reefer ? 0 : cellsOfSize(c.size)), 0)
+  return Math.min(blockRoom(ctx, blockId, box), room(blockId, box) - coming)
 }
 
 /** #577: may a carrier bring `box` to a landside pad of the block? The digs the block has promised keep their room. */
@@ -998,7 +1006,7 @@ function askStall(ctx: EngineContext, truck: TruckState): void {
       }),
       stalls: stallOptions(ctx, truck.nodeId, ahead).filter((o) => stallLegal(ctx, truck, o.blockId, room)),
       blockLoad,
-      blockFill: Object.fromEntries(Object.values(state.yardBlocks).map((y) => [y.id, y.heights.reduce((n, h) => n + h, 0) / Math.max(1, y.heights.length * y.tiers)])),
+      blockFill: Object.fromEntries(Object.values(state.yardBlocks).map((y) => [y.id, fillFor(y, truck.legs.some((l) => l.kind === 'drop' && state.containers[l.containerId].reefer === true))])),
     },
     { equipment: [truck.id] },
   )

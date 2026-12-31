@@ -1,15 +1,17 @@
 /**
- * The phase 2 truck models (TT-26): three tractor cab shapes, each GLB holding the tractor and the skeletal chassis
+ * The phase 2 truck models (TT-26): three tractors (`high` a Volvo FH, `mid` a Scania R, `day` a DAF XF), each GLB holding the tractor and the skeletal chassis
  * (`assets/models/trucks/truck-cab-{high,mid,day}.glb`). Loaded once per page; one rigged instance per truck (cloned LOD
  * subtrees sharing geometry; materials are shared per cab shape and livery tile). `TruckRig.pose()` drives the rig from a
  * scene-model truck pose: wheel roll from the odometer, front steering, the tractor swinging about the fifth wheel, and
  * the model's offset along its heading so the box rests on the right twist-locks.
  *
  * Livery: TEXCOORD_0 is authored for atlas tile 0 of a 4 x 2 tile atlas (cab colour + maker wordmark); a livery is a
- * texture clone whose offset shifts the UVs to its tile (clones share the image).
+ * texture clone whose offset shifts the UVs to its tile (clones share the image). The surface map (gloss, metal) is not shifted:
+ * it is the same for every livery and laid out for tile 0 only. A cab wears only its own maker's liveries.
  */
 import * as THREE from 'three'
-import { loadGltf } from './containerAssets'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { loadGltf, toFloatGeometry } from './containerAssets'
 import { TRUCK } from './equipmentDims'
 import type { HeroEquipmentKind } from './heroEquipmentAssets'
 import { heroBodyMount, type HeroMount } from './heroEquipmentMount'
@@ -46,11 +48,21 @@ export const TRUCK_RIG = {
 /** [A] LOD switch distances (m) from the camera, with 15% hysteresis. */
 export const TRUCK_LOD_DISTANCES = { lod0: 60, lod1: 200, hysteresis: 1.15 }
 
-/** Cab shape and livery tile for a truck id (`T17`): deterministic, spread evenly. */
-export function truckVariant(id: string): { shape: TruckShape; livery: number } {
-  const n = Number(id.replace(/\D/g, '')) || 0
+/** The livery tiles each cab may wear: those that carry its own maker's name. */
+export const TRUCK_LIVERIES = Object.fromEntries(
+  TRUCK_SHAPES.map((shape) => [shape, high.liveries.filter((l) => l.maker === META[shape].cab.maker).map((l) => l.index)]),
+) as Record<TruckShape, number[]>
+
+/** Cab shape and livery tile number `n` (any integer): deterministic, spread evenly. */
+export function truckVariantOf(n: number): { shape: TruckShape; livery: number } {
   const h = Math.imul(n + 1, 2654435761) >>> 0 // Knuth multiplicative hash: neighbouring ids get unrelated variants
-  return { shape: TRUCK_SHAPES[n % TRUCK_SHAPES.length], livery: (h >>> 16) % TRUCK_RIG.liveries }
+  const shape = TRUCK_SHAPES[n % TRUCK_SHAPES.length]
+  return { shape, livery: TRUCK_LIVERIES[shape][(h >>> 16) % TRUCK_LIVERIES[shape].length] }
+}
+
+/** Cab shape and livery tile for a truck id (`T17`). */
+export function truckVariant(id: string): { shape: TruckShape; livery: number } {
+  return truckVariantOf(Number(id.replace(/\D/g, '')) || 0)
 }
 
 /** Maker wordmark of a livery tile (sidecar `liveries`). */
@@ -106,7 +118,6 @@ export function loadTruckModels(): Promise<TruckModels> {
           if (!mesh.isMesh) return
           const mat = mesh.material as THREE.MeshStandardMaterial
           if (mat.map) mat.map.anisotropy = 4
-          mat.roughness = Math.min(1, Math.max(mat.roughness, 0.55))
           base[shape] = mat
         })
       }
@@ -134,6 +145,49 @@ export function loadTruckModels(): Promise<TruckModels> {
   }
   return cached
 }
+
+/**
+ * Part of a truck model at one level as a single geometry in the truck's frame, for many parked at once: the tractor with
+ * its wheels, or the trailer with its own. The models' quantized attributes are read back to plain numbers.
+ */
+export function truckPart(models: TruckModels, shape: TruckShape, level: 0 | 1, part: 'tractor' | 'chassis'): THREE.BufferGeometry {
+  const root = models.sources[shape]
+  root.updateWorldMatrix(true, true)
+  const lod = root.getObjectByName(`LOD${level}`)!
+  const toRoot = root.matrixWorld.clone().invert()
+  const parts: THREE.BufferGeometry[] = []
+  const visit = (o: THREE.Object3D): void => {
+    if (nodeName(o) === 'fifth_wheel' && part === 'chassis') return
+    const mesh = o as THREE.Mesh
+    if (mesh.isMesh) {
+      const g = toFloatGeometry(mesh.geometry)
+      parts.push(g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(toRoot, mesh.matrixWorld)))
+    }
+    o.children.forEach(visit)
+  }
+  visit(part === 'tractor' ? lod.children.find((o) => nodeName(o) === 'fifth_wheel')! : lod)
+  const merged = mergeGeometries(parts)!
+  for (const g of parts) g.dispose()
+  return merged
+}
+
+/** The truck material for instances that each wear their own livery: attribute `liveryTile` holds the tile's UV shift (`liveryShift`). */
+export function instancedTruckMaterial(models: TruckModels): THREE.Material {
+  const material = models.materialFor('high', 0).clone()
+  material.name = 'parkedTractor'
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 liveryTile;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv += liveryTile.xy;')
+  }
+  material.customProgramCacheKey = () => 'parkedTractor'
+  return material
+}
+
+export const liveryShift = (livery: number): [number, number, number] => [(livery % TRUCK_RIG.tileCols) / TRUCK_RIG.tileCols, Math.floor(livery / TRUCK_RIG.tileCols) / TRUCK_RIG.tileRows, 0]
+
+/** Colours of a livery tile (sidecar `liveries`). */
+export const liveryColours = (livery: number): { cab: string; chassis: string } => ({ cab: high.liveries[livery].cabColour, chassis: high.liveries[livery].chassisColour })
 
 /** One truck instance: three LOD clones, a pose method and the LOD choice. */
 export class TruckRig {

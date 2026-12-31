@@ -12,7 +12,8 @@ import {
   ascIdOf,
   ascStartZ,
   blockSpecs,
-  BAY_PITCH_M,
+  bayZ,
+  facesQuay,
   boxSpan,
   buildLaneGraph,
   hasLandside,
@@ -1213,6 +1214,10 @@ export class SceneModel {
     }
   }
 
+  isReefer(containerId: string): boolean {
+    return this.containerDetail[containerId]?.isoType[2] === 'R'
+  }
+
   custodyAt(containerId: string, time: number): CustodyRef | null {
     const list = this.custody[containerId] ?? []
     const i = lastAtOrBefore(list, time, (e) => e.t)
@@ -1272,7 +1277,7 @@ export class SceneModel {
       const size = this.containerSize[containerId]
       const base = entry.baseY
       if (base === undefined) throw new Error(`Yard box ${containerId} in ${id} has no base height (custody change without baseY)`)
-      const cacheKey = `${id}|${size}|${base}`
+      const cacheKey = `${id}|${size}|${base}|${this.isReefer(containerId)}`
       const hit = this.yardPoses.get(cacheKey)
       if (hit) return hit
       const cell = parseYardSlotId(id)
@@ -1282,7 +1287,7 @@ export class SceneModel {
         x: rowX(block, cell.row),
         y: base + dims.height / 2,
         z: slotZ(block, cell.bay, boxSpan(size)),
-        yaw: alongZ,
+        yaw: this.isReefer(containerId) && facesQuay(block, cell.bay) ? -alongZ : alongZ,
         yard: true,
       }
       this.yardPoses.set(cacheKey, pose)
@@ -1349,7 +1354,7 @@ export class SceneModel {
     }
     const block = this.blocks[id]
     if (block) {
-      const mid = block.firstBayZ + ((block.bays - 1) * BAY_PITCH_M) / 2
+      const mid = (block.firstBayZ + bayZ(block, block.bays)) / 2
       return { x: block.x, y: 3, z: mid }
     }
     const stall = this.landside?.stalls.find((s) => s.id === id)
