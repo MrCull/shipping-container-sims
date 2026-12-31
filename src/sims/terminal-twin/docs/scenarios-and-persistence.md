@@ -4,7 +4,7 @@ Checked against ENGINE_VERSION 0.94.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
-Commands to prove a change: "How to prove a change works" in [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
+Commands to prove a change: [proving-changes.md](proving-changes.md).
 
 ## Where things live
 

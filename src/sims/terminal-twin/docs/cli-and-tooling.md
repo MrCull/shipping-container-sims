@@ -4,8 +4,8 @@ Checked against ENGINE_VERSION 0.81.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
-Which command proves which kind of change is the table "How to prove a change works" in
-[terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md); this file is the reference behind it.
+Which command proves which kind of change is in
+[proving-changes.md](proving-changes.md); this file is the reference behind it.
 
 ## Overview
 

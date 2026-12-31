@@ -639,8 +639,8 @@ Request and reply shapes, latency model: [../decision-points.md](../decision-poi
 
 - Changing any cycle rule, order or rail rule changes event order, so event-log hashes and goldens move. Prove with
   `pnpm run tt:golden` (drift per field), `pnpm run tt:diff` on before/after event logs for the first divergence, then
-  `pnpm run tt:golden --update` only for an intended change (see "How to prove a change works" in
-  [../../terminal-twin-AGENTS.md](../../terminal-twin-AGENTS.md)). The tier sequence changes every run with a
+  `pnpm run tt:golden --update` only for an intended change (see
+  [proving-changes.md](../proving-changes.md)). The tier sequence changes every run with a
   multi-stack bay section.
 - The engine trusts a ground-position reply; it validates berth and split replies by throwing (the run fails).
 - A stall (cranes waiting on each other) passes every invariant: the move count is the check
