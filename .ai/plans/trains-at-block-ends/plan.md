@@ -1,6 +1,6 @@
 # Trains at a terminal with trucks at the block ends (#600): design and handover
 
-Branch `claude/tti-2028-trains`, on top of TTI 2028 (#601, PR 607). Built and checked; no pull request yet. Start at **Next steps**.
+Branch `claude/tti-2028-trains`, on top of TTI 2028 (#601, PR 607, merged to main on 2026-12-31; main at that commit is merged in here). Built and checked; no pull request yet. Start at **Next steps**.
 Ticket #600 says what must be true. Delete this file when #600 closes.
 
 ## Decisions
