@@ -38,7 +38,7 @@ export function composeDay(terminal: Pick<CatalogueTerminal, 'id'>, version: Rea
     .vessels(vessels)
     .shcs(layout.shuttles - landShuttles, { liftHeightM: layout.shuttleLiftM })
     .queueAreas(layout.queueAreas)
-    .decisions({ points: { shcDispatch: { strategy: 'chained-nearest' }, wtpPadSelection: { strategy: 'balanced' }, transferStallSelection: { strategy: 'spread-drops' } } })
+    .decisions({ points: { shcDispatch: { strategy: 'chained-nearest' }, wtpPadSelection: { strategy: layout.padSelection ?? 'balanced' }, transferStallSelection: { strategy: 'spread-drops' } } })
     .ascsPerBlock(layout.ascsPerBlock)
     .cargo({ ...(day.sizeMix ? { sizeMix: day.sizeMix } : {}), ...(day.emptyShare !== undefined ? { emptyShare: day.emptyShare } : {}), ...(day.lines ? { lines: day.lines } : {}), ...(day.reeferShare !== undefined ? { reeferShare: day.reeferShare } : {}) })
     .yardStart({ ...day.yardStart, importsReadyPct: IMPORTS_READY_PCT })

@@ -19,7 +19,7 @@ side and load preparation are [yard.md](yard.md). Terms: [GLOSSARY.md](../../../
 | `engine/kinematics.ts` | Axis profiles, `cornerSpeedCap`, `travelTime` |
 | `engine/predictions.ts` | `predictedReady` (quay and ASC predictions) for pre-dispatch |
 | `engine/subsystems/loadPrep.ts` | Creates export load jobs (`createLoadShcJob`) |
-| `engine/decisions/strategies.ts` | `shcDispatch` and `wtpPadSelection` built-ins, `PAIRING_RADIUS_M`, `balancedPad` |
+| `engine/decisions/strategies.ts` | `shcDispatch` and `wtpPadSelection` built-ins, `PAIRING_RADIUS_M`, `balancedPad`, `balancedStackFirstPad` |
 
 ## Config and defaults
 
@@ -138,7 +138,7 @@ stacks, and `firstBayZ` follows from it.
   then the other pads of the column are offered to no one else (`columnHolders`: the pads read as claimed, a load job there is not open). A trip that ends there waits
   until no other planned drive passes the spot (`shcClearance.ts`, `stays`), and others count it as standing there for `COLUMN_HOLD_S` 60 s.
 - **Yard cranes.** With the waterside ASC at a front pad there is room for the landside one at a rear pad, so under `waterside-first` it now helps out there.
-- **Choice of row.** No strategy knows about rows. `balanced` and `nearest-box` count the distance, so discharge fills the front row first; an ASC takes the free
+- **Choice of row.** Only `balanced-stack-first` (London Gateway) knows about rows: it fills the rear one first. `balanced` and `nearest-box` count the distance, so discharge fills the front row first; an ASC takes the free
   pad nearest its stack's row, the front one of a column first (`freePadFor`). Rear row first, for either flow, made no measurable difference.
 
 Figures: [../reports/pad-rows-report.md](../reports/pad-rows-report.md). Test: `tests/pad-rows.test.ts`.
@@ -237,7 +237,8 @@ with boxes that had no slot).
 `first-free` (list order), `last-free`, `nearest-box` (Manhattan from the box), `balanced` (#207: Manhattan distance +
 `BALANCED_FILL_M` 6000 x block fill + `BALANCED_QUEUED_M` 60 x queued ASC jobs; request carries `blockLoad`; spreads a
 vessel's discharge over blocks; TTI presets). A pad is free when neither occupied nor claimed (so `block-full` pads are
-skipped).
+skipped). `balanced-stack-first` (London Gateway): the block `balanced` picks, then in it the free pad nearest the stacks; within that
+row, last come pads reached over a box and pads in front of one still empty; then the nearest across.
 
 ## Trip planning (`TripBuilder`)
 

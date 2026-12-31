@@ -31,6 +31,8 @@ export interface TerminalLayout {
   apron: Partial<ApronLayout>
   /** WTP pads across a block, in each row. */
   padsPerRow: number
+  /** How shuttles choose a pad (`wtpPadSelection`); absent = `balanced`, which takes the row nearest the quay first. */
+  padSelection?: 'balanced' | 'balanced-stack-first'
   blocks: number
   /** 20 ft bays of a block; with `blockBays` of a block added later. */
   bays: number

@@ -262,7 +262,7 @@ Query results are live views: copy before keeping them.
 - **New KPI:** a row in `KPI_DEFS` and an `observe` case in `engine/kpi/collector.ts`, list it in `KPI_GROUPS`
   (`modules/dashboardModel.ts`), add a `dashboard.kpi.<id>` catalogue key ([kpis-and-reports.md](kpis-and-reports.md)).
 - **Hand-built `Delta` in a test:** start from `emptyDelta()` (`tests/delta.ts`).
-- **Engine behaviour change:** bump `ENGINE_VERSION` (`engine/simulation.ts`) so old snapshots are refused, update
+- **Engine behaviour change:** decide on `ENGINE_VERSION` with the table in [engine-core.md](engine-core.md#engine_version), update
   goldens deliberately, and update the matching doc's "Checked against" line.
 
 ## Gotchas

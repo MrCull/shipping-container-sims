@@ -3,9 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { EXPERIMENT_KPIS, executeReplicateHeadless, planExperiment, type ExperimentFile } from '../cli/experiment'
-import { runExperimentCli } from '../cli/experimentCli'
+import { COST_GUARD_MS, estimateExperiment, runExperimentCli } from '../cli/experimentCli'
 import { handlerSets } from '../cli/handlerSets'
 import { runCli } from '../cli/runCli'
+import { presets } from '../terminals/presets'
 
 async function cli(...args: string[]) {
   const out: string[] = []
@@ -192,6 +193,19 @@ describe('tt:experiment CLI (in process)', () => {
     expect(declined).toBe(2)
     expect(asked[0]).toMatch(/Run it\? \[y\/N\]/)
     expect(existsSync(out)).toBe(false)
+  })
+
+  it.each(Object.keys(presets))('estimates "%s" from its own measured speed (record a new scenario with tt:bench --update-baseline)', (preset) => {
+    const dir = mkdtempSync(join(tmpdir(), 'tt-exp-'))
+    const file = JSON.parse(readFileSync(writeExperiment(dir, { base: { preset } }), 'utf8')) as ExperimentFile
+    expect(estimateExperiment(planExperiment(file), 4).source).toContain(`perf baseline "${preset}"`)
+  })
+
+  it('a London Gateway study of 40 minutes reaches the cost guard (it was estimated at 2.4 minutes)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tt-exp-'))
+    const over = { base: { preset: 'London Gateway, peak day' }, warmUpS: 3600, horizonS: 8 * 3600, seeds: { count: 8 } }
+    const plan = planExperiment(JSON.parse(readFileSync(writeExperiment(dir, over), 'utf8')) as ExperimentFile)
+    expect(estimateExperiment(plan, 4).ms).toBeGreaterThan(2 * COST_GUARD_MS)
   })
 
   it('writes replicates/<config>/<seed>.summary.json, and a replicate\'s tt:run command reproduces its event-log hash', async () => {

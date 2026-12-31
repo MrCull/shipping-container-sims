@@ -39,6 +39,8 @@ export const LG_LAYOUT_TODAY: TerminalLayout = {
   booms: true,
   cranesCooperate: true,
   apron: { ...apron, padClearZ: later(apron.padClearZ), parkingZ: later(apron.parkingZ), queueZ: later(apron.queueZ), wtpZ: later(apron.wtpZ), queueReachM: QUEUE_REACH_M },
+  // [A] shuttles fill the row nearest the stacks first; the measured picture has boxes on both rows, no source gives the rule
+  padSelection: 'balanced-stack-first',
   // [V] 39 blocks with two yard cranes each; [M] ten rows, six truck places; [V] five high
   blocks: BLOCKS.length,
   bays: 36,

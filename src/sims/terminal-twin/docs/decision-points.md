@@ -107,7 +107,7 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 |---|---|---|---|---|---|---|
 | `stsGroundPosition` | an STS holds a discharged box and needs a ground position; or (`direction: 'load'`) an export box is fetched and needs one | `stsId, containerId, twinContainerId?, direction?, groundPositions[{id, lane, occupiedBy}]` in lane order | `{ groundPositionId \| null }` (null: STS waits) | **`lowest-free-lane`** (default, nearest the quay); `highest-free-lane` | inline in `strategies.ts` | `engine/subsystems/quay.ts#requestGroundPosition`, `subsystems/loadPrep.ts` |
 | `shcDispatch` | a free SHC pulls its next job while open jobs exceed SHCs already asking (`engine/subsystems/shc.ts#maybeDispatch`) | `shcId, nodeId, x, z, lastJobKind?, jobs[{jobId, readyAt, x, z, kind?, padId?, twin?, distanceM}], wtpPads[]` | `{ jobId \| null, twinCarry? }` (null: SHC parks) | **`oldest-job`** (default, FIFO by `readyAt`); `nearest-job`; `chained-nearest`; `paired-dual-cycle`; `predispatch` | inline | `engine/subsystems/shc.ts#requestDispatch` |
-| `wtpPadSelection` | dispatch picked a discharge job; the SHC holds it while asking (load jobs carry their pad and never ask) | `shcId, jobId, containerId, twinContainerId?, x, z, wtpPads[{id, blockId, occupiedBy, claimedBy}], blockLoad{fill, queued}` | `{ wtpPadId \| null }` (null: SHC releases the job and parks) | **`first-free`** (default); `nearest-box`; `balanced`; `last-free` | `engine/decisions/strategies.ts#balancedPad` | `engine/subsystems/shc.ts#requestPadSelection` |
+| `wtpPadSelection` | dispatch picked a discharge job; the SHC holds it while asking (load jobs carry their pad and never ask) | `shcId, jobId, containerId, twinContainerId?, x, z, wtpPads[{id, blockId, occupiedBy, claimedBy}], blockLoad{fill, queued}` | `{ wtpPadId \| null }` (null: SHC releases the job and parks) | **`first-free`** (default); `nearest-box`; `balanced`; `balanced-stack-first`; `last-free` | `engine/decisions/strategies.ts#balancedPad` | `engine/subsystems/shc.ts#requestPadSelection` |
 | `yardAllocation` | a box stands on a WTP pad or a truck at a transfer stall and needs a slot in that block; also the pre-fill (pre-run) | `YardStacks` (per-stack heights) `+ containerId, size, full, line, vesselId, wtpPadId, stallId?, box?, stackTops?, sameGroupOnly?, stackOwnGroup?, random` | `{ slotId \| null }` (null: block full, box stays) | `random`; `nearest-wtp`; **`grouped`** (default) | `yardStrategies.ts`, `yardGrouping.ts` | `engine/subsystems/ascStorage.ts#requestAllocation`, `subsystems/prefill.ts` |
 | `ascDispatch` | a two-ASC block has an open job and an idle ASC (one request per block at a time); a one-ASC block asks only for an early pick (`pre-retrieval`) | `blockId, job{kind: wtp\|transfer\|retrieve\|rehandle, early?, padZ, slotZ}, candidates[{ascId, side, gantryZ, jobs, busyS, canServe, needsYield}], ascs[], minSeparationM` | `{ ascId \| null }` (null: left open, asked again when the block changes) | **`waterside-first`** (default); `pre-retrieval`; `balanced` | `ascStrategies.ts` | `engine/subsystems/ascDispatch.ts#maybeDispatchAsc` |
 | `berthAllocation` | a vessel arrives, and again when the quay frees: the head of the anchorage queue only, or with `quay.berthOvertaking` each waiting vessel in queue order, once per quay state | `vesselId, sizeClass, loaM, quayLengthM, berthGapM, occupied[{fromX, toX}], arrivedAtS`, and `minBerthX` / `maxBerthX` when the crane reach window is tighter than the quay (#365; both built-ins keep to it) | `{ berthX \| null }` (null: anchorage) | **`first-fit`** (default, lowest stern X); `best-fit` (least unused gap) | `quayStrategies.ts` | `subsystems/berth.ts` `tryAllocateBerth` |
@@ -201,8 +201,8 @@ the same handler as before, so event logs and goldens are unchanged. CLI: `tt:ru
 |---|---|---|---|---|---|---|
 | `shcDispatch` | `paired-dual-cycle` | `PAIRING_RADIUS_M` | 150 | m | 0 to 10,000 | route length within which the paired job beats the nearest job |
 | `shcDispatch` | `predispatch` | `PREDISPATCH_MARGIN_S` | 15 | s | 0 to 3,600 | engine side (`engine/subsystems/shc.ts#maybePredispatch`): slack on an idle SHC's travel time; when unset, `queueAreas.predispatchMarginS`, else 15 |
-| `wtpPadSelection` | `balanced` | `BALANCED_FILL_M` | 6000 | m | 0 to 1,000,000 | plan distance one unit of block fill is worth |
-| `wtpPadSelection` | `balanced` | `BALANCED_QUEUED_M` | 60 | m | 0 to 100,000 | plan distance one queued ASC job of the block is worth |
+| `wtpPadSelection` | `balanced`, `balanced-stack-first` | `BALANCED_FILL_M` | 6000 | m | 0 to 1,000,000 | plan distance one unit of block fill is worth |
+| `wtpPadSelection` | `balanced`, `balanced-stack-first` | `BALANCED_QUEUED_M` | 60 | m | 0 to 100,000 | plan distance one queued ASC job of the block is worth |
 | `yardAllocation` | `nearest-wtp`, `grouped` | `TIER_COST_M` | 6 | m | 0 to 100,000 | cost per tier above the ground (higher: lower stacks, more spread) |
 | `yardAllocation` | `nearest-wtp`, `grouped` | `MISALIGNED_40_COST_M` | 30 | m | 0 to 100,000 | a 40 ft box anchored off its bay pair |
 | `yardAllocation` | `nearest-wtp`, `grouped` | `BREAK_EMPTY_PAIR_COST_M` | 12 | m | 0 to 100,000 | a 20 ft box opening a stack in an empty bay pair |
@@ -228,10 +228,10 @@ lower mean stack height on `asc-1sts-10-boxes-1block`; `PREDISPATCH_MARGIN_S` 0 
 param: declare it in the entry's `tunable` params with today's constant as the default, read it from the bound `params`, and
 add a row here.
 
-### What the TTI presets select
+### What the presets select
 
-`terminals/composeDay.ts` sets `shcDispatch: chained-nearest`, `wtpPadSelection: balanced`,
-`transferStallSelection: spread-drops`; every other point runs its default. Fixtures run defaults unless their definition
+`terminals/composeDay.ts` sets `shcDispatch: chained-nearest`, `wtpPadSelection: balanced` (London Gateway:
+`balanced-stack-first`, its layout's `padSelection`), `transferStallSelection: spread-drops`; every other point runs its default. Fixtures run defaults unless their definition
 says otherwise (`scenario/fixtures/definitions.ts`).
 
 ## Selecting strategies
@@ -282,7 +282,7 @@ No files move. To replace a module, swap its strategies or pass custom handlers;
 
 1. Add a named entry `{ description, handler }` (or `tunable(description, params, make)` for tunable constants) to `strategies.<dp>.strategies` in `engine/decisions/strategies.ts`
    (put a non-trivial body in the point's `*Strategies.ts` file). Keep it to a handful per point (the registry comment says
-   1 to 3; `shcDispatch` has 5, `wtpPadSelection` 4).
+   1 to 3; `shcDispatch` has 5, `wtpPadSelection` 5).
 2. It must be synchronous and pure: payload in, reply out. No `Math.random` (use `request.random` where the request has
    it), no reading `query` for anything a remote TOS could not know.
 3. If it needs data the request lacks, add an optional field sent only when this strategy is selected (the pattern of

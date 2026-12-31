@@ -71,6 +71,22 @@ export function balancedPad(
   return best?.id ?? null
 }
 
+/**
+ * The block `balanced` picks, but in it the free pad nearest the stacks (highest Z), so that the row behind fills before the one an
+ * SHC drives over to reach it. In a row, a pad comes last where the SHC drives over a box to reach it, or where its box would stand in front
+ * of a pad still empty (another SHC is on its way there); then the nearest across; ties by list order.
+ */
+export function balancedStackFirstPad(req: WtpPadSelectionRequest, w?: Parameters<typeof balancedPad>[1]): string | null {
+  const picked = balancedPad(req, w)
+  const blockId = req.wtpPads.find((p) => p.id === picked)?.blockId
+  const inBlock = req.wtpPads.filter((p) => p.blockId === blockId)
+  const inTheWay = (p: ShcDispatchPad) => inBlock.some((o) => o.x === p.x && ((o.z < p.z && !isFree(o)) || (o.z > p.z && o.occupiedBy === null)))
+  const [best] = inBlock
+    .filter(isFree)
+    .sort((a, b) => b.z - a.z || Number(inTheWay(a)) - Number(inTheWay(b)) || Math.abs(a.x - req.x) - Math.abs(b.x - req.x))
+  return best?.id ?? null
+}
+
 /** A tunable constant of a built-in strategy (#312), set with `config.decisions.points.<dp>.params.<name>`. */
 export interface StrategyParamSpec {
   /** Today's constant: a run that leaves the param unset behaves exactly as before. */
@@ -106,6 +122,13 @@ function tunable<K extends DecisionPointId>(
 }
 
 const metres = (d: number, description: string, max = 100_000): StrategyParamSpec => ({ default: d, unit: 'm', description, min: 0, max })
+
+/** Params shared by `balanced` and `balanced-stack-first` pad selection. */
+const balancedPadParams: Record<string, StrategyParamSpec> = {
+  BALANCED_FILL_M: metres(BALANCED_FILL_M, 'Metres of plan distance one unit of block fill is worth (a block 10 points fuller costs 600 m at 6,000).', 1_000_000),
+  BALANCED_QUEUED_M: metres(BALANCED_QUEUED_M, 'Metres of plan distance one queued ASC job of the block is worth.'),
+}
+const balancedPadWeights = (params: StrategyParams) => ({ BALANCED_FILL_M: params.BALANCED_FILL_M, BALANCED_QUEUED_M: params.BALANCED_QUEUED_M })
 
 /** Yard cost params shared by `nearest-wtp` and `grouped` (defaults: `YARD_COST_DEFAULTS`). */
 const yardBaseParams: Record<string, StrategyParamSpec> = {
@@ -234,13 +257,15 @@ export const strategies: StrategyRegistry = {
       },
       balanced: tunable(
         'The free WTP pad with the lowest cost: plan distance from the box plus 6,000 m per unit of its block fill and 60 m per queued ASC job of the block (#207). Spreads discharge over the yard blocks; the TTI presets use it.',
-        {
-          BALANCED_FILL_M: metres(BALANCED_FILL_M, 'Metres of plan distance one unit of block fill is worth (a block 10 points fuller costs 600 m at 6,000).', 1_000_000),
-          BALANCED_QUEUED_M: metres(BALANCED_QUEUED_M, 'Metres of plan distance one queued ASC job of the block is worth.'),
-        },
+        balancedPadParams,
         (params) => (msg) => ({
-          wtpPadId: balancedPad(msg.payload, { BALANCED_FILL_M: params.BALANCED_FILL_M, BALANCED_QUEUED_M: params.BALANCED_QUEUED_M }),
+          wtpPadId: balancedPad(msg.payload, balancedPadWeights(params)),
         }),
+      ),
+      'balanced-stack-first': tunable(
+        'The block `balanced` picks, and in it the free WTP pad nearest the stacks; the row nearest the quay fills last. London Gateway uses it.',
+        balancedPadParams,
+        (params) => (msg) => ({ wtpPadId: balancedStackFirstPad(msg.payload, balancedPadWeights(params)) }),
       ),
       'last-free': {
         description: 'The last free WTP pad in list order (fills the yard from the far end).',
