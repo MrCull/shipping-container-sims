@@ -11,8 +11,8 @@ screen, and this one uses its list of assumed figures. #601 should be merged fir
 ## Decisions
 
 - **First version without trains**, said on the start screen. Trains, gantries and cassettes follow as a second step, with #600.
-- **The gate at the other end:** `landside.gate.end: 'high-x'`. The road graph is built as before and then mirrored in X. That also makes
-  trucks keep left, as in Britain. Absent = no change, so TTI's event logs stay as they are.
+- **The gate at the other end:** `landside.gate.end: 'high-x'`. The road graph is built as before and then mirrored in X. Trucks
+  keep right on it, not left as in Britain (TTI's road has them keep left): said on the start screen, not solved. Absent = no change, so TTI's event logs stay as they are.
 - **Ten rows:** rows per terminal (`yard.rows`, default 8), with the yard crane's span and the number of truck places following from it.
 - **Blocks that differ:** a layout may list its blocks (`x`, `bays`) instead of giving a count and one bay number.
 - **World X** = 1,677.5 less `u` of `MEASUREMENTS.md`: berth 1 (east) at X = 0, berth 4 (west) at X = 1,690.
@@ -34,8 +34,8 @@ screen, and this one uses its list of assumed figures. #601 should be merged fir
 - [x] 3. Drawing: wider yard crane, gate at the other end, two block groups, plan sketch
 - [x] 4. No TTI name on the machines (#594, slice 4)
 - [x] 5a. Scenery: `terminals/london-gateway/{landscape,estate,scenery}.ts`
-- [ ] 5b. Menu pictures: `scripts/tt-menu-art.mjs`, `terminals/pictures.ts` (`terminal-contract.test.ts` fails until they exist)
-- [ ] 6. Full peak day; setup dialog follows the rows; tests; frame rate and a report; `simulation/Tests.md` gone through; docs; `pnpm run verify`; PR ready for review
+- [x] 5b. Menu pictures (`scripts/tt-menu-art.mjs`, `terminals/pictures.ts`)
+- [x] 6. Both full days, setup dialog, tests, report (`docs/reports/london-gateway-report.md`), guides, code review, pull request
 - [ ] 7. Trains and cassettes: decision record first, separate PR
 
 ## Notes for whoever goes on
@@ -43,5 +43,14 @@ screen, and this one uses its list of assumed figures. #601 should be merged fir
 - Pictures: `pnpm run tt:looks <label> --software --scenario "London Gateway, normal day" --view name=x,y,z,distance,azimuth,polar@0.2`,
   output in `.screenshots/looks/`. Keep the time low (0.2 h): simulated hours are slow in software WebGL.
 - A full day takes about 25 minutes with `pnpm run tt:run`; two hours (`--end time:7200`) about one.
-- On the normal day the 20,000 TEU ship took 30 h against 15 h planned: one of its five cranes stood waiting for its neighbours for 14 h.
-  That is the crane plan ("as today"), not a broken rule. Look at it when the pace is checked (ticket, point 7).
+- A ship gets four quay cranes at most: with five, one waited 14.6 hours for its neighbours. The split `as-today` ignores the distance
+  between cranes; a better split is work of its own (report, "Four quay cranes a ship").
+- `tt-menu-art.mjs` fails with a time-out when a picture that `pictures.ts` names is missing, or when a source file is saved while it runs.
+
+## Trains (step 7), agreed with #600
+
+`rail.carriers` is `{ kind: 'shuttles' }` (default, needs `landside.handover`) or `{ kind: 'tractors', count }` (needs `gate.outAt: 'far-end'`);
+a cassette can become a third kind. A tractor is a `TruckState` with `tractor` set. `LandsideGraph.track` holds its lane and bays,
+`RailLayout.onTrailers` says the row's places are trailers, `railCrossingOf` gives the zones where the way out crosses the track.
+There is one rail area per terminal: London Gateway's second one needs `LandsideGraph.track` and `RailLayout` to become lists, and is this
+ticket's work. Leave the rail parts of `landsideRenderer.ts`, `handoverGround.ts` and `sceneRenderer.ts` alone until #600's pull request is open.

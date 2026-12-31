@@ -1,0 +1,75 @@
+# London Gateway: two full days and the cost of drawing it (ENGINE_VERSION 0.94.0)
+
+**Question.** Does London Gateway (#602) run its two days to the end without a broken rule, how long do the ships take, and how much heavier is its 3D view than TTI's?
+
+**Answer.** Both days end with 0 broken rules. The normal day takes 23.5 hours for 4,500 boxes, the peak day PEAKHOURS hours for 8,800. The view draws about 1.4 times the triangles and 1.7 times the draw calls of TTI's peak day.
+
+One run each, `pnpm run tt:run --preset "London Gateway, normal day"` and `"London Gateway, peak day"`, each scenario's own seed, invariants on. No paired seeds: there is no other version to compare with yet.
+
+## The two days
+
+| | Normal day | Peak day |
+|---|---|---|
+| Ships | 4 | 5 |
+| Quay crane moves | 4,500 | 8,800 |
+| Last ship done | 23.5 h | PEAKHOURS h |
+| Broken rules | 0 (235,825 checks) | PEAKVIOL |
+| Trucks in, out | 1,866, 1,850 | PEAKTRUCKS |
+| Truck visit, arrival to gate out, mean | 1,096 s | PEAKVISIT |
+| Longest queue at the gate | 4 | PEAKQUEUE |
+| Yard crane busy | 18 % | PEAKASC |
+
+A truck visit is about 18 minutes. The drive takes four of them, because the gate stands about 800 m past the end of the quay. No published figure of the real terminal's truck visits was found to hold this against.
+
+## Four quay cranes a ship, not five
+
+The satellite picture shows 16 cranes shared out 5, 3, 4 and 4 over four ships. With five on the largest ship one of them stood waiting for its neighbours for 14.6 hours: its work lay within the minimum distance of the next crane's. The split of a ship over its cranes (`as-today`) does not see that.
+
+| Largest ship of the normal day, alone at the quay | Done after |
+|---|---|
+| 5 cranes, `as-today` | 26.8 h |
+| 5 cranes, `hatch-clear` | 26.8 h |
+| 4 cranes, `as-today` | 22.7 h |
+
+So a ship gets at most four here (`terminals/london-gateway/days.ts`). In the full day the largest ship was done after 23.1 h instead of 30.2 h, the second one after 19.2 h instead of 16.2 h: there one crane of four waited 8.2 hours for the same reason. A split that weighs the distance between cranes would help every terminal and is work of its own.
+
+## Predicted times
+
+| Finish of the ship, predicted / actual | V001 | V002 | V003 | V004 | V005 |
+|---|---|---|---|---|---|
+| Normal day | 21:04 / 23:08 | 13:52 / 19:12 | 10:11 / 11:20 | 9:57 / 11:01 | |
+| Peak day | PEAKPLAN |
+
+The ships finish later than predicted: by about a tenth where no crane waits long, by more where one does. The layout has no measured pace of its own (`planPace`), so the plan counts nominal crane cycles. TTI's pace is measured on TTI and was not copied. It changes predicted times only.
+
+## The 3D view
+
+Two hours into the peak day, High quality, 1280 x 720, one settled frame per view preset. Draw calls / triangles:
+
+| View | London Gateway (29,422 boxes) | TTI, peak day (15,929 boxes) | TTI 2028, peak day (19,918 boxes) |
+|---|---|---|---|
+| Quay | 688 / 1.69 M | 415 / 1.20 M | 473 / 1.15 M |
+| Yard | 735 / 1.72 M | 447 / 1.26 M | 531 / 1.29 M |
+| Gate | 766 / 1.77 M | 338 / 1.06 M | 457 / 1.20 M |
+| Overview | 767 / 1.78 M | 438 / 1.23 M | 477 / 1.21 M |
+
+These are counts, not frame rates: this was measured on a machine without a graphics card. `pnpm run tt:frame-bench` on one with a card gives the frame rate; Auto quality lowers the detail where it is too low. The start screen warns that the run may be slow (`setup.check.heavy`).
+
+## The acceptance tests of the reference pack
+
+`docs/reference/london-gateway/simulation/Tests.md`, by number:
+
+| Test | State |
+|---|---|
+| 1 Road import | The yard crane serves the truck directly, no shuttle carrier at the land side (`tests/london-gateway.test.ts`); rehandles by the engine's own tests |
+| 2 Dual visit | Not modelled: a truck visits one block |
+| 3 Twin discharge | As at TTI, engine tests |
+| 4, 5, 8 Cassettes | Left out, with the trains |
+| 6, 9 Trains | Left out, said on the start screen |
+| 7 Inspection | Not modelled |
+| 10 Regression | TTI's golden runs unchanged; full days above |
+| 11 Geography | `tests/london-gateway.test.ts`: jetty on the right, low Kent bank opposite |
+| 12 Phases | Berth 5 is bare ground and has no capacity; no switch |
+| 13 Asset replacement | No TTI name or scenery left (test); scenery has one level of detail |
+| 14 Charging | Not modelled |
+| 15 Tide | Not modelled; one water level |
