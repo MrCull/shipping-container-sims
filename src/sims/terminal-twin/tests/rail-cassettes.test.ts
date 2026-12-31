@@ -1,11 +1,11 @@
 /** A rail terminal with gantries over several tracks and boxes on cassettes, as at London Gateway (#602). */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, isCassetteId, isRailTractorId, landsideGraphOf, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment } from '../engine'
-import type { SimState } from '../engine/state'
+import { createSimulation, isCassetteId, isRailTractorId, landsideGraphOf, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment, type SimSnapshot } from '../engine'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
 import { validateScenario } from '../scenario/validate'
 import { presets } from '../terminals/presets'
 
+type SimState = SimSnapshot['state']
 const config = () => fixtureDefinitions['train-with-cassettes']()
 const of = <K extends EngineEvent['type']>(events: readonly EngineEvent[], type: K) => events.filter((e) => e.type === type) as EventOf<K>[]
 
