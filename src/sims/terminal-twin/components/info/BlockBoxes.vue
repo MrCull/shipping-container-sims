@@ -6,8 +6,9 @@
 import { computed, ref, watch } from 'vue'
 import TtButton from '../ui/TtButton.vue'
 import TtTabs from '../ui/TtTabs.vue'
-import { boxesInBay, worstBay, type YardBlock, type YardBox } from '../../modules/yardBlocks'
+import { boxesInBay, reeferPlaces, worstBay, type YardBlock, type YardBox } from '../../modules/yardBlocks'
 import { BOX_COLOURS, boxClass, boxKey, daysInYard, type BoxColour } from '../../modules/yardBoxColours'
+import { REEFER_MAX_TIERS } from '../../engine'
 import { trainName } from '../../modules/trainText'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
@@ -54,6 +55,8 @@ const rows = computed(() => {
 })
 const colour = (b: YardBox): string => `box-${boxClass(by.value, b, props.nowS, props.nextTrainId)}`
 
+const reefers = computed(() => reeferPlaces(props.block))
+const reeferBay = computed(() => reefers.value !== null && bay.value >= reefers.value.firstBay)
 const inBay = computed(() => boxesInBay(props.block, bay.value))
 const cells = computed(() => {
   const { rows: nRows, tiers } = props.block
@@ -121,6 +124,12 @@ function point(e: MouseEvent, boxes: readonly YardBox[]): void {
       <span class="hint">{{ t('info.yard.clickBay') }}</span>
       <span>{{ t('info.yard.lstpEnd', { n: block.bays }) }}</span>
     </p>
+    <p
+      v-if="reefers"
+      class="note"
+    >
+      {{ t('info.yard.reeferPlaces') }}
+    </p>
     <div
       class="rows"
       @pointerleave="pointed = null"
@@ -140,6 +149,24 @@ function point(e: MouseEvent, boxes: readonly YardBox[]): void {
           @pointermove="point($event, r.boxes)"
           @click="bay = placeAt($event).bay"
         >
+          <template v-if="reefers">
+            <rect
+              class="reefer-places"
+              :x="(reefers.firstBay - 1) * 10"
+              y="0"
+              :width="(block.bays - reefers.firstBay + 1) * 10"
+              :height="block.tiers * 10"
+            />
+            <rect
+              v-for="after in reefers.racksAfter"
+              :key="`rack${after}`"
+              class="rack"
+              :x="after * 10 - 1"
+              y="0"
+              width="2"
+              :height="block.tiers * 10"
+            />
+          </template>
           <rect
             v-for="b in r.boxes"
             :key="b.id"
@@ -205,7 +232,7 @@ function point(e: MouseEvent, boxes: readonly YardBox[]): void {
           v-for="(b, i) in cells"
           :key="i"
           class="cell"
-          :class="b ? ['full', colour(b), mark(b)] : null"
+          :class="b ? ['full', colour(b), mark(b)] : reeferBay ? [i < block.rows * (block.tiers - REEFER_MAX_TIERS) ? 'closed' : 'reefer'] : null"
           :title="b ? say(b) : undefined"
           @pointerenter="pointed = b?.id ?? null"
         >
@@ -224,6 +251,12 @@ function point(e: MouseEvent, boxes: readonly YardBox[]): void {
         <p>{{ t('info.yard.bayBoxes', { n: inBay.length }) }}</p>
         <p>{{ t('info.yard.bayWanted', { n: inBay.filter((b) => b.inWay !== null).length }) }}</p>
         <p>{{ t('info.yard.bayDig', { n: inBay.filter((b) => b.inWay).length }) }}</p>
+        <p
+          v-if="reeferBay"
+          data-testid="tt-info-reefer-bay"
+        >
+          {{ t('info.yard.reeferBay', { n: REEFER_MAX_TIERS }) }}
+        </p>
         <p class="note">
           <template v-if="by === 'dig'">
             {{ t('info.yard.bayNumbers') }}
@@ -339,6 +372,14 @@ svg {
   border-color: transparent;
   background: var(--box);
   color: var(--tt-box-text);
+}
+
+.cell.reefer {
+  background: color-mix(in srgb, var(--tt-text) 12%, transparent);
+}
+
+.cell.closed {
+  visibility: hidden;
 }
 
 .cell.pointed {

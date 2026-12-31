@@ -128,6 +128,12 @@ export interface BlockConfig {
    * reefer. The TTI preset values are unverified (`knowledge-base/dk_ops__tti_algeciras_operations.md`).
    */
   poweredRows?: number[]
+  /**
+   * Reefer racks, counted from the truck end: each stands between two 40 ft bays, takes `RACK_GAP_M` of the block's length and
+   * serves the boxes on either side. Only reefers stand there, at most `REEFER_MAX_TIERS` high, and reefers stand nowhere else
+   * in the block. Default 0. Not together with `poweredRows`.
+   */
+  reeferRacks?: number
 }
 
 /** Blocks at a fixed distance from each other, from a fixed place along the quay (m). */

@@ -25,9 +25,15 @@ export function isLeasingTile(index: number): boolean {
   return LEASING_INDICES.has(index)
 }
 
-/** Atlas tile for box `id` of `line` in the default colour mode: a weighted leasing variant for about LEASING_SHARE of the boxes, else its line's tile. */
-export function liveryIndexForBox(id: string, line: string | null | undefined): number {
+/** The off-white tile, that most reefers wear. */
+export const WHITE_TILE = LEASING.find((l) => l.name === 'off-white')!.index
+/** [A] Share of the reefers painted white, whoever runs them: it keeps the sun's heat out. */
+export const WHITE_REEFER_SHARE = 0.9
+
+/** Atlas tile for box `id` of `line` in the default colour mode: a weighted leasing variant for about LEASING_SHARE of the boxes, else its line's tile; white for most reefers. */
+export function liveryIndexForBox(id: string, line: string | null | undefined, reefer = false): number {
   const own = liveryIndexForLine(line)
+  if (reefer) return boxUnit(id, 'reefer-white') < WHITE_REEFER_SHARE ? WHITE_TILE : own
   if (own === atlas.genericIndex || boxUnit(id, 'leasing') >= LEASING_SHARE) return own
   let pick = boxUnit(id, 'leasing-variant') * LEASING_WEIGHT
   for (const l of LEASING) {
@@ -62,8 +68,9 @@ export const TONE_SCALE = TONE_RADIX * TONE_RADIX
 export const TONE_ZERO = TONE_HALF + 1
 const step = (u: number) => Math.min(TONE_LEVELS - 1, Math.floor(u * TONE_LEVELS)) - TONE_HALF // -TONE_HALF..TONE_HALF
 
-/** Small, stable tone shift of box `id` in the default colour mode (slightly faded or dirty), a pure function of the id, in TONE_LEVELS steps. */
-export function boxTone(id: string): BoxTone {
+/** Small, stable tone shift of box `id` in the default colour mode (slightly faded or dirty), a pure function of the id, in TONE_LEVELS steps; `white` for a white reefer: brighter, with less colour. */
+export function boxTone(id: string, white = false): BoxTone {
+  if (white) return { brightness: TONE_BRIGHTNESS_RANGE * (1 - Math.floor(boxUnit(id, 'tone-brightness') * 4) / TONE_HALF), saturation: -TONE_SATURATION_RANGE }
   return {
     brightness: (step(boxUnit(id, 'tone-brightness')) / TONE_HALF) * TONE_BRIGHTNESS_RANGE,
     saturation: (step(boxUnit(id, 'tone-saturation')) / TONE_HALF) * TONE_SATURATION_RANGE,

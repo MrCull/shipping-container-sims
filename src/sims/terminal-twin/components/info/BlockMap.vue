@@ -3,7 +3,7 @@
 import { computed, ref } from 'vue'
 import InfoLink from './InfoLink.vue'
 import TtTabs from '../ui/TtTabs.vue'
-import { boxesInBay, stacksOf, type YardBlock, type YardStack } from '../../modules/yardBlocks'
+import { boxesInBay, reeferPlaces, stacksOf, type YardBlock, type YardStack } from '../../modules/yardBlocks'
 import { BOX_COLOURS, boxClass, boxKey, type BoxColour } from '../../modules/yardBoxColours'
 import { useInfoStore } from '../../store/infoStore'
 import { t } from '../../i18n/messages'
@@ -14,7 +14,7 @@ const info = useInfoStore()
 const by = ref<BoxColour>('dig')
 const colours = BOX_COLOURS.map((id) => ({ id, label: t(`info.yard.colour.${id}`) }))
 const key = computed(() => boxKey(by.value, Math.max(...props.blocks.map((b) => b.tiers)), props.nextTrainId !== null))
-const plans = computed(() => props.blocks.map((block) => ({ block, stacks: stacksOf(block, props.nextTrainId) })))
+const plans = computed(() => props.blocks.map((block) => ({ block, stacks: stacksOf(block, props.nextTrainId), reefers: reeferPlaces(block) })))
 /** The box of a stack that a colouring is about. */
 const colour = (s: YardStack): string => `box-${boxClass(by.value, by.value === 'dig' ? s.worst : by.value === 'age' ? s.oldest : by.value === 'leaves' ? s.leaving : s.top, props.nowS, props.nextTrainId)}`
 
@@ -68,7 +68,7 @@ function bayAt(e: MouseEvent, block: YardBlock): number {
       @pointerleave="pointed = null"
     >
       <div
-        v-for="{ block, stacks } in plans"
+        v-for="{ block, stacks, reefers } in plans"
         :key="block.id"
         class="plan"
       >
@@ -84,6 +84,24 @@ function bayAt(e: MouseEvent, block: YardBlock): number {
           @pointermove="pointed = { id: block.id, bay: bayAt($event, block) }"
           @click="info.open({ page: 'block', id: block.id, bay: bayAt($event, block) })"
         >
+          <template v-if="reefers">
+            <rect
+              class="reefer-places"
+              x="0"
+              :y="(reefers.firstBay - 1) * 10"
+              :width="block.rows * 10"
+              :height="(block.bays - reefers.firstBay + 1) * 10"
+            />
+            <rect
+              v-for="after in reefers.racksAfter"
+              :key="`rack${after}`"
+              class="rack"
+              x="0"
+              :y="after * 10 - 1.5"
+              :width="block.rows * 10"
+              height="3"
+            />
+          </template>
           <rect
             v-for="s in stacks"
             :key="`${s.bay}:${s.row}`"
@@ -106,7 +124,9 @@ function bayAt(e: MouseEvent, block: YardBlock): number {
       </div>
     </div>
     <p class="note below">
-      {{ t('info.yard.aboveNote') }} {{ t(`info.yard.aboveStack.${by}`) }}
+      {{ t('info.yard.aboveNote') }} <template v-if="plans.some((p) => p.reefers)">
+        {{ t('info.yard.reeferPlaces') }}
+      </template> {{ t(`info.yard.aboveStack.${by}`) }}
     </p>
   </section>
 </template>

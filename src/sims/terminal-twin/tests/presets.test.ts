@@ -15,7 +15,7 @@ describe('presets', () => {
     expect(c.sts.map((s) => s.id)).toEqual(['STS101', 'STS102', 'STS103', 'STS104', 'STS105', 'STS106', 'STS107', 'STS108'])
     expect(c.yard!.blocks).toHaveLength(16)
     expect(c.yard!.ascsPerBlock).toBe(2)
-    expect(c.yard!.blocks.every((b) => b.tiers === 5 && b.bays === TTI_BAYS)).toBe(true)
+    expect(c.yard!.blocks.every((b) => b.tiers === 5 && b.bays === (b.reeferRacks === 3 ? TTI_BAYS - 1 : TTI_BAYS))).toBe(true)
     expect(TTI_BAYS).toBe(45)
     expect(Math.abs(16 * 8 * 5 * TTI_BAYS - 28647)).toBeLessThan(0.01 * 28647)
     // 23 shuttle carriers in all: 18 for the ships and 5 for the trucks (#577)

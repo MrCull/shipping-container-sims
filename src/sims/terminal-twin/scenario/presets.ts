@@ -3,6 +3,7 @@
  * Every value is overridable in the setup dialog. The layout is derived from the
  * counts (`scenario/layout.ts`), not placed by hand.
  */
+import { BAY_PITCH_M, RACK_GAP_M } from '../engine/yardLayout'
 import { NORMAL_ARRIVAL_FILL } from './robBays'
 import { DEFAULT_HOURLY_PROFILE, ScenarioBuilder } from './builder'
 import { deriveBlockXs, deriveSts } from './layout'
@@ -64,8 +65,8 @@ interface TerminalSpec {
   rail?: RailConfig
   /** The terminal's access road and teardrop loop (#146); absent = the generic landside layout. */
   accessRoad?: AccessRoadConfig
-  /** Reefers (R19): share of full boxes and the powered rows of every block; absent = none. */
-  reefers?: { share: number; poweredRows: number[] }
+  /** Reefers (R19): share of full boxes, and the racks of each block that has other than one; absent = none. */
+  reefers?: { share: number; racks: Record<string, number> }
   /** Shipping line mix of the boxes (#561); absent = the generic `DEFAULT_LINE_WEIGHTS`. */
   lines?: Weights<string>
   /** Port rotation of the service (spec #106): sets POL and POD; absent = the generic default rotation. */
@@ -131,7 +132,12 @@ function terminal(spec: TerminalSpec): ScenarioConfig {
     const craneClass = spec.stsClasses?.[s.id]
     b.sts(s.id, { gantryX: s.gantryX, groundPositions: s.groundPositions, ...(craneClass ? { craneClass } : {}) })
   }
-  deriveBlockXs(spec.quayM, spec.blocks, spec.yardPlacement).forEach((x, i) => b.block(`B${String(i + 1).padStart(2, '0')}`, { x, wtpPads: WTP_PADS_PER_ROW, bays: spec.bays, tiers: spec.tiers, ...(spec.reefers ? { poweredRows: spec.reefers.poweredRows } : {}) }))
+  // two racks take the room of one bay, so that the blocks end in line
+  const rackedBays = (id: string): { bays: number; reeferRacks?: number } => {
+    const racks = spec.reefers ? (spec.reefers.racks[id] ?? 1) : 0
+    return racks > 0 ? { bays: spec.bays - Math.round(((racks - 1) * RACK_GAP_M) / BAY_PITCH_M), reeferRacks: racks } : { bays: spec.bays }
+  }
+  deriveBlockXs(spec.quayM, spec.blocks, spec.yardPlacement).forEach((x, i) => b.block(`B${String(i + 1).padStart(2, '0')}`, { x, wtpPads: WTP_PADS_PER_ROW, tiers: spec.tiers, ...rackedBays(`B${String(i + 1).padStart(2, '0')}`) }))
   if (spec.yardPlacement) b.yardPlacement(spec.yardPlacement)
   const config = b.build()
   return spec.rail ? { ...config, rail: structuredClone(spec.rail) } : config

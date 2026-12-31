@@ -2,7 +2,7 @@
  * Built-in yardAllocation strategies (TT-06). Each picks a slot from
  * `candidateSlots(request)`; all are pure (randomness comes from `request.random`).
  */
-import { candidateSlots, type YardCandidate } from '../yardLayout'
+import { candidateSlots, firstRackBay, hasPlug, type YardCandidate } from '../yardLayout'
 import { yardGroupBreak, yardGroupKey } from './yardGrouping'
 import type { YardAllocationReply, YardAllocationRequest } from './types'
 
@@ -25,19 +25,22 @@ export interface YardCostParams {
 /**
  * Bay pairs: bays (1,2), (3,4), ... A 40 ft box prefers an aligned pair (anchor on an odd bay) and a 20 ft box
  * prefers not to open a stack in a pair whose two stacks are both empty, so 20 ft and 40 ft areas form naturally.
- * Costs in m of plan distance: a preference, not zoning (every legal slot stays available).
+ * Beside reefer racks the pairs line up with the racks. Costs in m of plan distance: a preference, not zoning (every legal slot stays available).
  */
 function pairingCost(req: YardAllocationRequest, c: YardCandidate, p: YardCostParams): number {
-  if (c.span === 2) return c.bay % 2 === 1 ? 0 : p.MISALIGNED_40_COST_M
+  const rackBay = firstRackBay(req)
+  const [first, last] = c.bay >= rackBay ? [rackBay, req.bays] : [1, rackBay - 1]
+  const opens = (c.bay - first) % 2 === 0
+  if (c.span === 2) return opens ? 0 : p.MISALIGNED_40_COST_M
   if (c.tier > 1) return 0
-  const mate = c.bay % 2 === 1 ? c.bay + 1 : c.bay - 1
-  if (mate < 1 || mate > req.bays) return 0
+  const mate = opens ? c.bay + 1 : c.bay - 1
+  if (mate > last) return 0
   return req.heights[(mate - 1) * req.rows + (c.row - 1)] === 0 ? p.BREAK_EMPTY_PAIR_COST_M : 0
 }
 
 /** Cost of a plain box taking a powered row (m of plan distance): plugs stay free for reefers when anything else fits (R19). */
 function poweredRowCost(req: YardAllocationRequest, c: YardCandidate, p: YardCostParams): number {
-  return !req.reefer && req.poweredRows?.includes(c.row) ? p.POWERED_ROW_COST_M : 0
+  return !req.reefer && hasPlug(req, c.bay, c.row) ? p.POWERED_ROW_COST_M : 0
 }
 
 const none: YardAllocationReply = { slotId: null }
@@ -76,7 +79,7 @@ export function nearestWtpSlot(req: YardAllocationRequest, p: YardCostParams = Y
 function vesselGroupedSlot(req: YardAllocationRequest, p: YardCostParams): YardAllocationReply {
   // a plain box keeps out of the powered rows while anything else fits (R19; the pre-fill would otherwise fill the plugs, #114)
   const all = candidateSlots(req)
-  const unpowered = req.reefer ? all : all.filter((c) => !req.poweredRows?.includes(c.row))
+  const unpowered = req.reefer ? all : all.filter((c) => !hasPlug(req, c.bay, c.row))
   const list = unpowered.length > 0 ? unpowered : all
   const mine = (c: YardCandidate) => c.bayVesselIds.includes(req.vesselId)
   const own = list.filter((c) => c.bayVesselIds.length > 0 && c.bayVesselIds.every((v) => v === req.vesselId))

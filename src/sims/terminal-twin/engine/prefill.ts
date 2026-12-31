@@ -25,7 +25,7 @@ import { yardGroupingOn, yardGroupKey, yardViewOfProps } from './decisions/yardG
 import { createQuery, type SimQuery } from './query'
 import { nextRandom, seedState } from './rng'
 import type { SimState } from './state'
-import { blockSpecs, boxSpan, parseYardSlotId, reeferFields, reserveFields } from './yardLayout'
+import { blockCells, blockSpecs, boxSpan, firstRackBay, parseYardSlotId, reeferFields, REEFER_MAX_TIERS, reserveFields, tierLimit } from './yardLayout'
 import { pickWeighted, POOL_VESSEL_ID, type CargoPlan } from '../scenario/bayPlan'
 import { drawContainerProps, WEIGHT_RANK, type ContainerProps } from '../scenario/containerProps'
 import { sampleDwell } from '../scenario/dwell'
@@ -75,6 +75,9 @@ const EXPORT_BLOCK_MIN_CELLS = 10
 /** #207: a group follows its own block only while that block is within this share of cells of the emptiest block (before, up to `GROUP_BLOCK_MAX_FILL`, which left most blocks at 90 % and a few near empty). */
 const GROUP_BLOCK_FILL_BAND = 0.08
 
+/** With every place beside the racks taken, the filler goes on without reefers until it has drawn this many it cannot place. */
+const MAX_REEFERS_LEFT_OUT = 500
+
 /** #525: the key the filler imports are spread over the blocks under (no vessel has this id). */
 const IMPORT_SPREAD = '*imports'
 
@@ -113,7 +116,7 @@ export function yardPlacerOf(config: ScenarioConfig, custom?: DecisionHandler<'y
 
 /** Cells (20 ft each) of the whole yard. */
 export const yardCapacityCells = (config: ScenarioConfig): number =>
-  blockSpecs(config).reduce((n, b) => n + (b.bays * b.rows - b.reserved.filter(Boolean).length) * b.tiers, 0)
+  blockSpecs(config).reduce((n, b) => n + blockCells(b) - b.reserved.reduce((r, kept, i) => r + (kept ? tierLimit(b, Math.floor(i / b.rows) + 1) : 0), 0), 0)
 
 /**
  * The pre-fill as a resumable computation: yields one `yardAllocation` request at a time and receives the reply's
@@ -161,8 +164,16 @@ export function* prefillSteps(
   ): Generator<YardAllocationRequest, ExportPlacement | null, string | null> {
     const view = grouped && box.props ? prefillView(box.line, box.size, box.props) : null
     const key = view ? prefillBlockKey(view) : ''
+    // the part of a block with reefer racks that the box may stand in: beside them, or the rest
+    const part = (b: (typeof blocks)[number]) => {
+      const first = firstRackBay(b.spec) - 1
+      const bays = box.reefer ? b.spec.bays - first : first
+      const tiers = box.reefer ? REEFER_MAX_TIERS : b.spec.tiers
+      const used = b.heights.slice(...(box.reefer ? [first * b.spec.rows] : [0, first * b.spec.rows])).reduce((n, h) => n + h, 0)
+      return bays > 0 ? used / (bays * b.spec.rows * tiers) : 1
+    }
     // lowest fill first (a grouped box: the blocks that hold its group first); a block without a legal slot passes the box on
-    const fill = (b: (typeof blocks)[number]) => b.used / b.capacity
+    const fill = (b: (typeof blocks)[number]) => (b.spec.reeferRacks > 0 ? part(b) : b.used / b.capacity)
     const minFill = Math.min(...blocks.map(fill))
     const spreadKey = exportCells.has(box.vesselId) ? box.vesselId : view?.direction === 'IMPORT' ? IMPORT_SPREAD : null
     const cells = (b: (typeof blocks)[number]) => (spreadKey ? (b.spreadCells.get(spreadKey) ?? 0) : 0)
@@ -248,6 +259,8 @@ export function* prefillSteps(
   if (mix) importCells = ((target - placed) * mix.import) / (mix.import + mix.export + mix.transshipment)
   else importCells = target - placed
   const readyShare = (config.yardStart?.importsReadyPct ?? 0) / 100
+  const racks = blocks.some((b) => b.spec.reeferRacks > 0)
+  let reefersLeftOut = 0
   for (let serial = IMPORT_SERIAL0; placed < target; serial++) {
     const direction = (mix ? pickWeighted<string>({ IMPORT: mix.import, EXPORT: mix.export, TRANSSHIPMENT: mix.transshipment }, rng) : 'IMPORT') as NonNullable<PrefillImport['direction']>
     let size = pickWeighted<ContainerSize>(config.cargo.sizeMix, rng)
@@ -266,6 +279,8 @@ export function* prefillSteps(
     if (reefer) imp.reefer = true
     out.imports.push(imp)
     let p = yield* tryPlace({ id, size, full: true, line, vesselId: POOL_VESSEL_ID, reefer: imp.reefer, props: imp.props })
+    // the reefer places are few: rather on another group's box there than not in the yard
+    if (!p && reefer && racks) p = yield* tryPlace({ id, size, full: true, line, vesselId: POOL_VESSEL_ID, reefer: imp.reefer, props: imp.props }, { strict: false })
     if (!p && boxSpan(size) === 2) {
       imp.size = '20' // no pair of equal stacks for a 40 ft box: a 20 ft box may still fit
       imp.props = propsOf('20')
@@ -273,6 +288,7 @@ export function* prefillSteps(
     }
     if (!p) {
       out.imports.pop()
+      if (reefer && racks && ++reefersLeftOut < MAX_REEFERS_LEFT_OUT) continue // every reefer place is taken: other boxes still fit
       break // the yard is full
     }
     placed += p.span

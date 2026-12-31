@@ -29,6 +29,8 @@ export const CHECK_KEY_TABS: Record<string, SetupTab> = {
   'setup.check.blocks': 'yard',
   'setup.check.block': 'yard',
   'setup.check.poweredRows': 'yard',
+  'setup.check.reeferRacks': 'yard',
+  'setup.check.racksAndRows': 'yard',
   'setup.check.reeferShare': 'yard',
   'setup.check.yardReserve': 'yard',
   'setup.check.loadReleaseAhead': 'yard',

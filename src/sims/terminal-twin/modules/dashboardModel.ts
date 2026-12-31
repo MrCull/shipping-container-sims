@@ -10,6 +10,7 @@ import {
   type KpiSeriesReport,
   type KpiUnit,
   type LandsideKpiReport,
+  blockCells,
 } from '../engine'
 import type { MessageKey } from '../i18n/messages'
 import { MAX_SERIES } from './dashboardPalette'
@@ -173,10 +174,10 @@ export function buildYardHeatmap(report: KpiSeriesReport): YardHeatmap {
 
 /** Fill % of a block from its stacked boxes (a 40 ft box fills two cells). */
 export function blockFillPct(
-  block: { bays: number; rows: number; tiers: number },
+  block: { bays: number; rows: number; tiers: number; reeferRacks?: number },
   slots: readonly { span: number }[],
 ): number {
-  const capacity = block.bays * block.rows * block.tiers
+  const capacity = blockCells(block)
   if (capacity <= 0) return 0
   const cells = slots.reduce((n, s) => n + s.span, 0)
   return Math.round((100 * cells / capacity) * 1000) / 1000

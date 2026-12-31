@@ -22,7 +22,7 @@ import { CARRIER_CLEAR_M, HANDOVER_ID, isRowPlaceId, landCarrierDistance, landCa
 import { earliestStart, reserve } from '../reservations'
 import type { AscJob, GateAreaState, LandCarrierPlannedEvent, LandCarrierState, LandCarrierStatus, LandJob, RailState, SimState, TruckState } from '../state'
 import { isPlaceFree } from '../twinPositions'
-import { TRUCK_DECK_M } from '../yardLayout'
+import { fillFor, TRUCK_DECK_M } from '../yardLayout'
 import { DEFAULT_SHC_KINEMATICS } from '../../scenario/builder'
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { landsideRoomFor, legDone, truckPlaceCleared } from './landside'
@@ -109,7 +109,7 @@ function openJobs(ctx: EngineContext, idle: LandCarrierState[]): LandCarrierJobO
       pads = graph.pads
         // a train's box never takes the last free pad of a block: a truck may need it
         .filter((p) => isPlaceFree(state.wtpPads, p.id) && (truck !== null || freeLandPads(ctx, p.blockId).length > 1) && takes(p.blockId))
-        .map((p) => ({ padId: p.id, blockId: p.blockId, distanceM: landCarrierDistance(graph, placeNode, graph.nodeOf[p.id]) }))
+        .map((p) => ({ padId: p.id, blockId: p.blockId, distanceM: landCarrierDistance(graph, placeNode, graph.nodeOf[p.id]), ...(box.reefer && state.yardBlocks[p.blockId].reeferRacks ? { fill: fillFor(state.yardBlocks[p.blockId], true) } : {}) }))
       if (pads.length === 0) continue
     }
     const from = job.kind === 'pick' ? graph.nodeOf[job.padId as string] : placeNode
@@ -151,7 +151,7 @@ export function pumpLandCarriers(ctx: EngineContext): void {
     {
       carriers: idle.map((c) => c.id),
       jobs,
-      blockFill: Object.fromEntries(Object.values(state.yardBlocks).map((y) => [y.id, y.heights.reduce((n, h) => n + h, 0) / Math.max(1, y.heights.length * y.tiers)])),
+      blockFill: Object.fromEntries(Object.values(state.yardBlocks).map((y) => [y.id, fillFor(y, false)])),
       padsInUse,
     },
     { equipment: idle.map((c) => c.id), jobs: jobs.map((j) => j.jobId), containers: jobs.map((j) => j.containerId) },

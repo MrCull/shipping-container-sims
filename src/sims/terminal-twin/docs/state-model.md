@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.92.0
+Checked against ENGINE_VERSION 0.93.0
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -76,7 +76,7 @@ CustodyRecord[]`, `props: ContainerProps`, and optional flow fields:
 
 | Field | Set for |
 |---|---|
-| `reefer` | reefers (a hash of the id below `cargo.reeferShare`, `scenario/reefer.ts`): powered rows only, at most `REEFER_MAX_TIERS` (4) high |
+| `reefer` | reefers (a hash of the id below `cargo.reeferShare`, `scenario/reefer.ts`): only beside reefer racks (`YardBlockState.reeferRacks`) or in powered rows, at most `REEFER_MAX_TIERS` (4) high |
 | `onwardVesselId`, `onwardSlotId`, `dwellS`, `readyAt` | transshipment boxes: onward vessel and slot, yard dwell, when it ended (`TransshipmentReady`) |
 | `yardSince` | time it stood in the yard since (negative for pre-aged pool boxes) |
 | `allocatedTo` | an empty allocated to a load package (package id) |

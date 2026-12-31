@@ -34,6 +34,10 @@ export const DEFAULT_WTP_PADS = 5
 export const DEFAULT_TRANSFER_STALLS = 5
 /** Reefers stack at most this many tiers high (R19; the plug racks and the reefer stacking rule of the TOS). */
 export const REEFER_MAX_TIERS = 4
+/** [V] Room a reefer rack takes between two bays (m): 4.0 to 4.3 m between the boxes beside it on the aerial photo of TTI, 4.6 m with this. */
+export const RACK_GAP_M = BAY_PITCH_M / 2
+/** 20 ft bays one rack serves: a 40 ft bay on either side of it. */
+export const BAYS_PER_RACK = 4
 /** Travel clearance of the spreader above the top tier (m). */
 const TRAVEL_CLEARANCE_M = 0.6
 
@@ -60,6 +64,8 @@ export interface BlockSpec {
   transferStalls: number
   /** Rows with reefer plugs (R19), ascending; empty when the block has none. */
   poweredRows: number[]
+  /** Reefer racks at the truck end (`BlockConfig.reeferRacks`); 0 = none. */
+  reeferRacks: number
   /** Z of the WTP pad centres; with more rows, of the row nearest the quay. */
   wtpZ: number
   /** Z of the row of WTP pads nearest the stacks. */
@@ -98,23 +104,85 @@ export function reservedStacksOf(bays: number, rows: number, share: number): boo
   return out
 }
 
+/** What tells where a block keeps its reefers: racks at its truck end, or powered rows. */
+export interface ReeferPlaces {
+  bays: number
+  reeferRacks?: number
+  poweredRows?: number[]
+}
+
+/** The first bay of the reefer places beside the racks, which run to the truck end; past the last bay when the block has no racks. */
+export const firstRackBay = (b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'>): number => b.bays - BAYS_PER_RACK * (b.reeferRacks ?? 0) + 1
+
+/** Can a reefer be plugged in at this stack? */
+export const hasPlug = (b: ReeferPlaces, bay: number, row: number): boolean => (b.reeferRacks ? bay >= firstRackBay(b) : b.poweredRows?.includes(row) === true)
+
+/**
+ * May a box `span` bays long stand from `bay` on, as far as the racks go? Only reefers stand beside a rack, and a 40 ft box
+ * lines up with it: none stands across a rack or half beside one. Powered rows are no matter of this rule.
+ */
+export function fitsRacks(b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'>, bay: number, span: 1 | 2, reefer: boolean): boolean {
+  if (!b.reeferRacks) return true
+  const first = firstRackBay(b)
+  if (!reefer) return bay + span - 1 < first
+  return bay >= first && (span === 1 || (bay - first) % 2 === 0)
+}
+
+/** A reefer's cooling unit faces its rack: towards the quay for a box on the truck side of the rack. */
+export const facesQuay = (b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'>, bay: number): boolean => bay >= firstRackBay(b) && (bay - firstRackBay(b)) % BAYS_PER_RACK >= BAYS_PER_RACK / 2
+
+/** The highest tier of a stack: beside a rack reefers stand `REEFER_MAX_TIERS` high. */
+export const tierLimit = (b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'> & { tiers: number }, bay: number): number =>
+  bay >= firstRackBay(b) ? Math.min(REEFER_MAX_TIERS, b.tiers) : b.tiers
+
+/** Places of the block (20 ft cells). */
+export function blockCells(b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'> & { rows: number; tiers: number }): number {
+  let cells = 0
+  for (let bay = 1; bay <= b.bays; bay++) cells += b.rows * tierLimit(b, bay)
+  return cells
+}
+
+/**
+ * Share of the places a box could take that are in use. In a block with racks that is a part of it: the places beside them for a
+ * reefer, the others for any other box. Without this the few reefers make a block with many racks look empty, and every plain box goes there.
+ */
+export function fillFor(b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'> & { rows: number; tiers: number; heights: readonly number[] }, reefer: boolean): number {
+  const split = (firstRackBay(b) - 1) * b.rows
+  const [from, to] = !b.reeferRacks ? [0, b.heights.length] : reefer ? [split, b.heights.length] : [0, split]
+  const tiers = b.reeferRacks && reefer ? Math.min(REEFER_MAX_TIERS, b.tiers) : b.tiers
+  let used = 0
+  for (let i = from; i < to; i++) used += Math.min(tiers, b.heights[i])
+  return used / Math.max(1, (to - from) * tiers)
+}
+
+/** `reservedStacksOf` for a block with racks: the share of the places beside them and of the others each, in pairs that line up with the racks. */
+function reservedOf(bays: number, racks: number, share: number): boolean[] {
+  const beside = BAYS_PER_RACK * racks
+  if (racks === 0 || share <= 0) return reservedStacksOf(bays, BLOCK_ROWS, share)
+  const part = (n: number) => (n > 0 ? Object.assign(new Array<boolean>(n * BLOCK_ROWS).fill(false), reservedStacksOf(n, BLOCK_ROWS, share)) : [])
+  return [...part(bays - beside), ...part(beside)]
+}
+
 export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec {
   const apron = apronLayout(config)
   const { wtpZ } = apron
   const lastPadZ = lastPadRowZ(apron)
+  const bays = block.bays ?? DEFAULT_BLOCK_BAYS
+  const reeferRacks = block.reeferRacks ?? 0
   return {
     id: block.id,
     x: block.x,
-    bays: block.bays ?? DEFAULT_BLOCK_BAYS,
+    bays,
     rows: BLOCK_ROWS,
     tiers: block.tiers ?? DEFAULT_BLOCK_TIERS,
     wtpPads: block.wtpPads,
     transferStalls: block.transferStalls ?? DEFAULT_TRANSFER_STALLS,
     poweredRows: [...new Set(block.poweredRows ?? [])].sort((a, b) => a - b),
+    reeferRacks,
     wtpZ,
     lastPadZ,
     firstBayZ: lastPadZ + FIRST_BAY_GAP_M + BAY_PITCH_M / 2,
-    reserved: reservedStacksOf(block.bays ?? DEFAULT_BLOCK_BAYS, BLOCK_ROWS, config.yard?.reserveShare ?? 0),
+    reserved: reservedOf(bays, reeferRacks, config.yard?.reserveShare ?? 0),
   }
 }
 
@@ -143,10 +211,28 @@ export function parseYardSlotId(id: string): YardCell {
 
 /** X of a row's centre line. */
 export const rowX = (block: Pick<BlockSpec, 'x'>, row: number): number => block.x + (row - (BLOCK_ROWS + 1) / 2) * ROW_PITCH_M
+/** What a place along the block depends on. */
+export type BayLine = Pick<YardStacks, 'firstBayZ' | 'bays' | 'reeferRacks'>
+/** Racks between the quay and a bay. */
+const racksBefore = (block: BayLine, bay: number): number => {
+  const racks = block.reeferRacks ?? 0
+  return Math.min(racks, Math.max(0, racks - Math.floor((block.bays + 2 - bay) / BAYS_PER_RACK)))
+}
 /** Z of a bay's centre. */
-export const bayZ = (block: Pick<BlockSpec, 'firstBayZ'>, bay: number): number => block.firstBayZ + (bay - 1) * BAY_PITCH_M
+export const bayZ = (block: BayLine, bay: number): number => block.firstBayZ + (bay - 1) * BAY_PITCH_M + racksBefore(block, bay) * RACK_GAP_M
+/** Z of the truck end of the stacks. */
+export const stacksEndZ = (block: BayLine): number => bayZ(block, block.bays) + BAY_PITCH_M / 2
+/** Z of the middle of each rack, the one nearest the quay first. */
+export const rackZs = (block: BayLine): number[] =>
+  Array.from({ length: block.reeferRacks ?? 0 }, (_, i) => bayZ(block, firstRackBay(block) + i * BAYS_PER_RACK + 1) + (BAY_PITCH_M + RACK_GAP_M) / 2)
+/** The bay whose place along the block holds `z`; a rack counts to the bay before it. */
+export function bayAtZ(block: BayLine, z: number): number {
+  let bay = 1
+  while (bay < block.bays && bayZ(block, bay + 1) - BAY_PITCH_M / 2 <= z) bay++
+  return bay
+}
 /** Z of the centre of a box spanning `span` bays from `bay`. */
-export const slotZ = (block: Pick<BlockSpec, 'firstBayZ'>, bay: number, span: 1 | 2): number =>
+export const slotZ = (block: BayLine, bay: number, span: 1 | 2): number =>
   bayZ(block, bay) + ((span - 1) * BAY_PITCH_M) / 2
 /**
  * Bottom of a yard box (#267): the top of the taller column under it, each column given as the heights of the boxes
@@ -241,6 +327,8 @@ export interface YardStacks {
   reefer?: boolean
   /** Rows with reefer plugs (R19); absent or empty = none. */
   poweredRows?: number[]
+  /** Reefer racks at the truck end: only reefers stand beside them, and reefers only there. Absent = none. */
+  reeferRacks?: number
   /** Reserved stacks (#184), same indexing as `heights`: no placement may use them. Absent = none. Rehandle requests never carry it. */
   reservedStacks?: boolean[]
 }
@@ -250,9 +338,9 @@ export function reserveFields(block: Pick<BlockSpec, 'reserved'>): Pick<YardStac
   return block.reserved.length > 0 ? { reservedStacks: block.reserved.slice() } : {}
 }
 
-/** The request fields a reefer-aware placement needs: spread them into a `YardStacks` (nothing is added without reefers or powered rows). */
-export function reeferFields(block: Pick<BlockSpec, 'poweredRows'>, reefer: boolean | undefined): Pick<YardStacks, 'reefer' | 'poweredRows'> {
-  return { ...(reefer ? { reefer: true } : {}), ...(block.poweredRows.length > 0 ? { poweredRows: block.poweredRows.slice() } : {}) }
+/** The request fields a reefer-aware placement needs: spread them into a `YardStacks` (nothing is added without reefers, racks or powered rows). */
+export function reeferFields(block: Pick<BlockSpec, 'poweredRows' | 'reeferRacks'>, reefer: boolean | undefined): Pick<YardStacks, 'reefer' | 'poweredRows' | 'reeferRacks'> {
+  return { ...(reefer ? { reefer: true } : {}), ...(block.reeferRacks > 0 ? { reeferRacks: block.reeferRacks } : {}), ...(block.poweredRows.length > 0 ? { poweredRows: block.poweredRows.slice() } : {}) }
 }
 
 /**
@@ -279,14 +367,15 @@ export function candidateSlots(stacks: YardStacks): YardCandidate[] {
       const h = stacks.heights[i]
       if (h >= stacks.tiers) continue
       if (stacks.reservedStacks && (stacks.reservedStacks[i] || (span === 2 && stacks.reservedStacks[i + stacks.rows]))) continue
-      // a reefer needs a plug (powered row) and goes at most REEFER_MAX_TIERS high
-      if (stacks.reefer && (h >= REEFER_MAX_TIERS || !stacks.poweredRows?.includes(row))) continue
+      // a reefer needs a plug and goes at most REEFER_MAX_TIERS high
+      if (stacks.reefer && (h >= REEFER_MAX_TIERS || !hasPlug(stacks, bay, row))) continue
+      if (!fitsRacks(stacks, bay, span, stacks.reefer === true)) continue
       if (span === 2 && stacks.heights[i + stacks.rows] !== h) continue
       // a stack takes the length of its bottom box: only that length goes on it until it is empty
       if (stacks.stackSpans[i] !== 0 && stacks.stackSpans[i] !== span) continue
       if (span === 2 && stacks.stackSpans[i + stacks.rows] !== stacks.stackSpans[i]) continue
       const x = rowX({ x: stacks.blockX }, row)
-      const z = slotZ({ firstBayZ: stacks.firstBayZ }, bay, span)
+      const z = slotZ(stacks, bay, span)
       out.push({
         slotId: yardSlotId(stacks.blockId, bay, row, h + 1),
         bay,
@@ -306,8 +395,7 @@ export function candidateSlots(stacks: YardStacks): YardCandidate[] {
 
 /** Z where the block's ASC rail starts / ends (waterside / landside limit of a crane centre). */
 export const railStartZ = (block: Pick<BlockSpec, 'wtpZ'>): number => block.wtpZ - RAIL_MARGIN_M
-export const railEndZ = (block: Pick<BlockSpec, 'firstBayZ' | 'bays'>): number =>
-  block.firstBayZ + (block.bays - 1) * BAY_PITCH_M + RAIL_MARGIN_M
+export const railEndZ = (block: BayLine): number => bayZ(block, block.bays) + RAIL_MARGIN_M
 
 /** Rail segment (zone) ids covering the Z interval [lo, hi] (a crane footprint is inflated by half the minimum separation). */
 export function railSegmentIds(block: Pick<BlockSpec, 'id' | 'wtpZ'>, lo: number, hi: number): string[] {
@@ -327,7 +415,7 @@ export function railSegmentSpan(block: Pick<BlockSpec, 'wtpZ'>, k: number): [num
 
 /** Z where ASC number `index` of a twin block stands at the start (1 = at the WTP pads, 2 = at the landside end). */
 export function ascStartZ(block: BlockSpec, index: number): number {
-  return index === 1 ? block.wtpZ : Math.max(block.firstBayZ + (block.bays - 1) * BAY_PITCH_M, block.wtpZ + ASC_MIN_SEPARATION_M + RAIL_SEGMENT_M + 1)
+  return index === 1 ? block.wtpZ : Math.max(bayZ(block, block.bays), block.wtpZ + ASC_MIN_SEPARATION_M + RAIL_SEGMENT_M + 1)
 }
 
 /**
@@ -339,7 +427,7 @@ export const STALL_PITCH_M = 4.5
 /** [A] Length of a transfer stall along Z (m): a 40 ft box on a chassis. */
 export const STALL_LENGTH_M = 13
 /** Z of the transfer stall centres: the box on the chassis stands within the rail margin past the last bay. */
-export const transferStallZ = (block: Pick<BlockSpec, 'firstBayZ' | 'bays'>): number => block.firstBayZ + (block.bays - 1) * BAY_PITCH_M + 15
+export const transferStallZ = (block: BayLine): number => bayZ(block, block.bays) + 15
 
 export function transferStallId(blockId: string, index: number): string {
   return `${blockId}-TS${index + 1}`
