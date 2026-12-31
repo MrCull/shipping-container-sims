@@ -74,6 +74,7 @@ const kinds = computed(() => {
   >
     <BlockStrip
       :blocks="data.blocks"
+      :next-train-id="data.nextTrainId"
       :current="id"
     />
     <div class="card status">
@@ -151,6 +152,7 @@ const kinds = computed(() => {
         class="boxes"
         :block="block"
         :now-s="data.nowS"
+        :next-train-id="data.nextTrainId"
         :show="shown"
       />
       <BlockCrane

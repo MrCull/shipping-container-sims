@@ -6,7 +6,7 @@
 import { BAY_PITCH_M, BLOCK_ROWS, ROW_PITCH_M } from '../engine'
 import type { SceneModel, Vec3 } from './sceneModel'
 
-export const VIEW_PRESETS = ['quay', 'yard', 'gate', 'overview'] as const
+export const VIEW_PRESETS = ['quay', 'yard', 'gate', 'trains', 'overview'] as const
 export type ViewPresetName = (typeof VIEW_PRESETS)[number]
 
 export const isViewPreset = (name: string): name is ViewPresetName => (VIEW_PRESETS as readonly string[]).includes(name)
@@ -84,6 +84,13 @@ function gateRegion(model: SceneModel): ViewRegion | null {
   }
 }
 
+/** The track, the row beside it and the carriers' road (#564). */
+function trainsRegion(model: SceneModel): ViewRegion | null {
+  const rail = model.rail
+  if (!rail) return null
+  return { minX: rail.trainX0 - 10, maxX: rail.trainX0 + rail.trainM + 25, minZ: rail.rowZ - 25, maxZ: rail.tracksZ[rail.tracksZ.length - 1] + 10 }
+}
+
 function poseFor(region: ViewRegion, aspect: number): ViewPose {
   const target = { x: (region.minX + region.maxX) / 2, y: 3, z: (region.minZ + region.maxZ) / 2 }
   const halfW = (region.maxX - region.minX) / 2
@@ -94,11 +101,11 @@ function poseFor(region: ViewRegion, aspect: number): ViewPose {
   return { region, target, distanceM: Math.min(3400, Math.max(90, fit * 1.4 + 30)), direction: DIRECTION }
 }
 
-/** The pose of a view preset for a scene, or null when its region does not exist (the gate view needs a landside). */
+/** The pose of a view preset for a scene, or null when its region does not exist (the gate view needs a landside, the trains view a track). */
 export function viewPresetPose(model: SceneModel, preset: ViewPresetName, aspect = 16 / 9): ViewPose | null {
   const quay = quayRegion(model)
   const yard = yardRegion(model)
   const gate = gateRegion(model)
-  const region = preset === 'quay' ? quay : preset === 'yard' ? yard : preset === 'gate' ? gate : union(union(quay, yard), gate)
+  const region = preset === 'quay' ? quay : preset === 'yard' ? yard : preset === 'gate' ? gate : preset === 'trains' ? trainsRegion(model) : union(union(union(quay, yard), gate), trainsRegion(model))
   return region ? poseFor(region, aspect) : null
 }

@@ -1,0 +1,155 @@
+/**
+ * The rail pad (#564, `rail`): the track beside the row of ground places, the wagons and their places, and the lane of the
+ * reach stackers between the two. Pure and deterministic.
+ *
+ * Plan view, Z grows landside:
+ *
+ *   ►─────────────────────────────►   eastbound lane of the shuttle carriers (`landCarrierGraph.ts`)
+ *          ▭ ▭ ▭ ▭ ▭ ▭ ▭ ▭ ▭ ▭       the row: ground places `RL<n>`, boxes along the track
+ *          ───────◊────────◊───       the reach stackers' lane, each keeps to its own section
+ *   ══════▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬════►   the track: a train comes in from the east and leaves the same way
+ *
+ * A wagon has decks (one, or two on a well wagon) and each deck has 20 ft lengths. Loading, drawing and the rules read the
+ * wagon type, so a double-stacked train is no special case.
+ */
+import type { ContainerSize, RailConfig, ScenarioConfig, WagonType } from '../scenario/types'
+import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
+import { landCarrierGraphOf, type LandPadLayout } from './landCarrierGraph'
+
+export interface WagonSpec {
+  /** Coupler to coupler (m). */
+  pitchM: number
+  /** 20 ft lengths per deck, bottom first. */
+  deckSlots: number[]
+  /** Height of the bottom deck above the rail (m). */
+  floorM: number
+  /** Most cargo and boxes a wagon carries (kg). */
+  maxKg: number
+}
+
+/** [R] lengths and load limits of common wagons (`knowledge-base/dk_ops__rail_container_trains.md`): a 60 ft flat wagon, and one well of a joined well car. */
+export const WAGONS: Record<WagonType, WagonSpec> = {
+  'flat-60': { pitchM: 19.64, deckSlots: [3], floorM: 1.16, maxKg: 61_000 },
+  'well-40': { pitchM: 16.2, deckSlots: [2, 2], floorM: 0.36, maxKg: 54_400 },
+}
+
+/** Length of a 20 ft slot with its gap (m). */
+const SLOT_M = 6.1
+/** [A] From the row to the stackers' lane and from there to the track (m): a stacker turns between the two. */
+const REACH_M = 9.5
+
+/** [M] From one track to the next (m): 5 to 6 m at the rail terminal beside TTI. */
+const TRACK_PITCH_M = 5.5
+
+/** The top of the rails above the ground (m). */
+export const RAIL_TOP_M = 0.2
+/** [A] How far a stacker's arm goes out from its travel position (m), and the height it carries a box at, clear of the boxes in the row (m). */
+export const REACH_OUT_M = 3.6
+export const STACKER_TRAVEL_M = 3.4
+
+/** Where a box stands on a train: `slot` is its first 20 ft length (0 based). */
+export interface WagonPlace {
+  wagon: number
+  deck: number
+  slot: number
+}
+
+export const slotsOf = (size: ContainerSize): number => (size === '20' ? 1 : 2)
+
+/** `<train>-W<wagon>-<first slot>`, on the upper deck `T<first slot>`. */
+export const wagonPlaceId = (trainId: string, p: WagonPlace): string => `${trainId}-W${String(p.wagon + 1).padStart(2, '0')}-${p.deck > 0 ? 'T' : ''}${p.slot + 1}`
+
+export function parseWagonPlaceId(id: string): { trainId: string } & WagonPlace {
+  const m = /^(.+)-W(\d+)-(T?)(\d)$/.exec(id)
+  if (!m) throw new Error(`Not a wagon place: ${id}`)
+  return { trainId: m[1], wagon: Number(m[2]) - 1, deck: m[3] ? 1 : 0, slot: Number(m[4]) - 1 }
+}
+
+/** Height of the underside of the box on a wagon place (m): the floor, or the boxes under it. */
+export function wagonBaseY(layout: Pick<RailLayout, 'spec'>, wagonBoxes: Readonly<Record<string, string>>, placeId: string, sizeOf: (containerId: string) => ContainerSize): number {
+  const { trainId, wagon, deck } = parseWagonPlaceId(placeId)
+  const floor = RAIL_TOP_M + layout.spec.floorM
+  if (deck === 0) return floor
+  const under = [0, 1].flatMap((slot) => wagonBoxes[wagonPlaceId(trainId, { wagon, deck: 0, slot })] ?? [])
+  return floor + Math.max(0, ...under.map((id) => CONTAINER_HEIGHT_M[sizeOf(id)]))
+}
+
+export interface RailLayout {
+  /** The stackers' lane and the track (z), and where the first wagon's near end stands (x). */
+  laneZ: number
+  trackZ: number
+  /** Every track (z), the trains' own first. */
+  tracksZ: number[]
+  rowZ: number
+  trainX0: number
+  /** Length of a train's wagons (m). */
+  trainM: number
+  spec: WagonSpec
+  /** Section borders (x) between neighbouring stackers. */
+  borders: number[]
+  /** The places of the row, per section. */
+  rowOf: LandPadLayout[][]
+}
+
+/** No train arrives earlier than this after the start (s): its boxes need time to come out of the stacks. */
+export const FIRST_TRAIN_S = 1800
+
+const cache = new WeakMap<ScenarioConfig, RailLayout | null>()
+
+export function railLayoutOf(config: ScenarioConfig): RailLayout | null {
+  let l = cache.get(config)
+  if (l === undefined) cache.set(config, (l = build(config)))
+  return l
+}
+
+function build(config: ScenarioConfig): RailLayout | null {
+  const row = landCarrierGraphOf(config)?.row
+  const rail = config.rail
+  if (!rail || !row || row.length === 0) return null
+  const spec = WAGONS[rail.wagonType]
+  const trainM = rail.wagons * spec.pitchM
+  const mid = (row[0].x + row[row.length - 1].x) / 2
+  const rowZ = row[0].z
+  // one section per stacker, as many wagons as places: the borders lie between two places of the row
+  const borders = Array.from({ length: rail.stackers - 1 }, (_, k) => {
+    const i = Math.round(((k + 1) * row.length) / rail.stackers)
+    return (row[i - 1].x + row[i].x) / 2
+  })
+  const rowOf = Array.from({ length: rail.stackers }, (_, s) => row.filter((p) => borders.filter((b) => p.x > b).length === s))
+  const trackZ = rowZ + 2 * REACH_M
+  const tracksZ = Array.from({ length: rail.tracks ?? 1 }, (_, k) => trackZ + k * TRACK_PITCH_M)
+  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0: mid - trainM / 2, trainM, spec, borders, rowOf }
+}
+
+/** Centre of a box of `size` on a wagon place, along the track (x), for a train standing at its place. */
+export function wagonPlaceX(layout: RailLayout, p: WagonPlace, size: ContainerSize): number {
+  const slots = layout.spec.deckSlots[p.deck]
+  const middle = layout.trainX0 + (p.wagon + 0.5) * layout.spec.pitchM
+  return middle + (p.slot + slotsOf(size) / 2 - slots / 2) * SLOT_M
+}
+
+/** The section (stacker) a wagon belongs to: the one the middle of the wagon lies in. */
+export function sectionOfX(layout: RailLayout, x: number): number {
+  return layout.borders.filter((b) => x > b).length
+}
+
+export const wagonSection = (layout: RailLayout, wagon: number): number => sectionOfX(layout, layout.trainX0 + (wagon + 0.5) * layout.spec.pitchM)
+
+/** Where the stacker of a section waits (x). */
+export function sectionMiddle(layout: RailLayout, section: number): number {
+  const own = layout.rowOf[section]
+  return (own[0].x + own[own.length - 1].x) / 2
+}
+
+/** [A] defaults of `RailConfig`. */
+export function railDefaults(rail: RailConfig) {
+  return {
+    days: rail.days ?? 3,
+    liftsPerHour: rail.liftsPerHour ?? 13,
+    listClosesS: rail.listClosesS ?? 7200,
+    readyS: rail.readyS ?? 7200,
+    placingS: rail.placingS ?? 1200,
+    checksS: rail.checksS ?? 1200,
+    connectorS: rail.connectorS ?? 60,
+  }
+}

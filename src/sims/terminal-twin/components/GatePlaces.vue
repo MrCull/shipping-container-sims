@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Gatehouse overview, where trucks are served beside the gate (#577): who stands on each truck place, and what each shuttle that serves them is doing. */
 import { computed } from 'vue'
+import { carrierDoing } from '../modules/landMachines'
 import type { TruckPlacesNow } from '../modules/truckPlaces'
 import { useTwinStore } from '../store/twinStore'
 import { t } from '../i18n/messages'
@@ -12,19 +13,13 @@ const num = (n: number): string => store.fmt.number(n, 0)
 const taken = computed(() => props.now.places.filter((p) => p.truck !== null).length)
 const working = computed(() => props.now.carriers.filter((c) => c.state !== 'free').length)
 const stood = (atS: number): string => (props.nowS - atS < 60 ? t('gatehouse.underMinute') : t('gatehouse.minutes', { n: num((props.nowS - atS) / 60) }))
-/** What a shuttle is doing, by the way the box goes. */
-function doing(c: TruckPlacesNow['carriers'][number]): string {
-  if (c.state === 'free') return t('gatehouse.places.free')
-  const way = c.toYard ? 'toYard' : 'toTruck'
-  return t(`gatehouse.places.${c.state}.${way}`, { block: c.blockId ?? '', truck: c.truckId ?? '' })
-}
 </script>
 
 <template>
   <section data-testid="tt-gate-places">
     <h3>
       {{ t('gatehouse.places') }}
-      <span>{{ t('gatehouse.places.note', { n: num(taken), of: num(now.places.length), busy: num(working), all: num(now.carriers.length) }) }}</span>
+      <span>{{ t(store.config?.rail ? 'gatehouse.places.noteTrains' : 'gatehouse.places.note', { n: num(taken), of: num(now.places.length), busy: num(working), all: num(now.carriers.length) }) }}</span>
     </h3>
     <ul class="places">
       <li
@@ -42,6 +37,10 @@ function doing(c: TruckPlacesNow['carriers'][number]): string {
             {{ p.truck.id }}
           </button>
           <span>{{ p.truck.atS === null ? t('gatehouse.places.coming') : stood(p.truck.atS) }}</span>
+          <span
+            v-if="p.truck.step && (p.truck.atS !== null || p.truck.step.wait.startsWith('pick'))"
+            class="wait"
+          >{{ t(`gatehouse.places.wait.${p.truck.step.wait}`, { block: p.truck.step.blockId ?? '' }) }}</span>
         </template>
         <span v-else>{{ t('gatehouse.places.empty') }}</span>
       </li>
@@ -62,7 +61,7 @@ function doing(c: TruckPlacesNow['carriers'][number]): string {
         >
           {{ c.id }}
         </button>
-        <span>{{ doing(c) }}</span>
+        <span>{{ carrierDoing(c) }}</span>
       </li>
     </ul>
   </section>
@@ -99,7 +98,7 @@ ul {
   display: flex;
   flex-direction: column;
   min-height: 3.6rem;
-  justify-content: flex-end;
+  justify-content: flex-start;
   padding: 0.35rem 0.55rem;
   border: 1px dashed var(--tt-border);
   border-radius: var(--tt-radius);
@@ -114,6 +113,13 @@ ul {
 
 .places li.here {
   border-color: var(--tt-accent);
+}
+
+.wait {
+  margin-top: 0.2rem;
+  color: var(--tt-text);
+  font-size: var(--tt-text-xs, 0.75rem);
+  line-height: 1.3;
 }
 
 .n {

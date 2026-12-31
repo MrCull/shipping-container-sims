@@ -13,8 +13,10 @@ import QuayCranesPage from './QuayCranesPage.vue'
 import ReportPage from './ReportPage.vue'
 import ShuttlePage from './ShuttlePage.vue'
 import ShuttlesPage from './ShuttlesPage.vue'
+import TrainPage from './TrainPage.vue'
+import TrainsPage from './TrainsPage.vue'
 import YardCranePage from './YardCranePage.vue'
 import YardCranesPage from './YardCranesPage.vue'
 import YardPage from './YardPage.vue'
 
-export const PAGE_COMPONENTS: Record<PageView, Component> = { BlockPage, ChartsHost, EquipmentPage, OverviewPage, QuayCranePage, QuayCranesPage, ReportPage, ShuttlePage, ShuttlesPage, YardCranePage, YardCranesPage, YardPage }
+export const PAGE_COMPONENTS: Record<PageView, Component> = { BlockPage, ChartsHost, EquipmentPage, OverviewPage, QuayCranePage, QuayCranesPage, ReportPage, ShuttlePage, ShuttlesPage, TrainPage, TrainsPage, YardCranePage, YardCranesPage, YardPage }

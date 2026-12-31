@@ -32,7 +32,8 @@ export interface AscPhasePayload {
 export interface LandCarrierPhasePayload {
   carrierId: string
   jobId: string
-  truckId: string
+  /** Null for a train's box (#564). */
+  truckId: string | null
   containerId: string
   segments: MotionSegment[]
 }
@@ -343,7 +344,7 @@ export interface EventPayloads {
    * #577: a land-side carrier took a box: off the truck at `placeId` to the landside pad `padId` (`drop`), or from the pad
    * onto the truck (`pick`). The whole trip is planned and its road reserved; it departs at `departAt`.
    */
-  LandCarrierAssigned: { carrierId: string; jobId: string; kind: 'drop' | 'pick'; truckId: string; containerId: string; placeId: string; padId: string; departAt: number; distanceM: number; reservations: Reservation[] }
+  LandCarrierAssigned: { carrierId: string; jobId: string; kind: 'drop' | 'pick'; truckId: string | null; containerId: string; placeId: string; padId: string; departAt: number; distanceM: number; reservations: Reservation[] }
   /** The carrier stands over the box; twist-locks closing. */
   LandCarrierLocking: LandCarrierPhasePayload
   /** Box lifted: custody truck (or landside pad) → carrier. `from` = the truck place or the pad. */
@@ -357,6 +358,33 @@ export interface EventPayloads {
   /** No work: the carrier drives back to its parking spot. */
   LandCarrierReturning: { carrierId: string; departAt: number; reservations: Reservation[] }
   LandCarrierParked: { carrierId: string; nodeId: string; segments: MotionSegment[] }
+  /** #564: the list of the train's booked boxes is closed: `boxes` of them stand in the yard and get a wagon place (`trainLoadPlan`). */
+  TrainListClosed: { trainId: string; boxes: number }
+  /** A booked box missed the train: it goes on the next one (`toTrainId`), or by truck (null). */
+  TrainBoxMoved: { trainId: string; containerId: string; toTrainId: string | null }
+  /** The train rolls in to its place beside the row. `segments`: metres from its place along the track (axis x). */
+  TrainApproaching: { trainId: string; segments: MotionSegment[] }
+  /** It stands: the wagons are checked. */
+  TrainArrived: { trainId: string; lateS: number }
+  /** The reach stackers may start. */
+  TrainWorkStarted: { trainId: string }
+  /** No more boxes are called from the yard for it; those on their way still go on. */
+  TrainLoadingClosed: { trainId: string }
+  /** The last lift is done: wagons, locks and brakes are checked. */
+  TrainWorkDone: { trainId: string; lifts: number }
+  /** Ready to leave. `lateS`: later than agreed (0 = in time). */
+  TrainReady: { trainId: string; lateS: number }
+  TrainLeaving: { trainId: string; segments: MotionSegment[] }
+  /** Off the terminal: the track is free. */
+  TrainDeparted: { trainId: string; boxes: number }
+  /** #564: a reach stacker lifts a box from a wagon place to the row beside the track, or the other way. `segments`: the whole lift. */
+  StackerAssigned: { stackerId: string; trainId: string; containerId: string; from: string; to: string; departAt: number; segments: MotionSegment[]; reservations: Reservation[] }
+  /** Box lifted: custody wagon (or row place) to stacker. */
+  StackerPicked: { stackerId: string; trainId: string; containerId: string; from: string }
+  /** Box down: custody stacker to row place (or wagon). */
+  StackerSetDown: { stackerId: string; trainId: string; containerId: string; to: string }
+  /** The arm is back: free for the next lift. */
+  StackerReady: { stackerId: string }
   /** Spreader up, gantry and trolley heading for the truck's chassis (drop). */
   AscRoutingToTruck: AscPhasePayload
   /** Over the chassis; the hoist lowers the spreader onto the box. */

@@ -20,7 +20,7 @@ describe('presets', () => {
     expect(Math.abs(16 * 8 * 5 * TTI_BAYS - 28647)).toBeLessThan(0.01 * 28647)
     // 23 shuttle carriers in all: 18 for the ships and 5 for the trucks (#577)
     expect(c.shcs).toHaveLength(18)
-    expect(c.landside!.handover).toEqual({ kind: 'gate-area', places: 8, carriers: 5 })
+    expect(c.landside!.handover).toEqual({ kind: 'gate-area', places: 8, carriers: 5, fetchAhead: true })
     expect(c.landside!.gate).toMatchObject({ inLanes: 3, outLanes: 3, oogLane: true })
     const boxes = c.vessels.reduce((n, v) => n + v.discharge + v.load + v.transshipment, 0)
     const ts = c.vessels.reduce((n, v) => n + (v.dischargeTransshipment ?? 0) + v.transshipment, 0)

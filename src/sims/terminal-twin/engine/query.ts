@@ -4,7 +4,9 @@
  * engine state: treat them as read-only (copy before keeping them).
  */
 import type { Reservation } from './reservations'
+import { parseWagonPlaceId, railLayoutOf, wagonBaseY, type RailLayout } from './railLayout'
 import { yardSlotBaseY } from './subsystems/ascStorage'
+import type { ScenarioConfig } from '../scenario/types'
 import { streamSeedState, type SeededStream } from './rng'
 import type {
   Appointment,
@@ -25,6 +27,8 @@ import type {
   HoldingPositionState,
   LandCarrierState,
   LandJob,
+  StackerState,
+  TrainState,
   VesselSlotState,
   VesselState,
   WtpPadState,
@@ -86,6 +90,13 @@ export interface SimQuery {
   landCarrier(id: string): Readonly<LandCarrierState>
   /** Boxes the land-side carriers have to move or are moving, in the order they came up. */
   landJobs(): readonly Readonly<LandJob>[]
+  /** Trains of the coming days with their boxes, in order of arrival (#564; empty without `config.rail`). */
+  trains(): readonly Readonly<TrainState>[]
+  train(id: string): Readonly<TrainState>
+  /** Height of the underside of the box on a wagon place (m): the wagon's floor, or the box under it. */
+  wagonBaseY(placeId: string): number
+  /** The reach stackers beside the track. */
+  stackers(): readonly Readonly<StackerState>[]
   /** Holding positions with the truck that holds each (empty without `config.landside.holding`), TT-R16. */
   holdingPositions(): readonly Readonly<HoldingPositionState>[]
   /** Trucks waiting at the gate, head of the queue first. */
@@ -102,7 +113,7 @@ function get<T>(record: Record<string, T>, id: string, what: string): T {
   return value
 }
 
-export function createQuery(getState: () => SimState): SimQuery {
+export function createQuery(getState: () => SimState, config: ScenarioConfig): SimQuery {
   return {
     now: () => getState().now,
     rngStreams: () => getState().rng.streams,
@@ -165,6 +176,13 @@ export function createQuery(getState: () => SimState): SimQuery {
     transferStalls: () => Object.values(getState().landside?.stalls ?? {}),
     landCarriers: () => Object.values(getState().landside?.gateArea?.carriers ?? {}),
     landCarrier: (id) => get(getState().landside?.gateArea?.carriers ?? {}, id, 'land-side carrier'),
+    trains: () => Object.values(getState().rail?.trains ?? {}),
+    train: (id) => get(getState().rail?.trains ?? {}, id, 'train'),
+    wagonBaseY: (placeId) => {
+      const state = getState()
+      return wagonBaseY(railLayoutOf(config) as RailLayout, state.rail!.trains[parseWagonPlaceId(placeId).trainId].wagonBoxes, placeId, (id) => state.containers[id].size)
+    },
+    stackers: () => Object.values(getState().rail?.stackers ?? {}),
     landJobs: () => Object.values(getState().landside?.gateArea?.jobs ?? {}),
     holdingPositions: () => Object.values(getState().landside?.holding ?? {}),
     gateQueue: () => getState().landside?.queue ?? [],

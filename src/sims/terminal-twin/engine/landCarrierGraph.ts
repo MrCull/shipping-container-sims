@@ -10,6 +10,7 @@
  *   ►────┬┬┬┬┬┬┬┬─────────┬┬┬┬┬─────────────────►   southern lane, eastbound
  *        ▮▮▮▮▮▮▮▮         parking of the carriers
  *        truck places (trailer towards the carriers, cab towards the gate)
+ *                                 ▭▭▭▭▭▭▭▭▭▭     with trains (#564): the row beside the track, boxes end to end along it
  *   ════ the trucks' roads and the gate (`landsideGraph.ts`)
  *
  * It is a third road graph, separate from the waterside lane graph and from the trucks' roads: a truck stands at the edge of
@@ -38,6 +39,16 @@ const PARKING_SPUR_M = 11
 const SECTION_M = 30
 /** [A] Distance a carrier keeps before and after a conflict point (m): about half its length and a gap. */
 const CLEARANCE_M = 8
+/** [A] The row beside the track (#564): its places lie one behind the other along the track, this far apart (m), for boxes up to 45 ft. */
+export const ROW_PITCH_ALONG_M = 13.7
+/** [A] From the eastbound lane to the row (m): half a carrier each side, a fence and room to steer. */
+const ROW_FROM_LANE_M = 12
+/** [A] From the last parking bay to the first place of the row, and from the row's ends to the ways in and out (m). */
+const ROW_GAP_M = 26
+const ROW_END_M = 13
+/** Block id of the places in the row beside the track: they belong to no block. */
+export const RAIL_ROW_ID = 'RAIL'
+
 /** [A] A carrier is clear of a pad or a trailer once it has driven this far out (m): half a 45 ft box and half its own length. */
 export const CARRIER_CLEAR_M = 12.5
 
@@ -54,7 +65,7 @@ export interface LandCarrierNode {
   id: string
   x: number
   z: number
-  kind: 'lane' | 'pad' | 'place' | 'parking'
+  kind: 'lane' | 'pad' | 'place' | 'parking' | 'row'
   zone: string | null
 }
 
@@ -64,6 +75,8 @@ export interface LandCarrierGraph extends PathGraph {
   out: Record<string, { from: string; to: string; lengthM: number; axis: 'x' | 'z'; zone: string | null }[]>
   pads: LandPadLayout[]
   places: TransferStallLayout[]
+  /** The row of ground places beside the track (#564), west to east; empty without trains. A carrier drives along it, over the boxes. */
+  row: LandPadLayout[]
   /** Pad or place id → its node. */
   nodeOf: Record<string, string>
   /** Carrier id → its parking node. */
@@ -83,6 +96,9 @@ const FIRST_NUMBER = 101
 export const landCarrierId = (index: number): string => `SHC${FIRST_NUMBER + index}`
 
 export const isLandCarrierId = (id: string): boolean => /^SHC1\d\d$/.test(id)
+
+/** A place in the row beside the track (#564): `RL<n>`. */
+export const isRowPlaceId = (id: string): boolean => /^RL\d+$/.test(id)
 
 export const isLandPadId = (id: string): boolean => /-LP\d+$/.test(id)
 
@@ -123,7 +139,10 @@ function build(config: ScenarioConfig, handover: HandoverConfig): LandCarrierGra
   const eastboundZ = r3(westboundZ + LANE_PITCH_M)
   const parkingX0 = Math.max(...places.map((p) => p.x)) + PARKING_GAP_M
   const parking = Array.from({ length: handover.carriers }, (_, k) => ({ id: landCarrierId(k), x: r3(parkingX0 + k * PARKING_PITCH_M) }))
-  const joints = [...new Set([...pads.map((p) => p.x), ...places.map((p) => p.x), ...parking.map((p) => p.x)])].sort((a, b) => a - b)
+  const rowX0 = Math.max(...parking.map((p) => p.x)) + ROW_GAP_M
+  const row: LandPadLayout[] = Array.from({ length: config.rail?.rowPlaces ?? 0 }, (_, k) => ({ id: `RL${k + 1}`, blockId: RAIL_ROW_ID, index: k, x: r3(rowX0 + k * ROW_PITCH_ALONG_M), z: r3(eastboundZ + ROW_FROM_LANE_M) }))
+  const rowEnds = row.length > 0 ? [r3(row[0].x - ROW_END_M), r3(row[row.length - 1].x + ROW_END_M)] : []
+  const joints = [...new Set([...pads.map((p) => p.x), ...places.map((p) => p.x), ...parking.map((p) => p.x), ...rowEnds])].sort((a, b) => a - b)
   const xs: number[] = []
   joints.forEach((x, i) => {
     const pieces = i === 0 ? 1 : Math.ceil((x - joints[i - 1]) / SECTION_M - 1e-9)
@@ -151,7 +170,24 @@ function build(config: ScenarioConfig, handover: HandoverConfig): LandCarrierGra
   for (const p of pads) spur((nodeOf[p.id] = `lc:${p.id}`), p.x, p.z, 'pad', west(p.x), p.id)
   for (const p of places) spur((nodeOf[p.id] = `lc:${p.id}`), p.x, p.z, 'place', east(p.x), `lc:${p.id}`)
   for (const p of parking) spur((parkingNode[p.id] = `lc:${p.id}`), p.x, eastboundZ + PARKING_SPUR_M, 'parking', east(p.x), `lc:${p.id}`)
-  return { layout: { zoneClearanceM: CLEARANCE_M }, nodes, out, pads, places, nodeOf, parkingNode, road: { westboundZ, eastboundZ, x0: xs[0], x1: xs[xs.length - 1] } }
+  // the row beside the track: in and out at both ends, along it over the boxes, either way
+  if (row.length > 0) {
+    const ends = rowEnds.map((x, i) => {
+      const id = `lc:R${i === 0 ? 'W' : 'E'}`
+      node(id, x, row[0].z, 'row', id)
+      edge(east(x), id, `${id}-link`)
+      edge(id, east(x), `${id}-link`)
+      return id
+    })
+    for (const p of row) node((nodeOf[p.id] = `lc:${p.id}`), p.x, p.z, 'row', p.id)
+    const along = [ends[0], ...row.map((p) => nodeOf[p.id]), ends[1]]
+    for (let i = 0; i + 1 < along.length; i++) {
+      const zone = `lc:RS${i}`
+      edge(along[i], along[i + 1], zone)
+      edge(along[i + 1], along[i], zone)
+    }
+  }
+  return { layout: { zoneClearanceM: CLEARANCE_M }, nodes, out, pads, places, row, nodeOf, parkingNode, road: { westboundZ, eastboundZ, x0: xs[0], x1: xs[xs.length - 1] } }
 }
 
 const cache = new WeakMap<ScenarioConfig, LandCarrierGraph | null>()
@@ -207,10 +243,11 @@ export function landCarrierPositionAt(graph: LandCarrierGraph, carrier: Pick<Lan
   return { x: axis('x', node.x), z: axis('z', node.z), lift: axis('lift', carrier.lift) }
 }
 
-/** Where a box stands on a ground pad of a block, waterside (`padPlace`) or landside (#577). `zone` is the pad's conflict zone. */
+/** Where a box stands on a ground pad of a block, waterside (`padPlace`) or landside (#577), or in the row beside the track (#564). `zone` is the pad's conflict zone. */
 export function blockPadPlace(config: ScenarioConfig, id: string): { id: string; zone: string; blockId: string; x: number; z: number } | null {
   const waterside = padPlace(laneGraphOf(config), id)
   if (waterside) return waterside
-  const pad = landCarrierGraphOf(config)?.pads.find((p) => p.id === id)
+  const graph = landCarrierGraphOf(config)
+  const pad = graph?.pads.find((p) => p.id === id) ?? graph?.row.find((p) => p.id === id)
   return pad ? { id: pad.id, zone: pad.id, blockId: pad.blockId, x: pad.x, z: pad.z } : null
 }

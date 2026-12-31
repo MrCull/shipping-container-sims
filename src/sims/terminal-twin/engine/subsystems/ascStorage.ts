@@ -103,6 +103,8 @@ export function freePadFor(ctx: EngineContext, job: AscJob): string | null {
   const x = rowX(block, row)
   const pads: readonly { id: string; blockId: string; index: number; x: number }[] = job.landPad ? (landCarrierGraphOf(ctx.config)?.pads ?? []) : laneGraphOf(ctx.config).pads
   const free = pads.filter((p) => p.blockId === job.blockId && isPlaceFree(state.wtpPads, p.id))
+  // #564: a train's box leaves the last pad for the trucks
+  if (job.trainId !== undefined && free.length < 2) return null
   // #577: a truck that still has a box to drop first never takes the last pad: its own drop may need it
   if (job.landPad && free.length < 2 && state.trucks[job.truckId ?? '']?.legs.some((l) => l.kind === 'drop' && !l.done)) return null
   free.sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x) || a.index - b.index)

@@ -71,7 +71,7 @@ export function predictedPadReady(ctx: Pick<EngineContext, 'state'>): PredictedR
   for (const asc of Object.values(ctx.state.ascs)) {
     const drop = asc.plan.find((p) => p.type === 'AscDroppedAtWtp')
     const job = asc.jobId ? ctx.state.ascJobs[asc.jobId] : null
-    if (!drop || !job || job.kind !== 'retrieve') continue
+    if (!drop || !job || job.kind !== 'retrieve' || job.landPad) continue
     out.push({ source: 'asc', ownerId: asc.blockId, readyAt: drop.at, containerId: job.containerId, exact: true })
   }
   return out

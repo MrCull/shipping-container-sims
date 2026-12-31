@@ -2,6 +2,7 @@
 import TtIcon from '../ui/TtIcon.vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { eventsInvolving, type Fact } from '../../modules/entityInspector'
+import type { InfoPage } from '../../modules/infoPages'
 import { eventMachine, eventWords, statusWords } from '../../modules/plainWords'
 import { buildVesselStatus, formatCountdown } from '../../modules/vesselStatus'
 import { infoPageDef } from '../info/pages'
@@ -23,7 +24,13 @@ const inspected = computed(() => {
 })
 
 const view = computed(() => store.entityView)
-const hasPage = computed(() => !!view.value && !!store.config && infoPageDef({ page: 'machine', id: view.value.id }, store.config) !== null)
+/** The page about what is selected: a train's own, the trains for a reach stacker, else the machine's; null where there is none. */
+const page = computed<InfoPage | null>(() => {
+  if (!view.value || !store.config) return null
+  const { kind, id } = view.value
+  const to: InfoPage = kind === 'train' ? { page: 'train', id } : kind === 'stacker' ? { page: 'trains' } : { page: 'machine', id }
+  return infoPageDef(to, store.config) && to
+})
 
 /** The vessel popup content at the displayed sim time (the view fields refresh a few times a second, the countdown ticks with the clock). */
 const vessel = computed(() => (view.value?.vesselStatus ? buildVesselStatus(view.value.vesselStatus, store.displayTime) : null))
@@ -271,11 +278,11 @@ onBeforeUnmount(() => {
             {{ store.following ? t('inspector.unfollow') : t('inspector.follow') }}
           </button>
           <button
-            v-if="hasPage"
+            v-if="page"
             type="button"
             class="btn"
             data-testid="tt-open-info"
-            @click="info.open({ page: 'machine', id: view.id })"
+            @click="info.open(page)"
           >
             {{ t('info.openPage') }}
           </button>

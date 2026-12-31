@@ -5,6 +5,8 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation, landsideGraphOf, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M, type MotionSegment } from '../engine'
 import { SceneModel } from '../modules/sceneModel'
+import { TRUCK } from '../modules/equipmentDims'
+import { SHELTER_M, shelterAt } from '../modules/truckPlaceSigns'
 import { BOGIE_M, FRONT_AXLE_M, KINGPIN_M, roundedPath } from '../modules/truckPath'
 import { presets } from '../scenario/presets'
 import { fixtures } from '../scenario/fixtures'
@@ -147,5 +149,26 @@ describe.each([
     }
     expect(poses).toBeGreaterThan(0)
     expect(clashes).toEqual([])
+  })
+})
+
+describe('the truck places beside the gate (#577)', () => {
+  it("have drivers' shelters that no truck touches as it backs in or drives off", { timeout: 60_000 }, () => {
+    const { model, trucks } = play(fixtures['trucks-beside-the-gate'])
+    const shelters = model.landside!.stalls.map(shelterAt)
+    let nearest = Infinity
+    for (const [id, legs] of trucks) {
+      for (let t = legs[0].t0; t <= legs[legs.length - 1].t1; t += 0.5) {
+        const p = model.truckPose(id, t)
+        if (!p.visible) continue
+        const at = (u: number) => {
+          const [behind, ahead, turned] = [Math.min(u, TRUCK.couplingX), Math.max(0, u - TRUCK.couplingX), p.yaw + p.articulationRad]
+          return { x: p.x + behind * Math.cos(p.yaw) + ahead * Math.cos(turned), z: p.z - behind * Math.sin(p.yaw) - ahead * Math.sin(turned) }
+        }
+        for (let u = TRUCK.rearX; u <= TRUCK.frontX; u += 0.4) for (const s of shelters) nearest = Math.min(nearest, Math.hypot(at(u).x - s.x, at(u).z - s.z))
+      }
+    }
+    expect(trucks.size).toBeGreaterThan(0)
+    expect(nearest).toBeGreaterThan(TRUCK.width / 2 + (SHELTER_M / 2) * Math.SQRT2)
   })
 })

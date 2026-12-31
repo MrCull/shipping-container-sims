@@ -221,6 +221,7 @@ export function buildLandsideSummary(k: LandsideKpiReport | null | undefined): L
   if (k.appointments)
     rows.push(
       { id: 'appointmentsBooked', value: k.appointments.booked, unit: 'count' },
+      ...(k.appointments.moved === undefined ? [] : [{ id: 'appointmentsMoved', value: k.appointments.moved, unit: 'count' as const }]),
       { id: 'appointmentsRejected', value: k.appointments.rejected, unit: 'count' },
       { id: 'appointmentsDelayed', value: k.appointments.delayed, unit: 'count' },
     )

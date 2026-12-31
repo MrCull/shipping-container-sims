@@ -1,0 +1,88 @@
+{
+  "asset": "loco-eu",
+  "kind": "train-loco",
+  "machine": "Vossloh Euro 4000, Spanish class 335",
+  "dimensions": {
+    "boundsMin": [
+      -11.51,
+      -0.03,
+      -1.517
+    ],
+    "boundsMax": [
+      11.51,
+      4.263,
+      1.517
+    ],
+    "overBuffersM": 23.02,
+    "widthM": 2.85,
+    "heightM": 4.264,
+    "bogieCentresM": 14.6,
+    "bogieWheelbaseM": 3.6,
+    "wheelM": 1.067
+  },
+  "axes": {
+    "up": "+Y",
+    "forward": "+X",
+    "origin": "middle of the vehicle on the top of the rail"
+  },
+  "nodes": [
+    {
+      "name": "LOD0",
+      "role": "lod"
+    },
+    {
+      "name": "body",
+      "role": "mesh"
+    },
+    {
+      "name": "bogie",
+      "role": "mesh"
+    },
+    {
+      "name": "glass",
+      "role": "mesh"
+    },
+    {
+      "name": "LOD1",
+      "role": "lod"
+    },
+    {
+      "name": "far",
+      "role": "mesh"
+    }
+  ],
+  "travelLimits": {},
+  "attachPoints": [
+    {
+      "name": "bogie",
+      "x": 7.3
+    },
+    {
+      "name": "bogie",
+      "x": -7.3
+    }
+  ],
+  "groundContact": {
+    "y": 0,
+    "points": [],
+    "note": "y 0 is the top of the rail"
+  },
+  "provenance": [
+    {
+      "fact": "measures",
+      "tag": "V",
+      "source": "Railway Gazette International, July 2006, table II"
+    },
+    {
+      "fact": "shape and small parts",
+      "tag": "A",
+      "source": "known shape of the machine; no photograph was read or copied"
+    }
+  ],
+  "triangles": {
+    "body": 35044,
+    "bogie": 18296,
+    "glass": 144,
+    "far": 8572
+  }
+}

@@ -8,14 +8,16 @@ import type { SceneModel } from '../sceneModel'
 import { ascKind } from './asc'
 import { hatchKind } from './hatch'
 import { shcKind } from './shc'
+import { stackerKind } from './stacker'
 import { stsKind } from './sts'
+import { trainKind } from './train'
 import { truckKind } from './truck'
 import type { EquipmentKindDef } from './types'
 import { vesselKind } from './vessel'
 
 export type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 
-export const EQUIPMENT_KINDS = [stsKind, shcKind, ascKind, truckKind, vesselKind, hatchKind] as const
+export const EQUIPMENT_KINDS = [stsKind, shcKind, ascKind, truckKind, vesselKind, hatchKind, trainKind, stackerKind] as const
 
 export type EquipmentKind = (typeof EQUIPMENT_KINDS)[number]['kind']
 

@@ -1,6 +1,6 @@
 # Architecture: layers, folders, data flow, determinism
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this when you need to know where code belongs, what may import what, how a scenario becomes pixels on screen,
 or what you must not break to keep runs reproducible. It is the map; the loop itself is in
@@ -82,6 +82,8 @@ engine/
 ├── reservations.ts     Conflict-zone time windows: earliestStart, reserve, mergeWindows, overlap checks
 ├── laneGraph.ts        Waterside one-way lane graph + shortest paths (cached per config)
 ├── landCarrierGraph.ts Truck places, landside pads and the road of the shuttles that serve trucks (#577)
+├── railLayout.ts       Track, row of ground places, wagon places (#564)
+├── trainPlan.ts        Which box fits where on a train (#564)
 ├── landsideGraph.ts    Landside roads, gate lanes, stalls, holding positions (cached per config)
 ├── yardLayout.ts       Block geometry, slot ids, candidateSlots, ASC rail segments, transfer stalls (pure)
 ├── yardIndex.ts        Derived yard lookups (by block, by column), stackSpansOf, stackTopsOf
@@ -123,6 +125,7 @@ engine/
     ├── empties.ts      Empty allocation for load packages
     ├── transshipment.ts Dwell then TransshipmentReady
     ├── landCarriers.ts Shuttles between the truck places and the landside pads (#577)
+    ├── trains.ts       Trains, bookings and reach stackers (#564)
     ├── landside.ts     Trucks: arrivals, gate, stall admission, holding, interchange, exit
     ├── prefill.ts      Pre-run driver of a pre-filled start
     └── warmUp.ts       Warm-up start: KPI restart at WarmUpEnded

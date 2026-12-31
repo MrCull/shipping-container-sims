@@ -78,8 +78,8 @@ const facts = computed(() => [
         class="note"
         data-testid="tt-info-for-trucks"
       >
-        {{ t('info.shc.forTrucks', { n: forTrucks }) }}
-        <InfoLink :to="{ panel: 'gate', view: 'overview' }">
+        {{ t(store.config?.rail ? 'info.shc.forTrucksTrains' : 'info.shc.forTrucks', { n: forTrucks }) }}
+        <InfoLink :to="{ panel: 'gate', view: store.config?.rail ? 'land' : 'overview' }">
           {{ t('info.shc.forTrucksLink') }}
         </InfoLink>
       </p>

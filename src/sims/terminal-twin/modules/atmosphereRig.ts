@@ -7,11 +7,13 @@
 import * as THREE from 'three'
 import { setStackDaylight } from './stackShade'
 import { floodMapOf, setFloodGlow, useFloodMap, useQuayStrip } from './floodlight'
+import { LOCO } from './trainModels'
 import { Headlights, QuayStrip } from './workLights'
 import { SHC, TRUCK } from './equipmentDims'
 import { ambientIntensity, type Lighting } from './atmosphere'
 import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
+import { glowTexture } from './glowTexture'
 import { MAX_MASTS, mastSpots } from './infrastructureLayout'
 import { EnvironmentCache, environmentIntensity, skyColours } from './skyEnvironment'
 import { createSkyDome, createSkyUniforms, setDisplayColour } from './skyDome'
@@ -70,20 +72,8 @@ function buildSkyTexture(pmrem: THREE.PMREMGenerator, mode: Lighting['mode']): T
   return target.texture
 }
 
-function glowTexture(): THREE.Texture | null {
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-  g.addColorStop(0, 'rgba(255,236,190,1)')
-  g.addColorStop(0.25, 'rgba(255,200,120,0.55)')
-  g.addColorStop(1, 'rgba(255,170,80,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 64, 64)
-  return new THREE.CanvasTexture(canvas)
-}
+/** From the middle of a reach stacker to the lamps at either end (m). */
+const STACKER_BUMPER_M = 4.2
 
 export class AtmosphereRig {
   readonly sun = new THREE.DirectionalLight('#fff4e0', 2.2)
@@ -313,6 +303,15 @@ export class AtmosphereRig {
       const nose = p.x + Math.cos(p.yaw) * TRUCK.couplingX + Math.cos(yaw) * (TRUCK.frontX - TRUCK.couplingX)
       const noseZ = p.z - Math.sin(p.yaw) * TRUCK.couplingX - Math.sin(yaw) * (TRUCK.frontX - TRUCK.couplingX)
       lights.put(nose, noseZ, yaw)
+    }
+    for (const id of model.stackerIds) {
+      const p = model.stackerPose(id, t)
+      for (const yaw of [p.yaw, p.yaw + Math.PI]) lights.put(p.x + Math.cos(yaw) * STACKER_BUMPER_M, p.z - Math.sin(yaw) * STACKER_BUMPER_M, yaw)
+    }
+    const { rail } = model
+    for (const id of rail ? model.trainIds : []) {
+      const offset = model.trainOffset(id, t)
+      if (rail && offset !== null) lights.put(rail.trainX0 + rail.trainM + offset + 2 * LOCO.flat.halfM, rail.trackZ, 0)
     }
     lights.end()
     this.equipCount = n

@@ -8,17 +8,18 @@ import TtButton from '../ui/TtButton.vue'
 import TtTabs from '../ui/TtTabs.vue'
 import { boxesInBay, worstBay, type YardBlock, type YardBox } from '../../modules/yardBlocks'
 import { BOX_COLOURS, boxClass, boxKey, daysInYard, type BoxColour } from '../../modules/yardBoxColours'
+import { trainName } from '../../modules/trainText'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ block: YardBlock; nowS: number; /** A box to show: its bay end on, and the box marked. */ show?: { id: string } | null }>()
+const props = defineProps<{ block: YardBlock; nowS: number; nextTrainId: string | null; /** A box to show: its bay end on, and the box marked. */ show?: { id: string } | null }>()
 const store = useTwinStore()
 const info = useInfoStore()
 
 const by = ref<BoxColour>('dig')
 const colours = BOX_COLOURS.map((id) => ({ id, label: t(`info.yard.colour.${id}`) }))
-const key = computed(() => boxKey(by.value, props.block.tiers))
+const key = computed(() => boxKey(by.value, props.block.tiers, props.nextTrainId !== null))
 
 const bay = ref(1)
 const bayView = ref<HTMLElement | null>(null)
@@ -51,7 +52,7 @@ const rows = computed(() => {
   for (const b of props.block.boxes) out[b.row - 1].boxes.push(b)
   return out
 })
-const colour = (b: YardBox): string => `box-${boxClass(by.value, b, props.nowS)}`
+const colour = (b: YardBox): string => `box-${boxClass(by.value, b, props.nowS, props.nextTrainId)}`
 
 const inBay = computed(() => boxesInBay(props.block, bay.value))
 const cells = computed(() => {
@@ -65,7 +66,7 @@ const inItsWay = computed(() => new Set(pointedBox.value?.over ?? []))
 const mark = (b: YardBox) => ({ pointed: b.id === pointed.value, over: inItsWay.value.has(b.id) })
 function say(b: YardBox): string {
   const ship = store.config?.vessels.find((v) => v.id === b.vesselId)?.name ?? ''
-  const wanted = b.inWay === null ? t('info.yard.box.rest') : b.inWay === 0 ? t('info.yard.box.clear', { ship }) : t('info.yard.box.dig', { ship, n: b.inWay, boxes: b.over.join(', ') })
+  const wanted = b.inWay === null ? (b.trainId !== null ? t('info.yard.box.train', { train: trainName(b.trainId, store.config!) }) : t('info.yard.box.rest')) : b.inWay === 0 ? t('info.yard.box.clear', { ship }) : t('info.yard.box.dig', { ship, n: b.inWay, boxes: b.over.join(', ') })
   return t('info.yard.boxAt', {
     box: b.id,
     row: b.row,

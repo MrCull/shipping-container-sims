@@ -6,7 +6,7 @@ copies everything into assets/models/). Direct use:
     python build.py --out <staging dir> [--only containers] [--no-previews]
     blender --background --python build.py -- --out <staging dir>
 
-Groups: containers, hero, hero-equipment, shc, asc, sts, trucks, vessels, infrastructure (needs --vessel-classes <json>: the engine class table + bay grid). Writes, under <staging>/shc/: shc.glb, shc.meta.json, previews/shc-<view>.webp.
+Groups: containers, hero, hero-equipment, shc, asc, sts, trucks, vessels, trains, infrastructure (needs --vessel-classes <json>: the engine class table + bay grid). Writes, under <staging>/shc/: shc.glb, shc.meta.json, previews/shc-<view>.webp.
 Writes, under <staging>/sts/:
     sts-malaccamax.glb / .meta.json   rigged Malaccamax quay crane (LOD0-2)
     sts-super-post-panamax.glb / .meta.json   the same rig, Super Post-Panamax class (43 m lift, 65 m outreach, #303)
@@ -51,10 +51,13 @@ from tt_assets import vessels as VS  # noqa: E402
 from tt_assets import truck as TR  # noqa: E402
 from tt_assets import truck_meta as TM  # noqa: E402
 from tt_assets import infrastructure as INF  # noqa: E402
+from tt_assets import ballast as BL  # noqa: E402
+from tt_assets import rail_kit as RK  # noqa: E402
+from tt_assets import trains as TN  # noqa: E402
 from tt_assets import infrastructure_meta as INFM  # noqa: E402
 
 FONTS = os.path.join(HERE, 'fonts')
-GROUPS = ('containers', 'hero', 'hero-equipment', 'shc', 'asc', 'sts', 'vessels', 'trucks', 'infrastructure')
+GROUPS = ('containers', 'hero', 'hero-equipment', 'shc', 'asc', 'sts', 'vessels', 'trucks', 'infrastructure', 'trains')
 from tt_assets import sts as STS  # noqa: E402
 from tt_assets import sts_atlas as STSA  # noqa: E402
 
@@ -582,6 +585,70 @@ def build_infrastructure(out_dir, previews=True, samples=24):
             B.render_preview(cam, INF.gv(loc), INF.gv(tgt), os.path.join(preview_dir, f'{name}-{i + 1}.webp'), samples=samples)
 
 
+def build_trains(out_dir, previews=True, samples=48):
+    """Locomotives, wagons and track (#564): each mesh baked to its own colour, occlusion-roughness-metal and normal map."""
+    os.makedirs(os.path.join(out_dir, 'previews'), exist_ok=True)
+    tmp = os.path.join(out_dir, '.work')
+    os.makedirs(tmp, exist_ok=True)
+    only = os.environ.get('TT_TRAINS_ONLY', '').split(',')
+    makers = {'loco-eu': lambda: TN.loco_models('loco-eu'), 'loco-na': lambda: TN.loco_models('loco-na'), 'wagon-flat': TN.wagon_models, 'wagon-well': TN.well_models, 'track-iberian': lambda: TN.track_models(TN.RAIL_IBERIAN_M), 'track-standard': lambda: TN.track_models(TN.RAIL_STANDARD_M)}
+    for name, make in makers.items():
+        if only != [''] and name not in only:
+            continue
+        track = name.startswith('track')
+        photos = {}
+        if track:
+            for kind in ('colour', 'normal'):
+                photos[kind] = os.path.join(tmp, f'{name}-{kind}.png')
+                BL.photograph(photos[kind], *TN.BED, 1024, TN.RAIL_IBERIAN_M if name == 'track-iberian' else TN.RAIL_STANDARD_M, kind)
+        B.reset_scene()
+        root = B.empty(name)
+        lods = {'LOD0': B.empty('LOD0', root)}
+        triangles = {'LOD0': 0}
+        ready = []
+        for part, (kit, size, livery) in make().items():
+            level = 'LOD1' if part == 'far' else 'LOD0'
+            if level not in lods:
+                lods[level] = B.empty(level, root)
+                triangles[level] = 0
+            obj = kit.to_object(part)
+            triangles[part] = kit.triangles
+            ready.append((obj, part, size, livery, lods[level]))
+        for obj, part, size, livery, _ in ready:
+            for other, *_rest in ready:
+                other.hide_render = other is not obj
+            if size:
+                print(f'[trains] baking {name} {part}, {triangles[part]} triangles', flush=True)
+                RK.bake(obj, f'{name}-{part}', size, livery)
+            else:
+                for a in ('Tint', 'Pbr', 'Livery'):
+                    obj.data.attributes.remove(obj.data.attributes[a])
+        lo, hi = [1e9] * 3, [-1e9] * 3
+        for obj, *_rest in ready:
+            for v in obj.data.vertices:
+                q = (v.co.x, v.co.z, -v.co.y)
+                lo, hi = [min(a, b) for a, b in zip(lo, q)], [max(a, b) for a, b in zip(hi, q)]
+        for obj, _p, _s, _l, parent in ready:
+            obj.parent = parent
+        if track:
+            quad = bpy.data.meshes.new('ballast')
+            half = TN.BED[1] / 2
+            quad.from_pydata([(0, -half, 0), (TN.BED[0], -half, 0), (TN.BED[0], half, 0), (0, half, 0)], [], [(0, 1, 2, 3)])
+            uv = quad.uv_layers.new(name='UVMap')
+            for i, at in enumerate(((0, 0), (1, 0), (1, 1), (0, 1))):
+                uv.data[i].uv = at
+            maps = {'colour': B.load_image(photos['colour']), 'normal': B.load_image(photos['normal'], non_color=True)}
+            quad.materials.append(RK.map_material(f'{name}-ballast', maps))
+            bed = bpy.data.objects.new('ballast', quad)
+            bpy.context.scene.collection.objects.link(bed)
+            bed.parent = lods['LOD0']
+            triangles['ballast'] = 2
+        glb = os.path.join(out_dir, f'{name}.glb')
+        B.export_glb(root, glb, image_quality=84)
+        write_json(os.path.join(out_dir, f'{name}.meta.json'), TN.sidecar(name, triangles, ([round(v, 3) for v in lo], [round(v, 3) for v in hi])))
+        print(f'[trains] {name}: {triangles}, {os.path.getsize(glb) // 1024} KB', flush=True)
+
+
 def main(argv):
     p = argparse.ArgumentParser(description='Generate Terminal Twin assets with Blender (bpy).')
     p.add_argument('--out', required=True, help='staging directory')
@@ -606,6 +673,8 @@ def main(argv):
         build_sts(os.path.join(args.out, 'sts'), previews=not args.no_previews, samples=args.samples)
     if 'trucks' in groups:
         build_trucks(os.path.join(args.out, 'trucks'), previews=not args.no_previews, samples=args.samples)
+    if 'trains' in groups:
+        build_trains(os.path.join(args.out, 'trains'), previews=not args.no_previews, samples=args.samples)
     if 'infrastructure' in groups:
         build_infrastructure(os.path.join(args.out, 'infrastructure'), previews=not args.no_previews, samples=min(args.samples, 32))
     if 'vessels' in groups:

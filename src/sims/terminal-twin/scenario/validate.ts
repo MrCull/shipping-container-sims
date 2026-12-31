@@ -94,6 +94,7 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   if (peak > lim.trucksPerHour) err('setup.check.trucks', { max: lim.trucksPerHour })
   for (const detail of stallReverseProblems(config)) err('setup.check.stallReverse', { detail })
   for (const detail of handoverProblems(config)) err('setup.check.handover', { detail })
+  for (const detail of railProblems(config)) err('setup.check.rail', { detail })
   const mode = config.yardStart?.mode
   const ready = config.yardStart?.importsReadyPct
   if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
@@ -138,6 +139,36 @@ function handoverProblems(config: ScenarioConfig): string[] {
   }
   count('places', 40)
   count('carriers', 40)
+  if (h.fetchAhead !== undefined && typeof h.fetchAhead !== 'boolean') out.push(`fetchAhead must be true or false, got ${String(h.fetchAhead)}`)
+  return out
+}
+
+/** #564: what is wrong with `rail`. */
+function railProblems(config: ScenarioConfig): string[] {
+  const r = config.rail
+  if (r === undefined) return []
+  const out: string[] = []
+  if (!config.landside?.handover) out.push('trains need landside.handover: its shuttle carriers run the boxes between the blocks and the track')
+  const count = (name: 'wagons' | 'boxesIn' | 'boxesOut' | 'rowPlaces' | 'stackers' | 'days' | 'tracks', min: number, max: number) => {
+    const v = r[name]
+    if (v !== undefined && !(Number.isInteger(v) && v >= min && v <= max)) out.push(`${name} must be a whole number from ${min} to ${max}, got ${String(v)}`)
+  }
+  count('wagons', 1, 40)
+  count('boxesIn', 0, 160)
+  count('boxesOut', 0, 160)
+  count('stackers', 1, 4)
+  count('rowPlaces', 1, 60)
+  count('days', 1, 14)
+  count('tracks', 1, 4)
+  if (r.rowPlaces < 3 * r.stackers) out.push(`rowPlaces must be at least 3 for each reach stacker, got ${r.rowPlaces} for ${r.stackers}`)
+  if (r.wagonType !== 'flat-60' && r.wagonType !== 'well-40') out.push(`wagonType must be flat-60 or well-40, got ${String(r.wagonType)}`)
+  if (r.maxStack !== 1 && r.maxStack !== 2) out.push(`maxStack must be 1 or 2, got ${String(r.maxStack)}`)
+  if (r.wagonType === 'well-40' && r.maxStack !== 2) out.push('well-40 wagons carry two layers of boxes, which the lines around this terminal do not allow (maxStack 1)')
+  if (r.timetable.length === 0) out.push('timetable must have at least one train')
+  const clock = (s: number) => Number.isFinite(s) && s >= 0 && s < 86_400
+  if (r.timetable.some((x) => !clock(x.arriveClockS) || !clock(x.departClockS))) out.push('timetable times must be seconds after midnight, below 86400')
+  for (const name of ['listClosesS', 'readyS', 'placingS', 'checksS', 'connectorS'] as const) if (r[name] !== undefined && !(r[name] >= 0)) out.push(`${name} must be 0 or more, got ${String(r[name])}`)
+  if (r.liftsPerHour !== undefined && !(r.liftsPerHour >= 1 && r.liftsPerHour <= 40)) out.push(`liftsPerHour must be from 1 to 40, got ${String(r.liftsPerHour)}`)
   return out
 }
 
@@ -167,6 +198,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.loadReleaseAhead',
   'setup.check.stallReverse',
   'setup.check.handover',
+  'setup.check.rail',
   'setup.check.importsReady',
   'setup.check.modeNoSts',
   'setup.check.modeNoBlocks',

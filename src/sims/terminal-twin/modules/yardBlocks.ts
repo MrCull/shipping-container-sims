@@ -5,6 +5,7 @@
  * the 3D view (the engine runs ahead of it): a box is where its custody history had it then.
  */
 import { blockersOf, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
+import { leavesBy, type CarrierKind } from './carrierKind'
 import { compareKeys, loadSequenceKey } from '../scenario/exportYard'
 import type { ScenarioConfig } from '../scenario/types'
 import type { CraneLog } from './craneWork'
@@ -37,6 +38,9 @@ export interface YardBox {
   /** Those boxes, and the ship that wants it. */
   over: string[]
   vesselId: string | null
+  /** What takes it away, and its train. */
+  leavesBy: CarrierKind
+  trainId: string | null
 }
 
 export interface DigBox {
@@ -64,6 +68,11 @@ export interface YardBlock {
   toDig: number
   calledToDig: number
   lifts: number
+  /** Boxes the next train takes from here, and those of them with others on top (#564). */
+  forTrain: number
+  trainToDig: number
+  /** Boxes the trains after it take from here. */
+  forLaterTrains: number
   /** The next boxes to dig out, those called for first. */
   next: DigBox[]
   /** Seconds quay cranes stood waiting for boxes from here: in the period, and in each of the last whole hours. */
@@ -96,6 +105,8 @@ export interface YardData {
   cranes: YardCranesData
   /** Boxes still to come off the ships at the quay. */
   toCome: number
+  /** The train that takes the next boxes: the one at the track, else the next to come. Null without trains. */
+  nextTrainId: string | null
 }
 
 /** Slot ids repeat from second to second, and reading one is the slowest step of a walk over every box. */
@@ -175,6 +186,8 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
   const stalls = q.transferStalls()
   const landPads = landCarrierGraphOf(config)?.pads ?? []
 
+  const nextTrainId = q.trains().find((x) => x.departedAt === null || x.departedAt > nowS)?.id ?? null
+
   const blocks = q.yardBlocks().map((b): YardBlock => {
     const slots = byBlock.get(b.id) ?? []
     const place = (bay: number, row: number, tier: number): number => ((bay - 1) * b.rows + row - 1) * b.tiers + tier - 1
@@ -183,6 +196,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
     const inTheWay = new Set<string>()
     const digs: (DigBox & { key: number[] })[] = []
     let [wanted, taken, onTop, onOwnKind] = [0, 0, 0, 0]
+    let [forTrain, trainToDig, forLaterTrains] = [0, 0, 0]
     const group = (id: string): string => ((log.givenAt.get(id) ?? 0) > nowS ? yardGroupKey({ ...yardBoxView(boxes.get(id)!), direction: 'STORAGE' }) : groupOf(boxes.get(id)!))
     const out = slots.map((s): YardBox => {
       const id = s.containerId!
@@ -204,7 +218,12 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
         for (const other of blockers) inTheWay.add(other)
         if (inWay > 0) digs.push({ id, inWay, vesselId: booking.vesselId, stsId: loading.get(id)?.stsId ?? null, called: loading.get(id)?.called ?? false, key: booking.key })
       }
-      return { id, bay: s.bay, row: s.row, tier: s.tier, span: s.span, kind: kindOf(box), sinceS: ages.get(id) ?? box.custodyHistory.find((r) => r.owner.kind === 'yardSlot')!.t, inWay, over: blockers, vesselId: inWay === null ? null : booking!.vesselId }
+      const trainId = box.props.outbound.kind === 'rail' ? box.props.outbound.id! : null
+      if (trainId !== null && trainId === nextTrainId) {
+        forTrain++
+        if (blockersOf({ yardSlots }, s).length > 0) trainToDig++
+      } else if (trainId !== null) forLaterTrains++
+      return { id, bay: s.bay, row: s.row, tier: s.tier, span: s.span, kind: kindOf(box), sinceS: ages.get(id) ?? box.custodyHistory.find((r) => r.owner.kind === 'yardSlot')!.t, inWay, over: blockers, vesselId: inWay === null ? null : booking!.vesselId, leavesBy: leavesBy(box.props, box.full), trainId }
     })
     digs.sort((x, y) => Number(y.called) - Number(x.called) || (leaveS(x.id) === leaveS(y.id) ? compareKeys(x.key, y.key) : leaveS(x.id) - leaveS(y.id)))
     const flow = log.flows.get(b.id)
@@ -226,6 +245,9 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
       toDig: digs.length,
       calledToDig: digs.filter((d) => d.called).length,
       lifts: inTheWay.size,
+      forTrain,
+      trainToDig,
+      forLaterTrains,
       next: digs.slice(0, NEXT_BOXES).map(({ id, inWay, vesselId, stsId, called }) => ({ id, inWay, vesselId, stsId, called })),
       waitS: cranes.blocks.find((x) => x.id === b.id)?.waitS ?? 0,
       hourlyWaitS: hourlyWaits.map((w) => w.get(b.id) ?? 0),
@@ -248,7 +270,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
   })
   let toCome = 0
   for (const p of q.workPackages()) if (p.kind === 'discharge' && atQuay.has(p.vesselId)) toCome += p.containerIds.filter((id) => aboard.has(id)).length
-  return { nowS, periodS, blocks, cranes, toCome }
+  return { nowS, periodS, blocks, cranes, toCome, nextTrainId }
 }
 
 // ---- Reading a block ----
@@ -285,7 +307,7 @@ export const ownKind = (blocks: readonly YardBlock[]): number | null => {
 }
 
 /** The columns of the table of blocks, all of which sort it. */
-export const BLOCK_COLUMNS = ['block', 'waited', 'dig', 'wanted', 'full', 'truck'] as const
+export const BLOCK_COLUMNS = ['block', 'waited', 'dig', 'wanted', 'train', 'full', 'truck'] as const
 export type BlockColumn = (typeof BLOCK_COLUMNS)[number]
 
 const VALUE: Record<BlockColumn, ((b: YardBlock) => number | null) | null> = {
@@ -293,6 +315,7 @@ const VALUE: Record<BlockColumn, ((b: YardBlock) => number | null) | null> = {
   waited: (b) => b.waitS,
   dig: (b) => b.toDig,
   wanted: (b) => b.wanted,
+  train: (b) => b.forTrain,
   full: (b) => b.fill,
   truck: (b) => (b.trucks > 0 ? b.truckS / b.trucks : null),
 }
@@ -311,19 +334,23 @@ export interface YardStack {
   worst: YardBox
   top: YardBox
   oldest: YardBox
+  /** The box that leaves by train, of the next one if there is one; else the top box. */
+  leaving: YardBox
 }
 
-export function stacksOf(block: Pick<YardBlock, 'boxes'>): YardStack[] {
+export function stacksOf(block: Pick<YardBlock, 'boxes'>, nextTrainId: string | null = null): YardStack[] {
+  const byTrain = (b: YardBox): number => (b.trainId === null ? 0 : b.trainId === nextTrainId ? 2 : 1)
   const stacks = new Map<string, YardStack>()
   const weight = (b: YardBox): number => b.inWay ?? -1
   for (const b of block.boxes) {
     const key = `${b.bay}:${b.row}`
     const s = stacks.get(key)
     if (!s) {
-      stacks.set(key, { bay: b.bay, row: b.row, span: b.span, worst: b, top: b, oldest: b })
+      stacks.set(key, { bay: b.bay, row: b.row, span: b.span, worst: b, top: b, oldest: b, leaving: b })
       continue
     }
     if (b.tier > s.top.tier) s.top = b
+    if (byTrain(b) > byTrain(s.leaving) || (byTrain(b) === byTrain(s.leaving) && b.tier > s.leaving.tier)) s.leaving = b
     if (b.sinceS < s.oldest.sinceS) s.oldest = b
     if (weight(b) > weight(s.worst)) s.worst = b
     if (b.span > s.span) s.span = b.span

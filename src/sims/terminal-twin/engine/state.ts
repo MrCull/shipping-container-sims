@@ -12,7 +12,9 @@ import type { MotionSegment } from './kinematics'
 import { createHatchPanels, hatchEnabled, hatchLaydownProblems } from './hatch'
 import { laneGraphOf, validateLaneLayout } from './laneGraph'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
+import { DAY_S, kpiClockOf } from './kpi/clock'
 import { landCarrierGraphOf } from './landCarrierGraph'
+import { FIRST_TRAIN_S, railDefaults, railLayoutOf, sectionMiddle, type RailLayout } from './railLayout'
 import type { Reservation } from './reservations'
 import { halfPlaceId } from './twinPositions'
 import { nextRandom, streamSeedState, type RngStreams } from './rng'
@@ -28,7 +30,7 @@ import type { BoomMode, ContainerSize, ScenarioConfig, SubsystemMode, SubsystemM
 import { vesselSlotId as makeVesselSlotId, type CellHalf } from '../scenario/vesselClasses'
 
 /** Kinds of custody owner. `external`: the box left the terminal on a truck (id = the truck). */
-export type CustodyKind = 'vesselSlot' | 'sts' | 'groundPosition' | 'shc' | 'wtpPad' | 'asc' | 'yardSlot' | 'truck' | 'external'
+export type CustodyKind = 'vesselSlot' | 'sts' | 'groundPosition' | 'shc' | 'wtpPad' | 'asc' | 'yardSlot' | 'truck' | 'wagon' | 'stacker' | 'external'
 
 export interface CustodyRef {
   kind: CustodyKind
@@ -382,6 +384,8 @@ export interface AscJob {
    * carriers bring boxes to and fetch them from. A retrieval keeps the `truckId` that is coming for the box.
    */
   landPad?: true
+  /** The train a retrieval to a landside pad is for (#564). */
+  trainId?: string
 }
 
 /** Stack heights of a block. Claimed slots count: a slot is claimed when allocated, stacked later. */
@@ -597,20 +601,102 @@ export interface LandCarrierState {
   plan: LandCarrierPlannedEvent[]
 }
 
-/** A box a land-side carrier moves (#577): off a truck to a block's landside pad (`drop`), or from such a pad onto a truck (`pick`). */
+/**
+ * A box a land-side carrier moves: off a truck to a block's landside pad (`drop`), or from such a pad onto a truck (`pick`, #577);
+ * for a train (#564) out of the row beside the track, or into it.
+ */
 export interface LandJob {
   id: string
   kind: 'drop' | 'pick'
-  truckId: string
+  /** Null for a train's box. */
+  truckId: string | null
+  trainId?: string
+  /** A train's box: since when it could be fetched. */
+  readyAt?: number
   containerId: string
   /** The landside pad: chosen by `landCarrierDispatch` for a drop (null until then), where the ASC put the box for a pick. */
   padId: string | null
-  /** The truck place, once a carrier has the job (the truck of a drop may be gone before its box is on the pad). */
+  /** The truck place, or the place in the row beside the track. For a truck set once a carrier has the job (the truck of a drop may be gone before its box is on the pad). */
   placeId: string | null
   /** The carrier that took the job (null = open). */
   carrierId: string | null
   /** The carrier has lifted the box. */
   picked: boolean
+}
+
+/**
+ * A train's day (#564): planned → list-closed (its boxes have places) → arrived (placed and checked) → working → checking
+ * (the last box is on) → ready → departed.
+ */
+export type TrainStatus = 'planned' | 'list-closed' | 'arrived' | 'working' | 'checking' | 'ready' | 'departed'
+
+/**
+ * A box of a train. `in` (it brought it): aboard → lifting → row (beside the track) → moving (to a block) → yard.
+ * `out` (it takes it away): booked → called (its yard crane is told) → pad (at the block's landside end) → moving → row →
+ * lifting → aboard.
+ */
+export interface TrainBox {
+  containerId: string
+  way: 'in' | 'out'
+  stage: 'aboard' | 'lifting' | 'row' | 'moving' | 'yard' | 'booked' | 'called' | 'pad'
+  /** Its wagon place (`wagonPlaceId`); null until the load plan is made. */
+  placeId: string | null
+  /** The reach stacker whose section the place is in. */
+  section: number
+  /** The place kept for it in the row beside the track. */
+  rowPlaceId: string | null
+}
+
+export interface TrainState {
+  id: string
+  status: TrainStatus
+  arriveS: number
+  departS: number
+  listClosesS: number
+  /** It must be ready by then. */
+  deadlineS: number
+  arrivedAt: number | null
+  workStartedAt: number | null
+  /** The last lift was done. */
+  workDoneAt: number | null
+  readyAt: number | null
+  departedAt: number | null
+  /** No more boxes go on: those that are not on their way to a wagon take the next train. */
+  loadingClosed: boolean
+  /** In booking order, then in loading order. */
+  boxes: Record<string, TrainBox>
+  /** What stands on the wagons: wagon place → box. */
+  wagonBoxes: Record<string, string>
+  /** Boxes that were booked on it and missed it. */
+  missed: string[]
+  lifts: number
+  /** Metres the train stands from its place along the track (axis x), while it comes and goes. */
+  motion: MotionSegment[]
+}
+
+/** `fetching` until it has the box, `carrying` until the box is down, then `idle` once the arm is back. */
+export type StackerStatus = 'idle' | 'fetching' | 'carrying'
+
+/** A reach stacker (#564). It lifts between the wagons and the row beside the track, in its own section of the pad. */
+export interface StackerState {
+  id: string
+  section: number
+  status: StackerStatus
+  /** Position along its lane at the end of the current lift (m). */
+  x: number
+  carrying: string | null
+  lift: { trainId: string; containerId: string; from: string; to: string } | null
+  /** Axes x (along the lane), turn (degrees: 0 = towards the row, 180 = towards the track), reach (m) and lift (m). */
+  motion: MotionSegment[]
+  lifts: number
+  busyS: number
+}
+
+export interface RailState {
+  rngState: number
+  /** In order of arrival. */
+  trains: Record<string, TrainState>
+  stackers: Record<string, StackerState>
 }
 
 export interface GateAreaState {
@@ -641,13 +727,15 @@ export interface Appointment {
   transaction: TruckTransactionKind
   /** The job first asked for, when it could not be done at that time and was swapped while booking (#525). */
   askedFor?: TruckTransactionKind
+  /** The window first asked for, when it was full and the truck got another one (`moveWithinS`). */
+  askedWindow?: number
 }
 
 export interface AppointmentBook {
   windowS: number
   capPerWindow: number
   windows: number
-  /** Bookings refused because their window was full. */
+  /** Bookings refused because their window was full (and every window within `moveWithinS` too). */
   rejected: number
   list: Appointment[]
 }
@@ -1130,6 +1218,8 @@ export interface SimState {
   trucks: Record<string, TruckState>
   /** Gate and stall state (present when the landside is on). */
   landside: LandsideState | null
+  /** Trains and the rail pad (#564); present only with `config.rail`. */
+  rail?: RailState
   /** Warm-up start (TT-14): null for every other start. */
   warmUp: WarmUpState | null
   subsystems: ResolvedSubsystemModes
@@ -1255,6 +1345,52 @@ export function resolveSubsystemModes(config: ScenarioConfig, overrides: Subsyst
   return modes
 }
 
+/** When the trains of the coming days arrive and leave, in order of arrival, with their ids (#564). */
+export function trainTimesOf(config: ScenarioConfig): { id: string; arriveS: number; departS: number }[] {
+  const { rail } = config
+  if (!rail) return []
+  const d = railDefaults(rail)
+  const day0 = -kpiClockOf(config).startTimeOfDayS
+  const times: { arriveS: number; departS: number }[] = []
+  for (let day = 0; times.length < d.days * rail.timetable.length; day++)
+    for (const t of rail.timetable) {
+      const arriveS = day0 + day * DAY_S + t.arriveClockS
+      const stayS = (t.departClockS - t.arriveClockS + DAY_S) % DAY_S || DAY_S
+      if (arriveS >= FIRST_TRAIN_S && times.length < d.days * rail.timetable.length) times.push({ arriveS, departS: arriveS + stayS })
+    }
+  return times.sort((a, b) => a.arriveS - b.arriveS).map((t, i) => ({ id: `TRAIN${String(i + 1).padStart(2, '0')}`, ...t }))
+}
+
+/** The trains and the reach stackers. The boxes are booked at `ScenarioStarted` (`subsystems/trains.ts`). */
+function initRail(state: SimState, config: ScenarioConfig, seed: number): void {
+  const rail = config.rail as NonNullable<ScenarioConfig['rail']>
+  const d = railDefaults(rail)
+  const trains = trainTimesOf(config).map(
+    ({ id, arriveS, departS }): TrainState => ({
+      id,
+      status: 'planned',
+      arriveS,
+      departS,
+      listClosesS: Math.max(0, arriveS - d.listClosesS),
+      deadlineS: departS - d.readyS,
+      arrivedAt: null,
+      workStartedAt: null,
+      workDoneAt: null,
+      readyAt: null,
+      departedAt: null,
+      loadingClosed: false,
+      boxes: {},
+      wagonBoxes: {},
+      missed: [],
+      lifts: 0,
+      motion: [],
+    }),
+  )
+  const layout = railLayoutOf(config) as RailLayout
+  const stackers = Array.from({ length: rail.stackers }, (_, section): StackerState => ({ id: `RS${section + 1}`, section, status: 'idle', x: sectionMiddle(layout, section), carrying: null, lift: null, motion: [], lifts: 0, busyS: 0 }))
+  state.rail = { rngState: streamSeedState(seed, 'rail'), trains: Object.fromEntries(trains.map((t) => [t.id, t])), stackers: Object.fromEntries(stackers.map((s) => [s.id, s])) }
+}
+
 /** Landside state: own RNG stream, the gate lanes, the stalls, KPI counters; pool boxes get their pickup dwell. */
 function initLandside(state: SimState, config: ScenarioConfig, seed: number): void {
   const graph = landsideGraphOf(config)
@@ -1284,7 +1420,7 @@ function initLandside(state: SimState, config: ScenarioConfig, seed: number): vo
     ls.gateArea = { carriers: {}, jobs: {}, nextJob: 0, asking: false }
     for (const [id, nodeId] of Object.entries(carrierGraph.parkingNode))
       ls.gateArea.carriers[id] = { id, status: 'parked', nodeId, carrying: null, jobId: null, standingAt: null, lift: 0, motion: [], plan: [] }
-    for (const p of carrierGraph.pads) state.wtpPads[p.id] = { id: p.id, blockId: p.blockId, containerId: null, claimedBy: null }
+    for (const p of [...carrierGraph.pads, ...carrierGraph.row]) state.wtpPads[p.id] = { id: p.id, blockId: p.blockId, containerId: null, claimedBy: null }
   }
   state.landside = ls
   state.kpis.landside = {
@@ -1566,6 +1702,7 @@ export function createInitialState(
     state.kpis.yard = yard
     state.kpis.horizontal = horizontal
     if (subsystems.landside !== 'off' && config.landside) initLandside(state, config, seed)
+    if (state.landside?.gateArea && config.rail) initRail(state, config, seed)
     // export boxes booked to the vessels start in the stacks
     for (const p of exportPlacement.values()) {
       const blk = state.yardBlocks[p.blockId]

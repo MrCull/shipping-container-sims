@@ -1,4 +1,4 @@
-# Trucks served beside the gate (ENGINE_VERSION 0.89.0 to 0.91.0)
+# Trucks served beside the gate (ENGINE_VERSION 0.89.0 to 0.92.0)
 
 **Question.** At the real TTI Algeciras, trucks do not drive to the yard blocks. They are served in a handover area beside the gate by shuttle carriers, which run the boxes to and from ground places at the landside end of the blocks. What changes when the twin does the same (#577)?
 
@@ -59,3 +59,40 @@ Two more places help more than two more carriers. The presets keep the published
 - **Digging starts at the gate.** The block begins to dig a truck's box out once the truck is through the gate, not when it stands in its place.
 - **Room is promised later.** Every truck inside the gate used to hold room for the boxes above its own. In a nearly full yard all blocks could then promise more than they had, and the digging stopped for good. Now a truck holds that room once it has a place or its digging has begun.
 - **One way in and out per place.** Carriers and trucks never cross: carriers come from the yard side, trucks from the gate side.
+
+## More trucks on the peak day (ENGINE_VERSION 0.92.0)
+
+**Question.** The cap turned about 370 of the day's 1,625 trucks away. What fills the 8 places?
+
+**What was found.** A truck that brings a box stands in its place for 40 s, one that collects a box for 5 to 8 minutes. The block set the box out only once the truck had its place, and dug only once it was through the gate.
+
+**Change.**
+
+- `landside.handover.fetchAhead` (both TTI presets): the block starts on the box when the truck arrives at the gate, and sets it out on a pad while it keeps two others free.
+- `landside.appointments.moveWithinS` (peak day, 4 hours [assumed]): a truck whose time is full gets the nearest time with room.
+- The peak day takes 104 bookings an hour, before 90 [assumed].
+
+First 12 hours with the trains of #564, differences paired by seed with 95 % confidence intervals.
+
+**Peak day,** seeds 1 to 6
+
+| KPI | Before | After | Difference |
+|---|---|---|---|
+| Trucks served | 936 | 1,178 | +242 +/- 2 |
+| Truck visit, arrival to gate out | 697 s | 618 s | -79 +/- 68 s |
+| Longest queue at the gate, mean of the seeds | 16 | 18 | +2 +/- 6 |
+| Quay crane moves | 2,068 | 2,048 | -19 +/- 53 |
+
+In the booking plan of 24 hours 102 trucks are turned away, before 372. They ask for the first two hours, when every time within 4 hours is full.
+
+**Normal day,** seeds 1 to 4, `fetchAhead` alone: a visit takes 475 s, before 575 s.
+
+**Other caps,** seeds 1 to 3, with `fetchAhead` and `moveWithinS`
+
+| Bookings an hour | Trucks served | Visit | Longest queue |
+|---|---|---|---|
+| 90 | 1,067 | 548 s | 11 |
+| 104 | 1,179 | 631 s | 16 |
+| 120 | 1,275 | 845 s | 36 |
+
+**A nearly full yard can still jam.** One block of two bays, 75 % full, with five trucks at once (`tests/gate-handover.test.ts`): 16 of 60 seeds stop for good without `fetchAhead`, 4 of 60 with it. No TTI run did.

@@ -33,6 +33,7 @@ import { shcReactors } from './subsystems/shc'
 import { predictedReady, type PredictedReady } from './predictions'
 import { landsideReactors } from './subsystems/landside'
 import { landCarrierReactors } from './subsystems/landCarriers'
+import { trainReactors } from './subsystems/trains'
 import type { ScenarioConfig, SubsystemModes } from '../scenario/types'
 import { assertValidScenario } from '../scenario/validate'
 
@@ -117,14 +118,18 @@ import { assertValidScenario } from '../scenario/validate'
 // 0.91.0 (#577): `landside.handover`: trucks are served in a handover area beside the gate, and land-side shuttle carriers (events
 // `LandCarrier*`, decision point `landCarrierDispatch`) run the boxes to and from ground pads at the landside end of the blocks. On in
 // the TTI presets, whose peak day takes at most 90 bookings an hour; event-log hashes of the TTI presets change, goldens do not.
-export const ENGINE_VERSION = '0.91.0'
+// 0.92.0 (#564): container trains (`config.rail`): events `Train*` and `Stacker*`, decision point `trainLoadPlan`, invariant
+// `rail.wagon-load`; `landCarrierDispatch` reads trains too. On in the TTI presets, whose blocks also start on a truck's box when the
+// truck arrives (`handover.fetchAhead`); the peak day takes 104 bookings an hour and finds a free window for a truck whose window is
+// full (`appointments.moveWithinS`). Event-log hashes of the TTI presets change; goldens and the other presets do not.
+export const ENGINE_VERSION = '0.92.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
 const REVERSE_MARK_JSON = ',"reverse":true'
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
-const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, landsideReactors, landCarrierReactors, warmUpReactors]
+const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, landCarrierReactors, warmUpReactors]
 
 export interface SimulationOptions {
   /** Overrides `config.seed`. */
@@ -345,7 +350,7 @@ export function createSimulation(
   let firstError: SimError | null = null
   let invariants: InvariantReport = { enabled: invariantsEnabled, checks: 0, violations: [] }
   const listeners = new Set<{ fn: EventListener; types?: Set<EventType> }>()
-  const query = createQuery(() => state)
+  const query = createQuery(() => state, config)
   const decisions = createDecisionRuntime({
     getState: () => state,
     config: config.decisions,

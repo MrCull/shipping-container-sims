@@ -1,0 +1,129 @@
+{
+  "asset": "stacker-spreader",
+  "source": {
+    "title": "Kalmar reachstacker spreader",
+    "author": "All_Klem",
+    "url": "https://sketchfab.com/3d-models/kalmar-reachstacker-spreader-421a02a29b9245909e903142d5dd129e",
+    "licence": "CC BY 4.0",
+    "changes": "Scaled, parts joined, end beam lengthened, textures reduced."
+  },
+  "kind": "stacker-spreader",
+  "dimensions": {
+    "boundsMin": [
+      -2.706,
+      -0.056,
+      -1.18
+    ],
+    "boundsMax": [
+      6.113,
+      2.535,
+      1.249
+    ],
+    "note": "frame and one end, as for a 40 ft box; x along the box"
+  },
+  "axes": {
+    "up": "+Y",
+    "forward": "+Z",
+    "origin": "middle of the top of the box"
+  },
+  "nodes": [
+    {
+      "name": "LOD0",
+      "role": "lod",
+      "description": "the only level"
+    },
+    {
+      "name": "frame",
+      "role": "mesh",
+      "description": "middle beam, carriage, turning head and its links"
+    },
+    {
+      "name": "end",
+      "role": "mesh",
+      "description": "the +x end with its beam; the other is this one turned round"
+    },
+    {
+      "name": "head",
+      "role": "mesh",
+      "description": "boom end in the arm's frame: +z along the arm, the pin at the origin"
+    },
+    {
+      "name": "damperRear",
+      "role": "mesh",
+      "description": "from its lower pin along +y"
+    },
+    {
+      "name": "damperFront",
+      "role": "mesh",
+      "description": "from its lower pin along +y"
+    }
+  ],
+  "travelLimits": {
+    "end": {
+      "type": "translation",
+      "axis": "X",
+      "rest": 0,
+      "note": "driven by modules/equipmentKinds/stacker.ts",
+      "min": -3.05,
+      "max": 0
+    }
+  },
+  "attachPoints": [],
+  "groundContact": {
+    "y": 0,
+    "points": [],
+    "note": "y 0 is the top of the box, not the ground"
+  },
+  "provenance": [
+    {
+      "fact": "shapes and textures",
+      "source": "the model named under source"
+    },
+    {
+      "fact": "scale and the end's reach",
+      "source": "ISO 20 and 40 ft corner castings"
+    }
+  ],
+  "triangles": {
+    "frame": 14216,
+    "end": 969,
+    "head": 1000,
+    "damperRear": 330,
+    "damperFront": 330
+  },
+  "headSlopeRad": 0.692,
+  "pin": [
+    0,
+    2.368,
+    -0.17
+  ],
+  "armAboveM": 1.06,
+  "dampers": {
+    "rear": {
+      "low": [
+        0.371,
+        1.75,
+        -0.605
+      ],
+      "high": [
+        0.366,
+        3.381,
+        -0.481
+      ],
+      "lengthM": 1.635610192981803
+    },
+    "front": {
+      "low": [
+        -0.364,
+        1.751,
+        0.417
+      ],
+      "high": [
+        -0.361,
+        3.392,
+        -0.586
+      ],
+      "lengthM": 1.923377243922295
+    }
+  }
+}

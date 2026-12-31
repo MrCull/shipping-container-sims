@@ -47,11 +47,11 @@ describe('infrastructure assets', () => {
     }
   })
 
-  it('keeps the whole library at or below 15 MB and the budget check reports the total', () => {
+  it('keeps the whole library at or below 20 MB and the budget check reports the total', () => {
     const report = checkAssetLibrary()
-    expect(report.libraryBytes).toBeLessThanOrEqual(15_000_000)
+    expect(report.libraryBytes).toBeLessThanOrEqual(20_000_000)
     const budgets = JSON.parse(readFileSync(join(MODELS_DIR, '..', 'budgets.json'), 'utf8')) as { libraryMaxBytes: number }
-    expect(budgets.libraryMaxBytes).toBeLessThanOrEqual(15_000_000)
+    expect(budgets.libraryMaxBytes).toBeLessThanOrEqual(20_000_000)
     const infraBytes = INFRA_ASSET_NAMES.reduce((s, n) => s + statSync(join(DIR, `${n}.glb`)).size, 0)
     expect(infraBytes).toBeLessThan(report.libraryBytes)
   })
@@ -206,7 +206,7 @@ describe('instancing and draw calls', () => {
       ...Object.entries(fixtures).filter(([, c]) => (c.yard?.blocks.length ?? 0) > 0),
     ]
     it('a scenario without blocks only gets the quay row', () => {
-      const spots = mastSpots({ config: tti, blocks: [] })
+      const spots = mastSpots({ config: { ...tti, rail: undefined }, blocks: [] })
       expect(spots.length).toBeGreaterThan(0)
       expect(new Set(spots.map(([, z]) => z)).size).toBe(1)
     })

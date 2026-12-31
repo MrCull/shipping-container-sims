@@ -56,7 +56,10 @@ export function createYardCraneReader(): (events: readonly EngineEvent[]) => Yar
         out.truckInAt.set(e.payload.truckId, e.t)
         break
       case 'LandCarrierDropped':
-        if (isLandPadId(e.payload.to)) out.padAt.set(e.payload.containerId, e.t)
+        if (isLandPadId(e.payload.to)) {
+          out.padAt.set(e.payload.containerId, e.t)
+          arriving.add(e.payload.containerId)
+        }
         break
       case 'AscDroppedAtWtp': {
         const truckId = out.truckOf.get(e.payload.containerId)
@@ -105,10 +108,11 @@ export function createYardCraneReader(): (events: readonly EngineEvent[]) => Yar
         break
       case 'AscJobAssigned': {
         const { ascId, jobId, containerId: boxId, rehandle } = e.payload
-        const truckId = e.payload.truckId ?? (isLandPadId(e.payload.wtpPadId) ? out.truckOf.get(boxId)! : null)
+        const landPad = isLandPadId(e.payload.wtpPadId)
+        const truckId = e.payload.truckId ?? (landPad ? (out.truckOf.get(boxId) ?? null) : null)
         seen(jobId, e.t)
         const inwards = !rehandle && arriving.delete(boxId)
-        const task: YardTask = rehandle ? 'dig' : truckId !== null ? (inwards ? 'unload' : 'load') : inwards ? 'stack' : 'fetch'
+        const task: YardTask = rehandle ? 'dig' : truckId !== null ? (inwards ? 'unload' : 'load') : landPad ? (inwards ? 'offTrain' : 'toTrain') : inwards ? 'stack' : 'fetch'
         craneOf(ascId).spans.push({ task, fromS: e.t, toS: null, jobId, boxId, truckId, forBoxId: rehandle ? (digFor.get(boxId) ?? null) : null })
         break
       }

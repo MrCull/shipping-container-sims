@@ -1,6 +1,6 @@
 # Engine core: the discrete-event loop
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this when you change or debug how events are scheduled, processed, hashed, logged, snapshotted or replayed;
 when you add an event type or reactor; or when you hunt headless run time per event. The state the loop mutates is
@@ -130,6 +130,7 @@ runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word
 | Empties and transshipment | `EmptiesRequired`, `EmptiesAllocated`, `TransshipmentReady` | empties, transshipment |
 | Landside | `TruckArrivalDue`, `TruckArrived`, `TruckGateStarted`, `TruckGateIn`, `TruckStallReserved`, `TruckHoldingAssigned`, `TruckHeldOutside`, `TruckRoutingToHolding`, `TruckAtHolding`, `TruckWaitingForStall`, `TruckReachedGateHead`, `TruckStallAssigned`, `TruckRoutingToStall`, `TruckReversingIntoStall`, `TruckAtStall`, `TruckInterchangeDone`, `TruckRoutingToExit`, `TruckGateOut`, `TruckDeparted` | landside |
 | Shuttles serving trucks (#577) | `LandCarrierAssigned`, `LandCarrierLocking`, `LandCarrierPicked`, `LandCarrierCleared`, `LandCarrierLowering`, `LandCarrierDropped`, `LandCarrierReturning`, `LandCarrierParked` | landCarriers |
+| Trains (#564) | `TrainListClosed`, `TrainBoxMoved`, `TrainApproaching`, `TrainArrived`, `TrainWorkStarted`, `TrainLoadingClosed`, `TrainWorkDone`, `TrainReady`, `TrainLeaving`, `TrainDeparted`, `StackerAssigned`, `StackerPicked`, `StackerSetDown`, `StackerReady` | trains |
 
 Phase chains: equipment plans a whole cycle at once and keeps the remaining phase events in `plan`
 (`ShcState.plan`, `AscState.plan`, `TruckState.plan`); each phase event's reactor schedules the next. So one SHC trip
@@ -170,7 +171,7 @@ keeps the seed):
 So a strategy that changes how many decisions are asked, or which crane works when, never moves the Nth factor of
 a given STS or SHC: experiments on one seed compare strategies, not luck (`tests/rng-streams.test.ts`).
 `sim.query.rngStreams()` and `sim.query.rngStreamSeedState(name)` read them. Side streams in their own state
-(decision latency salt 0x1b873593, landside salt 0x5bd1e995; the latency stream used the landside salt before
+(decision latency salt 0x1b873593, landside salt 0x5bd1e995, trains salt 0x3c6ef372; the latency stream used the landside salt before
 0.59.0, so their draws correlated; bay plan, pre-fill, per-container props) are listed in
 [architecture.md](architecture.md#determinism-contract).
 

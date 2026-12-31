@@ -704,6 +704,8 @@ export interface ScenarioConfig {
   hatch?: HatchConfig
   /** KPI bucket clock (optional; defaults come from `startDateTime`, see `engine/kpi/clock.ts`). */
   kpi?: KpiClockConfig
+  /** Container trains (#564); absent = none. */
+  rail?: RailConfig
   /** Landside: external trucks, gate and transfer stalls (TT-13); optional (no trucks without it). */
   landside?: LandsideConfig
 }
@@ -770,6 +772,8 @@ export interface AppointmentConfig {
   windowS?: number
   /** Extra cap on bookings per window; the cap is also limited by gate and transfer stall capacity. */
   maxPerWindow?: number
+  /** A truck whose window is full gets the nearest window with room, at most this far away (s); absent = it is turned away. */
+  moveWithinS?: number
   /** [A] Mean time a truck occupies a transfer stall (s, default 300): sets the stall capacity per window. */
   stallServiceS?: number
   /** Windows whose demand is multiplied (a peak is bunched bookings). */
@@ -844,6 +848,60 @@ export interface HandoverConfig {
   places: number
   /** Shuttle carriers that serve the land side only (besides `ScenarioConfig.shcs`, which serve the ships). */
   carriers: number
+  /** A block starts on a truck's box when the truck arrives at the gate, and sets it out on a pad if pads are to spare; absent = it digs once the truck is through the gate and sets the box out once the truck has its place. */
+  fetchAhead?: boolean
+}
+
+/** One train a day of the timetable: clock times, seconds after midnight. A train that leaves before it arrives leaves the next day. */
+export interface TrainTimes {
+  arriveClockS: number
+  departClockS: number
+}
+
+/**
+ * How a wagon carries boxes. `flat-60`: a 60 ft flat wagon, one layer of three 20 ft lengths. `well-40`: a well wagon for
+ * double-stacked trains, two 20 ft boxes or one 40 ft box at the bottom and one 40 ft box on top.
+ */
+export type WagonType = 'flat-60' | 'well-40'
+
+/**
+ * Container trains (#564). They need `landside.handover`: the shuttle carriers that serve the trucks also run the boxes
+ * between the blocks and a row of ground places beside the track, where reach stackers load and unload the wagons.
+ * Absent = no trains. How many trains, boxes and machines a terminal has is [A] unless its preset says otherwise.
+ */
+export interface RailConfig {
+  /** The trains of every day. */
+  timetable: TrainTimes[]
+  /** Days of trains planned at the start (default 3). */
+  days?: number
+  wagons: number
+  wagonType: WagonType
+  /** Layers of boxes the lines around the terminal allow: 1 in Spain and most of western Europe. A property of the place. */
+  maxStack: 1 | 2
+  /** Boxes a train brings, and boxes booked on it. */
+  boxesIn: number
+  boxesOut: number
+  /** Ground places in the row beside the track. */
+  rowPlaces: number
+  stackers: number
+  /** Tracks side by side (default 1). The trains here use the first; the others are drawn, with wagons that wait there. */
+  tracks?: number
+  /** Lifts an hour a reach stacker makes in steady work, driving between places included. */
+  liftsPerHour?: number
+  /** The list of booked boxes closes this long before the train arrives (s, default 2 h). */
+  listClosesS?: number
+  /** The train must be ready this long before it leaves (s, default 2 h). */
+  readyS?: number
+  /** From arrival to the first lift: the train is placed and its wagons are checked (s, default 20 min). */
+  placingS?: number
+  /** From the last lift until the train is ready: wagons, locks and brakes are checked (s, default 20 min). */
+  checksS?: number
+  /** A worker locks or unlocks a top box by hand (s, default 60). */
+  connectorS?: number
+  /** Where the trains come from and go to, for their name on screen. */
+  place?: string
+  /** Marks numbers that no source confirms. */
+  unverified?: boolean
 }
 
 /**

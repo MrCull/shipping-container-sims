@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.91.0
+Checked against ENGINE_VERSION 0.92.0
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -135,6 +135,8 @@ those pads as it works the waterside ones. Absent, everything above and below ab
 - **Pick:** the retrieval `AscJob` exists from `TruckArrived`, digging may start once the truck is through the gate
   (`rehandle.ts#digReady`), and the box comes out to a pad once the truck holds a place; then a `LandJob` of kind `pick`
   carries it to the truck. A dual gives its drop first: the pick waits until the trailer is empty and no shuttle is over it.
+- **`fetchAhead`** (TTI presets, and every scenario the setup dialog moves to the gate): digging may start from `TruckArrived`, and the
+  box comes out before the truck has a place while the block keeps `PADS_KEPT` 2 other pads free (`ascDispatch.ts#landPickReady`).
 - **A truck leaves** when all its legs are done and the shuttle has driven clear of the place (`truckPlaceCleared`,
   `landside.trailer-stands-still`).
 - **Room:** a drop is offered only pads of blocks with room for the box, counting boxes on their way there
@@ -143,7 +145,7 @@ those pads as it works the waterside ones. Absent, everything above and below ab
 - **Trips** are planned whole and reserve their road like an SHC's (`TripBuilder`). A free shuttle drives back to its parking
   spot (`LandCarrierReturning`, `LandCarrierParked`) and takes a new job as soon as it is free.
 - **Numbers** in the TTI presets: 8 places and 5 of the 23 shuttles for trucks, both as published in 2022; [A] 8 shuttles on the peak
-  day, which also takes at most 90 bookings an hour (`maxPerWindow` 45). Why: [reports/gate-handover-report.md](../reports/gate-handover-report.md).
+  day, which also takes at most 104 bookings an hour (`maxPerWindow` 52). Why: [reports/gate-handover-report.md](../reports/gate-handover-report.md).
 - Tests: `tests/gate-handover.test.ts`; fixture `trucks-beside-the-gate`. A test about stalls at the blocks on a TTI preset
   takes `tests/blockEnds.ts#atBlockEnds`.
 
@@ -184,6 +186,8 @@ demand = profile rate at the window's clock hour x window x product of overlappi
 one draw; booked = min(demand, cap); each booking gets a uniform arrival in its window and a transaction from `mix`.
 `appointmentCap` = min(gate `inLanes x windowS / inProcessingS`, stalls `x windowS / stallServiceS`, `maxPerWindow`);
 `windowS` default `DEFAULT_APPOINTMENT_WINDOW_S` 1800, `stallServiceS` default `DEFAULT_STALL_SERVICE_S` 300 [A].
+**A full window** (`moveWithinS`, the peak day 4 h [A]): the truck gets the nearest window with room within that reach, the later of two
+as near, and keeps the first in `askedWindow` (KPI `appointments.moved`); those who asked for a window have it first. Absent = rejected.
 **Swap while booking** (`swapImpossibleJobs`, #525): in arrival order, a booking whose job cannot be done at its time gets
 another job of the mix that can, and keeps the first in `askedFor` (KPI `appointments.swapped`). `jobSupply` says what will
 be there: boxes in the yard from `pickupReadyAt`, boxes still aboard from an expected time (berth on arrival, 25 moves per
@@ -354,7 +358,7 @@ report time so a mid-run report is exact):
 | `totalTurnaroundS` | `TruckArrived` to `TruckGateOut` (includes waits outside and in holding) |
 | `road {meanTrucks, maxTrucks}` | trucks driving on internal roads, time-weighted (no capacity, not a %) |
 | `transactions`, `boxesDropped`, `boxesPicked`, `fallbacks` | counts |
-| `appointments {windowS, capPerWindow, windows, booked, rejected, maxBookedPerWindow, delayed}` | with appointments; delayed = gate start after its window ended |
+| `appointments {windowS, capPerWindow, windows, booked, rejected, moved?, maxBookedPerWindow, delayed}` | with appointments; delayed = gate start after its window ended |
 | `holding {positions, admittedToStall, admittedToHolding, heldOutside, inUse, maxInUse, waitS, utilisationPct}` | with holding |
 
 Series (dashboard group Landside): `landside.trucks-in`, `trucks-out`, `gate-queue`, `gate-wait-s`,

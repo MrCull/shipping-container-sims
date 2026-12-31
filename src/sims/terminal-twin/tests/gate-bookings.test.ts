@@ -109,7 +109,7 @@ describe('what the overview says', () => {
       const start = i < admitted ? i * everyS + 60 : null
       return { bookingId: `A${i}`, slot, transaction: 'dropEmpty' as const, bookedTransaction: i % 2 ? ('dropEmpty' as const) : ('pickImport' as const), truckId: `T${i}`, boxes: [], vesselId: null, arrivedS: slot * 1800, gateStartS: start, gateInS: start && start + 40, blockId: 'B01', blockS: start && start + 40, stallS: null, doneS: null, outS: null }
     })
-    return { booked: true, slotS: 1800, slots: 8, capPerSlot: 12, refused: 0, visits }
+    return { booked: true, slotS: 1800, slots: 8, capPerSlot: 12, refused: 0, moved: 0, visits }
   }
 
   it('calls a gate that lets in fewer than are booked backed up, and expects the queue to grow', () => {

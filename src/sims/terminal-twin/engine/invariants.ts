@@ -20,6 +20,8 @@ import { laneGraphOf } from './laneGraph'
 import { halfPlaceId, isPlaceFree, parsePlaceId } from './twinPositions'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
 import { CARRIER_CLEAR_M, isLandPadId, landCarrierGraphOf, landCarrierPositionAt } from './landCarrierGraph'
+import { parseWagonPlaceId, railLayoutOf } from './railLayout'
+import { trainBoxToPlace, trainPlanProblems, trainWagons } from './trainPlan'
 import { overlappingNewReservations, overlappingReservations } from './reservations'
 import type { EngineEvent } from './events'
 import { columnKey, yardIndexOf } from './yardIndex'
@@ -47,7 +49,7 @@ import { gantryPositionAt, inRailReach, railOrder, railReach } from './subsystem
 import { craneClearHalfM, railCrossings, shcPositionAt } from './craneClearance'
 import { truckPositionAt, truckReadyForPick } from './subsystems/landside'
 import { ASC_MIN_SEPARATION_M, blockSpecs, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
-import type { ScenarioConfig } from '../scenario/types'
+import type { RailConfig, ScenarioConfig } from '../scenario/types'
 import { hatchPanelId, hatchPanelOfRow, isCellUsable, isStackBase, vesselClass, vesselSlotId } from '../scenario/vesselClasses'
 import { hatchSettings } from './hatch'
 import type { RobBox } from '../scenario/robBays'
@@ -123,6 +125,10 @@ function custodyHolders(state: SimState): { owner: CustodyRef; containerId: stri
     for (const c of [s.carrying, s.carryingTwin]) if (c) holders.push({ owner: { kind: 'shc', id: s.id }, containerId: c })
   for (const c of Object.values(state.landside?.gateArea?.carriers ?? {}))
     if (c.carrying) holders.push({ owner: { kind: 'shc', id: c.id }, containerId: c.carrying })
+  for (const t of Object.values(state.rail?.trains ?? {}))
+    for (const [id, c] of Object.entries(t.wagonBoxes)) holders.push({ owner: { kind: 'wagon', id }, containerId: c })
+  for (const s of Object.values(state.rail?.stackers ?? {}))
+    if (s.carrying) holders.push({ owner: { kind: 'stacker', id: s.id }, containerId: s.carrying })
   for (const p of Object.values(state.wtpPads))
     if (p.containerId) holders.push({ owner: { kind: 'wtpPad', id: p.id }, containerId: p.containerId })
   for (const a of Object.values(state.ascs))
@@ -140,6 +146,7 @@ function custodyHolders(state: SimState): { owner: CustodyRef; containerId: stri
 /** The box a ground position or WTP pad currently holds. */
 function placeHolder(state: SimState, ref: CustodyRef): string | null {
   if (ref.kind === 'groundPosition') return state.groundPositions[ref.id]?.containerId ?? null
+  if (ref.kind === 'wagon') return state.rail?.trains[parseWagonPlaceId(ref.id).trainId]?.wagonBoxes[ref.id] ?? null
   if (ref.kind === 'wtpPad') return state.wtpPads[ref.id]?.containerId ?? null
   return null
 }
@@ -153,6 +160,8 @@ function heldAt(state: SimState, owner: CustodyRef): string[] {
     case 'sts': return [...(state.sts[owner.id]?.carrying ?? [])]
     case 'groundPosition': return one(state.groundPositions[owner.id]?.containerId)
     case 'shc': return [...one(state.landside?.gateArea?.carriers[owner.id]?.carrying), ...one(state.shcs[owner.id]?.carrying), ...one(state.shcs[owner.id]?.carryingTwin)]
+    case 'wagon': return one(state.rail?.trains[parseWagonPlaceId(owner.id).trainId]?.wagonBoxes[owner.id])
+    case 'stacker': return one(state.rail?.stackers[owner.id]?.carrying)
     case 'wtpPad': return one(state.wtpPads[owner.id]?.containerId)
     case 'asc': return one(state.ascs[owner.id]?.carrying)
     case 'yardSlot': return one(state.yardSlots[owner.id]?.containerId)
@@ -544,7 +553,7 @@ function jobStartable(state: SimState, job: AscJob, rehandleBoxes: ReadonlySet<s
   if (!isRetrievable(state, job) || rehandleBoxes.has(job.containerId)) return false
   if (isTruckJob(job)) return truckReadyForPick(state, job)
   // #577: a box for a truck beside the gate comes out once the truck has a place and a landside pad is free
-  if (job.landPad) return state.trucks[job.truckId ?? '']?.stallId != null && freeLandPad(state, job.blockId)
+  if (job.landPad) return (job.trainId !== undefined || state.trucks[job.truckId ?? '']?.stallId != null) && freeLandPad(state, job.blockId)
   return freePads
 }
 
@@ -1553,6 +1562,25 @@ export const INVARIANTS: Invariant[] = [
         if (!place) continue
         const truck = Object.values(state.trucks).find((t) => t.stallId === place.id && t.status !== 'routing-to-exit')
         if (!truck || (truck.status !== 'at-stall' && truck.status !== 'being-served')) messages.push(`${c.id} is over place ${place.id}, where ${truck ? `${truck.id} is ${truck.status}` : 'no truck stands'}`)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rail.wagon-load',
+    reads: ['equipment'],
+    description:
+      'What stands on a train (#564) follows the wagon rules at every moment: no two boxes in one place, no wagon over its weight, no ' +
+      'top box over an empty place or heavier than the boxes under it, no 20 ft box on top.',
+    check(state, config) {
+      const messages: string[] = []
+      const layout = railLayoutOf(config)
+      if (!state.rail || !layout) return messages
+      const train = trainWagons(layout, (config.rail as RailConfig).wagons)
+      for (const t of Object.values(state.rail.trains)) {
+        const placed = Object.entries(t.wagonBoxes).map(([id, containerId]) => ({ ...parseWagonPlaceId(id), containerId }))
+        const boxes = new Map(placed.map((p) => [p.containerId, trainBoxToPlace(state.containers[p.containerId])]))
+        for (const m of trainPlanProblems(train, boxes, placed)) messages.push(`${t.id}: ${m}`)
       }
       return messages
     },

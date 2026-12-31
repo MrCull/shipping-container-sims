@@ -12,7 +12,8 @@ import { minFutureRehandles, nearestValidRehandle } from './rehandleStrategies'
 import { balancedAscDispatch, preRetrievalDispatch, watersideFirstDispatch } from './ascStrategies'
 import { groupedSlot, nearestWtpSlot, randomSlot, YARD_COST_DEFAULTS, type YardCostParams } from './yardStrategies'
 import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } from './emptyStrategies'
-import { LAND_WAIT_M_PER_S, leastLoadedBlockStall, leastUsedLane, longestWaitLandJob, lowestFreeLane, nearestLandJob, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
+import { LAND_WAIT_M_PER_S, TRAIN_M, leastLoadedBlockStall, leastUsedLane, longestWaitLandJob, lowestFreeLane, nearestLandJob, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
+import { bookingOrder, fewestDigs } from './trainStrategies'
 import { justInTimeRelease, keepKAheadRelease } from './workPackageStrategies'
 import { asTodayPlan, bestFitBerth, equalBaysPlan, firstFitBerth } from './quayStrategies'
 import { HATCH_CLEAR_DEFAULTS, hatchClearPlan } from './hatchClearPlan'
@@ -367,17 +368,31 @@ export const strategies: StrategyRegistry = {
     default: 'nearest-job',
     strategies: {
       'nearest-job': tunable(
-        "The idle carrier and box with the least empty driving, less 1 m per second the truck has stood; a drop goes to the landside pad of lowest cost, as `spread-drops`.",
+        "The idle carrier and box with the least empty driving, less 1 m per second the truck has stood; a drop goes to the landside pad of lowest cost, as `spread-drops`. A train's box waits for the trucks' until its train runs short of time.",
         {
           WAIT_M_PER_S: { default: LAND_WAIT_M_PER_S, unit: 'm/s', description: "Metres of empty driving one second of a truck's waiting is worth.", min: 0, max: 1000 },
           SPREAD_FILL_M: metres(SPREAD_FILL_M, 'Metres of road one unit of block fill is worth for a drop.', 1_000_000),
           SPREAD_TRUCK_M: metres(SPREAD_TRUCK_M, 'Metres of road one busy landside pad of the block is worth.'),
+          TRAIN_M: metres(TRAIN_M, "Metres of empty driving a truck's box goes before a train's, and a late train's box before a truck's."),
         },
-        (params) => (msg) => nearestLandJob(msg.payload, { WAIT_M_PER_S: params.WAIT_M_PER_S, SPREAD_FILL_M: params.SPREAD_FILL_M, SPREAD_TRUCK_M: params.SPREAD_TRUCK_M }),
+        (params) => (msg) => nearestLandJob(msg.payload, { WAIT_M_PER_S: params.WAIT_M_PER_S, SPREAD_FILL_M: params.SPREAD_FILL_M, SPREAD_TRUCK_M: params.SPREAD_TRUCK_M, TRAIN_M: params.TRAIN_M }),
       ),
       'longest-wait': {
         description: 'The box of the truck that has stood longest, by the idle carrier nearest to it.',
         handler: (msg) => longestWaitLandJob(msg.payload),
+      },
+    },
+  },
+  trainLoadPlan: {
+    default: 'fewest-digs',
+    strategies: {
+      'fewest-digs': {
+        description: 'The boxes with the fewest boxes above them first, spread evenly over the reach stackers.',
+        handler: (msg) => fewestDigs(msg.payload),
+      },
+      'booking-order': {
+        description: 'The boxes in the order they were booked, however deep they stand.',
+        handler: (msg) => bookingOrder(msg.payload),
       },
     },
   },
@@ -476,4 +491,5 @@ export const defaultHandlers: HandlerSet = {
   gateLaneAssignment: getStrategy('gateLaneAssignment', strategies.gateLaneAssignment.default),
   transferStallSelection: getStrategy('transferStallSelection', strategies.transferStallSelection.default),
   landCarrierDispatch: getStrategy('landCarrierDispatch', strategies.landCarrierDispatch.default),
+  trainLoadPlan: getStrategy('trainLoadPlan', strategies.trainLoadPlan.default),
 }

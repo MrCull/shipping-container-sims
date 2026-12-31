@@ -1,6 +1,6 @@
 # Terminal Twin docs index
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Written for AI agents that need to learn the Terminal Twin quickly and help decide what to change or optimise. Each file answers one question and can be read alone. Code references are `path#symbol` relative to `src/sims/terminal-twin/` (no line numbers: grep the symbol). Domain terms: [GLOSSARY.md](../../../../GLOSSARY.md). Commands that prove a change: "How to prove a change works" in [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
 
@@ -23,6 +23,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [subsystems/horizontal.md](subsystems/horizontal.md) | How are SHCs dispatched and routed (lane graph, reservations, WTP pads, queue areas)? |
 | [subsystems/yard.md](subsystems/yard.md) | How do ASC blocks store, allocate, rehandle and prepare boxes; what causes yard deadlock? |
 | [subsystems/landside.md](subsystems/landside.md) | How do trucks arrive, pass the gate and get served at the ASC transfer points? |
+| [subsystems/trains.md](subsystems/trains.md) | How does a container train arrive, unload over the row beside the track, load its booked boxes and leave? |
 | [decision-points.md](decision-points.md) | Which TOS decisions exist, what each request and reply carries, which strategies are registered, and how latency is modelled? |
 | [invariants.md](invariants.md) | Which invariants guard the run, how and when they are checked, and what they cost? |
 | [kpis-and-reports.md](kpis-and-reports.md) | Which KPIs and end conditions exist, and what do the summary, golden, profiler and productivity reports contain? |
@@ -41,7 +42,8 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/crane-plan-report.md](reports/crane-plan-report.md) | Crane plan (#288): peak-day cost against main, predicted against actual finish, conflict and rail wait. |
 | [reports/shuttle-lanes-report.md](reports/shuttle-lanes-report.md) | Lanes behind the crane and shuttles that keep apart: overlaps, moves per hour and plan times before and after (engine 0.84.0 to 0.85.0). |
 | [reports/yard-placement-report.md](reports/yard-placement-report.md) | The TTI yard with its blocks 31 m apart instead of 40: moves per hour, shuttle driving, truck turnaround and plan times (engine 0.89.0). |
-| [reports/gate-handover-report.md](reports/gate-handover-report.md) | Trucks served beside the gate instead of at the blocks: truck visits, ship moves and how many shuttles to give the trucks (engine 0.91.0). |
+| [reports/gate-handover-report.md](reports/gate-handover-report.md) | Trucks served beside the gate instead of at the blocks: truck visits, ship moves and how many shuttles to give the trucks (engine 0.91.0), and boxes fetched ahead with more bookings on the peak day (0.92.0). |
+| [reports/trains-report.md](reports/trains-report.md) | Trains with and without: ready in time, truck visits, ship moves and boxes moved out of the way (engine 0.92.0). |
 | [reports/pad-rows-report.md](reports/pad-rows-report.md) | A second row of WTP pads: moves per hour, overlaps and plan times with one row and two (engine 0.88.0). |
 | [reports/yard-crane-hoist-report.md](reports/yard-crane-hoist-report.md) | Yard cranes at the published hoist speed: quay crane pace against TTI's 28, where a crane's time goes, plan times (#571). |
 | [reports/bridge-forward-report.md](reports/bridge-forward-report.md) | The largest ships with the bridge forward: moves per hour, boom passes and drawing cost before and after (engine 0.89.0). |

@@ -9,6 +9,7 @@ import type { ArrivalStow, LoadStowage, ScenarioConfig, StsConfig, StsKinematics
 import { DEFAULT_TRANSSHIPMENT } from './dwell'
 import { cellCapacity, vesselClass } from './vesselClasses'
 import { SCALE_LIMITS } from './limits'
+import { railFor, type TrainSetup } from './railSetup'
 import { deriveSts } from './layout'
 
 export interface ScenarioOverrides {
@@ -31,6 +32,8 @@ export interface ScenarioOverrides {
   gate?: { inLanes: number; outLanes: number }
   /** Where trucks are served (#577): beside the gate with these places and shuttle carriers, or null for the block ends. */
   handover?: { places: number; carriers: number } | null
+  /** Trains (#564): how many a day and whether they are double-stacked. Needs trucks served beside the gate. */
+  trains?: TrainSetup
   /** Decision points: async mode, strategy per point and latency injection; replaces the scenario's. */
   decisions?: DecisionsConfig
   /** Subsystem modes (V11-10: quay, berth, yard; merged over the scenario's own). */
@@ -66,8 +69,16 @@ export function applyOverrides(base: ScenarioConfig, o: ScenarioOverrides): Scen
     if (o.peakTrucksPerHour !== undefined && peak > 0)
       config.landside.hourlyProfile = config.landside.hourlyProfile.map((n) => Math.round((n * o.peakTrucksPerHour!) / peak))
     if (o.gate) config.landside.gate = { ...config.landside.gate, ...o.gate }
-    if (o.handover) config.landside.handover = { kind: 'gate-area', ...o.handover }
-    else if (o.handover === null) delete config.landside.handover
+    if (o.handover) config.landside.handover = { kind: 'gate-area', fetchAhead: true, ...o.handover }
+    else if (o.handover === null) {
+      delete config.landside.handover
+      delete config.rail // its boxes come over the same carriers
+    }
+    if (o.trains && config.landside.handover) {
+      const rail = railFor(config.rail, o.trains)
+      if (rail) config.rail = rail
+      else delete config.rail
+    }
   }
   if (o.subsystems) config.subsystems = { ...config.subsystems, ...o.subsystems }
   if (o.decisions) config.decisions = JSON.parse(JSON.stringify(o.decisions))

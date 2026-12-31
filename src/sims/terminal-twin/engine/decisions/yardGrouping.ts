@@ -2,7 +2,7 @@
  * Yard grouping rules of the `grouped` yardAllocation strategy (spec #106, #111). Pure: shared by the strategy
  * (which prices a slot) and the engine (which counts the preferences a placement broke).
  *
- * Groups: imports by line (earlier planned departure higher); exports by outbound vessel and POD (heavy at the
+ * Groups: imports by line (earlier planned departure higher), those booked on a train (#564) by train; exports by outbound vessel and POD (heavy at the
  * bottom); transshipment boxes by onward vessel and POD; storage empties by line, size and ISO type. Reefers keep
  * to powered rows through `candidateSlots`, as for every strategy. All of it is a preference: a mismatch costs
  * score, it never removes a slot.
@@ -17,7 +17,7 @@ import type { YardBoxView } from './types'
 export function yardGroupKey(b: YardBoxView): string {
   switch (b.direction) {
     case 'IMPORT':
-      return `IMP|${b.line}`
+      return b.trainId === undefined ? `IMP|${b.line}` : `TRN|${b.trainId}`
     case 'EXPORT':
       return `EXP|${b.outboundVesselId ?? '-'}|${b.pod}`
     case 'TRANSSHIPMENT':
@@ -54,6 +54,7 @@ export function yardViewOfProps(line: string, size: ContainerState['size'], p: C
     size,
     isoType: p.isoType,
     ...(p.outbound.kind === 'vessel' && p.outbound.id !== undefined ? { outboundVesselId: p.outbound.id } : {}),
+    ...(p.outbound.kind === 'rail' && p.outbound.id !== undefined ? { trainId: p.outbound.id } : {}),
     pod: p.pod,
     weightClass: p.weightClass,
     plannedDepartureS: p.plannedDepartureS,
