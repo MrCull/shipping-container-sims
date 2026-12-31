@@ -32,6 +32,26 @@ jobs:
           # Two commits: the PR merge commit and its base parent, for the quarantine check.
           fetch-depth: 2
 
+      # The same code passed before (scripts/checked-code.mjs: a new commit of only Markdown, a label event, or a docs-only PR
+      # on a green main): the steps below that Markdown cannot change are skipped. The repo checks read Markdown and always run.
+      # A re-run by hand and every push to main run it all.
+      - name: Hash the code to check
+        id: code
+        run: node scripts/checked-code.mjs --github-output "$GITHUB_OUTPUT"
+
+      - name: Look for an earlier pass of the same code
+        id: passed
+        if: github.event_name == 'pull_request' && github.run_attempt == 1
+        uses: actions/cache/restore@v4
+        with:
+          path: .checks-passed
+          key: checks-passed-${{ steps.code.outputs.hash }}
+          lookup-only: true
+
+      - name: Say that an earlier pass is reused
+        if: steps.passed.outputs.cache-hit == 'true'
+        run: echo "This code already passed lint, build and unit tests (only Markdown changed since). Only the repo checks run." | tee -a "$GITHUB_STEP_SUMMARY"
+
       # Before setup-node: its pnpm cache needs the pnpm binary. Version comes from package.json `packageManager`.
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -49,6 +69,7 @@ jobs:
       # long engine file does not start last and run on alone. Without them it orders by file size. Restored after
       # the install so the install cannot touch it; saved at the end of the job under a new key every run.
       - name: Restore vitest durations
+        if: steps.passed.outputs.cache-hit != 'true'
         uses: actions/cache@v4
         with:
           path: node_modules/.vite/vitest
@@ -65,15 +86,17 @@ jobs:
           SCRIPT_TESTS_BASE: HEAD^1
 
       - name: Lint
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm run lint
 
       - name: Build
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm run build
 
       # The PR's changed paths: the checkout is GitHub's merge commit, and HEAD^1 (fetched by fetch-depth 2, as the
       # quarantine check uses it) is the base branch tip it merged into, so this diff is what the PR brings in.
       - name: List the PR's changed files for the unit-test scope
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && steps.passed.outputs.cache-hit != 'true'
         run: git diff --name-only HEAD^1 HEAD > .unit-changed.txt
 
       # Unit tests scoped by the same rule as local `pnpm run verify` (scripts/unit-select.mjs, spec #375): a PR inside
@@ -81,15 +104,31 @@ jobs:
       # runs none and passes. A push to main and a manual run test every project. The scope, the projects and one
       # reason per path go to the log and the step summary. Lint and build above still cover the whole app.
       - name: Test
+        if: steps.passed.outputs.cache-hit != 'true'
         env:
           EVENT: ${{ github.event_name }}
         run: node scripts/unit-select.mjs --run --event "$EVENT" --files-from .unit-changed.txt --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Asset budgets (Terminal Twin GLBs + sidecars; no Blender needed)
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm run tt:assets:check
 
       - name: Sounds (regenerate and compare the synthesized Terminal Twin sounds)
+        if: steps.passed.outputs.cache-hit != 'true'
         run: pnpm run tt:sounds:check
+
+      # Reached only when every step above passed. A PR sees its own entries and those of main.
+      - name: Note that this code passed
+        if: steps.passed.outputs.cache-hit != 'true'
+        run: date -u > .checks-passed
+
+      - name: Save the note
+        if: steps.passed.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .checks-passed
+          key: checks-passed-${{ steps.code.outputs.hash }}
 
   # Browser smoke tests run in four jobs: `smoke-select` picks the groups (the run summary says why), `smoke-build`
   # makes both bundles once and splits the selected tests into 1 to 6 shards by recorded time, `smoke-shard` runs them,
@@ -105,8 +144,10 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      run: ${{ steps.plan.outputs.run }}
+      run: ${{ steps.plan.outputs.run == 'true' && steps.passed.outputs.cache-hit != 'true' }}
       grep: ${{ steps.plan.outputs.grep }}
+      reused: ${{ steps.passed.outputs.cache-hit == 'true' }}
+      hash: ${{ steps.code.outputs.hash }}
     steps:
       - uses: actions/checkout@v4
 
@@ -126,6 +167,26 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
           EVENT: ${{ github.event_name }}
         run: node scripts/smoke-ci.mjs plan --event "$EVENT" --labels "$LABELS" --files-from .smoke-changed.txt --github-output "$GITHUB_OUTPUT" --summary-out "$GITHUB_STEP_SUMMARY"
+
+      # The same groups passed on the same code before (as in `verify` above): no browser run.
+      - name: Hash the code and the groups
+        id: code
+        env:
+          GREP: ${{ steps.plan.outputs.grep }}
+        run: node scripts/checked-code.mjs --with "$GREP" --github-output "$GITHUB_OUTPUT"
+
+      - name: Look for an earlier pass of the same groups on the same code
+        id: passed
+        if: steps.plan.outputs.run == 'true' && github.event_name == 'pull_request' && github.run_attempt == 1
+        uses: actions/cache/restore@v4
+        with:
+          path: .checks-passed
+          key: smoke-passed-${{ steps.code.outputs.hash }}
+          lookup-only: true
+
+      - name: Say that an earlier pass is reused
+        if: steps.passed.outputs.cache-hit == 'true'
+        run: echo "These groups already passed on this code (only Markdown changed since). They do not run again." >> "$GITHUB_STEP_SUMMARY"
 
   smoke-build:
     needs: smoke-select
@@ -331,8 +392,13 @@ jobs:
           echo "smoke-select: ${{ needs.smoke-select.result }}"
           exit 1
 
+      - name: Earlier pass reused
+        if: needs.smoke-select.outputs.reused == 'true'
+        run: |
+          echo "The selected groups already passed on this code (only Markdown changed since), nothing to run." | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: No smoke run needed
-        if: env.RUN != 'true'
+        if: env.RUN != 'true' && needs.smoke-select.outputs.reused != 'true'
         run: |
           echo "No file under src/ changed and no smoke label: no smoke tests selected, nothing to run." | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -369,6 +435,19 @@ jobs:
         run: |
           echo "smoke-build: ${{ needs.smoke-build.result }}, smoke-shard: ${{ needs.smoke-shard.result }}"
           exit 1
+
+      # Reached only when every step above passed.
+      - name: Note that these groups passed on this code
+        if: env.RUN == 'true'
+        run: date -u > .checks-passed
+
+      - name: Save the note
+        if: env.RUN == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .checks-passed
+          key: smoke-passed-${{ needs.smoke-select.outputs.hash }}
 
   # A red full run on main opens a new issue (label needs-triage) with the failing specs, the commit, its PR and the run.
   # Dry run: node scripts/smoke-ci.mjs red-main --dry-run --repo o/r --sha <sha> --run-url <url> <results.jsonl>...

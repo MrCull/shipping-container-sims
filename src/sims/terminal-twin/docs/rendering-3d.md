@@ -953,7 +953,7 @@ the sign rectangles with it. The hero shuttle carrier goes through the same func
 - No asset is rebuilt: `build_scenery_landside` still bakes the full road, so no budget moves and the clip stays a no-op on a cut asset.
 - `SURROUNDINGS.landside.y` is 0.16 m: the compressed GLB stores heights in steps of 0.37 m, which puts the road surface at
   -0.015 m in its own frame. After regenerating it, check that the road still lies above the apron.
-- Proof: `tests/scenery-road.test.ts`, `tests/tti-road.test.ts`; screenshot command in terminal-twin-AGENTS.md "How to prove a change works".
+- Proof: `tests/scenery-road.test.ts`, `tests/tti-road.test.ts`; screenshot command in [proving-changes.md](proving-changes.md).
 
 ## Sound
 

@@ -10,7 +10,7 @@ import { lotLayout } from '../modules/landsideLot'
 import { machineLiveryOf, orangeSillGeometry, SHC_SILL_TOP_M } from '../modules/machineLivery'
 import { planOf } from '../modules/planModel'
 import { applyOverrides } from '../scenario/overrides'
-import { TERMINAL_CATALOGUE } from '../terminals/catalogue'
+import { placeOf, TERMINAL_CATALOGUE } from '../terminals/catalogue'
 import { landHeight } from '../terminals/london-gateway/landscape'
 import { xOf } from '../terminals/london-gateway/layout.today'
 import { loadScenery } from '../terminals/looks'
@@ -144,7 +144,7 @@ describe('nothing of TTI', () => {
     const signs = (name: string) => JSON.stringify(machineLiveryOf(presets[name]!())?.machines ?? null)
     expect(signs(NORMAL)).toContain('LONDON GATEWAY')
     for (const name of Object.keys(presets)) {
-      if (name.startsWith('TTI')) expect(signs(name), name).toBe('null')
+      if (placeOf(name)!.terminal.id === 'tti-algeciras') expect(signs(name), name).toBe('null')
       else expect(signs(name), name).not.toMatch(/TTI|ALGECIRAS|^null$/)
     }
   })
