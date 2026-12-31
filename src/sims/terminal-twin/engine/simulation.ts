@@ -108,7 +108,12 @@ import { assertValidScenario } from '../scenario/validate'
 // bayGaps`, `superstructures`), so most of their bays lie elsewhere along the quay. Cranes raise for each one apart, also when they step
 // aside or move hatch covers, never lower onto one, and the crane plan counts the time (`EstimatorParams.boom`). Event-log
 // hashes and goldens of runs with these ships change; others do not.
-export const ENGINE_VERSION = '0.89.0'
+// 0.90.0 (#563): the TTI presets place their blocks 31 m apart from 150 m along the quay (`yard.placement`), and SHCs wait at most 60 m
+// from their crane or block (`apron.queueReachM`). A truck keeps to its own block's manoeuvring lane into and out of a stall. The TTI
+// quay cranes work around their neighbours (`quay.workAroundNeighbours`)
+// and ships wait for cranes about to come free (`quay.waitForCranes`). Event-log hashes of the TTI presets change; goldens and
+// "Small automated" do not.
+export const ENGINE_VERSION = '0.90.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

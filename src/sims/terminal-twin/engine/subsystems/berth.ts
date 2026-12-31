@@ -18,6 +18,7 @@ import type { VesselState } from '../state'
 import { CONTAINER_HEIGHT_M, slotX, slotZ, tierBaseY, vesselClass } from '../../scenario/vesselClasses'
 import type { ScenarioConfig, VesselSizeClass } from '../../scenario/types'
 import { continueWork, wakeQuayRail } from './quay'
+import { worthWaiting } from './craneWait'
 import { askRelease, assignPackages, createVesselPackages, unassignedPackages, isLoadSlot, loadActive } from './workPackages'
 import { inRailReach, railOrder, railReach } from './rail'
 import { firstFitBerth } from '../decisions/quayStrategies'
@@ -207,7 +208,6 @@ function trySplit(ctx: EngineContext): void {
   if (berth.splitting !== null || berth.craneQueue.length === 0) return
   if (!Object.values(sts).some((c) => c.vesselId === null)) return
   const vessel = vessels[berth.craneQueue[0]]
-  berth.splitting = vessel.id
   const bays = workBays(ctx, vessel)
   let made = unassignedPackages(ctx.state, vessel.id)
   if (made.length === 0)
@@ -217,12 +217,17 @@ function trySplit(ctx: EngineContext): void {
       bays.map((b) => b.bay),
     )
   const plan = planPackages(ctx.state, vessel.id)
+  const { maxSts } = vesselConfig(ctx, vessel.id)
+  const able = (stsId: string) => stsCanWork(ctx.config, stsId, vessel.sizeClass)
+  // asked again when the next crane is through with its ship
+  if (ctx.config.quay.waitForCranes && worthWaiting(ctx, vessel.id, Math.min(maxSts, bays.length), able, made.map((p) => plan[p.id]))) return
+  berth.splitting = vessel.id
   ctx.requestDecision(
     'cranePlan',
     {
       vesselId: vessel.id,
       berthX: vessel.berthX as number,
-      maxSts: vesselConfig(ctx, vessel.id).maxSts,
+      maxSts,
       stsMinSpacingM: ctx.config.quay.stsMinSpacingM,
       bays: bays.map((b) => ({ ...b, packages: made.filter((p) => p.bay === b.bay).map((p) => plan[p.id]) })),
       order: made.map((p) => p.id),
