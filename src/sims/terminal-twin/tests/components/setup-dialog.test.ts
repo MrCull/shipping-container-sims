@@ -184,10 +184,15 @@ describe('start screen', () => {
     expect((await start(w)).name).toBe('TTI Algeciras baseline')
   })
 
-  it('shows what is still to come, which cannot be chosen', () => {
-    const choice = mountHome().get('[data-testid=tt-terminal-tile][data-terminal=london-gateway]')
-    expect(choice.text()).toContain('Coming soon')
-    expect(choice.get('input').attributes('disabled')).toBeDefined()
+  it('offers London Gateway with its two days and says what is assumed and left out', async () => {
+    const w = mountHome()
+    expect(w.text()).not.toContain('Coming soon')
+    await tile(w, 'london-gateway').setValue()
+    expect(cards(w)).toEqual(['London Gateway, normal day', 'London Gateway, peak day'])
+    expect(w.get('[data-testid=tt-home-assumed]').text()).toMatch(/assumed/i)
+    expect(w.text()).toMatch(/trains/i)
+    await card(w, 'London Gateway, peak day').setValue()
+    expect((await start(w)).name).toBe('London Gateway, peak day')
   })
 
   it('a planned version says so, lists what is assumed, keeps the day and starts in its own year', async () => {
