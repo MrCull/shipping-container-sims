@@ -7,7 +7,7 @@
  * a lift elsewhere in the block makes room.
  */
 import { describe, expect, it } from 'vitest'
-import { blockersOf, blockSpecs, createSimulation, defaultHandlers, rehandleRoomFor, type BlockSpec, type Simulation } from '../engine'
+import { blockersOf, blockSpecs, createSimulation, defaultHandlers, positionAt, QUEUE_GAP_M, rehandleRoomFor, type BlockSpec, type MotionSegment, type Simulation } from '../engine'
 import { ScenarioBuilder } from '../scenario/builder'
 import type { ScenarioConfig } from '../scenario/types'
 
@@ -172,6 +172,35 @@ describe('gate bypass takes a lane only at the head (TT-208, 0.45.0)', () => {
       // (before 0.45.0 the first of them held it for 73 s)
       expect((gateIn.get(id(e)) as number) - e.t).toBeLessThan(35)
     }
+  })
+})
+
+describe('a truck that turns up behind one let past the head (#614)', () => {
+  it.each([1, 5])('appears behind it, not on it, with a truck every %i s', (gapS) => {
+    const config = hotBlock(14, 4)
+    const landside = config.landside as NonNullable<ScenarioConfig['landside']>
+    landside.scripted = landside.scripted?.map((s, i) => ({ ...s, atS: 600 + i * gapS }))
+    const sim = createSimulation(config)
+    let nearest = Infinity
+    let besidePromoted = 0
+    const place = (motion: readonly MotionSegment[], t: number) => (['x', 'z'] as const).map((axis) => {
+      const on = motion.filter((s) => s.axis === axis)
+      const at = on.filter((s) => s.t0 <= t).at(-1) ?? on[0]
+      return at ? positionAt(at, t) : null
+    })
+    sim.subscribe((e) => {
+      if (e.type !== 'TruckArrived') return
+      const trucks = sim.query.trucks()
+      const [, z] = place(trucks.find((t) => t.id === e.payload.truckId)!.motion, e.t)
+      for (const t of trucks) {
+        if (t.id === e.payload.truckId || t.status !== 'queued') continue
+        if (t.promoted) besidePromoted++
+        nearest = Math.min(nearest, (z as number) - (place(t.motion, e.t)[1] as number))
+      }
+    })
+    sim.runUntil({ time: 700 })
+    expect(besidePromoted).toBeGreaterThan(0) // the case is what it says it is
+    expect(nearest).toBeGreaterThanOrEqual(QUEUE_GAP_M)
   })
 })
 

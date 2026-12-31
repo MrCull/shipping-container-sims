@@ -1500,8 +1500,10 @@ export const landsideReactors: ReactorMap = {
     k.transactions[plan.transaction]++
     if (plan.fallback) k.fallbacks++
     k.gateQueueMax = Math.max(k.gateQueueMax, ls.queue.length)
-    const queued = ls.queue.map((other) => state.trucks[other]).filter((t) => t !== truck && !t.promoted)
-    truck.motion = arrivalDrive(graph, queued.length, queueDrive(ctx, id, [...trucksInLane(state), ...queued.slice(-1)]))
+    const others = ls.queue.map((other) => state.trucks[other]).filter((t) => t !== truck)
+    const queued = others.filter((t) => !t.promoted)
+    // a promoted truck has no slot, but it may still stand where the road starts
+    truck.motion = arrivalDrive(graph, queued.length, queueDrive(ctx, id, [...trucksInLane(state), ...queued.slice(-1), ...others.filter((t) => t.promoted)]))
     const infos: TruckLegInfo[] = legs.map((l) => ({
       kind: l.kind,
       purpose: l.purpose,

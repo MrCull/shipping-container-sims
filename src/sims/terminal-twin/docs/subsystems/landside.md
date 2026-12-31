@@ -282,7 +282,7 @@ Invariants: `landside.stall-exclusive`, `landside.waiting-off-road`, `landside.l
 free stall, and is drop-only, or no holding position is free, or no stall of any occupancy could take it, queued trucks
 with a pick leg and a free legal stall are promoted to the front in queue order, at most one per free stall of their
 block and one lane in all. A promoted truck is admitted at once but asks for a lane only when it physically stands at
-the head (`atSlotAt`; `TruckReachedGateHead` wakes it; `TruckState.promoted`, `headWakeAt`). Otherwise first come,
+the head (`gateQueue.ts#restAt`; `TruckReachedGateHead` wakes it; `TruckState.promoted`, `headWakeAt`). Otherwise first come,
 first served.
 A promoted truck drives past the others in a file of its own on their left (`PASSING_FILE_M`), one at a time, and the others keep their slots; before
 0.96.0 it changed places with them on the same road.

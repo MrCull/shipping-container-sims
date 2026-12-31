@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.94.0.
+Checked against ENGINE_VERSION 0.96.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -620,7 +620,8 @@ Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two slidi
   reversing beeper plays throughout) and the truck ends straight in the stall with the cab towards the road (+Z, yaw -PI/2).
   Smoke: `tests/browser/truck-reverse-in.smoke.ts`.
 - The road surface (`landsideRenderer.ts`) and tyre tracks (`groundWear.ts`) of the turnaround and the access-road corner are
-  strips along the same `roundedPath`. The bays, the manoeuvring lanes and the road share one apron.
+  strips along the same `roundedPath`. The bays, the manoeuvring lanes and the road share one apron. The access road has no
+  centre line: trucks use only its right half, with a white line on their left (#614).
 
 ### ASC
 

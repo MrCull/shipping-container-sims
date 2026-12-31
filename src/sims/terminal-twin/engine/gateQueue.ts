@@ -11,16 +11,16 @@
  * `drawnBeforeM` counts what is left.
  */
 import { positionAt, type AxisProfile, type CornerModel, type MotionSegment } from './kinematics'
-import { QUEUE_PITCH_M, queueCornerM, queueSlotM, TRUCK_TURN_RADIUS_M, type LandsideGraph } from './landsideGraph'
+import { GATE_ISLAND_W_M, GATE_LANE_W_M, QUEUE_PITCH_M, queueCornerM, queueSlotM, TRUCK_TURN_RADIUS_M, type LandsideGraph } from './landsideGraph'
 import { TripBuilder, type Waypoint } from './subsystems/shc'
 
 /** [A] Least distance between two trucks driving in the queue, box centre to box centre (m): 0.6 m between their bumpers in the worst case (`QUEUE_PITCH_M`). */
 export const QUEUE_GAP_M = 20
 /** The passing file runs this far beside the queue (m): the pitch of the gate's lanes. */
-const PASSING_FILE_M = 4.7
+const PASSING_FILE_M = GATE_LANE_W_M + GATE_ISLAND_W_M
 /** A corner drawn as a quarter circle is this much shorter per metre of road. */
 const CORNER_SHARE = Math.PI / 4
-/** The swing over from the queue to a gate lane is drawn over this much road before the head and after it (m, `modules/truckPath.ts`). */
+/** The swing over from the queue to a gate lane is drawn over this much road before the head and after it (m): `SIDESTEP_REACH_M` in `modules/truckPath.ts`. */
 const LANE_SWING_M = 14
 /** Steps in which a start is put off, and in which a drive is checked (s). */
 const START_STEP_S = 0.25

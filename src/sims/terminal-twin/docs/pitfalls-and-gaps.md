@@ -132,7 +132,7 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
   and the picks that would make room wait for a place or a pad. 4 of 60 seeds of the full small yard in `tests/gate-handover.test.ts`
   (16 without `fetchAhead`), no TTI run. `landside.stranded-truck` or `yard.no-progress` reports it.
 - **A truck that passes a blocked gate head (`promoted`) clips the one in front as it pulls out:** the queue stands too close for a truck to
-  swing out of it without backing up first. No preset did it in the runs of #614.
+  swing out of it without backing up first. No preset did it in the runs of #614. It also crosses the truck at the head when its lane is on the other side (#623).
 - **Gate bypass** admits a queued pick for a free block at once, but it takes a lane only at the head (#208).
 - **Exits despawn at the gate's outbound lanes**, or at the end of the exit road where there is one (TTI 2028): trucks do not drive back out along the access road.
 
