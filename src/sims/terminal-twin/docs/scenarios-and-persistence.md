@@ -140,7 +140,7 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 - Preset names are technical ids: they are in saves, experiment files and the event-log hash, so never rename one.
 - A version with no scenarios is "Coming soon": London Gateway (#602) today.
 - `planned: { assumed }` marks a version that is not built yet: the start screen shows "Planned" and lists the assumed figures, and its
-  runs start on the version's own `startDate` (`catalogue.ts#startDateOf`), not in the current week.
+  runs start on the version's own `startDate` (`modules/startDate.ts#startDateOf`), not in the current week.
 - **Looks** are fetched when needed ([rendering-3d.md](rendering-3d.md)), so another terminal adds only its data and picture links to the first
   download. `constants.ts` holds TTI's scenery figures too (`TTI_GROUND`, `ROCK`, `SURROUNDINGS`); `SURROUNDINGS` repeats
   `groups['tti-surroundings']` in `assets/budgets.json` ([assets-pipeline.md](assets-pipeline.md)).

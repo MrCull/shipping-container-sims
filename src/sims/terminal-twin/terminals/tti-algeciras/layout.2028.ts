@@ -22,14 +22,14 @@ export const TTI_2028_REEFER_RACKS: Record<string, number> = {
   ...Object.fromEntries(NEW_BLOCK_RACKS.map((racks, i) => [`B${TTI_BLOCKS + 1 + i}`, racks])),
 }
 
-// No trains yet: they need another way between the yard and the track once no shuttle carrier serves the land side (#600).
-const { truckArea: _truckArea, rail: _rail, ...KEPT } = TTI_LAYOUT_TODAY
-
 /** [A] The way out to the Isla Verde road: between the scrub and the field north of it and the tank farm south of it, then behind the farm. */
 const EXIT_ROAD: ExitRoadConfig = { z: 635, toX: 1160 }
 
 export const TTI_LAYOUT_2028: TerminalLayout = {
-  ...KEPT,
+  ...TTI_LAYOUT_TODAY,
+  truckArea: undefined,
+  // no trains yet: they need another way between the yard and the track once no shuttle carrier serves the land side (#600)
+  rail: undefined,
   sts: TTI_2028_STS,
   blocks: TTI_2028_BLOCKS,
   reeferRacks: TTI_2028_REEFER_RACKS,

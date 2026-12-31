@@ -8,7 +8,7 @@ import { computed, inject, provide, reactive, ref, watch, type InjectionKey } fr
 import { randomSeed, resolveScenario, scenarioCatalogue, useTwinStore } from '../store/twinStore'
 import { fromLocalInputValue, toLocalInputValue } from '../modules/time'
 import { validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
-import { startDateOf } from '../terminals/catalogue'
+import { startDateOf } from '../modules/startDate'
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_SHC_KINEMATICS, DEFAULT_STS_KINEMATICS, type YardSetup } from '../scenario/builder'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
 import { applyOverrides, type ScenarioOverrides } from '../scenario/overrides'
