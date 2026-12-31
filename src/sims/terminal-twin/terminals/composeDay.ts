@@ -51,6 +51,7 @@ export function composeDay(terminal: Pick<CatalogueTerminal, 'id'>, version: Rea
       ...(day.holding ? { holding: day.holding } : {}),
       ...(layout.truckArea ? { handover: { kind: 'gate-area', ...layout.truckArea, carriers: landShuttles } } : {}),
       ...(layout.accessRoad ? { accessRoad: layout.accessRoad } : {}),
+      ...(layout.exitRoad ? { exitRoad: layout.exitRoad } : {}),
     })
     .endWhen({ vesselsCompleted: vessels.length })
   if (day.portRotation) b.containerProps({ portRotation: day.portRotation })

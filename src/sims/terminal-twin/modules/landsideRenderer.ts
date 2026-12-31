@@ -10,7 +10,7 @@ import * as THREE from 'three'
 import { withGroundDetail } from './groundDetail'
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { ROAD_HALF_WIDTH_M, TRUCK_DECK_M } from '../engine'
+import { ROAD_HALF_WIDTH_M, TRUCK_DECK_M, TRUCK_FRONT_M } from '../engine'
 import { TRUCK, TRUCK_BAY } from './equipmentDims'
 import type { SceneModel } from './sceneModel'
 import { NUMBER_M, shelterAt, shelterParts, stencilNumber } from './truckPlaceSigns'
@@ -212,13 +212,13 @@ export class LandsideScene {
     plane(eastX - inX0 + w / 2, w, (eastX + inX0 - w / 2) / 2, roadInZ, asphalt, 0.05, true)
     const outX0 = g.outLanes[0].x
     // beside the gate (#577) trucks drive straight over to the outbound road; else they ease onto it round the turnaround, as far as this
-    const beside = g.loop.length === 0
+    const beside = g.loop.length === 0 && !g.farExit
     const joinX = beside ? eastX : eastX - 14
-    plane(joinX - outX0 + w / 2, w, (joinX + outX0 - w / 2) / 2, roadOutZ, asphalt, 0.05, true)
-    if (!beside) road([{ x: eastX, z: roadInZ }, ...g.loop, { x: joinX, z: roadOutZ }])
-    // the turn off the outbound road into the eastmost out lane cuts the corner beside the gate pavement
-    const lastOut = Math.max(...g.outLanes.map((l) => l.x))
-    road([{ x: lastOut + 14, z: roadOutZ }, { x: lastOut, z: roadOutZ }, { x: lastOut, z: roadOutZ + 14 }], false)
+    if (!g.farExit) plane(joinX - outX0 + w / 2, w, (joinX + outX0 - w / 2) / 2, roadOutZ, asphalt, 0.05, true)
+    if (g.loop.length > 0) road([{ x: eastX, z: roadInZ }, ...g.loop, { x: joinX, z: roadOutZ }])
+    // the turn off the road into the first out lane cuts the corner beside the gate pavement
+    const firstOut = g.farExit ? outX0 : Math.max(...g.outLanes.map((l) => l.x))
+    road([{ x: firstOut + (g.farExit ? -14 : 14), z: roadOutZ }, { x: firstOut, z: roadOutZ }, { x: firstOut, z: roadOutZ + 14 }], false)
     // access road (#146): from the south end along the Isla Verde carriageway, then right into the terminal road at the gate
     if (g.access) {
       const { z: az, fromX } = g.access
@@ -227,7 +227,7 @@ export class LandsideScene {
       road([{ x: fromX, z: az }, { x: gx, z: az }, { x: gx, z: roadEnd }])
     }
     plane(eastX - inX0, 0.15, (eastX + inX0) / 2, roadInZ, line, 0.06) // centre lines
-    plane(joinX - outX0, 0.15, (joinX + outX0) / 2, roadOutZ, line, 0.06)
+    if (!g.farExit) plane(joinX - outX0, 0.15, (joinX + outX0) / 2, roadOutZ, line, 0.06)
     // the manoeuvring lanes, off the road: one apron from the bays to the road, and an edge line that opens where trucks turn on and off
     const roadEdgeZ = roadInZ - w / 2
     const apron = (x0: number, x1: number, z0: number, z1 = roadEdgeZ) => plane(x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, asphalt, 0.05, true)
@@ -274,41 +274,53 @@ export class LandsideScene {
     }
     // gate: lane pavement from the roads to the queue, lane lines, kiosks and a canopy over the kiosk row
     const laneW = 3.6 // placeholder lane pitch (the engine pitch is GATE_LANE_W_M plus islands; the placeholder is only an approximation)
-    const lanes = [...g.inLanes, ...g.outLanes]
-    const x0 = Math.min(...lanes.map((l) => l.x), g.oogX ?? Infinity) - 3 // 3 m: the end islands of the phase 2 gate sit on this pavement
-    const x1 = Math.max(...lanes.map((l) => l.x), g.oogX ?? -Infinity) + 3
     const depth = entryZ + 8 - roadInZ
-    plane(x1 - x0, depth, (x0 + x1) / 2, roadInZ + depth / 2, asphalt, 0.05, true)
     const inXs = g.inLanes.map((l) => l.x)
     plane(Math.max(...inXs) - Math.min(...inXs) + 4.7, 70, g.gate.queueX, entryZ + 8 + 35, asphalt, 0.05, true) // approach (the queue)
-    const edges = [...lanes.map((l) => l.x - laneW / 2), x1]
-    if (g.oogX !== null) edges.push(g.oogX - laneW / 2, g.oogX + laneW / 2)
-    for (const x of new Set(edges)) plane(0.12, depth, x, roadInZ + depth / 2, line, 0.06, false, gate)
     const red = this.track(new THREE.MeshStandardMaterial({ color: '#b03a2e', roughness: 0.8 }))
     const hatch = this.track(new THREE.MeshStandardMaterial({ color: '#f4f4f4', roughness: 0.8 }))
-    if (g.oogX !== null) {
-      plane(laneW - 0.4, depth, g.oogX, roadInZ + depth / 2, red, 0.065, false, gate) // out-of-gauge lane: drawn, never routed
-      for (let z = roadOutZ + 2; z < entryZ + 6; z += 4) plane(laneW - 0.4, 1, g.oogX, z, hatch, 0.07, false, gate)
-      slab(laneW - 0.6, 1.1, 0.25, g.oogX, 0.6, kioskZ - 3.5, red, gate) // closed barrier
-    }
     const concrete = this.track(new THREE.MeshStandardMaterial({ color: '#c9c9c4', roughness: 0.9 }))
     const glass = this.track(new THREE.MeshStandardMaterial({ color: '#7fb3d5', roughness: 0.2, metalness: 0.4 }))
     const arm = this.track(new THREE.MeshStandardMaterial({ color: '#d35400', roughness: 0.6 }))
-    const kioskX: number[] = []
-    for (let i = 0; i + 1 < lanes.length; i++) {
-      if (g.oogX !== null && Math.abs((lanes[i].x + lanes[i + 1].x) / 2 - g.oogX) < laneW) continue
-      if (lanes[i].direction !== lanes[i + 1].direction) continue
-      kioskX.push((lanes[i].x + lanes[i + 1].x) / 2)
+    const addGate = (lanes: { x: number; direction: 'in' | 'out' }[], oogX: number | null) => {
+      const x0 = Math.min(...lanes.map((l) => l.x), oogX ?? Infinity) - 3 // 3 m: the end islands of the phase 2 gate sit on this pavement
+      const x1 = Math.max(...lanes.map((l) => l.x), oogX ?? -Infinity) + 3
+      plane(x1 - x0, depth, (x0 + x1) / 2, roadInZ + depth / 2, asphalt, 0.05, true)
+      const edges = [...lanes.map((l) => l.x - laneW / 2), x1]
+      if (oogX !== null) edges.push(oogX - laneW / 2, oogX + laneW / 2)
+      for (const x of new Set(edges)) plane(0.12, depth, x, roadInZ + depth / 2, line, 0.06, false, gate)
+      if (oogX !== null) {
+        plane(laneW - 0.4, depth, oogX, roadInZ + depth / 2, red, 0.065, false, gate) // out-of-gauge lane: drawn, never routed
+        for (let z = roadOutZ + 2; z < entryZ + 6; z += 4) plane(laneW - 0.4, 1, oogX, z, hatch, 0.07, false, gate)
+        slab(laneW - 0.6, 1.1, 0.25, oogX, 0.6, kioskZ - 3.5, red, gate) // closed barrier
+      }
+      for (let i = 0; i + 1 < lanes.length; i++) {
+        const x = (lanes[i].x + lanes[i + 1].x) / 2
+        if (lanes[i].direction !== lanes[i + 1].direction || (oogX !== null && Math.abs(x - oogX) < laneW)) continue
+        slab(1.6, 0.3, 4.5, x, 0.15, kioskZ, concrete, gate) // island
+        slab(1.4, 2.6, 3.4, x, 1.6, kioskZ, concrete, gate) // kiosk
+        slab(1.46, 0.9, 2.4, x, 2.0, kioskZ, glass, gate)
+      }
+      for (const l of lanes) slab(laneW - 0.6, 0.15, 0.15, l.x, 1.2, kioskZ - 2.6, arm, gate) // barrier arms
+      slab(x1 - x0 + 2, 0.5, 12, (x0 + x1) / 2, 6, kioskZ, concrete, gate) // canopy
+      for (const x of [x0 - 1, x1 + 1]) for (const dz of [-5, 5]) slab(0.5, 6, 0.5, x, 3, kioskZ + dz, concrete, gate)
     }
-    for (const x of kioskX) {
-      slab(1.6, 0.3, 4.5, x, 0.15, kioskZ, concrete, gate) // island
-      slab(1.4, 2.6, 3.4, x, 1.6, kioskZ, concrete, gate) // kiosk
-      slab(1.46, 0.9, 2.4, x, 2.0, kioskZ, glass, gate)
-    }
-    for (const l of lanes) slab(laneW - 0.6, 0.15, 0.15, l.x, 1.2, kioskZ - 2.6, arm, gate) // barrier arms
-    const width = x1 - x0
-    slab(width + 2, 0.5, 12, (x0 + x1) / 2, 6, kioskZ, concrete, gate) // canopy
-    for (const x of [x0 - 1, x1 + 1]) for (const dz of [-5, 5]) slab(0.5, 6, 0.5, x, 3, kioskZ + dz, concrete, gate)
+    if (g.farExit) {
+      // #601: the way in and the way out are gates of their own; the lanes of the second one run on behind it
+      addGate(g.inLanes, g.oogX)
+      addGate(g.outLanes, null)
+      const from = entryZ + 8
+      const to = g.exitRoad ? g.exitRoad.z + w / 2 : g.nodes[g.outLanes[0].endNode].z + TRUCK_FRONT_M
+      const xs = g.outLanes.map((l) => l.x)
+      if (g.exitRoad) {
+        const { z, toX, endZ } = g.exitRoad
+        const last = Math.max(...xs)
+        road([{ x: last, z: z - 14 }, { x: last, z }, { x: last + 14, z }], false)
+        road([{ x: last, z }, { x: toX, z }, { x: toX, z: endZ + TRUCK_FRONT_M }])
+      }
+      plane(Math.max(...xs) - Math.min(...xs) + 4.7, to - from, (Math.min(...xs) + Math.max(...xs)) / 2, (from + to) / 2, asphalt, 0.05, true)
+      for (let i = 1; i < xs.length; i++) plane(0.12, to - from, (xs[i - 1] + xs[i]) / 2, (from + to) / 2, line, 0.06)
+    } else addGate([...g.inLanes, ...g.outLanes], g.oogX)
     slab(14, 4, 8, westX - 14, 2, kioskZ + 6, concrete, gate) // gatehouse office
     slab(14.2, 1, 0.1, westX - 14, 2.6, kioskZ + 1.95, glass, gate)
     for (const m of batch.build((x) => this.track(x))) this.group.add(m)

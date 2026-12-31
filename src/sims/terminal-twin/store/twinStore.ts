@@ -39,8 +39,7 @@ import { loadStrictChecks, saveStrictChecks } from '../modules/strictChecksSetti
 import { loadDisplaySettings, runConfigFor, saveDisplaySettings } from '../i18n/display'
 import { createFormatter } from '../i18n/format'
 import { t, type MessageKey, type MessageParams } from '../i18n/messages'
-import { defaultStartDate } from '../modules/time'
-import { DEFAULT_SCENARIO_NAME } from '../terminals/catalogue'
+import { DEFAULT_SCENARIO_NAME, startDateOf } from '../terminals/catalogue'
 import { readLastScenario } from '../modules/lastScenario'
 import { NO_OVERLAYS, type OverlayState } from '../modules/overlays'
 import type { RenderedLivery, SceneStats } from '../modules/sceneRenderer'
@@ -208,7 +207,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const choice = ref<ScenarioChoice>({
     name: firstScenario,
     seed: resolveScenario(firstScenario).seed,
-    startDateTime: defaultStartDate().toISOString(),
+    startDateTime: startDateOf(firstScenario).toISOString(),
   })
   /** Settings changed on the start screen or in the dialog, by scenario (`useSetupDraft`), kept until the page closes. */
   const keptEdits = reactive(new Map<string, string>())

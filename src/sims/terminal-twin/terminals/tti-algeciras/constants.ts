@@ -17,6 +17,8 @@ export const TTI_STS_CLASSES: Record<string, StsCraneClass> = {
   STS103: 'super-post-panamax',
 }
 export const PEAK_DAY_PRESET_NAME = 'TTI Algeciras, peak day'
+export const TTI_2028_PRESET_NAME = 'TTI Algeciras 2028, normal day'
+export const TTI_2028_PEAK_DAY_PRESET_NAME = 'TTI Algeciras 2028, peak day'
 
 /** TTI Algeciras' published capacity (TEU): the source of the bay count. */
 export const TTI_YARD_TEU = 28647

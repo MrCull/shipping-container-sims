@@ -39,8 +39,9 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | `gate` | 4 in, 4 out, 40 s in, 20 s out, variation 0 %, OOG lane | `DEFAULT_GATE` |
 | `drive` | vMax 8 m/s, accel 1, decel 1.5 | truck motion |
 | `scripted` | none | `[{atS, transaction}]` fixed arrivals |
-| `appointments`, `holding`, `accessRoad` | absent | opt-in features below |
-| `handover` | absent (trucks at the block ends); on in both TTI presets | `{ kind: 'gate-area', places, carriers }`, [Trucks beside the gate](#trucks-beside-the-gate-landsidehandover-577) below; in the setup dialog |
+| `gate.outAt` | `entrance` | `far-end`: trucks leave past the last block (below) |
+| `appointments`, `holding`, `accessRoad`, `exitRoad` | absent | opt-in features below |
+| `handover` | absent (trucks at the block ends); on in both presets of TTI today, off in 2028 | `{ kind: 'gate-area', places, carriers }`, [Trucks beside the gate](#trucks-beside-the-gate-landsidehandover-577) below; in the setup dialog |
 | `stallReverse` | `{ setupM: 15, reverseSpeedMps: 2, alignPauseS: 10 }` (`DEFAULT_STALL_REVERSE`) | the reverse into a transfer stall, below; validated (`setup.check.stallReverse`: setupM above 0 and at most 100, speed above 0 and at most 10, pause 0 to 600), saved with the config save, not in the setup dialog |
 
 The clock hour comes from `kpi.startTimeOfDayS` (`engine/kpi/clock.ts#kpiClockOf`), so the start time of day changes
@@ -87,6 +88,15 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
 - **Access road** (`accessRoad {z, fromX}`, TTI only, #146): trucks appear at `ls:AS`, drive north along it and turn
   into the terminal road at `ls:AJ` without stopping (`arrivalMotion`); a long queue backs up along the access road.
   Exits still despawn at the out lanes.
+- **A way out at the far end** (`gate.outAt: 'far-end'`, TTI 2028, #601; `LandsideGraph.farExit`): the out lanes stand
+  `FAR_EXIT_GAP_M` 12 m past the last manoeuvring lane and leave the inbound road towards +z. There is no outbound road (`gate.roadOutZ`
+  is then `roadInZ`), no turnaround and no `ls:RO@` node, so every truck drives one way, past the blocks east of its own. The kiosks
+  stay as far from the inbound road as with two roads. Without effect with `handover`, whose road ends at the truck places: the
+  out lanes are then beside the in lanes again.
+- **Exit road** (`exitRoad {z, toX}`, only with a far exit): behind those out lanes the trucks go on, south along `z` to `toX`
+  (`ls:EX@<x>` where a lane joins, corner `ls:EC`), then landward and end at `ls:ED`, `EXIT_ROAD_GAP_M` 22 m before the middle of the access
+  road, clear of the trucks that come in on it. Its zones `ls:SE@...` are at most `OUT_ROAD_SECTION_M` long. A visit still ends at `TruckGateOut`,
+  so the length of this road is in no KPI. Absent, trucks vanish behind the gate.
 - **Holding positions** (`holding.positions`): dead-end spurs `ls:H<n>` (zone `H<n>`) off the inbound road, all west
   of every stall spur (`HOLDING_PITCH_M` 5.5, the first `HOLDING_BLOCK_GAP_M` 18.5 west of the westmost block's centre line,
   clear of its ASC fence), so every stall stays reachable on the one-way road. A truck leaves

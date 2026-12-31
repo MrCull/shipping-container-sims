@@ -136,6 +136,8 @@ const en = {
   'home.version': 'Version',
   'home.scenario': 'Scenario',
   'home.soon': 'Coming soon',
+  'home.planned': 'Planned',
+  'home.assumed': 'A plan, not built yet: what is assumed',
   'home.changed': 'Changed',
   'home.reset': 'Undo changes',
   'home.benchBack': 'Back to the terminals',

@@ -95,7 +95,9 @@ export const TTI_SCENERY: TerminalScenery = {
     const leaves = treeMaterials(track)
     // the port's, the north shore's and the inland ones apart: a camera facing the sea draws neither of the last two
     const isNorth = (t: TreeSpot) => t.x < -TTI_GROUND.greenStartM
-    for (const spots of [port.trees, town.trees.filter(isNorth), town.trees.filter((t) => !isNorth(t))]) {
+    const way = ctx.wayOut
+    const portTrees = way ? port.trees.filter((t) => t.x < way.x0 || t.x > way.x1 || t.z > SURROUNDINGS.landside.z) : port.trees
+    for (const spots of [portTrees, town.trees.filter(isNorth), town.trees.filter((t) => !isNorth(t))]) {
       for (const kind of ['pine', 'broadleaf'] as const) {
         const own = spots.filter((t) => t.kind === kind)
         if (own.length > 0) trees.add(new Trees(own, kind, leaves, track))

@@ -809,6 +809,10 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   vehicles stand, repaired asphalt and slot drains, all from `wearPieces` (pure, seeded). One mesh, one draw call: near-black quads at
   y = 0.09 with the alpha worked out in the shader, so they darken lit ground by the same share by day and by night. No wear on the
   access road (`ls:AS`), which belongs to the terminal's scenery.
+- **A gate at the far end of the truck road** (`LandsideGraph.farExit`, TTI 2028, #601): `gateClusters` gives the way in and the way out as
+  two gates, each with its own lanes, islands, canopy and masts, the office at the first only; the road, wear and plan sketch follow the graph.
+  The exit road is drawn up to the public road. `wayOutOf` tells the scenery where it crosses (`SceneryContext.wayOut`): TTI leaves out the
+  avenue's trees there. Its tank farm, sheds and plots stay clear of the road (`tests/tti-2028.test.ts`).
 - **Truck places (`modules/handoverGround.ts`, #577, only with `landside.handover`):** paving, painted places, parking bays, the ground pads at
   the blocks and a warning line between the trucks and the shuttles. The shuttles are the SHC kind with plates 101 up (`landCarrierView`), the
   trucks' apron covers both roads and there is no turnaround (`landsideRenderer.ts`).
