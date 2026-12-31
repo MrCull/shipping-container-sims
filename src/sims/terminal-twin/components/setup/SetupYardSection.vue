@@ -6,6 +6,7 @@ import { t } from '../../i18n/messages'
 const d = useSetupDraft()
 import { DEFAULT_BLOCK, type BlockDraft } from '../../composables/useSetupDraft'
 import { maxStallsOf, YARD_LIMITS, yardReadout as readoutOf } from './yardValidation'
+import { ascSpanM } from '../../engine'
 import type { YardStartMode } from '../../scenario/types'
 
 const round2 = (n: number) => Math.round(n * 100) / 100
@@ -281,7 +282,7 @@ const yardReadout = computed(() => readoutOf(d))
       </label>
     </div>
     <p class="hint">
-      {{ t('setup.yard.rowsNote') }}
+      {{ t('setup.yard.rowsNote', { rows: d.yardRows, span: Math.round(ascSpanM(d.yardRows) * 10) / 10 }) }}
     </p>
     <p
       v-if="d.ascsPerBlock === 2"

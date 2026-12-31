@@ -106,8 +106,8 @@ export interface AscKinematics {
 }
 
 /**
- * A yard block, perpendicular to the quay: 8 rows across X (fixed by the
- * 25.4 m ASC span), `bays` 20 ft bays along Z, `tiers` high. WTP pads sit at
+ * A yard block, perpendicular to the quay: 8 rows across X (or `YardConfig.rows`; the
+ * ASC span follows from them), `bays` 20 ft bays along Z, `tiers` high. WTP pads sit at
  * the waterside end, transfer stalls (truck handover, TT-13) at the landside end.
  */
 export interface BlockConfig {
@@ -767,7 +767,7 @@ export interface GateConfig {
   outAt?: 'entrance' | 'far-end'
   /**
    * The end of the truck road the gate stands at (#602): beside the first block (`low-x`, default) or beyond the last one (`high-x`).
-   * `high-x` mirrors the whole road, so trucks also keep left on it, as in Britain. Without effect with `handover`.
+   * `high-x` mirrors the whole road, so trucks keep right on it, where they keep left with `low-x`. Without effect with `handover`.
    */
   end?: 'low-x' | 'high-x'
   /** From the nearest block's truck places to the gate lanes (m); absent = as near as the holding positions allow. */

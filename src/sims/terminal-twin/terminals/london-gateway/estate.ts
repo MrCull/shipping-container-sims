@@ -89,7 +89,7 @@ function addTanks(p: MeshPainter): void {
 }
 
 /** The oil jetty: x of the trestle, the loading platform and the mooring points, in line with the quay ([P] measured). */
-const JETTY = { trestleX: -228, shoreZ: 150, platform: { x0: -272, x1: -227, z0: 0, z1: 15 }, mooringX: [-168, -196, -302, -334, -364, -392] }
+const JETTY = { trestleX: -228, shoreZ: 150, platform: { x0: -272, x1: -227, z0: 0, z1: 15 }, mooringX: [-119.5, -168, -196, -302, -334, -364, -392] }
 const JETTY_DECK_Y = 1.2
 
 function addJetty(p: MeshPainter): void {

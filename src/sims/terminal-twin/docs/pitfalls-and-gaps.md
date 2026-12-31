@@ -185,7 +185,7 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
   - duplicated lock and unlock inputs and readout guards across `SetupStsSection`, `SetupShcSection`,
     `SetupYardSection` and the `*Validation.ts` files (candidates: a `LockUnlockFields` component, a `kinematicsValid` helper);
   - `modules/equipmentKinds/sts.ts` and `asc.ts` repeat the same equipment-kind skeleton;
-  - unnamed magic numbers in `components/setup/yardValidation.ts` and `shcValidation.ts` (8 rows per bay, a nominal 300 m trip);
+  - unnamed magic numbers in `components/setup/shcValidation.ts` (a nominal 300 m trip);
   - `modules/sceneModel.ts` keeps a kind chain beside the equipment registry;
   - `dev/devApi.ts` builds the scene state with `state as unknown as SceneState` (wants a typed builder).
 - **Not modelled yet** (throughput follow-ups, not defects): berth overtaking, load-box fetch during discharge, crane

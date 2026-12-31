@@ -1,4 +1,5 @@
 /** London Gateway (#602): ten rows, six truck places, the gate at the high-X end, a truck road that steps, and nothing of TTI's. */
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import * as THREE from 'three'
 import { ascSpanM, blockSpecs, createSimulation, landsideGraphOf, landsideRoute, maxTransferStalls, roadLine, ROAD_HALF_WIDTH_M, STALL_PITCH_M, validateScenario } from '../engine'
@@ -36,6 +37,13 @@ describe('London Gateway', () => {
     expect(gaps.filter((gap) => gap > 100)).toEqual([215])
     expect(xs[xs.length - 1]).toBe(xOf(45))
     expect(blocks[blocks.length - 1]!.bays).toBeGreaterThan(blocks[0]!.bays)
+  })
+
+  it('gives every block the place and the bays measured from the satellite picture', () => {
+    const table = readFileSync(new URL('../../../../docs/reference/london-gateway/MEASUREMENTS.md', import.meta.url), 'utf8')
+    const measured = [...table.matchAll(/^\| [WE]\d+ \| (\d+) \|[^|]*\|[^|]*\|[^|]*\| (\d+) \|/gm)].map((m) => ({ x: xOf(Number(m[1])), bays: Number(m[2]) }))
+    expect(measured).toHaveLength(39)
+    expect(blocks.map((b) => ({ x: b.x, bays: b.bays }))).toEqual(measured.sort((a, b) => a.x - b.x))
   })
 
   it('says what is assumed and that trains are missing', () => {
@@ -79,7 +87,9 @@ describe('ten rows', () => {
 describe('the gate at the high-X end', () => {
   it('lies past the west end of the quay, its office on the outside', () => {
     expect(g.dir).toBe(-1)
-    expect(Math.min(...g.inLanes.map((l) => l.x))).toBeGreaterThan(config.quay.lengthM + 600)
+    const pastQuay = [...g.inLanes, ...g.outLanes].map((l) => l.x - config.quay.lengthM)
+    expect(Math.min(...pastQuay)).toBeGreaterThan(740) // measured: about 840 m
+    expect(Math.max(...pastQuay)).toBeLessThan(940)
     expect(g.gate.westX).toBeGreaterThan(g.gate.eastX)
     const office = gatePlacements(g).find((p) => p.key === 'gate-office')!
     expect(office.x).toBeGreaterThan(g.gate.westX)
@@ -157,7 +167,17 @@ describe('nothing of TTI', () => {
     expect(scenery.kind).toBe('london-gateway')
     const backdrop = buildBackdrop(scenery, config.quay.lengthM)
     for (const part of scenery.parts) expect(backdrop.group.getObjectByName(part), part).toBeDefined()
+    // looking inland from the river +x is on the left, so the jetty stands on the right, some 240 m past the quay
+    const atTheQuayLine: number[] = []
+    backdrop.group.getObjectByName('estate')!.traverse((o) => {
+      const at = (o as THREE.Mesh).geometry?.getAttribute('position')
+      for (let i = 0; i < (at?.count ?? 0); i++) if (Math.abs(at!.getZ(i)) < 20) atTheQuayLine.push(at!.getX(i))
+    })
+    expect(atTheQuayLine.length).toBeGreaterThan(100)
+    expect(atTheQuayLine.reduce((a, b) => Math.max(a, b))).toBeLessThan(-100)
+    expect(atTheQuayLine.reduce((a, b) => Math.min(a, b))).toBeGreaterThan(-420)
     backdrop.dispose()
+    expect(landHeight(-90, 20)).toBeLessThan(-2.5) // open water between the quay and the jetty
     expect(landHeight(800, -1000)).toBeLessThan(-2.5) // the river
     expect(landHeight(800, -2300)).toBeGreaterThan(-2.5) // Kent
     expect(landHeight(800, -2300)).toBeLessThan(5)

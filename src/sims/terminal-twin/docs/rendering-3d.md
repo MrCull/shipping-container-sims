@@ -711,7 +711,7 @@ top is clipped over every open bay (needed so a crane never works under a solid 
   `modules/infrastructureRenderer.ts#InfrastructureScene` (one InstancedMesh per geometry key: about 20 draw calls however long
   the quay). `yard-markings.glb` holds two markings side by side; the loader re-centres the parts.
 - Masts (`mastSpots`, shared with the night glow; at most `MAX_MASTS` 400) stand only mid-gap between neighbouring blocks
-  and beside the outermost blocks, never inside a block footprint (`BLOCK_FOOTPRINT_HALF_X_M`): a block's centre line is
+  and beside the outermost blocks, never inside a block footprint (`footprintHalfXM`): a block's centre line is
   where its ASCs travel. Beyond the yard `landsideMastSpots` lines the truck road, the access road, the gate and its queue,
   from the landside graph alone, and leaves out a spot within `MAST_ROAD_CLEARANCE_M` of a line trucks drive.
   `tests/infrastructure.test.ts` asserts all this for every preset and fixture.

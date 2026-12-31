@@ -164,7 +164,7 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 `scenario/layout.ts`, pure. Presets and the setup dialog derive positions from counts; fixtures keep hand-placed layouts.
 
 - `deriveBlockXs(quayM, n, placement?)`: block centres evenly spaced and centred on the quay at pitch
-  `max(BLOCK_FRONTAGE_M 31, min(BLOCK_PITCH_M 40, quayM / n))`, rounded to 0.1 m. With `yard.placement` (`{firstBlockX, pitchM}`, #563)
+  `max(BLOCK_FRONTAGE_M 31, min(BLOCK_PITCH_M 40, quayM / n))`, rounded to 0.1 m. `yard.placement.at` gives each block's centre instead (London Gateway, #602). With `yard.placement` (`{firstBlockX, pitchM}`, #563)
   they start there at that pitch, and block count and quay length leave them in place. The TTI presets set it to 150 and 31 m
   (`TTI_YARD_PLACEMENT`, from the aerial photo). It measures from the quay's end, not from the paved corner 70 m further north, which TTI
   does not have: from there the peak day's gate would stand in the water.

@@ -95,7 +95,8 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   stay as far from the inbound road as with two roads. Without effect with `handover`, whose road ends at the truck places: the
   out lanes are then beside the in lanes again.
 - **The gate at the other end** (`gate.end: 'high-x'`, London Gateway, #602): the graph is built as always, then mirrored in X
-  (`mirrored`), so node ids keep the X they were built at and trucks keep left. `LandsideGraph.dir` is -1; `gate.westX` stays the gate's
+  (`mirrored`), so node ids keep the X they were built at. Trucks keep right, where they keep left on the road not mirrored; in Britain they keep left,
+  which the start screen says. `LandsideGraph.dir` is -1; `gate.westX` stays the gate's
   end and `eastX` the far end, whichever is larger. `gate.distanceM` moves the gate away from the first block. Ask `dir`, never compare X.
 - **Stepped truck road** (`truckRoad: 'stepped'`, #602): `LandsideGraph.stretches` holds one stretch per group of blocks, gate first,
   each with its own road and lane z; between two groups with enough room the road turns inland or back (`ls:SI<n>`, `ls:SO<n>`).

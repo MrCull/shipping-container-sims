@@ -7,7 +7,7 @@ import * as THREE from 'three'
 import { gridLines, landMesh, rolling } from '../../modules/backdropGeometry'
 
 /** The terminal's own concrete: the apron the scene draws, and the ground round the gate beside it. */
-export const APRON = { minX: -150, maxX: 2290, maxZ: 900 }
+export const APRON = { minX: -60, maxX: 2290, maxZ: 900 }
 export const GATE_GROUND = { minX: 2290, maxX: 2900, minZ: 330, maxZ: 900 }
 /** The river's height (m), as `QUAY_ABOVE_WATER_M`, and that of the reclaimed ground, just under the concrete. */
 const RIVER_Y = -2.5

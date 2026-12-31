@@ -36,7 +36,7 @@
  * With `gate.outAt: 'far-end'` (#601) there is no outbound road and no loop: the one road runs on past the last block to the
  * out lanes, which leave it towards +Z there, and may go on along an exit road (`landside.exitRoad`).
  * With `gate.end: 'high-x'` (#602) the gate stands at the other end: the graph is built the same way from the blocks seen in a
- * mirror and turned back at the end, so "east" and "west" above change places and trucks keep left. `dir` tells the two apart.
+ * mirror and turned back at the end, so "east" and "west" above change places, and trucks keep right where they kept left. `dir` tells the two apart.
  * With `truckRoad: 'stepped'` the roads and lanes move towards the quay past a wide gap, where the blocks beyond it are shorter.
  */
 import { HANDOVER_ID, handoverPlaces } from './landCarrierGraph'

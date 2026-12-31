@@ -38,6 +38,7 @@ export const CHECK_KEY_TABS: Record<string, SetupTab> = {
   'setup.check.loadStowage': 'yard',
   'setup.check.reeferNoPower': 'yard',
   'setup.check.blockOffQuay': 'yard',
+  'setup.check.yardRows': 'yard',
   'setup.check.shcCount': 'yard',
   'setup.check.trucks': 'yard',
   'setup.check.stallReverse': 'yard',

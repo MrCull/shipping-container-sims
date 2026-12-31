@@ -12,7 +12,7 @@ export const SCALE_LIMITS = {
   shc: { min: 1, max: 120 },
   vessels: 60,
   trucksPerHour: 600,
-  /** WTP pads (5.5 m pitch) and transfer stalls (4.5 m pitch) must fit the 25.4 m ASC span; stalls with more rows: `maxTransferStalls`. */
+  /** WTP pads (5.5 m pitch) and transfer stalls (4.5 m pitch) must fit the 25.4 m ASC span; `stalls` is for 8 rows, `maxTransferStalls` gives it for any. */
   pads: 5,
   stalls: 5,
   /** Rows of boxes across a block (`YardConfig.rows`): the crane models are drawn for these. */

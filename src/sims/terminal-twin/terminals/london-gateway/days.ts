@@ -66,7 +66,7 @@ function shipsOf(calls: readonly Call[], scale: number, seed: number): VesselCon
   })
 }
 
-/** [A] Four ships of the lengths seen alongside in the picture, about 4,500 boxes: an average day by the 2025 figures is 4,600. */
+/** [A] Four ships, as many as alongside in the picture (there 400, 395, 375 and 265 m; here 400, 366, 294 and 180 m), about 4,500 boxes: an average day by the 2025 figures is 4,600. */
 const NORMAL_CALLS: Call[] = [
   { line: 'Maersk', size: 'ulcv', atH: 0, boxesIn: 1150, boxesOut: 950, cranes: 4 },
   { line: 'Hapag-Lloyd', size: 'neo-panamax', atH: 1.5, boxesIn: 700, boxesOut: 600, cranes: 4 },

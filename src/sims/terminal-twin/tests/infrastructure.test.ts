@@ -280,6 +280,7 @@ describe('backdrop scope', () => {
         expect((b.group.getObjectByName('northQuay') as THREE.Group).children.length).toBeGreaterThan(0) // the North Quay stays procedural
       } else {
         expect(b.models, name).toBe('procedural')
+        if (sceneryFor(name).kind === 'generic') expect(b.group.getObjectByName('coast'), name).toBeDefined()
         b.group.traverse((o) => expect((o as THREE.Mesh).geometry, `${name} ${o.name}`).not.toBe(assets.geometries['backdrop-coast']))
         expect(rockBefore).toBeUndefined()
       }

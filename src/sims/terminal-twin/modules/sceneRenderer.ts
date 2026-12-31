@@ -152,8 +152,7 @@ export class SceneRenderer {
   private containers: ContainerInstancer
   /** The hero level (#258): drawn over the close-up level; its cap comes from the quality profile. */
   private readonly hero = new HeroLevel()
-  /** The hero equipment level (#273): hero spreaders on the nearest rigs; its cap comes from the quality profile. */
-  /** Close-up carriers wear the terminal's livery, as the models under them do. */
+  /** The hero equipment level (#273): hero spreaders on the nearest rigs; its cap comes from the quality profile. Close-up carriers wear the terminal's livery, as the models under them do. */
   private readonly heroEquipment = new HeroEquipmentLevel({
     load: async (kind) => {
       const hero = await loadHeroEquipment(kind)

@@ -309,7 +309,7 @@ const en = {
   'setup.yard.tiers': 'Tiers',
   'setup.yard.wtpPads': 'Water-side pads per row',
   'setup.yard.stalls': 'Truck stalls',
-  'setup.yard.rowsNote': 'Each block has 8 rows (the 25.4 m span of a stacking crane).',
+  'setup.yard.rowsNote': 'Each block has {rows} rows (the {span} m span of a stacking crane).',
   'setup.yard.ascs': 'Stacking cranes per block',
   'setup.yard.ascsOne': '1 crane',
   'setup.yard.ascsTwo': '2 cranes',
