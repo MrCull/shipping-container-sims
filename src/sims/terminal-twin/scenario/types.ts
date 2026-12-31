@@ -772,6 +772,8 @@ export interface GateConfig {
   end?: 'low-x' | 'high-x'
   /** From the nearest block's truck places to the gate lanes (m); absent = as near as the holding positions allow. */
   distanceM?: number
+  /** From the head of the queue before the gate to where trucks appear (m); absent = 228. A road that crosses other ground there starts nearer. */
+  runupM?: number
 }
 
 /** Truck arrivals earlier than the vessel's ETA by `minBeforeEtaS` to `maxBeforeEtaS` may deliver its exports. */
@@ -923,6 +925,33 @@ export interface RailTractorsConfig {
 }
 
 /**
+ * Terminal tractors that set boxes down on cassettes, steel platforms they drive under and lift, and leave them there (#602): a
+ * cassette waits for its crane alone, at the block or beside the track, while its tractor does something else. Needs `gantries`.
+ */
+export interface RailCassettesConfig {
+  kind: 'cassettes'
+  /** Cassettes, each with a stand of its own beside the track. */
+  count: number
+  tractors: number
+}
+
+/**
+ * Rail gantries that span every track and the row of cassette stands (#602), in place of reach stackers: all on one pair of rails, so
+ * none passes another. Trains use every track. The rail terminal may stand at an angle to the quay.
+ */
+export interface RailGantriesConfig {
+  /** A point on the first track, at the end of the terminal by the gate (scene metres). */
+  x: number
+  z: number
+  /** The tracks' angle to the quay (degrees): above 0 they come nearer to it away from the gate (with the gate at the high-X end). */
+  turnDeg: number
+  /** Each track's distance landside of the first (m), the first 0. */
+  tracksAtM: number[]
+  /** How far the tracks reach from that point, away from the gate (m), as drawn; absent = to the end of a train. */
+  tracksM?: number
+}
+
+/**
  * Container trains (#564): reach stackers load and unload the wagons, and `carriers` run the boxes between them and the blocks.
  * Absent = no trains. How many trains, boxes and machines a terminal has is [A] unless its preset says otherwise.
  */
@@ -939,10 +968,12 @@ export interface RailConfig {
   boxesIn: number
   boxesOut: number
   /** What runs the boxes between the blocks and the track (default: the shuttle carriers). */
-  carriers?: RailShuttlesConfig | RailTractorsConfig
+  carriers?: RailShuttlesConfig | RailTractorsConfig | RailCassettesConfig
   /** Ground places in the row beside the track; with shuttle carriers, and only with them. */
   rowPlaces?: number
+  /** Machines that load and unload the trains: reach stackers, or the rail gantries of `gantries`. */
   stackers: number
+  gantries?: RailGantriesConfig
   /** Tracks side by side (default 1). The trains here use the first; the others are drawn, with wagons that wait there. */
   tracks?: number
   /** Lifts an hour a reach stacker makes in steady work, driving between places included. */

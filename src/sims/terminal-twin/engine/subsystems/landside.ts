@@ -48,6 +48,7 @@ import { earliestStart, mergeWindows, reserve, type WindowSpec } from '../reserv
 import { nextRandom } from '../rng'
 import type {
   AscJob,
+  CassetteTrip,
   ContainerState,
   LandsideKpiCounters,
   LandsideState,
@@ -84,6 +85,7 @@ import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { admittedPicksKeepRoom, rehandleRoomFor } from './rehandle'
 import { TripBuilder, blockRoom, waypoints, type Waypoint } from './shc'
 import { HANDOVER_ID } from '../landCarrierGraph'
+import { LEAVE_CASSETTE_S, cassetteOf, leaveCassette, requestTractor } from './cassettes'
 import { incomingLandBoxes, placeBusy, startHandover } from './landCarriers'
 
 type PlannedType = TruckPlannedEvent['type']
@@ -775,7 +777,7 @@ const stallOptions = (ctx: EngineContext, from: string, only: (s: LandsideGraph[
 }
 
 const distCache = new WeakMap<LandsideGraph, Map<string, number>>()
-function roadDistance(graph: LandsideGraph, from: string, to: string): number {
+export function roadDistance(graph: LandsideGraph, from: string, to: string): number {
   let cache = distCache.get(graph)
   if (!cache) distCache.set(graph, (cache = new Map()))
   const key = `${from}>${to}`
@@ -1055,9 +1057,21 @@ export function dropMetFull(ctx: EngineContext, job: AscJob): void {
   const truck = ctx.state.trucks[job.truckId]
   if (!truck || !rerouting(ctx, truck)) return
   const ls = landside(ctx.state)
+  if (cassetteOf(truck)?.nextStallId) return
   const list = (ls.fullDrops ??= [])
   if (!list.includes(truck.id)) list.push(truck.id)
   pumpStalls(ctx)
+}
+
+/** The truck leaves the stall whose block is full for `stallId`, which is kept for it. */
+function changeStall(ctx: EngineContext, truck: TruckState, stallId: string): void {
+  const { state } = ctx
+  const { stalls } = landside(state)
+  for (const job of Object.values(state.ascJobs)) if (job.truckId === truck.id) delete state.ascJobs[job.id]
+  stalls[truck.stallId as string].truckId = null
+  truck.atStallAt = null
+  truck.stallId = stallId
+  planStallTrip(ctx, truck, stallId)
 }
 
 /** TT-175: a block has room again (an ASC took a box out of its stacks): the trucks waiting for a stall are asked again. */
@@ -1145,12 +1159,12 @@ function resolveStall(ctx: EngineContext, truckId: string, stallId: string | nul
       return
     }
     ls.fullDrops.splice(ls.fullDrops.indexOf(truckId), 1)
-    for (const job of Object.values(state.ascJobs)) if (job.truckId === truckId) delete state.ascJobs[job.id]
-    ls.stalls[truck.stallId as string].truckId = null
-    truck.atStallAt = null
     stall.truckId = truckId
-    truck.stallId = stallId
-    planStallTrip(ctx, truck, stallId)
+    const cassette = cassetteOf(truck)
+    if (cassette) {
+      cassette.nextStallId = stallId
+      requestTractor(ctx, truck, 'other-place')
+    } else changeStall(ctx, truck, stallId)
     pumpStalls(ctx)
     if (holdingOn(ctx)) pumpGate(ctx)
     return
@@ -1180,7 +1194,10 @@ function resolveStall(ctx: EngineContext, truckId: string, stallId: string | nul
     k.holdingWaitMaxS = Math.max(k.holdingWaitMaxS, held)
     k.holdingWaitCount++
   }
-  planStallTrip(ctx, truck, stallId)
+  if (cassetteOf(truck)) {
+    truck.status = 'waiting-for-tractor'
+    requestTractor(ctx, truck, 'place')
+  } else planStallTrip(ctx, truck, stallId)
   pumpStalls(ctx)
   if (holdingOn(ctx)) pumpGate(ctx)
 }
@@ -1202,7 +1219,7 @@ function backwards(graph: LandsideGraph, path: string[]): Waypoint[] {
  * lane out to the set-up point until its cab is off the lane, and its own stall zone until
  * it is in; never a neighbouring stall. Instant mode: the pause and the legs take no time, the events keep their order.
  */
-function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, from: string, stallId: string): void {
+export function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, from: string, stallId: string, marked = true): void {
   const graph = graphOf(ctx)
   const cfg = stallReverseOf(ctx.config)
   const rev = graph.stallReverse[stallId]
@@ -1216,7 +1233,7 @@ function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, fr
   trip.driveThrough(waypoints(graph, path).slice(1), drive)
   // the last run reaches the set-up point eastbound along the manoeuvring lane, through the junction
   const atJunction = trip.s - rev.edges[0].lengthM
-  trip.mark('TruckReversingIntoStall')
+  if (marked) trip.mark('TruckReversingIntoStall')
   trip.dwell(cfg.alignPauseS)
   const back = backwards(graph, rev.path)
   trip.driveThrough(back, backing, undefined, { reverseRuns: Infinity })
@@ -1228,6 +1245,12 @@ function reverseIntoStall(ctx: EngineContext, trip: TripBuilder<PlannedType>, fr
   for (const zone of zones) trip.hold(zone, atJunction, zone === stallId ? trip.s : cabOffLane - TRUCK_ZONE_CLEARANCE_M)
 }
 
+/** A trip of a truck or tractor that stands at a node. */
+export const startTrip = (ctx: EngineContext, id: string, nodeId: string): TripBuilder<PlannedType> =>
+  new TripBuilder<PlannedType>(graphOf(ctx), id, waypoints(graphOf(ctx), [nodeId])[0], isInstant(ctx.state), TRUCK_CORNER)
+
+export const driveSpeed = (ctx: EngineContext): number => driveOf(ctx).vMax
+
 /** Plan and reserve the truck's trip from where it stands to its stall (reserved already) and announce it. */
 function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): void {
   const { state } = ctx
@@ -1235,9 +1258,10 @@ function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): 
   const stall = landside(state).stalls[stallId]
   const truckId = truck.id
   truck.stallAssignedAt = state.now
-  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [truck.nodeId])[0], isInstant(state), TRUCK_CORNER)
+  const trip = startTrip(ctx, truck.id, truck.nodeId)
   trip.mark('TruckRoutingToStall')
   reverseIntoStall(ctx, trip, truck.nodeId, stallId)
+  if (cassetteOf(truck)) trip.dwell(LEAVE_CASSETTE_S)
   trip.mark('TruckAtStall')
   const windows = trip.windows()
   const start = earliestStart(state, windows, state.now)
@@ -1352,6 +1376,32 @@ export function sendTractor(ctx: EngineContext, truck: TruckState, trainId: stri
   pumpStalls(ctx)
 }
 
+/** A tractor is under the cassette: on with its trip. False when there is none to make any more. */
+export function moveCassetteOn(ctx: EngineContext, truck: TruckState, trip: CassetteTrip): boolean {
+  if (trip === 'place') planStallTrip(ctx, truck, truck.stallId as string)
+  else if (trip === 'stand') planTrackTrip(ctx, truck)
+  else if (rerouting(ctx, truck)) {
+    const cassette = cassetteOf(truck) as NonNullable<RailTractorState['cassette']>
+    const id = cassette.nextStallId as string
+    cassette.nextStallId = null
+    changeStall(ctx, truck, id)
+    pumpStalls(ctx)
+  } else {
+    dropNextStall(ctx, truck)
+    return false
+  }
+  return true
+}
+
+/** The place kept in another block is not needed any more: the block took the box after all. */
+function dropNextStall(ctx: EngineContext, truck: TruckState): void {
+  const cassette = cassetteOf(truck)
+  if (!cassette?.nextStallId) return
+  const id = cassette.nextStallId
+  cassette.nextStallId = null
+  leaveStall(ctx, truck, id)
+}
+
 /** Plan and reserve the way from a block end to the tractor's own bay, which nobody else uses. */
 function planTrackTrip(ctx: EngineContext, truck: TruckState): void {
   const { state } = ctx
@@ -1359,9 +1409,12 @@ function planTrackTrip(ctx: EngineContext, truck: TruckState): void {
   const { bayId } = truck.tractor as RailTractorState
   const stallId = truck.stallId as string
   const bay = graph.track!.bays.find((b) => b.id === bayId)!
-  const trip = new TripBuilder<PlannedType>(graph, truck.id, waypoints(graph, [truck.nodeId])[0], isInstant(state), TRUCK_CORNER)
+  const trip = startTrip(ctx, truck.id, truck.nodeId)
   trip.mark('TruckRoutingToTrack')
-  trip.driveThrough(waypoints(graph, landsideRoute(graph, truck.nodeId, bay.nodeId)).slice(1), driveOf(ctx))
+  if (cassetteOf(truck)) {
+    reverseIntoStall(ctx, trip, truck.nodeId, bayId, false)
+    trip.dwell(LEAVE_CASSETTE_S)
+  } else trip.driveThrough(waypoints(graph, landsideRoute(graph, truck.nodeId, bay.nodeId)).slice(1), driveOf(ctx))
   trip.mark('TruckAtTrack')
   const windows = trip.windows()
   const start = earliestStart(state, windows, state.now)
@@ -1698,6 +1751,7 @@ export const landsideReactors: ReactorMap = {
       truck.status = 'being-served'
       if (!truck.tractor) counters(ctx.state).stallWaitCount++
     }
+    leaveCassette(ctx, truck)
     startInterchange(ctx, truck)
   },
 
@@ -1752,7 +1806,11 @@ export const landsideReactors: ReactorMap = {
   /** Every leg is done: plan the way out (the stall is released when the truck leaves it). */
   TruckInterchangeDone: (e, ctx) => {
     const truck = ctx.state.trucks[e.payload.truckId]
-    if (truck.tractor) planTrackTrip(ctx, truck)
+    if (cassetteOf(truck)) {
+      truck.status = 'waiting-for-tractor'
+      dropNextStall(ctx, truck)
+      requestTractor(ctx, truck, 'stand')
+    } else if (truck.tractor) planTrackTrip(ctx, truck)
     else planExit(ctx, truck)
   },
 

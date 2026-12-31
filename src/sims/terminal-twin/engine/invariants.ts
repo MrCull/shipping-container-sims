@@ -15,12 +15,12 @@
  * `reads`. When a ticket adds a new custody owner kind, extend `custodyHolders`
  * and `heldAt`.
  */
-import { boomAngleAt, type MotionSegment } from './kinematics'
+import { boomAngleAt, positionAt, type MotionSegment } from './kinematics'
 import { laneGraphOf } from './laneGraph'
 import { halfPlaceId, isPlaceFree, parsePlaceId } from './twinPositions'
-import { hasLandside, landsideGraphOf } from './landsideGraph'
+import { cassetteId, hasLandside, landsideGraphOf } from './landsideGraph'
 import { CARRIER_CLEAR_M, isLandPadId, landCarrierGraphOf, landCarrierPositionAt } from './landCarrierGraph'
-import { parseWagonPlaceId, railLayoutOf } from './railLayout'
+import { GANTRY_M, parseWagonPlaceId, railLayoutOf } from './railLayout'
 import { trainBoxToPlace, trainPlanProblems, trainWagons } from './trainPlan'
 import { overlappingNewReservations, overlappingReservations } from './reservations'
 import type { EngineEvent } from './events'
@@ -34,9 +34,11 @@ import {
   STS_WATER_RAIL_Z,
   type AscJob,
   type AscState,
+  type CassetteTractorState,
   type CustodyRef,
   type HatchPanelState,
   type SimState,
+  type StackerState,
   type TruckState,
   type VesselSlotState,
   type YardSlotState,
@@ -108,6 +110,13 @@ export interface Invariant {
    */
   check(state: SimState, config: ScenarioConfig, scope?: InvariantScope): string[]
   scoped?: true
+}
+
+/** Where a rail gantry stands along the tracks (x). */
+function alongAt(gantry: StackerState, t: number): number {
+  const moves = gantry.motion.filter((s) => s.axis === 'x')
+  const begun = moves.filter((s) => s.t0 <= t)
+  return begun.length > 0 ? positionAt(begun[begun.length - 1], t) : (moves[0]?.from ?? gantry.x)
 }
 
 const refKey = (r: CustodyRef) => `${r.kind}:${r.id}`
@@ -658,6 +667,20 @@ export function yardNoProgressDeadline(state: SimState, config: ScenarioConfig):
   return Math.max(...stuck.map((b) => b.progressAt)) + STALL_STRAND_LIMIT_S + 1
 }
 
+/** The longest a cassette tractor may stand between its last move and the event that lets it go on (s): it lifts or sets down in less. */
+const TRACTOR_IDLE_LIMIT_S = 60
+
+/** When a cassette tractor must have gone on at the latest: `Infinity` while it is free or its cassette's trip has more to come. */
+function tractorDueAt(state: SimState, tractor: CassetteTractorState): number {
+  const cassette = tractor.cassetteId === null ? undefined : state.trucks[tractor.cassetteId]
+  if (tractor.status === 'free' || !cassette?.tractor?.cassette) return Infinity
+  if (tractor.status === 'towing' && cassette.plan.length > 0) return Infinity
+  const motion = tractor.status === 'towing' ? cassette.motion : tractor.motion
+  // one that is under its cassette already only lifts it
+  if (tractor.status === 'coming' && motion.length === 0) return Infinity
+  return Math.max(cassette.tractor.cassette.since, ...motion.map((m) => m.t1)) + TRACTOR_IDLE_LIMIT_S
+}
+
 /**
  * TT-183: the next sim time, before `horizon` (the next queued event or the run's end), at which a time-based invariant
  * reaches its limit with no event in between, or null. A truck at its stall reaches it `STALL_STRAND_LIMIT_S` after it
@@ -671,6 +694,7 @@ export function invariantDeadline(state: SimState, config: ScenarioConfig, horiz
     const since = t.legs.every((l) => l.done) ? exitSince(state, t) : t.atStallAt
     candidates.push(since + STALL_STRAND_LIMIT_S + 1)
   }
+  for (const t of Object.values(state.rail?.tractors ?? {})) candidates.push(tractorDueAt(state, t) + 1)
   if (queueEmpty) {
     const yard = yardNoProgressDeadline(state, config)
     if (yard !== null) candidates.push(yard)
@@ -1585,6 +1609,53 @@ export const INVARIANTS: Invariant[] = [
         const placed = Object.entries(t.wagonBoxes).map(([id, containerId]) => ({ ...parseWagonPlaceId(id), containerId }))
         const boxes = new Map(placed.map((p) => [p.containerId, trainBoxToPlace(state.containers[p.containerId])]))
         for (const m of trainPlanProblems(train, boxes, placed)) messages.push(`${t.id}: ${m}`)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rail.gantry-order',
+    reads: ['equipment', 'time'],
+    description: `The rail gantries (#602) share one pair of rails: they keep their order along the tracks, their middles at least ${GANTRY_M} m apart.`,
+    check(state, config) {
+      const messages: string[] = []
+      if (!config.rail?.gantries || !state.rail) return messages
+      const at = Object.values(state.rail.stackers).map((g) => ({ id: g.id, x: alongAt(g, state.now) }))
+      for (let i = 1; i < at.length; i++) {
+        const gapM = at[i].x - at[i - 1].x
+        if (gapM < GANTRY_M - 1e-6) messages.push(`${at[i - 1].id} (${at[i - 1].x.toFixed(1)} m) and ${at[i].id} (${at[i].x.toFixed(1)} m) are ${gapM.toFixed(1)} m apart`)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rail.cassette-towed',
+    reads: ['equipment', 'time'],
+    description:
+      'A cassette (#602) cannot drive: it is on the road only with a tractor under it, a tractor has one cassette at a time, and the two name each other. ' +
+      `None is forgotten: a cassette waits for a tractor only while none is free, and a tractor gets on within ${TRACTOR_IDLE_LIMIT_S} s of its last move.`,
+    check(state) {
+      const messages: string[] = []
+      const tractors = state.rail?.tractors
+      if (!tractors) return messages
+      for (const t of Object.values(tractors)) {
+        const cassette = t.cassetteId === null ? null : state.trucks[t.cassetteId]?.tractor?.cassette
+        if (state.now > tractorDueAt(state, t)) messages.push(`${t.id} is ${t.status} with ${t.cassetteId} and has not moved for over ${TRACTOR_IDLE_LIMIT_S} s`)
+        if (t.status === 'free' ? t.cassetteId !== null : cassette?.tractorId !== t.id) messages.push(`${t.id} is ${t.status} with ${t.cassetteId ?? 'no cassette'}, which names ${cassette?.tractorId ?? 'no tractor'}`)
+      }
+      const free = Object.values(tractors).find((t) => t.status === 'free')
+      for (let i = 0; ; i++) {
+        const id = cassetteId(i)
+        const truck = state.trucks[id]
+        const cassette = truck?.tractor?.cassette
+        if (!cassette) break
+        if (cassette.tractorId === null) {
+          if (cassette.waitsFor !== null && free) messages.push(`${id} waits for a tractor while ${free.id} is free`)
+          if (cassette.waitsFor === null && truck.status === 'waiting-for-tractor') messages.push(`${id} is waiting-for-tractor, but no tractor is asked for`)
+        }
+        const tractor = cassette.tractorId === null ? null : tractors[cassette.tractorId]
+        if (tractor && tractor.cassetteId !== id) messages.push(`${id} names ${tractor.id}, which has ${tractor.cassetteId ?? 'no cassette'}`)
+        if ((truck.status === 'routing-to-stall' || truck.status === 'routing-to-track') && tractor?.status !== 'towing') messages.push(`${id} is ${truck.status} without a tractor under it`)
       }
       return messages
     },

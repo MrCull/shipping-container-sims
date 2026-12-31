@@ -170,8 +170,24 @@ function railProblems(config: ScenarioConfig): string[] {
     if (config.landside && !hasLandside(config)) out.push('rail.carriers "tractors" need truck places at the block ends (transferStalls)')
     if (!(Number.isInteger(carriers.count) && carriers.count >= 2 * r.stackers && carriers.count <= 30)) out.push(`rail.carriers.count must be a whole number from 2 for each reach stacker to 30, got ${String(carriers.count)}`)
     if (r.rowPlaces !== undefined) out.push('rowPlaces are for shuttle carriers: with tractors every box stands on a trailer')
-  } else if (carriers.kind !== 'shuttles') out.push(`rail.carriers.kind must be shuttles or tractors, got ${String((carriers as { kind: unknown }).kind)}`)
+  } else if (carriers.kind === 'cassettes') {
+    if (config.landside?.handover) out.push('rail.carriers "cassettes" are set down at the block ends, so they cannot go with landside.handover')
+    if (config.landside?.gate.outAt === 'far-end') out.push('rail.carriers "cassettes" need landside.gate.outAt "gate": their road turns off the outbound road')
+    if (config.landside && !hasLandside(config)) out.push('rail.carriers "cassettes" need truck places at the block ends (transferStalls)')
+    if (!r.gantries) out.push('rail.carriers "cassettes" need rail.gantries')
+    if (!(Number.isInteger(carriers.count) && carriers.count >= 3 * r.stackers && carriers.count <= 80)) out.push(`rail.carriers.count must be a whole number from 3 for each gantry to 80, got ${String(carriers.count)}`)
+    if (!(Number.isInteger(carriers.tractors) && carriers.tractors >= 1 && carriers.tractors <= Math.min(40, carriers.count))) out.push(`rail.carriers.tractors must be a whole number from 1 to 40, no more than cassettes, got ${String(carriers.tractors)}`)
+    if (r.rowPlaces !== undefined) out.push('rowPlaces are for shuttle carriers: every cassette has a stand of its own')
+  } else if (carriers.kind !== 'shuttles') out.push(`rail.carriers.kind must be shuttles, tractors or cassettes, got ${String((carriers as { kind: unknown }).kind)}`)
   else if (!config.landside?.handover) out.push('trains need landside.handover: its shuttle carriers run the boxes between the blocks and the track (or terminal tractors, rail.carriers)')
+  if (r.gantries) {
+    const { x, z, turnDeg, tracksAtM, tracksM } = r.gantries
+    if (tracksM !== undefined && !(tracksM > 0 && tracksM <= 2000)) out.push('rail.gantries.tracksM must be above 0 and at most 2000')
+    if (carriers.kind !== 'cassettes') out.push('rail.gantries need rail.carriers "cassettes"')
+    if (![x, z].every(Number.isFinite) || !(Math.abs(turnDeg) <= 15)) out.push('rail.gantries need a place (x, z) and an angle turnDeg from -15 to 15')
+    if (!(tracksAtM.length >= 1 && tracksAtM.length <= 8 && tracksAtM[0] === 0 && tracksAtM.every((m, i) => i === 0 || m - tracksAtM[i - 1] >= 4))) out.push('rail.gantries.tracksAtM must be 1 to 8 distances from the first track, starting with 0 and at least 4 m apart')
+    if (r.wagonType !== 'flat-60') out.push('rail.gantries load flat-60 wagons only')
+  }
   const count = (name: 'wagons' | 'boxesIn' | 'boxesOut' | 'rowPlaces' | 'stackers' | 'days' | 'tracks', min: number, max: number) => {
     const v = r[name]
     if (v !== undefined && !(Number.isInteger(v) && v >= min && v <= max)) out.push(`${name} must be a whole number from ${min} to ${max}, got ${String(v)}`)
@@ -179,7 +195,7 @@ function railProblems(config: ScenarioConfig): string[] {
   count('wagons', 1, 40)
   count('boxesIn', 0, 160)
   count('boxesOut', 0, 160)
-  count('stackers', 1, 4)
+  count('stackers', 1, r.gantries ? 6 : 4)
   count('rowPlaces', 1, 60)
   count('days', 1, 14)
   count('tracks', 1, 4)

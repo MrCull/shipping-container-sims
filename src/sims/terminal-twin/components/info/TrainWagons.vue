@@ -3,7 +3,7 @@
 import { computed } from 'vue'
 import { WAGONS } from '../../engine'
 import { colourName, colourOfOut, OUT_COLOURS } from '../../modules/trainText'
-import { wagonsOf, type TrainBoxView, type TrainView } from '../../modules/trains'
+import { waitsOn, wagonsOf, type TrainBoxView, type TrainView } from '../../modules/trains'
 import type { RailConfig } from '../../scenario/types'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
@@ -20,15 +20,14 @@ const spec = computed(() => WAGONS[props.rail.wagonType])
 const layers = computed(() => props.rail.maxStack)
 const width = computed(() => spec.value.deckSlots[0] * SLOT + 4)
 const height = computed(() => layers.value * LAYER + 11)
-/** Terminal tractors bring the boxes instead of shuttle carriers (#600). */
-const onTrailers = computed(() => props.rail.carriers?.kind === 'tractors')
+const on = computed(() => waitsOn(props.rail))
 const wagons = computed(() => wagonsOf(props.train, props.way, props.rail.wagons))
 
 const off = (b: TrainBoxView): boolean => b.way === 'in' && b.doneS !== null
 const colour = (b: TrainBoxView): string => (off(b) ? 'none' : `at-${b.way === 'in' ? 'in' : colourOfOut(b)}`)
 const text = (b: TrainBoxView): string => (off(b) ? '' : b.onTop > 0 ? t(b.slots > 1 ? 'info.train.onTopShort' : 'info.train.onTopShortest', { n: b.onTop }) : store.fmt.massNumber(b.grossT))
 const says = (b: TrainBoxView): string =>
-  t('info.train.boxSays', { id: b.id, size: b.size === '20' ? 20 : 40, mass: store.fmt.mass(b.grossT), where: off(b) ? t('info.train.off') : colourName(b.way === 'in' ? 'in' : colourOfOut(b), onTrailers.value) })
+  t('info.train.boxSays', { id: b.id, size: b.size === '20' ? 20 : 40, mass: store.fmt.mass(b.grossT), where: off(b) ? t('info.train.off') : colourName(b.way === 'in' ? 'in' : colourOfOut(b), on.value) })
 const wagonSays = (w: (typeof wagons.value)[number]): string => t('info.train.wagonSays', { n: w.number, boxes: w.boxes.length === 0 ? t('info.train.wagonEmpty') : w.boxes.map(says).join('. ') })
 </script>
 
@@ -102,7 +101,7 @@ const wagonSays = (w: (typeof wagons.value)[number]): string => t('info.train.wa
       ><i
         class="swatch"
         :class="`at-${c}`"
-      />{{ colourName(c, onTrailers) }}</span>
+      />{{ colourName(c, on) }}</span>
     </p>
   </div>
 </template>

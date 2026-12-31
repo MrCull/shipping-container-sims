@@ -5,11 +5,13 @@
  * glow point too (a second draw call). Colours blend between day and night.
  */
 import * as THREE from 'three'
+import { isCassetteId, isCassetteTractorId } from '../engine'
 import { setStackDaylight } from './stackShade'
 import { floodMapOf, setFloodGlow, useFloodMap, useQuayStrip } from './floodlight'
 import { LOCO } from './trainModels'
 import { Headlights, QuayStrip } from './workLights'
 import { SHC, TRUCK } from './equipmentDims'
+import { KINGPIN_X_M, TERMINAL_TRACTOR } from './cassetteModels'
 import { ambientIntensity, type Lighting } from './atmosphere'
 import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
@@ -161,7 +163,7 @@ export class AtmosphereRig {
     this.mastGlow.visible = false
     scene.add(this.mastGlow)
 
-    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length
+    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length + (model.rail?.gantries ? model.stackerIds.length : 0)
     this.equipPositions = new Float32Array(Math.max(1, equipIds) * 3)
     const equipGeo = new THREE.BufferGeometry()
     equipGeo.setAttribute('position', new THREE.BufferAttribute(this.equipPositions, 3))
@@ -301,20 +303,29 @@ export class AtmosphereRig {
     }
     for (const id of model.truckIds) {
       const p = model.truckPose(id, t)
-      if (!p.visible) continue
+      if (!p.visible || isCassetteId(id)) continue
       const yaw = p.yaw + p.articulationRad
-      const nose = p.x + Math.cos(p.yaw) * TRUCK.couplingX + Math.cos(yaw) * (TRUCK.frontX - TRUCK.couplingX)
-      const noseZ = p.z - Math.sin(p.yaw) * TRUCK.couplingX - Math.sin(yaw) * (TRUCK.frontX - TRUCK.couplingX)
+      const [pinM, noseM] = isCassetteTractorId(id) ? [KINGPIN_X_M, TERMINAL_TRACTOR.noseM] : [TRUCK.couplingX, TRUCK.frontX - TRUCK.couplingX]
+      const nose = p.x + Math.cos(p.yaw) * pinM + Math.cos(yaw) * noseM
+      const noseZ = p.z - Math.sin(p.yaw) * pinM - Math.sin(yaw) * noseM
       lights.put(nose, noseZ, yaw)
     }
     for (const id of model.stackerIds) {
+      if (model.rail?.gantries) {
+        const g = model.gantryPose(id, t)
+        put(g.box.x, 12, g.box.z)
+        continue
+      }
       const p = model.stackerPose(id, t)
       for (const yaw of [p.yaw, p.yaw + Math.PI]) lights.put(p.x + Math.cos(yaw) * STACKER_BUMPER_M, p.z - Math.sin(yaw) * STACKER_BUMPER_M, yaw)
     }
     const { rail } = model
     for (const id of rail ? model.trainIds : []) {
       const offset = model.trainOffset(id, t)
-      if (rail && offset !== null) lights.put(rail.trainX0 + rail.trainM + offset + 2 * LOCO.flat.halfM, rail.trackZ, 0)
+      if (rail && offset !== null) {
+        const at = model.onTrack(rail.trainX0 + rail.trainM + offset + 2 * LOCO.flat.halfM, model.trainTrackZ(id))
+        lights.put(at.x, at.z, at.yaw)
+      }
     }
     lights.end()
     this.equipCount = n

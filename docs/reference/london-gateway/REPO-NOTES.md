@@ -44,9 +44,10 @@ The steps are in `src/sims/terminal-twin/docs/scenarios-and-persistence.md`, "Ad
 | 6 truck bays a block | Six with ten rows (`yard.rows: 10`) | Done: #602 |
 | Gate in the west (high X) | `gate.end: 'high-x'` | Done: #602 |
 | Blocks of different length, in two groups | `BlockConfig` takes any `x` and `bays`; `TerminalLayout.blockBays` and `yardPlacement.at` too | Done: #602 |
-| Trains | `railProblems` refuses trains without `landside.handover` | Engine work: #600 |
-| Rail gantries, trains side by side, two rail areas | Reach stackers only, trains on the first track only, 4 tracks at most, one rail area | Engine work: #602 |
-| Cassettes | None | Engine work: #602 |
+| Trains, rail gantries, trains side by side, cassettes | `rail.gantries`, `rail.carriers` cassettes (`docs/adr/0002-cassettes-are-trucks-that-cannot-drive.md`) | Done: #602 |
+| Two rail areas | One rail area | The west one is left out: engine work |
+| 22 trains a day | 11 that come and go, 36 boxes in and 36 out on 30 wagons [A] | The operator does not say whether arrivals and departures both count |
+| Tractors' road y 578 to 600, tracks from y 618 | The same, all 12 m further inland | The truck road behind the west blocks is drawn wider than the real one |
 | 10 rows a block | `yard.rows`, 8 to 10 | Done: #602 |
 
 ## Conflicts to keep in mind

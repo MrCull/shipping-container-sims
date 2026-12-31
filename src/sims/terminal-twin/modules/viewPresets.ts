@@ -88,6 +88,11 @@ function gateRegion(model: SceneModel): ViewRegion | null {
 function trainsRegion(model: SceneModel): ViewRegion | null {
   const rail = model.rail
   if (!rail) return null
+  if (rail.gantries) {
+    const [x0, x1] = [rail.trainX0 - 10, rail.trainX0 + rail.trainM + 25]
+    const corners = [x0, x1].flatMap((x) => [rail.trackZ - 45, rail.tracksZ[rail.tracksZ.length - 1] + 10].map((z) => model.onTrack(x, z)))
+    return { minX: Math.min(...corners.map((p) => p.x)), maxX: Math.max(...corners.map((p) => p.x)), minZ: Math.min(...corners.map((p) => p.z)), maxZ: Math.max(...corners.map((p) => p.z)) }
+  }
   return { minX: rail.trainX0 - 10, maxX: rail.trainX0 + rail.trainM + 25, minZ: rail.rowZ - 25, maxZ: rail.tracksZ[rail.tracksZ.length - 1] + 10 }
 }
 

@@ -41,8 +41,21 @@ import {
   TRUCK_DECK_M,
   parseWagonPlaceId,
   RAIL_ROW_ID,
-  isRailTractorId,
   railTractorId,
+  cassetteId,
+  cassettesOf,
+  cassetteTractorId,
+  isCassetteId,
+  isRailVehicleId,
+  GANTRY_REST_M,
+  GANTRY_TRAVEL_M,
+  parkedTractors,
+  trackOf,
+  trackPoint,
+  trackYaw,
+  yardPoint,
+  yardYaw,
+  type GantryYard,
   railCrossingOf,
   railLayoutOf,
   sectionMiddle,
@@ -71,6 +84,7 @@ import type { RobBox } from '../scenario/robBays'
 import { planExportYard } from '../scenario/exportYard'
 import { driveYaw, shcSpawnYaw } from './shcSpawn'
 import { crossingRiseM, type LevelCrossing } from './crossingRise'
+import { asideAt, branchM, THROAT_AHEAD_M } from './railThroat'
 import { BOGIE_M, FRONT_AXLE_M, roundedPath, truckOnPath, wrapPi, type PlanPoint, type TruckPath } from './truckPath'
 import type { Berthing } from './cues'
 import { approachS, mooringPose, unmooringPose } from './vesselPassage'
@@ -242,9 +256,12 @@ interface DriveLeg {
 }
 
 /** Where a truck is (plan view, origin = the centre of the box on its chassis) and how its body is turned. */
+/** [A] A translifter lifts a cassette this far off the ground (m). */
+export const CASSETTE_RAISE_M = 0.1
+
 export interface TruckPose {
   x: number
-  /** Its wheels above the ground (m): on the level crossing, else absent. */
+  /** Above the ground (m): a truck on the level crossing, a cassette on a trailer; else absent. */
   y?: number
   z: number
   /** Body yaw (rad about +Y, three.js sense; 0 = front towards +X, π/2 = towards -Z, the gate queue's heading). */
@@ -305,6 +322,23 @@ const emptyAxes = (): Record<Axis, MotionSegment[]> => ({ gantry: [], trolley: [
 /** Middle of a carried box ahead of the middle of its reach stacker with the arm in (m); with the arm out it stands over the row or the wagon. */
 export const STACKER_BOX_AHEAD_M = 5.9
 
+/** A rail gantry (#602). Its legs stand either side of all the tracks and the row; `box`: where its spreader hangs. */
+export interface GantryPose {
+  x: number
+  z: number
+  /** The way the tracks run. */
+  yaw: number
+  /** Along the tracks, on the engine's own map (m): its wheels turn with it. */
+  alongM: number
+  /** From the first track, landside (m). */
+  trolley: number
+  /** Of the spreader, against the tracks. */
+  turnRad: number
+  /** Underside of the box carried, or of the one the empty spreader is over (m). */
+  lift: number
+  box: { x: number; z: number; yaw: number }
+}
+
 export interface StackerPose {
   x: number
   z: number
@@ -363,6 +397,8 @@ export class SceneModel {
   readonly landside: LandsideGraph | null
   /** The road of the land-side shuttle carriers with the truck places and landside pads (#577), null where trucks are served at the block ends. */
   readonly landCarriers: LandCarrierGraph | null
+  /** Train id → its track where there are several (#602). */
+  private readonly trainTrack: Record<string, number> = {}
   /** The rail pad (#564), null without trains. */
   readonly rail: RailLayout | null
   /** Where the trucks' way out crosses the track (#600), and the zones a train takes there; null without a crossing. */
@@ -375,7 +411,7 @@ export class SceneModel {
   /** Trucks the scene knows (arrived and not pruned after leaving), in arrival order. */
   readonly truckIds: string[] = []
   /** Rail tractor id → its bay beside the track (#600). */
-  private readonly tractorBay: Record<string, { x: number; z: number }> = {}
+  private readonly tractorBay: Record<string, { x: number; z: number; yaw: number }> = {}
   /** Size of the box each truck brings or collects (its first leg), as the worker reported it. */
   private truckLoad: Record<string, ContainerSize> = {}
   /** When each known truck first appeared (its arrival at the gate); kept after the status history is pruned. */
@@ -446,15 +482,21 @@ export class SceneModel {
     this.rail = railLayoutOf(config)
     const crossing = this.rail && this.landside && railCrossingOf(this.rail, this.landside)
     this.crossing = crossing ? { ...crossing, trackZ: this.rail!.trackZ } : null
-    for (const bay of this.landside?.track?.bays ?? []) {
-      // the tractors stand in their bays from the start, facing the way they drive off
-      const id = railTractorId(bay.index)
+    const park = (id: string, at: { x: number; z: number }, yaw: number, status: string) => {
       this.ensureTruck(id)
-      this.tractorBay[id] = { x: bay.x, z: bay.z }
-      this.status[`truck:${id}`].push({ t: 0, status: 'at-track' })
+      this.tractorBay[id] = { x: at.x, z: at.z, yaw }
+      this.status[`truck:${id}`].push({ t: 0, status })
     }
+    const cassettes = cassettesOf(config)
+    const bays = this.landside?.track?.bays ?? []
+    // the tractors stand in their bays from the start, facing the way they drive off
+    for (const bay of bays) {
+      if (cassettes) park(cassetteId(bay.index), this.landside!.nodes[bay.nodeId], Math.PI / 2, 'at-track')
+      else park(railTractorId(bay.index), bay, Math.PI, 'at-track')
+    }
+    if (cassettes && bays.length > 0) parkedTractors(cassettes.tractors, bays.length).forEach((bay, i) => park(cassetteTractorId(i), this.landside!.nodes[bays[bay].nodeId], Math.PI / 2, 'free'))
     this.rail?.rowOf.forEach((_, i) => {
-      const id = `RS${i + 1}`
+      const id = `${this.rail!.gantries ? 'RG' : 'RS'}${i + 1}`
       this.stackerIds.push(id)
       this.axisSegments[id] = emptyAxes()
       this.status[`stacker:${id}`] = [{ t: 0, status: 'idle' }]
@@ -620,7 +662,7 @@ export class SceneModel {
   apply(delta: Delta): void {
     for (const c of delta.newContainers ?? []) this.addContainer(c)
     for (const e of delta.entities) if (e.kind === 'truck') this.ensureTruck(e.id)
-    for (const plan of delta.motion) if (this.landside && (/^T\d+$/.test(plan.entityId) || isRailTractorId(plan.entityId))) this.ensureTruck(plan.entityId)
+    for (const plan of delta.motion) if (this.landside && (/^T\d+$/.test(plan.entityId) || isRailVehicleId(plan.entityId))) this.ensureTruck(plan.entityId)
     for (const e of delta.entities) if (e.kind === 'train') this.ensureTrain(e.id)
     for (const plan of delta.motion) if (this.rail && /^TRAIN\d+$/.test(plan.entityId)) this.ensureTrain(plan.entityId)
     for (const plan of delta.motion) {
@@ -646,7 +688,8 @@ export class SceneModel {
     }
     for (const e of delta.entities) {
       this.status[`${e.kind}:${e.id}`]?.push({ t: e.t, status: e.status, berthX: e.berthX, firstMoveS: e.firstMoveS, moves: e.moves })
-      if (e.kind === 'truck' && !isRailTractorId(e.id)) this.truckArrival[e.id] ??= e.t
+      if (e.track !== undefined) this.trainTrack[e.id] = e.track
+      if (e.kind === 'truck' && !isRailVehicleId(e.id)) this.truckArrival[e.id] ??= e.t
       if (e.kind === 'truck' && e.loadSize) this.truckLoad[e.id] = e.loadSize
     }
     for (const { containerId, outbound, plannedDepartureS } of delta.bookings ?? []) {
@@ -743,7 +786,7 @@ export class SceneModel {
   /** How far a truck stands ahead of the box centre the engine places (m): behind it with a single 20 ft box, which sits on the front pins. */
   private truckLoadOffset(id: string): number {
     // a tractor's box stands in the middle of its trailer whatever its length: it does not go on the public road
-    return this.truckLoad[id] === '20' && !isRailTractorId(id) ? -TRUCK_BOX20_OFFSET_M : 0
+    return this.truckLoad[id] === '20' && !isRailVehicleId(id) ? -TRUCK_BOX20_OFFSET_M : 0
   }
 
   /** Where a truck is drawn on its run at `time`, or null before its first. */
@@ -810,6 +853,30 @@ export class SceneModel {
 
   /** Where a truck is at `time` (the spawn point at the gate before its first move). */
   truckPose(id: string, time: number): TruckPose {
+    const pose = this.flatTruckPose(id, time)
+    const yard = this.rail?.gantries
+    if (!yard || !this.tractorBay[id]) return pose
+    // the rail terminal stands at an angle; the engine plans on a flat map (`engine/cassetteYard.ts`)
+    const y = isCassetteId(id) ? this.cassetteRaise(id, time) : 0
+    return { ...pose, ...yardPoint(yard, pose.x, pose.z), yaw: yardYaw(yard, pose.x, pose.z, pose.yaw), ...(y > 0 ? { y } : {}) }
+  }
+
+  /** How far a tractor's trailer holds a cassette off the ground (m): it goes up just before a trip and down just after, never while a crane works at it. */
+  private cassetteRaise(id: string, time: number): number {
+    let near = Infinity
+    for (const axis of ['x', 'z'] as const) {
+      const list = this.axisSegments[id]?.[axis] ?? []
+      const i = lastAtOrBefore(list, time, (s) => s.t0)
+      // a pause within a trip, to line up, is shorter than the first of these
+      if (i >= 0) near = Math.min(near, Math.max(0, (time - list[i].t1 - 12) / 10))
+      if (list[i + 1]) near = Math.min(near, Math.max(0, (list[i + 1].t0 - time - 3) / 10))
+    }
+    const u = Math.max(0, 1 - near)
+    return CASSETTE_RAISE_M * u * u * (3 - 2 * u)
+  }
+
+  /** On the engine's own map. */
+  private flatTruckPose(id: string, time: number): TruckPose {
     const list = this.status[`truck:${id}`] ?? []
     const i = lastAtOrBefore(list, time, (e) => e.t)
     const visible = i >= 0 && list[i].status !== 'gone'
@@ -865,14 +932,48 @@ export class SceneModel {
     return i < 0 || (list[i].from === 0 && time >= list[i].t1) ? null : positionAt(list[i], time)
   }
 
+  /** A place on a track, `x` along it, with the way it runs (yaw): for a train, a place on its own track. */
+  onTrack(x: number, trackZ: number): { x: number; z: number; yaw: number } {
+    const yard = this.rail?.gantries
+    if (!yard) return { x, z: trackZ, yaw: 0 }
+    const line = this.lineAt(x, trackZ)
+    return { ...trackPoint(yard, x, line.z), yaw: trackYaw(yard) + line.yaw }
+  }
+
+  /** On the engine's map: where a track runs at `x`, past its end too, where it runs into the first one (`railThroat.ts`). */
+  lineAt(x: number, trackZ: number): { z: number; yaw: number } {
+    const rail = this.rail as RailLayout
+    const aside = trackZ - rail.trackZ
+    const past = x - (rail.trainX0 + rail.trainM + THROAT_AHEAD_M)
+    if (past <= 0 || aside <= 0) return { z: trackZ, yaw: 0 }
+    const at = (m: number) => asideAt(aside, branchM(aside) - m)
+    return { z: rail.trackZ + at(past), yaw: Math.atan2(at(past) - at(past + 1), 1) }
+  }
+
+  /** The track a train has (z on the engine's map; several only with rail gantries). */
+  trainTrackZ(id: string): number {
+    return trackOf(this.rail as RailLayout, { track: this.trainTrack[id] })
+  }
+
+  /** A rail gantry at `time` (#602): where it stands along the tracks (on the first one), its trolley from there and the spreader's turn against the tracks. */
+  gantryPose(id: string, time: number): GantryPose {
+    const rail = this.rail as RailLayout
+    const x = this.stackerAxis(id, 'x', time, sectionMiddle(rail, this.stackerIds.indexOf(id)))
+    const trolley = this.stackerAxis(id, 'trolley', time, GANTRY_REST_M)
+    const turnRad = ((rail.gantries as GantryYard).towardsGate * this.stackerAxis(id, 'turn', time, 0) * Math.PI) / 180
+    return { ...this.onTrack(x, rail.trackZ), alongM: x, trolley, turnRad, lift: this.stackerAxis(id, 'lift', time, GANTRY_TRAVEL_M), box: this.onTrack(x, rail.trackZ + trolley) }
+  }
+
+  private stackerAxis(id: string, axis: Axis, time: number, initial: number): number {
+    const list = this.axisSegments[id]?.[axis] ?? []
+    const i = lastAtOrBefore(list, time, (s) => s.t0)
+    return i < 0 ? (list[0]?.from ?? initial) : positionAt(list[i], time)
+  }
+
   /** A reach stacker at `time`: along its lane, heading (yaw 0 = along it, to the east), arm out from its travel position and spreader height (m). */
   stackerPose(id: string, time: number): StackerPose {
     const rail = this.rail as RailLayout
-    const value = (axis: Axis, initial: number) => {
-      const list = this.axisSegments[id]?.[axis] ?? []
-      const i = lastAtOrBefore(list, time, (s) => s.t0)
-      return i < 0 ? (list[0]?.from ?? initial) : positionAt(list[i], time)
-    }
+    const value = (axis: Axis, initial: number) => this.stackerAxis(id, axis, time, initial)
     const x = value('x', sectionMiddle(rail, this.stackerIds.indexOf(id)))
     // the engine counts degrees from the row (0) over east (90) to the track (180)
     const yaw = ((90 - value('turn', 90)) * Math.PI) / 180
@@ -909,7 +1010,7 @@ export class SceneModel {
     const list = this.drives[shcId] ?? []
     const i = lastAtOrBefore(list, time, (l) => l.t0)
     // before the first leg: facing it (#142), or along the parking row towards the work when none is known yet
-    if (i < 0) return { yaw: this.tractorBay[shcId] ? Math.PI : list.length > 0 && !this.truckIds.includes(shcId) ? list[0].yaw0 : shcSpawnYaw(null), steerRad: 0, odometerM: 0, travelling: false }
+    if (i < 0) return { yaw: this.tractorBay[shcId] ? this.tractorBay[shcId].yaw : list.length > 0 && !this.truckIds.includes(shcId) ? list[0].yaw0 : shcSpawnYaw(null), steerRad: 0, odometerM: 0, travelling: false }
     const leg = list[i]
     const travelledM = Math.abs(positionAt(leg.seg, time) - leg.from)
     const swing = leg.yaw1 - leg.yaw0
@@ -1294,9 +1395,13 @@ export class SceneModel {
       const place = parseWagonPlaceId(id)
       const offset = this.trainOffset(place.trainId, time)
       if (offset === null || !this.rail) return null
-      return { x: wagonPlaceX(this.rail, place, this.containerSize[containerId]) + offset, y: (entry.baseY ?? 0) + dims.height / 2, z: this.rail.trackZ, yaw: 0 }
+      return { ...this.onTrack(wagonPlaceX(this.rail, place, this.containerSize[containerId]) + offset, this.trainTrackZ(place.trainId)), y: (entry.baseY ?? 0) + dims.height / 2 }
     }
     if (kind === 'stacker') {
+      if (this.rail?.gantries) {
+        const { box, turnRad, lift } = this.gantryPose(id, time)
+        return { x: box.x, y: lift + dims.height / 2, z: box.z, yaw: box.yaw + turnRad, carriedBy: id }
+      }
       const p = this.stackerPose(id, time)
       const ahead = STACKER_BOX_AHEAD_M + p.reach
       return { x: p.x + Math.cos(p.yaw) * ahead, y: p.lift + dims.height / 2, z: p.z - Math.sin(p.yaw) * ahead, yaw: p.yaw + alongZ, carriedBy: id }
@@ -1376,12 +1481,13 @@ export class SceneModel {
       return { x: p.x, y: 6, z: p.z }
     }
     if (this.stackerIds.includes(id)) {
+      if (this.rail?.gantries) return { ...this.gantryPose(id, time).box, y: 8 }
       const p = this.stackerPose(id, time)
       return { x: p.x, y: 3, z: p.z }
     }
     const train = this.rail && /^TRAIN\d+$/.test(id) ? this.trainOffset(id, time) : null
     // a train is as long as the yard is wide: aim at its middle
-    if (this.rail && typeof train === 'number') return { x: this.rail.trainX0 + this.rail.trainM / 2 + train, y: 2, z: this.rail.trackZ }
+    if (this.rail && typeof train === 'number') return { ...this.onTrack(this.rail.trainX0 + this.rail.trainM / 2 + train, this.trainTrackZ(id)), y: 2 }
     if (this.landside && id === 'gate') return { x: this.landside.gate.queueX + 20, y: 3, z: this.landside.gate.kioskZ }
     if (this.landside && id.startsWith('stalls:')) {
       const atBlock = (p: { blockId: string }): boolean => p.blockId === id.slice(7)

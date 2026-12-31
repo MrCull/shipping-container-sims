@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.97.0.
+Checked against ENGINE_VERSION 0.98.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -126,6 +126,8 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
   stalls finds none (`stalls` hold only the places, `blockId` `TH`). Use `query.landJobs()` and `modules/yardBlocks.ts` for a block's trucks.
 - **Trains (#564)** keep to the clock, so a scenario's trains move when the start time does: a fixture with a train starts at 08:00,
   the start screen's own time, or its train comes a day later there.
+- **A rail gantry's legs and the tractors (#602)** do not know of each other: the waterside legs stand between lane B and lane A's links, and a
+  tractor on a link can pass through one that drives by. The real terminal has an interlock there. [subsystems/trains.md](subsystems/trains.md)
 - **A train takes one 40 ft box a flat wagon,** so 20 wagons never load more than 20 of them: whatever books boxes must ask
   `placeOnTrain`, or the rest miss their train when the list closes.
 - **A tiny, nearly full yard beside the gate can jam for good (#577):** a truck stands in its place with a box no stack has room for,

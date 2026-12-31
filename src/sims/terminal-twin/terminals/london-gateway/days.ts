@@ -6,6 +6,7 @@ import { nextRandom } from '../../engine/rng'
 import type { ContainerSize, PortRotation, VesselConfig, VesselSizeClass, Weights } from '../../scenario/types'
 import { vesselName } from '../../scenario/vesselNames'
 import type { OperatingDay } from '../types'
+import { LG_TRAINS } from './railTerminal'
 
 /** [A] Weights of the lines. Gemini (Maersk, Hapag-Lloyd) calls with AE1, AE3 and AE5 (Maersk, February 2026). */
 export const LG_LINE_WEIGHTS: Weights<string> = { Maersk: 28, 'Hapag-Lloyd': 26, 'CMA CGM': 14, ONE: 12, MSC: 6, COSCO: 5, Evergreen: 4, HMM: 3, ZIM: 1, 'Yang Ming': 1 }
@@ -94,6 +95,7 @@ const COMMON = {
   sizeMix: SIZE_MIX,
   lines: LG_LINE_WEIGHTS,
   portRotation: ROTATION,
+  trains: LG_TRAINS,
 }
 /** [A] Boxes of the empties' stock, of the sizes and lines the ships take. */
 const emptyStock = (count: number, lines: Weights<string>) => ({ count, maxAgeS: 7 * 86400, sizeMix: { '20': 0.25, '40HC': 0.75 } as Weights<ContainerSize>, lines })

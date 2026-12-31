@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.97.0
+Checked against ENGINE_VERSION 0.98.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -69,7 +69,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch` |
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, handover ([subsystems/landside.md](subsystems/landside.md)) |
-| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover`, or `carriers: { kind: 'tractors', count }` with trucks at the block ends and `gate.outAt: 'far-end'` (#600) |
+| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover`, or `carriers: { kind: 'tractors', count }` with trucks at the block ends and `gate.outAt: 'far-end'` (#600), or `gantries` (place, angle, tracks) and `carriers: { kind: 'cassettes', count, tractors }` (#602) |
 | `site?` | `{ terminalId, versionId, dayId }`: place in the terminal catalogue, picks the scenery; ignored by the engine ("Terminal folders" below) |
 | `display?` | `{ locale, units }` written by the browser (`i18n/display.ts#runConfigFor`) |
 
@@ -95,7 +95,7 @@ block X from `deriveBlockXs`.
 | `Small automated` (`SMALL_PRESET_NAME`), seed 7 | 400 m, 3 STS (STS01..), 6 blocks x 30 bays x 4 tiers, 8 SHC, gate 2/2; 3 vessels every 4 h, moves scale 0.1, flow 30/30/40; prefilled 60 % (all imports); truck scale 0.4. The start screen lists it first |
 | `TTI Algeciras, peak day` (`PEAK_DAY_PRESET_NAME`), seed 99 | TTI layout, 15 SHC for the ships + 8 for the trucks; 5 vessels within about 40 min (interval 600 s, jitter 300 s), `PEAK_DAY_FLOW_MIX` 6/5/89; prefilled 75 % mix 15/8/77; trucks x3; appointments `windowS 1800`, bunching x1.5 over 0 to 7200 s, at most 45 per window; holding 6 positions; `PEAK_DAY_ROTATION` (CNSHA SGSIN ESALG MAPTM ESVLC FRFOS ITGOA, terminal ESALG); layered arrival stow like every preset (its `rob-bays` ROB bays, 30 % of bays 70 % full, were dropped for spec #443); empty pool 1,500; release-ahead 4; reserve 0.1. Every peak-day number is marked unverified |
 | `TTI Algeciras 2028, normal day` and `TTI Algeciras 2028, peak day` (`TTI_2028_PRESET_NAME`, `TTI_2028_PEAK_DAY_PRESET_NAME`) | The planned terminal (#601, `tti-algeciras/layout.2028.ts`): 10 STS (STS101 to STS110), 22 blocks, 29 SHC, all for the ships, 896 more reefer places in the new blocks, trucks at the block ends, out at the south (`gate.outAt`, `exitRoad`), no trains yet (#600). Ships, trucks and starting yard of today's day of the same name |
-| `London Gateway, normal day` and `London Gateway, peak day` | #602, `terminals/london-gateway/`: 1,690 m, 16 STS, 39 blocks at their measured places (30 to 49 bays, `blockBays` and `yardPlacement.at`) x 2 ASC x 10 rows x 5 tiers, 60 SHC, one reefer rack a block, trucks at six places a block, gate 6 in / 6 out 820 m past the west end (`gate.end: 'high-x'`), stepped truck road. Four ships (4,500 moves), or five within an hour (8,800). No trains yet. The figures are tagged [V], [M] or [A] in the files; the start screen lists the assumed ones |
+| `London Gateway, normal day` and `London Gateway, peak day` | #602, `terminals/london-gateway/`: 1,690 m, 16 STS, 39 blocks at their measured places (30 to 49 bays, `blockBays` and `yardPlacement.at`) x 2 ASC x 10 rows x 5 tiers, 60 SHC, one reefer rack a block, trucks at six places a block, gate 6 in / 6 out 820 m past the west end (`gate.end: 'high-x'`), stepped truck road. Four ships (4,500 moves), or five within an hour (8,800). 11 trains a day under five rail gantries, their boxes on cassettes (`terminals/london-gateway/railTerminal.ts`). The figures are tagged [V], [M] or [A] in the files; the start screen lists the assumed ones |
 
 The TTI presets have trains (#564, all [A]): one a day from 08:30 to 14:30, on the peak day a second from 20:00 to 02:00.
 The first one arrives when the first ship berths: keep that when a day or a version has other ship times (`tests/trains.test.ts`).
@@ -271,6 +271,7 @@ Fixtures without SHCs give each crane enough ground positions for all its boxes,
 | `train-in-and-out` | gate | a train brings boxes and takes booked ones, over a row of ground places (#564) |
 | `train-double-stacked` | gate | the same with well wagons: top boxes off first and on last (#564) |
 | `train-with-tractors` | gate | trucks at the block ends; tractors with trailers run the train's boxes, and share the stalls with the trucks (#600) |
+| `train-with-cassettes` | gate | two trains side by side under two rail gantries; three tractors move 14 cassettes, tracks at 5 degrees to the quay (#602) |
 | `truck-holding-overflow` | gate | 10 trucks at once: 2 in holding, the rest wait outside |
 | `asc-pre-retrieval` | yard | box already at the stall when the truck arrives |
 | `landside-morning-peak` | gate | random arrivals through a 4-lane gate to two paired-ASC blocks |

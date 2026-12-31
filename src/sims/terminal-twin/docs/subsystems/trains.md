@@ -1,6 +1,6 @@
 # Trains
 
-Checked against ENGINE_VERSION 0.96.0. Scope: container trains beside the terminal (#564, `config.rail`). Code:
+Checked against ENGINE_VERSION 0.98.0. Scope: container trains beside the terminal (#564, `config.rail`). Code:
 `engine/subsystems/trains.ts` (the train's day, the reach stackers), `engine/railLayout.ts` (track, row, wagons),
 `engine/trainPlan.ts` (which box fits where), `engine/landCarrierGraph.ts` (the road to the row),
 `engine/subsystems/landCarriers.ts` (the shuttles). Real operations and sources: `knowledge-base/dk_ops__rail_container_trains.md`.
@@ -11,6 +11,7 @@ Who runs the boxes between the yard and the track is `rail.carriers`:
 |---|---|---|
 | absent or `{ kind: 'shuttles' }` | `landside.handover` ([landside.md](landside.md)) | the shuttles that serve the trucks also run the train's boxes, over a row of ground places. Most of this page |
 | `{ kind: 'tractors', count }` (#600) | trucks at the block ends and `gate.outAt: 'far-end'` | terminal tractors with a trailer: [Tractors](#tractors-railcarriers-600) |
+| `{ kind: 'cassettes', count, tractors }` (#602) | trucks at the block ends and `rail.gantries` | tractors that set the boxes down on cassettes, under rail gantries over several tracks: [Gantries and cassettes](#gantries-and-cassettes-602) |
 
 Without `rail` nothing changes: no state, no events, no draws.
 
@@ -90,8 +91,30 @@ block <-> trailer in a truck stall <-> tractor <-> its bay beside the track <-> 
   with its locomotive, and further towards the gate than its bays where the yard is short.
 - **Room** (`railLayout.ts#railFitProblems`, an error of the scenario): the bays must fit along the lane and the train between the gate and the way out. TTI 2028
   needs 13 of its 22 blocks for its 20 wagons and ten tractors, and blocks of at most 60 bays: behind longer ones the tracks would lie on the trucks' exit road. Every stacker needs a wagon beside it. A train appears beyond the way
-  out, however wide the yard is (`trains.ts#wayInM`). A gate at the high-X end or a stepped truck road (London Gateway) is refused until it is built.
+  out, however wide the yard is (`trains.ts#wayInM`). A gate at the high-X end or a stepped truck road (London Gateway) needs [gantries and cassettes](#gantries-and-cassettes-602).
 - **TTI 2028:** 10 tractors for 2 stackers. On the peak day a trip takes 7 to 8 minutes, and a train of 56 lifts is done 2.2 hours after work starts.
+
+## Gantries and cassettes (#602)
+
+```
+block <-> cassette in a truck stall <-> (tractor tows it) <-> its stand beside the tracks <-> rail gantry <-> wagon on any track
+     ASC                                                       RL1 to RL<n>
+```
+
+Why it is built this way: [ADR 2](../../../../../docs/adr/0002-cassettes-are-trucks-that-cannot-drive.md).
+
+- **A cassette** (`CS1` up) makes the round of a #600 tractor, but asks for a tractor (`TL1` up, `state.rail.tractors`) before each way:
+  `CassetteTractorAssigned` -> `CassetteLifted` -> its trip -> `CassetteLeft` (`engine/subsystems/cassettes.ts`). The nearest free tractor
+  goes, the longest waiting cassette first. To a block it asks only once a stall is kept for it: see the ADR for the standstill this avoids.
+- **The yard** (`engine/cassetteYard.ts`): two one-way lanes, A and B, between the truck road and the stands, with links between them; every stand has a
+  way of its own off lane B, taken backwards. Stands are 12 m apart and drawn at 45 degrees. `yardPoint` maps the flat plan to the tracks' angle.
+- **Gantries** (`RG1` up, `rail.stackers` of them) have equal parts of the train and the stands beside it, borders between wagons, and work every
+  track. Near a border only one works at a time. A lift is a gantry drive, a trolley run and a turn of the box, then the hoist.
+- **Tracks:** a train takes the first free one; more trains than tracks wait outside. All tracks run together towards the gate, and a train has
+  that throat (zone `rail:throat`) from start to stop, so one moves at a time.
+- **Room** (`railLayout.ts#yardFitProblems`): the yard must lie clear of the truck road and the blocks at its angle, and every gantry needs three stands.
+- **London Gateway** (`terminals/london-gateway/railTerminal.ts`): 6 tracks, 5 gantries, 50 cassettes, 14 tractors, 11 trains a day of 36 boxes in
+  and 36 out. On the normal day a train is worked in about 1.5 hours, its last lift hours before it has to be ready.
 
 ## Wagons
 
@@ -107,14 +130,15 @@ breaks a rule throws) and backs the invariant `rail.wagon-load`. A double-stacke
 
 `state.rail`: `trains` (`TrainState`: times, `boxes` with way, stage and places, `wagonBoxes`, `missed`, `lifts`), `stackers`
 (`StackerState`), own RNG stream `rail`; tractors stand in `state.trucks`. Train `TRAIN01`, wagon place `TRAIN01-W05-2` (first 20 ft length, `T1` on the upper deck),
-row place `RL<n>` (a `wtpPads` entry of block `RAIL`; with tractors the bay of `TT<n>`), stacker `RS1`. New custody kinds: `wagon` and `stacker`. Boxes that come by
+row place `RL<n>` (a `wtpPads` entry of block `RAIL`; with tractors the bay of `TT<n>`, with cassettes the stand of `CS<n>`), stacker `RS1`, gantry `RG1`. New custody kinds: `wagon` and `stacker`. Boxes that come by
 train use serials from 700000.
 
 ## Not modelled
 
-Shunting and the locomotive's moves, trains on more than one track (`tracks` lays and draws more, as at the rail terminal beside TTI,
-but every train here uses the first), moving boxes between wagons by hand, dangerous goods, and boxes booked
+Shunting and the locomotive's moves, trains on more than one track without gantries (`tracks` lays and draws more, as at the rail terminal
+beside TTI, but every train there uses the first), a second rail area, moving boxes between wagons by hand, dangerous goods, and boxes booked
 on a train after the start.
 
 Tests: `tests/trains.test.ts`, `tests/trains-screens.test.ts`; fixtures `train-in-and-out` and `train-double-stacked`;
-with tractors `tests/rail-tractors.test.ts`, fixture `train-with-tractors`.
+with tractors `tests/rail-tractors.test.ts`, fixture `train-with-tractors`;
+with gantries `tests/rail-cassettes.test.ts`, fixture `train-with-cassettes`.

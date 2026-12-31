@@ -42,7 +42,7 @@ const advances = (to: number, every: number): WorkerRequest[] => {
 
 describe('named-entity observation equals the full scan', () => {
   /** Its first truck comes at 4000 s and its train at 7200 s: far enough to see the tractors at work (#600). */
-  const later: Record<string, number> = { 'train-with-tractors': 9600 }
+  const later: Record<string, number> = { 'train-with-tractors': 9600, 'train-with-cassettes': 9600 }
   for (const name of Object.keys(fixtures)) {
     it(`fixture ${name}`, async () => {
       await same(fixtures[name], advances(later[name] ?? 3000, 150))

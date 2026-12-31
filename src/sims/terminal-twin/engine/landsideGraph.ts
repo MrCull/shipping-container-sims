@@ -39,8 +39,10 @@
  * west beside the track, past a bay for every tractor, and joins the road again before the first block (`LandsideGraph.track`).
  * With `gate.end: 'high-x'` (#602) the gate stands at the other end: the graph is built the same way from the blocks seen in a
  * mirror and turned back at the end, so "east" and "west" above change places, and trucks keep right where they kept left. `dir` tells the two apart.
+ * With cassettes for the trains (`rail.gantries`, #602) a rail terminal with a road of its own lies landside of the truck road: `cassetteYard.ts`.
  * With `truckRoad: 'stepped'` the roads and lanes move towards the quay past a wide gap, where the blocks beyond it are shorter.
  */
+import { buildCassetteYard, cassettesOf, yardWays, type YardWays } from './cassetteYard'
 import { HANDOVER_ID, handoverPlaces, RAIL_ROW_ID, type LandPadLayout } from './landCarrierGraph'
 import { shortestPath, type PathGraph } from './laneGraph'
 import { blockSpecs, transferStallLayout, type TransferStallLayout } from './yardLayout'
@@ -145,7 +147,16 @@ export const railTractorsOf = (config: Pick<ScenarioConfig, 'rail'>): RailTracto
 
 /** `TT1`, `TT2`, …: told apart from the trucks that come in by the gate (`T0001`, …). */
 export const railTractorId = (index: number): string => `TT${index + 1}`
-export const isRailTractorId = (id: string): boolean => /^TT\d+$/.test(id)
+/** The terminal's own trailers for the trains: tractors with a fixed trailer (`TT1`) and cassettes (`CS1`, #602). */
+export const isRailTractorId = (id: string): boolean => /^(TT|CS)\d+$/.test(id)
+export const cassetteId = (index: number): string => `CS${index + 1}`
+export const isCassetteId = (id: string): boolean => /^CS\d+$/.test(id)
+export const cassetteTractorId = (index: number): string => `TL${index + 1}`
+export const isCassetteTractorId = (id: string): boolean => /^TL\d+$/.test(id)
+/** A gantry over the tracks (#602); reach stackers are `RS1` up. */
+export const isRailGantryId = (id: string): boolean => /^RG\d+$/.test(id)
+/** Any of the rail terminal's own vehicles on the ground, as the scene names them. */
+export const isRailVehicleId = (id: string): boolean => isRailTractorId(id) || isCassetteTractorId(id)
 
 export type LandsideNodeKind = 'road' | 'lane' | 'access' | 'loop' | 'queue' | 'inEntry' | 'inKiosk' | 'outKiosk' | 'outExit' | 'exitRoad' | 'despawn' | 'stall' | 'holding' | 'bay'
 
@@ -231,6 +242,8 @@ export interface LandsideGraph {
    * at `offX` and back onto it at `onX`, and beside it a bay per tractor, west to east. A bay is a place in the row beside the track (`RL<n>`).
    */
   track: { laneZ: number; onX: number; offX: number; bays: (LandPadLayout & { nodeId: string })[] } | null
+  /** `track` is the road of a rail terminal with cassettes (#602, `cassetteYard.ts`) and ends here; null otherwise. */
+  yardEndX: number | null
   /** The turnaround at the far end of the terminal road (#146): its corners in driving order. Empty with a handover area beside the gate (#577) or `farExit`. */
   loop: { x: number; z: number; nodeId: string }[]
   nodes: Record<string, LandsideNode>
@@ -349,8 +362,11 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const steps: { fromX: number; stallZ: number }[] = [{ fromX: -Infinity, stallZ: Math.max(...stalls.map((s) => s.z)) }]
   if (config.landside?.truckRoad === 'stepped' && handover.length === 0)
     for (let i = 1; i < byBlock.length; i++) {
-      const at = Math.min(...byBlock[i].map((s) => s.x)) - LANE_IN_M - ROAD_STEP_BEFORE_M
-      const room = at - (Math.max(...byBlock[i - 1].map((s) => s.x)) + LANE_OUT_M) >= TRUCK_TURN_RADIUS_M
+      const last = Math.min(...byBlock[i].map((s) => s.x)) - LANE_IN_M - ROAD_STEP_BEFORE_M
+      const first = Math.max(...byBlock[i - 1].map((s) => s.x)) + LANE_OUT_M + TRUCK_TURN_RADIUS_M
+      const room = last >= first
+      // a rail terminal at an angle comes nearer to the road: that makes way as soon as it can
+      const at = cassettesOf(config) ? first : last
       const stallZ = farthestFrom(i)
       if (room && steps[steps.length - 1].stallZ - stallZ >= ROAD_STEP_MIN_M) steps.push({ fromX: r3(at), stallZ })
     }
@@ -422,9 +438,12 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   const tractors = railTractorsOf(config)
   const trackOnX = r3(Math.min(...lanes.map((l) => l.inX)) - TRACK_ON_GAP_M)
   if (tractors && farExit) riXs.add(trackOnX)
+  const cassettes = beside || farExit || !config.rail?.gantries ? null : cassettesOf(config)
+  const ways = yardWays(Math.min(...lanes.map((l) => l.inX)))
+  if (cassettes) riXs.add(ways.onX)
   for (const x of holdingXs) riXs.add(x).add(r3(x - HOLDING_BACK_M))
   for (const s of steps.slice(1)) riXs.add(s.fromX)
-  const roIds = new Set<number>()
+  const roIds = new Set<number>(cassettes ? [ways.onX, ways.offX] : [])
   // the outbound road turns this much later, so that the two stay side by side round a step
   const outStepX = (s: { fromX: number }) => r3(s.fromX + ROAD_PITCH_M)
   if (!farExit) for (const s of steps.slice(1)) roIds.add(outStepX(s))
@@ -611,9 +630,16 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     })
   }
 
+  let yard: YardWays | null = null
+  if (cassettes) {
+    const firstLaneX = Math.min(...lanes.map((l) => l.inX))
+    yard = buildCassetteYard({ firstLaneX, roadInZ, roadOutZ, dir, node, edge, zone, corner: (id) => (clearanceM[id] = TURN_CLEARANCE_M), roadId }, cassettes.count, config.rail!.gantries!.z)
+    track = { laneZ: yard.laneZ, onX: yard.onX, offX: yard.offX, bays: yard.bays }
+  }
+
   // transfer stalls: a spur off the manoeuvring lane, in (reversing) and out
   const stallNode: Record<string, string> = {}
-  const stallJunction: Record<string, string> = {}
+  const stallJunction: Record<string, string> = { ...yard?.junction }
   for (const s of stalls) {
     node(`ls:${s.id}`, s.x, s.z, 'stall', s.id)
     stallNode[s.id] = `ls:${s.id}`
@@ -623,7 +649,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     edge(`ls:${s.id}`, laneId(s.x), s.id)
   }
   // the reverse-in (#455): back west along the lane from the set-up node to the junction, then down the spur
-  const stallReverse: LandsideGraph['stallReverse'] = {}
+  const stallReverse = { ...yard?.reverse } as LandsideGraph['stallReverse']
   for (const s of stalls) {
     const setupNode = laneId(setupX(s.x))
     const laneNodes = laneSorted.filter((x) => x >= s.x && x <= setupX(s.x)).reverse().map(laneId)
@@ -745,6 +771,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     farExit,
     exitRoad,
     track,
+    yardEndX: yard?.endX ?? null,
     loop,
     lanes: lanes.map(({ blockId, inX, outX, z }) => ({ blockId, inX, outX, z })),
     nodes,
@@ -762,7 +789,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     gate: {
       queueX,
       queueHeadZ,
-      spawnZ: r3(queueHeadZ + QUEUE_RUNUP_M),
+      spawnZ: r3(queueHeadZ + (gate.runupM ?? QUEUE_RUNUP_M)),
       kioskZ,
       entryZ,
       roadInZ,
@@ -784,6 +811,11 @@ function mirrored(g: LandsideGraph): LandsideGraph {
   if (g.oogX !== null) g.oogX = 0 - g.oogX
   if (g.access) g.access.fromX = 0 - g.access.fromX
   if (g.exitRoad) g.exitRoad.toX = 0 - g.exitRoad.toX
+  if (g.track) {
+    g.track.bays.forEach(turn)
+    Object.assign(g.track, { onX: 0 - g.track.onX, offX: 0 - g.track.offX })
+  }
+  if (g.yardEndX !== null) g.yardEndX = 0 - g.yardEndX
   for (const k of ['queueX', 'westX', 'eastX'] as const) g.gate[k] = 0 - g.gate[k]
   return g
 }

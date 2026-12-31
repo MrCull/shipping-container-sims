@@ -203,6 +203,8 @@ export interface EntityStateChange {
   moves?: MovesCount
   /** Trucks only: size of the box on its first leg (the model's load position: a 20 ft box sits on the front pins). */
   loadSize?: ContainerSize
+  /** Trains only: the track it has, once it has one of several (#602). */
+  track?: number
 }
 
 /** A summarised event for feeds and the dev API. */
