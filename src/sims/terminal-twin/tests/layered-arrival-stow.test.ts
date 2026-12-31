@@ -28,7 +28,7 @@ const preset = presets['TTI Algeciras baseline']()
 const CAPPED = ['V004']
 
 /** Vessels each preset's load-room cap holds below 60 % arrival fill under layered. */
-const CAPPED_BY_PRESET: Record<string, string[]> = { 'TTI Algeciras baseline': CAPPED }
+const CAPPED_BY_PRESET: Record<string, string[]> = { 'TTI Algeciras baseline': CAPPED, 'TTI Algeciras 2028, normal day': CAPPED }
 
 /** Arrival fill of one vessel of a plan: discharge cells plus ROB cells over every cell of the hull. */
 function arrivalFillOfPlan(plan: CargoPlan, vesselId: string, sizeClass: ScenarioConfig['vessels'][number]['sizeClass']): number {
