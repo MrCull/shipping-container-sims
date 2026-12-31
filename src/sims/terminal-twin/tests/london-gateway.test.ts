@@ -8,10 +8,14 @@ import { buildBackdrop } from '../modules/backdrop'
 import { gatePlacements, landsideMastSpots } from '../modules/infrastructureLayout'
 import { lotLayout } from '../modules/landsideLot'
 import { machineLiveryOf, orangeSillGeometry, SHC_SILL_TOP_M } from '../modules/machineLivery'
+import { footprintPoint, type Footprint } from '../modules/meshPainter'
 import { planOf } from '../modules/planModel'
 import { applyOverrides } from '../scenario/overrides'
 import { placeOf, TERMINAL_CATALOGUE } from '../terminals/catalogue'
 import { landHeight } from '../terminals/london-gateway/landscape'
+import { BARE_PLOTS, BYPASS, DHL, OCEAN_BOULEVARD, PARK_HEADING, ROADS, SHEDS, TANKS, THAMES_HAVEN, UPS, WOOD, type Line, type Spot } from '../terminals/london-gateway/mapData'
+import { distanceTo, inside, smooth } from '../terminals/london-gateway/paint'
+import { estateGeometry } from '../terminals/london-gateway/estate'
 import { xOf } from '../terminals/london-gateway/layout.today'
 import { loadScenery } from '../terminals/looks'
 import { presets } from '../terminals/presets'
@@ -181,8 +185,72 @@ describe('nothing of TTI', () => {
     expect(landHeight(800, -1000)).toBeLessThan(-2.5) // the river
     expect(landHeight(800, -2300)).toBeGreaterThan(-2.5) // Kent
     expect(landHeight(800, -2300)).toBeLessThan(5)
-    expect(landHeight(-250, 60)).toBeLessThan(-2.5) // under the jetty
+    expect(landHeight(-250, 20)).toBeLessThan(-2.5) // under the jetty
     for (const [x, z] of [[800, 400], [2500, 600]]) expect(landHeight(x!, z!)).toBeLessThanOrEqual(-1)
+  })
+})
+
+describe('the land round London Gateway', () => {
+  const outline = (f: Footprint, grow = 0): Line => ([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const)
+    .map(([a, c]) => footprintPoint(f, a * (f.length / 2 + grow), c * (f.width / 2 + grow)))
+  /** Points every 5 m or less round an outline, or along a road. */
+  const walk = (line: Line, closed = false): Spot[] => (closed ? [...line, line[0]!] : line).flatMap((to, i, all) => {
+    const from = all[i - 1] ?? to
+    const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 5) || 1
+    return Array.from({ length: steps }, (_, k): Spot => [from[0] + ((to[0] - from[0]) * (k + 1)) / steps, from[1] + ((to[1] - from[1]) * (k + 1)) / steps])
+  })
+  const square = (name: string, eavesM: number, at: Omit<Footprint, 'heading'>) => ({ name, eavesM, at: { ...at, heading: PARK_HEADING } })
+  const dhl = square('DHL', DHL.lowM, { x: DHL.x, z: DHL.z, length: DHL.length, width: DHL.lowWidth + DHL.tallWidth })
+  const ups = Object.entries(UPS.wings).map(([wing, { along: [a0, a1], across: [b0, b1] }]) => {
+    const [x, z] = footprintPoint({ x: UPS.x, z: UPS.z, length: 0, width: 0, heading: PARK_HEADING }, (a0 + a1) / 2, (b0 + b1) / 2)
+    return square(`UPS ${wing}`, UPS.eavesM, { x, z, length: a1 - a0, width: b1 - b0 })
+  })
+  const buildings = [...SHEDS.map((s) => square(s.name, s.eavesM, s)), dhl, ...ups]
+  const { north, south, single } = OCEAN_BOULEVARD
+  const roads = [...ROADS, ...BYPASS, { width: 8.4, line: north }, { width: 8.4, line: south }, { width: 13, line: single }].map(({ width, line }) => ({ width, line: smooth(line) }))
+  const estate = estateGeometry()
+  const at = estate.buildings.getAttribute('position')
+  const corners = Array.from({ length: at.count }, (_, i) => [at.getX(i), at.getY(i), at.getZ(i)] as const)
+
+  it('stands every real building clear of the others, the roads and the bare plots', () => {
+    const clashes: string[] = []
+    for (const { name, at: f } of buildings) {
+      // half a metre in: the wings of UPS touch
+      const edge = walk(outline(f, -0.5), true)
+      for (const other of buildings) if (other.name !== name && edge.some(([x, z]) => inside(outline(other.at), x, z))) clashes.push(`${name} / ${other.name}`)
+      BARE_PLOTS.forEach((plot, i) => {
+        if (edge.some(([x, z]) => inside(plot, x, z)) || inside(outline(f), ...plot[0]!)) clashes.push(`${name} / bare plot ${i}`)
+      })
+      roads.forEach(({ width, line }, i) => {
+        if (walk(line).some(([x, z]) => inside(outline(f, width / 2), x, z))) clashes.push(`${name} / road ${i}`)
+      })
+    }
+    expect(clashes).toEqual([])
+  })
+
+  it('draws all 18 of them, DHL 42 m high', () => {
+    expect(SHEDS.length + 2).toBe(18) // DHL and UPS
+    const top = (f: Footprint) => corners.reduce((y, [x, cy, z]) => (inside(outline(f, 0.3), x, z) ? Math.max(y, cy) : y), 0)
+    for (const { name, eavesM, at: f } of buildings) expect(top(f), name).toBeGreaterThanOrEqual(eavesM)
+    expect(top(dhl.at)).toBeGreaterThanOrEqual(DHL.tallM)
+    expect(top(dhl.at)).toBeLessThan(DHL.tallM + 6) // plant on the roof
+  })
+
+  it('leaves the bare plots, Thames Haven and the wood without buildings or tanks', () => {
+    const plots = [...BARE_PLOTS, THAMES_HAVEN, WOOD]
+    expect(corners.filter(([x, y, z]) => y > 1.5 && plots.some((plot) => inside(plot, x, z)))).toEqual([])
+    for (const [x, z] of TANKS) expect(plots.some((plot) => inside(plot, x, z)), `tank at ${x}, ${z}`).toBe(false)
+    for (const { x, z } of [...estate.trucks, ...estate.cars]) expect(plots.some((plot) => inside(plot, x, z)), `parked at ${x}, ${z}`).toBe(false)
+  })
+
+  it('keeps trees and parked cars off the roads and out of the buildings', () => {
+    const inTheWay = [...estate.trees, ...estate.cars].filter(({ x, z }) => roads.some(({ width, line }) => distanceTo(line, x, z) < width / 2) || buildings.some((b) => inside(outline(b.at), x, z)))
+    expect(inTheWay).toEqual([])
+    expect(estate.trees.length).toBeGreaterThan(500)
+  })
+
+  it('costs no more to draw than a tenth over the invented estate it replaced', () => {
+    expect(estate.buildings.index!.count / 3).toBeLessThan(33_800) // was 30,666
   })
 })
 

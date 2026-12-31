@@ -142,3 +142,12 @@ Derived: 1.78 TEU per box, 23% twenties, 3% of inbound boxes empty, 43% of outbo
 - 32 to 25 service strings between May and December 2025. https://app.eesea.com/news/a-challenging-year-at-london-gateway
 - New quay cranes (January 2024): 73 m outreach, 30 m back reach, 56 m lift, 80 t. https://www.zpmc.com/content/676c11bb0025677d00000183
 - ASCs: 60 Kalmar, 18 Konecranes (2023 to 2024), 18 more Konecranes ordered 2025 for a fleet of 96. https://www.worldcargonews.com/cargo-handling-equipment/2025/05/konecranes-to-supply-more-ascs-to-dp-world-london-gateway/
+
+## Logistics park and the land to the east (added for the scenery)
+
+- Outlines, roads, roundabouts, tanks, jetties and shoreline: © OpenStreetMap contributors, Open Database License (https://www.openstreetmap.org/copyright), read 31 December 2026. The reduced tables are in `src/sims/terminal-twin/terminals/london-gateway/mapData.ts`, in scene metres: x = 1677.5 - u, z = v + 2.7.
+- Building plots, the wood and which roofs carry solar panels: read off a satellite picture.
+- The park stands 9.5 degrees off the quay. 18 large buildings; three plots inland of the railway were still bare.
+- DHL: 42 m high in the taller half (published). Lower half 24 m, UPS 14 m and most other sheds: estimated.
+- Coryton power station: two chimneys 55 m high (published); its air-cooled condenser stands on legs about 20 m high (estimated).
+- The land between the yard and Coryton (Thames Haven) holds no tanks. The nearest are the 23 of Shell Haven, north of the yard's east end.
