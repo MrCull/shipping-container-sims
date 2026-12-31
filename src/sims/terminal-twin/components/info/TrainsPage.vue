@@ -25,6 +25,16 @@ const places = (train: TrainView, way: 'in' | 'out') => {
   const boxes = boxesOfWay(train, way)
   return TRAIN_BOX_PLACES.map((p) => ({ id: p, n: count(boxes.filter((b) => b.place === p).length) }))
 }
+const COLUMNS = ['train', 'arrives', 'inYard', 'closes', 'deadline', 'leaves', 'state'] as const
+const cells = (x: TrainView): string[] => [
+  name(x.id),
+  clock(x.arrivedS ?? x.arriveS),
+  x.status === 'departed' ? '–' : inYard(x),
+  clock(x.listClosesS),
+  clock(x.deadlineS),
+  clock(x.departedS ?? x.departS),
+  t(`info.train.status.${x.status}`),
+]
 const inYard = (x: TrainView): string => {
   const out = boxesOfWay(x, 'out')
   return t('info.train.of', { n: count(out.filter((b) => b.place === 'yard').length), of: count(out.length) })
@@ -120,11 +130,14 @@ const share = computed((): string => {
     <section class="card">
       <h3>{{ t('info.train.others') }}</h3>
       <div class="scroll">
-        <table data-testid="tt-info-train-table">
+        <table
+          class="others"
+          data-testid="tt-info-train-table"
+        >
           <thead>
             <tr>
               <th
-                v-for="c in (['train', 'arrives', 'inYard', 'closes', 'deadline', 'leaves', 'state'] as const)"
+                v-for="c in COLUMNS"
                 :key="c"
                 scope="col"
               >
@@ -138,17 +151,21 @@ const share = computed((): string => {
               :key="x.id"
               :data-id="x.id"
             >
-              <td>
-                <InfoLink :to="{ page: 'train', id: x.id }">
-                  {{ name(x.id) }}
+              <td
+                v-for="(cell, i) in cells(x)"
+                :key="COLUMNS[i]"
+                :data-label="t(`info.train.col.${COLUMNS[i]}`)"
+              >
+                <InfoLink
+                  v-if="i === 0"
+                  :to="{ page: 'train', id: x.id }"
+                >
+                  {{ cell }}
                 </InfoLink>
+                <template v-else>
+                  {{ cell }}
+                </template>
               </td>
-              <td>{{ clock(x.arrivedS ?? x.arriveS) }}</td>
-              <td>{{ x.status === 'departed' ? '–' : inYard(x) }}</td>
-              <td>{{ clock(x.listClosesS) }}</td>
-              <td>{{ clock(x.deadlineS) }}</td>
-              <td>{{ clock(x.departedS ?? x.departS) }}</td>
-              <td>{{ t(`info.train.status.${x.status}`) }}</td>
             </tr>
           </tbody>
         </table>
@@ -266,6 +283,39 @@ const share = computed((): string => {
   display: block;
   color: var(--tt-text);
   font-size: 1.15rem;
+}
+
+/* on a phone every train is a small card: its name, then a line for each fact */
+@container info (max-width: 40rem) {
+  .others thead {
+    display: none;
+  }
+
+  .others :is(tbody, tr) {
+    display: block;
+  }
+
+  .others tr + tr {
+    margin-top: 0.7rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--tt-border);
+  }
+
+  .others td {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.15rem 0;
+    border: 0;
+  }
+
+  .others td:first-child {
+    font-weight: 600;
+  }
+
+  .others td:not(:first-child)::before {
+    content: attr(data-label);
+    color: var(--tt-text-muted);
+  }
 }
 
 @container info (min-width: 56rem) {

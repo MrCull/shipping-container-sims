@@ -501,6 +501,7 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
 - **Trains** (`TrainsPage.vue`) and **one train** (`TrainPage.vue`): `modules/trains.ts#collectTrains` (query `trainsPage`), text in
   `modules/trainText.ts`. A box is where its custody history had it at the display time, so the page never runs ahead of the 3D view.
   Expected ready time: the lifts left at the train's own pace (the planned pace before its 8th lift), plus the checks.
+  On a phone nothing scrolls sideways: `TrackDrawing.vue` shows the train in three parts and every other train is a card.
 - **Overview:** a Trains stage and a line for the train at the track beside the ships. **Yard:** boxes wanted by the next and by later
   trains (`forTrain`, `trainToDig`, `forLaterTrains` of `modules/yardBlocks.ts`), the bar strip switches between ships and trains, and the
   maps have a **Leaves by** colour. **Yard cranes:** activity `train` next to ship and truck.

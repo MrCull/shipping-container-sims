@@ -18,6 +18,13 @@ const top = computed(() => props.rail.maxStack * LAYER + 1)
 const aboard = computed(() => (isHere(props.train) ? props.train.boxes.filter((b) => b.place === 'train' && b.wagon !== null) : []))
 const place = computed(() => (width.value - LOCO) / props.row.length)
 const rowY = computed(() => top.value + 15)
+/** The whole drawing in one, and for a phone the same in three parts under each other, the end of the track first. */
+const views = computed(() => {
+  const step = Math.ceil(props.rail.wagons / 3) * pitch.value
+  const parts = [0, step, 2 * step].map((from, i) => ({ from, w: i < 2 ? step : width.value - 2 * step }))
+  const longest = Math.max(...parts.map((p) => p.w))
+  return [{ kind: 'whole', from: 0, w: width.value, share: 100 }, ...parts.map((p) => ({ kind: 'part', ...p, share: (100 * p.w) / longest }))]
+})
 /** The locomotive from the side: a cab at both ends behind flat wagons, a hood and one cab behind wells. */
 const loco = computed(() =>
   props.rail.maxStack === 1 || spec.value.deckSlots.length === 1
@@ -28,12 +35,19 @@ const label = computed(() => t('info.train.trackSays', { on: aboard.value.length
 </script>
 
 <template>
-  <div class="scroll">
+  <div
+    class="track"
+    role="img"
+    :aria-label="label"
+    data-testid="tt-info-track"
+  >
     <svg
-      :viewBox="`0 0 ${width} ${rowY + 8}`"
-      role="img"
-      :aria-label="label"
-      data-testid="tt-info-track"
+      v-for="v in views"
+      :key="`${v.kind}${v.from}`"
+      :class="v.kind"
+      :style="{ width: `${v.share}%` }"
+      :viewBox="`${v.from} 0 ${v.w} ${rowY + 8}`"
+      aria-hidden="true"
     >
       <rect
         class="rail"
@@ -121,14 +135,26 @@ const label = computed(() => t('info.train.trackSays', { on: aboard.value.length
 
 <style scoped src="./infoPage.css"></style>
 <style scoped>
-.scroll {
-  overflow-x: auto;
-}
-
 svg {
   display: block;
-  width: 100%;
-  min-width: 44rem;
+}
+
+svg.part {
+  display: none;
+}
+
+@container info (max-width: 40rem) {
+  svg.whole {
+    display: none;
+  }
+
+  svg.part {
+    display: block;
+  }
+
+  svg.part + svg.part {
+    margin-top: 0.7rem;
+  }
 }
 
 .box {
