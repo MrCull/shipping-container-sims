@@ -13,11 +13,11 @@ import { sortRows } from './tableSort'
 import { jobNumber, type YardCraneLog, type YardLog, type YardSpan, type YardTask } from './yardCraneWork'
 
 /** What a yard crane spends its time on. `clear` is stepping aside for the block's other crane, `idle` has no work. */
-export const YARD_ACTIVITIES = ['ship', 'truck', 'dig', 'clear', 'idle'] as const
+export const YARD_ACTIVITIES = ['ship', 'truck', 'train', 'dig', 'clear', 'idle'] as const
 export type YardActivity = (typeof YARD_ACTIVITIES)[number]
 export type YardSplit = Record<YardActivity, number>
 
-const ACTIVITY_OF: Record<YardSpan['task'], YardActivity> = { stack: 'ship', fetch: 'ship', unload: 'truck', load: 'truck', dig: 'dig', clear: 'clear' }
+const ACTIVITY_OF: Record<YardSpan['task'], YardActivity> = { stack: 'ship', fetch: 'ship', unload: 'truck', load: 'truck', offTrain: 'train', toTrain: 'train', dig: 'dig', clear: 'clear' }
 
 /** The end of the block a crane works from; null in a block with one crane, which does it all. */
 export type YardEnd = 'wstp' | 'lstp' | null
@@ -72,7 +72,7 @@ export interface YardCranesData {
   digLifts: number
 }
 
-const emptySplit = (): YardSplit => ({ ship: 0, truck: 0, dig: 0, clear: 0, idle: 0 })
+const emptySplit = (): YardSplit => ({ ship: 0, truck: 0, train: 0, dig: 0, clear: 0, idle: 0 })
 
 export function yardCraneIds(config: Pick<ScenarioConfig, 'yard'>): { id: string; blockId: string; end: YardEnd }[] {
   const n = config.yard?.ascsPerBlock ?? 1
@@ -139,15 +139,16 @@ function waitingJobs(q: SimQuery, log: YardLog, spans: readonly YardSpan[], bloc
   const jobs = [
     ...later.map((s) => ({ id: s.jobId!, boxId: s.boxId!, task: s.task, truckId: s.truckId })),
     ...open.map((j) => {
-      const truckId = j.truckId ?? (j.landPad ? log.truckOf.get(j.containerId)! : null)
-      return { id: j.id, boxId: j.containerId, task: truckId ? (j.kind === 'retrieve' ? 'load' : 'unload') : j.kind === 'retrieve' ? 'fetch' : 'stack', truckId } as const
+      const truckId = j.truckId ?? (j.landPad ? (log.truckOf.get(j.containerId) ?? null) : null)
+      const inwards = j.kind !== 'retrieve'
+      return { id: j.id, boxId: j.containerId, task: truckId ? (inwards ? 'unload' : 'load') : j.landPad ? (inwards ? 'offTrain' : 'toTrain') : inwards ? 'stack' : 'fetch', truckId } as const
     }),
   ]
   const besideGate = q.landCarriers().length > 0
   const since = (j: (typeof jobs)[number]): number => {
     if (j.truckId !== null && besideGate) return (j.task === 'unload' ? log.padAt.get(j.boxId) : log.truckInAt.get(j.truckId)) ?? Infinity
     if (j.truckId !== null) return log.stallAt.get(j.truckId) ?? Infinity
-    if (j.task === 'stack') return log.padAt.get(j.boxId) ?? Infinity
+    if (j.task === 'stack' || j.task === 'offTrain') return log.padAt.get(j.boxId) ?? Infinity
     const n = jobNumber(j.id)
     return Math.min(log.calledAt.get(j.boxId) ?? Infinity, log.numbers.find((x) => x.n >= n)?.t ?? Infinity)
   }
@@ -193,7 +194,7 @@ export const totalYardSplit = (cranes: readonly YardCrane[]): YardSplit =>
 /** Jobs an hour over cranes, for the time they had work: having none is no reason for a low figure. Null when none had any. */
 export function yardJobRate(cranes: readonly YardCrane[]): number | null {
   const s = totalYardSplit(cranes)
-  const workS = s.ship + s.truck + s.dig + s.clear
+  const workS = s.ship + s.truck + s.train + s.dig + s.clear
   return workS >= 1 ? perHour(cranes.reduce((n, c) => n + c.jobs, 0), workS) : null
 }
 

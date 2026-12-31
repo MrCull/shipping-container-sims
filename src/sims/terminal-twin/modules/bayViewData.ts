@@ -23,13 +23,15 @@ function boxOf(c: Readonly<ContainerState>, world: TransitWorld, now: number, ve
     arrivedS: s.arrivedS,
     leftS: s.leftS,
     onCall: s.onCall,
+    cameBy: s.cameBy,
+    leavesBy: s.leavesBy,
   }
 }
 
 export function collectBayViewData(
   q: Pick<SimQuery, 'now' | 'vessel' | 'vessels' | 'vesselSlots' | 'workPackages' | 'container' | 'containers' | 'truck'>,
   vesselId: string,
-  config?: Pick<ScenarioConfig, 'containerProps'>,
+  config?: Pick<ScenarioConfig, 'containerProps' | 'rail'>,
 ): BayViewData {
   const v = q.vessel(vesselId)
   const now = q.now()
@@ -81,6 +83,6 @@ export function collectBayViewData(
     packages: q.workPackages().filter((p) => p.vesselId === vesselId),
     robBoxes: [...(v.robBoxes ?? [])],
     now,
-    ...(config ? { ports: [...resolveContainerProps(config).portRotation.ports] } : {}),
+    ...(config ? { ports: [...resolveContainerProps(config).portRotation.ports], trains: config.rail !== undefined } : {}),
   }
 }

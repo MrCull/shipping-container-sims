@@ -1,0 +1,88 @@
+{
+  "asset": "loco-na",
+  "kind": "train-loco",
+  "machine": "EMD SD70ACe",
+  "dimensions": {
+    "boundsMin": [
+      -11.31,
+      -0.03,
+      -1.757
+    ],
+    "boundsMax": [
+      11.31,
+      5.017,
+      1.757
+    ],
+    "overCouplersM": 22.63,
+    "widthM": 3.12,
+    "heightM": 4.85,
+    "truckCentresM": 14.58,
+    "truckWheelbaseM": 4.14,
+    "wheelM": 1.067
+  },
+  "axes": {
+    "up": "+Y",
+    "forward": "+X",
+    "origin": "middle of the vehicle on the top of the rail"
+  },
+  "nodes": [
+    {
+      "name": "LOD0",
+      "role": "lod"
+    },
+    {
+      "name": "body",
+      "role": "mesh"
+    },
+    {
+      "name": "bogie",
+      "role": "mesh"
+    },
+    {
+      "name": "glass",
+      "role": "mesh"
+    },
+    {
+      "name": "LOD1",
+      "role": "lod"
+    },
+    {
+      "name": "far",
+      "role": "mesh"
+    }
+  ],
+  "travelLimits": {},
+  "attachPoints": [
+    {
+      "name": "bogie",
+      "x": 7.29
+    },
+    {
+      "name": "bogie",
+      "x": -7.29
+    }
+  ],
+  "groundContact": {
+    "y": 0,
+    "points": [],
+    "note": "y 0 is the top of the rail"
+  },
+  "provenance": [
+    {
+      "fact": "measures",
+      "tag": "V",
+      "source": "thedieselshop.us and trainiax.net data pages"
+    },
+    {
+      "fact": "shape and small parts",
+      "tag": "A",
+      "source": "known shape of the machine; no photograph was read or copied"
+    }
+  ],
+  "triangles": {
+    "body": 24342,
+    "bogie": 16668,
+    "glass": 48,
+    "far": 5632
+  }
+}

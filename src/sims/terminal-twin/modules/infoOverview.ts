@@ -9,6 +9,7 @@ import type { CraneLog } from './craneWork'
 import { buildGateBook, type GateBookData, type GateRow } from './gateBookings'
 import type { EquipmentData } from './infoEquipment'
 import { lastHours } from './infoPeriod'
+import { collectTrains, currentTrain, type TrainView } from './trains'
 import { collectVesselStatusInput } from './vesselStatus'
 import { totalDigs, yardFill, type YardData } from './yardBlocks'
 
@@ -36,6 +37,8 @@ export interface OverviewData {
   /** `fill` from 0 to 1; `toDig` of the `wanted` boxes have others in the way. Null without a yard. */
   yard: { fill: number; wanted: number; toDig: number } | null
   /** Trucks now, the average visit since the start, and trucks leaving in each of the last whole hours. Null without trucks. */
+  /** The train at the track or the next to come (#564), and how many are still to come after it. Null without trains. */
+  train: { view: TrainView; stackers: string[]; toCome: number } | null
   gate: { queue: number; inside: number; visitS: number | null; hourlyOut: number[] } | null
 }
 
@@ -65,10 +68,13 @@ export function collectOverview(q: SimQuery, config: ScenarioConfig, equipment: 
     done: boxesDone(logs.values(), v.id, nowS),
     cranes: equipment.quay?.cranes.filter((c) => c.vesselId === v.id).map((c) => c.id) ?? [],
   }))
+  const trains = config.rail ? collectTrains(q, config, nowS) : null
+  const current = trains && currentTrain(trains)
   return {
     nowS,
     periodS,
     equipment,
+    train: trains && current ? { view: current, stackers: trains.stackers.map((s) => s.id), toCome: trains.trains.filter((x) => x.arriveS > current.arriveS).length } : null,
     ships: [...ships.filter((s) => s.at === 'quay'), ...ships.filter((s) => s.at === 'anchor')],
     shipsToCome: calls.filter(({ call }) => !by(call.arrivedAt)).length,
     shipsGone: calls.filter(({ call }) => by(call.departedAt)).length,

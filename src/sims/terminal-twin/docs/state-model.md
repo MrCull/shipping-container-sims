@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.91.0
+Checked against ENGINE_VERSION 0.92.0
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -64,6 +64,7 @@ strategy that looks at state, debugging a snapshot, or replacing a whole-state s
 | Transfer stall | `B01-TS1` | `engine/yardLayout.ts#transferStallId` |
 | Container | ISO 6346 with check digit (`scenario/iso6346.ts`); truck-delivered boxes use serials from 500000 | `scenario/bayPlan.ts`, `engine/subsystems/landside.ts` |
 | Shuttle that serves trucks beside the gate (#577) | `SHC101` up; `SHC01` up serve the ships | `engine/landCarrierGraph.ts#landCarrierId`, `#isLandCarrierId` |
+| Train, wagon place, row place, reach stacker (#564) | `TRAIN01`, `TRAIN01-W05-2`, `RL7`, `RS1` | `engine/railLayout.ts#wagonPlaceId`, `engine/landCarrierGraph.ts#isRowPlaceId` |
 | Truck | `T0001` | `engine/subsystems/landside.ts` |
 | SHC | `SHC01` | `scenario/builder.ts#shcId` |
 
@@ -265,6 +266,8 @@ bypass), lanes, `stallId`, `holdingId`, `holdingAt`, `heldOutside`, `nodeId`, `c
 `lastDepartureByLane?`, `fullDrops?` (#184), `gateArea?: GateAreaState` (#577, with `landside.handover`: `carriers` (`LandCarrierState`:
 `status`, `nodeId`, `carrying`, `jobId`, `standingAt`, `motion`, `plan`), `jobs` (`LandJob`: one box between a truck and a landside pad), `asking`).
 The landside pads stand in `state.wtpPads` with ids `<block>-LP<n>`; a truck place is a stall `TH<n>` with `blockId` `TH`. Details: [subsystems/landside.md](subsystems/landside.md).
+
+`rail?: RailState` (#564, with `config.rail`): `rngState`, `trains`, `stackers`. Details: [subsystems/trains.md](subsystems/trains.md).
 
 ## Other state
 

@@ -1,0 +1,85 @@
+# Trains
+
+Checked against ENGINE_VERSION 0.92.0. Scope: container trains beside the terminal (#564, `config.rail`). Code:
+`engine/subsystems/trains.ts` (the train's day, the reach stackers), `engine/railLayout.ts` (track, row, wagons),
+`engine/trainPlan.ts` (which box fits where), `engine/landCarrierGraph.ts` (the road to the row),
+`engine/subsystems/landCarriers.ts` (the shuttles). Real operations and sources: `knowledge-base/dk_ops__rail_container_trains.md`.
+
+Trains need `landside.handover` ([landside.md](landside.md)): the shuttles that serve the trucks also run the train's boxes.
+Without `rail` nothing changes: no state, no events, no draws.
+
+## The way of a box
+
+```
+block <-> landside pad <-> shuttle <-> row beside the track <-> reach stacker <-> wagon
+        ASC                                                RL1 to RL<n>
+```
+
+The **row** is a line of ground places between the shuttles' road and the track. Nobody waits for anybody else's machine there:
+shuttles bring booked boxes hours before the train comes, and a stacker sets a box down whether a shuttle is near or not.
+
+## A train's day
+
+| Event | When | What happens |
+|---|---|---|
+| `ScenarioStarted` | t = 0 | the boxes each train brings are created on their wagon places (from its list); imports are booked on the trains (`props.outbound = { kind: 'rail', id }`), so no truck collects them |
+| `TrainListClosed` | `listClosesS` before arrival | `trainLoadPlan` gives the booked boxes wagon places; a box left out moves on (`TrainBoxMoved`); boxes are called to the row |
+| `TrainApproaching` | so that it stands at its arrival time | the train rolls in; the next train waits for the track |
+| `TrainArrived` | | `placingS`: placed and checked. A train that waited for the track keeps its working time |
+| `TrainWorkStarted` | | the stackers lift |
+| `TrainLoadingClosed` | 30 min before the checks must start | booked boxes not called yet take the next train, else a truck |
+| `TrainWorkDone` | last lift | `checksS`: wagons, locks and brakes |
+| `TrainReady` | | `lateS` against `deadlineS` = departure less `readyS` |
+| `TrainLeaving`, `TrainDeparted` | departure, or when ready | boxes go to custody `external`; the track is free |
+
+Each lift: `StackerAssigned`, `StackerPicked`, `StackerSetDown`, `StackerReady`.
+
+## Which boxes are booked
+
+`bookOutgoing` books `boxesOut` imports on every train at the start, never more than fit on it (`placeOnTrain`):
+
+- up to half of them [A] on ships that arrive at least 20 h [A] before the list closes, so that they are ashore in time;
+- the rest from the yard. With the `grouped` yard strategy whole tops of import stacks, so a train's boxes stand together as they
+  would have been put there; with another strategy any import.
+
+`grouped` also decks an import from a ship with the other boxes of its train (`yardGroupKey`). Measured: `docs/reports/trains-report.md`.
+
+## Rules
+
+- **Calling boxes** (`callBoxes`): per section in loading order, and only with a place in the row kept for the box
+  (`rowPlaceId`, `claimedBy` the train). While boxes are still to come off a train, booked boxes take at most 65 % of a
+  section's places, so the two directions cannot lock each other out.
+- **Digging out:** the call makes a retrieval `AscJob` with `landPad` and `trainId` and no `truckId`. It is dug out like an
+  export, comes out after the trucks' boxes and never takes the last free landside pad of a block.
+- **Shuttles:** a train's box is a `LandJob` with `truckId: null` and `trainId`. `nearest-job` puts it 400 m behind a truck's
+  (`TRAIN_M`), and 400 m before it once the train has less than 30 min to spare (`trainSpareS`).
+- **No shuttle rests in the row,** which is a way through: after setting a box down it drives on to its parking spot.
+- **Reach stackers** have a section each: equal parts of the row and the wagons beside it. Near a border only one works at a
+  time (zone `rs:B<n>`). A lift reserves the row place's zone while the arm is out, so no shuttle drives under it.
+- **Lift time:** 3600 / `liftsPerHour`, of which 45 s is driving. A top box adds `connectorS`.
+- **Order of lifts:** the nearest box; a box for the train first when the row is filling up. A top box comes off before what is
+  under it and goes on after it. On a well wagon all boxes come off before one goes on.
+
+## Wagons
+
+| `wagonType` | Decks and 20 ft lengths | Limit | Use |
+|---|---|---|---|
+| `flat-60` | 1 deck of 3: a 40 ft and a 20 ft box, or three 20 ft | 61 t | Spain and most of western Europe |
+| `well-40` | 2 decks of 2: a 40 ft box or two 20 ft at the bottom, one 40 ft on top | 54.4 t | double-stacked trains; needs `maxStack: 2` |
+
+`placeOnTrain` puts boxes on in the order given and leaves out what does not fit; `trainPlanProblems` checks a plan (a reply that
+breaks a rule throws) and backs the invariant `rail.wagon-load`. A double-stacked train is no special case anywhere else.
+
+## Ids and state
+
+`state.rail`: `trains` (`TrainState`: times, `boxes` with way, stage and places, `wagonBoxes`, `missed`, `lifts`), `stackers`
+(`StackerState`), own RNG stream `rail`. Train `TRAIN01`, wagon place `TRAIN01-W05-2` (first 20 ft length, `T1` on the upper deck),
+row place `RL<n>` (a `wtpPads` entry of block `RAIL`), stacker `RS1`. New custody kinds: `wagon` and `stacker`. Boxes that come by
+train use serials from 700000.
+
+## Not modelled
+
+Shunting and the locomotive's moves, more than one track, moving boxes between wagons by hand, dangerous goods, and boxes booked
+on a train after the start.
+
+Tests: `tests/trains.test.ts`, `tests/trains-screens.test.ts`; fixtures `train-in-and-out` and `train-double-stacked`.

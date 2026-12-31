@@ -78,6 +78,13 @@ export function spreadDropsStall(
 /** `nearest-job` (#577): metres of empty driving one second of a truck's waiting is worth, so no truck is passed over for long. [assumed] */
 export const LAND_WAIT_M_PER_S = 1
 
+/**
+ * `nearest-job` (#564): metres of empty driving a truck's box goes before a train's. A train has hours, a truck's driver waits.
+ * Once the train has less than `TRAIN_SHORT_S` to spare its boxes go before the trucks' by as much. [assumed]
+ */
+export const TRAIN_M = 400
+export const TRAIN_SHORT_S = 1800
+
 /** The pad of lowest cost for a job: driving distance plus the block's fill and its busy landside pads (as `spread-drops`). */
 function cheapestPad(req: LandCarrierDispatchRequest, job: LandCarrierDispatchRequest['jobs'][number], p: { SPREAD_FILL_M: number; SPREAD_TRUCK_M: number }): string {
   const cost = (o: (typeof job.pads)[number]) => o.distanceM + p.SPREAD_FILL_M * (req.blockFill[o.blockId] ?? 0) + p.SPREAD_TRUCK_M * (req.padsInUse[o.blockId] ?? 0)
@@ -90,12 +97,13 @@ function cheapestPad(req: LandCarrierDispatchRequest, job: LandCarrierDispatchRe
  */
 export function nearestLandJob(
   req: LandCarrierDispatchRequest,
-  p: { WAIT_M_PER_S: number; SPREAD_FILL_M: number; SPREAD_TRUCK_M: number } = { WAIT_M_PER_S: LAND_WAIT_M_PER_S, SPREAD_FILL_M, SPREAD_TRUCK_M },
+  p: { WAIT_M_PER_S: number; SPREAD_FILL_M: number; SPREAD_TRUCK_M: number; TRAIN_M: number } = { WAIT_M_PER_S: LAND_WAIT_M_PER_S, SPREAD_FILL_M, SPREAD_TRUCK_M, TRAIN_M },
 ): LandCarrierDispatchReply {
   let best: { cost: number; carrierId: string; job: LandCarrierDispatchRequest['jobs'][number] } | null = null
   for (const job of req.jobs)
     for (const carrierId of req.carriers) {
-      const cost = job.emptyM[carrierId] - p.WAIT_M_PER_S * job.waitedS
+      const train = job.train === undefined ? 0 : job.train.spareS < TRAIN_SHORT_S ? -p.TRAIN_M : p.TRAIN_M
+      const cost = job.emptyM[carrierId] + train - p.WAIT_M_PER_S * job.waitedS
       if (best === null || cost < best.cost - 1e-9) best = { cost, carrierId, job }
     }
   return { assignment: best && { carrierId: best.carrierId, jobId: best.job.jobId, padId: cheapestPad(req, best.job, p) } }
@@ -103,5 +111,5 @@ export function nearestLandJob(
 
 /** The box of the truck that has stood longest, by the idle carrier nearest to it. */
 export function longestWaitLandJob(req: LandCarrierDispatchRequest): LandCarrierDispatchReply {
-  return nearestLandJob(req, { WAIT_M_PER_S: 1e6, SPREAD_FILL_M, SPREAD_TRUCK_M })
+  return nearestLandJob(req, { WAIT_M_PER_S: 1e6, SPREAD_FILL_M, SPREAD_TRUCK_M, TRAIN_M })
 }

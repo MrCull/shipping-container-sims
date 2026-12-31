@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -121,6 +121,13 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
 - **A truck with a pick keeps its box's block**: an ASC reaches only its own block's stalls.
 - **Trucks beside the gate (#577)** leave the blocks without transfer stalls, so code that looks for a block's
   stalls finds none (`stalls` hold only the places, `blockId` `TH`). Use `query.landJobs()` and `modules/yardBlocks.ts` for a block's trucks.
+- **Trains (#564)** keep to the clock, so a scenario's trains move when the start time does: a fixture with a train starts at 08:00,
+  the start screen's own time, or its train comes a day later there.
+- **A train takes one 40 ft box a flat wagon,** so 20 wagons never load more than 20 of them: whatever books boxes must ask
+  `placeOnTrain`, or the rest miss their train when the list closes.
+- **A tiny, nearly full yard beside the gate can jam for good (#577):** a truck stands in its place with a box no stack has room for,
+  and the picks that would make room wait for a place or a pad. 4 of 60 seeds of the full small yard in `tests/gate-handover.test.ts`
+  (16 without `fetchAhead`), no TTI run. `landside.stranded-truck` or `yard.no-progress` reports it.
 - **Gate bypass** admits a queued pick for a free block at once, but it takes a lane only at the head (#208).
 - **Exits despawn at the gate's outbound lanes**: trucks do not drive back out along the access road.
 

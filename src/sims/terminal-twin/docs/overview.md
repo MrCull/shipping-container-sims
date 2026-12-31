@@ -1,6 +1,6 @@
 # Overview: what the Terminal Twin models
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this when you are new to the Terminal Twin and need the big picture before touching code: what is simulated,
 at what fidelity, which real terminal it is modelled on, where it deliberately differs from reality and what it does
@@ -10,7 +10,7 @@ not model at all. Every later doc assumes this one. Terms: [GLOSSARY.md](../../.
 
 An event-driven digital twin of a large automated container terminal, built as a **TOS test bench** (spec: GitHub
 issue #24). The engine simulates equipment physics and flow; every operational decision a Terminal Operating System
-would take is a swappable **decision point** (13 of them, see [decision-points.md](decision-points.md)). A run is
+would take is a swappable **decision point** (14 of them, see [decision-points.md](decision-points.md)). A run is
 fully deterministic for a given scenario config and seed, so two strategies, two seeds or two code versions can be
 compared event by event (`tt:diff`, [engine-core.md](engine-core.md#run-diff)).
 
@@ -58,6 +58,7 @@ Vessel volumes scale with `scenario/presets.ts#TTI_MOVES_SCALE` (1 since #222), 
 | ASC | `AscState` | 1 or 2 per block on a shared rail; waterside pads and landside stalls |
 | Truck | `TruckState` | gate queue, kiosk, holding positions, transfer stall or truck place, exit |
 | Truck shuttle | `LandCarrierState` | with `landside.handover` (#577): between truck places and landside pads, on a road of its own |
+| Train, reach stacker | `TrainState`, `StackerState` | with `rail` (#564): stands beside a row of ground places; the truck shuttles run its boxes |
 
 Full shapes: [state-model.md](state-model.md).
 

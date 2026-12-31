@@ -26,6 +26,9 @@ export type InfoPage =
   | { page: 'yard' }
   /** One yard block, by its id; `bay` is the one to show end on, else the page picks it. */
   | { page: 'block'; id: string; bay?: number }
+  /** The trains (#564), and one of them by its id. */
+  | { page: 'trains' }
+  | { page: 'train'; id: string }
 
 /**
  * The windows over the 3D view that a page can lead to and come back from (#519). What is left out stays as the window has

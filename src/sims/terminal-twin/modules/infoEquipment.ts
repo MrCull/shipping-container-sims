@@ -3,6 +3,7 @@
  * that joins them. Pure. Nothing is counted here: every figure comes from the functions behind the type pages.
  */
 import type { MachineKind } from './infoPages'
+import type { LandMachines } from './landMachines'
 import { totalHourly as shuttlesHourly, type ShuttlesData } from './shuttles'
 import { totalHourly as quayHourly, type NextBox, type QuayCranesData } from './quayCranes'
 import { totalYardHourly, worksJob, type YardCrane, type YardCranesData } from './yardCranes'
@@ -15,6 +16,8 @@ export interface EquipmentData {
   quay: QuayCranesData | null
   shuttles: ShuttlesData | null
   yard: YardCranesData | null
+  /** The shuttles for trucks and trains and the reach stackers, where trucks are served beside the gate (#577). */
+  land?: LandMachines
 }
 
 export interface WaitingCrane {

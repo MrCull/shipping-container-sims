@@ -5,17 +5,24 @@
  */
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtIcon from '../ui/TtIcon.vue'
+import TtTabs from '../ui/TtTabs.vue'
+import { trainName } from '../../modules/trainText'
 import { isTypingTarget } from '../../modules/shortcuts'
 import type { YardBlock } from '../../modules/yardBlocks'
 import { useInfoStore } from '../../store/infoStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ blocks: readonly YardBlock[]; /** The block on show, or null for the whole yard. */ current: string | null }>()
+const props = defineProps<{ blocks: readonly YardBlock[]; /** The block on show, or null for the whole yard. */ current: string | null; nextTrainId: string | null }>()
 const info = useInfoStore()
 const twin = useTwinStore()
 
-const most = computed(() => Math.max(1, ...props.blocks.map((b) => b.wanted)))
+/** Whose boxes the bars show: the ships' at the quay, or the trains'. */
+const picked = ref<'ships' | 'trains'>('ships')
+const who = computed(() => (props.nextTrainId === null ? 'ships' : picked.value))
+const options = (['ships', 'trains'] as const).map((id) => ({ id, label: t(`info.yard.stripFor.${id}`) }))
+const bar = (b: YardBlock) => (who.value === 'ships' ? { dig: b.toDig, clear: b.wanted - b.toDig, later: 0, count: t('info.yard.ofWanted', { n: b.toDig, of: b.wanted }) } : { dig: b.trainToDig, clear: b.forTrain - b.trainToDig, later: b.forLaterTrains, count: t('info.yard.stripTrains', { n: b.forTrain, later: b.forLaterTrains }) })
+const most = computed(() => Math.max(1, ...props.blocks.map((b) => bar(b).dig + bar(b).clear + bar(b).later)))
 /** Room above the bars for the most cranes that wait for one block (a line each), never less than two, so the bars rarely move. */
 const waitingLines = computed(() => Math.max(2, ...props.blocks.map((b) => b.waitingSts.length)))
 const at = computed(() => props.blocks.findIndex((b) => b.id === props.current))
@@ -23,6 +30,7 @@ const beside = (by: number): string => props.blocks[(at.value + by + props.block
 const open = (id: string): void => info.open({ page: 'block', id })
 const height = (n: number): string => `${(100 * n) / most.value}%`
 const label = (b: YardBlock): string => {
+  if (who.value === 'trains') return t('info.yard.stripBlockTrains', { id: b.id, n: b.forTrain, dig: b.trainToDig, later: b.forLaterTrains })
   const text = t('info.yard.stripBlock', { id: b.id, n: b.toDig, of: b.wanted })
   return b.waitingSts.length > 0 ? t('info.yard.stripWaiting', { text, cranes: b.waitingSts.join(', ') }) : text
 }
@@ -57,14 +65,27 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
     :aria-label="t('info.yard.strip')"
     data-testid="tt-info-block-strip"
   >
-    <h3>{{ t('info.yard.stripTitle') }}</h3>
+    <div class="title">
+      <h3>{{ t(nextTrainId === null ? 'info.yard.stripTitle' : 'info.yard.stripTitleAll') }}</h3>
+      <TtTabs
+        v-if="nextTrainId !== null"
+        v-model="picked"
+        :options="options"
+        :label="t('info.yard.stripTitleAll')"
+        testid="tt-info-strip-for"
+      />
+    </div>
     <p
       class="note key"
       data-testid="tt-info-strip-key"
     >
       <span><i class="swatch box-dig-3" />{{ t('info.yard.stripDig') }}</span>
-      <span><i class="swatch box-clear" />{{ t('info.yard.stripClear') }}</span>
-      <span><b class="crane">{{ t('info.yard.stripCrane') }}</b> {{ t('info.yard.stripNote') }}</span>
+      <span v-if="who === 'ships'"><i class="swatch box-clear" />{{ t('info.yard.stripClear') }}</span>
+      <template v-else>
+        <span><i class="swatch box-by-train" />{{ t('info.yard.stripTrain', { train: trainName(nextTrainId!, twin.config!) }) }}</span>
+        <span><i class="swatch box-by-later" />{{ t('info.yard.key.later') }}</span>
+      </template>
+      <span v-if="who === 'ships'"><b class="crane">{{ t('info.yard.stripCrane') }}</b> {{ t('info.yard.stripNote') }}</span>
     </p>
     <div
       class="strip"
@@ -96,19 +117,23 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
           :data-testid="`tt-info-block-${b.id}`"
           @click="open(b.id)"
         >
-          <span class="waiting">{{ b.waitingSts.join(' ') }}</span>
+          <span class="waiting">{{ who === 'ships' ? b.waitingSts.join(' ') : '' }}</span>
           <span class="bar">
             <i
               class="box-dig-3"
-              :style="{ height: height(b.toDig) }"
+              :style="{ height: height(bar(b).dig) }"
             />
             <i
-              class="box-clear"
-              :style="{ height: height(b.wanted - b.toDig) }"
+              :class="who === 'ships' ? 'box-clear' : 'box-by-train'"
+              :style="{ height: height(bar(b).clear) }"
+            />
+            <i
+              class="box-by-later"
+              :style="{ height: height(bar(b).later) }"
             />
           </span>
           <b>{{ b.id }}</b>
-          <span class="count">{{ t('info.yard.ofWanted', { n: b.toDig, of: b.wanted }) }}</span>
+          <span class="count">{{ bar(b).count }}</span>
         </button>
       </div>
       <button
@@ -123,7 +148,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
       </button>
     </div>
     <p class="note below">
-      {{ t('info.yard.stripCount') }}
+      {{ t(who === 'ships' ? 'info.yard.stripCount' : 'info.yard.stripCountTrains') }}
     </p>
   </nav>
 </template>

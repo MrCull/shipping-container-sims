@@ -1,0 +1,65 @@
+{
+  "asset": "track-iberian",
+  "kind": "train-track",
+  "machine": "Concrete sleepers with spring clips in stone ballast, Iberian gauge",
+  "dimensions": {
+    "boundsMin": [
+      -0.127,
+      -0.09,
+      -1.3
+    ],
+    "boundsMax": [
+      0.127,
+      0.078,
+      1.3
+    ],
+    "gaugeM": 1.668,
+    "sleeperPitchM": 0.65,
+    "bedM": [
+      2.6,
+      3.7
+    ]
+  },
+  "axes": {
+    "up": "+Y",
+    "forward": "+X",
+    "origin": "middle of the vehicle on the top of the rail"
+  },
+  "nodes": [
+    {
+      "name": "LOD0",
+      "role": "lod"
+    },
+    {
+      "name": "sleeper",
+      "role": "mesh"
+    },
+    {
+      "name": "ballast",
+      "role": "mesh"
+    }
+  ],
+  "travelLimits": {},
+  "attachPoints": [],
+  "groundContact": {
+    "y": 0,
+    "points": [],
+    "note": "y 0 is the top of the rail"
+  },
+  "provenance": [
+    {
+      "fact": "measures",
+      "tag": "V",
+      "source": "gauge 1,668 mm; sleeper pitch and stone size estimated"
+    },
+    {
+      "fact": "shape and small parts",
+      "tag": "A",
+      "source": "known shape of the machine; no photograph was read or copied"
+    }
+  ],
+  "triangles": {
+    "sleeper": 1188,
+    "ballast": 2
+  }
+}

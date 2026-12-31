@@ -10,6 +10,8 @@ import { workDone } from '../../modules/infoEquipment'
 import { equipmentTypes, type EquipmentType } from '../../modules/infoEquipmentText'
 import type { OverviewData } from '../../modules/infoOverview'
 import { overviewLead } from '../../modules/infoOverviewText'
+import { trainClock, trainName, trainShort } from '../../modules/trainText'
+import { isHere, liftsDone } from '../../modules/trains'
 import { minutes, periodText } from '../../modules/infoText'
 import { totalHourly, totalHourlyWait } from '../../modules/quayCranes'
 import { busyYardCranes, totalYardHourly } from '../../modules/yardCranes'
@@ -21,7 +23,27 @@ const store = useTwinStore()
 const count = (n: number): string => store.fmt.number(n, 0)
 
 const equipment = computed(() => props.data.equipment)
-const lead = computed(() => overviewLead(equipment.value, count))
+const clock = (s: number): string => trainClock(store.fmt, store.choice.startDateTime, s, props.data.nowS)
+const nameOf = (id: string): string => trainName(id, store.config!)
+const lead = computed(() => {
+  const { train } = props.data
+  return [overviewLead(equipment.value, count), train && isHere(train.view) ? trainShort(train.view, nameOf(train.view.id)) : ''].filter(Boolean).join(' ')
+})
+const trainStage = computed((): Stage[] => {
+  const { train } = props.data
+  if (!train) return []
+  const { view } = train
+  const here = isHere(view)
+  return [
+    {
+      id: 'trains',
+      title: t('info.train.trains'),
+      to: { page: 'trains' },
+      main: here ? t('info.overview.onTrack') : t('info.overview.noneOnTrack'),
+      note: here ? [t('info.overview.shipDone', { n: count(liftsDone(view)), of: count(view.boxes.length) }), t('info.overview.trainReady', { time: clock(view.expectedReadyS) })].join('. ') : t('info.overview.nextTrain', { time: clock(view.arriveS) }),
+    },
+  ]
+})
 /** Before the first hour has passed, "the last hour" is the time since the start. */
 const lastHour = computed(() => t(props.data.nowS < 3600 ? 'info.sinceStart' : 'info.overview.lastHour'))
 
@@ -51,7 +73,7 @@ const shipNote = computed(() => {
 function shuttleNote(boxes: number): string {
   const carried = tCount('info.overview.carried', boxes, { n: count(boxes), when: lastHour.value })
   const forTrucks = store.config?.landside?.handover?.carriers ?? 0
-  return forTrucks > 0 ? `${carried}. ${t('info.overview.forTrucks', { n: count(forTrucks) })}` : carried
+  return forTrucks > 0 ? `${carried}. ${t(props.data.train ? 'info.overview.forTrucksTrains' : 'info.overview.forTrucks', { n: count(forTrucks) })}` : carried
 }
 
 const stages = computed((): Stage[] => {
@@ -71,6 +93,7 @@ const stages = computed((): Stage[] => {
     ...(gate
       ? [{ id: 'gate', title: t('info.overview.gate'), to: { panel: 'gate', view: 'overview' }, main: t('info.overview.inside', { n: count(gate.inside) }), note: [t('info.overview.queue', { n: count(gate.queue) }), gate.visitS === null ? '' : t('info.overview.visit', { time: minutes(gate.visitS) })].filter(Boolean).join(' ') } satisfies Stage]
       : []),
+    ...trainStage.value,
   ]
 })
 
@@ -135,8 +158,11 @@ const hours = computed(() => {
         ref="shipsEl"
         class="card"
       >
-        <h3>{{ t('info.overview.shipsHere') }}</h3>
-        <OverviewShips :ships="data.ships" />
+        <h3>{{ t(data.train ? 'info.overview.shipsTrainsHere' : 'info.overview.shipsHere') }}</h3>
+        <OverviewShips
+          :ships="data.ships"
+          :train="data.train && isHere(data.train.view) ? data.train : null"
+        />
       </section>
       <section
         v-if="equipment.quay"

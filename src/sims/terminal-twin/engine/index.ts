@@ -19,6 +19,10 @@ export type {
   ShcState,
   LandCarrierState,
   LandJob,
+  StackerState,
+  TrainBox,
+  TrainState,
+  TrainStatus,
   ShcStatus,
   ShcJob,
   WtpPadState,
@@ -73,7 +77,7 @@ export {
 } from './yardLayout'
 export type { BlockSpec, YardCandidate, YardStacks, TransferStallLayout } from './yardLayout'
 export { ascPoseAt } from './subsystems/asc'
-export { ascIdOf, ascIndexOf, resolveSubsystemModes, stsBoom, stsLimits, stsParkPose, stsSafeHoist, STS_LAND_RAIL_Z, STS_RAIL_GAUGE_M, STS_WATER_RAIL_Z } from './state'
+export { ascIdOf, ascIndexOf, resolveSubsystemModes, trainTimesOf, stsBoom, stsLimits, stsParkPose, stsSafeHoist, STS_LAND_RAIL_Z, STS_RAIL_GAUGE_M, STS_WATER_RAIL_Z } from './state'
 export { stsCanWork } from './subsystems/berth'
 export { canTwinCarry, halfPlaceId, isPlaceFree, parsePlaceId, twinInSeparateLanes, type TwinHalf } from './twinPositions'
 export { buildLaneGraph, laneGraphOf, padPlace, shortestPath, wtpPadLayout, apronLayout, lastPadRowZ, STRADDLE_CARRY_M, DEFAULT_APRON_LAYOUT } from './laneGraph'
@@ -87,6 +91,11 @@ export type { LandsideGraph, LandsideNode, LandsideEdge, LandsideZone, GateLaneL
 export { soonerByWaiting, type WaitCrane } from './subsystems/craneWait'
 export { neighbourBaysNear } from './subsystems/neighbourBays'
 export { landCarrierGraphOf, landCarrierPositionAt, handoverOf, isLandCarrierId, isLandPadId, blockPadPlace, HANDOVER_ID, CARRIER_CLEAR_M, PLACE_PITCH_M } from './landCarrierGraph'
+export { isRowPlaceId, RAIL_ROW_ID } from './landCarrierGraph'
+export { parseWagonPlaceId, railDefaults, railLayoutOf, RAIL_TOP_M, sectionMiddle, slotsOf, STACKER_TRAVEL_M, wagonPlaceId, wagonPlaceX, wagonSection, WAGONS } from './railLayout'
+export type { RailLayout, WagonPlace, WagonSpec } from './railLayout'
+export { placeOnTrain, trainPlanProblems, trainWagons } from './trainPlan'
+export type { PlacedBox, TrainBoxToPlace, TrainWagons } from './trainPlan'
 export type { LandCarrierGraph, LandCarrierNode, LandPadLayout } from './landCarrierGraph'
 export { truckPositionAt } from './subsystems/landside'
 export { appointmentCap, appointmentWindowS, planAppointments, swapImpossibleJobs, type JobSupply } from './appointments'

@@ -2,7 +2,7 @@
 import { t } from '../i18n/messages'
 import { BOX_KINDS, type YardBox } from './yardBlocks'
 
-export const BOX_COLOURS = ['dig', 'height', 'age', 'kind'] as const
+export const BOX_COLOURS = ['dig', 'height', 'age', 'kind', 'leaves'] as const
 export type BoxColour = (typeof BOX_COLOURS)[number]
 
 const DAY_S = 86_400
@@ -10,7 +10,7 @@ const DAY_S = 86_400
 const AGE_STEPS = [1, 3, 5, 7]
 
 /** The `.box-*` colour (`skin.css`) of a box. */
-export function boxClass(by: BoxColour, b: Pick<YardBox, 'inWay' | 'tier' | 'sinceS' | 'kind'>, nowS: number): string {
+export function boxClass(by: BoxColour, b: Pick<YardBox, 'inWay' | 'tier' | 'sinceS' | 'kind' | 'leavesBy' | 'trainId'>, nowS: number, nextTrainId: string | null = null): string {
   switch (by) {
     case 'dig':
       return b.inWay === null ? 'rest' : b.inWay === 0 ? 'clear' : `dig-${Math.min(4, b.inWay)}`
@@ -20,11 +20,13 @@ export function boxClass(by: BoxColour, b: Pick<YardBox, 'inWay' | 'tier' | 'sin
       return `step-${1 + AGE_STEPS.filter((d) => nowS - b.sinceS >= d * DAY_S).length}`
     case 'kind':
       return b.kind
+    case 'leaves':
+      return b.leavesBy === 'train' && b.trainId !== nextTrainId ? 'by-later' : `by-${b.leavesBy}`
   }
 }
 
 /** The key: every colour of a colouring with its meaning, in order. */
-export function boxKey(by: BoxColour, tiers: number): { colour: string; label: string }[] {
+export function boxKey(by: BoxColour, tiers: number, trains = false): { colour: string; label: string }[] {
   switch (by) {
     case 'dig':
       return [
@@ -38,6 +40,8 @@ export function boxKey(by: BoxColour, tiers: number): { colour: string; label: s
       return ([1, 2, 3, 4, 5] as const).map((n) => ({ colour: `step-${n}`, label: t(`info.yard.key.age${n}`) }))
     case 'kind':
       return BOX_KINDS.map((k) => ({ colour: k, label: t(`info.yard.kind.${k}`) }))
+    case 'leaves':
+      return (['ship', 'train', 'later', 'truck', 'none'] as const).filter((k) => trains || (k !== 'train' && k !== 'later')).map((k) => ({ colour: `by-${k}`, label: k === 'train' || k === 'later' ? t(`info.yard.key.${k}`) : t(`carrierKind.${k}`) }))
   }
 }
 

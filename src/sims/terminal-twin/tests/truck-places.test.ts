@@ -3,7 +3,7 @@
  * a truck's block, the yard page's truck figures, the setup override and the painted ground agree with the engine.
  */
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createSimulation, landCarrierGraphOf, landsideGraphOf, type Simulation } from '../engine'
+import { createSimulation, landCarrierGraphOf, landsideGraphOf, railLayoutOf, type Simulation } from '../engine'
 import { buildGateBook, createGateBookReader, type GateBookData } from '../modules/gateBookings'
 import { handoverGround } from '../modules/handoverGround'
 import { collectYard, startAges } from '../modules/yardBlocks'
@@ -30,6 +30,7 @@ describe('the truck places at the gatehouse', () => {
     const live = createSimulation(config)
     let carrying = 0
     let standing = 0
+    const waits = new Set<string>()
     for (let t = 60; t <= sim.now; t += 60) {
       live.runUntil({ time: t })
       const now = buildGateBook(data, t).handover!
@@ -38,7 +39,17 @@ describe('the truck places at the gatehouse', () => {
         const shown = now.places.find((p) => p.id === s.id)!.truck
         // the place is shown free once the last box is done; the truck may still be pulling out
         if (shown === null) expect(truck === null || truck.legs.every((l) => l.done)).toBe(true)
-        else expect(shown).toEqual({ id: truck!.id, atS: truck!.atStallAt })
+        else {
+          expect(shown).toMatchObject({ id: truck!.id, atS: truck!.atStallAt })
+          const { wait } = shown.step!
+          waits.add(wait)
+          // its own box first, then the one it collects, wherever that is
+          const next = truck!.legs.find((l) => l.kind === 'drop' && !l.done) ?? truck!.legs.find((l) => !l.done)
+          if (!next) continue // its last box is done, it drives off in a moment
+          expect(wait.startsWith(next.kind)).toBe(true)
+          const at = live.query.container(next.containerId).custody.kind
+          if (next.kind === 'pick') expect(at).toBe({ 'pick.turn': 'yardSlot', 'pick.dig': 'yardSlot', 'pick.crane': at === 'asc' ? 'asc' : 'yardSlot', 'pick.shuttle': 'wtpPad', 'pick.coming': at === 'shc' ? 'shc' : 'wtpPad' }[wait as string])
+        }
         if (shown?.atS != null) standing++
       }
       for (const c of live.query.landCarriers()) {
@@ -50,6 +61,7 @@ describe('the truck places at the gatehouse', () => {
     }
     expect(carrying).toBeGreaterThan(0)
     expect(standing).toBeGreaterThan(0)
+    expect(waits.size).toBeGreaterThan(3)
   })
 
   it("names the block of a truck's boxes, never the group of places", () => {
@@ -92,20 +104,29 @@ describe('the setup choice', () => {
   const tti = presets[TTI_PRESET_NAME]()
 
   it('sets the places and shuttles, or sends the trucks to the blocks', () => {
-    expect(applyOverrides(tti, { handover: { places: 6, carriers: 4 } }).landside!.handover).toEqual({ kind: 'gate-area', places: 6, carriers: 4 })
+    expect(applyOverrides(tti, { handover: { places: 6, carriers: 4 } }).landside!.handover).toEqual({ kind: 'gate-area', places: 6, carriers: 4, fetchAhead: true })
     expect(applyOverrides(tti, { handover: null }).landside!.handover).toBeUndefined()
     expect(applyOverrides(tti, {}).landside!.handover).toEqual(tti.landside!.handover)
   })
 })
 
 describe('the painted ground', () => {
-  it.each([TTI_PRESET_NAME])('%s: covers every place, parking bay and lane, and keeps off the trucks’ roads', (name) => {
+  it.each([TTI_PRESET_NAME])('%s: covers every place, parking bay and lane and the train’s row, and keeps off the trucks’ roads', (name) => {
     const config = presets[name]()
     const graph = landCarrierGraphOf(config)!
-    const paving = handoverGround(graph).filter((p) => p.kind === 'paving')
+    const paving = handoverGround(graph, railLayoutOf(config)).filter((p) => p.kind === 'paving')
     const covered = (x: number, z: number) => paving.some((p) => Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2)
     for (const n of Object.values(graph.nodes)) if (n.kind !== 'pad') expect(covered(n.x, n.z), n.id).toBe(true)
-    const laneZ = Math.min(...Object.values(landsideGraphOf(config).nodes).filter((n) => n.kind === 'lane').map((n) => n.z))
-    for (const p of paving) expect(p.z + p.d / 2).toBeLessThan(laneZ - 1.5)
+    const roads = landsideGraphOf(config)
+    const places = new Set(graph.places.map((p) => p.id))
+    for (const e of roads.edges) {
+      const [a, b] = [roads.nodes[e.from], roads.nodes[e.to]]
+      // the ways onto the truck places are shared on purpose
+      if (b.kind !== 'lane' || a.kind !== 'lane' || places.has(b.id)) continue
+      for (let k = 0; k <= 20; k++) {
+        const [x, z] = [a.x + ((b.x - a.x) * k) / 20, a.z + ((b.z - a.z) * k) / 20]
+        expect(covered(x, z), `${e.from} to ${e.to}`).toBe(false)
+      }
+    }
   })
 })

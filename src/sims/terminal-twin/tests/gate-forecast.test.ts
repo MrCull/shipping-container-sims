@@ -10,7 +10,7 @@ import type { ScenarioConfig } from '../scenario/types'
 import { buildGateBook, createGateBookReader, type GateBook } from '../modules/gateBookings'
 import { FORECAST_JOBS, gateForecast, likelyRange, sortForecast } from '../modules/gateForecast'
 
-const walkInBook = (nowS: number): GateBook => buildGateBook({ booked: false, slotS: 3600, slots: 0, capPerSlot: null, refused: 0, visits: [] }, nowS)
+const walkInBook = (nowS: number): GateBook => buildGateBook({ booked: false, slotS: 3600, slots: 0, capPerSlot: null, refused: 0, moved: 0, visits: [] }, nowS)
 
 describe('with bookings', () => {
   const config = fixtures['truck-appointment-windows']

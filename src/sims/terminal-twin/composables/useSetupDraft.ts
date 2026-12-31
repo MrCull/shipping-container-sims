@@ -11,6 +11,7 @@ import { validateScenario, type DecisionsConfig, type ScenarioCheck } from '../e
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_SHC_KINEMATICS, DEFAULT_STS_KINEMATICS, type YardSetup } from '../scenario/builder'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
 import { applyOverrides, type ScenarioOverrides } from '../scenario/overrides'
+import { mayStack, trainSetupOf } from '../scenario/railSetup'
 import { peakTrucksPerHour } from '../scenario/validate'
 import { DEFAULT_TRANSSHIPMENT } from '../scenario/dwell'
 import { DEFAULT_WARM_UP_S, DEFAULT_YARD_TARGET_PCT, type ArrivalStow, type AscKinematics, type LoadStowage, type ScenarioConfig, type ShcKinematics, type StsKinematics, type SubsystemMode, type VesselConfig, type YardStartMode } from '../scenario/types'
@@ -60,6 +61,9 @@ function createSetupDraft() {
   const trucksAt = ref<'gate' | 'blocks'>('blocks')
   const truckPlaces = ref(DEFAULT_HANDOVER.places)
   const truckShuttles = ref(DEFAULT_HANDOVER.carriers)
+  // Trains (#564) come over the shuttles of the trucks beside the gate.
+  const trainsPerDay = ref(0)
+  const doubleStack = ref(false)
   const decisions = ref<DecisionsConfig>({})
   const modes = ref<Record<(typeof MODE_ROWS)[number], SubsystemMode>>({ quay: 'real', berth: 'real', yard: 'real' })
   // Vessel planning (#447): arrival stow and load stowage; an override only when they differ from the scenario's own.
@@ -87,6 +91,9 @@ function createSetupDraft() {
       trucksAt.value = handover ? 'gate' : 'blocks'
       truckPlaces.value = handover?.places ?? DEFAULT_HANDOVER.places
       truckShuttles.value = handover?.carriers ?? DEFAULT_HANDOVER.carriers
+      const trains = trainSetupOf(config)
+      trainsPerDay.value = trains.perDay
+      doubleStack.value = trains.stacked
       decisions.value = copy(config.decisions ?? {})
       modes.value = { quay: config.subsystems?.quay ?? 'real', berth: config.subsystems?.berth ?? 'real', yard: config.subsystems?.yard ?? 'real' }
       arrivalStow.value = arrivalStowOf(config)
@@ -209,6 +216,7 @@ function createSetupDraft() {
       ? { peakTrucksPerHour: peakTrucks.value, gate: { inLanes: gateIn.value, outLanes: gateOut.value } }
       : {}),
     ...handoverOverride(),
+    ...trainsOverride(),
     decisions: decisions.value,
     subsystems: { ...modes.value },
     derive: isPreset.value,
@@ -219,6 +227,20 @@ function createSetupDraft() {
     const own = resolveScenario(name.value).landside?.handover
     if (trucksAt.value === 'blocks') return own ? { handover: null } : {}
     return own?.places === truckPlaces.value && own.carriers === truckShuttles.value ? {} : { handover: { places: truckPlaces.value, carriers: truckShuttles.value } }
+  }
+  /** The place the scenario stands for allows a second layer of boxes on trains. */
+  const mayDoubleStack = computed(() => {
+    try {
+      return mayStack(resolveScenario(name.value))
+    } catch {
+      return false
+    }
+  })
+  function trainsOverride(): Pick<ScenarioOverrides, 'trains'> {
+    if (!scenarioHasLandside.value || trucksAt.value === 'blocks') return {}
+    const own = trainSetupOf(resolveScenario(name.value))
+    const stacked = doubleStack.value && mayDoubleStack.value && trainsPerDay.value > 0
+    return own.perDay === trainsPerDay.value && own.stacked === stacked ? {} : { trains: { perDay: trainsPerDay.value, stacked } }
   }
   /** The dialog's arrival stow and load stowage, only where they differ from the scenario's own (so a later default still applies). */
   function vesselPlanningOverrides(): Pick<ScenarioOverrides, 'arrivalStow' | 'loadStowage'> {
@@ -277,7 +299,7 @@ function createSetupDraft() {
   return reactive({
     catalogue, name, seed, start, selected, startDate, isPreset, reroll,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
-    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, decisions, modes, arrivalStow, loadStowage,
+    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, decisions, modes, arrivalStow, loadStowage,
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,

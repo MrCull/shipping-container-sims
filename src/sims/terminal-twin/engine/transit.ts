@@ -4,7 +4,8 @@
  * situation. Pure: no engine state is read except through the `TransitWorld` lookups the caller supplies.
  */
 import { parseVesselSlotId } from '../scenario/vesselClasses'
-import type { ContainerState, CustodyKind, TruckStatus, VesselStatus } from './state'
+import { parseWagonPlaceId } from './railLayout'
+import type { ContainerState, CustodyKind, TrainStatus, TruckStatus, VesselStatus } from './state'
 
 /** Where a box is in its journey through the terminal. */
 export type TransitStatus = 'ADVISED' | 'ARRIVED' | 'ON_TERMINAL' | 'LOADED' | 'DEPARTED'
@@ -15,10 +16,12 @@ export type ContentStatus = 'EMPTY' | 'LADEN'
 export interface TransitWorld {
   vesselStatus(vesselId: string): VesselStatus | undefined
   truckStatus(truckId: string): TruckStatus | undefined
+  /** Absent where the caller knows no trains (#564). */
+  trainStatus?(trainId: string): TrainStatus | undefined
 }
 
-/** Custody held by the terminal: its equipment and places. A vessel slot, a truck and `external` are carriers. */
-const TERMINAL_CUSTODY: ReadonlySet<CustodyKind> = new Set<CustodyKind>(['sts', 'groundPosition', 'shc', 'wtpPad', 'asc', 'yardSlot'])
+/** Custody held by the terminal: its equipment and places. A vessel slot, a truck, a wagon and `external` are carriers. */
+const TERMINAL_CUSTODY: ReadonlySet<CustodyKind> = new Set<CustodyKind>(['sts', 'groundPosition', 'shc', 'wtpPad', 'asc', 'yardSlot', 'stacker'])
 
 export const isTerminalCustody = (kind: CustodyKind): boolean => TERMINAL_CUSTODY.has(kind)
 
@@ -42,6 +45,11 @@ export function transitStatus(box: Readonly<ContainerState>, world: TransitWorld
     if (held) return 'LOADED'
     const truck = world.truckStatus(id)
     return truck !== undefined && TRUCK_OUTSIDE.has(truck) ? 'ADVISED' : 'ARRIVED'
+  }
+  if (kind === 'wagon') {
+    if (held) return 'LOADED'
+    const train = world.trainStatus?.(parseWagonPlaceId(id).trainId)
+    return train === undefined || train === 'planned' || train === 'list-closed' ? 'ADVISED' : 'ARRIVED'
   }
   // external: awaiting its truck (never here), or gone with it
   return held ? 'DEPARTED' : 'ADVISED'

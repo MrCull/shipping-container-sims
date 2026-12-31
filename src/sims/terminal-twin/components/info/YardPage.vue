@@ -8,6 +8,8 @@ import FillStrategy from './FillStrategy.vue'
 import HourBars from './HourBars.vue'
 import InfoLink from './InfoLink.vue'
 import StateBar from './StateBar.vue'
+import { CARRIER_KINDS } from '../../modules/carrierKind'
+import { trainName } from '../../modules/trainText'
 import { inPeriod, minutes, periodText } from '../../modules/infoText'
 import { BOX_KINDS, ownKind, sortBlocks, totalDigs, yardFill, type YardBlock, type YardData } from '../../modules/yardBlocks'
 import { daysInYard } from '../../modules/yardBoxColours'
@@ -26,14 +28,21 @@ const percent = (share: number): string => t('info.yard.percent', { n: count(100
 const period = computed(() => periodText(props.data.periodS))
 const total = (of: (b: YardBlock) => number): number => props.data.blocks.reduce((n, b) => n + of(b), 0)
 
+/** What the next train still takes from the stacks. */
+const trainNeeds = computed((): string => {
+  const id = props.data.nextTrainId
+  const n = total((b) => b.forTrain)
+  return id === null || n === 0 ? '' : t('info.yard.lead.train', { train: trainName(id, store.config!), n: count(n), dig: count(total((b) => b.trainToDig)) })
+})
 const lead = computed((): string => {
   const [a, b] = sortBlocks(props.data.blocks, 'waited').filter((x) => x.waitS >= 60)
   const when = inPeriod(props.data.periodS)
   const now = total((x) => x.waitingSts.length)
   return [
     a === undefined ? t('info.yard.lead.none', { period: when }) : b === undefined ? t('info.yard.lead.one', { a: a.id, period: when }) : t('info.yard.lead.two', { a: a.id, b: b.id, period: when }),
+    trainNeeds.value,
     t(now === 0 ? 'info.yard.lead.nowNone' : now === 1 ? 'info.yard.lead.nowOne' : 'info.yard.lead.now', { n: now }),
-  ].join(' ')
+  ].filter(Boolean).join(' ')
 })
 
 const working = computed(() => busyYardCranes(props.data.cranes.cranes).length)
@@ -47,6 +56,7 @@ const facts = computed(() => {
     { id: 'flow', label: t('info.yard.label.flow'), value: t('info.yard.inOut', { in: count(total((b) => b.inHour)), out: count(total((b) => b.outHour)) }), note: t('info.yard.fact.flow') },
     { id: 'come', label: t('info.yard.label.toCome'), value: count(props.data.toCome), note: t('info.yard.fact.toCome') },
     { id: 'dig', label: t('info.yard.label.dig'), value: t('info.yard.ofWanted', { n: count(digs.value.toDig), of: count(digs.value.wanted) }), note: t('info.yard.fact.lifts', { n: count(total((b) => b.lifts)) }) },
+    ...(props.data.nextTrainId === null ? [] : [{ id: 'train', label: t('info.yard.label.train'), value: t('info.yard.ofWanted', { n: count(total((b) => b.trainToDig)), of: count(total((b) => b.forTrain)) }), note: trainName(props.data.nextTrainId, store.config!) }]),
     { id: 'waited', label: t('info.yard.label.waited'), value: minutes(total((b) => b.waitS)), note: t('info.yard.fact.waitedAll', { period: period.value }) },
     { id: 'cranes', label: t('info.yard.label.cranes'), value: t('info.yard.ofWanted', { n: count(working.value), of: count(props.data.cranes.cranes.length) }), note: t('info.yard.fact.cranes') },
     { id: 'truck', label: t(beside.value ? 'info.yard.label.boxReady' : 'info.yard.label.truckShort'), value: trucks > 0 ? minutes(total((b) => b.truckS) / trucks) : '–', note: trucks > 0 ? t(beside.value ? 'info.yard.fact.boxReadyAll' : 'info.yard.fact.truckAll', { n: count(trucks), period: period.value }) : t(beside.value ? 'info.yard.fact.noBoxReady' : 'info.yard.fact.noTrucks', { period: period.value }) },
@@ -62,6 +72,7 @@ const waits = computed(() => hourly((b) => b.hourlyWaitS).map((s) => Math.round(
 
 const all = computed(() => props.data.blocks.flatMap((b) => b.boxes))
 const mix = computed(() => BOX_KINDS.map((k) => ({ id: k, label: t(`info.yard.kind.${k}`), n: all.value.filter((b) => b.kind === k).length })))
+const leaves = computed(() => CARRIER_KINDS.filter((k) => k !== 'train' || props.data.nextTrainId !== null).map((k) => ({ id: k, label: t(`carrierKind.${k}`), n: all.value.filter((b) => b.leavesBy === k).length })))
 const long = computed(() => all.value.filter((b) => daysInYard(b, props.data.nowS) > LONG_DAYS).length)
 
 const kinds = computed(() => {
@@ -86,7 +97,10 @@ const kinds = computed(() => {
         {{ lead }}
       </p>
     </div>
-    <div class="facts">
+    <div
+      class="facts"
+      :class="{ even: facts.length === 8 }"
+    >
       <div
         v-for="f in facts"
         :key="f.id"
@@ -104,10 +118,12 @@ const kinds = computed(() => {
     <BlockStrip
       :blocks="data.blocks"
       :current="null"
+      :next-train-id="data.nextTrainId"
     />
     <BlockMap
       :blocks="data.blocks"
       :now-s="data.nowS"
+      :next-train-id="data.nextTrainId"
     />
 
     <section class="card">
@@ -180,6 +196,29 @@ const kinds = computed(() => {
             :class="`box-${m.id}`"
           />{{ t('info.yard.mixPart', { kind: m.label, n: count(m.n) }) }}</span>
         </p>
+        <p class="note compare">
+          {{ t('info.yard.leaves') }}
+        </p>
+        <div class="mix">
+          <i
+            v-for="m in leaves"
+            :key="m.id"
+            :class="`box-by-${m.id}`"
+            :style="{ flexGrow: m.n }"
+          />
+        </div>
+        <p
+          class="note key"
+          data-testid="tt-info-leaves"
+        >
+          <span
+            v-for="m in leaves"
+            :key="m.id"
+          ><i
+            class="swatch"
+            :class="`box-by-${m.id}`"
+          />{{ t('info.yard.mixPart', { kind: m.label, n: count(m.n) }) }}</span>
+        </p>
         <p class="note below">
           {{ t('info.yard.long', { n: count(long), days: LONG_DAYS }) }}
         </p>
@@ -204,6 +243,10 @@ const kinds = computed(() => {
 }
 
 @container info (min-width: 56rem) {
+  .even {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .pairs {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

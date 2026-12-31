@@ -11,14 +11,15 @@
  * keeps them in step).
  *
  * Modes: `default` (the line's livery, textured in 3D), `line`, `pod`, `weight`, `iso`, `special`, `flow`, `dwell`,
- * `departure`, `transit`, `call`, `length`. `dwell`, `departure` and `transit` depend on the sim time (`isTimeBased`).
+ * `departure`, `transit`, `call`, `length`, `leavesBy`, `cameBy` (ship, train or truck: `carrierKind.ts`). `dwell`, `departure` and `transit` depend on the sim time (`isTimeBased`).
  */
 import { terminalArrivalS, terminalExitS, transitStatus, type ContainerState, type TransitStatus, type TransitWorld } from '../engine'
 import { resolveContainerProps, type WeightClass } from '../scenario/containerProps'
 import type { ScenarioConfig } from '../scenario/types'
+import { cameBy, CARRIER_KINDS, leavesBy, type CarrierKind } from './carrierKind'
 
-export type ColourBy = 'default' | 'line' | 'pod' | 'weight' | 'iso' | 'special' | 'flow' | 'dwell' | 'departure' | 'transit' | 'call' | 'length'
-export const COLOUR_BY_MODES: readonly ColourBy[] = ['default', 'line', 'pod', 'weight', 'iso', 'length', 'special', 'flow', 'dwell', 'departure', 'transit', 'call']
+export type ColourBy = 'default' | 'line' | 'pod' | 'weight' | 'iso' | 'special' | 'flow' | 'dwell' | 'departure' | 'transit' | 'call' | 'length' | 'leavesBy' | 'cameBy'
+export const COLOUR_BY_MODES: readonly ColourBy[] = ['default', 'line', 'pod', 'weight', 'iso', 'length', 'special', 'flow', 'leavesBy', 'cameBy', 'dwell', 'departure', 'transit', 'call']
 export const DEFAULT_COLOUR_BY: ColourBy = 'default'
 
 /** A stored mode (localStorage), or the default for anything else. */
@@ -55,6 +56,8 @@ export const LENGTH_PALETTE = ['#8ec9f2', '#c5aef0', '#f2aacb'] as const
 const UNKNOWN_HEX = '#8a97ab'
 /** `--tt-data-rob` (#159): the grey of remain-on-board boxes in `grey` ROB display (#168), 3D and bay viewer alike; a desaturated light grey, easy to ignore. */
 export const ROB_HEX = '#c8cacd'
+/** A box's carrier (#564): ship, train and truck are three categorical colours, a box that waits for none stays grey. */
+export const CARRIER_PALETTE: Readonly<Record<CarrierKind, string>> = { ship: DATA_PALETTE[0], train: DATA_PALETTE[4], truck: DATA_PALETTE[1], none: '#b9c2cf' }
 /** `--tt-data-3`: overdue. */
 const OVERDUE_HEX = DATA_PALETTE[3]
 
@@ -75,15 +78,20 @@ export interface ColourSubject {
   leftS?: number | null
   /** The box is on a vessel call of this scenario (its inbound or outbound vessel is one of the scenario's). */
   onCall?: boolean
+  /** What the box came with and what takes it away (`carrierKind.ts`). */
+  cameBy?: CarrierKind
+  leavesBy?: CarrierKind
 }
 
 /** Scenario facts the legends need: the ports of the rotation, in rotation order. */
 export interface ColourContext {
   ports: readonly string[]
+  /** Trains carry boxes here (#564): the legends then have a row for them. */
+  trains?: boolean
 }
 
-export function colourContextOf(config: Pick<ScenarioConfig, 'containerProps'>): ColourContext {
-  return { ports: resolveContainerProps(config).portRotation.ports }
+export function colourContextOf(config: Pick<ScenarioConfig, 'containerProps' | 'rail'>): ColourContext {
+  return { ports: resolveContainerProps(config).portRotation.ports, trains: config.rail !== undefined }
 }
 
 export interface ColourEntry {
@@ -176,6 +184,12 @@ function departureKey(s: ColourSubject, t: number): string {
   return left <= 0 ? 'overdue' : left < 6 * H ? 'lt6h' : left < D ? 'lt24h' : left < 3 * D ? 'lt3d' : 'later'
 }
 
+const carrierMode = (of: (s: ColourSubject) => CarrierKind | undefined): ModeDef => ({
+  keys: (ctx) => [...CARRIER_KINDS.filter((k) => k !== 'train' || ctx.trains), 'unknown'],
+  keyOf: (s) => of(s) ?? 'unknown',
+  hexOf: (key) => CARRIER_PALETTE[key as CarrierKind] ?? UNKNOWN_HEX,
+})
+
 const MODES: Record<ColourBy, ModeDef> = {
   default: lineMode,
   line: lineMode,
@@ -204,6 +218,8 @@ const MODES: Record<ColourBy, ModeDef> = {
     keyOf: (s) => (!s.full ? 'empty' : s.direction === 'IMPORT' ? 'import' : s.direction === 'EXPORT' ? 'export' : s.direction === 'TRANSSHIPMENT' ? 'transshipment' : 'unknown'),
     hexOf: (key) => (key === 'import' ? DATA_PALETTE[0] : key === 'export' ? DATA_PALETTE[1] : key === 'transshipment' ? DATA_PALETTE[4] : key === 'empty' ? DATA_PALETTE[2] : UNKNOWN_HEX),
   },
+  leavesBy: carrierMode((s) => s.leavesBy),
+  cameBy: carrierMode((s) => s.cameBy),
   dwell: {
     keys: () => [...DWELL_KEYS],
     keyOf: (s, t) => dwellKey(s, t),
@@ -276,7 +292,7 @@ export function subjectOfBox(
   return {
     line: box.line,
     full: box.full,
-    ...(p ? { isoType: p.isoType, pod: p.pod, weightClass: p.weightClass, direction: p.direction, plannedDepartureS: p.plannedDepartureS } : {}),
+    ...(p ? { isoType: p.isoType, pod: p.pod, weightClass: p.weightClass, direction: p.direction, plannedDepartureS: p.plannedDepartureS, cameBy: cameBy(p), leavesBy: leavesBy(p, box.full) } : {}),
     transit: transitStatus(at as ContainerState, world),
     arrivedS: terminalArrivalS(at as ContainerState),
     leftS: terminalExitS(at as ContainerState),

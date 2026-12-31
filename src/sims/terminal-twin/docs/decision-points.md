@@ -1,6 +1,6 @@
 # Decision points (TOS seams)
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this when you want to change how the terminal decides (which job, which pad, which slot, which crane, which lane),
 compare strategies, plug in an external TOS, inject TOS latency, or add a strategy or a decision point. It is the main
@@ -118,6 +118,7 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 | `gateLaneAssignment` | the truck at the head of the gate queue and at least one free inbound lane | `truckId, transaction, queueLength, waitedS, lanes[{laneId, index, free, processed}]` | `{ laneId \| null }` (null: stays queued) | **`lowest-free-lane`** (default); `least-used-lane` | `landsideStrategies.ts` | `subsystems/landside.ts` |
 | `transferStallSelection` | a truck is through the gate and at least one stall is free | `truckId, transaction, legs[{kind, purpose, blockId}], stalls[{stallId, blockId, occupiedBy, distanceM}], blockLoad, blockFill?` | `{ stallId \| null }` (null: held at the gate) | **`nearest-to-box`** (default); `spread-drops`; `least-loaded-block` | `landsideStrategies.ts` | `subsystems/landside.ts` `askStall` |
 | `landCarrierDispatch` (#577, only with `landside.handover`) | a shuttle that serves trucks is idle and a box can move between a truck and a landside pad (one request at a time) | `carriers[], jobs[{jobId, kind: drop\|pick, truckId, containerId, size, placeId, waitedS, pads[{padId, blockId, distanceM}], emptyM{carrierId: m}}], blockFill, padsInUse` | `{ assignment: { carrierId, jobId, padId } \| null }` (null: nothing for now, idle shuttles park) | **`nearest-job`** (default); `longest-wait` | `landsideStrategies.ts` | `engine/subsystems/landCarriers.ts#pumpLandCarriers` |
+| `trainLoadPlan` (#564, only with `rail`) | the list of a train's booked boxes has closed | `trainId, wagonType, sections[] (per wagon, its stacker), boxes[{containerId, size, grossKg, blockId, blockers}]` | `{ places[{containerId, wagon, deck, slot}] }` in the order they are fetched; a box left out takes the next train | **`fewest-digs`** (default); `booking-order` | `trainStrategies.ts` | `engine/subsystems/trains.ts` |
 
 ### Strategy notes and tuning constants
 
@@ -146,7 +147,7 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
   `BREAK_EMPTY_PAIR_COST_M` 12) + `POWERED_ROW_COST_M` (60) for a plain box in a powered row. `grouped` (#106, #111) adds
   `MIXED_STACK_COST_M` 90, `ORDER_BROKEN_COST_M` 45, `FOREIGN_BAY_COST_M` 25, `OWN_BAY_BONUS_M` -10; groups are
   `engine/decisions/yardGrouping.ts#yardGroupKey` (imports by line, exports and transshipment by outbound vessel and POD, storage empties by
-  line, size, ISO type). The `box` and `stackTops` fields are sent only when `grouped` is selected
+  line, size, ISO type; imports booked on a train by that train, #564). The `box` and `stackTops` fields are sent only when `grouped` is selected
   (`engine/decisions/yardGrouping.ts#yardGroupingOn`); without them (old pre-fill) it falls back to keeping a vessel's boxes together.
   Randomness only from `request.random` (the `decisions` RNG stream).
 - **ascDispatch**: `waterside-first` gives WTP work to the waterside ASC and transfer work to the landside ASC; the other
@@ -174,7 +175,10 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
   burying a box retrieved sooner than the blocker (`soonestRank`), else buries the one needed latest.
 - **landCarrierDispatch** (#577): `nearest-job` takes the shuttle and box with the least empty driving, less `WAIT_M_PER_S`
   (1 m) per second the truck has stood; a drop goes to the pad of lowest cost, with the terms of `spread-drops`.
-  `longest-wait` serves trucks strictly in the order they stood still. A pick has one pad: where its box stands.
+  A train's box (#564, `train.spareS`) counts `TRAIN_M` (400 m)
+  extra, or as much less once its train has under 30 min to spare. `longest-wait` serves trucks strictly in the order they stood still. A pick has one pad: where its box stands.
+- **trainLoadPlan** (#564): both strategies place the boxes with `engine/trainPlan.ts#placeOnTrain`, which spreads them evenly over the reach
+  stackers; `fewest-digs` sorts them by the boxes above them first, so the ones that are sure to be ready come first.
 - **transferStallSelection**: `spread-drops` (#188): pick trucks as `nearest-to-box`; drop-only trucks take the lowest
   road distance + `SPREAD_FILL_M` (6000 m) x block fill + `SPREAD_TRUCK_M` (60 m) x trucks of the block. The TTI presets
   use it (blocks near the gate reached 90 % while far ones stood at 77 %).
@@ -212,6 +216,7 @@ the same handler as before, so event logs and goldens are unchanged. CLI: `tt:ru
 | `landCarrierDispatch` | `nearest-job` | `WAIT_M_PER_S` | 1 | m/s | 0 to 1,000 | empty driving one second of a truck's waiting is worth |
 | `landCarrierDispatch` | `nearest-job` | `SPREAD_FILL_M` | 6000 | m | 0 to 1,000,000 | road distance one unit of block fill is worth (drops) |
 | `landCarrierDispatch` | `nearest-job` | `SPREAD_TRUCK_M` | 60 | m | 0 to 100,000 | road distance one busy landside pad of the block is worth |
+| `landCarrierDispatch` | `nearest-job` | `TRAIN_M` | 400 | m | 0 to 100,000 | empty driving a truck's box goes before a train's (and a late train's before a truck's) |
 | `cranePlan` | `hatch-clear` | `MIN_GAIN_S` | 1800 | s | 0 to 86,400 | predicted seconds a direction set must save over the as-today order |
 | `cranePlan` | `hatch-clear` | `MIN_GAIN_SHARE` | 0.1 | share | 0 to 1 | share of the as-today predicted cost a direction set must save |
 | `cranePlan` | `hatch-clear` | `PACE_SLOW_FACTOR` | 1.5 | factor | 1 to 10 | factor on the even, then the odd, cranes' predicted times in the two uneven pace cases |
@@ -271,7 +276,7 @@ No files move. To replace a module, swap its strategies or pass custom handlers;
 | Container Allocation | `emptyAllocation` (which empties a load package takes) | `engine/subsystems/empties.ts` |
 | Vessel Planning | `cranePlan`, package creation and sequence (`engine/subsystems/workPackages.ts#createVesselPackages`, `#createLoadOrders`), hatch steps, the `vesselPlanning.ordering` option (`engine/vesselOrdering.ts`, CLI `--ordering pod-weight\|as-today`, default `pod-weight`) | `engine/subsystems/workPackages.ts`, `engine/vesselOrdering.ts`, `engine/subsystems/berth.ts` |
 | Move Scheduler | `workPackageRelease`, SHC pre-dispatch (`engine/subsystems/shc.ts#maybePredispatch`) and ASC pre-retrieval | `engine/subsystems/workPackages.ts`, `engine/subsystems/shc.ts`, `engine/subsystems/ascDispatch.ts` |
-| Equipment | `berthAllocation`, `stsGroundPosition`, `shcDispatch`, `wtpPadSelection`, `ascDispatch`, `gateLaneAssignment`, `transferStallSelection`, `landCarrierDispatch` | `engine/decisions/`, the equipment subsystems |
+| Equipment | `berthAllocation`, `stsGroundPosition`, `shcDispatch`, `wtpPadSelection`, `ascDispatch`, `gateLaneAssignment`, `transferStallSelection`, `landCarrierDispatch`, `trainLoadPlan` | `engine/decisions/`, the equipment subsystems |
 
 ## Add a strategy
 

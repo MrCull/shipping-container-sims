@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -806,6 +806,13 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
 - **Truck places (`modules/handoverGround.ts`, #577, only with `landside.handover`):** paving, painted places, parking bays, the ground pads at
   the blocks and a warning line between the trucks and the shuttles. The shuttles are the SHC kind with plates 101 up (`landCarrierView`), the
   trucks' apron covers both roads and there is no turnaround (`landsideRenderer.ts`).
+- **Trains (`modules/railKit.ts`, `modules/reachStacker.ts`, `modules/stackerModels.ts`, `modules/equipmentKinds/{train,stacker}.ts`, #564, only with `rail`):** the track, flat and well wagons, the
+  locomotives and the reach stackers are built from code; the row and the pad belong to `handoverGround`. A train is one entity
+  with an offset along the track (`SceneModel.trainOffset`, null while it is out of sight), its boxes follow it through their wagon
+  places. A stacker's pose has a lane position, a heading, a reach and a lift (`stackerPose`).
+  The track lies in a bed of stone (`withGroundDetail` kind `gravel`) between two kerbs.
+- **Truck places beside the gate (`modules/truckPlaceSigns.ts`, #577):** a number painted in front of every place and a driver's shelter beside
+  its cab. `tests/truck-path.test.ts` checks that no truck touches a shelter; move one only with that test.
 - **Landside lot (`modules/landsideLot.ts`):** [A] one double row of empty trailers beside the truck roads (`lotLayout`, null where there is no
   room). Scenery only: never put a container in it, a viewer would take it for a box the simulation tracks (the one place for scenery boxes is the
   ground store below). Keep it a strip: the ground

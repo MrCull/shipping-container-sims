@@ -15,6 +15,7 @@ const store = useTwinStore()
 
 const sort = ref<TableSort<BlockColumn>>({ column: 'waited', down: true })
 const rows = computed(() => sortBlocks(props.data.blocks, sort.value.column, sort.value.down))
+const columns = computed(() => BLOCK_COLUMNS.filter((c) => c !== 'train' || props.data.nextTrainId !== null))
 const beside = computed(() => props.data.blocks.some((b) => b.landPads.length > 0))
 const reason = (b: YardBlock): string => blockReason(b, props.data.cranes.cranes.filter((c) => c.blockId === b.id))
 function cell(b: YardBlock, c: BlockColumn): string {
@@ -28,6 +29,8 @@ function cell(b: YardBlock, c: BlockColumn): string {
       return count(b.toDig)
     case 'wanted':
       return count(b.wanted)
+    case 'train':
+      return b.trainToDig > 0 ? t('info.yard.trainDig', { n: count(b.forTrain), dig: count(b.trainToDig) }) : count(b.forTrain)
     case 'full':
       return t('info.yard.percent', { n: count(100 * b.fill) })
     case 'truck':
@@ -42,7 +45,7 @@ function cell(b: YardBlock, c: BlockColumn): string {
       <thead>
         <tr>
           <SortHeader
-            v-for="c in BLOCK_COLUMNS"
+            v-for="c in columns"
             :key="c"
             v-model="sort"
             :column="c"
@@ -65,7 +68,7 @@ function cell(b: YardBlock, c: BlockColumn): string {
           :data-id="b.id"
         >
           <td
-            v-for="c in BLOCK_COLUMNS"
+            v-for="c in columns"
             :key="c"
             :class="{ sorted: c === sort.column }"
           >

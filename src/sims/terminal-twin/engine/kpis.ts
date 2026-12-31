@@ -82,6 +82,8 @@ export interface KpiReport {
   hatch?: HatchKpiReport
   /** Trucks and the gate (only when the landside is on). */
   landside?: LandsideKpiReport
+  /** Trains that have come (only with `config.rail`, #564). */
+  rail?: RailKpiReport
   /** Dwell on the terminal by transit direction (spec #106); directions with no box that has arrived are omitted. */
   dwell?: Partial<Record<TransitDirection, DwellKpi>>
 }
@@ -141,6 +143,8 @@ export interface LandsideKpiReport {
     booked: number
     /** Bookings refused because their window was full. */
     rejected: number
+    /** Bookings that got another window because the one asked for was full (`moveWithinS`); absent when none did. */
+    moved?: number
     /** Bookings whose first job could not be done at that time and was swapped for one that can (#525). */
     swapped: number
     maxBookedPerWindow: number
@@ -297,6 +301,19 @@ export interface HorizontalKpiReport {
   stsStraddleWaitS: Record<string, number>
 }
 
+export interface RailKpiReport {
+  /** Trains that are ready to leave or have left, and those of them that were ready by their deadline. */
+  trainsReady: number
+  trainsInTime: number
+  boxesIn: number
+  boxesOut: number
+  /** Boxes that missed the train they were booked on. */
+  missed: number
+  /** Share of the boxes that came or went by land that did so by train (%); null before the first. */
+  landSharePct: number | null
+  trains: Record<string, { boxesIn: number; boxesOut: number; missed: number; /** Work began, last lift done (sim s). */ workStartedS: number | null; workDoneS: number | null; readyS: number | null; /** Ready before its deadline by this much; negative = late (s). */ spareS: number | null }>
+}
+
 const r3 = (n: number) => Math.round(n * 1000) / 1000
 
 
@@ -307,8 +324,46 @@ const gateServed = (state: SimState): number => {
   return Object.values(k.transactions).reduce((a, b) => a + b, 0) - (state.landside?.queue.length ?? 0)
 }
 
+function railReport(state: SimState): RailKpiReport | undefined {
+  if (!state.rail) return undefined
+  // trains worked before the measured period do not count
+  const from = state.warmUp?.ended ? state.warmUp.durationS : 0
+  const come = Object.values(state.rail.trains).filter((t) => t.arrivedAt !== null && t.arrivedAt >= from)
+  const trains = Object.fromEntries(
+    come.map((t) => {
+      const boxes = Object.values(t.boxes)
+      return [
+        t.id,
+        {
+          boxesIn: boxes.filter((b) => b.way === 'in' && b.stage !== 'aboard' && b.stage !== 'lifting').length,
+          boxesOut: boxes.filter((b) => b.way === 'out' && b.stage === 'aboard').length,
+          missed: t.missed.length,
+          workStartedS: t.workStartedAt,
+          workDoneS: t.workDoneAt,
+          readyS: t.readyAt,
+          spareS: t.readyAt === null ? null : r3(t.deadlineS - t.readyAt),
+        },
+      ]
+    }),
+  )
+  const all = Object.values(trains)
+  const sum = (key: 'boxesIn' | 'boxesOut' | 'missed'): number => all.reduce((n, t) => n + t[key], 0)
+  const byTrain = sum('boxesIn') + sum('boxesOut')
+  const byTruck = (state.kpis.landside?.boxesDropped ?? 0) + (state.kpis.landside?.boxesPicked ?? 0)
+  return {
+    trainsReady: all.filter((t) => t.spareS !== null).length,
+    trainsInTime: all.filter((t) => t.spareS !== null && t.spareS >= 0).length,
+    boxesIn: sum('boxesIn'),
+    boxesOut: sum('boxesOut'),
+    missed: sum('missed'),
+    landSharePct: byTrain + byTruck > 0 ? r3((100 * byTrain) / (byTrain + byTruck)) : null,
+    trains,
+  }
+}
+
 /** Trucks that have been given a stall (through the gate minus those still waiting for one). */
 function appointmentReport(book: AppointmentBook, k: LandsideKpiCounters): NonNullable<LandsideKpiReport['appointments']> {
+  const moved = book.list.filter((a) => a.askedWindow !== undefined).length
   const perWindow = new Map<number, number>()
   for (const a of book.list) perWindow.set(a.windowIndex, (perWindow.get(a.windowIndex) ?? 0) + 1)
   return {
@@ -317,6 +372,7 @@ function appointmentReport(book: AppointmentBook, k: LandsideKpiCounters): NonNu
     windows: book.windows,
     booked: book.list.length,
     rejected: book.rejected,
+    ...(moved > 0 ? { moved } : {}),
     swapped: book.list.filter((a) => a.askedFor !== undefined).length,
     maxBookedPerWindow: Math.max(0, ...perWindow.values()),
     delayed: k.appointmentsDelayed,
@@ -530,6 +586,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
     ...(state.landside && Object.keys(state.landside.holding).length > 0 ? { holding: holdingReport(state.landside, ls, state.now, measuredS) } : {}),
   }
   const dwell = dwellReport(state)
+  const rail = railReport(state)
   return {
     simTimeS: r3(state.now - (state.warmUp?.ended ? state.warmUp.durationS : 0)),
     ...(state.warmUp ? { warmUp: { durationS: state.warmUp.durationS, ended: state.warmUp.ended } } : {}),
@@ -543,6 +600,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
     ...(horizontal ? { horizontal } : {}),
     ...(yard ? { yard } : {}),
     ...(landside ? { landside } : {}),
+    ...(rail ? { rail } : {}),
     ...(dwell ? { dwell } : {}),
     ...(state.kpis.hatch
       ? {

@@ -13,6 +13,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { ROAD_HALF_WIDTH_M, TRUCK_DECK_M } from '../engine'
 import { TRUCK, TRUCK_BAY } from './equipmentDims'
 import type { SceneModel } from './sceneModel'
+import { NUMBER_M, shelterAt, shelterParts, stencilNumber } from './truckPlaceSigns'
 import { TruckRig, type TruckModels, type TruckRigState } from './truckAssets'
 import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
 import { offerHeroEquipmentAtLod0, type HeroOfferSink } from './heroEquipmentMount'
@@ -249,6 +250,16 @@ export class LandsideScene {
       plane(3.6, TRUCK_BAY.frontM, s.x, s.z + TRUCK_BAY.frontM / 2, asphalt, 0.05, true)
       plane(3.6, bayL, s.x, s.z + bayDz, yellow, 0.07)
       plane(3.2, bayL - 0.5, s.x, s.z + bayDz, asphalt, 0.075)
+    }
+    if (beside) {
+      // #577: every place has its number in front of the cab and a shelter where the driver stands while the shuttle is over the trailer
+      const steel = this.track(new THREE.MeshStandardMaterial({ color: '#4a4f54', roughness: 0.55, metalness: 0.3 }))
+      const pane = this.track(new THREE.MeshStandardMaterial({ color: '#9fb9c4', roughness: 0.1, metalness: 0.3, transparent: true, opacity: 0.32, depthWrite: false }))
+      g.stalls.forEach((s, i) => {
+        for (const p of stencilNumber(i + 1, NUMBER_M)) plane(p.w, p.d, s.x + p.x, s.z + TRUCK_BAY.frontM + 1.6 + p.z, yellow, 0.08)
+        const { x, z } = shelterAt(s)
+        for (const p of shelterParts(i + 1)) slab(p.w, p.h, p.d, x + p.x, p.y, z + p.z, { steel, pane, yellow, line }[p.of])
+      })
     }
     // holding positions (TT-R16): a spur off the inbound road with a blue-edged bay at its end, well clear of the roads
     const blue = this.track(new THREE.MeshStandardMaterial({ color: '#2e86c1', roughness: 0.8 }))

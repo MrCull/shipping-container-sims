@@ -1,6 +1,6 @@
 # Asset pipeline
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.92.0.
 
 Read this when you add or change a GLB model, a livery or atlas, a sidecar, an asset budget, or a synthesized sound;
 when `tt:assets:check` or `tt:sounds:check` fails in CI; or when you need the dev asset viewer. How the renderer uses
@@ -14,6 +14,9 @@ Blender bpy generators (Python)  ->  raw GLB + sidecar + Cycles previews  (stagi
 
 The web build never runs Blender and CI checks only the committed outputs. Assets have no effect on the engine,
 goldens or event-log hashes, with one exception: hull sizes come from the engine's vessel class table (see Vessels).
+
+One model comes from outside: `assets/models/stacker/stacker-spreader.glb`, made from a CC BY 4.0 model in `available-media/` by
+`cli/assets/stackerSpreader.ts` (author, source and licence in its sidecar). `tt:assets` does not rebuild it.
 
 ## File map
 

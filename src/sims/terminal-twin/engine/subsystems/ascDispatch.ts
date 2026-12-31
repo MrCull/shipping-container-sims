@@ -111,8 +111,20 @@ function readyTruckPicks(state: SimState, blockId: string): AscJob[] {
   )
 }
 
-/** #577: a retrieval to a landside pad may start: the truck it is for has its place beside the gate, so the pad is free again soon. */
-const landPickReady = (state: SimState, job: AscJob): boolean => job.landPad === true && state.trucks[job.truckId ?? '']?.stallId != null
+/** Pads a block keeps free when it sets out a box for a truck that has no place yet: trucks with a place need them first. */
+const PADS_KEPT = 2
+
+/**
+ * #577: a retrieval to a landside pad may start: the truck it is for has its place beside the gate, so the pad is free again
+ * soon, or with `fetchAhead` pads are to spare; a train's box (#564) has its place in the row.
+ */
+function landPickReady(ctx: EngineContext, job: AscJob): boolean {
+  if (!job.landPad) return false
+  if (job.trainId !== undefined) return true
+  const truck = ctx.state.trucks[job.truckId ?? '']
+  if (!truck) return false
+  return truck.stallId !== null || (ctx.config.landside?.handover?.fetchAhead === true && freeLandPads(ctx, job.blockId).length > PADS_KEPT)
+}
 
 /**
  * Next export retrieval to a WTP pad that can start now: oldest first, box on top, a pad free (set on the job). `land`: the
@@ -120,7 +132,9 @@ const landPickReady = (state: SimState, job: AscJob): boolean => job.landPad ===
  */
 function nextPadRetrieval(ctx: EngineContext, blockId: string, land = false): AscJob | undefined {
   const { state } = ctx
-  const open = Object.values(state.ascJobs).filter((j) => j.kind === 'retrieve' && j.blockId === blockId && j.ascId === null && (land ? landPickReady(state, j) : j.truckId === undefined))
+  const open = Object.values(state.ascJobs).filter((j) => j.kind === 'retrieve' && j.blockId === blockId && j.ascId === null && (land ? landPickReady(ctx, j) : j.truckId === undefined && !j.landPad))
+  // a truck's driver waits, a train has hours
+  if (land) open.sort((a, b) => Number(a.trainId !== undefined) - Number(b.trainId !== undefined))
   for (const job of open) {
     if (!isRetrievable(state, job)) continue
     if (Object.values(state.ascJobs).some((j) => j.kind === 'rehandle' && j.containerId === job.containerId)) continue
@@ -150,8 +164,8 @@ function candidateJobs(ctx: EngineContext, blockId: string): AscJob[] {
   const pad = nextPadRetrieval(ctx, blockId)
   const landPick = nextPadRetrieval(ctx, blockId, true)
   // #577: a box on a landside pad holds no truck up, so it waits for a box a truck waits for while the block has pads to spare
-  const padsToSpare = landPick !== undefined && freeLandPads(ctx, blockId).length > 1
-  const first = padsToSpare ? [...stacks.filter((j) => !j.landPad), landPick, ...stacks.filter((j) => j.landPad)] : stacks
+  const padsToSpare = landPick?.truckId !== undefined && freeLandPads(ctx, blockId).length > 1
+  const first = padsToSpare ? [...stacks.filter((j) => !j.landPad), landPick as AscJob, ...stacks.filter((j) => j.landPad)] : stacks
   return [...first, ...rehandles, ...readyTruckPicks(state, blockId), ...(landPick && !padsToSpare ? [landPick] : []), ...(pad ? [pad] : []), ...earlyTruckPicks(ctx, blockId)]
 }
 
@@ -260,7 +274,7 @@ export function resolveDispatch(ctx: EngineContext, jobId: string, ascId: string
       job.wtpPadId = again
     }
   }
-  if (job.kind === 'retrieve' && job.landPad && !landPickReady(state, job)) {
+  if (job.kind === 'retrieve' && job.landPad && !landPickReady(ctx, job)) {
     maybeDispatchAsc(ctx, job.blockId)
     return
   }

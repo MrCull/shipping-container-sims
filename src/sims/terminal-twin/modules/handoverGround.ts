@@ -3,7 +3,7 @@
  * truck place and landside pad, the carriers' parking bays and a stop line in front of every truck place. Pure: flat
  * pieces for the scene to paint. The trucks' side of the area is drawn with the other truck roads (`landsideRenderer.ts`).
  */
-import type { LandCarrierGraph } from '../engine'
+import type { LandCarrierGraph, RailLayout } from '../engine'
 import { SHC } from './equipmentDims'
 
 export interface GroundPiece {
@@ -23,7 +23,11 @@ const DASH_GAP_M = 5
 /** Half a trailer place (m): where the carrier's way ends. */
 const HALF_BOX_M = 6.8
 
-export function handoverGround(graph: LandCarrierGraph): GroundPiece[] {
+/** Half a marked place of the row, and the way in and out beyond its ends (m). */
+const HALF_ROW_BOX_M = 6.6
+const ROW_WAY_M = 18
+
+export function handoverGround(graph: LandCarrierGraph, rail: RailLayout | null = null): GroundPiece[] {
   const { westboundZ, eastboundZ, x0, x1 } = graph.road
   const out: GroundPiece[] = []
   const add = (kind: GroundPiece['kind'], x: number, z: number, w: number, d: number) => out.push({ kind, x, z, w, d })
@@ -39,6 +43,19 @@ export function handoverGround(graph: LandCarrierGraph): GroundPiece[] {
   const parking = Object.values(graph.parkingNode).map((id) => graph.nodes[id])
   side(graph.places.map((p) => p.x), placeZ + HALF_BOX_M)
   side(parking.map((p) => p.x), parking[0].z + SHC.length / 2 + 1)
+  if (rail) {
+    // the row beside the track, the reach stackers' lane and the track: one paved pad, every place marked
+    const row = rail.rowOf.flat()
+    const [a, b] = [Math.min(row[0].x - ROW_WAY_M, rail.trainX0 - 8), Math.max(row[row.length - 1].x + ROW_WAY_M, rail.trainX0 + rail.trainM + 30)]
+    const padS = rail.trackZ + 5
+    add('paving', (a + b) / 2, (south + padS) / 2, b - a, padS - south)
+    for (const p of row) {
+      for (const s of [-1, 1]) {
+        add('line', p.x + s * HALF_ROW_BOX_M, p.z, LINE_M, 3.4)
+        add('line', p.x, p.z + s * 1.7, 2 * HALF_ROW_BOX_M, LINE_M)
+      }
+    }
+  }
   add('line', (west + east) / 2, north, east - west, LINE_M)
   for (let x = west + DASH_M / 2; x < east; x += DASH_M + DASH_GAP_M) add('line', x, (westboundZ + eastboundZ) / 2, DASH_M, LINE_M)
   // where the drivers' ground begins: nobody walks past this line

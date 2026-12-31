@@ -22,8 +22,9 @@ describe.each(cases)('view presets on the %s', (_name, make) => {
   it.each(VIEW_PRESETS)('%s: the target lies inside its region and the camera is a sane distance away', (preset) => {
     const pose = viewPresetPose(model, preset)
     if (!pose) {
-      expect(preset).toBe('gate') // only the gate view needs a landside
-      expect(model.landside).toBeNull()
+      // the gate view needs a landside, the trains view a track
+      expect(['gate', 'trains']).toContain(preset)
+      expect(preset === 'gate' ? model.landside : model.rail).toBeNull()
       return
     }
     const { target, region } = pose

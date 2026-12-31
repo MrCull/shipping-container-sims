@@ -1,0 +1,67 @@
+{
+  "asset": "wagon-flat",
+  "kind": "train-wagon",
+  "machine": "60 ft container wagon, type Sgnss, on Y25 bogies",
+  "dimensions": {
+    "boundsMin": [
+      -9.82,
+      -0.03,
+      -1.3
+    ],
+    "boundsMax": [
+      10.38,
+      1.28,
+      1.3
+    ],
+    "overBuffersM": 19.64,
+    "deckM": 1.155,
+    "bogieCentresM": 14.2,
+    "wheelM": 0.92
+  },
+  "axes": {
+    "up": "+Y",
+    "forward": "+X",
+    "origin": "middle of the vehicle on the top of the rail"
+  },
+  "nodes": [
+    {
+      "name": "LOD0",
+      "role": "lod"
+    },
+    {
+      "name": "wagon",
+      "role": "mesh"
+    },
+    {
+      "name": "LOD1",
+      "role": "lod"
+    },
+    {
+      "name": "far",
+      "role": "mesh"
+    }
+  ],
+  "travelLimits": {},
+  "attachPoints": [],
+  "groundContact": {
+    "y": 0,
+    "points": [],
+    "note": "y 0 is the top of the rail"
+  },
+  "provenance": [
+    {
+      "fact": "measures",
+      "tag": "V",
+      "source": "knowledge-base/dk_ops__rail_container_trains.md"
+    },
+    {
+      "fact": "shape and small parts",
+      "tag": "A",
+      "source": "known shape of the machine; no photograph was read or copied"
+    }
+  ],
+  "triangles": {
+    "wagon": 32244,
+    "far": 2920
+  }
+}

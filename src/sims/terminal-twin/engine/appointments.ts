@@ -4,7 +4,8 @@
  *
  * Demand per window = profile rate at the window's clock hour x window length x the bunching factors of the spans
  * that overlap it. The expected count is rounded with one draw (floor + Bernoulli of the fraction). Demand above the
- * window's cap is rejected and counted: the generator never books beyond a cap.
+ * window's cap moves to the nearest window with room within `moveWithinS`, else it is rejected and counted: the generator
+ * never books beyond a cap.
  *
  * A job that cannot be done at its time is swapped while booking (#525, `swapImpossibleJobs`): `JobSupply` says what the
  * terminal will have by then.
@@ -109,6 +110,13 @@ export function planAppointments(config: ScenarioConfig, random: () => number, s
   const clock = kpiClockOf(config)
   const appointments: Appointment[] = []
   let rejected = 0
+  const free: number[] = []
+  const tooMany: number[] = []
+  const book = (w: number, askedWindow?: number) => {
+    const arriveAtS = Math.round((w * windowS + random() * windowS) * 1000) / 1000
+    const transaction = cfg ? pickWeighted<TruckTransactionKind>(cfg.mix, random) : 'dropEmpty'
+    appointments.push({ id: '', windowIndex: w, arriveAtS, transaction, ...(askedWindow === undefined ? {} : { askedWindow }) })
+  }
   for (let w = 0; w < windows; w++) {
     const startS = w * windowS
     const hour = Math.floor((clock.startTimeOfDayS + startS) / HOUR_S)
@@ -117,12 +125,23 @@ export function planAppointments(config: ScenarioConfig, random: () => number, s
     const expected = (rate * windowS * factor) / HOUR_S
     const demand = Math.floor(expected) + (random() < expected - Math.floor(expected) ? 1 : 0)
     const booked = Math.min(demand, cap)
-    rejected += demand - booked
-    for (let i = 0; i < booked; i++) {
-      const arriveAtS = Math.round((startS + random() * windowS) * 1000) / 1000
-      const transaction = cfg ? pickWeighted<TruckTransactionKind>(cfg.mix, random) : 'dropEmpty'
-      appointments.push({ id: '', windowIndex: w, arriveAtS, transaction })
+    free.push(cap - booked)
+    tooMany.push(demand - booked)
+    for (let i = 0; i < booked; i++) book(w)
+  }
+  // a full window: the nearest one with room, the later of two as near; those who asked for a window have it first
+  const reach = Math.floor((a.moveWithinS ?? 0) / windowS)
+  for (let w = 0; w < windows; w++) {
+    for (let d = 1; d <= reach && tooMany[w] > 0; d++) {
+      for (const to of [w + d, w - d]) {
+        while (tooMany[w] > 0 && (free[to] ?? 0) > 0) {
+          book(to, w)
+          free[to]--
+          tooMany[w]--
+        }
+      }
     }
+    rejected += tooMany[w]
   }
   appointments.sort((x, y) => x.arriveAtS - y.arriveAtS)
   appointments.forEach((ap, i) => (ap.id = `A${String(i + 1).padStart(4, '0')}`))

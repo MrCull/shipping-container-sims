@@ -22,10 +22,13 @@ const toggles: { key: keyof OverlayState; label: MessageKey; title: MessageKey }
   { key: 'labels', label: 'overlays.labels', title: 'overlays.labelsHint' },
 ]
 
-const views: { preset: ViewPresetName; label: MessageKey; title: MessageKey }[] = [
+/** The trains have a view only where they come (#564). */
+const views = computed(() => ALL_VIEWS.filter((v) => v.preset !== 'trains' || store.config?.rail))
+const ALL_VIEWS: { preset: ViewPresetName; label: MessageKey; title: MessageKey }[] = [
   { preset: 'quay', label: 'view.quay', title: 'view.quayHint' },
   { preset: 'yard', label: 'view.yard', title: 'view.yardHint' },
   { preset: 'gate', label: 'view.gate', title: 'view.gateHint' },
+  { preset: 'trains', label: 'view.trains', title: 'view.trainsHint' },
   { preset: 'overview', label: 'view.overview', title: 'view.overviewHint' },
 ]
 

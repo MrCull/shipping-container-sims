@@ -2,6 +2,7 @@
 /** All equipment: every machine by what it is doing now, how each type spent the last 2 hours, and which type waits for which. */
 import { computed } from 'vue'
 import InfoLink from './InfoLink.vue'
+import LandMachinesCard from './LandMachinesCard.vue'
 import MachineTypeCard from './MachineTypeCard.vue'
 import WaitBlocks from './WaitBlocks.vue'
 import WaitingCranes from './WaitingCranes.vue'
@@ -49,6 +50,11 @@ const work = computed(() => workDone(props.data))
         :period-s="data.periodS"
       />
     </div>
+    <LandMachinesCard
+      v-if="data.land"
+      :land="data.land"
+      :period-s="data.periodS"
+    />
     <div
       class="columns types"
       :style="{ '--types': data.quay && data.yard ? 3 : data.quay ? 2 : 1 }"

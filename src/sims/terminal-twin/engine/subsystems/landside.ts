@@ -168,7 +168,7 @@ function pickupBox(state: SimState, slot: SimState['yardSlots'][string]): Contai
   if (!slot.containerId) return null
   const box = state.containers[slot.containerId]
   if (box.pickupReadyAt === undefined || box.pickupReadyAt > state.now) return null
-  if (box.truckClaim !== undefined || box.allocatedTo !== undefined) return null
+  if (box.truckClaim !== undefined || box.allocatedTo !== undefined || box.props.outbound.kind === 'rail') return null
   if (box.custody.kind !== 'yardSlot' || box.custody.id !== slot.id) return null
   return box
 }
@@ -240,6 +240,7 @@ function jobSupply(ctx: EngineContext): JobSupply {
   const discharged = new Map<string, number>()
   const readyAt: Record<'full' | 'empty', number[]> = { full: [], empty: [] }
   for (const c of Object.values(state.containers)) {
+    if (c.props.outbound.kind === 'rail' || c.custody.kind === 'wagon') continue // #564: it leaves, or comes, by train
     const list = c.full ? readyAt.full : readyAt.empty
     if (c.custody.kind === 'yardSlot' && c.pickupReadyAt !== undefined) list.push(c.pickupReadyAt)
     if (c.custody.kind !== 'vesselSlot') continue
@@ -1673,6 +1674,7 @@ export const landsideReactors: ReactorMap = {
   /** #577: a land-side carrier took a box of the truck: the wait at its place ends when the first one sets off. */
   LandCarrierAssigned: (e, ctx) => {
     const { state } = ctx
+    if (e.payload.truckId === null) return // a train's box (#564)
     const truck = state.trucks[e.payload.truckId]
     if (truck.serviceStartedAt !== null) return
     truck.serviceStartedAt = e.payload.departAt
@@ -1750,7 +1752,7 @@ export const landsideReactors: ReactorMap = {
     const box = state.containers[e.payload.containerId]
     if (box.pickupReadyAt !== undefined) return
     const first = box.custodyHistory[0].owner.kind
-    const collectable = first === 'truck' ? !box.full : box.onwardVesselId === undefined
+    const collectable = first === 'truck' || first === 'wagon' ? !box.full : box.onwardVesselId === undefined
     if (!collectable) return
     const cfg = landsideOf(ctx.config)
     box.pickupReadyAt = e.t + sampleDwell(cfg.importDwell, () => landsideRandom(state))

@@ -273,6 +273,8 @@ export class SceneRenderer {
       const extra = Math.min(2500, Math.ceil(perDay * 0.5) + (config.landside.scripted?.length ?? 0) + 60)
       for (const size of ['20', '40', '40HC'] as const) capacity[size] = (capacity[size] ?? 0) + extra
     }
+    // and those that come by train
+    if (config.rail) for (const size of ['20', '40', '40HC'] as const) capacity[size] = (capacity[size] ?? 0) + config.rail.boxesIn * config.rail.timetable.length * (config.rail.days ?? 3)
     for (const { size } of this.store?.boxes ?? []) capacity[size] = (capacity[size] ?? 0) + 1
     this.containers = new ContainerInstancer(capacity, {}, options.closeups)
     this.containers.setHero(this.hero)
@@ -451,7 +453,7 @@ export class SceneRenderer {
       line: { y: 0.04, mat: standard('#eef0f2') },
       warning: { y: 0.04, mat: standard('#f2c94c') },
     }
-    for (const { kind, x, z, w, d } of handoverGround(this.model.landCarriers)) flat(w, d, x, look[kind].y, z, look[kind].mat, kind === 'paving')
+    for (const { kind, x, z, w, d } of handoverGround(this.model.landCarriers, this.model.rail)) flat(w, d, x, look[kind].y, z, look[kind].mat, kind === 'paving')
   }
 
   /** Wear where the machines drive (`groundWear.ts`) and the parked trailers and cars of the bare landside (`landsideLot.ts`). */
@@ -624,9 +626,14 @@ export class SceneRenderer {
   }
 
   /** The colour-by tint of box `i` at `t` (0xRRGGBB, -1 = its livery). Static modes are cached per mode; time-based ones per 30 sim seconds, within a per-frame budget. */
+  private bookingsVersion = 0
   private tintOf(i: number, id: string, t: number, budget: { left: number }): number {
     const mode = this.colourBy
     if (mode === 'default') return -1
+    if (this.bookingsVersion !== this.model.bookingsVersion) {
+      this.bookingsVersion = this.model.bookingsVersion
+      this.colourEpoch++
+    }
     const timeBased = isTimeBased(mode)
     const bucket = timeBased ? Math.floor(t / COLOUR_BUCKET_S) : 0
     if (this.tintEpoch[i] === this.colourEpoch && this.tintBucket[i] === bucket) return this.tint[i]

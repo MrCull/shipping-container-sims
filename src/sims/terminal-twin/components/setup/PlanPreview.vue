@@ -137,6 +137,12 @@ const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.
         data-testid="tt-plan-carrier-road"
         v-bind="rect(plan.carrierRoad)"
       />
+      <rect
+        v-if="plan.train"
+        class="train"
+        data-testid="tt-plan-train"
+        v-bind="rect(plan.train)"
+      />
       <template v-if="plan.carrierRoad">
         <rect
           v-for="s in plan.stalls"
@@ -185,6 +191,7 @@ const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.
       <span><span class="key block-key" />{{ t('setup.sketch.blocks', { n: plan.blocks.length }) }}</span>
       <span><span class="key pad-key" />{{ t('setup.plan.pads') }}</span>
       <span v-if="plan.carrierRoad"><span class="key place-key" />{{ t('setup.plan.places', { n: plan.stalls.length }) }}</span>
+      <span v-if="plan.train"><span class="key train-key" />{{ t('setup.plan.train') }}</span>
       <span v-if="plan.gate"><span class="key gate-key" />{{ t('setup.sketch.gate') }}</span>
     </figcaption>
   </figure>
@@ -262,6 +269,10 @@ svg {
   stroke-width: 1.5;
 }
 
+.train {
+  fill: var(--tt-train-on);
+}
+
 .gate {
   fill: var(--tt-plan-gate);
 }
@@ -303,6 +314,10 @@ svg {
 
 .place-key {
   background: var(--tt-plan-ship);
+}
+
+.train-key {
+  background: var(--tt-train-on);
 }
 
 .gate-key {
