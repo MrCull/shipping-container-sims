@@ -1,6 +1,6 @@
 # Yard: ASC blocks, allocation, rehandles and yard starts
 
-Checked against ENGINE_VERSION 0.93.0
+Checked against ENGINE_VERSION 0.96.0
 
 Read this when you change how boxes are stacked, retrieved or dug out of an ASC block, touch ASC dispatch or the
 twin-ASC rail, tune a yard strategy (`yardAllocation`, `rehandleTarget`, `ascDispatch`, `emptyAllocation`), work on
@@ -352,7 +352,8 @@ without `readyAt`. Needs blocks and SHCs (`scenario/bayPlan.ts#loadFlowEnabled`)
 0.1, #184). `reservedStacksOf(bays, rows, share)` marks `round(share x stacks)` stacks as neighbouring-bay pairs in
 one row (so a 40 ft blocker fits), spread evenly over the bay-major index; a one-bay block gets single stacks.
 `BlockSpec.reserved` holds the flags. Discharge, truck drops, `blockTakes`, pre-fill and the legacy start carry
-`reservedStacks` and skip them; rehandle requests never do. `yardCapacityCells` (and so the pre-fill target) exclude
+`reservedStacks` and skip them; rehandle requests never do, nor the drop of a truck that also collects a box in the block when no other
+slot is legal (#615). `yardCapacityCells` (and so the pre-fill target) exclude
 reserved cells. Separate from this, `engine/subsystems/shc.ts#blockRoom` keeps `BLOCK_FREE_RESERVE` 10 % of a block's cells free of
 new discharge (#165). Without a reserve no field is added and logs are unchanged.
 

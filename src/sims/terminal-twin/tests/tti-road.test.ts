@@ -30,8 +30,11 @@ describe('TTI landside graph', () => {
     // south is +x: the road starts beyond the last block and runs north (-x) to the gate
     expect(start.x).toBeGreaterThan(g.gate.eastX)
     expect(g.access?.z).toBe(junction.z)
-    // the road is the scenery's Isla Verde road: one constant places both
-    expect(g.access?.z).toBe(SURROUNDINGS.landside.z - 10)
+    // the road is the scenery's Isla Verde road, whose carriageway lies 5 to 20 m nearer the quay than its origin: trucks drive
+    // north on the right (#614), so the whole truck is on the half next to the terminal
+    const middle = SURROUNDINGS.landside.z - 12.5
+    expect(g.access!.z + 1.5).toBeLessThan(middle)
+    expect(g.access!.z - 1.5).toBeGreaterThan(SURROUNDINGS.landside.z - 20)
     // right turn: the terminal road leaves the junction towards the water (-z) at the queue X
     const next = g.out['ls:AJ'][0]
     expect(next.to).toBe(g.gate.queueHeadNode)

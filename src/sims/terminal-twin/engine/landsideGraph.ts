@@ -60,8 +60,15 @@ export const GATE_LANE_W_M = 3.5
 export const GATE_OOG_LANE_W_M = 8
 /** [A] Width of the concrete island (kiosk pedestal) between two neighbouring gate lanes (m). */
 export const GATE_ISLAND_W_M = 1.2
-/** [A] Distance kept between consecutive trucks of the gate queue (head to head, m). */
-export const QUEUE_PITCH_M = 19
+/**
+ * [A] Distance between consecutive trucks of the gate queue, box centre to box centre (m). A truck is 16.3 m long, and one with a single
+ * 20 ft box stands 3.1 m further back than the centre of that box: this leaves 1.6 m behind it, and 4.7 m between two others.
+ */
+export const QUEUE_PITCH_M = 21
+/** Trucks appear this far from the head of the queue without an access road (m). */
+const QUEUE_RUNUP_M = 228
+/** The queue leaves the turn off the access road free: no truck stands nearer the corner than this, on the terminal road and on the access road (m). */
+const QUEUE_CORNER_M = { before: 11, after: 14 }
 /** [A] Distance a vehicle reserves before and after a conflict point (m): roughly a truck length. */
 export const TRUCK_ZONE_CLEARANCE_M = 10
 /** Front of a truck's cab ahead of its centre, the box centre (m). */
@@ -91,6 +98,8 @@ export const OUT_ROAD_SECTION_M = 40
 /** Gate kiosks sit this far landside of the outbound road, lane entries / exits this far (m). */
 const KIOSK_DZ = 14
 const ENTRY_DZ = 26
+/** The head of the queue stands this far before the lane entries (m): a truck that swings over to its lane passes clear of the one at the kiosk beside. */
+const QUEUE_HEAD_DZ = 11
 const DESPAWN_DZ = 60
 /** From the last manoeuvring lane's end to the first out lane at the far end of the road (m, #601): a truck back on the road can still turn off into it. */
 const FAR_EXIT_GAP_M = TRUCK_TURN_RADIUS_M
@@ -229,7 +238,7 @@ export interface LandsideGraph {
     queueX: number
     /** Z of the first queue slot (the head of the queue, nearest the lanes). */
     queueHeadZ: number
-    /** Z where trucks join the queue from (beyond the last slot they are not drawn). */
+    /** Z where trucks appear without an access road; further out when the queue reaches that far (`engine/gateQueue.ts`). */
     spawnZ: number
     kioskZ: number
     entryZ: number
@@ -248,17 +257,23 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000
 const roadId = (dir: 'I' | 'O', x: number) => `ls:R${dir}@${r3(x)}`
 const laneId = (x: number) => `ls:M@${r3(x)}`
 
-/** Z of queue slot `index` (0 = the head). */
-export const queueSlotZ = (g: LandsideGraph, index: number): number => r3(g.gate.queueHeadZ + index * QUEUE_PITCH_M)
+/** Along the queue from its head to the turn off the access road (m); without an access road it never turns. */
+export const queueCornerM = (g: LandsideGraph): number => (g.access ? r3(g.access.z - g.gate.queueHeadZ) : Infinity)
+
+/** How far queue slot `index` (0 = the head) is from the head, along the way trucks come (m). */
+export function queueSlotM(g: LandsideGraph, index: number): number {
+  const beforeCorner = Math.max(0, Math.floor((queueCornerM(g) - QUEUE_CORNER_M.before) / QUEUE_PITCH_M))
+  return index <= beforeCorner ? index * QUEUE_PITCH_M : r3(queueCornerM(g) + QUEUE_CORNER_M.after + (index - beforeCorner - 1) * QUEUE_PITCH_M)
+}
 
 /**
  * Where queue slot `index` stands. The queue lies along the terminal road at the gate's queue X; with an access road (#146)
  * a queue longer than the terminal road backs up along the access road (south, +x) instead of running on past it.
  */
 export function queueSlotAt(g: LandsideGraph, index: number): { x: number; z: number } {
-  const z = queueSlotZ(g, index)
-  if (!g.access || z <= g.access.z) return { x: g.gate.queueX, z }
-  return { x: r3(g.gate.queueX + g.dir * (z - g.access.z)), z: g.access.z }
+  const m = queueSlotM(g, index)
+  if (!g.access || m <= queueCornerM(g)) return { x: g.gate.queueX, z: r3(g.gate.queueHeadZ + m) }
+  return { x: r3(g.gate.queueX + g.dir * (m - queueCornerM(g))), z: g.access.z }
 }
 
 export function gateOf(config: ScenarioConfig): GateConfig {
@@ -334,7 +349,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   // a way out at the far end leads towards the access road and ends short of it
   const beforeAccessZ = farExit && accessCfg ? accessCfg.z - EXIT_ROAD_GAP_M : Infinity
   const despawnZ = r3(Math.min(outerZ + DESPAWN_DZ, beforeAccessZ))
-  const queueHeadZ = r3(entryZ + 8)
+  const queueHeadZ = r3(entryZ + QUEUE_HEAD_DZ)
   const minX = Math.min(...stalls.map((s) => s.x)) - 3
   const maxX = Math.max(...stalls.map((s) => s.x)) + 3
   const holdingCount = Math.max(0, Math.floor(config.landside?.holding?.positions ?? 0))
@@ -670,7 +685,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     gate: {
       queueX,
       queueHeadZ,
-      spawnZ: r3(queueHeadZ + 12 * QUEUE_PITCH_M),
+      spawnZ: r3(queueHeadZ + QUEUE_RUNUP_M),
       kioskZ,
       entryZ,
       roadInZ,

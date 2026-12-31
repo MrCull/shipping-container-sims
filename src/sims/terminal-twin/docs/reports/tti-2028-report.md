@@ -2,6 +2,8 @@
 
 **Question.** The planned terminal has 22 yard blocks instead of 16 and 10 quay cranes instead of 8, and its trucks drive to the block ends (#601). What does that change for the same ships and trucks?
 
+Note (0.96.0, #614 and #615): trucks now queue clear of each other, see "Queue at the gate" at the end. The tables below are from 0.94.0.
+
 **Answer.** On the peak day the quay cranes make about 15 % more moves in 12 hours. On the normal day the ships do not need the extra cranes, and nothing changes that can be told from noise. A truck visit takes 1.5 to 2.5 minutes longer at the blocks than in today's truck area, but the queue at the gate is shorter on the peak day.
 
 The plan is public only in part. The assumed figures are listed on the start screen and in `terminals/tti-algeciras/layout.2028.ts`; sources: `knowledge-base/dk_ops__tti_algeciras_2028.md`.

@@ -122,6 +122,8 @@ export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'> & {
 export const MAST_ROAD_CLEARANCE_M = 4
 /** From the middle of the outer lane to the row of masts beside it (m). */
 const MAST_ROADSIDE_M = 7
+/** From the middle of the access road to the masts behind its other half, where trucks come the other way (m). */
+const MAST_ACROSS_ROAD_M = 13
 
 /** Distance from a point to the nearest line a truck can drive (m). */
 export function distanceToTruckPathM(g: LandsideGraph, x: number, z: number): number {
@@ -169,7 +171,7 @@ export function landsideMastSpots(g: LandsideGraph): [number, number][] {
     for (const x of sides) for (const z of evenly(from, g.exitRoad ? g.exitRoad.z - MAST_ROADSIDE_M : from + MAST_PITCH_M)) spots.push([x, z])
     if (g.exitRoad) for (const x of evenly(Math.min(sides[g.dir === 1 ? 1 : 0], g.exitRoad.toX), Math.max(sides[g.dir === 1 ? 1 : 0], g.exitRoad.toX))) spots.push([x, g.exitRoad.z + MAST_ROADSIDE_M])
   }
-  if (g.access) for (const x of g.dir === 1 ? evenly(east, g.access.fromX) : evenly(g.access.fromX, west)) spots.push([x, g.access.z + MAST_ROADSIDE_M])
+  if (g.access) for (const x of g.dir === 1 ? evenly(east, g.access.fromX) : evenly(g.access.fromX, west)) spots.push([x, g.access.z + MAST_ACROSS_ROAD_M])
   return spots.filter(([x, z]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M)
 }
 

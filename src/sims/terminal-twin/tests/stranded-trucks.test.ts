@@ -6,7 +6,7 @@
  * yardAllocation said "full" (never asked again) and drop-only trucks sent to a stall in a block with no room.
  */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, defaultHandlers, type Simulation } from '../engine'
+import { blockSpecs, createSimulation, defaultHandlers, parseYardSlotId, stackIndex, type Simulation } from '../engine'
 import { ScenarioBuilder } from '../scenario/builder'
 import type { ScenarioConfig } from '../scenario/types'
 
@@ -149,5 +149,42 @@ describe('a drop that meets "full" at its stall goes to another block (TT-184, 0
     })
     sim.runUntil()
     expect(sim.eventLog().filter((e) => e.type === 'TruckStallAssigned')).toHaveLength(1)
+  })
+})
+
+describe('a truck that brings a box and collects one, at a block whose only room is its yard reserve (#615)', () => {
+  /** One tier of 32 places, half of them kept free for reshuffles, the other half full of imports. */
+  const fullButForReserve = (): ScenarioConfig =>
+    new ScenarioBuilder('dual-at-full-block', 'Dual transaction, block full but for its reserve')
+      .hatch({ enabled: false })
+      .seed(8)
+      .quay(400, { mooringS: 60, unmooringS: 60 })
+      .sts('STS01', { gantryX: 60, groundPositions: 3 })
+      .vesselCall('V001', { name: 'Idle', sizeClass: 'feeder', discharge: 0, load: 0, maxSts: 1 })
+      .shcs(2)
+      .block('B01', { x: 20, bays: 4, tiers: 1, transferStalls: 2 })
+      .yardReserve(0.5)
+      .yardStart({ mode: 'prefilled', targetPct: 100, mix: { import: 100, export: 0, transshipment: 0 } })
+      .landside({
+        hourlyProfile: Array.from({ length: 24 }, () => 0),
+        importDwell: { kind: 'fixed', s: 60 },
+        exportWindow: { minBeforeEtaS: 3600, maxBeforeEtaS: 36000 },
+        exportsForLaterCalls: true,
+        gate: { inLanes: 2, outLanes: 2, inProcessingS: 30, outProcessingS: 20 },
+        scripted: [{ atS: 600, transaction: 'dual' }],
+      })
+      .endWhen({ simDurationS: 6000 })
+      .build()
+
+  it('drops its box in the reserve, gets the other one and leaves', () => {
+    const config = fullButForReserve()
+    const sim = createSimulation(config)
+    const reserved = blockSpecs(config)[0].reserved
+    expect(sim.query.yardSlots('B01').reduce((n, s) => n + s.span, 0)).toBe(reserved.filter((r) => !r).length) // no other room
+    expect(sim.runUntil().reason).toBe('ended')
+    expect(sim.firstError).toBeNull()
+    const stacked = sim.eventLog().flatMap((e) => (e.type === 'AscStacked' ? [parseYardSlotId(e.payload.yardSlotId)] : []))
+    expect(stacked.map((c) => reserved[stackIndex(blockSpecs(config)[0], c.bay, c.row)])).toEqual([true])
+    expect(sim.kpiReport().landside).toMatchObject({ trucksOut: 1, boxesDropped: 1, boxesPicked: 1 })
   })
 })

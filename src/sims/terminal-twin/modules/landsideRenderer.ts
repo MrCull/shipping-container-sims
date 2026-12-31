@@ -240,7 +240,9 @@ export class LandsideScene {
       const { z: az, fromX } = g.access
       const gx = g.gate.queueX
       const roadEnd = entryZ + 8 + 70 // where the gate approach pavement ends
-      road([{ x: fromX, z: az }, { x: gx, z: az }, { x: gx, z: roadEnd }])
+      road([{ x: fromX, z: az }, { x: gx, z: az }, { x: gx, z: roadEnd }], false)
+      // trucks keep to this half of it: the line between the two is on their left (#614)
+      strip(fromX, gx - dir * TRUCK_TURN_RADIUS_M, 0.15, az + w / 2, line, 0.06)
     }
     // the manoeuvring lanes, off the road: one apron from the bays to the road, and an edge line that opens where trucks turn on and off
     const apron = (x0: number, x1: number, z0: number, z1 = roadInZ - w / 2) => plane(x1 - x0, z1 - z0, (x0 + x1) / 2, (z0 + z1) / 2, asphalt, 0.05, true)

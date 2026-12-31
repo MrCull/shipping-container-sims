@@ -128,7 +128,11 @@ import { assertValidScenario } from '../scenario/validate'
 // closes. The TTI presets' first train comes with the first ship (08:30). Event-log hashes of scenarios with trains change.
 // 0.95.0 (#609): a way out at the far end (`gate.outAt`) in a yard made bigger in the settings: the exit road goes on past the out lanes, or is
 // left out where the gate reaches it. Event logs change only for such yards; presets and goldens do not.
-export const ENGINE_VERSION = '0.95.0'
+// 0.96.0 (#614, #615): trucks keep their distance in the queue before the gate and on the way into it (`engine/gateQueue.ts`), with slots 21 m
+// apart (19 before) that leave the turn off the access road free, and the head 3 m further from the lanes; TTI's trucks keep right on the
+// access road. A truck that brings a box and collects one may drop it in the yard reserve when its block has no other place. Event-log
+// hashes and goldens of every scenario with trucks change; others do not.
+export const ENGINE_VERSION = '0.96.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */
