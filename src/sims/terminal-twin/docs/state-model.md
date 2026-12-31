@@ -131,7 +131,7 @@ physical holder in the same reactor. `custodyHistory[0]` with `eventId: null` is
 ### Transit status, content status and dwell
 
 Derived, never stored, no event: `engine/transit.ts` (pure, exported from the barrel) `transitStatus(box, world)`,
-`contentStatus(box)`, `dwellS(box, now)`, `terminalArrivalS(box)`, `terminalExitS(box)`, `isTerminalCustody(kind)`.
+`contentStatus(box)`, `dwellS(box, now)`, `terminalArrivalS(box)`, `terminalExitS(box)`, `isTerminalCustody(custody)`.
 
 - **`TransitWorld`** supplies carrier state: `vesselStatus(vesselId)`, `truckStatus(truckId)` (undefined for an
   unknown carrier). The vessel comes from the slot id (`parseVesselSlotId`). Engine side: from `sim.query`; main

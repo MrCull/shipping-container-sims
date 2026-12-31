@@ -490,7 +490,12 @@ function startRun(ctx: EngineContext, trainId: string, run: ReturnType<typeof tr
   return { start, segments: [planSegment(trainId, 'x', run.segment.from, run.segment.to, start, TRAIN_DRIVE)] }
 }
 
-const wayInM = (ctx: EngineContext): number => layoutOf(ctx).trainM + APPROACH_M
+/** How far out a train appears and vanishes: past the trucks' way out too, however wide the yard is. */
+function wayInM(ctx: EngineContext): number {
+  const layout = layoutOf(ctx)
+  const crossing = railCrossingOf(layout, landsideGraphOf(ctx.config))
+  return Math.max(layout.trainM + APPROACH_M, crossing ? crossing.x1 + CROSSING_CLEAR_M - layout.trainX0 : 0)
+}
 
 /** The next train rolls in at its time, or as soon as the track is free. */
 function scheduleApproach(ctx: EngineContext): void {

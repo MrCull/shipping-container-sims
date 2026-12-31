@@ -107,7 +107,7 @@ export const CROSSING_CLEAR_M = 10
 /** [A] The first wagon stands at least this far from the middle of the nearest gate lane trucks come in by (m). */
 const GATE_CLEAR_M = 10
 /** [A] From the middle of the last track to the edge of a road beside it at least (m). */
-const TRACK_CLEAR_M = 5
+export const TRACK_CLEAR_M = 5
 
 const cache = new WeakMap<ScenarioConfig, RailLayout | null>()
 
@@ -200,7 +200,10 @@ export function railFitProblems(config: ScenarioConfig): string[] {
   const laneM = track.offX - track.onX
   const mostTractors = Math.floor((laneM - 2 * BAY_WAY_M) / TRACTOR_BAY_PITCH_M) + 1
   if (tractors.count > mostTractors) out.push(`the yard is too short for the bays of ${tractors.count} tractors, it has room for ${Math.max(0, mostTractors)}: add blocks or switch the trains off`)
-  const { trainX0, trainM, tracksZ } = build(config, graph) as RailLayout
+  const layout = build(config, graph) as RailLayout
+  const { trainX0, trainM, tracksZ } = layout
+  const served = new Set(Array.from({ length: config.rail.wagons }, (_, k) => wagonSection(layout, k)))
+  if (served.size < config.rail.stackers) out.push(`a train of ${config.rail.wagons} wagons is too short for ${config.rail.stackers} reach stackers with ${tractors.count} tractors: ${config.rail.stackers - served.size} of them would have no wagon beside it`)
   const roadZ = Math.min(graph.exitRoad?.z ?? Infinity, graph.access?.z ?? Infinity) - ROAD_HALF_WIDTH_M
   const overM = Math.max(...tracksZ) + TRACK_CLEAR_M - roadZ
   if (overM > 0) out.push(`the blocks are ${Math.ceil(overM)} m too long: the tracks behind them would lie on the trucks' way out. Use fewer bays or switch the trains off`)

@@ -214,6 +214,7 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 | `measurementWarmUpS` negative or not a finite number | `setup.check.measurementWarmUp` | yes |
 | instant quay with no STS, instant yard with no blocks, yard off with asc/landside on | `modeNoSts modeNoBlocks modeYardOff` | yes |
 | `gate.outAt: 'far-end'` with blocks so long that the gate reaches the access road (72 bays at TTI 2028) | `setup.check.wayOut` | yes |
+| trains (`railProblems`, `engine/railLayout.ts#railFitProblems`): who carries the boxes, truck places for tractors, and room for bays, train and tracks | `setup.check.rail` | yes |
 | container props, ROB (`validateRob`), ordering, stowSequence | `setup.check.containerProps` | no |
 | dwell median <= 0; empty pool count < 0 | `setup.check.dwell`; `setup.check.pool` | no |
 | warnings: vessel LOA > quay (`tooLong`), block X off quay (`blockOffQuay`), above `STRESS_SCALE` (sts 12, blocks 24, bays 60, shc 40, vessels 20, trucks/h 250) (`heavy`), both a `warmup` start and `measurementWarmUpS` (`warmUpOverridden`: the measurement warm-up is used) | | never |

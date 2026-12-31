@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
                 #{{ e.id }}
               </button>
               {{ elapsed(e.t) }}
-              <span :title="e.type">{{ eventWords(e.type, eventsAbout) }}</span>
+              <span :title="e.type">{{ eventWords(e.type, eventsAbout, e.subjects.equipment) }}</span>
             </li>
           </ol>
         </template>

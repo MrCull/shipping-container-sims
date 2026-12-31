@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { buildLandsideGraph, createSimulation, isRailTractorId, landsideGraphOf, landsideRoute, LOCOMOTIVE_M, positionAt, railCrossingOf, railLayoutOf, terminalExitS, type EngineEvent, type EventOf, type MotionSegment } from '../engine'
 import { collectTrains } from '../modules/trains'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
+import { composeScenario } from '../scenario/compose'
 import { railWithShuttles } from '../scenario/railSetup'
 import { validateScenario } from '../scenario/validate'
 import { presets } from '../terminals/presets'
@@ -131,7 +132,7 @@ describe('a train served by tractors at the block ends', () => {
     expect(fetching).toBeGreaterThan(0)
   })
 
-  it('leaves the tractors out of the waits of the trucks', () => {
+  it('leaves the tractors out of every figure of the trucks', () => {
     const own = (id: string | null | undefined): id is string => !!id && !isRailTractorId(id)
     const allocated = of(events, 'TruckStallAssigned').filter((e) => own(e.payload.truckId)).map((e) => e.payload.waitedS)
     const waits = of(events, 'TruckAtStall').filter((e) => own(e.payload.truckId)).map((at) => {
@@ -143,6 +144,36 @@ describe('a train served by tractors at the block ends', () => {
     expect(stallAllocWaitS.mean).toBeCloseTo(mean(allocated), 1)
     expect(stallAllocWaitS.max).toBeCloseTo(Math.max(...allocated), 1)
     expect(stallWaitS.mean).toBeCloseTo(mean(waits), 1)
+
+    const { boxesDropped, boxesPicked, serviceS, road } = sim.kpiReport().landside!
+    const byTruck = sim.query.containers().flatMap((c) => c.custodyHistory.filter((r) => r.owner.kind === 'truck' && !isRailTractorId(r.owner.id)))
+    expect(boxesDropped + boxesPicked).toBe(byTruck.length)
+    expect(serviceS).toBeCloseTo(mean(of(events, 'TruckInterchangeDone').filter((e) => own(e.payload.truckId)).map((e) => e.payload.serviceS)), 1)
+    // trucks on the roads inside: +1 when one sets off, -1 when it is there
+    let [inside, most, area, last] = [0, 0, 0, 0]
+    for (const e of events) {
+      const d = e.type === 'TruckRoutingToStall' || e.type === 'TruckRoutingToExit' ? 1 : e.type === 'TruckAtStall' || e.type === 'TruckGateOut' ? -1 : 0
+      if (d === 0 || !own((e.payload as { truckId: string }).truckId)) continue
+      area += inside * (e.t - last)
+      last = e.t
+      inside += d
+      most = Math.max(most, inside)
+    }
+    expect(road.maxTrucks).toBe(most)
+    expect(road.meanTrucks).toBeCloseTo(area / sim.now, 2)
+    // the hourly series are counted on their own, from the events
+    const { series } = sim.kpiSeries()
+    const total = (id: string) => series[id].entities.terminal.total!
+    expect(total('landside.stall-wait-s')).toBeCloseTo(mean(waits), 1)
+    expect(total('landside.road-trucks')).toBeCloseTo(area / sim.now, 2)
+  })
+
+  it('spreads the waits over the trucks alone while a tractor waits too', () => {
+    const run = createSimulation(config())
+    run.runUntil({ predicate: (e) => e.t > 6000 && run.query.trucks().some((x) => x.tractor && x.status === 'waiting-for-stall') && run.query.trucks().every((x) => x.tractor || x.status !== 'waiting-for-stall') })
+    expect(run.query.trucks().some((x) => x.tractor && x.status === 'waiting-for-stall')).toBe(true)
+    const waited = of(run.eventLog(), 'TruckStallAssigned').filter((e) => !isRailTractorId(e.payload.truckId)).map((e) => e.payload.waitedS)
+    expect(run.kpiReport().landside!.stallAllocWaitS.mean).toBeCloseTo(waited.reduce((a, x) => a + x, 0) / waited.length, 1)
   })
 
   it('shows its figures: the boxes on trailers, and trucks apart from tractors', () => {
@@ -194,6 +225,17 @@ describe('the setting', () => {
     const { onX } = buildLandsideGraph(c).track!
     c.yard!.blocks.reverse()
     expect(buildLandsideGraph(c).track!.onX).toBe(onX)
+  })
+
+  it('brings a train in from beyond the way out, however wide the yard is, and gives every stacker wagons', () => {
+    const c = composeScenario(presets[TTI_2028_PRESET_NAME]!(), { overrides: { quayLengthM: 1500, derive: true }, yard: { blocks: Array.from({ length: 40 }, () => ({ bays: 45, tiers: 5, wtpPads: 5, transferStalls: 5 })), asc: presets[TTI_2028_PRESET_NAME]!().kinematics.asc! } })
+    expect(validateScenario(c).errors).toEqual([])
+    const layout = railLayoutOf(c)!
+    const sim = createSimulation(c)
+    sim.runUntil({ eventType: 'TrainApproaching' })
+    const [from] = of(sim.eventLog(), 'TrainApproaching')[0].payload.segments
+    expect(layout.trainX0 + from.from).toBeGreaterThan(railCrossingOf(layout, landsideGraphOf(c))!.x1 + 5)
+    expect(errors((x) => Object.assign(x.rail!, { wagons: 2, stackers: 3, carriers: { kind: 'tractors', count: 6 } }))).toContain('no wagon')
   })
 
   it('stops a train nearer to the gate than its bays where its locomotive would stand on the way out', () => {

@@ -3,7 +3,7 @@
  * truck place and landside pad, the carriers' parking bays and a stop line in front of every truck place. Pure: flat
  * pieces for the scene to paint. The trucks' side of the area is drawn with the other truck roads (`landsideRenderer.ts`).
  */
-import type { LandCarrierGraph, RailLayout } from '../engine'
+import { TRACK_CLEAR_M, type LandCarrierGraph, type RailLayout } from '../engine'
 import { SHC } from './equipmentDims'
 import { stencilNumber } from './truckPlaceSigns'
 
@@ -39,7 +39,7 @@ export function railGround(rail: RailLayout, fromZ: number): GroundPiece[] {
   const add = (kind: GroundPiece['kind'], x: number, z: number, w: number, d: number) => out.push({ kind, x, z, w, d })
   const row = rail.rowOf.flat()
   const [a, b] = [Math.min(row[0].x - ROW_WAY_M, rail.trainX0 - 8), Math.max(row[row.length - 1].x + ROW_WAY_M, rail.trainX0 + rail.trainM + 30)]
-  const padS = rail.tracksZ[rail.tracksZ.length - 1] + 5
+  const padS = rail.tracksZ[rail.tracksZ.length - 1] + TRACK_CLEAR_M
   add('apron', (a + b) / 2, (fromZ + padS) / 2, b - a, padS - fromZ)
   // nobody on foot comes nearer to a train than this line
   add('warning', (a + b) / 2, rail.trackZ - CLEAR_OF_TRAIN_M, b - a, LINE_M)

@@ -42,7 +42,7 @@ Reviewed with `/code-review` (#609), `main` with London Gateway merged in, findi
 - `engine/transit.ts#isTerminalCustody` takes the whole custody (`{ kind, id }`) here, not the kind alone.
 - TTI's truck park and scrub start at z = 525 here (`terminals/tti-algeciras/townscape.ts`), clear of the tracks.
 - One rail area per terminal. A second one would make `LandsideGraph.track` and `RailLayout` lists. A cassette would be a third kind of `rail.carriers`.
-- `ENGINE_VERSION` stays 0.94.0 in both: the new settings are optional and no old event log moves.
+- `ENGINE_VERSION` is 0.96.0 with the trains (#600): TTI 2028's own event logs change, no golden does.
 
 ## Known and open
 

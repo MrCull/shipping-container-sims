@@ -14,11 +14,14 @@ it.each([
   ['AscRoutingToWtp', undefined, 'Yard crane routing to pad'],
   ['StsLoadStarted', 'Vessel', 'STS load started'],
   ['VesselBerthed', 'Vessel', 'Berthed'],
-  ['TruckRoutingToTrack', undefined, 'Rail tractor routing to track'],
-  ['TruckAtTrack', 'Truck', 'At track'],
-  ['TruckRoutingToExit', undefined, 'Truck routing to exit'],
   ['DecisionRequested', 'Sts', 'Decision requested'],
 ])('event %s in the panel of %s reads "%s"', (type, about, words) => expect(eventWords(type, about)).toBe(words))
+
+it('names a rail tractor as one, not as a truck', () => {
+  expect(eventWords('TruckRoutingToStall', undefined, ['TT3'])).toBe('Rail tractor routing to stall')
+  expect(eventWords('TruckRoutingToStall', undefined, ['T0003'])).toBe('Truck routing to stall')
+  expect(eventWords('TruckAtTrack', 'Truck', ['TT3'])).toBe('At track')
+})
 
 it('knows the machine of a panel by its id', () => {
   const of = (id: string, kind = 'equipment') => eventMachine({ id, kind })
