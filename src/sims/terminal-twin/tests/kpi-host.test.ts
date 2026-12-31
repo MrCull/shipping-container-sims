@@ -3,14 +3,23 @@
  * same seed, same numbers (TT-07 acceptance).
  */
 import { describe, expect, it, vi } from 'vitest'
-import { createSimulation, exportRun, headlineKpis, highlightsOf } from '../engine'
+import { createSimulation, exportRun, headlineKpis, highlightsOf, type KpiReport } from '../engine'
 import { runCli } from '../cli/runCli'
 import { fixtures } from '../scenario/fixtures'
-import * as kpis from '../engine/kpis'
 import { createEngineHost } from '../worker/engineHost'
 import type { WorkerReply, WorkerRequest } from '../worker/protocol'
 
-vi.mock('../engine/kpis', { spy: true })
+const reports = vi.hoisted(() => ({ built: 0 }))
+vi.mock('../engine/kpis', async (original) => {
+  const real = await original<{ buildKpiReport: (...args: unknown[]) => unknown }>()
+  return {
+    ...real,
+    buildKpiReport: (...args: unknown[]) => {
+      reports.built++
+      return real.buildKpiReport(...args)
+    },
+  }
+})
 
 const FIXTURE = 'asc-1sts-10-boxes-1block'
 
@@ -62,12 +71,12 @@ describe('KPI over the worker protocol', () => {
   })
 
   it('counts moves and vessels in the engine info without building the report (it runs after every request, #602)', async () => {
-    const report = vi.mocked(kpis.buildKpiReport)
-    report.mockClear()
+    reports.built = 0
     const call = await hostRun()
     const { info } = await call({ op: 'advance', to: 1e6 })
-    expect(report).not.toHaveBeenCalled()
-    const full = (await call({ op: 'query', kind: 'kpis' })).result as kpis.KpiReport
+    expect(reports.built).toBe(0)
+    const full = (await call({ op: 'query', kind: 'kpis' })).result as KpiReport
+    expect(reports.built).toBe(1)
     expect(full.movesCompleted).toBeGreaterThan(0)
     expect([info.movesCompleted, info.vesselsCompleted]).toEqual([full.movesCompleted, full.vesselsCompleted])
   })
