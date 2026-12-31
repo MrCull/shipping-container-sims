@@ -40,6 +40,9 @@ const PIECE_M = 40
 
 export const cassettesOf = (config: Pick<ScenarioConfig, 'rail'>): RailCassettesConfig | null => (config.rail?.carriers?.kind === 'cassettes' ? config.rail.carriers : null)
 
+/** The stands (0 based, along the row) under whose cassettes the tractors stand at the start. */
+export const parkedTractors = (tractors: number, stands: number): number[] => Array.from({ length: tractors }, (_, i) => Math.floor(((i + 0.5) * stands) / tractors))
+
 export interface GantryYard extends RailGantriesConfig {
   /** Towards the gate along X. */
   towardsGate: 1 | -1
@@ -63,6 +66,12 @@ export function yardPoint(yard: GantryYard, x: number, z: number): { x: number; 
   return { x: yard.x + along * Math.cos(turn) - inland * Math.sin(turn), z: yard.z + along * Math.sin(turn) + inland * Math.cos(turn) }
 }
 
+/** Where something on or along the tracks lies: `x` along them, `z` landside, both on the engine's flat map. */
+export function trackPoint(yard: GantryYard, x: number, z: number): { x: number; z: number } {
+  const [along, inland, turn] = [x - yard.x, z - yard.z, -trackYaw(yard)]
+  return { x: yard.x + along * Math.cos(turn) - inland * Math.sin(turn), z: yard.z + along * Math.sin(turn) + inland * Math.cos(turn) }
+}
+
 /** The way a vehicle on the flat map really faces at a place (yaw: 0 = +X, turning towards -Z). */
 export function yardYaw(yard: GantryYard, x: number, z: number, yaw: number): number {
   const h = 0.05
@@ -72,7 +81,7 @@ export function yardYaw(yard: GantryYard, x: number, z: number, yaw: number): nu
   return yaw + Math.atan2(Math.sin(turned - yaw), Math.cos(turned - yaw))
 }
 
-/** The angle of the tracks (yaw), and of a cassette on its stand, cab end forward. */
+/** The angle of the tracks (yaw), and of a cassette on its stand to them (degrees). */
 export const trackYaw = (yard: GantryYard): number => (-yard.towardsGate * yard.turnDeg * Math.PI) / 180
 export const STAND_TURN_DEG = 45
 

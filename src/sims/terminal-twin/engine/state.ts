@@ -11,7 +11,7 @@ import { HASH_SEED, type HashState } from './hash'
 import type { MotionSegment } from './kinematics'
 import { createHatchPanels, hatchEnabled, hatchLaydownProblems } from './hatch'
 import { laneGraphOf, validateLaneLayout } from './laneGraph'
-import { cassettesOf } from './cassetteYard'
+import { cassettesOf, parkedTractors } from './cassetteYard'
 import { cassetteId, cassetteTractorId, hasLandside, landsideGraphOf, railTractorId } from './landsideGraph'
 import { DAY_S, kpiClockOf } from './kpi/clock'
 import { landCarrierGraphOf } from './landCarrierGraph'
@@ -1451,9 +1451,9 @@ function initRail(state: SimState, config: ScenarioConfig, seed: number): void {
 function parkTractors({ tractors }: { tractors: number }, layout: RailLayout): NonNullable<RailState['tractors']> {
   const row = layout.rowOf.flat()
   return Object.fromEntries(
-    Array.from({ length: tractors }, (_, i) => {
+    parkedTractors(tractors, row.length).map((stand, i) => {
       const id = cassetteTractorId(i)
-      return [id, { id, status: 'free', nodeId: `ls:${row[Math.floor(((i + 0.5) * row.length) / tractors)].id}`, cassetteId: null, motion: [], trips: 0 }]
+      return [id, { id, status: 'free', nodeId: `ls:${row[stand].id}`, cassetteId: null, motion: [], trips: 0 }]
     }),
   )
 }

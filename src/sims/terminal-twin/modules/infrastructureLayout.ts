@@ -5,7 +5,7 @@
  * Scene axes: quay along +x, water towards -z, up +y. Gate modules face +Z (the direction a truck drives):
  * inbound and out-of-gauge lanes are yawed pi (trucks drive -Z), outbound lanes are not.
  */
-import { apronLayout, ascSpanM, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, stacksEndZ, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
+import { apronLayout, ascSpanM, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, stacksEndZ, trackPoint, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { ASC, STS } from './equipmentDims'
 import type { InfraKey } from './infrastructureAssets'
@@ -176,10 +176,17 @@ export function landsideMastSpots(g: LandsideGraph): [number, number][] {
 /** From the middle of the last track to the masts behind it (m). */
 const MAST_BEHIND_TRACK_M = 6.5
 
+const MAST_BEHIND_GANTRY_M = 3.5
+
 /** A row of masts behind the tracks, along the train and its locomotive. */
 export function railMastSpots(rail: RailLayout, g: LandsideGraph | null): [number, number][] {
   const z = rail.tracksZ[rail.tracksZ.length - 1] + MAST_BEHIND_TRACK_M
-  const spots = evenly(rail.trainX0 - 10, rail.trainX0 + rail.trainM + 40).map((x): [number, number] => [x, z])
+  const spots = evenly(rail.trainX0 - 10, rail.trainX0 + rail.trainM + 40).map((x): [number, number] => {
+    if (!rail.gantries) return [x, z]
+    // behind the gantries' landside legs
+    const at = trackPoint(rail.gantries, x, z + MAST_BEHIND_GANTRY_M)
+    return [at.x, at.z]
+  })
   return g ? spots.filter(([x]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M) : spots
 }
 

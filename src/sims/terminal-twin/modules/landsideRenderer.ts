@@ -8,9 +8,10 @@
  */
 import * as THREE from 'three'
 import { withGroundDetail } from './groundDetail'
+import { cassetteYardGround } from './cassetteYardGround'
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { ROAD_HALF_WIDTH_M, roadLine, TRUCK_DECK_M, TRUCK_FRONT_M, TRUCK_TURN_RADIUS_M } from '../engine'
+import { isCassetteId, isCassetteTractorId, ROAD_HALF_WIDTH_M, roadLine, TRUCK_DECK_M, TRUCK_FRONT_M, TRUCK_TURN_RADIUS_M } from '../engine'
 import { TRUCK, TRUCK_BAY } from './equipmentDims'
 import { LevelCrossingView } from './levelCrossing'
 import type { SceneModel } from './sceneModel'
@@ -292,7 +293,17 @@ export class LandsideScene {
         for (const p of shelterParts(i + 1)) slab(p.w, p.h, p.d, x + p.x, p.y, z + p.z, { steel, pane, yellow, line }[p.of])
       })
     }
-    if (g.track) {
+    if (this.model.rail?.gantries) {
+      const steel = this.track(new THREE.MeshStandardMaterial({ color: '#8b8f92', roughness: 0.35, metalness: 0.8 }))
+      const concrete = this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#8f8e88', roughness: 0.95 }), 'asphalt'))
+      const paint = { paving: [asphalt, 0.045], concrete: [concrete, 0.055], line: [line, 0.07], yellow: [yellow, 0.07], steel: [steel, 0.08] } as const
+      for (const p of cassetteYardGround(g, this.model.rail)) {
+        const geo = new THREE.PlaneGeometry(p.w, p.d).rotateX(GROUND_ROTATION_X).rotateY(p.yaw)
+        const [mat, y] = paint[p.kind]
+        batch.add(geo, mat, { x: p.x, y, z: p.z }, { receiveShadow: p.kind === 'paving' || p.kind === 'concrete' })
+        geo.dispose()
+      }
+    } else if (g.track) {
       // #600: the tractors' lane beside the track, off the road behind the last block and on again before the first, and a bay each
       const { laneZ, onX, offX, bays } = g.track
       road([{ x: offX - 14, z: roadInZ }, { x: offX, z: roadInZ }, { x: offX, z: laneZ }, { x: onX, z: laneZ }, { x: onX, z: roadInZ }, { x: onX + 14, z: roadInZ }])
@@ -387,6 +398,7 @@ export class LandsideScene {
     const lods = { lod0: 0, lod1: 0, lod2: 0 }
     const seen = new Set<string>()
     for (const id of model.truckIds) {
+      if (isCassetteId(id) || isCassetteTractorId(id)) continue // `cassetteFleet.ts`
       const pose = model.truckPose(id, t)
       let meshes = this.trucks.get(id)
       if (!meshes) {
