@@ -38,6 +38,9 @@ const SHOTS = [
   { id: 'small', scenario: 'Small automated', hour: 5, simHours: 5.5, pose: { target: { x: 118, y: 26, z: -10 }, distance: 205, azimuth: 3.8, polar: 1.4 } },
   { id: 'normal', scenario: 'TTI Algeciras baseline', hour: 0, simHours: 12, pose: { target: { x: 450, y: 32, z: 0 }, distance: 300, azimuth: 2.55, polar: 1.42 } },
   { id: 'peak', scenario: 'TTI Algeciras, peak day', hour: 3, simHours: 16, pose: { target: { x: 500, y: 38, z: 10 }, distance: 340, azimuth: 2.55, polar: 1.42 } },
+  // the planned terminal: trucks at the ends of the new blocks, then the new quay cranes and blocks from the south
+  { id: 'tti-2028-normal', scenario: 'TTI Algeciras 2028, normal day', hour: 6, simHours: 4, pose: { target: { x: 745, y: 6, z: 425 }, distance: 150, azimuth: 0.75, polar: 1.28 } },
+  { id: 'tti-2028-peak', scenario: 'TTI Algeciras 2028, peak day', hour: 6, simHours: 4, pose: { target: { x: 640, y: 20, z: 110 }, distance: 400, azimuth: 2.2, polar: 1.33 } },
   { id: 'home', scenario: 'TTI Algeciras, peak day', hour: 1, simHours: 16, cover: true, pose: { target: { x: 450, y: 10, z: 0 }, distance: 260, azimuth: 2.55, polar: 1.3 } },
 ]
 

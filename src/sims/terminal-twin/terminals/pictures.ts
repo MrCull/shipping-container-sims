@@ -7,6 +7,10 @@ import peak from '../assets/menu/peak.webp?url'
 import peakCard from '../assets/menu/peak-card.webp?url'
 import small from '../assets/menu/small.webp?url'
 import smallCard from '../assets/menu/small-card.webp?url'
+import tti2028Normal from '../assets/menu/tti-2028-normal.webp?url'
+import tti2028NormalCard from '../assets/menu/tti-2028-normal-card.webp?url'
+import tti2028Peak from '../assets/menu/tti-2028-peak.webp?url'
+import tti2028PeakCard from '../assets/menu/tti-2028-peak-card.webp?url'
 import { placeOf } from './catalogue'
 
 export interface MenuArt {
@@ -20,6 +24,8 @@ const DEFAULT_ART: MenuArt = { full: normal, card: normalCard }
 const ART: Record<string, MenuArt> = {
   'tti-algeciras/today/normal-day': DEFAULT_ART,
   'tti-algeciras/today/peak-day': { full: peak, card: peakCard },
+  'tti-algeciras/2028/normal-day': { full: tti2028Normal, card: tti2028NormalCard },
+  'tti-algeciras/2028/peak-day': { full: tti2028Peak, card: tti2028PeakCard },
   'small/today/normal-day': { full: small, card: smallCard },
 }
 

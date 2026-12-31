@@ -22,7 +22,7 @@ export const TTI_TEXTS = {
   'terminal.tti2028.assumed.blocks': 'The six new blocks stand south of the others and have the same size. They hold 896 more reefers.',
   'terminal.tti2028.assumed.cranes': 'The two new quay cranes are of the largest class.',
   'terminal.tti2028.assumed.shuttles': '29 shuttle carriers: the 23 of today and six more.',
-  'terminal.tti2028.assumed.trucks': 'Every block serves trucks, with five places each. In the real plan the new blocks start.',
+  'terminal.tti2028.assumed.trucks': 'Every block serves trucks, with five places each. The real plan starts with the new blocks.',
   'terminal.tti2028.assumed.traffic': 'Ships, trucks and the boxes in the yard are those of today.',
   'terminal.tti2028.assumed.trains': 'Trains are not in this version yet.',
 } as const
