@@ -133,6 +133,8 @@ export function* prefillSteps(
     spec,
     capacity: spec.bays * spec.rows * spec.tiers,
     used: 0,
+    /** Of `used`, the cells beside the reefer racks. */
+    besideRacks: 0,
     heights: new Array<number>(spec.bays * spec.rows).fill(0),
     tops: new Array<string | null>(spec.bays * spec.rows).fill(null),
     spans: new Array<number>(spec.bays * spec.rows).fill(0),
@@ -169,7 +171,7 @@ export function* prefillSteps(
       const first = firstRackBay(b.spec) - 1
       const bays = box.reefer ? b.spec.bays - first : first
       const tiers = box.reefer ? REEFER_MAX_TIERS : b.spec.tiers
-      const used = b.heights.slice(...(box.reefer ? [first * b.spec.rows] : [0, first * b.spec.rows])).reduce((n, h) => n + h, 0)
+      const used = box.reefer ? b.besideRacks : b.used - b.besideRacks
       return bays > 0 ? used / (bays * b.spec.rows * tiers) : 1
     }
     // lowest fill first (a grouped box: the blocks that hold its group first); a block without a legal slot passes the box on
@@ -220,6 +222,7 @@ export function* prefillSteps(
       }
       if (view) b.groups.set(key, (b.groups.get(key) ?? 0) + span)
       b.used += span
+      if (cell.bay >= firstRackBay(b.spec)) b.besideRacks += span
       if (spreadKey) b.spreadCells.set(spreadKey, cells(b) + span)
       const placement: ExportPlacement = { containerId: box.id, vesselId: box.vesselId, size: box.size, blockId: b.spec.id, slotId, bay: cell.bay, row: cell.row, tier: cell.tier, span }
       out.placements.push(placement)

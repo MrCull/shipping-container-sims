@@ -157,11 +157,18 @@ export function fillFor(b: Pick<ReeferPlaces, 'bays' | 'reeferRacks'> & { rows: 
 
 /** `reservedStacksOf` for a block with racks: the share of the places beside them and of the others each, in pairs that line up with the racks. */
 function reservedOf(bays: number, racks: number, share: number): boolean[] {
-  const beside = BAYS_PER_RACK * racks
-  if (racks === 0 || share <= 0) return reservedStacksOf(bays, BLOCK_ROWS, share)
-  const part = (n: number) => (n > 0 ? Object.assign(new Array<boolean>(n * BLOCK_ROWS).fill(false), reservedStacksOf(n, BLOCK_ROWS, share)) : [])
-  return [...part(bays - beside), ...part(beside)]
+  const key = `${bays}|${racks}|${share}`
+  let out = reservedCache.get(key)
+  if (!out) {
+    const beside = BAYS_PER_RACK * racks
+    const part = (n: number) => (n > 0 ? Object.assign(new Array<boolean>(n * BLOCK_ROWS).fill(false), reservedStacksOf(n, BLOCK_ROWS, share)) : [])
+    out = racks === 0 || share <= 0 ? reservedStacksOf(bays, BLOCK_ROWS, share) : [...part(bays - beside), ...part(beside)]
+    reservedCache.set(key, out)
+  }
+  return out.slice()
 }
+/** `blockSpecs` is asked for many times an event and a terminal has few shapes of block. */
+const reservedCache = new Map<string, boolean[]>()
 
 export function blockSpec(config: ScenarioConfig, block: BlockConfig): BlockSpec {
   const apron = apronLayout(config)
