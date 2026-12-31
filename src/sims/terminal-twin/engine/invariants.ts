@@ -15,12 +15,12 @@
  * `reads`. When a ticket adds a new custody owner kind, extend `custodyHolders`
  * and `heldAt`.
  */
-import { boomAngleAt, type MotionSegment } from './kinematics'
+import { boomAngleAt, positionAt, type MotionSegment } from './kinematics'
 import { laneGraphOf } from './laneGraph'
 import { halfPlaceId, isPlaceFree, parsePlaceId } from './twinPositions'
 import { hasLandside, landsideGraphOf } from './landsideGraph'
 import { CARRIER_CLEAR_M, isLandPadId, landCarrierGraphOf, landCarrierPositionAt } from './landCarrierGraph'
-import { parseWagonPlaceId, railLayoutOf } from './railLayout'
+import { GANTRY_M, parseWagonPlaceId, railLayoutOf } from './railLayout'
 import { trainBoxToPlace, trainPlanProblems, trainWagons } from './trainPlan'
 import { overlappingNewReservations, overlappingReservations } from './reservations'
 import type { EngineEvent } from './events'
@@ -37,6 +37,7 @@ import {
   type CustodyRef,
   type HatchPanelState,
   type SimState,
+  type StackerState,
   type TruckState,
   type VesselSlotState,
   type YardSlotState,
@@ -108,6 +109,13 @@ export interface Invariant {
    */
   check(state: SimState, config: ScenarioConfig, scope?: InvariantScope): string[]
   scoped?: true
+}
+
+/** Where a rail gantry stands along the tracks (x). */
+function alongAt(gantry: StackerState, t: number): number {
+  const moves = gantry.motion.filter((s) => s.axis === 'x')
+  const begun = moves.filter((s) => s.t0 <= t)
+  return begun.length > 0 ? positionAt(begun[begun.length - 1], t) : (moves[0]?.from ?? gantry.x)
 }
 
 const refKey = (r: CustodyRef) => `${r.kind}:${r.id}`
@@ -1585,6 +1593,44 @@ export const INVARIANTS: Invariant[] = [
         const placed = Object.entries(t.wagonBoxes).map(([id, containerId]) => ({ ...parseWagonPlaceId(id), containerId }))
         const boxes = new Map(placed.map((p) => [p.containerId, trainBoxToPlace(state.containers[p.containerId])]))
         for (const m of trainPlanProblems(train, boxes, placed)) messages.push(`${t.id}: ${m}`)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rail.gantry-order',
+    reads: ['equipment', 'time'],
+    description: `The rail gantries (#602) share one pair of rails: they keep their order along the tracks, their middles at least ${GANTRY_M} m apart.`,
+    check(state, config) {
+      const messages: string[] = []
+      if (!config.rail?.gantries || !state.rail) return messages
+      const at = Object.values(state.rail.stackers).map((g) => ({ id: g.id, x: alongAt(g, state.now) }))
+      for (let i = 1; i < at.length; i++) {
+        const gapM = at[i].x - at[i - 1].x
+        if (gapM < GANTRY_M - 1e-6) messages.push(`${at[i - 1].id} (${at[i - 1].x.toFixed(1)} m) and ${at[i].id} (${at[i].x.toFixed(1)} m) are ${gapM.toFixed(1)} m apart`)
+      }
+      return messages
+    },
+  },
+  {
+    id: 'rail.cassette-towed',
+    reads: ['equipment'],
+    description: 'A cassette (#602) cannot drive: it is on the road only with a tractor under it, a tractor has one cassette at a time, and the two name each other.',
+    check(state) {
+      const messages: string[] = []
+      const tractors = state.rail?.tractors
+      if (!tractors) return messages
+      for (const t of Object.values(tractors)) {
+        const cassette = t.cassetteId === null ? null : state.trucks[t.cassetteId]?.tractor?.cassette
+        if (t.status === 'free' ? t.cassetteId !== null : cassette?.tractorId !== t.id) messages.push(`${t.id} is ${t.status} with ${t.cassetteId ?? 'no cassette'}, which names ${cassette?.tractorId ?? 'no tractor'}`)
+      }
+      for (const id in state.trucks) {
+        const truck = state.trucks[id]
+        const cassette = truck.tractor?.cassette
+        if (!cassette) continue
+        const tractor = cassette.tractorId === null ? null : tractors[cassette.tractorId]
+        if (tractor && tractor.cassetteId !== id) messages.push(`${id} names ${tractor.id}, which has ${tractor.cassetteId ?? 'no cassette'}`)
+        if ((truck.status === 'routing-to-stall' || truck.status === 'routing-to-track') && tractor?.status !== 'towing') messages.push(`${id} is ${truck.status} without a tractor under it`)
       }
       return messages
     },

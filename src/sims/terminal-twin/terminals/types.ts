@@ -62,7 +62,7 @@ export interface TerminalLayout {
   /** SHC queue areas (TT-R12). */
   queueAreas: { stsCapacity: number; blockCapacity: number }
   /** `outAt`: where trucks leave, see `GateConfig.outAt`; absent = beside the way in. */
-  gate: Pick<GateConfig, 'inLanes' | 'outLanes' | 'outAt' | 'end' | 'distanceM' | 'oogLane'>
+  gate: Pick<GateConfig, 'inLanes' | 'outLanes' | 'outAt' | 'end' | 'distanceM' | 'runupM' | 'oogLane'>
   /** `stepped`: the truck road follows the ends of the blocks past a wide gap (`LandsideConfig.truckRoad`). */
   truckRoad?: 'straight' | 'stepped'
   /** Truck places beside the gate, served by shuttle carriers (#577); absent = trucks are served at the block ends. */

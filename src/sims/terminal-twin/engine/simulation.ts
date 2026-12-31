@@ -32,6 +32,7 @@ import { emptiesReactors } from './subsystems/empties'
 import { transshipmentReactors } from './subsystems/transshipment'
 import { shcReactors } from './subsystems/shc'
 import { predictedReady, type PredictedReady } from './predictions'
+import { cassetteReactors } from './subsystems/cassettes'
 import { landsideReactors } from './subsystems/landside'
 import { landCarrierReactors } from './subsystems/landCarriers'
 import { trainReactors } from './subsystems/trains'
@@ -135,7 +136,7 @@ export const ENGINE_VERSION = '0.96.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
-const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, landCarrierReactors, warmUpReactors]
+const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, cassetteReactors, landCarrierReactors, warmUpReactors]
 
 export interface SimulationOptions {
   /** Overrides `config.seed`. */

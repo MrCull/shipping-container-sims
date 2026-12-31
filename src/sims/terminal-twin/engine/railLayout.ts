@@ -12,11 +12,15 @@
  * With terminal tractors (`rail.carriers`, #600) the row is not on the ground: its places are the bays where the tractors' trailers
  * stand (`LandsideGraph.track`), and the stackers lift between trailer and wagon.
  *
+ * With rail gantries (`rail.gantries`, #602) the row and all the tracks lie under them, and trains use every track. The places of the row
+ * are the stands of the cassettes (`cassetteYard.ts`), also on the engine's flat map.
+ *
  * A wagon has decks (one, or two on a well wagon) and each deck has 20 ft lengths. Loading, drawing and the rules read the
  * wagon type, so a double-stacked train is no special case.
  */
 import type { ContainerSize, RailConfig, ScenarioConfig, WagonType } from '../scenario/types'
 import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
+import { cassettesOf, gantryYardOf, LANE_A_M, type GantryYard } from './cassetteYard'
 import { landCarrierGraphOf, type LandPadLayout } from './landCarrierGraph'
 import { BAY_WAY_M, buildLandsideGraph, hasLandside, landsideGraphOf, railTractorsOf, ROAD_HALF_WIDTH_M, TRACTOR_BAY_PITCH_M, type LandsideGraph } from './landsideGraph'
 
@@ -51,6 +55,13 @@ export const RAIL_TOP_M = 0.2
 export const REACH_OUT_M = 3.6
 export const STACKER_TRAVEL_M = 3.4
 
+/** [A] A rail gantry's trolley at the start (m landside of the first track), and the height it carries a box at, clear of loaded wagons and cassettes (m). */
+export const GANTRY_REST_M = 8
+export const GANTRY_TRAVEL_M = 5.4
+/** [M] A rail gantry along the track (m), and so how far apart the middles of two neighbours stay at least, with a metre to spare. */
+export const GANTRY_M = 20
+export const GANTRY_PITCH_M = GANTRY_M + 1
+
 /** Where a box stands on a train: `slot` is its first 20 ft length (0 based). */
 export interface WagonPlace {
   wagon: number
@@ -63,10 +74,17 @@ export const slotsOf = (size: ContainerSize): number => (size === '20' ? 1 : 2)
 /** `<train>-W<wagon>-<first slot>`, on the upper deck `T<first slot>`. */
 export const wagonPlaceId = (trainId: string, p: WagonPlace): string => `${trainId}-W${String(p.wagon + 1).padStart(2, '0')}-${p.deck > 0 ? 'T' : ''}${p.slot + 1}`
 
-export function parseWagonPlaceId(id: string): { trainId: string } & WagonPlace {
-  const m = /^(.+)-W(\d+)-(T?)(\d)$/.exec(id)
-  if (!m) throw new Error(`Not a wagon place: ${id}`)
-  return { trainId: m[1], wagon: Number(m[2]) - 1, deck: m[3] ? 1 : 0, slot: Number(m[4]) - 1 }
+const parsed = new Map<string, Readonly<{ trainId: string } & WagonPlace>>()
+
+export function parseWagonPlaceId(id: string): Readonly<{ trainId: string } & WagonPlace> {
+  let place = parsed.get(id)
+  if (!place) {
+    const m = /^(.+)-W(\d+)-(T?)(\d)$/.exec(id)
+    if (!m) throw new Error(`Not a wagon place: ${id}`)
+    place = { trainId: m[1], wagon: Number(m[2]) - 1, deck: m[3] ? 1 : 0, slot: Number(m[4]) - 1 }
+    parsed.set(id, place)
+  }
+  return place
 }
 
 /** Height of the underside of the box on a wagon place (m): the floor, or the boxes under it. */
@@ -93,8 +111,10 @@ export interface RailLayout {
   borders: number[]
   /** The places of the row, per section. */
   rowOf: LandPadLayout[][]
-  /** The row's places are trailers in their bays (#600), not places on the ground. */
+  /** The row's places are trailers in their bays (#600) or cassettes on their stands (#602), not places on the ground. */
   onTrailers: boolean
+  /** With rail gantries (#602): the terminal's place and angle. Null with reach stackers. */
+  gantries: GantryYard | null
 }
 
 /** No train arrives earlier than this after the start (s): its boxes need time to come out of the stacks. */
@@ -109,18 +129,20 @@ const GATE_CLEAR_M = 10
 /** [A] From the middle of the last track to the edge of a road beside it at least (m). */
 export const TRACK_CLEAR_M = 5
 
+const onTrailersOf = (config: ScenarioConfig): boolean => railTractorsOf(config) !== null || cassettesOf(config) !== null
+
 const cache = new WeakMap<ScenarioConfig, RailLayout | null>()
 
 export function railLayoutOf(config: ScenarioConfig): RailLayout | null {
   let l = cache.get(config)
-  if (l === undefined) cache.set(config, (l = build(config, railTractorsOf(config) && hasLandside(config) ? landsideGraphOf(config) : null)))
+  if (l === undefined) cache.set(config, (l = build(config, onTrailersOf(config) && hasLandside(config) ? landsideGraphOf(config) : null)))
   return l
 }
 
 /** `graph`: the landside graph where tractors run the boxes, else null. */
 function build(config: ScenarioConfig, graph: LandsideGraph | null): RailLayout | null {
   const rail = config.rail
-  const onTrailers = railTractorsOf(config) !== null
+  const onTrailers = onTrailersOf(config)
   const track = graph?.track
   const row = onTrailers ? track?.bays : landCarrierGraphOf(config)?.row
   if (!rail || !row || row.length === 0) return null
@@ -128,6 +150,15 @@ function build(config: ScenarioConfig, graph: LandsideGraph | null): RailLayout 
   const trainM = rail.wagons * spec.pitchM
   const mid = (row[0].x + row[row.length - 1].x) / 2
   const rowZ = row[0].z
+  const gantries = gantryYardOf(config)
+  if (gantries) {
+    // the borders lie between two wagons, so that no box is on the wrong side of one
+    const trainX0 = mid - trainM / 2
+    const borders = Array.from({ length: rail.stackers - 1 }, (_, k) => trainX0 + Math.round(((k + 1) * rail.wagons) / rail.stackers) * spec.pitchM)
+    const rowOf = Array.from({ length: rail.stackers }, (_, s) => row.filter((p) => borders.filter((b) => p.x > b).length === s))
+    const tracksZ = gantries.tracksAtM.map((m) => gantries.z + m)
+    return { laneZ: rowZ, trackZ: tracksZ[0], tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, onTrailers, gantries }
+  }
   // one section per stacker, as many wagons as places: the borders lie between two places of the row
   const borders = Array.from({ length: rail.stackers - 1 }, (_, k) => {
     const i = Math.round(((k + 1) * row.length) / rail.stackers)
@@ -139,8 +170,14 @@ function build(config: ScenarioConfig, graph: LandsideGraph | null): RailLayout 
   // beside its row, but with its locomotive clear of the trucks' way out across the track
   const wayOutX = track ? Math.min(...graph!.outLanes.map((l) => l.x)) : Infinity
   const trainX0 = Math.min(mid - trainM / 2, wayOutX - CROSSING_CLEAR_M - LOCOMOTIVE_M - trainM)
-  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, onTrailers }
+  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, onTrailers, gantries: null }
 }
+
+/** The tracks trains use: all of them under rail gantries, else the one beside the stackers. */
+export const workedTracks = (layout: RailLayout): number => (layout.gantries ? layout.tracksZ.length : 1)
+
+/** The track a train stands on (z). */
+export const trackOf = (layout: RailLayout, train: { track?: number | null }): number => layout.tracksZ[train.track ?? 0]
 
 /** Centre of a box of `size` on a wagon place, along the track (x), for a train standing at its place. */
 export function wagonPlaceX(layout: RailLayout, p: WagonPlace, size: ContainerSize): number {
@@ -177,7 +214,7 @@ export function railDefaults(rail: RailConfig) {
 
 /** Where the trucks' way out crosses the track (#600): the zones a train takes for itself while it passes, and between which x they lie. Null when nothing crosses. */
 export function railCrossingOf(layout: RailLayout, graph: LandsideGraph): { zones: string[]; x0: number; x1: number } | null {
-  if (!graph.track) return null
+  if (!graph.track || layout.gantries) return null
   const wayOutX = Math.min(...graph.outLanes.map((l) => l.x))
   const over = graph.edges.filter((e) => {
     const [a, b] = [graph.nodes[e.from], graph.nodes[e.to]]
@@ -188,8 +225,24 @@ export function railCrossingOf(layout: RailLayout, graph: LandsideGraph): { zone
   return { zones: [...new Set(over.map((e) => e.zone as string))], x0: Math.min(...xs), x1: Math.max(...xs) }
 }
 
+/** What does not fit where a rail terminal with gantries stands (#602): behind the blocks, along its row of stands. */
+function yardFitProblems(config: ScenarioConfig): string[] {
+  if (!config.rail?.gantries || !hasLandside(config)) return []
+  const graph = buildLandsideGraph(config)
+  const layout = build(config, graph)
+  if (!layout?.gantries) return []
+  const out: string[] = []
+  const roadZ = Math.max(...graph.stretches.map((s) => s.roadOutZ)) + ROAD_HALF_WIDTH_M
+  const overM = roadZ + TRACK_CLEAR_M + ROAD_HALF_WIDTH_M - (layout.trackZ + LANE_A_M)
+  if (overM > 0) out.push(`the blocks are ${Math.ceil(overM)} m too long: the truck road behind them would lie on the road of the rail terminal. Use fewer bays or switch the trains off`)
+  const short = layout.rowOf.findIndex((row) => row.length < 3)
+  if (short >= 0) out.push(`rail gantry ${short + 1} has fewer than three cassette stands beside its part of a train: use more cassettes, fewer gantries or shorter trains`)
+  return out
+}
+
 /** What does not fit between the gate and the trucks' way out when tractors run a train's boxes (#600): their bays, the train. A shorter yard has less room. */
 export function railFitProblems(config: ScenarioConfig): string[] {
+  if (cassettesOf(config)) return yardFitProblems(config)
   const tractors = railTractorsOf(config)
   if (!tractors || !config.rail || !hasLandside(config)) return []
   // not the cached graph: the caller may still change the config it checks

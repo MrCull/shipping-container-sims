@@ -18,15 +18,19 @@
  * its wagon place is clear, and waits on the trailer in the bay until the stacker takes it. While boxes are still to come off, some tractors of a section are kept from fetching any, or
  * full trailers would wait for wagon places that no empty trailer can clear.
  *
- * One train stands on the track at a time; the next one comes once it is free. Each stacker has its own section of the row and
+ * With cassettes (#602, `cassettes.ts`) boxes for the train are called from when its list closes, as they are into a row on the ground: they
+ * may wait beside the track. With rail gantries (`rail.gantries`) a gantry is a "stacker" in state and events: it does the same work.
+ *
+ * One train stands on the track at a time, or with rail gantries one on each track; the next one comes once a track is free. Each stacker has its own section of the row and
  * of the train, so they only meet at the border of their sections, which one of them has at a time.
  */
 import type { EngineContext, ReactorMap } from '../context'
 import { planSegment, positionAt, type Axis, type MotionSegment } from '../kinematics'
+import { cassettesOf, STAND_AT_M, STAND_TURN_DEG } from '../cassetteYard'
 import { isRowPlaceId } from '../landCarrierGraph'
-import { landsideGraphOf } from '../landsideGraph'
+import { cassetteId, landsideGraphOf, railTractorId } from '../landsideGraph'
 import { CONTAINER_HEIGHT_M } from '../../scenario/vesselClasses'
-import { CROSSING_CLEAR_M, LOCOMOTIVE_M, parseWagonPlaceId, railCrossingOf, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, type RailLayout } from '../railLayout'
+import { CROSSING_CLEAR_M, GANTRY_PITCH_M, GANTRY_TRAVEL_M, LOCOMOTIVE_M, parseWagonPlaceId, railCrossingOf, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, workedTracks, type RailLayout } from '../railLayout'
 import { earliestStart, reserve, type WindowSpec } from '../reservations'
 import { yardGroupingOn } from '../decisions/yardGrouping'
 import { nextRandom } from '../rng'
@@ -41,6 +45,7 @@ import { LINE_OWNER_PREFIX } from '../../scenario/lines'
 import type { ContainerSize, RailConfig, ScenarioConfig } from '../../scenario/types'
 import { vesselClass } from '../../scenario/vesselClasses'
 import { maybeDispatchAsc } from './asc'
+import { leaveCassette } from './cassettes'
 import { stackIndex, TRUCK_DECK_M } from '../yardLayout'
 import { addTrainJob, pumpLandCarriers } from './landCarriers'
 import { advance, sendTractor } from './landside'
@@ -56,6 +61,19 @@ const STACKER_DRIVE = { vMax: 4, accel: 0.5, decel: 0.5 }
 const USUAL_DRIVE_S = 45
 /** Share of the handling: turn and reach, take the box, draw it in and turn along the lane and (after driving) out again, set it down, turn back. */
 const PHASES = { reach: 0.18, lock: 0.12, turn: 0.34, setDown: 0.2, back: 0.16 }
+/**
+ * [A] A rail gantry along its rails, its trolley, its hoist (loaded and empty) and its slewing trolley (degrees). Close to the ship-to-rail
+ * gantries of the makers' catalogues; none is published for London Gateway's.
+ */
+const GANTRY_DRIVE = { vMax: 2.5, accel: 0.3, decel: 0.3 }
+const TROLLEY_DRIVE = { vMax: 2, accel: 0.4, decel: 0.4 }
+const HOIST_LOADED = { vMax: 0.5, accel: 0.3, decel: 0.3 }
+const HOIST_EMPTY = { vMax: 1, accel: 0.4, decel: 0.4 }
+const SLEW = { vMax: 6, accel: 3, decel: 3 }
+/** [A] Of one lift of a rail gantry, the usual moves (s): the rest of `liftsPerHour` is lining up and the twist locks. */
+const USUAL_GANTRY_MOVES_S = 110
+/** The one lead to the tracks: one train at a time runs over it. */
+const THROAT = 'rail:throat'
 /** [A] Around the border of two sections only one stacker works (m either side). */
 const BORDER_M = 9
 /** Of the places of a section, booked boxes take at most this share while boxes are still to come off a train. */
@@ -73,8 +91,8 @@ const configOf = (ctx: EngineContext): RailConfig => ctx.config.rail as RailConf
 const layoutOf = (ctx: EngineContext): RailLayout => railLayoutOf(ctx.config) as RailLayout
 const timesOf = (ctx: EngineContext) => railDefaults(configOf(ctx))
 const boxesOf = (train: TrainState): TrainBox[] => Object.values(train.boxes)
-/** The train at its place whose boxes the stackers work. */
-const workedTrain = (state: SimState): TrainState | undefined => Object.values(railOf(state).trains).find((t) => t.status === 'working')
+/** The trains at their places whose boxes the stackers work, in order of arrival. */
+const workedTrains = (state: SimState): TrainState[] => Object.values(railOf(state).trains).filter((t) => t.status === 'working')
 const toUnload = (b: TrainBox): boolean => b.way === 'in' && (b.stage === 'aboard' || b.stage === 'lifting')
 const isDone = (b: TrainBox): boolean => (b.way === 'in' ? !toUnload(b) : b.stage === 'aboard')
 
@@ -211,7 +229,11 @@ function moveToNextTrain(ctx: EngineContext, train: TrainState, containerId: str
 
 // ── the row, or the tractors in their bays ──────────────────────────────────
 
-const tractorIn = (state: SimState, bayId: string): TruckState => Object.values(state.trucks).find((t) => t.tractor?.bayId === bayId) as TruckState
+/** The tractor or the cassette whose place this is. */
+const tractorIn = (state: SimState, bayId: string): TruckState => {
+  const index = Number(bayId.slice(2)) - 1
+  return state.trucks[railTractorId(index)] ?? state.trucks[cassetteId(index)]
+}
 const tractorOf = (truck: TruckState): RailTractorState => truck.tractor as RailTractorState
 
 /** Can a box be brought to this place of the row: is it empty and kept for none; with tractors, does an empty trailer stand there? */
@@ -254,7 +276,7 @@ function callBoxes(ctx: EngineContext): void {
       if (b.stage !== 'booked' || b.placeId === null || b.section !== section) continue
       const free = row.filter((p) => placeFree(ctx, p.id))
       // a trailer does not wait hours for the train, nor for a wagon place that is still taken
-      if (layout.onTrailers && !(train.arrivedAt !== null && wagonReady(ctx, train, b))) continue
+      if (layout.onTrailers && !cassettesOf(ctx.config) && !(train.arrivedAt !== null && wagonReady(ctx, train, b))) continue
       const { custody } = state.containers[b.containerId]
       if (room <= 0 || free.length === 0 || custody.kind !== 'yardSlot') return
       const x = placeX(ctx, b)
@@ -323,19 +345,20 @@ function wagonReady(ctx: EngineContext, train: TrainState, b: TrainBox): boolean
 /** Give every idle stacker its next lift: the box nearest to it, a box for the train first when the row is filling up. */
 function pumpStackers(ctx: EngineContext): void {
   const { state } = ctx
-  const train = workedTrain(state)
-  if (!train) return
+  const trains = workedTrains(state)
+  if (trains.length === 0) return
   const layout = layoutOf(ctx)
   for (const stacker of Object.values(railOf(state).stackers)) {
     if (stacker.status !== 'idle') continue
     const row = layout.rowOf[stacker.section]
     const free = row.filter((p) => placeFree(ctx, p.id))
-    const open = boxesOf(train).filter((b) => b.section === stacker.section && (b.way === 'out' || free.length > 0) && b.placeId !== null && liftable(ctx, train, b))
+    const open = trains.flatMap((t) => boxesOf(t).filter((b) => b.section === stacker.section && (b.way === 'out' || free.length > 0) && b.placeId !== null && liftable(ctx, t, b)))
     if (open.length === 0) continue
     const rowX = (id: string) => row.find((p) => p.id === id)!.x
     const full = free.length < row.length * (1 - OUT_SHARE)
     const cost = (b: TrainBox) => Math.abs((b.way === 'in' ? placeX(ctx, b) : rowX(b.rowPlaceId as string)) - stacker.x) + (full && b.way === 'in' ? 1e4 : 0)
     const next = open.reduce((a, b) => (cost(b) < cost(a) ? b : a))
+    const train = trains.find((t) => t.boxes[next.containerId]) as TrainState
     const wagonX = placeX(ctx, next)
     if (next.way === 'in') {
       const place = free.reduce((a, p) => (Math.abs(p.x - wagonX) < Math.abs(a.x - wagonX) ? p : a))
@@ -352,8 +375,20 @@ interface LiftEnd {
   x: number
 }
 
-/** Plan one lift whole: drive, take the box, drive, set it down, arm in. The place in the row and, near it, the section border are reserved. */
-function startLift(ctx: EngineContext, train: TrainState, stacker: StackerState, box: TrainBox, from: LiftEnd, to: LiftEnd): void {
+/** One lift, in seconds from its start. */
+interface Lift {
+  segments: MotionSegment[]
+  pickedAt: number
+  setDownAt: number
+  readyAt: number
+  /** Where the machine ends (x). */
+  endX: number
+  /** It needs its place in the row to itself. */
+  atRow: WindowSpec[]
+}
+
+/** A reach stacker: drive, take the box, drive, set it down, arm in. */
+function stackerLift(ctx: EngineContext, train: TrainState, stacker: StackerState, box: TrainBox, from: LiftEnd, to: LiftEnd): Lift {
   const { state } = ctx
   const layout = layoutOf(ctx)
   const t = timesOf(ctx)
@@ -417,25 +452,85 @@ function startLift(ctx: EngineContext, train: TrainState, stacker: StackerState,
   eased('lift', travelM(to), TRAVEL_LIFT_M, now + (2 * backS) / 3, backS / 3)
   now += backS
   if (isRowPlaceId(to.id)) atRow.push({ zone: to.id, from: downAt, to: now })
+  return { segments, pickedAt, setDownAt, readyAt: now, endX: to.x, atRow }
+}
 
+/**
+ * A rail gantry (#602): over the box with the whole crane, its trolley and its turning spreader at once, down, up, over the other place,
+ * down and up; at last clear of the borders of its section, so that its neighbour may come up to them.
+ */
+function gantryLift(ctx: EngineContext, train: TrainState, gantry: StackerState, from: LiftEnd, to: LiftEnd): Lift {
+  const { state } = ctx
+  const layout = layoutOf(ctx)
+  const instant = state.subsystems.landside === 'instant'
+  const lineUpS = instant ? 0 : Math.max(10, (3600 / timesOf(ctx).liftsPerHour - USUAL_GANTRY_MOVES_S) / 2)
+  const segments: MotionSegment[] = []
+  const at = { x: gantry.x, trolley: gantry.trolley as number, turn: 0, lift: GANTRY_TRAVEL_M }
+  let now = 0
+  /** All these axes at once. */
+  const move = (goal: Partial<typeof at>, hoist = HOIST_EMPTY) => {
+    const profiles = { x: GANTRY_DRIVE, trolley: TROLLEY_DRIVE, turn: SLEW, lift: hoist }
+    let end = now
+    for (const [axis, to] of Object.entries(goal) as [keyof typeof at, number][]) {
+      if (at[axis] === to) continue
+      const seg = planSegment(gantry.id, axis, at[axis], to, now, profiles[axis])
+      if (instant) seg.t1 = seg.t0
+      segments.push(seg)
+      at[axis] = to
+      end = Math.max(end, seg.t1)
+    }
+    now = end
+  }
+  const over = (end: LiftEnd) => (isRowPlaceId(end.id) ? { x: end.x, trolley: STAND_AT_M, turn: STAND_TURN_DEG } : { x: end.x, trolley: layout.tracksZ[train.track ?? 0] - layout.trackZ, turn: 0 })
+  const height = (end: LiftEnd) => (isRowPlaceId(end.id) ? TRUCK_DECK_M : wagonBaseY(layout, train.wagonBoxes, end.id, (id) => state.containers[id].size))
+  const atRow: WindowSpec[] = []
+
+  move(over(from))
+  const downAt = now
+  move({ lift: height(from) })
+  now += lineUpS
+  const pickedAt = now
+  move({ lift: GANTRY_TRAVEL_M }, HOIST_LOADED)
+  if (isRowPlaceId(from.id)) atRow.push({ zone: from.id, from: downAt, to: now })
+  move(over(to))
+  const overAt = now
+  move({ lift: height(to) }, HOIST_LOADED)
+  now += lineUpS
+  const setDownAt = now
+  move({ lift: GANTRY_TRAVEL_M })
+  if (isRowPlaceId(to.id)) atRow.push({ zone: to.id, from: overAt, to: now })
+  const { borders } = layout
+  const lo = gantry.section > 0 ? borders[gantry.section - 1] + GANTRY_PITCH_M : -Infinity
+  const hi = gantry.section < borders.length ? borders[gantry.section] - GANTRY_PITCH_M : Infinity
+  move({ turn: 0, x: Math.min(hi, Math.max(lo, at.x)) })
+  gantry.trolley = at.trolley
+  return { segments, pickedAt, setDownAt, readyAt: now, endX: at.x, atRow }
+}
+
+/** Plan one lift whole. The place in the row and, near it, the section border are reserved. */
+function startLift(ctx: EngineContext, train: TrainState, stacker: StackerState, box: TrainBox, from: LiftEnd, to: LiftEnd): void {
+  const { state } = ctx
+  const layout = layoutOf(ctx)
+  const { segments, pickedAt, setDownAt, readyAt, endX, atRow } = layout.gantries ? gantryLift(ctx, train, stacker, from, to) : stackerLift(ctx, train, stacker, box, from, to)
+  const nearM = layout.gantries ? GANTRY_PITCH_M : BORDER_M
   const x0 = Math.min(stacker.x, from.x, to.x)
   const x1 = Math.max(stacker.x, from.x, to.x)
-  const atBorder = layout.borders.flatMap((b, i) => (b > x0 - BORDER_M && b < x1 + BORDER_M ? [{ zone: `rs:B${i + 1}`, from: 0, to: now }] : []))
+  const atBorder = layout.borders.flatMap((b, i) => (b > x0 - nearM && b < x1 + nearM ? [{ zone: `rs:B${i + 1}`, from: 0, to: readyAt }] : []))
   const windows = [...atRow, ...atBorder]
   const start = earliestStart(state, windows, state.now)
   const reservations = reserve(state, stacker.id, windows, start)
   stacker.motion = segments.map((s) => ({ ...s, t0: s.t0 + start, t1: s.t1 + start }))
   stacker.status = 'fetching'
-  stacker.x = to.x
+  stacker.x = endX
   stacker.lift = { trainId: train.id, containerId: box.containerId, from: from.id, to: to.id }
-  stacker.busyS += now
+  stacker.busyS += readyAt
   box.stage = 'lifting'
   const subjects = { equipment: [stacker.id, train.id], containers: [box.containerId] }
   const base = { stackerId: stacker.id, trainId: train.id, containerId: box.containerId }
   ctx.schedule('StackerAssigned', state.now, subjects, { ...base, from: from.id, to: to.id, departAt: start, segments: stacker.motion, reservations })
   ctx.schedule('StackerPicked', start + pickedAt, subjects, { ...base, from: from.id })
   ctx.schedule('StackerSetDown', start + setDownAt, subjects, { ...base, to: to.id })
-  ctx.schedule('StackerReady', start + now, { equipment: [stacker.id] }, { stackerId: stacker.id })
+  ctx.schedule('StackerReady', start + readyAt, { equipment: [stacker.id] }, { stackerId: stacker.id })
 }
 
 // ── the train's day ─────────────────────────────────────────────────────────
@@ -451,19 +546,21 @@ export function pumpRail(ctx: EngineContext): void {
 /** The last box is off and the last one is on: the checks begin. */
 function finishWork(ctx: EngineContext): void {
   const { state } = ctx
-  const train = workedTrain(state)
-  if (!train || !boxesOf(train).every(isDone)) return
-  train.status = 'checking'
-  train.workDoneAt = state.now
-  train.loadingClosed = true
-  ctx.schedule('TrainWorkDone', state.now, { equipment: [train.id] }, { trainId: train.id, lifts: train.lifts })
-  ctx.schedule('TrainReady', state.now + timesOf(ctx).checksS, { equipment: [train.id] }, { trainId: train.id, lateS: Math.max(0, Math.round(state.now + timesOf(ctx).checksS - train.deadlineS)) })
+  for (const train of workedTrains(state)) {
+    if (!boxesOf(train).every(isDone)) continue
+    train.status = 'checking'
+    train.workDoneAt = state.now
+    train.loadingClosed = true
+    ctx.schedule('TrainWorkDone', state.now, { equipment: [train.id] }, { trainId: train.id, lifts: train.lifts })
+    ctx.schedule('TrainReady', state.now + timesOf(ctx).checksS, { equipment: [train.id] }, { trainId: train.id, lateS: Math.max(0, Math.round(state.now + timesOf(ctx).checksS - train.deadlineS)) })
+  }
 }
 
 /** How a train rolls between its place and the line outside, and, where the trucks' way out crosses the track (#600), when it has the crossing: seconds from its start. */
 function trainRun(ctx: EngineContext, trainId: string, fromM: number, toM: number): { segment: MotionSegment; windows: WindowSpec[] } {
   const layout = layoutOf(ctx)
   const segment = planSegment(trainId, 'x', fromM, toM, 0, TRAIN_DRIVE)
+  if (layout.gantries) return { segment, windows: [{ zone: THROAT, from: 0, to: segment.t1 }] }
   const crossing = railCrossingOf(layout, landsideGraphOf(ctx.config))
   if (!crossing) return { segment, windows: [] }
   /** When the train has gone past `m`, whichever way it goes. */
@@ -497,11 +594,23 @@ function wayInM(ctx: EngineContext): number {
   return Math.max(layout.trainM + APPROACH_M, crossing ? crossing.x1 + CROSSING_CLEAR_M - layout.trainX0 : 0)
 }
 
-/** The next train rolls in at its time, or as soon as the track is free. */
+/** The next train rolls in at its time, or as soon as a track is free. */
 function scheduleApproach(ctx: EngineContext): void {
   const { state } = ctx
-  const next = Object.values(railOf(state).trains).find((t) => t.status === 'planned' || t.status === 'list-closed')
-  if (!next) return
+  const layout = layoutOf(ctx)
+  const coming = Object.values(railOf(state).trains).filter((t) => (t.status === 'planned' || t.status === 'list-closed') && t.track == null)
+  if (!layout.gantries) return void (coming[0] && approach(ctx, coming[0]))
+  const taken = new Set(Object.values(railOf(state).trains).flatMap((t) => (t.status !== 'departed' && t.track != null ? [t.track] : [])))
+  for (let track = 0; track < workedTracks(layout) && coming.length > 0; track++) {
+    if (taken.has(track)) continue
+    const next = coming.shift() as TrainState
+    next.track = track
+    approach(ctx, next)
+  }
+}
+
+function approach(ctx: EngineContext, next: TrainState): void {
+  const { state } = ctx
   const run = trainRun(ctx, next.id, wayInM(ctx), 0)
   const { start, segments } = startRun(ctx, next.id, run, Math.max(state.now, next.arriveS - run.segment.t1))
   ctx.schedule('TrainApproaching', start, { equipment: [next.id], containers: Object.values(next.wagonBoxes) }, { trainId: next.id, segments })
@@ -698,6 +807,7 @@ export const trainReactors: ReactorMap = {
       truck.legs = []
       tractor.box = null
     }
+    leaveCassette(ctx, truck)
     pumpRail(ctx)
   },
 

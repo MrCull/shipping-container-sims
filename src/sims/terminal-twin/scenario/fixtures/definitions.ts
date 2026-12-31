@@ -965,6 +965,42 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
   },
 
   /**
+   * #602: a rail terminal as at London Gateway, small: three tracks under two rail gantries, boxes on cassettes, the gate at the high-X end
+   * and the tracks at an angle to the quay. Two trains stand there at once.
+   */
+  'train-with-cassettes': {
+    group: 'gate',
+    name: 'Trains: gantries and cassettes',
+    summary: 'Two trains at once under two gantries; tractors carry the boxes on cassettes.',
+    description: 'Two trains with eight boxes each stand side by side under two rail gantries. Three tractors run their boxes between the gantries and five blocks on cassettes, steel platforms they lift, carry and leave behind.',
+    watch: 'Watch a tractor leave a loaded cassette under a busy gantry and drive off to fetch the next one.',
+    build: () => {
+      const base = trainScenario('train-with-cassettes', 'Two trains of 8 wagons on three tracks, 2 rail gantries, 14 cassettes and 3 tractors, trucks at the ends of 5 blocks', {
+        timetable: [{ arriveClockS: 36_000, departClockS: 46_800 }, { arriveClockS: 37_800, departClockS: 48_600 }],
+        boxesIn: 8,
+        boxesOut: 8,
+        carriers: { kind: 'cassettes', count: 14, tractors: 3 },
+        gantries: { x: 200, z: 250, turnDeg: 5, tracksAtM: [0, 5, 10] },
+        liftsPerHour: 22,
+        rowPlaces: undefined,
+      })
+      const [first] = base.yard!.blocks
+      const landside = base.landside!
+      return {
+        ...base,
+        endConditions: { simDurationS: 21_600 },
+        yard: { ...base.yard!, blocks: [0, 1, 2, 3, 4].map((k) => ({ ...first, id: `B0${k + 1}`, x: 20 + 40 * k, transferStalls: 2 })) },
+        landside: {
+          ...landside,
+          handover: undefined,
+          gate: { ...landside.gate, end: 'high-x', distanceM: 90 },
+          scripted: Array.from({ length: 24 }, (_, i) => ({ atS: 4000 + i * 240, transaction: (['pickImport', 'dropExport', 'dual', 'dropEmpty'] as const)[i % 4] })),
+        },
+      }
+    },
+  },
+
+  /**
    * TT-R17 ASC pre-retrieval: one block with paired ASCs and 2 stalls, 16 imports discharged, then 6 import pickups 100 s
    * apart. The `pre-retrieval` ascDispatch strategy fetches each box to its stall while the truck is still driving in, so
    * the stall service time drops (the same scenario with the default strategy is the comparison in the test). The numbers
