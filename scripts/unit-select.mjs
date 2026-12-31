@@ -5,7 +5,8 @@
  *   node scripts/unit-select.mjs [--run] [--json] [--files-from FILE] [base] [-- extra vitest args]
  *
  * Rule, first match per path, the scope is the union over paths (spec #375, #396):
- *   - Markdown and any `docs/` folder: ignored.
+ *   - a doc that a unit test reads (`UNIT_READ_DOCS`): the sim of that test.
+ *   - other Markdown and any `docs/` folder: ignored.
  *   - smoke-only paths (`scripts/smoke-map.txt`, any `*.smoke.ts`, `src/tests/browser/**`): no unit tests (smoke-select
  *     picks them up). A sim's other `tests/browser/` helpers keep the sim: a unit test reads `renderBudget.budget.ts`.
  *   - `scripts/` files the vitest config or a unit test imports (`UNIT_IMPORTED_SCRIPTS`): all.
@@ -40,6 +41,14 @@ import { simIdsWithTests } from './vitest-projects.mjs'
 
 const IGNORED = /\.md$|(^|\/)docs\//
 const SIM = /^src\/sims\/([^/]+)\//
+/**
+ * The docs a unit test reads, each with the sim of that test: changing one can turn its test red.
+ * `scripts/test-unit-select.mjs` fails when a doc that a unit test reads is missing here.
+ */
+export const UNIT_READ_DOCS = {
+  'docs/reference/london-gateway/MEASUREMENTS.md': 'terminal-twin',
+  'src/sims/terminal-twin/docs/decision-points.md': 'terminal-twin',
+}
 /** Paths only browser smoke tests use (#396): the smoke map, any `*.smoke.ts`, and the shared smoke helpers. */
 const SMOKE_ONLY = /^scripts\/smoke-map\.txt$|\.smoke\.ts$|^src\/tests\/browser\//
 
@@ -64,6 +73,7 @@ const CONFIG =
 
 /** Why one path selects what it does: `{ sim }`, `{ all }` or nothing. */
 function classify(path, nodeTested) {
+  if (Object.hasOwn(UNIT_READ_DOCS, path)) return { sim: UNIT_READ_DOCS[path], why: `sim ${UNIT_READ_DOCS[path]} (a unit test reads this doc)` }
   if (IGNORED.test(path)) return { why: path.endsWith('.md') ? 'ignored (Markdown)' : 'ignored (docs/ folder)' }
   if (SMOKE_ONLY.test(path)) return { why: 'no unit tests (smoke-only: browser smoke tests use it, smoke-select picks it up)' }
   if (UNIT_IMPORTED_SCRIPTS.includes(path)) return { all: true, why: 'all (imported by vitest config or a unit test)' }
