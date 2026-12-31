@@ -292,7 +292,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   slider zoom, an HTML "Table view" of run totals per chart. Heatmap: block x hour of `yard.fill-pct`, one-hue blue
   ramp 0 to 100 %, plus a live "now" fill per block. Gantt: custom series per phase with an HTML legend.
 - Palette: one validated set per theme, `chartPalette(theme)` in `modules/dashboardPalette.ts`. Dark:
-  `SERIES_COLOURS` on `#1a1a19` (`validate_palette.js --mode dark`). Light: `LIGHT_SERIES_COLOURS` on `#fcfcfb`
+  `SERIES_COLOURS` (`validate_palette.js --mode dark` on `#1a1a19`; 3:1 on the card surface `#182231` is tested). Light: `LIGHT_SERIES_COLOURS` on `#fcfcfb`
   (`--mode light`). Each surface is that theme's `--tt-chart-surface`; do not reorder or recolour without re-running
   the validator. The option builders in `dashboardOptions.ts` take the theme as their last argument.
   Gantt phases use the first five slots. Never colour alone: `SERIES_SYMBOLS`, `SERIES_DASHES`, legends, Gantt

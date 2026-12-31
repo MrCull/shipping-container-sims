@@ -64,6 +64,7 @@ export class VesselCountdownLabels {
     let e = this.entries.get(id)
     if (e) return e
     const canvas = document.createElement('canvas')
+    canvas.id = 'tt-vessel-label' // the menu pictures leave these out (scripts/tt-menu-art.mjs)
     canvas.width = W_PX
     canvas.height = H_PX
     const texture = new THREE.CanvasTexture(canvas)

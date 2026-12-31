@@ -83,6 +83,7 @@ describe('skin tokens', () => {
 
   it('keeps the chart surface of the dashboard palette in step with the token, in both themes', () => {
     expect(tokens('dark').get('--tt-chart-surface')).toBe(SURFACE)
+    expect(tokens('dark').get('--tt-surface-raised')).toBe(SURFACE)
     expect(tokens('dark').get('--tt-chart-surface')).toBe(chartPalette('dark').surface)
     expect(tokens('light').get('--tt-chart-surface')).toBe(chartPalette('light').surface)
   })

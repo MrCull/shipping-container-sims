@@ -2,6 +2,7 @@
 import TtIcon from '../ui/TtIcon.vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { eventsInvolving, type Fact } from '../../modules/entityInspector'
+import { eventMachine, eventWords, statusWords } from '../../modules/plainWords'
 import { buildVesselStatus, formatCountdown } from '../../modules/vesselStatus'
 import { infoPageDef } from '../info/pages'
 import { useInfoStore } from '../../store/infoStore'
@@ -42,6 +43,8 @@ const payloadLocations = computed(() => {
 
 const recent = computed(() => (store.selectedId ? eventsInvolving(store.recentEvents, store.selectedId, 12) : []))
 
+const eventsAbout = computed(() => (view.value ? eventMachine(view.value) : undefined))
+
 /** A ship by her name and id, anything else by its id. */
 const selectionId = computed(() => {
   const id = view.value?.id ?? ''
@@ -57,7 +60,7 @@ function factText(f: Fact): string {
   if (typeof f.value === 'number' && f.unit === 'mass') return t('inspector.kg', { n: store.fmt.number(f.value, 0) })
   if (typeof f.value === 'number' && f.unit === 'duration') return store.fmt.duration(f.value)
   if (typeof f.value === 'number' && f.unit === 'time') return t('inspector.seconds', { n: store.fmt.number(f.value, 0) })
-  return f.link ? store.vesselName(String(f.value)) : String(f.value)
+  return f.link ? store.vesselName(String(f.value)) : statusWords(String(f.value))
 }
 
 /** Hover text of the selected container: its key stored properties (the same facts the list below shows). */
@@ -457,7 +460,8 @@ onBeforeUnmount(() => {
               >
                 #{{ e.id }}
               </button>
-              {{ elapsed(e.t) }} {{ e.type }}
+              {{ elapsed(e.t) }}
+              <span :title="e.type">{{ eventWords(e.type, eventsAbout) }}</span>
             </li>
           </ol>
         </template>

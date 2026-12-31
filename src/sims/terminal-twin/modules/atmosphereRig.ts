@@ -6,7 +6,9 @@
  */
 import * as THREE from 'three'
 import { setStackDaylight } from './stackShade'
-import { floodMapOf, setFloodGlow, useFloodMap } from './floodlight'
+import { floodMapOf, setFloodGlow, useFloodMap, useQuayStrip } from './floodlight'
+import { Headlights, QuayStrip } from './workLights'
+import { SHC, TRUCK } from './equipmentDims'
 import { ambientIntensity, type Lighting } from './atmosphere'
 import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
@@ -97,6 +99,9 @@ export class AtmosphereRig {
   private readonly equipGlow: THREE.Points
   private readonly equipPositions: Float32Array
   private equipCount = 0
+  private readonly headlights = new Headlights()
+  private readonly quayStrip: QuayStrip
+  private quayTexture: THREE.Texture | null = null
   private mastCount = 0
   private readonly spots: [number, number][]
   private lighting: Lighting | null = null
@@ -171,8 +176,9 @@ export class AtmosphereRig {
     this.equipGlow = new THREE.Points(equipGeo, glowMat(9))
     this.equipGlow.frustumCulled = false
     this.equipGlow.visible = false
-    scene.add(this.equipGlow)
-    this.disposables.push(poleGeo, poleMat, this.masts, mastGeo, equipGeo, this.mastGlow.material as THREE.Material, this.equipGlow.material as THREE.Material)
+    scene.add(this.equipGlow, this.headlights.mesh)
+    this.quayStrip = new QuayStrip(model.config.quay.lengthM)
+    this.disposables.push(this.headlights, poleGeo, poleMat, this.masts, mastGeo, equipGeo, this.mastGlow.material as THREE.Material, this.equipGlow.material as THREE.Material)
     if (tex) this.disposables.push(tex)
     this.apply(lightingDay)
   }
@@ -188,7 +194,8 @@ export class AtmosphereRig {
     this.pmrem = new THREE.PMREMGenerator(renderer)
     const pmrem = this.pmrem
     this.envCache = new EnvironmentCache((mode) => buildSkyTexture(pmrem, mode))
-    this.disposables.push(useFloodMap(floodMapOf(this.spots)))
+    this.quayTexture = useQuayStrip(this.quayStrip)
+    this.disposables.push(useFloodMap(floodMapOf(this.spots)), this.quayTexture)
     if (this.lighting) this.apply(this.lighting)
   }
 
@@ -233,6 +240,7 @@ export class AtmosphereRig {
     this.mastGlow.visible = on
     this.mastGlow.geometry.setDrawRange(0, Math.min(this.mastCount, this.mastGlowLimit))
     this.equipGlow.visible = on
+    this.headlights.setGlow(l.floodGlow)
     ;(this.mastGlow.material as THREE.PointsMaterial).opacity = Math.min(1, l.floodGlow)
     ;(this.equipGlow.material as THREE.PointsMaterial).opacity = Math.min(1, l.floodGlow)
   }
@@ -269,7 +277,7 @@ export class AtmosphereRig {
     return this.envCache?.builds ?? 0
   }
 
-  /** Follow the equipment with its glow points (only while the glow is visible). */
+  /** Follow the equipment with its glow points, work lights and headlights (only after dark). */
   update(t: number): void {
     if (!this.equipGlow.visible) return
     const model = this.model
@@ -278,7 +286,16 @@ export class AtmosphereRig {
       this.equipPositions.set([x, y, z], n * 3)
       n++
     }
-    for (const s of model.config.sts) put(model.stsPose(s.id, t).gantryX, 52, 4)
+    const cranes = model.config.sts.map((s) => ({ x: model.stsPose(s.id, t).gantryX, boomDeg: model.boomAngleDeg(s.id, t) }))
+    for (const c of cranes) put(c.x, 52, 4)
+    const ships: [number, number][] = []
+    for (const id of model.vesselIds) {
+      const p = model.vesselPlacement(id, t)
+      if (p && p.zOffset === 0 && p.lines > 0) ships.push([p.x, p.x + model.vesselSpec(id).loaM])
+    }
+    if (this.quayStrip.draw(cranes, ships) && this.quayTexture) this.quayTexture.needsUpdate = true
+    const lights = this.headlights
+    lights.begin()
     for (const id of model.ascIds) {
       const p = model.ascPose(id, t)
       put(p.x, 17, p.z)
@@ -286,7 +303,18 @@ export class AtmosphereRig {
     for (const id of model.shcIds) {
       const p = model.shcPose(id, t)
       put(p.x, 5.5, p.z)
+      // a shuttle drives either way and is lit at both ends
+      for (const yaw of [p.yaw, p.yaw + Math.PI]) lights.put(p.x + (Math.cos(yaw) * SHC.length) / 2, p.z - (Math.sin(yaw) * SHC.length) / 2, yaw)
     }
+    for (const id of model.truckIds) {
+      const p = model.truckPose(id, t)
+      if (!p.visible) continue
+      const yaw = p.yaw + p.articulationRad
+      const nose = p.x + Math.cos(p.yaw) * TRUCK.couplingX + Math.cos(yaw) * (TRUCK.frontX - TRUCK.couplingX)
+      const noseZ = p.z - Math.sin(p.yaw) * TRUCK.couplingX - Math.sin(yaw) * (TRUCK.frontX - TRUCK.couplingX)
+      lights.put(nose, noseZ, yaw)
+    }
+    lights.end()
     this.equipCount = n
     this.equipGlow.geometry.setDrawRange(0, n)
     this.equipGlow.geometry.attributes.position.needsUpdate = true

@@ -31,13 +31,14 @@ const OUT = args.draft ? join(ROOT, '.screenshots') : join(ASSETS, 'menu')
 /**
  * The menu text covers the left third, so each view keeps its ship and cranes right of centre. `hour` is the local time
  * the run starts, `simHours` how far it runs before the picture. Pose: see modules/cameraKeys.ts#CameraPose.
+ * The first ship of every preset is in ONE's pink: the views stand where, or run until, another line's ship has the quay.
  * The home page tile puts its text over the bottom half, so that view keeps the ship and cranes high and water below.
  */
 const SHOTS = [
-  { id: 'small', scenario: 'Small automated', hour: 9, simHours: 1.5, pose: { target: { x: 118, y: 26, z: -10 }, distance: 205, azimuth: 3.8, polar: 1.4 } },
-  { id: 'normal', scenario: 'TTI Algeciras baseline', hour: 9, simHours: 3, pose: { target: { x: 450, y: 32, z: 0 }, distance: 300, azimuth: 2.55, polar: 1.42 } },
-  { id: 'peak', scenario: 'TTI Algeciras, peak day', hour: 18, simHours: 1, pose: { target: { x: 500, y: 38, z: 10 }, distance: 340, azimuth: 2.55, polar: 1.42 } },
-  { id: 'home', scenario: 'TTI Algeciras, peak day', hour: 15, simHours: 2, cover: true, pose: { target: { x: 450, y: 10, z: 0 }, distance: 260, azimuth: 2.55, polar: 1.3 } },
+  { id: 'small', scenario: 'Small automated', hour: 5, simHours: 5.5, pose: { target: { x: 118, y: 26, z: -10 }, distance: 205, azimuth: 3.8, polar: 1.4 } },
+  { id: 'normal', scenario: 'TTI Algeciras baseline', hour: 0, simHours: 12, pose: { target: { x: 450, y: 32, z: 0 }, distance: 300, azimuth: 2.55, polar: 1.42 } },
+  { id: 'peak', scenario: 'TTI Algeciras, peak day', hour: 3, simHours: 16, pose: { target: { x: 500, y: 38, z: 10 }, distance: 340, azimuth: 2.55, polar: 1.42 } },
+  { id: 'home', scenario: 'TTI Algeciras, peak day', hour: 1, simHours: 16, cover: true, pose: { target: { x: 450, y: 10, z: 0 }, distance: 260, azimuth: 2.55, polar: 1.3 } },
 ]
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -54,13 +55,13 @@ async function startVite() {
   throw new Error('Timed out waiting for the Vite dev server')
 }
 
-/** Runs in the page before the app: the vessel labels (360x72 canvases, modules/vesselCountdownLabels.ts) stay transparent. */
+/** Runs in the page before the app: the vessel labels (modules/vesselCountdownLabels.ts) stay transparent. */
 function blankVesselLabels() {
   const proto = CanvasRenderingContext2D.prototype
   for (const name of ['fillRect', 'strokeRect', 'fillText']) {
     const draw = proto[name]
     proto[name] = function (...a) {
-      if (this.canvas.width === 360 && this.canvas.height === 72) return
+      if (this.canvas.id === 'tt-vessel-label') return
       draw.apply(this, a)
     }
   }
