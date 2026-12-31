@@ -6,7 +6,7 @@ Read this when you change the engine Web Worker or its protocol, playback and ti
 store, any component or composable, the dashboard, debugger, inspector, picking, overlays, bay viewer, Colour by,
 vessel status UI, locale/units/message catalogue, shortcuts and keyboard camera, the `window.__tt` dev API, or the skin
 and start screen. 3D drawing itself (renderer, instancing, rigs, quality, lighting, sound) is in [rendering-3d.md](rendering-3d.md).
-Terms: [GLOSSARY.md](../../../../GLOSSARY.md). Proof commands: [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md), "How to prove a change works".
+Terms: [GLOSSARY.md](../../../../GLOSSARY.md). Proof commands: [proving-changes.md](proving-changes.md).
 
 ## Architecture
 

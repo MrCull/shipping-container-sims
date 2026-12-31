@@ -5,6 +5,7 @@
 import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type {} from '../../dev/devApi' // window.__tt typing
+import { presets } from '../../terminals/presets'
 import { openAdvanced, openSettings, openSetupTab, pickScenario } from './scenarioPicker'
 import { openTwin } from './openTwin'
 
@@ -20,7 +21,7 @@ async function openDialog(page: Page) {
 
 test('the dialog offers every preset and marks the TTI bay count as an assumption', { tag: '@setup' }, async ({ page }) => {
   const dialog = await openDialog(page)
-  for (const name of ['TTI Algeciras baseline', 'Small automated', 'TTI Algeciras, peak day', 'TTI Algeciras 2028, normal day', 'TTI Algeciras 2028, peak day', 'London Gateway, normal day', 'London Gateway, peak day']) {
+  for (const name of Object.keys(presets)) {
     await expect(dialog.locator(`[data-testid="tt-preset-card"][data-scenario="${name}"]`)).toBeVisible()
   }
   await pickScenario(dialog, 'TTI Algeciras baseline')
@@ -48,8 +49,8 @@ test('two tabs with counts from the data; the detail pane shows chips and sketch
   const dialog = await openDialog(page)
   await dialog.getByTestId('tt-tab-scenarios').click()
   const cards = dialog.getByTestId('tt-preset-card')
-  await expect(cards).toHaveCount(7)
-  await expect(dialog.getByTestId('tt-count-scenarios')).toHaveText('7')
+  await expect(cards).toHaveCount(Object.keys(presets).length)
+  await expect(dialog.getByTestId('tt-count-scenarios')).toHaveText(String(Object.keys(presets).length))
   // The technical name is not on the list rows, only in the detail pane.
   await expect(cards.first()).not.toContainText('Small automated')
   await pickScenario(dialog, 'TTI Algeciras, peak day')

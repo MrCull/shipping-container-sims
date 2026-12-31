@@ -8,7 +8,7 @@ import { planCargo, type PlannedContainer, type PlannedSlot } from '../scenario/
 import { grossKgOf } from '../scenario/containerProps'
 import { fixtures } from '../scenario/fixtures'
 import { presets } from '../terminals/presets'
-import { arrivalRobBayCount, arrivalStowOf, NORMAL_ARRIVAL_FILL, validateRob } from '../scenario/robBays'
+import { arrivalRobBayCount, arrivalStowOf, layeredRobCellsPerBay, NORMAL_ARRIVAL_FILL, validateRob } from '../scenario/robBays'
 import { generateVessels } from '../scenario/vesselGenerator'
 import type { ScenarioConfig } from '../scenario/types'
 import { robStackFloors } from '../scenario/stackFloors'
@@ -111,13 +111,17 @@ describe('normal scenarios arrive 60 to 80 % full', () => {
     })
   }
 
-  // #165: the TTI presets carry larger calls (moves scale 0.1), so their load side keeps a share of each hull free and
-  // the arrival fill can sit lower than Small automated's; the ROB bays shrink to make that room instead of overflowing.
-  const fullSize = new Set(['TTI Algeciras baseline', 'TTI Algeciras, peak day', 'TTI Algeciras 2028, normal day', 'TTI Algeciras 2028, peak day'])
-  it.each(presetList)('%s', (name, config) => {
+  // #165: a large call keeps a share of the hull free for its load side, so its ship can arrive emptier; the boxes for later
+  // ports shrink to make that room instead of overflowing.
+  const keepsRoomToLoad = (config: ScenarioConfig, id: string) => {
+    const v = config.vessels.find((x) => x.id === id)!
+    const reserved = v.load + v.transshipment + (v.empties ?? []).reduce((n, e) => n + e.count, 0)
+    return layeredRobCellsPerBay(config, v, reserved) < layeredRobCellsPerBay(config, v, 0)
+  }
+  it.each(presetList)('%s', (_name, config) => {
     expect(config.arrivalFill).toBe(NORMAL_ARRIVAL_FILL)
     for (const { id, share } of fill(config)) {
-      expect(share, id).toBeGreaterThanOrEqual(fullSize.has(name) ? 0.4 : 0.6)
+      expect(share, id).toBeGreaterThanOrEqual(keepsRoomToLoad(config, id) ? 0.4 : 0.6)
       expect(share, id).toBeLessThanOrEqual(0.8)
     }
   })

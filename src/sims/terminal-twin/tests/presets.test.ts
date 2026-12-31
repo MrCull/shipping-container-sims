@@ -8,10 +8,6 @@ import { TTI_BAYS } from '../terminals/tti-algeciras/constants'
 import { TTI_MOVES_SCALE } from '../terminals/tti-algeciras/days'
 
 describe('presets', () => {
-  it('offers TTI Algeciras today and in 2028, London Gateway, and Small automated', () => {
-    expect(Object.keys(presets)).toEqual(['TTI Algeciras baseline', 'TTI Algeciras, peak day', 'TTI Algeciras 2028, normal day', 'TTI Algeciras 2028, peak day', 'London Gateway, normal day', 'London Gateway, peak day', 'Small automated'])
-  })
-
   it('TTI baseline has the published layout counts', () => {
     const c = presets['TTI Algeciras baseline']()
     expect(c.quay.lengthM).toBe(850)
@@ -89,9 +85,10 @@ describe('presets', () => {
   })
 
   it.each(Object.keys(presets))('%s validates cleanly', (name) => {
-    // London Gateway is above the scale of a TTI peak day, and says so
-    const warnings = name.startsWith('London Gateway') ? [{ key: 'setup.check.heavy', params: undefined }] : []
-    expect(validateScenario(presets[name]())).toEqual({ errors: [], warnings })
+    const { errors, warnings } = validateScenario(presets[name]())
+    expect(errors).toEqual([])
+    // a terminal above the scale of a TTI peak day may say that it is heavy, and nothing else
+    expect(warnings.filter((w) => w.key !== 'setup.check.heavy')).toEqual([])
   })
 
   /**

@@ -2,7 +2,10 @@
 # Tests scripts/proof-runner.sh with a stub in place of tt:run: concurrency cap, table, per-variant logs,
 # exit code when one variant fails, and a second runner waiting on the heavy lock.
 set -u
-here=$(cd "$(dirname "$0")" && pwd); d=$(mktemp -d); fail=0
+d=$(mktemp -d); fail=0
+# a repo of its own, so a heavy job elsewhere on the machine (`bg.sh run --heavy ... pnpm run verify` itself) holds another lock
+git init -q "$d/repo"; cp -r "$(cd "$(dirname "$0")" && pwd)" "$d/repo/scripts"; here=$d/repo/scripts; unset BG_HEAVY_HELD; cd "$d/repo" || exit 2
+git add -A; git -c user.name=t -c user.email=t@t -c commit.gpgsign=false -c core.hooksPath= commit -qm t
 check() { [ "$2" = "$3" ] || { echo "FAIL $1: got '$2', want '$3'"; fail=1; }; }
 cat > "$d/stub.sh" <<'STUB'
 #!/usr/bin/env bash

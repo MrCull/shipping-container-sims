@@ -4,7 +4,7 @@ Checked against ENGINE_VERSION 0.94.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
-Commands to prove a change: "How to prove a change works" in [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
+Commands to prove a change: [proving-changes.md](proving-changes.md).
 
 ## Where things live
 
@@ -156,6 +156,9 @@ minutes: run them under `scripts/bg.sh run --heavy` ([cli-and-tooling.md](cli-an
 5. Looks: scenery in `looks.ts` (optional), pictures from `pnpm run tt:menu-art` (add the shot there) in `pictures.ts`.
 6. `pnpm exec vitest run src/sims/terminal-twin/tests/terminal`: `terminal-contract.test.ts` checks every combination (valid, ids, texts, pictures,
    sketch, first half hour without a broken rule), `terminal-catalogue.test.ts` the names.
+8. Speed: `pnpm run tt:cpu "<technical name>" --host` for the busiest day, and the same for "TTI Algeciras, peak day". Put both speeds in
+   the pull request; when the new one is much slower, the printed functions say why.
+9. `/code-review` against the ticket before you ask for the merge (`AGENTS.md`, **Verification**).
 
 A terminal that works another way (blocks along the quay, straddle carriers) needs engine work and a decision record first (#594).
 

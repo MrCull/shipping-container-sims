@@ -1,13 +1,16 @@
 import { Box3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import { buildBackdrop, GENERIC_SCENERY } from '../modules/backdrop'
-import { presets } from '../terminals/presets'
+import { TERMINAL_CATALOGUE } from '../terminals/catalogue'
 import { sceneryFor } from './sceneryFor'
 
 describe('backdrop', () => {
   it('uses the backdrop of its terminal, and the coastline where there is none', () => {
-    const kinds = Object.fromEntries(Object.keys(presets).map((name) => [name, sceneryFor(name).kind]))
-    expect(kinds).toEqual({ 'TTI Algeciras baseline': 'tti', 'Small automated': 'generic', 'TTI Algeciras, peak day': 'tti', 'TTI Algeciras 2028, normal day': 'tti', 'TTI Algeciras 2028, peak day': 'tti', 'London Gateway, normal day': 'london-gateway', 'London Gateway, peak day': 'london-gateway' })
+    expect(['TTI Algeciras baseline', 'London Gateway, normal day', 'Small automated'].map((name) => sceneryFor(name).kind)).toEqual(['tti', 'london-gateway', 'generic'])
+    for (const terminal of TERMINAL_CATALOGUE) {
+      const kinds = terminal.versions.flatMap((v) => v.scenarios.map((s) => sceneryFor(s.preset).kind))
+      expect(new Set(kinds).size, terminal.id).toBe(1)
+    }
     expect(sceneryFor('tracer').kind).toBe('generic')
   })
 

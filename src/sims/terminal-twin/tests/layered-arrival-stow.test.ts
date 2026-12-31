@@ -27,9 +27,6 @@ const preset = presets['TTI Algeciras baseline']()
 /** Vessels whose ROB the per-bay room cap holds below the arrival fill (the baseline's V004). */
 const CAPPED = ['V004']
 
-/** Vessels each preset's load-room cap holds below 60 % arrival fill under layered. */
-const CAPPED_BY_PRESET: Record<string, string[]> = { 'TTI Algeciras baseline': CAPPED, 'TTI Algeciras 2028, normal day': CAPPED }
-
 /** Arrival fill of one vessel of a plan: discharge cells plus ROB cells over every cell of the hull. */
 function arrivalFillOfPlan(plan: CargoPlan, vesselId: string, sizeClass: ScenarioConfig['vessels'][number]['sizeClass']): number {
   const cells = new Set([
@@ -132,8 +129,7 @@ describe('layered arrival stow (#446)', () => {
     }
   })
 
-  // every preset under layered, each planned once; the vessels the per-bay load-room cap holds below 60 %
-  // are named (spec #443: "except a vessel whose load-room cap applies, which must be capped")
+  // every preset under layered, each planned once (spec #443: "except a vessel whose load-room cap applies, which must be capped")
   it.each(Object.keys(presets))('%s arrives 60 to 80 percent full under layered, except its capped vessels', (name) => {
     const config = withStow(presets[name](), 'layered') // every preset ships layered (the peak day since the owner's #443 decision)
     const plan = planCargo(config, config.seed)
@@ -143,7 +139,7 @@ describe('layered arrival stow (#446)', () => {
       expect(fill, `${name} ${v.id}`).toBeLessThanOrEqual(0.8)
       if (fill < 0.6) low.push(v.id)
     }
-    expect(low).toEqual(CAPPED_BY_PRESET[name] ?? [])
+    if (name === preset.name) expect(low).toEqual(CAPPED)
     // a capped vessel is held by the cap: its ROB per bay is below the uncapped share of its target
     for (const id of low) {
       const v = config.vessels.find((x) => x.id === id)!

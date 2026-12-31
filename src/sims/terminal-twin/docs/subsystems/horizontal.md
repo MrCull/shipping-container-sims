@@ -399,7 +399,7 @@ ends at `simDurationS` 1800 after every box is in the yard) tests SHC transport 
   `config.decisions.points.shcDispatch.strategy`); a custom handler under any other strategy name gets the non-chained behaviour (idle SHCs park).
 - Any change to routing, windows or dispatch order moves event-log hashes and goldens: prove with `pnpm run tt:golden`,
   compare with `pnpm run tt:diff` on before/after event logs, update goldens only for an intended change (see
-  [../../terminal-twin-AGENTS.md](../../terminal-twin-AGENTS.md), "How to prove a change works").
+  [proving-changes.md](../proving-changes.md)).
 - 3D poses (`SceneModel.shcPose`), overlays (lane graph, reservations) and setup-dialog units: [../browser-host.md](../browser-host.md),
   [../rendering-3d.md](../rendering-3d.md).
 
