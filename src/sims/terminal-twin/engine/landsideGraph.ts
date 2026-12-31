@@ -35,14 +35,16 @@
  * in and out lanes is drawn but never used.
  * With `gate.outAt: 'far-end'` (#601) there is no outbound road and no loop: the one road runs on past the last block to the
  * out lanes, which leave it towards +Z there, and may go on along an exit road (`landside.exitRoad`).
+ * With terminal tractors for the trains (`rail.carriers`, #600) that road becomes a loop: from the last block a lane leads back
+ * west beside the track, past a bay for every tractor, and joins the road again before the first block (`LandsideGraph.track`).
  * With `gate.end: 'high-x'` (#602) the gate stands at the other end: the graph is built the same way from the blocks seen in a
  * mirror and turned back at the end, so "east" and "west" above change places, and trucks keep right where they kept left. `dir` tells the two apart.
  * With `truckRoad: 'stepped'` the roads and lanes move towards the quay past a wide gap, where the blocks beyond it are shorter.
  */
-import { HANDOVER_ID, handoverPlaces } from './landCarrierGraph'
+import { HANDOVER_ID, handoverPlaces, RAIL_ROW_ID, type LandPadLayout } from './landCarrierGraph'
 import { shortestPath, type PathGraph } from './laneGraph'
 import { blockSpecs, transferStallLayout, type TransferStallLayout } from './yardLayout'
-import type { GateConfig, ScenarioConfig, StallReverseConfig } from '../scenario/types'
+import type { GateConfig, RailTractorsConfig, ScenarioConfig, StallReverseConfig } from '../scenario/types'
 
 /** [A] The reverse into a transfer stall (#455): set-up point 15 m past the junction, back in at 2 m/s after a 10 s pause. */
 export const DEFAULT_STALL_REVERSE: Required<StallReverseConfig> = { setupM: 15, reverseSpeedMps: 2, alignPauseS: 10 }
@@ -120,7 +122,23 @@ const ROAD_EAST_GAP_M = 20
 const LOOP_REACH_M = 30
 const LOOP_RETURN_M = 2
 
-export type LandsideNodeKind = 'road' | 'lane' | 'access' | 'loop' | 'queue' | 'inEntry' | 'inKiosk' | 'outKiosk' | 'outExit' | 'exitRoad' | 'despawn' | 'stall' | 'holding'
+/** From the truck road to the tractors' lane beside the track, centre lines (m, #600): two turns, one after the other. */
+const TRACK_LANE_DZ = 2 * TRUCK_TURN_RADIUS_M
+/** The tractors' lane joins the truck road this far west of the first block's own lane (m): a turn, and the trailer straight again. */
+const TRACK_ON_GAP_M = 17
+/** From that lane to the row of bays (m), from a bay to its ways in and out (m), and from one bay to the next (m). */
+const BAY_DZ = LANE_TO_ROAD_M
+export const BAY_WAY_M = 17
+export const TRACTOR_BAY_PITCH_M = 40
+
+/** The terminal tractors that run boxes between the blocks and the track (#600), or null when shuttle carriers do or no trains come. */
+export const railTractorsOf = (config: Pick<ScenarioConfig, 'rail'>): RailTractorsConfig | null => (config.rail?.carriers?.kind === 'tractors' ? config.rail.carriers : null)
+
+/** `TT1`, `TT2`, …: told apart from the trucks that come in by the gate (`T0001`, …). */
+export const railTractorId = (index: number): string => `TT${index + 1}`
+export const isRailTractorId = (id: string): boolean => /^TT\d+$/.test(id)
+
+export type LandsideNodeKind = 'road' | 'lane' | 'access' | 'loop' | 'queue' | 'inEntry' | 'inKiosk' | 'outKiosk' | 'outExit' | 'exitRoad' | 'despawn' | 'stall' | 'holding' | 'bay'
 
 export interface LandsideNode {
   id: string
@@ -199,6 +217,11 @@ export interface LandsideGraph {
   farExit: boolean
   /** The road behind those out lanes (`landside.exitRoad`): south along `z` to `toX`, landward to `endZ`; null = trucks vanish behind the gate. */
   exitRoad: { z: number; toX: number; endZ: number } | null
+  /**
+   * The way of the terminal tractors along the track (#600), null without them: a one-way lane west at `laneZ`, off the truck road
+   * at `offX` and back onto it at `onX`, and beside it a bay per tractor, west to east. A bay is a place in the row beside the track (`RL<n>`).
+   */
+  track: { laneZ: number; onX: number; offX: number; bays: (LandPadLayout & { nodeId: string })[] } | null
   /** The turnaround at the far end of the terminal road (#146): its corners in driving order. Empty with a handover area beside the gate (#577) or `farExit`. */
   loop: { x: number; z: number; nodeId: string }[]
   nodes: Record<string, LandsideNode>
@@ -381,6 +404,9 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   if (beside) for (const s of stalls) riXs.add(s.x)
   else riXs.add(eastX)
   const holdingXs = Array.from({ length: holdingCount }, (_, k) => r3(firstHoldingX - k * HOLDING_PITCH_M))
+  const tractors = railTractorsOf(config)
+  const trackOnX = r3(Math.min(...lanes.map((l) => l.inX)) - TRACK_ON_GAP_M)
+  if (tractors && farExit) riXs.add(trackOnX)
   for (const x of holdingXs) riXs.add(x).add(r3(x - HOLDING_BACK_M))
   for (const s of steps.slice(1)) riXs.add(s.fromX)
   const roIds = new Set<number>()
@@ -521,6 +547,55 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     }
   }
 
+  // the tractors' lane along the track (#600)
+  let track: LandsideGraph['track'] = null
+  if (tractors && farExit) {
+    const trackLaneZ = r3(roadInZ + TRACK_LANE_DZ)
+    const bayZ = r3(trackLaneZ + BAY_DZ)
+    const offX = r3(lanesEndX)
+    const middle = (trackOnX + offX) / 2
+    const bays = Array.from({ length: tractors.count }, (_, k) => ({ id: `RL${k + 1}`, blockId: RAIL_ROW_ID, index: k, x: r3(middle + (k - (tractors.count - 1) / 2) * TRACTOR_BAY_PITCH_M), z: bayZ, nodeId: `ls:RL${k + 1}` }))
+    track = { laneZ: trackLaneZ, onX: trackOnX, offX, bays }
+    const at = (x: number) => `ls:T@${r3(x)}`
+    const joints = [...new Set([trackOnX, offX, ...bays.flatMap((b) => [r3(b.x - BAY_WAY_M), r3(b.x + BAY_WAY_M)])])].sort((a, b) => b - a)
+    const xs = joints.flatMap((x, i) => {
+      const next = joints[i + 1]
+      const pieces = next === undefined ? 1 : Math.ceil((x - next) / OUT_ROAD_SECTION_M - 1e-9)
+      return Array.from({ length: pieces }, (_, k) => r3(x - (k * (x - (next ?? x))) / pieces))
+    })
+    for (const x of xs) {
+      node(at(x), x, trackLaneZ, 'road', at(x))
+      zone(at(x), 'intersection', x - 2, x + 2, trackLaneZ - 2, trackLaneZ + 2)
+    }
+    for (let i = 0; i + 1 < xs.length; i++) {
+      const id = `ls:ST@${xs[i + 1]}`
+      zone(id, 'road', xs[i + 1] + 2, xs[i] - 2, trackLaneZ - 2, trackLaneZ + 2)
+      edge(at(xs[i]), at(xs[i + 1]), id)
+    }
+    for (const [id, x, from, to] of [['ls:TOFF', offX, roadId('I', offX), at(offX)], ['ls:TON', trackOnX, at(trackOnX), roadId('I', trackOnX)]] as const) {
+      zone(id, 'road', x - 2, x + 2, roadInZ + 2, trackLaneZ - 2)
+      clearanceM[id] = TURN_CLEARANCE_M
+      edge(from, to, id)
+    }
+    bays.forEach((b, k) => {
+      const [inX, outX] = [r3(b.x + BAY_WAY_M), r3(b.x - BAY_WAY_M)]
+      // the way into a bay and the way out of the next one cross: one zone for the two
+      const [inZone, outZone] = [`ls:TB${k + 2}`, `ls:TB${k + 1}`]
+      node(`${b.nodeId}<`, inX, bayZ, 'lane', null)
+      node(b.nodeId, b.x, bayZ, 'bay', b.id)
+      node(`${b.nodeId}>`, outX, bayZ, 'lane', null)
+      zone(b.id, 'stall', outX, inX, bayZ - 1.8, bayZ + 1.8)
+      for (const [id, x0, x1] of [[outZone, b.x - TRACTOR_BAY_PITCH_M + BAY_WAY_M, outX], [inZone, inX, b.x + TRACTOR_BAY_PITCH_M - BAY_WAY_M]] as const) {
+        zone(id, 'road', x0 - 2, x1 + 2, trackLaneZ + 2, bayZ - 2)
+        clearanceM[id] = TURN_CLEARANCE_M
+      }
+      edge(at(inX), `${b.nodeId}<`, inZone)
+      edge(`${b.nodeId}<`, b.nodeId, b.id)
+      edge(b.nodeId, `${b.nodeId}>`, b.id)
+      edge(`${b.nodeId}>`, at(outX), outZone)
+    })
+  }
+
   // transfer stalls: a spur off the manoeuvring lane, in (reversing) and out
   const stallNode: Record<string, string> = {}
   const stallJunction: Record<string, string> = {}
@@ -622,6 +697,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     edge(outRoadNode(x), `ls:OK${j + 1}`, lane)
     edge(`ls:OK${j + 1}`, `ls:OX${j + 1}`, lane)
     if (exitRoad) follow(`ls:OX${j + 1}`, `ls:EX@${x}`)
+    else if (track) follow(`ls:OX${j + 1}`, `ls:OD${j + 1}`) // a train crosses it: it needs a zone
     else edge(`ls:OX${j + 1}`, `ls:OD${j + 1}`)
     outLanes.push({ id: lane, index: j, direction: 'out', x, kioskNode: `ls:OK${j + 1}`, endNode: exitRoad ? 'ls:ED' : `ls:OD${j + 1}`, approachNode: outRoadNode(x), kioskZ })
   }
@@ -653,6 +729,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
     access,
     farExit,
     exitRoad,
+    track,
     loop,
     lanes: lanes.map(({ blockId, inX, outX, z }) => ({ blockId, inX, outX, z })),
     nodes,

@@ -324,7 +324,7 @@ export interface EventPayloads {
   /** The transferStallSelection decision gave the truck a stall; the trip over the landside roads is planned and reserved. */
   TruckStallAssigned: { truckId: string; stallId: string; blockId: string; departAt: number; waitedS: number; reservations: Reservation[] }
   /** The truck leaves the gate lane for its stall. */
-  TruckRoutingToStall: { truckId: string; stallId: string; laneId: string; segments: MotionSegment[] }
+  TruckRoutingToStall: { truckId: string; stallId: string; /** Its gate lane; null for a tractor of the rail terminal (#600). */ laneId: string | null; segments: MotionSegment[] }
   /**
    * The truck reached its stall's set-up point on the manoeuvring lane, past the junction (#455): it pauses to line up, then
    * reverses into the stall (`segments` = the drive here; the reverse legs come with `TruckAtStall`).
@@ -334,6 +334,10 @@ export interface EventPayloads {
   TruckAtStall: { truckId: string; stallId: string; segments: MotionSegment[] }
   /** The ASC interchange is finished: every leg is done. */
   TruckInterchangeDone: { truckId: string; stallId: string; serviceS: number }
+  /** #600: a terminal tractor drives from a block end back to its bay beside the track; from now the stall is free. */
+  TruckRoutingToTrack: { truckId: string; stallId: string; bayId: string; departAt: number; reservations: Reservation[] }
+  /** #600: the tractor's trailer stands in its bay, with a box for the train or empty. */
+  TruckAtTrack: { truckId: string; bayId: string; segments: MotionSegment[] }
   /** The truck drives out of its stall forwards and heads for an outbound lane. */
   TruckRoutingToExit: { truckId: string; stallId: string; laneId: string; departAt: number; reservations: Reservation[] }
   /** The outbound lane has processed the truck: gate out. `turnS` = gate-in to gate-out. */

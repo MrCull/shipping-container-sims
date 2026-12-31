@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.95.0
+Checked against ENGINE_VERSION 0.96.0
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -108,6 +108,7 @@ simulation from it). Separate from the waterside lane graph: node and zone ids s
   A yard made bigger in the settings moves the out lanes, not the road: `toX` moves on past the last out lane, and there is no
   exit road once the gate stands less than a turn (`TRUCK_TURN_RADIUS_M`) before it: trucks vanish behind the gate, short of the access road. Blocks so
   long that such a gate at the far end reaches the access road are an error (`setup.check.wayOut`, `landsideGraph.ts#wayOutFits`).
+- **Tractors' lane and bays** (`LandsideGraph.track`, only with `rail.carriers` tractors, #600): `ls:T@<x>`, bays `ls:RL<n>`; [trains.md](trains.md#tractors-railcarriers-600).
 - **Holding positions** (`holding.positions`): dead-end spurs `ls:H<n>` (zone `H<n>`) off the inbound road, all west
   of every stall spur (`HOLDING_PITCH_M` 5.5, the first `HOLDING_BLOCK_GAP_M` 18.5 west of the westmost block's centre line,
   clear of its ASC fence), so every stall stays reachable on the one-way road. A truck leaves
@@ -233,7 +234,7 @@ With `handover` the middle reads: `TruckAtStall` -> `LandCarrierAssigned` -> `La
 `LandCarrierLowering` -> `LandCarrierDropped` -> `LandCarrierCleared` -> `TruckInterchangeDone`, once per box.
 
 Statuses: `queued in-lane waiting-for-stall routing-to-holding holding routing-to-stall at-stall being-served
-routing-to-exit`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
+routing-to-exit`; tractors of the rail terminal also `routing-to-track at-track`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
 
 - **Gate** (`pumpGate`): when an in lane is free and no lane decision is pending, the head of the queue is offered to
   `gateLaneAssignment` (v1; strategies `lowest-free-lane` default, `least-used-lane`). A stale reply (head changed)

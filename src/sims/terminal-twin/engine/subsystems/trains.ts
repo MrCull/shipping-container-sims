@@ -12,17 +12,25 @@
  * A box for the train: a place in the row is kept for it → an ASC's retrieval to a landside pad (dug out like an export) → a
  *   carrier's pick, into the row → StackerAssigned → StackerPicked → StackerSetDown (→ wagon).
  *
+ * With terminal tractors (`rail.carriers`, #600) there is no row on the ground: every place of it is the bay of one tractor, and
+ * "in the row" is on its trailer. The stacker sets a box straight onto an empty trailer, and the tractor takes it to a block end
+ * (`sendTractor` in `landside.ts`); a booked box is fetched from the block by a tractor of its section once the train is there and
+ * its wagon place is clear, and waits on the trailer in the bay until the stacker takes it. While boxes are still to come off, some tractors of a section are kept from fetching any, or
+ * full trailers would wait for wagon places that no empty trailer can clear.
+ *
  * One train stands on the track at a time; the next one comes once it is free. Each stacker has its own section of the row and
  * of the train, so they only meet at the border of their sections, which one of them has at a time.
  */
 import type { EngineContext, ReactorMap } from '../context'
-import { planSegment, type Axis, type MotionSegment } from '../kinematics'
+import { planSegment, positionAt, type Axis, type MotionSegment } from '../kinematics'
 import { isRowPlaceId } from '../landCarrierGraph'
-import { parseWagonPlaceId, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, type RailLayout } from '../railLayout'
+import { landsideGraphOf } from '../landsideGraph'
+import { CONTAINER_HEIGHT_M } from '../../scenario/vesselClasses'
+import { CROSSING_CLEAR_M, LOCOMOTIVE_M, parseWagonPlaceId, railCrossingOf, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, type RailLayout } from '../railLayout'
 import { earliestStart, reserve, type WindowSpec } from '../reservations'
 import { yardGroupingOn } from '../decisions/yardGrouping'
 import { nextRandom } from '../rng'
-import type { AscJob, ContainerState, RailState, SimState, StackerState, TrainBox, TrainState } from '../state'
+import type { AscJob, ContainerState, RailState, RailTractorState, SimState, StackerState, TrainBox, TrainState, TruckState } from '../state'
 import { placeOnTrain, trainBoxToPlace, trainPlanProblems, trainWagons, type TrainBoxToPlace } from '../trainPlan'
 import { isPlaceFree } from '../twinPositions'
 import { POOL_VESSEL_ID, pickWeighted } from '../../scenario/bayPlan'
@@ -33,8 +41,9 @@ import { LINE_OWNER_PREFIX } from '../../scenario/lines'
 import type { ContainerSize, RailConfig, ScenarioConfig } from '../../scenario/types'
 import { vesselClass } from '../../scenario/vesselClasses'
 import { maybeDispatchAsc } from './asc'
-import { stackIndex } from '../yardLayout'
+import { stackIndex, TRUCK_DECK_M } from '../yardLayout'
 import { addTrainJob, pumpLandCarriers } from './landCarriers'
+import { advance, sendTractor } from './landside'
 
 /** Serial numbers of the boxes that come by train start here, clear of the other creators'. */
 const FIRST_SERIAL = 700_000
@@ -200,6 +209,18 @@ function moveToNextTrain(ctx: EngineContext, train: TrainState, containerId: str
   ctx.schedule('TrainBoxMoved', state.now, { containers: [containerId], equipment: [train.id] }, { trainId: train.id, containerId, toTrainId: next?.id ?? null })
 }
 
+// ── the row, or the tractors in their bays ──────────────────────────────────
+
+const tractorIn = (state: SimState, bayId: string): TruckState => Object.values(state.trucks).find((t) => t.tractor?.bayId === bayId) as TruckState
+const tractorOf = (truck: TruckState): RailTractorState => truck.tractor as RailTractorState
+
+/** Can a box be brought to this place of the row: is it empty and kept for none; with tractors, does an empty trailer stand there? */
+function placeFree(ctx: EngineContext, placeId: string): boolean {
+  if (!layoutOf(ctx).onTrailers) return isPlaceFree(ctx.state.wtpPads, placeId)
+  const truck = tractorIn(ctx.state, placeId)
+  return truck.status === 'at-track' && tractorOf(truck).box === null
+}
+
 // ── boxes for the train: from the stacks to the row ─────────────────────────
 
 /** Boxes above it in its stack. */
@@ -231,15 +252,21 @@ function callBoxes(ctx: EngineContext): void {
     if (!train) return
     for (const b of boxesOf(train)) {
       if (b.stage !== 'booked' || b.placeId === null || b.section !== section) continue
-      const free = row.filter((p) => isPlaceFree(state.wtpPads, p.id))
+      const free = row.filter((p) => placeFree(ctx, p.id))
+      // a trailer does not wait hours for the train, nor for a wagon place that is still taken
+      if (layout.onTrailers && !(train.arrivedAt !== null && wagonReady(ctx, train, b))) continue
       const { custody } = state.containers[b.containerId]
       if (room <= 0 || free.length === 0 || custody.kind !== 'yardSlot') return
       const x = placeX(ctx, b)
       const place = free.reduce((a, p) => (Math.abs(p.x - x) < Math.abs(a.x - x) ? p : a))
-      state.wtpPads[place.id].claimedBy = train.id
       b.rowPlaceId = place.id
       b.stage = 'called'
       room--
+      if (layout.onTrailers) {
+        sendTractor(ctx, tractorIn(state, place.id), train.id, b.containerId, 'out')
+        continue
+      }
+      state.wtpPads[place.id].claimedBy = train.id
       const blockId = state.yardSlots[custody.id].blockId
       const job: AscJob = {
         id: `A${++state.nextAscJob}`,
@@ -276,9 +303,14 @@ const onWagon = (ctx: EngineContext, train: TrainState, wagon: number) =>
 /** May the box be lifted now: off its wagon, nothing on top; onto it, its place empty and, on the upper deck, everything under it in place? */
 function liftable(ctx: EngineContext, train: TrainState, b: TrainBox): boolean {
   const place = parseWagonPlaceId(b.placeId as string)
+  if (b.way === 'in') return b.stage === 'aboard' && !onWagon(ctx, train, place.wagon).some((p) => p.deck > place.deck)
+  return b.stage === 'row' && wagonReady(ctx, train, b)
+}
+
+/** Can a box for the train go onto its place: is that empty, the wagon light enough and, on the upper deck, everything under it in place? */
+function wagonReady(ctx: EngineContext, train: TrainState, b: TrainBox): boolean {
+  const place = parseWagonPlaceId(b.placeId as string)
   const there = onWagon(ctx, train, place.wagon)
-  if (b.way === 'in') return b.stage === 'aboard' && !there.some((p) => p.deck > place.deck)
-  if (b.stage !== 'row') return false
   const mine = boxesOf(train).filter((o) => o.way === 'out' && o.placeId !== null && parseWagonPlaceId(o.placeId).wagon === place.wagon)
   if (place.deck > 0) return !boxesOf(train).some((o) => toUnload(o) && parseWagonPlaceId(o.placeId as string).wagon === place.wagon) && mine.every((o) => parseWagonPlaceId(o.placeId as string).deck >= place.deck || o.stage === 'aboard')
   const span = slotsOf(ctx.state.containers[b.containerId].size)
@@ -297,7 +329,7 @@ function pumpStackers(ctx: EngineContext): void {
   for (const stacker of Object.values(railOf(state).stackers)) {
     if (stacker.status !== 'idle') continue
     const row = layout.rowOf[stacker.section]
-    const free = row.filter((p) => isPlaceFree(state.wtpPads, p.id))
+    const free = row.filter((p) => placeFree(ctx, p.id))
     const open = boxesOf(train).filter((b) => b.section === stacker.section && (b.way === 'out' || free.length > 0) && b.placeId !== null && liftable(ctx, train, b))
     if (open.length === 0) continue
     const rowX = (id: string) => row.find((p) => p.id === id)!.x
@@ -307,7 +339,8 @@ function pumpStackers(ctx: EngineContext): void {
     const wagonX = placeX(ctx, next)
     if (next.way === 'in') {
       const place = free.reduce((a, p) => (Math.abs(p.x - wagonX) < Math.abs(a.x - wagonX) ? p : a))
-      state.wtpPads[place.id].claimedBy = stacker.id
+      if (layout.onTrailers) tractorOf(tractorIn(state, place.id)).box = { trainId: train.id, containerId: next.containerId }
+      else state.wtpPads[place.id].claimedBy = stacker.id
       next.rowPlaceId = place.id
       startLift(ctx, train, stacker, next, { id: next.placeId as string, x: wagonX }, { id: place.id, x: place.x })
     } else startLift(ctx, train, stacker, next, { id: next.rowPlaceId as string, x: rowX(next.rowPlaceId as string) }, { id: next.placeId as string, x: wagonX })
@@ -344,9 +377,10 @@ function startLift(ctx: EngineContext, train: TrainState, stacker: StackerState,
     now = seg.t1
   }
   const side = (end: LiftEnd) => (isRowPlaceId(end.id) ? TOWARDS_ROW : TOWARDS_TRACK)
-  const height = (end: LiftEnd) => (isRowPlaceId(end.id) ? 0 : wagonBaseY(layout, train.wagonBoxes, end.id, (id) => state.containers[id].size))
+  const rowM = layout.onTrailers ? TRUCK_DECK_M : 0
+  const height = (end: LiftEnd) => (isRowPlaceId(end.id) ? rowM : wagonBaseY(layout, train.wagonBoxes, end.id, (id) => state.containers[id].size))
   // clear of whatever stands in the row, or on the wagons beside it
-  const travelM = (end: LiftEnd) => (isRowPlaceId(end.id) ? TRAVEL_LIFT_M : RAIL_TOP_M + layout.spec.floorM + layout.spec.deckSlots.length * 2.9 + 0.5)
+  const travelM = (end: LiftEnd) => (isRowPlaceId(end.id) ? (layout.onTrailers ? rowM + CONTAINER_HEIGHT_M['40HC'] + 0.5 : TRAVEL_LIFT_M) : RAIL_TOP_M + layout.spec.floorM + layout.spec.deckSlots.length * 2.9 + 0.5)
   const atRow: WindowSpec[] = []
 
   drive(stacker.x, from.x)
@@ -426,16 +460,51 @@ function finishWork(ctx: EngineContext): void {
   ctx.schedule('TrainReady', state.now + timesOf(ctx).checksS, { equipment: [train.id] }, { trainId: train.id, lateS: Math.max(0, Math.round(state.now + timesOf(ctx).checksS - train.deadlineS)) })
 }
 
-const wayInM = (ctx: EngineContext): number => layoutOf(ctx).trainM + APPROACH_M
+/** How a train rolls between its place and the line outside, and, where the trucks' way out crosses the track (#600), when it has the crossing: seconds from its start. */
+function trainRun(ctx: EngineContext, trainId: string, fromM: number, toM: number): { segment: MotionSegment; windows: WindowSpec[] } {
+  const layout = layoutOf(ctx)
+  const segment = planSegment(trainId, 'x', fromM, toM, 0, TRAIN_DRIVE)
+  const crossing = railCrossingOf(layout, landsideGraphOf(ctx.config))
+  if (!crossing) return { segment, windows: [] }
+  /** When the train has gone past `m`, whichever way it goes. */
+  const passes = (m: number): number => {
+    let [a, b] = [segment.t0, segment.t1]
+    for (let i = 0; i < 40; i++) {
+      const t = (a + b) / 2
+      if ((positionAt(segment, t) - m) * (toM - fromM) < 0) a = t
+      else b = t
+    }
+    return b
+  }
+  // how far out the train stands when its first wagon, and when its locomotive, is just clear of the crossing
+  const wagonsClear = crossing.x1 + CROSSING_CLEAR_M - layout.trainX0
+  const locomotiveClear = crossing.x0 - CROSSING_CLEAR_M - layout.trainX0 - layout.trainM - LOCOMOTIVE_M
+  const [a, b] = [passes(wagonsClear), passes(locomotiveClear)]
+  return { segment, windows: crossing.zones.map((zone) => ({ zone, from: Math.min(a, b), to: Math.max(a, b) })) }
+}
+
+/** The run starts at `at`, or when the crossing is clear of trucks, and has it to itself from then on. */
+function startRun(ctx: EngineContext, trainId: string, run: ReturnType<typeof trainRun>, at: number): { start: number; segments: MotionSegment[] } {
+  const start = earliestStart(ctx.state, run.windows, at)
+  if (run.windows.length > 0) reserve(ctx.state, trainId, run.windows, start)
+  return { start, segments: [planSegment(trainId, 'x', run.segment.from, run.segment.to, start, TRAIN_DRIVE)] }
+}
+
+/** How far out a train appears and vanishes: past the trucks' way out too, however wide the yard is. */
+function wayInM(ctx: EngineContext): number {
+  const layout = layoutOf(ctx)
+  const crossing = railCrossingOf(layout, landsideGraphOf(ctx.config))
+  return Math.max(layout.trainM + APPROACH_M, crossing ? crossing.x1 + CROSSING_CLEAR_M - layout.trainX0 : 0)
+}
 
 /** The next train rolls in at its time, or as soon as the track is free. */
 function scheduleApproach(ctx: EngineContext): void {
   const { state } = ctx
   const next = Object.values(railOf(state).trains).find((t) => t.status === 'planned' || t.status === 'list-closed')
   if (!next) return
-  const driveS = planSegment(next.id, 'x', wayInM(ctx), 0, 0, TRAIN_DRIVE).t1
-  const at = Math.max(state.now, next.arriveS - driveS)
-  ctx.schedule('TrainApproaching', at, { equipment: [next.id], containers: Object.values(next.wagonBoxes) }, { trainId: next.id, segments: [planSegment(next.id, 'x', wayInM(ctx), 0, at, TRAIN_DRIVE)] })
+  const run = trainRun(ctx, next.id, wayInM(ctx), 0)
+  const { start, segments } = startRun(ctx, next.id, run, Math.max(state.now, next.arriveS - run.segment.t1))
+  ctx.schedule('TrainApproaching', start, { equipment: [next.id], containers: Object.values(next.wagonBoxes) }, { trainId: next.id, segments })
 }
 
 export const trainReactors: ReactorMap = {
@@ -527,8 +596,8 @@ export const trainReactors: ReactorMap = {
     const train = railOf(state).trains[e.payload.trainId]
     train.status = 'ready'
     train.readyAt = state.now
-    const at = Math.max(state.now, train.departS)
-    ctx.schedule('TrainLeaving', at, { equipment: [train.id] }, { trainId: train.id, segments: [planSegment(train.id, 'x', 0, wayInM(ctx), at, TRAIN_DRIVE)] })
+    const { start, segments } = startRun(ctx, train.id, trainRun(ctx, train.id, 0, wayInM(ctx)), Math.max(state.now, train.departS))
+    ctx.schedule('TrainLeaving', start, { equipment: [train.id] }, { trainId: train.id, segments })
   },
 
   TrainLeaving: (e, ctx) => {
@@ -555,9 +624,16 @@ export const trainReactors: ReactorMap = {
     const { stackerId, trainId, containerId, from } = e.payload
     const { trains, stackers } = railOf(state)
     const train = trains[trainId]
-    const found = isRowPlaceId(from) ? state.wtpPads[from].containerId : train.wagonBoxes[from]
+    const truck = isRowPlaceId(from) && layoutOf(ctx).onTrailers ? tractorIn(state, from) : null
+    const found = truck ? truck.carrying : isRowPlaceId(from) ? state.wtpPads[from].containerId : train.wagonBoxes[from]
     if (found !== containerId) throw new Error(`${stackerId}: box ${containerId} is not at ${from} (found ${found ?? 'nothing'})`)
-    if (isRowPlaceId(from)) {
+    if (truck) {
+      truck.carrying = null
+      truck.legs = []
+      tractorOf(truck).box = null
+      delete state.containers[containerId].truckClaim
+      train.boxes[containerId].rowPlaceId = null
+    } else if (isRowPlaceId(from)) {
       state.wtpPads[from].containerId = null
       train.boxes[containerId].rowPlaceId = null
     } else delete train.wagonBoxes[from]
@@ -577,7 +653,14 @@ export const trainReactors: ReactorMap = {
     stacker.carrying = null
     stacker.lifts++
     train.lifts++
-    if (isRowPlaceId(to)) {
+    if (isRowPlaceId(to) && layoutOf(ctx).onTrailers) {
+      const truck = tractorIn(state, to)
+      truck.carrying = containerId
+      box.stage = 'moving'
+      box.rowPlaceId = null
+      ctx.transferCustody(containerId, { kind: 'truck', id: truck.id })
+      sendTractor(ctx, truck, trainId, containerId, 'in')
+    } else if (isRowPlaceId(to)) {
       state.wtpPads[to].containerId = containerId
       state.wtpPads[to].claimedBy = null
       box.stage = 'row'
@@ -596,6 +679,25 @@ export const trainReactors: ReactorMap = {
     const stacker = railOf(ctx.state).stackers[e.payload.stackerId]
     stacker.status = 'idle'
     stacker.lift = null
+    pumpRail(ctx)
+  },
+
+  /** The yard crane has set a booked box on a tractor's trailer. */
+  AscDroppedAtStall: (e, ctx) => {
+    const box = ctx.state.trucks[e.payload.truckId].tractor?.box
+    if (box) railOf(ctx.state).trains[box.trainId].boxes[box.containerId].stage = 'moving'
+  },
+
+  /** A tractor's trailer stands in its bay: the box on it can go on the train, or an empty one can take the next box off it. */
+  TruckAtTrack: (e, ctx) => {
+    const { state } = ctx
+    const truck = advance(ctx, e)
+    const tractor = tractorOf(truck)
+    if (truck.carrying !== null && tractor.box) railOf(state).trains[tractor.box.trainId].boxes[tractor.box.containerId].stage = 'row'
+    else {
+      truck.legs = []
+      tractor.box = null
+    }
     pumpRail(ctx)
   },
 

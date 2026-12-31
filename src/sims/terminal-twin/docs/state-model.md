@@ -1,6 +1,6 @@
 # State model: SimState, entities and indexes
 
-Checked against ENGINE_VERSION 0.93.0
+Checked against ENGINE_VERSION 0.96.0
 
 Read this when you read or write engine state: adding a field or entity, writing a reactor, invariant, KPI or
 strategy that looks at state, debugging a snapshot, or replacing a whole-state scan with an index. All types are in
@@ -66,6 +66,7 @@ strategy that looks at state, debugging a snapshot, or replacing a whole-state s
 | Shuttle that serves trucks beside the gate (#577) | `SHC101` up; `SHC01` up serve the ships | `engine/landCarrierGraph.ts#landCarrierId`, `#isLandCarrierId` |
 | Train, wagon place, row place, reach stacker (#564) | `TRAIN01`, `TRAIN01-W05-2`, `RL7`, `RS1` | `engine/railLayout.ts#wagonPlaceId`, `engine/landCarrierGraph.ts#isRowPlaceId` |
 | Truck | `T0001` | `engine/subsystems/landside.ts` |
+| Rail tractor (#600), a `TruckState` with `tractor` | `TT1` | `engine/landsideGraph.ts#railTractorId`, `#isRailTractorId` |
 | SHC | `SHC01` | `scenario/builder.ts#shcId` |
 
 ## Container
@@ -130,7 +131,7 @@ physical holder in the same reactor. `custodyHistory[0]` with `eventId: null` is
 ### Transit status, content status and dwell
 
 Derived, never stored, no event: `engine/transit.ts` (pure, exported from the barrel) `transitStatus(box, world)`,
-`contentStatus(box)`, `dwellS(box, now)`, `terminalArrivalS(box)`, `terminalExitS(box)`, `isTerminalCustody(kind)`.
+`contentStatus(box)`, `dwellS(box, now)`, `terminalArrivalS(box)`, `terminalExitS(box)`, `isTerminalCustody(custody)`.
 
 - **`TransitWorld`** supplies carrier state: `vesselStatus(vesselId)`, `truckStatus(truckId)` (undefined for an
   unknown carrier). The vessel comes from the slot id (`parseVesselSlotId`). Engine side: from `sim.query`; main
@@ -256,9 +257,10 @@ Geometry (`engine/yardLayout.ts`): `ROW_PITCH_M` 2.9, `BAY_PITCH_M` 6.7 (20 ft b
 `TruckState`: `transaction` (`dropExport`, `pickImport`, `dropEmpty`, `pickEmpty`, `dual`), `legs: TruckLeg[]`
 (`kind` drop/pick, `purpose` export/import/empty, `containerId`, `vesselId?`, `slotId?`, `done`), `status` (`queued`,
 `in-lane`, `waiting-for-stall`, `routing-to-holding`, `holding`, `routing-to-stall`, `at-stall`, `being-served`,
-`routing-to-exit`; removed from `trucks` at `TruckDeparted`), `queueIndex`, `promoted?`/`headWakeAt?` (#208 head
+`routing-to-exit`; with trains served by tractors also `routing-to-track`, `at-track`; removed from `trucks` at `TruckDeparted`), `queueIndex`, `promoted?`/`headWakeAt?` (#208 head
 bypass), lanes, `stallId`, `holdingId`, `holdingAt`, `heldOutside`, `nodeId`, `carrying`, timestamps, `booked`,
-`driveS`/`driveSince`, `motion`, `plan`.
+`driveS`/`driveSince`, `motion`, `plan`. `tractor?: RailTractorState` (#600): a terminal tractor `TT<n>` that runs a train's boxes. It is
+in `trucks` for the whole run, with the bay it stands in, and no truck figure counts it: [subsystems/trains.md](subsystems/trains.md#tractors-railcarriers-600).
 
 `LandsideState`: `rngState` (own stream), counters `nextTruck`, `nextBox`, `nextScripted`, `queue` (gate queue),
 `inLanes`, `laneAsking`, `stalls: Record<id, TransferStallState { blockId, x, z, truckId }>`, `stallWaiting`,

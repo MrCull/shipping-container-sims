@@ -147,10 +147,10 @@ function addParking(p: MeshPainter, random: Random, x0: number, x1: number, z: n
   }
 }
 
-/** Ground kept clear by the engine's gate queue, terminal road and Isla Verde road: plots and sheds stay inside these. */
+/** Ground kept clear by the engine's gate queue, terminal road, railway tracks (2028's end at z = 516, their masts at 522) and Isla Verde road: plots and sheds stay inside these. */
 export const PORT_PLOTS = {
-  truckPark: { x: 300, z: 580, length: 360, width: 132, heading: 0 },
-  scrub: { x: 660, z: 577, length: 280, width: 132, heading: 0 },
+  truckPark: { x: 300, z: 585.5, length: 360, width: 121, heading: 0 },
+  scrub: { x: 660, z: 584, length: 280, width: 118, heading: 0 },
   southField: { x: 1330, z: 400, length: 620, width: 420, heading: 0 },
   farField: { x: 2450, z: 420, length: 1300, width: 460, heading: 0 },
   northPark: { x: -435, z: 640, length: 250, width: 300, heading: 0 },
@@ -180,9 +180,9 @@ export function portGeometry(): { geometry: THREE.BufferGeometry; fields: THREE.
   const parkTruck = (x: number, z: number) => void trucks.push(parkedTruckAt(random, x, z))
   const left = plots.truckPark.x - plots.truckPark.length / 2 + 8
   const right = plots.truckPark.x + plots.truckPark.length / 2 - 8
-  addParking(p, random, left, right, plots.truckPark.z - 56, 4, 18, 0.55, parkTruck)
-  addParking(p, random, left, right, plots.truckPark.z - 14, 4, 18, 0.4, parkTruck)
-  for (const dz of [22, 34, 58]) addParking(p, random, left, right, plots.truckPark.z + dz, 2.7, 5.2, 0.6, (x, z) => void cars.push(parkedCar(random, x, z)))
+  addParking(p, random, left, right, plots.truckPark.z - 49.5, 4, 18, 0.55, parkTruck)
+  addParking(p, random, left, right, plots.truckPark.z - 16, 4, 18, 0.4, parkTruck)
+  for (const dz of [16.5, 28.5, 52.5]) addParking(p, random, left, right, plots.truckPark.z + dz, 2.7, 5.2, 0.6, (x, z) => void cars.push(parkedCar(random, x, z)))
 
   for (const [plot, colour, count] of [[plots.scrub, '#968c66', 34], [plots.southField, '#9a8f69', 60], [plots.farField, '#8d8b60', 80], [plots.northPark, '#88905c', 46]] as const) {
     addPlot(fields, plot, colour)

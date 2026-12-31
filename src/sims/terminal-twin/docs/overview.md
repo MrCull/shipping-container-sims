@@ -1,6 +1,6 @@
 # Overview: what the Terminal Twin models
 
-Checked against ENGINE_VERSION 0.93.0.
+Checked against ENGINE_VERSION 0.96.0.
 
 Read this when you are new to the Terminal Twin and need the big picture before touching code: what is simulated,
 at what fidelity, which real terminal it is modelled on, where it deliberately differs from reality and what it does
@@ -58,7 +58,7 @@ Vessel volumes scale with `terminals/tti-algeciras/days.ts#TTI_MOVES_SCALE` (1 s
 | ASC | `AscState` | 1 or 2 per block on a shared rail; waterside pads and landside stalls |
 | Truck | `TruckState` | gate queue, kiosk, holding positions, transfer stall or truck place, exit |
 | Truck shuttle | `LandCarrierState` | with `landside.handover` (#577): between truck places and landside pads, on a road of its own |
-| Train, reach stacker | `TrainState`, `StackerState` | with `rail` (#564): stands beside a row of ground places; the truck shuttles run its boxes |
+| Train, reach stacker | `TrainState`, `StackerState` | with `rail` (#564): stands beside a row of ground places; the truck shuttles, or terminal tractors, run its boxes |
 
 Full shapes: [state-model.md](state-model.md).
 

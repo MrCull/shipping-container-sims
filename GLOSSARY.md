@@ -252,6 +252,7 @@ Domain terms used in code, tests, docs and conversations. Most are from **Termin
 - **Train visit:** one container train from its list closing to its departure (`TrainState`, `TRAIN<nn>`, #564). Code says `train` or `railPad`: "rail" alone means crane rail. **List closing:** the moment no more boxes can be booked on a train and its load plan is made.
 - **Row beside the track:** ground places (`RL<n>`) where truck shuttles and reach stackers hand boxes over. *Avoid:* "buffer", "rail yard".
 - **Wagon place:** where one box stands on a train (`TRAIN01-W05-2`). **Well wagon:** a wagon with a low floor for two layers of boxes, on lines that allow it.
+- **Rail tractor:** a terminal tractor with a trailer that runs a train's boxes between the block ends and the track where trucks drive to the blocks (`TT<n>`, `rail.carriers`, #600). Its **bay** (`RL<n>`) is where it stands beside the track. *Avoid:* "truck" on screens.
 - **Reach stacker:** the machine that lifts boxes between the row and the wagons (`RS<n>`), each in its own section.
 - **Interchange:** the ASC lifting a box off a chassis (drop) or setting one on it (pick) at a stall.
 - **Import dwell / export window:** how long an import stands in the yard before a truck may collect it (default lognormal, median 3 days); the period before a vessel's ETA (default 1 to 5 days) in which trucks may deliver its exports.

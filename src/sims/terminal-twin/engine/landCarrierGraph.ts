@@ -140,7 +140,7 @@ function build(config: ScenarioConfig, handover: HandoverConfig): LandCarrierGra
   const parkingX0 = Math.max(...places.map((p) => p.x)) + PARKING_GAP_M
   const parking = Array.from({ length: handover.carriers }, (_, k) => ({ id: landCarrierId(k), x: r3(parkingX0 + k * PARKING_PITCH_M) }))
   const rowX0 = Math.max(...parking.map((p) => p.x)) + ROW_GAP_M
-  const row: LandPadLayout[] = Array.from({ length: config.rail?.rowPlaces ?? 0 }, (_, k) => ({ id: `RL${k + 1}`, blockId: RAIL_ROW_ID, index: k, x: r3(rowX0 + k * ROW_PITCH_ALONG_M), z: r3(eastboundZ + ROW_FROM_LANE_M) }))
+  const row: LandPadLayout[] = Array.from({ length: config.rail?.carriers?.kind === 'tractors' ? 0 : (config.rail?.rowPlaces ?? 0) }, (_, k) => ({ id: `RL${k + 1}`, blockId: RAIL_ROW_ID, index: k, x: r3(rowX0 + k * ROW_PITCH_ALONG_M), z: r3(eastboundZ + ROW_FROM_LANE_M) }))
   const rowEnds = row.length > 0 ? [r3(row[0].x - ROW_END_M), r3(row[row.length - 1].x + ROW_END_M)] : []
   const joints = [...new Set([...pads.map((p) => p.x), ...places.map((p) => p.x), ...parking.map((p) => p.x), ...rowEnds])].sort((a, b) => a - b)
   const xs: number[] = []

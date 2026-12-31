@@ -17,6 +17,7 @@ import { collectYard, startAges } from '../modules/yardBlocks'
 import { fixtures } from '../scenario/fixtures'
 import { applyOverrides } from '../scenario/overrides'
 import { PEAK_DAY_PRESET_NAME, presets, SMALL_PRESET_NAME, TTI_PRESET_NAME } from '../terminals/presets'
+import { TTI_2028_PRESET_NAME } from '../terminals/tti-algeciras/constants'
 import { mayStack, trainSetupOf } from '../scenario/railSetup'
 import { validateScenario } from '../scenario/validate'
 import { createCraneWorkReader } from '../worker/craneWork'
@@ -154,6 +155,15 @@ describe('the setup choices', () => {
     expect(mayStack(small())).toBe(true)
     expect(applyOverrides(tti, { trains: { perDay: 2, stacked: false } }).rail).toEqual(presets[PEAK_DAY_PRESET_NAME]().rail)
     expect(applyOverrides(tti, { trains: { perDay: 0, stacked: false } }).rail).toBeUndefined()
+  })
+
+  it('keeps the trains of a terminal whose own tractors run the boxes, and gives them ground places with shuttles', () => {
+    const planned = presets[TTI_2028_PRESET_NAME]()
+    expect(applyOverrides(planned, { trains: { perDay: 2, stacked: false } }).rail).toMatchObject({ carriers: { kind: 'tractors' }, timetable: [{}, {}] })
+    expect(applyOverrides(planned, { trains: { perDay: 0, stacked: false } }).rail).toBeUndefined()
+    const beside = applyOverrides(planned, { handover: gate })
+    expect(beside.rail!.carriers).toBeUndefined()
+    expect(validateScenario(beside).errors).toEqual([])
   })
 
   it('has no trains where trucks drive to the blocks', () => {

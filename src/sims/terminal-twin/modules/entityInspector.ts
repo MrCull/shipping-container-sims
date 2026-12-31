@@ -3,7 +3,7 @@
  * container, STS, SHC or vessel, from the engine's query results. Pure TS; the
  * component formats values with the display formatter and the catalogue.
  */
-import { contentStatus, dwellS, transitStatus, type ContainerState, type ShcJob, type TransitWorld, type TruckStatus, type VesselStatus } from '../engine'
+import { contentStatus, dwellS, isRailTractorId, transitStatus, type ContainerState, type ShcJob, type TransitWorld, type TruckStatus, type VesselStatus } from '../engine'
 import type { CarrierRef, ContainerProps } from '../scenario/containerProps'
 import { EQUIPMENT_KINDS, kindOfEntity, type EquipmentKind } from './equipmentKinds'
 import type { ContainerSize } from '../scenario/types'
@@ -138,6 +138,9 @@ function containerView(box: Readonly<ContainerState>, extras: EntityExtras): Ent
     custody: history.map((h, i) => ({ t: h.t, ownerKind: h.owner.kind, ownerId: h.owner.id, eventId: h.eventId, current: i === history.length - 1, size: box.size })),
   }
 }
+
+/** What kind of thing the panel's heading and the label over the 3D view call it. The tractors of the rail terminal (#600) are no lorries. */
+export const kindNameKey = (kind: EntityKind, id: string): MessageKey => (kind === 'truck' && isRailTractorId(id) ? 'inspector.kind.railTractor' : (`inspector.kind.${kind}` as MessageKey))
 
 /** Turn a query result into the inspector view of its kind (equipment kinds describe themselves: `modules/equipmentKinds/`). */
 export function describeEntity(kind: EntityKind, state: unknown, extras: EntityExtras = {}): EntityView {

@@ -395,7 +395,7 @@ function holdingReport(ls: LandsideState, k: LandsideKpiCounters, now: number, m
   }
 }
 
-const stallsAssigned = (state: SimState): number => (state.kpis.landside?.trucksIn ?? 0) - (state.landside?.stallWaiting.length ?? 0)
+const stallsAssigned = (state: SimState): number => (state.kpis.landside?.trucksIn ?? 0) - (state.landside?.stallWaiting ?? []).filter((id) => !state.trucks[id].tractor).length
 
 function dwellReport(state: SimState): KpiReport['dwell'] {
   const sums: Partial<Record<TransitDirection, { count: number; departed: number; sumS: number; maxS: number }>> = {}
@@ -405,7 +405,7 @@ function dwellReport(state: SimState): KpiReport['dwell'] {
     if (d === null) continue
     const k = (sums[box.props.direction] ??= { count: 0, departed: 0, sumS: 0, maxS: 0 })
     k.count++
-    if (!isTerminalCustody(box.custody.kind)) k.departed++
+    if (!isTerminalCustody(box.custody)) k.departed++
     k.sumS += d
     k.maxS = Math.max(k.maxS, d)
   }
@@ -549,7 +549,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
   const landside: LandsideKpiReport | undefined = ls && {
     trucksIn: ls.trucksIn,
     trucksOut: ls.trucksOut,
-    trucksInside: Object.keys(state.trucks).length,
+    trucksInside: Object.values(state.trucks).filter((t) => !t.tractor).length,
     gateQueue: state.landside?.queue.length ?? 0,
     gateQueueMax: ls.gateQueueMax,
     turnTimeS: { mean: ls.trucksOut > 0 ? r3(ls.turnSumS / ls.trucksOut) : 0, max: r3(ls.turnMaxS) },

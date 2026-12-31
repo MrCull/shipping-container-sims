@@ -39,7 +39,7 @@ import { QUAY_ABOVE_WATER_M } from '../scenario/vesselClasses'
 import { beaconFlashOn, GantryBeacons } from './gantryBeacons'
 import type { SoundSource } from './soundMixer'
 import { GullCalls, ShotTracker } from './soundShots'
-import type { LandsideStats } from './landsideRenderer'
+import { TRACTOR_BAY_PAVED_M, type LandsideStats } from './landsideRenderer'
 import { EQUIPMENT_KINDS, type EquipmentKindDef, type KindFrame, type KindRenderer, type KindRendererHost } from './equipmentKinds'
 import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { QUALITY_PROFILES, type QualityProfile } from './quality'
@@ -49,7 +49,7 @@ import { setContactShadows } from './contactShadow'
 import type { Lighting } from './atmosphere'
 import { withGroundDetail } from './groundDetail'
 import { buildGroundWear } from './groundWear'
-import { handoverGround, type GroundPiece } from './handoverGround'
+import { handoverGround, railGround, type GroundPiece } from './handoverGround'
 import { groundSiteOf, STORED_BOX_TINT, type GroundStore } from './groundStore'
 import { buildLandsideLot, lotLayout } from './landsideLot'
 import type { GroundBounds } from './sunShadow'
@@ -462,7 +462,10 @@ export class SceneRenderer {
 
   /** The road of the shuttle carriers that serve trucks, their parking and the edge of the truck places (#577). */
   private addHandoverGround(flat: (w: number, d: number, x: number, y: number, z: number, mat: THREE.Material, receiveShadow?: boolean) => void): void {
-    if (!this.model.landCarriers) return
+    const { landCarriers, rail, landside } = this.model
+    // with tractors the pad starts behind the paving of their bays (#600)
+    const pieces = landCarriers ? handoverGround(landCarriers, rail) : rail && landside?.track ? railGround(rail, landside.track.bays[0].z + TRACTOR_BAY_PAVED_M) : []
+    if (pieces.length === 0) return
     const standard = (color: string) => this.track(new THREE.MeshStandardMaterial({ color, roughness: 0.9 }))
     const look: Record<GroundPiece['kind'], { y: number; mat: THREE.Material }> = {
       paving: { y: 0.025, mat: this.track(withGroundDetail(new THREE.MeshStandardMaterial({ color: '#7d8082', roughness: 0.95 }), 'concrete')) },
@@ -470,7 +473,7 @@ export class SceneRenderer {
       line: { y: 0.04, mat: standard('#eef0f2') },
       warning: { y: 0.04, mat: standard('#f2c94c') },
     }
-    for (const { kind, x, z, w, d } of handoverGround(this.model.landCarriers, this.model.rail)) flat(w, d, x, look[kind].y, z, look[kind].mat, kind === 'paving' || kind === 'apron')
+    for (const { kind, x, z, w, d } of pieces) flat(w, d, x, look[kind].y, z, look[kind].mat, kind === 'paving' || kind === 'apron')
   }
 
   /** Wear where the machines drive (`groundWear.ts`) and the parked trailers and cars of the bare landside (`landsideLot.ts`). */

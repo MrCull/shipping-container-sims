@@ -1,6 +1,6 @@
 # Engine core: the discrete-event loop
 
-Checked against ENGINE_VERSION 0.92.0.
+Checked against ENGINE_VERSION 0.96.0.
 
 Read this when you change or debug how events are scheduled, processed, hashed, logged, snapshotted or replayed;
 when you add an event type or reactor; or when you hunt headless run time per event. The state the loop mutates is
@@ -128,7 +128,7 @@ runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word
 | ASC truck interchange | `AscRoutingToTruck`, `AscPositioningAtTruck`, `AscPickedFromTruck`, `AscRoutingToStall`, `AscPositioningAtStall`, `AscDroppedAtStall` | asc, landside |
 | Yard extras | `RehandleRequired`, `AscYieldAssigned` | asc |
 | Empties and transshipment | `EmptiesRequired`, `EmptiesAllocated`, `TransshipmentReady` | empties, transshipment |
-| Landside | `TruckArrivalDue`, `TruckArrived`, `TruckGateStarted`, `TruckGateIn`, `TruckStallReserved`, `TruckHoldingAssigned`, `TruckHeldOutside`, `TruckRoutingToHolding`, `TruckAtHolding`, `TruckWaitingForStall`, `TruckReachedGateHead`, `TruckStallAssigned`, `TruckRoutingToStall`, `TruckReversingIntoStall`, `TruckAtStall`, `TruckInterchangeDone`, `TruckRoutingToExit`, `TruckGateOut`, `TruckDeparted` | landside |
+| Landside | `TruckArrivalDue`, `TruckArrived`, `TruckGateStarted`, `TruckGateIn`, `TruckStallReserved`, `TruckHoldingAssigned`, `TruckHeldOutside`, `TruckRoutingToHolding`, `TruckAtHolding`, `TruckWaitingForStall`, `TruckReachedGateHead`, `TruckStallAssigned`, `TruckRoutingToStall`, `TruckReversingIntoStall`, `TruckAtStall`, `TruckInterchangeDone`, `TruckRoutingToExit`, `TruckGateOut`, `TruckDeparted`; tractors of the rail terminal (#600): `TruckRoutingToTrack`, `TruckAtTrack` | landside |
 | Shuttles serving trucks (#577) | `LandCarrierAssigned`, `LandCarrierLocking`, `LandCarrierPicked`, `LandCarrierCleared`, `LandCarrierLowering`, `LandCarrierDropped`, `LandCarrierReturning`, `LandCarrierParked` | landCarriers |
 | Trains (#564) | `TrainListClosed`, `TrainBoxMoved`, `TrainApproaching`, `TrainArrived`, `TrainWorkStarted`, `TrainLoadingClosed`, `TrainWorkDone`, `TrainReady`, `TrainLeaving`, `TrainDeparted`, `StackerAssigned`, `StackerPicked`, `StackerSetDown`, `StackerReady` | trains |
 

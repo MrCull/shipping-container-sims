@@ -7,6 +7,7 @@ import BlockStrip from './BlockStrip.vue'
 import FillStrategy from './FillStrategy.vue'
 import HourBars from './HourBars.vue'
 import InfoLink from './InfoLink.vue'
+import { isRailTractorId } from '../../engine'
 import { aroundLink, inPeriod, minutes, periodText } from '../../modules/infoText'
 import { averageBlock, ownKind, type DigBox, type YardData } from '../../modules/yardBlocks'
 import { waitingJobText } from '../../modules/yardCraneText'
@@ -43,6 +44,13 @@ const allTrucks = computed(() => {
   const n = props.data.blocks.reduce((sum, b) => sum + b.trucks, 0)
   return n > 0 ? props.data.blocks.reduce((sum, b) => sum + b.truckS, 0) / n : 0
 })
+
+/** Who stands at a truck place, or is on the way to it: a truck, or a tractor of the rail terminal (#600). */
+function stallSays(s: { truckId: string; atS: number | null }): string {
+  const own = isRailTractorId(s.truckId)
+  if (s.atS === null) return t(own ? 'info.yard.tractorComing' : 'info.yard.truckComing', { id: s.truckId })
+  return t(own ? 'info.yard.tractorAt' : 'info.yard.truckAt', { id: s.truckId, time: minutes(props.data.nowS - s.atS) })
+}
 
 const shipName = (id: string): string => store.config?.vessels.find((v) => v.id === id)?.name ?? id
 /** Which ship and quay crane a box is dug out for, in words round the link to that crane. */
@@ -206,7 +214,7 @@ const kinds = computed(() => {
               v-for="(s, i) in block.truckBays"
               :key="i"
               :class="{ taken: s && s.atS !== null }"
-              :title="s ? (s.atS === null ? t('info.yard.truckComing', { id: s.truckId }) : t('info.yard.truckAt', { id: s.truckId, time: minutes(data.nowS - s.atS) })) : undefined"
+              :title="s ? stallSays(s) : undefined"
             >
               {{ s === null ? t('info.yard.free') : s.atS === null ? t('info.yard.truckDue') : minutes(data.nowS - s.atS) }}
             </li>

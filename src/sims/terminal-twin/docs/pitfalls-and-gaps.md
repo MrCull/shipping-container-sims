@@ -1,6 +1,6 @@
 # Pitfalls, known behaviours and gaps
 
-Checked against ENGINE_VERSION 0.95.0.
+Checked against ENGINE_VERSION 0.96.0.
 
 Read this before changing engine behaviour, writing a test against the event log, comparing runs or reporting a
 "bug" that may be a modelled limit. Each entry is one or two lines with a pointer to the doc or code that has the
@@ -120,7 +120,7 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
 
 - **A dual transaction's drop has no room filter**: its own pick is the only thing that frees a cell, so filtering it
   would deadlock the gate. A drop refused for geometry waits for a retrieval in its block; `landside.stranded-truck`
-  reports it if none comes. [subsystems/landside.md](subsystems/landside.md)
+  reports it if none comes (seen: TTI 2028, peak day, seed 6, without trains, from 5:13 h on). [subsystems/landside.md](subsystems/landside.md)
 - **A truck with a pick keeps its box's block**: an ASC reaches only its own block's stalls.
 - **Trucks beside the gate (#577)** leave the blocks without transfer stalls, so code that looks for a block's
   stalls finds none (`stalls` hold only the places, `blockId` `TH`). Use `query.landJobs()` and `modules/yardBlocks.ts` for a block's trucks.

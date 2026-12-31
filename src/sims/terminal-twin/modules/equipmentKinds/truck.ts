@@ -1,5 +1,5 @@
 /** Landside truck: bounds, inspector view, dev-API state and its scene renderer (the landside scene: roads, gate, stalls and the trucks). */
-import type { TruckState } from '../../engine'
+import type { RailTractorState, TruckState } from '../../engine'
 import type { EntityView } from '../entityInspector'
 import { TRUCK } from '../equipmentDims'
 import { LandsideScene } from '../landsideRenderer'
@@ -58,7 +58,25 @@ class TruckRenderer implements KindRenderer {
   }
 }
 
+/** A tractor of the rail terminal (#600): it never came through the gate and has a bay of its own. */
+function tractorView(truck: Readonly<TruckState>, tractor: RailTractorState): EntityView {
+  return {
+    kind: 'truck',
+    id: truck.id,
+    facts: [
+      { label: 'inspector.fact.status', value: truck.status },
+      { label: 'inspector.fact.trackBay', value: tractor.bayId },
+      { label: 'inspector.fact.stall', value: truck.stallId },
+      { label: 'inspector.fact.carrying', value: truck.carrying, link: truck.carrying !== null },
+      { label: 'inspector.fact.trips', value: String(tractor.trips) },
+    ],
+    job: tractor.box ? [{ label: 'inspector.fact.container', value: tractor.box.containerId, link: true }] : null,
+    custody: [],
+  }
+}
+
 function truckView(truck: Readonly<TruckState>): EntityView {
+  if (truck.tractor) return tractorView(truck, truck.tractor)
   const open = truck.legs.filter((l) => !l.done)
   return {
     kind: 'truck',

@@ -125,7 +125,7 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   }
   // the access road belongs to the scenery around the terminal: no wear on it; the turnaround and the lane links are curves
   const access = landside.access
-  const bent = (e: { zone: string | null }) => /^ls:(loop|LI@|LO@|ST)/.test(e.zone ?? '')
+  const bent = (e: { zone: string | null }) => /^ls:(loop|LI@|LO@|ST[IO]|TOFF|TON|TB)/.test(e.zone ?? '')
   const { westX, eastX, kioskZ, queueX, queueHeadZ } = landside.gate
   const { dir, stretches } = landside
   const far = stretches[stretches.length - 1]
@@ -151,6 +151,19 @@ export function wearPieces({ graph, landside, landCarriers, blocks, quayLengthM 
   // round the steps of the road (#602)
   for (const [i, s] of stretches.slice(1).entries())
     for (const [x, z0, z1] of [[s.inX, stretches[i].roadInZ, s.roadInZ], [s.outX, stretches[i].roadOutZ, s.roadOutZ]]) curved([{ x: x - LINK_M, z: z0 }, { x, z: z0 }, { x, z: z1 }, { x: x + LINK_M, z: z1 }], 0.3)
+  if (landside.track) {
+    const { roadInZ } = landside.gate
+    // #600: off the road, onto the tractors' lane and back, and in and out of every bay
+    const { laneZ, onX, offX, bays } = landside.track
+    curved([{ x: offX - LINK_M, z: roadInZ }, { x: offX, z: roadInZ }, { x: offX, z: laneZ }, { x: offX - LINK_M, z: laneZ }], 0.2)
+    curved([{ x: onX + LINK_M, z: laneZ }, { x: onX, z: laneZ }, { x: onX, z: roadInZ }, { x: onX + LINK_M, z: roadInZ }], 0.2)
+    for (const b of bays) {
+      const [inX, outX] = [landside.nodes[`${b.nodeId}<`].x, landside.nodes[`${b.nodeId}>`].x]
+      curved([{ x: inX + LINK_M, z: laneZ }, { x: inX, z: laneZ }, { x: inX, z: b.z }, { x: inX - LINK_M, z: b.z }], 0.15)
+      curved([{ x: outX + LINK_M, z: b.z }, { x: outX, z: b.z }, { x: outX, z: laneZ }, { x: outX - LINK_M, z: laneZ }], 0.15)
+      oil(b.x - 7, b.z, 3, 5, 1.8)
+    }
+  }
   if (landside.exitRoad) {
     // each out lane joins the exit road round a corner; the last one's tracks go all the way
     const { z, toX, endZ } = landside.exitRoad

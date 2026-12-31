@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import TtIcon from '../ui/TtIcon.vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
-import { eventsInvolving, type Fact } from '../../modules/entityInspector'
+import { eventsInvolving, kindNameKey, type Fact } from '../../modules/entityInspector'
 import type { InfoPage } from '../../modules/infoPages'
 import { eventMachine, eventWords, statusWords } from '../../modules/plainWords'
 import { buildVesselStatus, formatCountdown } from '../../modules/vesselStatus'
@@ -265,7 +265,7 @@ onBeforeUnmount(() => {
           data-testid="tt-entity-heading"
           :title="tooltipText"
         >
-          {{ t('inspector.selectionHeading', { kind: t(`inspector.kind.${view.kind}` as MessageKey), id: selectionId }) }}
+          {{ t('inspector.selectionHeading', { kind: t(kindNameKey(view.kind, view.id)), id: selectionId }) }}
         </p>
         <div class="buttons">
           <button
@@ -468,7 +468,7 @@ onBeforeUnmount(() => {
                 #{{ e.id }}
               </button>
               {{ elapsed(e.t) }}
-              <span :title="e.type">{{ eventWords(e.type, eventsAbout) }}</span>
+              <span :title="e.type">{{ eventWords(e.type, eventsAbout, e.subjects.equipment) }}</span>
             </li>
           </ol>
         </template>
