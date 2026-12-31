@@ -13,6 +13,7 @@ export const LONDON_GATEWAY_TEXTS = {
   'terminal.londonGateway.assumed.gate': 'Six of the 12 gate lanes in and six out',
   'terminal.londonGateway.assumed.yard': 'How full the yard is at the start, and what stands in it. Eight of a hundred full boxes are refrigerated',
   'terminal.londonGateway.assumed.quayArea': 'Where the shuttle carriers drive between the cranes and the blocks, and which of the two rows of places they fill first',
+  'terminal.londonGateway.assumed.surroundings': 'How high most buildings round the port are. Where they, the roads and the tanks stand is real (map data © OpenStreetMap contributors)',
   'preset.londonGateway.name': 'London Gateway: normal day',
   'preset.londonGateway.tagline': 'A long quay that feeds a country',
   'preset.londonGateway.description': 'Britain\'s automated port on the Thames: 1,690 m of quay, 16 quay cranes, 39 blocks in two groups and 60 shuttle carriers. Most boxes come or go by truck. No trains yet.',

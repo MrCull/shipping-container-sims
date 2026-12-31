@@ -936,7 +936,12 @@ the sign rectangles with it. The hero shuttle carrier goes through the same func
 - Built ground (`TTI_GROUND`, #147): the shared apron stops at the North Quay (`apronNorthM`), then the 200 m sea channel at
   the sea's level with walls round it (`basinWalls`), then `northGround`; grey tarmac runs south.
 - London Gateway (`terminals/london-gateway/scenery.ts`, `fogFarM` 16 000, #602), all built in code: `landscape.ts` (both banks of the
-  Thames as one height field, mud, marsh), `estate.ts` (oil jetty, tanks, railway, warehouses, trees; `patches` = bare ground and creeks).
+  Thames as one height field, mud, marsh), `estate.ts` (railway, the terminal's own buildings, trees; `patches` = bare plots, grass, the river
+  bank, creeks), `logisticsPark.ts` (the 18 real sheds with DHL and UPS as themselves, roads, blue lampposts, car and truck parks),
+  `eastSide.ts` (tanks, Coryton power station, pipe rack, both jetties) and `paint.ts` (ribbons and plots along a line).
+  Where everything stands is `mapData.ts`: positions from OpenStreetMap, which must stay credited there, in the start screen's
+  "assumed" list and in the README (Open Database License). To move a building, road or tank change its entry there (the oil jetty is measured in `eastSide.ts`); `tests/london-gateway.test.ts`
+  fails when a building stands on a road, a bare plot or its neighbour, or a tree or parked car on one. No company names or logos are drawn.
   It brings a brown river (`waterTint`), the midday sun over the water (`sunOverWater`: the quay faces south) and stacked boxes in the
   gap between the two groups of blocks (`groundStore`). The railway is scenery: rails lie low because trucks cross them at height 0.
 - Shared by both: `gridLines`, `rolling`, `landMesh` (`modules/backdropGeometry.ts`) and `parkedTruckAt` (`modules/parkedTrucks.ts`).
