@@ -12,6 +12,7 @@ import type { OverviewData } from '../../modules/infoOverview'
 import { overviewLead } from '../../modules/infoOverviewText'
 import { trainClock, trainName, trainShort } from '../../modules/trainText'
 import { isHere, liftsDone } from '../../modules/trains'
+import { runName } from '../../persistence/saves'
 import { minutes, periodText } from '../../modules/infoText'
 import { totalHourly, totalHourlyWait } from '../../modules/quayCranes'
 import { busyYardCranes, totalYardHourly } from '../../modules/yardCranes'
@@ -125,6 +126,9 @@ const hours = computed(() => {
     data-testid="tt-info-overview"
   >
     <div class="card">
+      <p data-testid="tt-info-scenario">
+        {{ runName(store.choice.name, store.choice.edited) }}
+      </p>
       <p
         class="lead"
         data-testid="tt-info-lead"

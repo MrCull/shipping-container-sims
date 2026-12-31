@@ -102,8 +102,6 @@ function createSetupDraft() {
       vessels.value = []
     }
   }
-  loadDraft(name.value, store.choice.name === name.value ? store.choice.overrides : {})
-  watch(name, (n) => loadDraft(n))
 
   // End conditions: the scenario's own are shown; they only replace it once the user edits a field.
   const scenarioEnd = computed<EndFields>(() => {
@@ -113,10 +111,7 @@ function createSetupDraft() {
       return { vessels: '', hours: '', moves: '' }
     }
   })
-  const endFields = ref<EndFields>({ ...endFieldsOf(store.choice.endConditions ?? resolveScenario(name.value).endConditions) })
-  watch(name, () => {
-    endFields.value = { ...scenarioEnd.value }
-  })
+  const endFields = ref<EndFields>({ ...scenarioEnd.value })
   const endEdited = computed(() => (Object.keys(endFields.value) as (keyof EndFields)[]).some((k) => String(endFields.value[k] ?? '') !== scenarioEnd.value[k]))
 
   const startDate = computed(() => fromLocalInputValue(start.value))
@@ -137,21 +132,18 @@ function createSetupDraft() {
   const baseTwinCarry = ref(false)
   const fleetTwinCarry = (shcs: ScenarioConfig['shcs']): boolean => !!shcs?.length && shcs.every((s) => s.twinCarry === true)
   const shcK = ref<ShcKinematics>(copy(DEFAULT_SHC_KINEMATICS))
-  function loadShcDefaults(): void {
+  function loadShcDefaults(previous?: ScenarioEdits['shc']): void {
     let base: ReturnType<typeof resolveScenario> | null
     try {
       base = resolveScenario(name.value)
     } catch {
       base = null
     }
-    const previous = store.choice.name === name.value ? store.choice.shc : undefined
     shcCount.value = previous?.count ?? base?.shcs?.length ?? 0
     baseTwinCarry.value = fleetTwinCarry(base?.shcs)
     shcTwinCarry.value = previous?.twinCarry ?? baseTwinCarry.value
     shcK.value = copy(previous?.kinematics ?? base?.kinematics.shc ?? DEFAULT_SHC_KINEMATICS)
   }
-  loadShcDefaults()
-  watch(name, loadShcDefaults)
 
   // Yard blocks and ASC kinematics (scenarios with yard blocks only).
   const scenarioBlocks = computed(() => {
@@ -176,14 +168,13 @@ function createSetupDraft() {
       return false
     }
   })
-  function loadYardDefaults(): void {
+  function loadYardDefaults(previous?: ScenarioEdits['yard']): void {
     let base: ReturnType<typeof resolveScenario> | null
     try {
       base = resolveScenario(name.value)
     } catch {
       base = null
     }
-    const previous = store.choice.name === name.value ? store.choice.yard : undefined
     yardBlocks.value =
       previous?.blocks.map((b) => ({ ...b })) ??
       (base?.yard?.blocks ?? []).map((b) => ({
@@ -200,8 +191,6 @@ function createSetupDraft() {
     startWarmUpH.value = (previous?.start?.warmUpS ?? base?.yardStart?.warmUpS ?? DEFAULT_WARM_UP_S) / 3600
     if (startMode.value !== 'prefilled' && !scenarioHasLandside.value) startMode.value = 'prefilled'
   }
-  loadYardDefaults()
-  watch(name, loadYardDefaults)
 
   const overrides = computed<ScenarioOverrides>(() => ({
     quayLengthM: quayLengthM.value,
@@ -287,6 +276,55 @@ function createSetupDraft() {
     }
   })
 
+  // Changes stay with the scenario they were made for until the page closes, so a look at another one does not lose them.
+  const fields = {
+    quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays, stsK, moveVariationPct, driverVariabilityPct,
+    peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, decisions, modes, arrivalStow,
+    loadStowage, endFields, shcCount, shcTwinCarry, shcK, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH,
+  }
+  const fieldValues = (): string => JSON.stringify(Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])))
+  function setFields(values: string): void {
+    const parsed = JSON.parse(values) as Record<string, unknown>
+    for (const [key, field] of Object.entries(fields)) (field as { value: unknown }).value = parsed[key]
+  }
+  /** The fields of the chosen scenario as shipped. */
+  const shipped = ref('')
+  const edited = computed(() => fieldValues() !== shipped.value)
+  /** The scenarios with changes, the chosen one included. */
+  const changed = computed(() => new Set([...[...store.keptEdits.keys()].filter((n) => n !== name.value), ...(edited.value ? [name.value] : [])]))
+
+  function loadShipped(): void {
+    loadDraft(name.value)
+    endFields.value = { ...scenarioEnd.value }
+    loadShcDefaults()
+    loadYardDefaults()
+    shipped.value = fieldValues()
+  }
+  loadShipped()
+  const { choice } = store
+  if (choice.overrides || choice.shc || choice.yard || choice.endConditions) {
+    // the run's own settings, over which the dialog was opened
+    loadDraft(choice.name, choice.overrides)
+    if (choice.endConditions) endFields.value = endFieldsOf(choice.endConditions)
+    loadShcDefaults(choice.shc)
+    loadYardDefaults(choice.yard)
+  } else {
+    const kept = store.keptEdits.get(name.value)
+    if (kept) setFields(kept)
+  }
+  watch(name, (next, old) => {
+    if (edited.value) store.keptEdits.set(old, fieldValues())
+    else store.keptEdits.delete(old)
+    loadShipped()
+    const kept = store.keptEdits.get(next)
+    if (kept) setFields(kept)
+  })
+  /** Back to the chosen scenario as shipped. */
+  function undoEdits(): void {
+    store.keptEdits.delete(name.value)
+    loadShipped()
+  }
+
   // Display units: speeds m/s <-> km/h or mi/h; accelerations m/s² <-> m/s² or ft/s².
   const imperial = computed(() => store.display.units === 'imperial')
   const speedFactor = computed(() => (imperial.value ? 3600 / M_PER_MILE : 3.6))
@@ -303,7 +341,7 @@ function createSetupDraft() {
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
-    edits, draftConfig, check, imperial, speedFactor, accelFactor,
+    edits, edited, changed, undoEdits, draftConfig, check, imperial, speedFactor, accelFactor,
   })
 }
 
