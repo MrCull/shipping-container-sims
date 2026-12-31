@@ -91,12 +91,13 @@ describe('starting imports', () => {
 })
 
 // "Small automated" starts without a stock of empties, so its trucks cannot collect one until much later
-describe.each(['TTI Algeciras baseline', PEAK])('%s', (name) => {
+// long enough for each job to come up: with the baseline's seed the first empty box is collected in the third hour
+describe.each([['TTI Algeciras baseline', 3 * 3600], [PEAK, 3600]] as const)('%s', (name, untilS) => {
   it('has trucks doing every job in the mix, exports for ships after the run, and hardly any empties instead', () => {
     const config = presets[name]({ movesScale: 0.1 })
     const planned = config.vessels.map((v) => v.load)
     const sim = createSimulation(config, {}, { invariants: { enabled: false } })
-    sim.runUntil({ time: 3600 })
+    sim.runUntil({ time: untilS })
     const arrivals = sim.eventLog().filter((e): e is Extract<EngineEvent, { type: 'TruckArrived' }> => e.type === 'TruckArrived')
     const k = sim.kpiReport().landside!
     for (const [kind, weight] of Object.entries(config.landside!.mix)) if (weight) expect(k.transactions[kind as TruckTransactionKind], kind).toBeGreaterThan(0)
