@@ -92,7 +92,7 @@ export function notGreen(checks) {
  * Why a green PR must be synced with main first, or null. Two cases, each of which its own green checks cannot see:
  * - main has a newer engine (`newerEngine`: ENGINE_VERSION moved, or main changed a golden file) and the PR changes that
  *   sim, so its checks ran against the old one: main went red twice that way (#474, #485).
- * - both changed what is drawn: each fits the triangle budget alone, together they may not.
+ * - both changed what is drawn at the same terminal: each fits the triangle budget alone, together they may not.
  * `prFiles` and `mainFiles` hold the paths changed since the PR and main parted; `scene` the files the 3D scene is built
  * from (`scripts/scene-graph.mjs`), on either side. `mergeFacts` reads the last two from git.
  * @param {string[]} prFiles
@@ -104,7 +104,7 @@ export function staleReason(prFiles, mainFiles, { newerEngine, scene }) {
   const why =
     engineMoved && prFiles.some((f) => f.startsWith(TWIN))
       ? 'main has a newer terminal-twin engine than this PR was tested with'
-      : changesDrawing(prFiles, scene) && changesDrawing(mainFiles, scene)
+      : drawnTogether(drawnFiles(prFiles, scene), drawnFiles(mainFiles, scene))
         ? 'main has changed what is drawn since this PR was tested, and so does this PR (one triangle budget for both)'
         : null
   return why && `${why}: run scripts/sync-main.sh on its branch, push, and wait for CI`
@@ -115,14 +115,24 @@ const TWIN = 'src/sims/terminal-twin/'
 const selection = loadSelectionInputs(fileURLToPath(new URL('..', import.meta.url)))
 
 /**
- * Whether these paths can change what is drawn. Narrower than what CI tests: of the paths that select the render budget
+ * The paths among these that can change what is drawn. Narrower than what CI tests: of the paths that select the render budget
  * test (group `weight` in scripts/smoke-map.txt), a file in modules/ or terminals/ counts only when the scene uses it, and the engine not at all
  * (one that behaves differently has a new ENGINE_VERSION).
  */
-function changesDrawing(files, scene) {
+function drawnFiles(files, scene) {
   const asksScene = (f) => ['modules/', 'terminals/'].some((dir) => f.startsWith(TWIN + dir))
-  const drawn = files.filter((f) => !f.startsWith(`${TWIN}engine/`) && (!asksScene(f) || scene.has(f)))
-  return selectGroups({ labels: [], files: drawn, ...selection }).groups.some((g) => g.group === 'weight')
+  return files
+    .filter((f) => !f.startsWith(`${TWIN}engine/`) && (!asksScene(f) || scene.has(f)))
+    .filter((f) => selectGroups({ labels: [], files: [f], ...selection }).groups.some((g) => g.group === 'weight'))
+}
+
+/** The terminal whose folder holds a path, or undefined for a file that every terminal shares. */
+const terminalOf = (f) => /\/terminal-twin\/terminals\/([^/]+)\//.exec(f)?.[1]
+
+/** Whether one scene can hold a file of each list: any two, except files of two different terminals (#612 waited for a new CI run over #613). */
+function drawnTogether(a, b) {
+  const others = b.map(terminalOf)
+  return a.map(terminalOf).some((x) => others.some((y) => !x || !y || x === y))
 }
 
 /** What `staleReason` needs besides the changed paths, for commits this clone has: the PR's head, its base branch's tip and where they parted. */
