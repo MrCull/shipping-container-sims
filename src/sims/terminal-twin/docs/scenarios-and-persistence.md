@@ -1,6 +1,6 @@
 # Scenarios and persistence
 
-Checked against ENGINE_VERSION 0.95.0
+Checked against ENGINE_VERSION 0.96.0
 
 Read this when you add or change a preset, a fixture or a golden, touch `ScenarioConfig`, layout derivation or
 scenario validation, or change saves, snapshots, replay-based restore or rewind. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
@@ -69,7 +69,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch` |
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, handover ([subsystems/landside.md](subsystems/landside.md)) |
-| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover` |
+| `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover`, or `carriers: { kind: 'tractors', count }` with trucks at the block ends and `gate.outAt: 'far-end'` (#600) |
 | `site?` | `{ terminalId, versionId, dayId }`: place in the terminal catalogue, picks the scenery; ignored by the engine ("Terminal folders" below) |
 | `display?` | `{ locale, units }` written by the browser (`i18n/display.ts#runConfigFor`) |
 
@@ -216,6 +216,7 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 | `measurementWarmUpS` negative or not a finite number | `setup.check.measurementWarmUp` | yes |
 | instant quay with no STS, instant yard with no blocks, yard off with asc/landside on | `modeNoSts modeNoBlocks modeYardOff` | yes |
 | `gate.outAt: 'far-end'` with blocks so long that the gate reaches the access road (72 bays at TTI 2028) | `setup.check.wayOut` | yes |
+| trains (`railProblems`, `engine/railLayout.ts#railFitProblems`): who carries the boxes, truck places for tractors, and room for bays, train and tracks | `setup.check.rail` | yes |
 | container props, ROB (`validateRob`), ordering, stowSequence | `setup.check.containerProps` | no |
 | dwell median <= 0; empty pool count < 0 | `setup.check.dwell`; `setup.check.pool` | no |
 | warnings: vessel LOA > quay (`tooLong`), block X off quay (`blockOffQuay`), above `STRESS_SCALE` (sts 12, blocks 24, bays 60, shc 40, vessels 20, trucks/h 250) (`heavy`), both a `warmup` start and `measurementWarmUpS` (`warmUpOverridden`: the measurement warm-up is used) | | never |
@@ -269,6 +270,7 @@ Fixtures without SHCs give each crane enough ground positions for all its boxes,
 | `trucks-beside-the-gate` | gate | trucks served beside the gate by shuttles of their own (#577) |
 | `train-in-and-out` | gate | a train brings boxes and takes booked ones, over a row of ground places (#564) |
 | `train-double-stacked` | gate | the same with well wagons: top boxes off first and on last (#564) |
+| `train-with-tractors` | gate | trucks at the block ends; tractors with trailers run the train's boxes, and share the stalls with the trucks (#600) |
 | `truck-holding-overflow` | gate | 10 trucks at once: 2 in holding, the rest wait outside |
 | `asc-pre-retrieval` | yard | box already at the stall when the truck arrives |
 | `landside-morning-peak` | gate | random arrivals through a 4-lane gate to two paired-ASC blocks |

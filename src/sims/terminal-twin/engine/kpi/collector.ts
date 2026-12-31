@@ -13,6 +13,7 @@
 import type { EngineEvent } from '../events'
 import { DECISION_POINT_IDS } from '../decisions/types'
 import { appointmentWindowS } from '../appointments'
+import { isRailTractorId } from '../landsideGraph'
 import { ascIdOf } from '../state'
 import { SHC_OPERATIONAL_STATES, zeroStateS, type ShcOperationalState } from '../shcStates'
 import { blockCells, blockSpecs, boxSpan } from '../yardLayout'
@@ -480,7 +481,9 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
   const holdSince: Record<string, number> = {}
   const windowS = config.landside?.appointments ? appointmentWindowS(config) : 0
   const bookedTrucks = new Set<string>()
+  // the tractors of the rail terminal (#600) are in no truck figure: their drives start and end unseen
   const driveStart = (id: string, t: number) => {
+    if (isRailTractorId(id)) return
     driveSince[id] = t
   }
   const driveEnd = (id: string, t: number, inbound: boolean) => {
@@ -700,7 +703,7 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         break
       case 'AscJobAssigned':
         ascBusy[e.payload.ascId] = { since: e.payload.departAt }
-        if (e.payload.truckId && !servedTrucks.has(e.payload.truckId)) {
+        if (e.payload.truckId && !isRailTractorId(e.payload.truckId) && !servedTrucks.has(e.payload.truckId)) {
           servedTrucks.add(e.payload.truckId)
           acc.add('ls.stallWaitS', 'terminal', h, e.payload.early ? 0 : e.payload.departAt - (atStallAt[e.payload.truckId] ?? e.t))
           acc.add('ls.stallServed', 'terminal', h, 1)

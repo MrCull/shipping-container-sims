@@ -3,11 +3,11 @@
  * track and the reach stackers. Pure: `collectTrains` runs in the worker and shows everything as it stood at `nowS`, the time of
  * the 3D view (the engine runs ahead of it): a box is where its custody history had it then.
  */
-import { blockersOf, isRowPlaceId, parsePlaceId, parseWagonPlaceId, parseYardSlotId, railDefaults, railLayoutOf, slotsOf, wagonSection, type ContainerState, type SimQuery, type TrainState, type TrainStatus, type YardSlotState } from '../engine'
+import { blockersOf, isRailTractorId, isRowPlaceId, parsePlaceId, parseWagonPlaceId, parseYardSlotId, railDefaults, railLayoutOf, slotsOf, wagonSection, type ContainerState, type SimQuery, type TrainState, type TrainStatus, type YardSlotState } from '../engine'
 import type { ContainerSize, RailConfig, ScenarioConfig } from '../scenario/types'
 import { lastHours, lastWhere, PERIOD_S } from './infoPeriod'
 
-/** Where a box of a train is: on it, on the ground beside the track, on a machine or a ground place on its way, or in the stacks. */
+/** Where a box of a train is: on it, beside the track (on the ground, or on a trailer of the terminal's own tractors), on a machine or a ground place on its way, or in the stacks. */
 export const TRAIN_BOX_PLACES = ['train', 'beside', 'moving', 'yard'] as const
 export type TrainBoxPlace = (typeof TRAIN_BOX_PLACES)[number]
 
@@ -71,7 +71,9 @@ export interface TrainsData {
   trains: TrainView[]
   row: RowPlaceView[]
   stackers: StackerView[]
-  /** Boxes the shuttle carriers ran to and from the row in the last hour. */
+  /** The boxes ride on trailers of terminal tractors (#600): `row` is those trailers. False: shuttle carriers and a row of ground places. */
+  onTrailers: boolean
+  /** Boxes the shuttle carriers or the tractors ran to and from the track in the last hour. */
   carriedHour: number
   /** Boxes in and out since the start, by train and by truck. */
   land: { train: { in: number; out: number }; truck: { in: number; out: number } }
@@ -80,7 +82,8 @@ export interface TrainsData {
 }
 
 type Ownership = ContainerState['custodyHistory'][number]
-const isRow = (o: Ownership['owner']): boolean => o.kind === 'wtpPad' && isRowPlaceId(o.id)
+const onTractor = (o: Ownership['owner']): boolean => o.kind === 'truck' && isRailTractorId(o.id)
+const isRow = (o: Ownership['owner']): boolean => (o.kind === 'wtpPad' && isRowPlaceId(o.id)) || onTractor(o)
 
 function placeOf(at: Ownership['owner'], way: 'in' | 'out'): TrainBoxPlace {
   if (at.kind === 'wagon') return 'train'
@@ -175,11 +178,12 @@ export function collectTrains(q: SimQuery, config: ScenarioConfig, nowS: number)
     const history = h.filter((r) => r.t <= nowS)
     if (history.length === 0) continue
     const [first, last] = [history[0].owner, history[history.length - 1].owner]
-    if (isRow(last)) onRow.set(parsePlaceId(last.id).placeId, box.id)
+    if (isRow(last)) onRow.set(onTractor(last) ? last.id : parsePlaceId(last.id).placeId, box.id)
     if (last.kind === 'stacker') heldBy.set(last.id, box.id)
     if (first.kind === 'truck' && first !== last) land.truck.in++
-    if (history.some((r, i) => i > 0 && r.owner.kind === 'truck')) land.truck.out++ // it may have left the terminal since
+    if (history.some((r, i) => i > 0 && r.owner.kind === 'truck' && !onTractor(r.owner))) land.truck.out++ // it may have left the terminal since
     history.forEach((r, i) => {
+      if (onTractor(r.owner) && r.t > nowS - 3600) carriedHour++
       if (r.owner.kind === 'stacker') lifts.set(r.owner.id, [...(lifts.get(r.owner.id) ?? []), r.t])
       if (r.owner.kind === 'shc' && r.t > nowS - 3600 && (isRow(history[i - 1]?.owner ?? r.owner) || (history[i + 1] && isRow(history[i + 1].owner)))) carriedHour++
     })
@@ -190,9 +194,10 @@ export function collectTrains(q: SimQuery, config: ScenarioConfig, nowS: number)
     nowS,
     periodS: Math.min(PERIOD_S, nowS),
     trains,
-    row: layout.rowOf.flat().map((p) => {
-      const containerId = onRow.get(p.id) ?? null
-      return { id: p.id, containerId, way: containerId === null ? null : (wayOf.get(containerId) ?? 'in') }
+    onTrailers: layout.onTrailers,
+    row: (layout.onTrailers ? q.trucks().flatMap((x) => (x.tractor ? [x.id] : [])) : layout.rowOf.flat().map((p) => p.id)).map((id) => {
+      const containerId = onRow.get(id) ?? null
+      return { id, containerId, way: containerId === null ? null : (wayOf.get(containerId) ?? 'in') }
     }),
     stackers: q.stackers().map((s) => {
       const times = lifts.get(s.id) ?? []

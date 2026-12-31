@@ -47,13 +47,13 @@ export function trainShort(train: TrainView, name: string): string {
 export type TrainColour = 'in' | 'train' | 'beside' | 'moving' | 'yard' | 'dig'
 export const OUT_COLOURS: readonly TrainColour[] = ['train', 'beside', 'moving', 'yard', 'dig']
 export const colourOfOut = (b: Pick<TrainBoxView, 'place' | 'onTop'>): TrainColour => (b.place === 'yard' && b.onTop > 0 ? 'dig' : b.place)
-export const colourName = (c: TrainColour): string => t(`info.train.colour.${c}`)
+export const colourName = (c: TrainColour, onTrailers = false): string => t(c === 'beside' && onTrailers ? 'info.train.colour.trailer' : `info.train.colour.${c}`)
 
 /** What keeps the pace down now: the machines at the track, or the boxes that have not come yet. */
-export function paceSetter(train: TrainView, data: Pick<TrainsData, 'row'>): string {
+export function paceSetter(train: TrainView, data: Pick<TrainsData, 'row' | 'onTrailers'>): string {
   if (train.status !== 'working') return '–'
   const stillOn = train.boxes.some((b) => b.way === 'in' && b.doneS === null)
   if (!stillOn && !data.row.some((p) => p.way === 'out')) return t('info.train.pace.boxes')
-  if (stillOn && data.row.every((p) => p.containerId !== null)) return t('info.train.pace.row')
+  if (stillOn && data.row.every((p) => p.containerId !== null)) return t(data.onTrailers ? 'info.train.pace.trailers' : 'info.train.pace.row')
   return t('info.train.pace.stackers')
 }

@@ -906,9 +906,24 @@ export interface TrainTimes {
  */
 export type WagonType = 'flat-60' | 'well-40'
 
+/** Shuttle carriers run the boxes between the yard and the row beside the track: those of the truck area beside the gate (`landside.handover`). */
+export interface RailShuttlesConfig {
+  kind: 'shuttles'
+}
+
 /**
- * Container trains (#564). They need `landside.handover`: the shuttle carriers that serve the trucks also run the boxes
- * between the blocks and a row of ground places beside the track, where reach stackers load and unload the wagons.
+ * Terminal tractors with a trailer run the boxes, one a trip (#600): they back in at the block ends between the trucks, and stand in
+ * a bay each beside the track, where a reach stacker lifts straight between trailer and wagon. They need trucks at the block ends
+ * and the trucks' way out at the far end of their road (`gate.outAt`).
+ */
+export interface RailTractorsConfig {
+  kind: 'tractors'
+  /** Tractors, and so bays: shared out evenly over the reach stackers. */
+  count: number
+}
+
+/**
+ * Container trains (#564): reach stackers load and unload the wagons, and `carriers` run the boxes between them and the blocks.
  * Absent = no trains. How many trains, boxes and machines a terminal has is [A] unless its preset says otherwise.
  */
 export interface RailConfig {
@@ -923,8 +938,10 @@ export interface RailConfig {
   /** Boxes a train brings, and boxes booked on it. */
   boxesIn: number
   boxesOut: number
-  /** Ground places in the row beside the track. */
-  rowPlaces: number
+  /** What runs the boxes between the blocks and the track (default: the shuttle carriers). */
+  carriers?: RailShuttlesConfig | RailTractorsConfig
+  /** Ground places in the row beside the track; with shuttle carriers, and only with them. */
+  rowPlaces?: number
   stackers: number
   /** Tracks side by side (default 1). The trains here use the first; the others are drawn, with wagons that wait there. */
   tracks?: number

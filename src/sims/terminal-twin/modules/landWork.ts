@@ -3,7 +3,7 @@
  * moved each hour and what is booked for the hours to come, how long trucks stay with and without a train at the track, and which
  * imports leave by train and so need no truck. `collectLandWork` runs beside the engine, the rest is cut at the display time. Pure.
  */
-import { railDefaults, type ContainerState, type SimQuery } from '../engine'
+import { isRailTractorId, railDefaults, type ContainerState, type SimQuery } from '../engine'
 import type { RailConfig, ScenarioConfig } from '../scenario/types'
 import { leavesBy } from './carrierKind'
 import type { GateBook } from './gateBookings'
@@ -40,10 +40,10 @@ export function collectLandWork(q: SimQuery, config: ScenarioConfig): LandWorkDa
   const imports: LandWorkData['imports'] = { truck: { here: 0, onShips: 0 }, train: { here: 0, onShips: 0 } }
   for (const box of q.containers()) {
     if (box.props.direction !== 'IMPORT') continue
-    const at = box.custodyHistory[box.custodyHistory.length - 1].owner.kind
-    if (GONE.has(at)) continue
+    const at = box.custodyHistory[box.custodyHistory.length - 1].owner
+    if (GONE.has(at.kind) && !isRailTractorId(at.id)) continue
     const by = leavesBy(box.props, box.full) === 'train' ? 'train' : 'truck'
-    imports[by][at === 'vesselSlot' || at === 'external' ? 'onShips' : 'here']++
+    imports[by][at.kind === 'vesselSlot' || at.kind === 'external' ? 'onShips' : 'here']++
   }
   return {
     trains: q.trains().map((t) => {

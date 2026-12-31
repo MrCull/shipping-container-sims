@@ -12,11 +12,15 @@ import { GROUND_ROTATION_X, StaticBatch } from './staticBatch'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { ROAD_HALF_WIDTH_M, roadLine, TRUCK_DECK_M, TRUCK_FRONT_M, TRUCK_TURN_RADIUS_M } from '../engine'
 import { TRUCK, TRUCK_BAY } from './equipmentDims'
+import { LevelCrossingView } from './levelCrossing'
 import type { SceneModel } from './sceneModel'
 import { NUMBER_M, shelterAt, shelterParts, stencilNumber } from './truckPlaceSigns'
 import { TruckRig, type TruckModels, type TruckRigState } from './truckAssets'
 import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
 import { offerHeroEquipmentAtLod0, type HeroOfferSink } from './heroEquipmentMount'
+
+/** Asphalt behind the middle of a tractor's bay (m): from there on the ground is the reach stackers'. */
+export const TRACTOR_BAY_PAVED_M = 2.4
 
 export interface LandsideStats {
   /** Trucks drawn at the last update. */
@@ -75,6 +79,7 @@ export class LandsideScene {
   private glassGeo: THREE.BufferGeometry
   private wheelGeo: THREE.BufferGeometry
   private frontGeo: THREE.BufferGeometry
+  private crossing: LevelCrossingView | null = null
   private darkMat: THREE.MeshStandardMaterial
   private glassMat: THREE.MeshStandardMaterial
   private wheelMat: THREE.MeshStandardMaterial
@@ -287,6 +292,24 @@ export class LandsideScene {
         for (const p of shelterParts(i + 1)) slab(p.w, p.h, p.d, x + p.x, p.y, z + p.z, { steel, pane, yellow, line }[p.of])
       })
     }
+    if (g.track) {
+      // #600: the tractors' lane beside the track, off the road behind the last block and on again before the first, and a bay each
+      const { laneZ, onX, offX, bays } = g.track
+      road([{ x: offX - 14, z: roadInZ }, { x: offX, z: roadInZ }, { x: offX, z: laneZ }, { x: onX, z: laneZ }, { x: onX, z: roadInZ }, { x: onX + 14, z: roadInZ }])
+      const [first, last] = [bays[0], bays[bays.length - 1]]
+      apron(first.x - 24, last.x + 24, laneZ + w / 2 - 0.3, first.z + TRACTOR_BAY_PAVED_M)
+      for (const b of bays) {
+        // the trailer's tail is to the east; the cab stands where its lane runs on
+        const x = b.x - bayDz
+        plane(bayL, 3.6, x, b.z, yellow, 0.07)
+        plane(bayL - 0.5, 3.2, x, b.z, asphalt, 0.075)
+        for (const p of stencilNumber(b.index + 1, NUMBER_M)) plane(p.w, p.d, x + bayL / 2 + 1.6 + p.x, b.z + p.z, yellow, 0.08)
+      }
+    }
+    if (this.model.crossing) {
+      this.crossing = new LevelCrossingView(this.model.crossing, g.outLanes.map((l) => l.x), (thing) => this.track(thing))
+      this.group.add(this.crossing.group)
+    }
     // holding positions (TT-R16): a spur off the inbound road with a blue-edged bay at its end, well clear of the roads
     const blue = this.track(new THREE.MeshStandardMaterial({ color: '#2e86c1', roughness: 0.8 }))
     const holdingXs = g.holding.map((h) => h.x)
@@ -357,6 +380,7 @@ export class LandsideScene {
   /** Poses the trucks for time `t`; each GLB truck drawn at LOD0 is offered to `hero` (the kind's frame) for the hero truck (#276). */
   update(t: number, cameraPosition: THREE.Vector3, hero?: HeroOfferSink): void {
     const model = this.model
+    this.crossing?.update(t, model.crossingClosed(t))
     let drawn = 0
     let queued = 0
     let holding = 0
@@ -383,7 +407,7 @@ export class LandsideScene {
         if (hero) offerHeroEquipmentAtLod0(hero, id, meshes.rig.heroKind, lod, meshes.rig.heroMount)
         continue
       }
-      meshes.group.position.set(pose.x, 0, pose.z)
+      meshes.group.position.set(pose.x, pose.y ?? 0, pose.z)
       meshes.group.rotation.y = pose.yaw
       if (meshes.front) meshes.front.rotation.y = pose.steerRad
     }

@@ -84,7 +84,7 @@ describe('generic presets', () => {
       if (!config.landside) continue
       const g = landsideGraphOf(config)
       expect(g.access, name).toBeNull()
-      expect(g.loop, name).toHaveLength(config.landside.handover ? 0 : 4)
+      expect(g.loop, name).toHaveLength(config.landside.handover || config.landside.gate.outAt === 'far-end' ? 0 : 4)
       expect(Object.values(g.nodes).some((n) => n.kind === 'access'), name).toBe(false)
     }
   })

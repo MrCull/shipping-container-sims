@@ -936,6 +936,35 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
   },
 
   /**
+   * #600: trains where trucks are served at the block ends: four rail tractors with a trailer run the boxes, between the trucks,
+   * and the trucks' way out crosses the track. One place a block, so that tractors and trucks want the same one. The numbers are not TTI values.
+   */
+  'train-with-tractors': {
+    group: 'gate',
+    name: 'Train: tractors at the block ends',
+    summary: 'Tractors with trailers run a train\'s boxes, between the trucks.',
+    description: 'A train with ten boxes stops beside the bays of four rail tractors. Two reach stackers lift straight between the wagons and the trailers. The tractors back in at the ends of five blocks, which have one place each, between the trucks. The trucks cross the track on their way out.',
+    watch: 'Watch a tractor and a truck wait for a place at the same block, and the trucks wait while the train crosses their way out.',
+    build: () => {
+      const base = trainScenario('train-with-tractors', 'One train of 8 wagons, 2 reach stackers, 4 rail tractors, trucks at the ends of 5 blocks', { timetable: [{ arriveClockS: 36_000, departClockS: 43_200 }], carriers: { kind: 'tractors', count: 4 }, rowPlaces: undefined })
+      const [first] = base.yard!.blocks
+      const landside = base.landside!
+      return {
+        ...base,
+        endConditions: { simDurationS: 16_200 },
+        yard: { ...base.yard!, blocks: [0, 1, 2, 3, 4].map((k) => ({ ...first, id: `B0${k + 1}`, x: 20 + 40 * k, transferStalls: 1 })) },
+        landside: {
+          ...landside,
+          handover: undefined,
+          gate: { ...landside.gate, outAt: 'far-end' },
+          // the last three are on their way out when the train wants to leave
+          scripted: [...Array.from({ length: 24 }, (_, i) => 4000 + i * 240), 14_080, 14_130, 14_180].map((atS, i) => ({ atS, transaction: (['pickImport', 'dropExport', 'dual', 'dropEmpty'] as const)[i % 4] })),
+        },
+      }
+    },
+  },
+
+  /**
    * TT-R17 ASC pre-retrieval: one block with paired ASCs and 2 stalls, 16 imports discharged, then 6 import pickups 100 s
    * apart. The `pre-retrieval` ascDispatch strategy fetches each box to its stall while the truck is still driving in, so
    * the stall service time drops (the same scenario with the default strategy is the comparison in the test). The numbers

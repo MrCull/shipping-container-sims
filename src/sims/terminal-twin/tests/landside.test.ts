@@ -418,7 +418,7 @@ describe('gate', () => {
         expect(busy.has(e.payload.laneId), `${e.payload.laneId} busy with ${busy.get(e.payload.laneId)}`).toBe(false)
         busy.set(e.payload.laneId, e.payload.truckId)
       }
-      if (e.type === 'TruckRoutingToStall') busy.delete(e.payload.laneId)
+      if (e.type === 'TruckRoutingToStall' && e.payload.laneId) busy.delete(e.payload.laneId)
     })
     sim.runUntil()
     expect(sim.firstError).toBeNull()

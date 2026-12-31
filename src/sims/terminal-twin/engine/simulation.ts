@@ -128,7 +128,9 @@ import { assertValidScenario } from '../scenario/validate'
 // closes. The TTI presets' first train comes with the first ship (08:30). Event-log hashes of scenarios with trains change.
 // 0.95.0 (#609): a way out at the far end (`gate.outAt`) in a yard made bigger in the settings: the exit road goes on past the out lanes, or is
 // left out where the gate reaches it. Event logs change only for such yards; presets and goldens do not.
-export const ENGINE_VERSION = '0.95.0'
+// 0.96.0 (#600): trains where trucks are served at the block ends (`rail.carriers`: tractors). TTI 2028 has trains now, so its event logs change;
+// scenarios without tractors keep theirs, and so do the goldens.
+export const ENGINE_VERSION = '0.96.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** A motion leg's reverse mark as it appears in an event's JSON; cut out of the event-log hash (#454). */

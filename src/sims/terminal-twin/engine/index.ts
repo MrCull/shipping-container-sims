@@ -30,6 +30,7 @@ export type {
   AscStatus,
   AscJob,
   TruckState,
+  RailTractorState,
   TruckLeg,
   TruckStatus,
   VesselStatus,
@@ -99,13 +100,13 @@ export { laydownEdgeZ } from './hatch'
 export { bodiesMeet, SHC_BODY_HALF_WIDTH_M } from './shcClearance'
 export { crossingOpen, gantryClearAt, railCrossings } from './craneClearance'
 export type { LaneGraph, LaneNode, LaneEdge, ConflictZone, WtpPadLayout } from './laneGraph'
-export { buildLandsideGraph, landsideGraphOf, landsideRoute, roadLine, hasLandside, stallReverseOf, DEFAULT_STALL_REVERSE, queueSlotZ, queueSlotAt, QUEUE_PITCH_M, OUT_ROAD_SECTION_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, GATE_ISLAND_W_M, HOLDING_PITCH_M, TRUCK_TURN_RADIUS_M, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M } from './landsideGraph'
+export { buildLandsideGraph, landsideGraphOf, landsideRoute, roadLine, hasLandside, isRailTractorId, railTractorId, railTractorsOf, TRACTOR_BAY_PITCH_M, stallReverseOf, DEFAULT_STALL_REVERSE, queueSlotZ, queueSlotAt, QUEUE_PITCH_M, OUT_ROAD_SECTION_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, GATE_ISLAND_W_M, HOLDING_PITCH_M, TRUCK_TURN_RADIUS_M, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M } from './landsideGraph'
 export type { LandsideGraph, LandsideNode, LandsideEdge, LandsideZone, GateLaneLayout, HoldingLayout } from './landsideGraph'
 export { soonerByWaiting, type WaitCrane } from './subsystems/craneWait'
 export { neighbourBaysNear } from './subsystems/neighbourBays'
 export { landCarrierGraphOf, landCarrierPositionAt, handoverOf, isLandCarrierId, isLandPadId, blockPadPlace, HANDOVER_ID, CARRIER_CLEAR_M, PLACE_PITCH_M } from './landCarrierGraph'
 export { isRowPlaceId, RAIL_ROW_ID } from './landCarrierGraph'
-export { parseWagonPlaceId, railDefaults, railLayoutOf, RAIL_TOP_M, sectionMiddle, slotsOf, STACKER_TRAVEL_M, wagonPlaceId, wagonPlaceX, wagonSection, WAGONS } from './railLayout'
+export { parseWagonPlaceId, railCrossingOf, LOCOMOTIVE_M, railDefaults, railLayoutOf, RAIL_TOP_M, sectionMiddle, slotsOf, STACKER_TRAVEL_M, TRACK_CLEAR_M, wagonPlaceId, wagonPlaceX, wagonSection, WAGONS } from './railLayout'
 export type { RailLayout, WagonPlace, WagonSpec } from './railLayout'
 export { placeOnTrain, trainPlanProblems, trainWagons } from './trainPlan'
 export type { PlacedBox, TrainBoxToPlace, TrainWagons } from './trainPlan'

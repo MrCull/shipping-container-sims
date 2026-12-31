@@ -81,6 +81,7 @@ export function createYardCraneReader(): (events: readonly EngineEvent[]) => Yar
         stay.get(e.payload.truckId)!.doneS = e.t
         break
       case 'TruckRoutingToExit':
+      case 'TruckRoutingToTrack':
         stay.get(e.payload.truckId)!.leftS = e.t
         stay.delete(e.payload.truckId)
         break

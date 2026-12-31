@@ -9,8 +9,9 @@ import { t } from '../i18n/messages'
 import { validateContainerProps } from './containerProps'
 import { validateRob } from './robBays'
 import { isLoadStowage, LOAD_STOWAGES } from './loadBooking'
-import { wayOutFits } from '../engine/landsideGraph'
+import { hasLandside, wayOutFits } from '../engine/landsideGraph'
 import { BAYS_PER_RACK, extraSpanM, maxTransferStalls, yardRows } from '../engine/yardLayout'
+import { railFitProblems } from '../engine/railLayout'
 import { BLOCK_FRONTAGE_M, SCALE_LIMITS, STRESS_SCALE } from './limits'
 import { validateOverrides, type CheckMessage, type OverrideCheck } from './overrides'
 import { MAX_LOAD_RELEASE_AHEAD, MAX_YARD_RESERVE, type ScenarioConfig, type SubsystemModes } from './types'
@@ -120,7 +121,10 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
     peak > STRESS_SCALE.trucksPerHour
   if (heavy) warn('setup.check.heavy')
   // last: worked out from the roads, which only a sound scenario has
-  if (errors.length === 0 && !wayOutFits(config)) err('setup.check.wayOut')
+  if (errors.length === 0) {
+    if (!wayOutFits(config)) err('setup.check.wayOut')
+    else for (const detail of railFitProblems(config)) err('setup.check.rail', { detail })
+  }
   return { errors, warnings }
 }
 
@@ -158,7 +162,16 @@ function railProblems(config: ScenarioConfig): string[] {
   const r = config.rail
   if (r === undefined) return []
   const out: string[] = []
-  if (!config.landside?.handover) out.push('trains need landside.handover: its shuttle carriers run the boxes between the blocks and the track')
+  const carriers = r.carriers ?? { kind: 'shuttles' as const }
+  if (carriers.kind === 'tractors') {
+    if (config.landside?.handover) out.push('rail.carriers "tractors" back in at the block ends, so they cannot go with landside.handover')
+    if (config.landside?.gate.outAt !== 'far-end') out.push('rail.carriers "tractors" need landside.gate.outAt "far-end": their lane runs where the outbound road would be')
+    if (config.landside?.gate.end === 'high-x' || config.landside?.truckRoad === 'stepped') out.push('rail.carriers "tractors" are not built yet for a gate at the high-x end or a stepped truck road (#602)')
+    if (config.landside && !hasLandside(config)) out.push('rail.carriers "tractors" need truck places at the block ends (transferStalls)')
+    if (!(Number.isInteger(carriers.count) && carriers.count >= 2 * r.stackers && carriers.count <= 30)) out.push(`rail.carriers.count must be a whole number from 2 for each reach stacker to 30, got ${String(carriers.count)}`)
+    if (r.rowPlaces !== undefined) out.push('rowPlaces are for shuttle carriers: with tractors every box stands on a trailer')
+  } else if (carriers.kind !== 'shuttles') out.push(`rail.carriers.kind must be shuttles or tractors, got ${String((carriers as { kind: unknown }).kind)}`)
+  else if (!config.landside?.handover) out.push('trains need landside.handover: its shuttle carriers run the boxes between the blocks and the track (or terminal tractors, rail.carriers)')
   const count = (name: 'wagons' | 'boxesIn' | 'boxesOut' | 'rowPlaces' | 'stackers' | 'days' | 'tracks', min: number, max: number) => {
     const v = r[name]
     if (v !== undefined && !(Number.isInteger(v) && v >= min && v <= max)) out.push(`${name} must be a whole number from ${min} to ${max}, got ${String(v)}`)
@@ -170,7 +183,7 @@ function railProblems(config: ScenarioConfig): string[] {
   count('rowPlaces', 1, 60)
   count('days', 1, 14)
   count('tracks', 1, 4)
-  if (r.rowPlaces < 3 * r.stackers) out.push(`rowPlaces must be at least 3 for each reach stacker, got ${r.rowPlaces} for ${r.stackers}`)
+  if (carriers.kind === 'shuttles' && !((r.rowPlaces ?? 0) >= 3 * r.stackers)) out.push(`rowPlaces must be at least 3 for each reach stacker, got ${r.rowPlaces} for ${r.stackers}`)
   if (r.wagonType !== 'flat-60' && r.wagonType !== 'well-40') out.push(`wagonType must be flat-60 or well-40, got ${String(r.wagonType)}`)
   if (r.maxStack !== 1 && r.maxStack !== 2) out.push(`maxStack must be 1 or 2, got ${String(r.maxStack)}`)
   if (r.wagonType === 'well-40' && r.maxStack !== 2) out.push('well-40 wagons carry two layers of boxes, which the lines around this terminal do not allow (maxStack 1)')
