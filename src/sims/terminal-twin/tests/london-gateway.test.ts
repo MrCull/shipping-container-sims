@@ -8,10 +8,14 @@ import { buildBackdrop } from '../modules/backdrop'
 import { gatePlacements, landsideMastSpots } from '../modules/infrastructureLayout'
 import { lotLayout } from '../modules/landsideLot'
 import { machineLiveryOf, orangeSillGeometry, SHC_SILL_TOP_M } from '../modules/machineLivery'
+import { footprintPoint, type Footprint } from '../modules/meshPainter'
 import { planOf } from '../modules/planModel'
 import { applyOverrides } from '../scenario/overrides'
 import { placeOf, TERMINAL_CATALOGUE } from '../terminals/catalogue'
 import { landHeight } from '../terminals/london-gateway/landscape'
+import { BARE_PLOTS, DHL, OCEAN_BOULEVARD, PARK_HEADING, ROADS, SHEDS, TANKS, THAMES_HAVEN, WOOD, type Line, type Spot } from '../terminals/london-gateway/mapData'
+import { inside } from '../terminals/london-gateway/paint'
+import { estateGeometry } from '../terminals/london-gateway/estate'
 import { xOf } from '../terminals/london-gateway/layout.today'
 import { loadScenery } from '../terminals/looks'
 import { presets } from '../terminals/presets'
@@ -181,8 +185,58 @@ describe('nothing of TTI', () => {
     expect(landHeight(800, -1000)).toBeLessThan(-2.5) // the river
     expect(landHeight(800, -2300)).toBeGreaterThan(-2.5) // Kent
     expect(landHeight(800, -2300)).toBeLessThan(5)
-    expect(landHeight(-250, 60)).toBeLessThan(-2.5) // under the jetty
+    expect(landHeight(-250, 20)).toBeLessThan(-2.5) // under the jetty
     for (const [x, z] of [[800, 400], [2500, 600]]) expect(landHeight(x!, z!)).toBeLessThanOrEqual(-1)
+  })
+})
+
+describe('the land round London Gateway', () => {
+  const outline = (f: Footprint, grow = 0): Line => ([[-1, 1], [1, 1], [1, -1], [-1, -1]] as const)
+    .map(([a, c]) => footprintPoint(f, a * (f.length / 2 + grow), c * (f.width / 2 + grow)))
+  /** Points every 5 m or less round an outline, or along a road. */
+  const walk = (line: Line, closed = false): Spot[] => (closed ? [...line, line[0]!] : line).flatMap((to, i, all) => {
+    const from = all[i - 1] ?? to
+    const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 5) || 1
+    return Array.from({ length: steps }, (_, k): Spot => [from[0] + ((to[0] - from[0]) * (k + 1)) / steps, from[1] + ((to[1] - from[1]) * (k + 1)) / steps])
+  })
+  const dhl = { x: DHL.x, z: DHL.z, length: DHL.length, width: DHL.lowWidth + DHL.tallWidth, heading: PARK_HEADING }
+  const buildings = [...SHEDS.map((s) => ({ name: s.name, at: { ...s, heading: PARK_HEADING } })), { name: 'DHL', at: dhl }]
+  const roads = [...ROADS, ...Object.values(OCEAN_BOULEVARD).map((line) => ({ width: 8, line }))]
+
+  it('stands the 18 real buildings clear of each other, the roads and the bare plots', () => {
+    expect(buildings.length + 1).toBe(18) // and UPS, an odd shape
+    const clashes: string[] = []
+    for (const { name, at } of buildings) {
+      const edge = walk(outline(at), true)
+      for (const other of buildings) if (other.name !== name && edge.some(([x, z]) => inside(outline(other.at), x, z))) clashes.push(`${name} / ${other.name}`)
+      BARE_PLOTS.forEach((plot, i) => {
+        if (edge.some(([x, z]) => inside(plot, x, z))) clashes.push(`${name} / bare plot ${i}`)
+      })
+      roads.forEach(({ width, line }, i) => {
+        if (walk(line).some(([x, z]) => inside(outline(at, width / 2), x, z))) clashes.push(`${name} / road ${i}`)
+      })
+    }
+    expect(clashes).toEqual([])
+  })
+
+  it('keeps tanks off Thames Haven, the bare plots and the wood', () => {
+    for (const [x, z] of TANKS) for (const plot of [THAMES_HAVEN, WOOD, ...BARE_PLOTS]) expect(inside(plot, x, z), `tank at ${x}, ${z}`).toBe(false)
+  })
+
+  it('builds DHL 42 m high and nothing on the bare plots', () => {
+    const { buildings: geometry } = estateGeometry()
+    const at = geometry.getAttribute('position')
+    let top = 0
+    let onPlots = 0
+    for (let i = 0; i < at.count; i++) {
+      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)]
+      if (inside(outline(dhl), x, z)) top = Math.max(top, y)
+      if (y > 3 && BARE_PLOTS.some((plot) => inside(plot, x, z))) onPlots++
+    }
+    expect(top).toBeGreaterThanOrEqual(DHL.tallM)
+    expect(top).toBeLessThan(DHL.tallM + 6) // plant on the roof
+    expect(onPlots).toBe(0)
+    geometry.dispose()
   })
 })
 

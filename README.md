@@ -123,6 +123,10 @@ Full conventions, 3D patterns, and domain skills: **[AGENTS.md](AGENTS.md)** and
 
 This repository was a **personal experiment** to see what could be shipped by leaning on **agentic, AI-assisted development**, combining **Claude Code**, **Cursor AI**, **OpenAI Codex**, and **GitHub Copilot** for iterative, “vibe-coded” building rather than hand-typing every line. Part of the aim was to **avoid writing or reading project code myself**, and see what could still be achieved through prompting and tool-assisted iteration alone. I set a **four-day timebox** for myself and wanted to learn how much of a cohesive, playable browser game collection could land in that window. The stack, structure, and rough edges are honest artefacts of that sprint, not a polished studio roadmap.
 
+## Map data
+
+The land round London Gateway in Terminal Twin is built from map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), available under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+
 ## More resources
 
 - **Sim guides:** e.g. `src/sims/box-empire/box-empire-AGENTS.md`

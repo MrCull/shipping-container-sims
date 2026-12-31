@@ -55,6 +55,17 @@ Two hours into the peak day, High quality, 1280 x 720, one settled frame per vie
 
 These are counts, not frame rates: this was measured on a machine without a graphics card. `pnpm run tt:frame-bench` on one with a card gives the frame rate; Auto quality lowers the detail where it is too low. The start screen warns that the run may be slow (`setup.check.heavy`).
 
+### With the real buildings round the port
+
+At the start of the peak day, same settings, the scenery before and after the real logistics park, tanks, power station and shoreline went in. Draw calls / triangles:
+
+| View | Invented sheds | Real surroundings |
+|---|---|---|
+| Quay | 618 / 1.00 M | 620 / 1.03 M |
+| Yard | 646 / 1.03 M | 646 / 1.06 M |
+| Gate | 652 / 1.06 M | 654 / 1.10 M |
+| Overview | 652 / 1.05 M | 654 / 1.10 M |
+
 ## The acceptance tests of the reference pack
 
 `docs/reference/london-gateway/simulation/Tests.md`, by number:
