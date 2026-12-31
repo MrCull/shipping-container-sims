@@ -851,7 +851,12 @@ Antialiasing is chosen at renderer creation and is not part of a live profile.
   `store/twinStore.ts`), for fixtures and presets alike; Reset turns it back on. The top-bar Daylight toggle changes it
   for that run only. Presets start at 08:00 local (`clockStart(8 * 3600)`; the setup dialog's default is Monday 08:00);
   fixtures keep 06:00, so goldens are unchanged.
-- Not done: trucks have no night lights; the sun is not seasonal.
+- **Lights that move (`modules/workLights.ts`, `tests/work-lights.test.ts`):** `QuayStrip` is a strip of texels along the quay: light under
+  each STS portal, under each lowered boom, and where a ship lies. `lampHere` adds it to the floodlight map (`LAMP_GLSL`), so
+  the quay and the ship's boxes light up where a crane works. `Headlights` lays a pool of light before each truck and at both
+  ends of each SHC, in one additive draw call. The sea mirrors masts and working cranes from the same maps
+  (`water.ts#lampsMirrored`); a ship alongside hides the masts behind her. All of it only after dark.
+- Not done: the sun is not seasonal.
 
 ## Backdrop and terminal scenery
 

@@ -1,6 +1,6 @@
 /**
  * Dashboard palette (seam: dashboardPalette module). The categorical steps were
- * validated with the dataviz skill's validate_palette.js (dark mode, surface
+ * validated with the dataviz skill's validate_palette.js (dark mode, on
  * #1a1a19): all checks PASS (worst adjacent CVD dE 8.4, normal vision 19.3).
  * This test pins those exact validated values and the non-colour channels.
  */
@@ -19,8 +19,15 @@ import {
 
 describe('dashboard palette', () => {
   it('is exactly the validated dark categorical set, in order', () => {
-    expect(SURFACE).toBe('#1a1a19')
     expect([...SERIES_COLOURS].join(',')).toBe('#3987e5,#d95926,#199e70,#c98500,#d55181,#008300,#9085e9,#e66767')
+  })
+
+  it('stands out from the dark surface it is drawn on (3:1 or more)', () => {
+    const light = (hex: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    for (const c of SERIES_COLOURS) expect((light(c) + 0.05) / (light(SURFACE) + 0.05), c).toBeGreaterThanOrEqual(3)
   })
 
   it('has the validated light set for the light theme, with the same slots and phases', () => {

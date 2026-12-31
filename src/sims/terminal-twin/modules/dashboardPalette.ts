@@ -1,15 +1,15 @@
 /**
  * Dashboard data palette (TT-16; dark again with the control-room skin). Colour-blind-safe by the repo's dataviz
- * skill: the dark-mode categorical steps below were validated with its `validate_palette.js --mode dark` on the
- * surface #1a1a19 (lightness band, chroma floor, adjacent CVD and normal-vision separation, contrast >= 3:1 on the
- * surface).
+ * skill: the dark-mode categorical steps below were validated with its `validate_palette.js --mode dark` on #1a1a19
+ * (lightness band, chroma floor, adjacent CVD and normal-vision separation). The contrast of >= 3:1 on the surface, the
+ * one check that depends on it, is tested for the surface below.
  *
  * Colour never carries identity alone: every series slot also has its own marker
  * symbol and line dash, and charts always show a legend.
  */
 
-/** Chart surface the palette was validated against (the dashboard panel background). */
-export const SURFACE = '#1a1a19'
+/** Chart surface: the dashboard's cards (`--tt-surface-raised`). */
+export const SURFACE = '#182231'
 
 /** Categorical slots in fixed order (never cycled; a 9th series is folded away). */
 export const SERIES_COLOURS = [
@@ -130,7 +130,7 @@ const CHART_PALETTES: Record<ChartTheme, ChartPalette> = {
     text: '#e5e7eb',
     muted: '#a3b0c4',
     grid: 'rgba(156, 163, 175, 0.18)',
-    tooltipSurface: '#182231',
+    tooltipSurface: '#22304a',
     tooltipBorder: '#3d4d68',
     onDarkStep: '#f0efec',
   },
