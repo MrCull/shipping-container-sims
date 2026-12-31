@@ -19,6 +19,7 @@ export const LONDON_GATEWAY: CatalogueTerminal = {
       assumed: [
         'terminal.londonGateway.assumed.ships', 'terminal.londonGateway.assumed.transshipment', 'terminal.londonGateway.assumed.trucks',
         'terminal.londonGateway.assumed.gate', 'terminal.londonGateway.assumed.yard', 'terminal.londonGateway.assumed.quayArea',
+        'terminal.londonGateway.assumed.surroundings',
       ],
       layout: LG_LAYOUT_TODAY,
       scenarios: [

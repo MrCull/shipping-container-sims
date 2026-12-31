@@ -1,6 +1,6 @@
 /**
  * London Gateway scenery (#602): a wide, brown, low estuary. Seen from the river the oil jetty lies past the right (east) end
- * of the quay with tanks behind it, the marsh to the left, long warehouses behind the railway inland, and the low Kent bank
+ * of the quay with a wood and tanks behind it, the marsh to the left, the logistics park beyond the railway, and the low Kent bank
  * opposite. Everything is built in code. Scene axes: quay along +x (west), water towards -z (south).
  */
 import * as THREE from 'three'
@@ -9,6 +9,7 @@ import { liveryIndexForBox } from '../../modules/boxLivery'
 import { createFacadeMaterial } from '../../modules/facadeMaterial'
 import type { GroundSite, GroundStore } from '../../modules/groundStore'
 import { withGroundDetail } from '../../modules/groundDetail'
+import { buildParkedCars } from '../../modules/parkedCars'
 import { buildParkedTrucks } from '../../modules/parkedTrucks'
 import { CONTAINER_DIMS } from '../../modules/sceneModel'
 import { treeMaterials, Trees } from '../../modules/trees'
@@ -17,6 +18,7 @@ import { QUAY_ABOVE_WATER_M } from '../../scenario/vesselClasses'
 import type { SceneryContext, TerminalScenery } from '../sceneryTypes'
 import { estateGeometry, type Estate } from './estate'
 import { APRON, GATE_GROUND, landGeometry } from './landscape'
+import { PLOT_Y } from './logisticsPark'
 
 /** Built once per page: a reset builds a new scene, and `dispose` only frees the GPU's copy of a geometry. */
 let built: { land: THREE.BufferGeometry; estate: Estate } | null = null
@@ -62,7 +64,7 @@ function gapStore(site: GroundSite): GroundStore | null {
 
 export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
   kind: 'london-gateway',
-  parts: ['land', 'patches', 'estate', 'parkedTrucks', 'trees', 'gateGround', 'eastWater', 'westWater'],
+  parts: ['land', 'patches', 'estate', 'parkedTrucks', 'parkedCars', 'trees', 'gateGround', 'eastWater', 'westWater'],
   modelParts: {},
   ownLand: true,
   apronNorthM: -APRON.minX,
@@ -78,7 +80,7 @@ export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
     ctx.add('land', land, withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true })), 'country'), 0, 0, 0)
     ctx.add('patches', estate.patches, withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetUnits: -4 })), 'country'), 0, 0, 0).receiveShadow = true
     ctx.add('estate', estate.buildings, track(createFacadeMaterial(ctx.daylight)), 0, 0, 0).receiveShadow = true
-    ctx.group.add(buildParkedTrucks(estate.trucks, 0.12, track))
+    ctx.group.add(buildParkedTrucks(estate.trucks, PLOT_Y, track), buildParkedCars(estate.cars, PLOT_Y, track))
     const trees = new Trees(estate.trees, 'broadleaf', treeMaterials(track), track)
     trees.name = 'trees'
     ctx.group.add(trees)
