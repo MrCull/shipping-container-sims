@@ -22,7 +22,7 @@ describe.each(BIG)('yard mix: %s', (name) => {
     const f = fillers.get(p.containerId)
     const props = (c?.props ?? f?.props) as NonNullable<typeof f>['props']
     const view = yardViewOfProps((c?.line ?? f?.line) as string, p.size, props)
-    return { p, direction: props.direction, key: props.direction === 'IMPORT' ? 'IMP' : yardGroupKey(view) }
+    return { p, reefer: (c?.reefer ?? f?.reefer) === true, direction: props.direction, key: props.direction === 'IMPORT' ? 'IMP' : yardGroupKey(view) }
   })
 
   it('holds all four flows, each a real share of the yard', () => {
@@ -49,17 +49,18 @@ describe.each(BIG)('yard mix: %s', (name) => {
     expect(mixed).toEqual([])
   })
 
+  // the reefers stand at the racks, a few in every block (#565);
   // the imports are the exception: they are spread over every block so their trucks do not all queue for the same few (#525, tests/booked-jobs.test.ts)
   it('keeps a big group to a few blocks (groups form blocks of stacks)', () => {
     const blocksOf = new Map<string, Set<string>>()
     const count = new Map<string, number>()
-    for (const { p, key } of placed) {
+    for (const { p, key } of placed.filter((x) => !x.reefer)) {
       blocksOf.set(key, (blocksOf.get(key) ?? new Set()).add(p.blockId))
       count.set(key, (count.get(key) ?? 0) + 1)
     }
     const big = [...blocksOf].filter(([key]) => key !== 'IMP' && (count.get(key) as number) >= 100)
     expect(big.length).toBeGreaterThan(0)
-    for (const [, blocks] of big) expect(blocks.size).toBeLessThanOrEqual(11) // #207: 8 before the exports and groups were spread over the blocks (of 16); 11 under tier-first load stowage (#448)
+    for (const [, blocks] of big) expect(blocks.size).toBeLessThanOrEqual(14) // #207: 8 before the exports and groups were spread over the blocks (of 16); 11 under tier-first load stowage (#448); 14 since the racks took 1,536 places from the other boxes (#565): the last group is spread, the next has 13, most 3 to 7
   })
 })
 

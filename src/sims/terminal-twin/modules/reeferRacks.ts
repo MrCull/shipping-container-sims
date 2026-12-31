@@ -124,7 +124,7 @@ export function farRackGeometry(): THREE.BufferGeometry {
     const y = deckY(deck)
     p.box(-HALF_W, HALF_W, y - 0.2, y, -HALF_D, HALF_D, STEEL, GRATING)
     for (const z of [-HALF_D, HALF_D]) {
-      p.box(-HALF_W, HALF_W, y + RAIL_M - 0.05, y + RAIL_M + 0.05, z - 0.04, z + 0.04, STEEL)
+      p.endPanel(z > 0 ? 1 : -1, z, -HALF_W, HALF_W, y + RAIL_M - 0.06, y + RAIL_M + 0.06, STEEL)
       p.endPanel(z > 0 ? 1 : -1, z * 0.97, -HALF_W + 0.3, HALF_W - 0.3, y + 0.8, y + 1.0, CABINET)
     }
   }

@@ -4,7 +4,7 @@
  * are drawn from memory of it, no drawing and no photo was used. The front is at -z.
  */
 import * as THREE from 'three'
-import { BLACK, createPaintedMaterial, GLASS, HEADLIGHT, METAL, own, PartPainter, RIM, RUBBER, SLOT, TAIL_LIGHT, type Finish, type Point } from './paintedParts'
+import { BLACK, createPaintedMaterial, GLASS, HEADLIGHT, METAL, own, PartPainter, RUBBER, SLOT, TAIL_LIGHT, type Finish, type Point } from './paintedParts'
 import { ParkedVehicles, type ParkedSpot } from './parkedVehicles'
 
 export interface ParkedCar extends ParkedSpot {
@@ -37,15 +37,22 @@ const CREASE_Y = (top: number) => 0.62 * top + 0.05
 const CABIN = { base: -0.98, tail: 2.02, fore: -0.2, aft: 1.42, baseY: 0.95, tailY: 1.0, roofY: 1.45, half: 0.8, roof: 0.59 }
 
 function addBody(p: PartPainter, near: boolean): void {
-  const at = near ? STATIONS : STATIONS.filter((_, i) => [0, 2, 3, 5, 7].includes(i))
+  const at = near ? STATIONS : STATIONS.filter((_, i) => [0, 3, 7].includes(i))
   const corners = (s: (typeof STATIONS)[number]) => {
     const y = CREASE_Y(s.top)
+    if (!near) {
+      // far off the sides are plain and the tail is square
+      const half = s === STATIONS[0] ? s.crease : 0.88
+      return { foot: [half, s.foot, s.z] as Point, crease: [half, y, s.z] as Point, top: [half - 0.05, s.top, s.z] as Point }
+    }
     return { foot: [s.low, s.foot, s.z] as Point, crease: [s.crease, y, s.z] as Point, top: [s.edge, s.top, s.z] as Point }
   }
   for (let i = 0; i + 1 < at.length; i++) {
     const [a, b] = [corners(at[i]), corners(at[i + 1])]
-    p.sides([b.foot, a.foot, a.crease, b.crease], LOWER)
-    p.sides([b.crease, a.crease, a.top, b.top], BODY)
+    if (near) {
+      p.sides([b.foot, a.foot, a.crease, b.crease], LOWER)
+      p.sides([b.crease, a.crease, a.top, b.top], BODY)
+    } else p.sides([b.foot, a.foot, a.top, b.top], BODY)
     // bonnet, and the shelf the cabin stands on
     const [l, r] = [a.top, b.top]
     p.face([[-r[0], r[1], r[2]], r, l, [-l[0], l[1], l[2]]], BODY)
@@ -53,7 +60,7 @@ function addBody(p: PartPainter, near: boolean): void {
   for (const [s, facing] of [[at[0], -1], [at[at.length - 1], 1]] as const) {
     const { foot, crease, top } = corners(s)
     const flat = (q: Point): Point => [-q[0], q[1], q[2]]
-    for (const [low, high] of [[foot, crease], [crease, top]]) {
+    for (const [low, high] of near ? [[foot, crease], [crease, top]] : [[foot, top]]) {
       const face: Point[] = [flat(low), low, high, flat(high)]
       p.face(facing > 0 ? face : face.reverse(), BODY)
     }
@@ -71,12 +78,12 @@ function addCabin(p: PartPainter, near: boolean): void {
   // side: from the base line up to the roof's edge
   const side = (z: number, k: number, lift = 0): Point => [c.half + (c.roof - c.half) * k + lift, c.baseY + (c.roofY - 0.045 - c.baseY) * k, z]
   p.sides([side(c.tail, 0), side(c.base, 0), side(c.fore, 1), side(c.aft, 1)], near ? BODY : GLASS)
-  // roof: a middle and two falling edges
   const [f, a] = [c.fore, c.aft]
+  if (!near) return void p.face([[-c.roof, c.roofY, a], [c.roof, c.roofY, a], [c.roof, c.roofY, f], [-c.roof, c.roofY, f]], BODY)
+  // roof: a middle and two falling edges
   p.face([[-edge, c.roofY - 0.01, a], [edge, c.roofY - 0.01, a], [edge, c.roofY, f + 0.1], [-edge, c.roofY, f + 0.1]], BODY)
   p.sides([[c.roof, c.roofY - 0.05, a], [c.roof, c.roofY - 0.04, f], [edge, c.roofY, f + 0.1], [edge, c.roofY - 0.01, a]], BODY)
   p.face([[c.roof, c.roofY - 0.04, f], [-c.roof, c.roofY - 0.04, f], [-edge, c.roofY, f + 0.1], [edge, c.roofY, f + 0.1]], BODY)
-  if (!near) return
   // glass set in its frames, a little proud of them
   const inset = (q: readonly Point[], m: number, out: Point): Point[] => {
     const mid = [0, 1, 2].map((i) => q.reduce((sum, v) => sum + v[i], 0) / q.length)
@@ -129,10 +136,7 @@ export function farCarGeometry(): THREE.BufferGeometry {
   const p = new PartPainter()
   addBody(p, false)
   addCabin(p, false)
-  for (const z of AXLES) {
-    p.sidePanel(WHEEL.outer + 0.02, 0.02, 0.66, z - 0.32, z + 0.32, RUBBER)
-    p.sidePanel(WHEEL.outer + 0.03, 0.18, 0.46, z - 0.14, z + 0.14, RIM)
-  }
+  for (const z of AXLES) p.sidePanel(WHEEL.outer + 0.02, 0.02, 0.62, z - 0.3, z + 0.3, RUBBER)
   return p.build()
 }
 
