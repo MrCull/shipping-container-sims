@@ -15,6 +15,7 @@ import { t } from '../../i18n/messages'
 import { DEFAULT_LINE_WEIGHTS } from '../../scenario/lines'
 import { generateVessels } from '../../scenario/vesselGenerator'
 import { TTI_LINE_WEIGHTS } from '../../terminals/tti-algeciras/constants'
+import { LAST_SCENARIO_KEY } from '../../modules/lastScenario'
 import { useTwinStore } from '../../store/twinStore'
 
 let pinia: Pinia
@@ -169,35 +170,93 @@ describe('setup dialog', () => {
 describe('start screen', () => {
   const card = (w: VueWrapper, id: string) => w.get(`[data-testid=tt-preset-card][data-scenario="${id}"] input`)
 
-  it('shows a card per scenario with the default chosen, and Start runs it', async () => {
+  const tile = (w: VueWrapper, id: string) => w.get(`[data-testid=tt-terminal-tile][data-terminal=${id}] input`)
+  const checked = (el: { element: Element }) => (el.element as HTMLInputElement).checked
+  const cards = (w: VueWrapper) => w.findAll('[data-testid=tt-preset-card]').map((c) => c.attributes('data-scenario'))
+
+  it('opens on TTI today, a normal day, and Start runs it', async () => {
     const w = mountHome()
-    expect(w.findAll('[data-testid=tt-preset-card]')).toHaveLength(3)
-    expect((card(w, 'TTI Algeciras baseline').element as HTMLInputElement).checked).toBe(true)
+    expect(checked(tile(w, 'tti-algeciras'))).toBe(true)
+    expect(checked(w.get('[data-version=today] input'))).toBe(true)
+    expect(cards(w)).toEqual(['TTI Algeciras baseline', 'TTI Algeciras, peak day'])
+    expect(checked(card(w, 'TTI Algeciras baseline'))).toBe(true)
     expect(w.find('[data-testid=tt-setup-body]').exists()).toBe(false)
     expect((await start(w)).name).toBe('TTI Algeciras baseline')
   })
 
-  it('choosing a card changes the facts, the picture and what Start sends', async () => {
+  it('shows what is still to come, which cannot be chosen', () => {
+    const w = mountHome()
+    const soon = [w.get('[data-testid=tt-terminal-tile][data-terminal=london-gateway]'), w.get('[data-version="2028"]')]
+    for (const choice of soon) {
+      expect(choice.text()).toContain('Coming soon')
+      expect(choice.get('input').attributes('disabled')).toBeDefined()
+    }
+  })
+
+  it('another terminal changes the scenarios, the facts and the picture, and hides a choice of one version', async () => {
     const w = mountHome()
     const facts = w.get('[data-testid=tt-home-facts]').text()
     const picture = w.get('.art img').attributes('src')
-    await card(w, 'Small automated').setValue()
+    await tile(w, 'small').setValue()
+    expect(cards(w)).toEqual(['Small automated'])
+    expect(w.find('[data-testid=tt-home-versions]').exists()).toBe(false)
     expect(w.get('[data-testid=tt-home-facts]').text()).not.toBe(facts)
     expect(w.findAll('.art img').map((i) => i.attributes('src'))).not.toEqual([picture])
     expect((await start(w)).name).toBe('Small automated')
   })
 
-  it('keeps an edit on the way back, says so, and forgets it when another scenario is chosen', async () => {
+  it('comes back to the day that was asked for, past a terminal that does not have it', async () => {
+    const w = mountHome()
+    await card(w, 'TTI Algeciras, peak day').setValue()
+    await tile(w, 'small').setValue()
+    await tile(w, 'tti-algeciras').setValue()
+    expect(checked(card(w, 'TTI Algeciras, peak day'))).toBe(true)
+  })
+
+  it('keeps changed settings with their scenario, marks it, and undoes them on request', async () => {
     const w = await mountDialog()
     await openTab(w, 'yard')
     await w.get('input[name=stsCount]').setValue(7)
     await w.get('[data-testid=tt-setup-back]').trigger('click')
     await flushPromises()
     expect(w.find('[data-testid=tt-home-edited]').exists()).toBe(true)
-    await card(w, 'Small automated').setValue()
+    await card(w, 'TTI Algeciras, peak day').setValue()
     expect(w.find('[data-testid=tt-home-edited]').exists()).toBe(false)
+    expect(w.get('[data-scenario="TTI Algeciras baseline"]').text()).toContain('Changed')
+    expect(w.get('[data-scenario="TTI Algeciras, peak day"]').text()).not.toContain('Changed')
     await card(w, 'TTI Algeciras baseline').setValue()
+    expect(w.get('[data-testid=tt-home-facts]').text()).toContain('7')
+    await w.get('[data-testid=tt-home-undo]').trigger('click')
     expect(w.find('[data-testid=tt-home-edited]').exists()).toBe(false)
+    expect((await start(w)).overrides).toMatchObject({ stsCount: 8 })
+  })
+
+  it('a run with changed settings says so to the store, and still shows them when the settings open again', async () => {
+    const w = await mountDialog()
+    await openTab(w, 'yard')
+    await w.get('input[name=stsCount]').setValue(7)
+    const sent = await start(w)
+    expect(sent).toMatchObject({ edited: true, overrides: { stsCount: 7 } })
+    w.unmount()
+    const store = useTwinStore()
+    store.choice = sent as unknown as typeof store.choice
+    store.hasScenario = true
+    const again = mountHome()
+    await openTab(again, 'yard')
+    expect((again.get('input[name=stsCount]').element as HTMLInputElement).value).toBe('7')
+  })
+
+  it('opens on the scenario this device started last, and on the default when that one is gone', async () => {
+    const w = mountHome()
+    await card(w, 'TTI Algeciras, peak day').setValue()
+    await start(w)
+    const reopened = (): string => {
+      setActivePinia(createPinia())
+      return useTwinStore().choice.name
+    }
+    expect(reopened()).toBe('TTI Algeciras, peak day')
+    localStorage.setItem(LAST_SCENARIO_KEY, 'A terminal that is gone')
+    expect(reopened()).toBe('TTI Algeciras baseline')
   })
 
   it('Test benches opens on the benches, and the chosen one shows on the way back', async () => {
@@ -208,6 +267,8 @@ describe('start screen', () => {
     await flushPromises()
     expect(w.get('[data-testid=tt-home-bench]').text()).toContain('Test bench:')
     expect((await start(w)).name).toBe('landside-morning-peak')
+    await w.get('[data-testid=tt-home-bench-back]').trigger('click')
+    expect(checked(card(w, 'TTI Algeciras baseline'))).toBe(true)
   })
 
   it('names the tab to fix when a setting is wrong, and submitting opens it', async () => {

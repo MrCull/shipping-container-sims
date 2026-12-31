@@ -2,9 +2,10 @@
 import TtIcon from '../ui/TtIcon.vue'
 import { provideSetupDraft } from '../../composables/useSetupDraft'
 import { t, type MessageKey } from '../../i18n/messages'
-import { useTwinStore } from '../../store/twinStore'
+import { browserStorage, useTwinStore } from '../../store/twinStore'
 import { useThemeStore } from '../../store/themeStore'
 import { endConditionsFromFields } from '../../modules/endConditions'
+import { writeLastScenario } from '../../modules/lastScenario'
 import { menuArt } from '../../modules/menuArt'
 import { scenarioDisplayName } from '../../modules/scenarioPicker'
 import { SETUP_TABS, setupIssues, tabOfCheckKey, tabsWithIssues, type SetupTab } from '../../modules/setupTabs'
@@ -27,7 +28,7 @@ import { validateLayout } from '../setup/layoutValidation'
 import { validateSts } from '../setup/stsValidation'
 import { validateShc } from '../setup/shcValidation'
 import { validateYard } from '../setup/yardValidation'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 
 /**
  * Before the first run this is the start screen (`../setup/StartHome.vue`), and the settings open from it; over a run it
@@ -82,12 +83,6 @@ const warnings = computed(() => d.check.warnings.map((w) => ({ tab: tabOfCheckKe
 const marked = computed(() => tabsWithIssues(issues.value, invalidInputTab.value))
 const markedLabels = computed(() => marked.value.map((id) => t(TAB_LABELS[id])).join(', '))
 const selectedName = computed(() => scenarioDisplayName(d.name))
-
-/** The chosen scenario as it stood when it was picked, to tell on the start screen that the settings changed it. */
-const draftKey = (): string => JSON.stringify(d.edits)
-const pristine = ref(draftKey())
-watch(() => d.name, () => void (pristine.value = draftKey()), { flush: 'post' })
-const edited = computed(() => d.endEdited || draftKey() !== pristine.value)
 
 function openSettings(benches: boolean): void {
   tab.value = 'scenario'
@@ -147,12 +142,14 @@ async function submit(): Promise<void> {
     .startScenario({
       endConditions: end?.ok ? end.value : undefined,
       name: d.name,
+      ...(d.edited ? { edited: true } : {}),
       seed: d.seed,
       startDateTime: startAt.toISOString(),
       overrides: d.edits.overrides,
       shc: d.edits.shc,
       yard: d.edits.yard,
     })
+    .then(() => writeLastScenario(browserStorage(), d.name))
     .catch(() => {})
 }
 
@@ -182,7 +179,6 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
       @submit.prevent="submit"
     >
       <StartHome
-        :edited="edited"
         :to-fix="markedLabels"
         @settings="openSettings(false)"
         @benches="openSettings(true)"

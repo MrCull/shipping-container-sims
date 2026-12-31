@@ -176,14 +176,22 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
 
 ## Setup dialog and start screen
 
-- Start screen: before the first run `SetupDialog.vue` shows `setup/StartHome.vue` (`tt-home`), edge to edge: title, a
-  radio card per preset (`tt-preset-card`), the size of the run as edited (`tt-home-facts`), Start
+- Start screen: before the first run `SetupDialog.vue` shows `setup/StartHome.vue` (`tt-home`), edge to edge: title,
+  three choices, all filled in: terminal (tiles, `tt-terminal-tile`), version (`tt-home-versions`, only where the terminal
+  has more than one) and scenario (a radio card per day of that version, `tt-preset-card`), the size of the run as edited (`tt-home-facts`), Start
   (`tt-setup-start-button`), and buttons for the settings (`tt-home-settings`), the test benches (`tt-home-benches`,
   the settings on that list) and the saves (`tt-home-saves`, the saves dialog with only its load half). Behind it is a
   still of the chosen scenario (`modules/menuArt.ts`), so the menu costs no 3D work. The settings' Back
   (`tt-setup-back`) returns with the edits kept (`tt-home-edited` says so); a chosen bench shows as `tt-home-bench`; a
   problem shows as `tt-home-problem` and disables or redirects Start to its tab. Over a run ("New scenario") the
-  settings open alone, with Cancel. `skin.css` (`body:has(.tt-home)`) lays the page header on the picture.
+  settings open alone, with Cancel. The choices are data, `terminals/catalogue.ts` ([scenarios-and-persistence.md](scenarios-and-persistence.md),
+  Terminal folders); one still to come says "Coming soon" and is disabled. A switch of terminal or version keeps the day the
+  user asked for where it exists, and a terminal opens on the version last used there. `modules/lastScenario.ts` remembers the
+  last scenario started from the dialog on the device (never a bench); a fresh load opens on it.
+- Changed settings stay with their scenario until the page closes (`store.keptEdits`, filled by `useSetupDraft` when another
+  scenario is picked): the card says "Changed", `tt-home-undo` goes back to the scenario as shipped. A run started with changed
+  settings has `choice.edited`, and its default save name and downloads say "(changed)" (`persistence/saves.ts#runName`; the
+  Overview page shows the same name). A save that is loaded again does not carry the mark. `skin.css` (`body:has(.tt-home)`) lays the page header on the picture.
 - Layout (#161): about 90vw (`width: min(90vw, 1440px, 100%)`), height capped to the sim area; only the tab body
   (`tt-setup-body`) scrolls. Tabs (`role=tab`, `tt-setup-tab-<scenario|vessels|yard|advanced>`, Left/Right arrows;
   panels `v-show` so drafts persist): Scenario (picker and detail), Vessels (`SetupVesselsSection`), Yard and equipment
@@ -205,7 +213,7 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   `layoutSketch`, `scenarioDurationS`, `presetCopy`, `scenarioDisplayName`, `pickerSectionOf`).
 - Plain names only (#156): no technical id is visible text anywhere. Copy lives with the definition (fixtures:
   `fixtureCopy`; presets: `preset.<x>.*` keys via `TerminalPresetInfo.copy`). A fresh load selects
-  `DEFAULT_SCENARIO_NAME` (TTI baseline) with its own seed and opens on Scenarios. Smoke specs that press Start on a
+  the device's last scenario, else `DEFAULT_SCENARIO_NAME` (TTI baseline), with its own seed and opens on Scenarios. Smoke specs that press Start on a
   fresh load and need a fixture call `pickScenario` first; `openSettings(scope)`, `openSetupTab(scope, tab)` / `openAdvanced`
   (`tests/browser/scenarioPicker.ts`) before editing a field (fields in hidden tabs cannot be filled).
 - Start = `store.startScenario({ name, seed, startDateTime, overrides, shc, yard, endConditions })`. Start date

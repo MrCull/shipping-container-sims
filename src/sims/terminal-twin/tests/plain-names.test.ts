@@ -16,7 +16,7 @@ const TRACER = 'tracer-1sts-10-boxes'
 
 describe('plain scenario names', () => {
   it('names presets and fixtures by their plain name, and keeps an unknown name as it is', () => {
-    expect(scenarioDisplayName(TTI_PRESET_NAME)).toBe('Algeciras: a normal day')
+    expect(scenarioDisplayName(TTI_PRESET_NAME)).toBe('TTI Algeciras today: normal day')
     expect(scenarioDisplayName(TRACER)).not.toBe(TRACER)
     expect(scenarioDisplayName(TRACER).length).toBeGreaterThan(3)
     expect(scenarioDisplayName('My own terminal')).toBe('My own terminal')
@@ -40,9 +40,10 @@ describe('plain scenario names', () => {
   })
 
   it('slugifies the plain name for the download file name', () => {
-    expect(exportFileName(TTI_PRESET_NAME, 2026, 'kpi-report.json')).toBe('algeciras-a-normal-day-seed2026-kpi-report.json')
+    expect(exportFileName(TTI_PRESET_NAME, 2026, 'kpi-report.json')).toBe('tti-algeciras-today-normal-day-seed2026-kpi-report.json')
+    expect(exportFileName(TTI_PRESET_NAME, 2026, 'kpi-report.json', true)).toBe('tti-algeciras-today-normal-day-changed-seed2026-kpi-report.json')
     expect(exportFileName(TRACER, 1, 'events.csv')).not.toContain(TRACER)
-    expect(saveFileName(makeConfigSave(defaultSaveName(TTI_PRESET_NAME, 11), fixtures[TRACER], 11))).toBe('algeciras-a-normal-day-seed-11.tt-config.json')
+    expect(saveFileName(makeConfigSave(defaultSaveName(TTI_PRESET_NAME, 11), fixtures[TRACER], 11))).toBe('tti-algeciras-today-normal-day-seed-11.tt-config.json')
   })
 
   it('names an imported bare config by its plain name; the config keeps the technical id', () => {
