@@ -238,7 +238,7 @@ const tractorOf = (truck: TruckState): RailTractorState => truck.tractor as Rail
 
 /** Can a box be brought to this place of the row: is it empty and kept for none; with tractors, does an empty trailer stand there? */
 function placeFree(ctx: EngineContext, placeId: string): boolean {
-  if (!layoutOf(ctx).onTrailers) return isPlaceFree(ctx.state.wtpPads, placeId)
+  if (!layoutOf(ctx).rowIsVehicles) return isPlaceFree(ctx.state.wtpPads, placeId)
   const truck = tractorIn(ctx.state, placeId)
   return truck.status === 'at-track' && tractorOf(truck).box === null
 }
@@ -276,7 +276,7 @@ function callBoxes(ctx: EngineContext): void {
       if (b.stage !== 'booked' || b.placeId === null || b.section !== section) continue
       const free = row.filter((p) => placeFree(ctx, p.id))
       // a trailer does not wait hours for the train, nor for a wagon place that is still taken
-      if (layout.onTrailers && !cassettesOf(ctx.config) && !(train.arrivedAt !== null && wagonReady(ctx, train, b))) continue
+      if (layout.rowIsVehicles && !cassettesOf(ctx.config) && !(train.arrivedAt !== null && wagonReady(ctx, train, b))) continue
       const { custody } = state.containers[b.containerId]
       if (room <= 0 || free.length === 0 || custody.kind !== 'yardSlot') return
       const x = placeX(ctx, b)
@@ -284,7 +284,7 @@ function callBoxes(ctx: EngineContext): void {
       b.rowPlaceId = place.id
       b.stage = 'called'
       room--
-      if (layout.onTrailers) {
+      if (layout.rowIsVehicles) {
         sendTractor(ctx, tractorIn(state, place.id), train.id, b.containerId, 'out')
         continue
       }
@@ -362,7 +362,7 @@ function pumpStackers(ctx: EngineContext): void {
     const wagonX = placeX(ctx, next)
     if (next.way === 'in') {
       const place = free.reduce((a, p) => (Math.abs(p.x - wagonX) < Math.abs(a.x - wagonX) ? p : a))
-      if (layout.onTrailers) tractorOf(tractorIn(state, place.id)).box = { trainId: train.id, containerId: next.containerId }
+      if (layout.rowIsVehicles) tractorOf(tractorIn(state, place.id)).box = { trainId: train.id, containerId: next.containerId }
       else state.wtpPads[place.id].claimedBy = stacker.id
       next.rowPlaceId = place.id
       startLift(ctx, train, stacker, next, { id: next.placeId as string, x: wagonX }, { id: place.id, x: place.x })
@@ -412,10 +412,10 @@ function stackerLift(ctx: EngineContext, train: TrainState, stacker: StackerStat
     now = seg.t1
   }
   const side = (end: LiftEnd) => (isRowPlaceId(end.id) ? TOWARDS_ROW : TOWARDS_TRACK)
-  const rowM = layout.onTrailers ? TRUCK_DECK_M : 0
+  const rowM = layout.rowIsVehicles ? TRUCK_DECK_M : 0
   const height = (end: LiftEnd) => (isRowPlaceId(end.id) ? rowM : wagonBaseY(layout, train.wagonBoxes, end.id, (id) => state.containers[id].size))
   // clear of whatever stands in the row, or on the wagons beside it
-  const travelM = (end: LiftEnd) => (isRowPlaceId(end.id) ? (layout.onTrailers ? rowM + CONTAINER_HEIGHT_M['40HC'] + 0.5 : TRAVEL_LIFT_M) : RAIL_TOP_M + layout.spec.floorM + layout.spec.deckSlots.length * 2.9 + 0.5)
+  const travelM = (end: LiftEnd) => (isRowPlaceId(end.id) ? (layout.rowIsVehicles ? rowM + CONTAINER_HEIGHT_M['40HC'] + 0.5 : TRAVEL_LIFT_M) : RAIL_TOP_M + layout.spec.floorM + layout.spec.deckSlots.length * 2.9 + 0.5)
   const atRow: WindowSpec[] = []
 
   drive(stacker.x, from.x)
@@ -733,7 +733,7 @@ export const trainReactors: ReactorMap = {
     const { stackerId, trainId, containerId, from } = e.payload
     const { trains, stackers } = railOf(state)
     const train = trains[trainId]
-    const truck = isRowPlaceId(from) && layoutOf(ctx).onTrailers ? tractorIn(state, from) : null
+    const truck = isRowPlaceId(from) && layoutOf(ctx).rowIsVehicles ? tractorIn(state, from) : null
     const found = truck ? truck.carrying : isRowPlaceId(from) ? state.wtpPads[from].containerId : train.wagonBoxes[from]
     if (found !== containerId) throw new Error(`${stackerId}: box ${containerId} is not at ${from} (found ${found ?? 'nothing'})`)
     if (truck) {
@@ -762,7 +762,7 @@ export const trainReactors: ReactorMap = {
     stacker.carrying = null
     stacker.lifts++
     train.lifts++
-    if (isRowPlaceId(to) && layoutOf(ctx).onTrailers) {
+    if (isRowPlaceId(to) && layoutOf(ctx).rowIsVehicles) {
       const truck = tractorIn(state, to)
       truck.carrying = containerId
       box.stage = 'moving'

@@ -11,7 +11,6 @@ Who runs the boxes between the yard and the track is `rail.carriers`:
 |---|---|---|
 | absent or `{ kind: 'shuttles' }` | `landside.handover` ([landside.md](landside.md)) | the shuttles that serve the trucks also run the train's boxes, over a row of ground places. Most of this page |
 | `{ kind: 'tractors', count }` (#600) | trucks at the block ends and `gate.outAt: 'far-end'` | terminal tractors with a trailer: [Tractors](#tractors-railcarriers-600) |
-
 | `{ kind: 'cassettes', count, tractors }` (#602) | trucks at the block ends and `rail.gantries` | tractors that set the boxes down on cassettes, under rail gantries over several tracks: [Gantries and cassettes](#gantries-and-cassettes-602) |
 
 Without `rail` nothing changes: no state, no events, no draws.

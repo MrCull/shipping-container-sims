@@ -3,7 +3,7 @@
  * container, STS, SHC or vessel, from the engine's query results. Pure TS; the
  * component formats values with the display formatter and the catalogue.
  */
-import { isCassetteId, isCassetteTractorId, contentStatus, dwellS, isRailTractorId, transitStatus, type ContainerState, type ShcJob, type TransitWorld, type TruckStatus, type VesselStatus } from '../engine'
+import { isCassetteId, isCassetteTractorId, contentStatus, dwellS, isRailGantryId, isRailTractorId, transitStatus, type ContainerState, type ShcJob, type TransitWorld, type TruckStatus, type VesselStatus } from '../engine'
 import type { CarrierRef, ContainerProps } from '../scenario/containerProps'
 import { EQUIPMENT_KINDS, kindOfEntity, type EquipmentKind } from './equipmentKinds'
 import type { ContainerSize } from '../scenario/types'
@@ -141,7 +141,7 @@ function containerView(box: Readonly<ContainerState>, extras: EntityExtras): Ent
 
 /** What kind of thing the panel's heading and the label over the 3D view call it. The tractors of the rail terminal (#600) are no lorries. */
 export function kindNameKey(kind: EntityKind, id: string): MessageKey {
-  if (kind === 'stacker' && id.startsWith('RG')) return 'inspector.kind.railGantry'
+  if (kind === 'stacker' && isRailGantryId(id)) return 'inspector.kind.railGantry'
   if (kind !== 'truck') return `inspector.kind.${kind}` as MessageKey
   return isCassetteId(id) ? 'inspector.kind.cassette' : isCassetteTractorId(id) ? 'inspector.kind.cassetteTractor' : isRailTractorId(id) ? 'inspector.kind.railTractor' : 'inspector.kind.truck'
 }

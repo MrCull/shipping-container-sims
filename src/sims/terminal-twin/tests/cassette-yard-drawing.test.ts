@@ -7,7 +7,7 @@ import { railMastSpots } from '../modules/infrastructureLayout'
 import { planOf } from '../modules/planModel'
 import { eventWords } from '../modules/plainWords'
 import { GANTRY_LEGS_Z } from '../modules/railGantryModel'
-import { SceneModel } from '../modules/sceneModel'
+import { CASSETTE_RAISE_M, SceneModel } from '../modules/sceneModel'
 import { collectTrains } from '../modules/trains'
 import { viewPresetPose } from '../modules/viewPresets'
 import { applyOverrides } from '../scenario/overrides'
@@ -76,6 +76,16 @@ describe('a rail terminal at an angle in the 3D view', () => {
       const { cassetteId, tractorId } = towed.get(t)!
       expect(far(model.truckPose(cassetteId, t), model.truckPose(tractorId, t)), `${cassetteId} at ${t}`).toBeLessThan(0.01)
     })
+  })
+
+  it('holds a cassette off the ground on its way, and stands it down before a crane comes', async () => {
+    const drives = of(events, 'TruckRoutingToTrack').filter((e) => isCassetteId(e.payload.truckId))
+    const left = of(events, 'CassetteLeft')
+    expect(Math.min(drives.length, left.length)).toBeGreaterThan(8)
+    const look = new Map<number, (m: SceneModel, t: number) => void>()
+    for (const e of drives) look.set(e.t + 15, (m, t) => expect(m.truckPose(e.payload.truckId, t).y, `${e.payload.truckId} at ${t}`).toBeCloseTo(CASSETTE_RAISE_M, 6))
+    for (const e of left) look.set(e.t, (m, t) => expect(m.truckPose(e.payload.cassetteId, t).y ?? 0, `${e.payload.cassetteId} at ${t}`).toBe(0))
+    await follow([...look.keys()], (m, t) => look.get(t)!(m, t))
   })
 
   it('stands the cassettes on their marks, 45 degrees to the tracks', () => {

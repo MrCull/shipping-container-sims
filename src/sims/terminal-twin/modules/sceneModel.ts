@@ -45,6 +45,7 @@ import {
   cassetteId,
   cassettesOf,
   cassetteTractorId,
+  isCassetteId,
   isRailVehicleId,
   GANTRY_REST_M,
   GANTRY_TRAVEL_M,
@@ -255,9 +256,12 @@ interface DriveLeg {
 }
 
 /** Where a truck is (plan view, origin = the centre of the box on its chassis) and how its body is turned. */
+/** [A] A translifter lifts a cassette this far off the ground (m). */
+export const CASSETTE_RAISE_M = 0.1
+
 export interface TruckPose {
   x: number
-  /** Its wheels above the ground (m): on the level crossing, else absent. */
+  /** Above the ground (m): a truck on the level crossing, a cassette on a trailer; else absent. */
   y?: number
   z: number
   /** Body yaw (rad about +Y, three.js sense; 0 = front towards +X, π/2 = towards -Z, the gate queue's heading). */
@@ -324,6 +328,8 @@ export interface GantryPose {
   z: number
   /** The way the tracks run. */
   yaw: number
+  /** Along the tracks, on the engine's own map (m): its wheels turn with it. */
+  alongM: number
   /** From the first track, landside (m). */
   trolley: number
   /** Of the spreader, against the tracks. */
@@ -851,7 +857,22 @@ export class SceneModel {
     const yard = this.rail?.gantries
     if (!yard || !this.tractorBay[id]) return pose
     // the rail terminal stands at an angle; the engine plans on a flat map (`engine/cassetteYard.ts`)
-    return { ...pose, ...yardPoint(yard, pose.x, pose.z), yaw: yardYaw(yard, pose.x, pose.z, pose.yaw) }
+    const y = isCassetteId(id) ? this.cassetteRaise(id, time) : 0
+    return { ...pose, ...yardPoint(yard, pose.x, pose.z), yaw: yardYaw(yard, pose.x, pose.z, pose.yaw), ...(y > 0 ? { y } : {}) }
+  }
+
+  /** How far a tractor's trailer holds a cassette off the ground (m): it goes up just before a trip and down just after, never while a crane works at it. */
+  private cassetteRaise(id: string, time: number): number {
+    let near = Infinity
+    for (const axis of ['x', 'z'] as const) {
+      const list = this.axisSegments[id]?.[axis] ?? []
+      const i = lastAtOrBefore(list, time, (s) => s.t0)
+      // a pause within a trip, to line up, is shorter than the first of these
+      if (i >= 0) near = Math.min(near, Math.max(0, (time - list[i].t1 - 12) / 10))
+      if (list[i + 1]) near = Math.min(near, Math.max(0, (list[i + 1].t0 - time - 3) / 10))
+    }
+    const u = Math.max(0, 1 - near)
+    return CASSETTE_RAISE_M * u * u * (3 - 2 * u)
   }
 
   /** On the engine's own map. */
@@ -940,7 +961,7 @@ export class SceneModel {
     const x = this.stackerAxis(id, 'x', time, sectionMiddle(rail, this.stackerIds.indexOf(id)))
     const trolley = this.stackerAxis(id, 'trolley', time, GANTRY_REST_M)
     const turnRad = ((rail.gantries as GantryYard).towardsGate * this.stackerAxis(id, 'turn', time, 0) * Math.PI) / 180
-    return { ...this.onTrack(x, rail.trackZ), trolley, turnRad, lift: this.stackerAxis(id, 'lift', time, GANTRY_TRAVEL_M), box: this.onTrack(x, rail.trackZ + trolley) }
+    return { ...this.onTrack(x, rail.trackZ), alongM: x, trolley, turnRad, lift: this.stackerAxis(id, 'lift', time, GANTRY_TRAVEL_M), box: this.onTrack(x, rail.trackZ + trolley) }
   }
 
   private stackerAxis(id: string, axis: Axis, time: number, initial: number): number {

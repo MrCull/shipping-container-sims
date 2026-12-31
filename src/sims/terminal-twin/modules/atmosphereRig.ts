@@ -5,12 +5,13 @@
  * glow point too (a second draw call). Colours blend between day and night.
  */
 import * as THREE from 'three'
-import { isCassetteId } from '../engine'
+import { isCassetteId, isCassetteTractorId } from '../engine'
 import { setStackDaylight } from './stackShade'
 import { floodMapOf, setFloodGlow, useFloodMap, useQuayStrip } from './floodlight'
 import { LOCO } from './trainModels'
 import { Headlights, QuayStrip } from './workLights'
 import { SHC, TRUCK } from './equipmentDims'
+import { KINGPIN_X_M, TERMINAL_TRACTOR } from './cassetteModels'
 import { ambientIntensity, type Lighting } from './atmosphere'
 import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
@@ -304,8 +305,9 @@ export class AtmosphereRig {
       const p = model.truckPose(id, t)
       if (!p.visible || isCassetteId(id)) continue
       const yaw = p.yaw + p.articulationRad
-      const nose = p.x + Math.cos(p.yaw) * TRUCK.couplingX + Math.cos(yaw) * (TRUCK.frontX - TRUCK.couplingX)
-      const noseZ = p.z - Math.sin(p.yaw) * TRUCK.couplingX - Math.sin(yaw) * (TRUCK.frontX - TRUCK.couplingX)
+      const [pinM, noseM] = isCassetteTractorId(id) ? [KINGPIN_X_M, TERMINAL_TRACTOR.noseM] : [TRUCK.couplingX, TRUCK.frontX - TRUCK.couplingX]
+      const nose = p.x + Math.cos(p.yaw) * pinM + Math.cos(yaw) * noseM
+      const noseZ = p.z - Math.sin(p.yaw) * pinM - Math.sin(yaw) * noseM
       lights.put(nose, noseZ, yaw)
     }
     for (const id of model.stackerIds) {

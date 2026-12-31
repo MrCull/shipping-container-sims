@@ -2,7 +2,7 @@
 export const LONDON_GATEWAY_TEXTS = {
   'terminal.londonGateway.name': 'London Gateway',
   'terminal.londonGateway.place': 'England',
-  'terminal.londonGateway.simplified.trains': 'Only the east rail terminal works: six tracks under five gantries. The west one, two tracks with reach stackers, is left out. The tracks stand 12 m further from the blocks than the real ones',
+  'terminal.londonGateway.simplified.trains': 'Only the east rail terminal works: six tracks under five gantries. The west one, two tracks with reach stackers, is left out. The tracks stand 12 m further from the blocks than the real ones. A cassette carries one box, never two of 20 ft, and a gantry does not stop for a tractor that passes its legs',
   'terminal.londonGateway.simplified.road': 'The truck road has one step between the two groups of blocks; the real one follows the block ends more closely. Trucks keep right on it, not left',
   'terminal.londonGateway.simplified.reefers': 'Refrigerated boxes stand at the truck end of every block; most of the real racks stand in the middle of about 14 blocks',
   'terminal.londonGateway.simplified.cranes': 'Quay cranes stand on rails 30 m apart and reach 68 m; the real ones have rails 36 m apart and reach 70 to 73 m. All yard cranes look alike; 18 of the 78 real ones are of another make',

@@ -235,7 +235,7 @@ With `handover` the middle reads: `TruckAtStall` -> `LandCarrierAssigned` -> `La
 `LandCarrierLowering` -> `LandCarrierDropped` -> `LandCarrierCleared` -> `TruckInterchangeDone`, once per box.
 
 Statuses: `queued in-lane waiting-for-stall routing-to-holding holding routing-to-stall at-stall being-served
-routing-to-exit`; tractors of the rail terminal also `routing-to-track at-track`. Trips use `TripBuilder` and `reservations.ts` like SHCs.
+routing-to-exit`; tractors of the rail terminal also `routing-to-track at-track`, cassettes `waiting-for-tractor` before each way. Trips use `TripBuilder` and `reservations.ts` like SHCs.
 
 - **Gate** (`pumpGate`): when an in lane is free and no lane decision is pending, the head of the queue is offered to
   `gateLaneAssignment` (v1; strategies `lowest-free-lane` default, `least-used-lane`). A stale reply (head changed)

@@ -1,6 +1,6 @@
 /** The rail gantries over the tracks (#602), drawn in place of reach stackers: the crane, its trolley and the spreader that turns with the box. */
 import * as THREE from 'three'
-import { GANTRY_BEAM, GANTRY_ROPES_FROM_M, GANTRY_ROPES_TO_M, railGantryFrame, railGantryNumber, railGantryRopes, railGantryRotor, railGantrySpreader, railGantryTrolley } from '../railGantryModel'
+import { GANTRY_BEAM, GANTRY_ROPES_FROM_M, GANTRY_ROPES_TO_M, GANTRY_WHEEL_M, GANTRY_WHEELS, railGantryFrame, railGantryNumber, railGantryRopes, railGantryRotor, railGantrySpreader, railGantryTrolley, railGantryWheel } from '../railGantryModel'
 import { RailKit, weatheredPaint } from '../railKit'
 import { stackerSpreaderEnd } from '../reachStacker'
 import type { KindFrame, KindRenderer, KindRendererHost } from './types'
@@ -19,7 +19,8 @@ export const GANTRY_PICK = { y: (GANTRY_BEAM.bottomM + 18) / 2, sy: 18 - GANTRY_
 export class RailGantryRenderer implements KindRenderer {
   private readonly shapes = new Map<string, THREE.BufferGeometry>()
   private readonly paint: THREE.Material
-  private readonly rigs = new Map<string, { root: THREE.Group; trolley: THREE.Group; hang: THREE.Group; ropes: THREE.Mesh; spreader: THREE.Group; ends: THREE.Mesh[]; parts: { mesh: THREE.Mesh; piece: Piece }[]; near: boolean | null }>()
+  private readonly rigs = new Map<string, { root: THREE.Group; trolley: THREE.Group; hang: THREE.Group; ropes: THREE.Mesh; spreader: THREE.Group; ends: THREE.Mesh[]; parts: { mesh: THREE.Mesh; piece: Piece }[]; wheels: THREE.InstancedMesh; near: boolean | null }>()
+  private readonly at = new THREE.Matrix4()
 
   constructor(private readonly host: KindRendererHost) {
     this.paint = host.track(weatheredPaint())
@@ -44,8 +45,12 @@ export class RailGantryRenderer implements KindRenderer {
       hang.add(own, spreader)
       trolley.add(hang)
       root.add(trolley)
+      const wheels = new THREE.InstancedMesh(this.shape('wheel', railGantryWheel, true), this.paint, GANTRY_WHEELS.length)
+      wheels.frustumCulled = false
+      host.track(wheels)
+      root.add(wheels)
       host.scene.add(root)
-      this.rigs.set(id, { root, trolley, hang, ropes: own, spreader, ends, parts, near: null })
+      this.rigs.set(id, { root, trolley, hang, ropes: own, spreader, ends, parts, wheels, near: null })
     })
   }
 
@@ -84,6 +89,12 @@ export class RailGantryRenderer implements KindRenderer {
       rig.ends[0].position.x = -slide
       rig.ends[1].position.x = slide
       const near = Math.hypot(c.x - p.box.x, c.y - 10, c.z - p.box.z) < NEAR_M * frame.lodScale
+      rig.wheels.visible = near
+      if (near) {
+        this.at.makeRotationZ(-p.alongM / GANTRY_WHEEL_M)
+        GANTRY_WHEELS.forEach((at, i) => rig.wheels.setMatrixAt(i, this.at.setPosition(...at)))
+        rig.wheels.instanceMatrix.needsUpdate = true
+      }
       if (near === rig.near) continue
       rig.near = near
       for (const { mesh, piece } of rig.parts) mesh.geometry = this.shape(piece, PIECES[piece], near)

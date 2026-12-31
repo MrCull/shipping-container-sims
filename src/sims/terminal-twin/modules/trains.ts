@@ -199,7 +199,7 @@ export function collectTrains(q: SimQuery, config: ScenarioConfig, nowS: number)
     periodS: Math.min(PERIOD_S, nowS),
     trains,
     waitsOn: waitsOn(rail),
-    row: (layout.onTrailers ? q.trucks().flatMap((x) => (x.tractor ? [x.id] : [])) : layout.rowOf.flat().map((p) => p.id)).map((id) => {
+    row: (layout.rowIsVehicles ? q.trucks().flatMap((x) => (x.tractor ? [x.id] : [])) : layout.rowOf.flat().map((p) => p.id)).map((id) => {
       const containerId = onRow.get(id) ?? null
       return { id, containerId, way: containerId === null ? null : (wayOf.get(containerId) ?? 'in') }
     }),

@@ -45,8 +45,11 @@ function setOff(ctx: EngineContext, truck: TruckState): void {
 
 /** The cassette is where it had to go: the tractor sets it down and is free. */
 export function leaveCassette(ctx: EngineContext, truck: TruckState): void {
-  const tractorId = cassetteOf(truck)?.tractorId
-  if (tractorId) ctx.schedule('CassetteLeft', ctx.state.now, { equipment: [tractorId, truck.id] }, { tractorId, cassetteId: truck.id, placeId: placeOf(truck) })
+  const cassette = cassetteOf(truck)
+  if (!cassette?.tractorId) return
+  const { tractorId } = cassette
+  cassette.since = ctx.state.now
+  ctx.schedule('CassetteLeft', ctx.state.now, { equipment: [tractorId, truck.id] }, { tractorId, cassetteId: truck.id, placeId: placeOf(truck) })
 }
 
 /** Free tractors to the cassettes that wait for one: the shortest way first, and the longer a cassette has waited the sooner. */

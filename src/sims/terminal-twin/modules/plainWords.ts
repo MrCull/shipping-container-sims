@@ -3,7 +3,7 @@
  * is "Routing to pad". The code itself stays in the event feed, the payload and the hover text.
  */
 
-import { isCassetteId, isRailTractorId } from '../engine'
+import { isCassetteId, isRailGantryId, isRailTractorId } from '../engine'
 
 /** Words the glossary writes another way. */
 const WORDS: Record<string, string> = { wtp: 'pad', ltp: 'truck place', sts: 'STS', asc: 'yard crane', shc: 'shuttle', tos: 'TOS', eta: 'ETA', oog: 'out-of-gauge', qc: 'quay crane' }
@@ -39,5 +39,5 @@ export function eventWords(type: string, about?: string, equipment: readonly str
   const rest = machine && machine === about ? type.slice(machine.length) : type
   const words = rest.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+/g) ?? [type]
   if (rest.startsWith('Truck') && equipment.some(isRailTractorId)) return sentence([...(equipment.some(isCassetteId) ? ['cassette'] : ['rail', 'tractor']), ...words.slice(1)])
-  return sentence(rest.startsWith('Stacker') && equipment.some((id) => /^RG\d+$/.test(id)) ? ['rail', 'gantry', ...words.slice(1)] : words)
+  return sentence(rest.startsWith('Stacker') && equipment.some(isRailGantryId) ? ['rail', 'gantry', ...words.slice(1)] : words)
 }

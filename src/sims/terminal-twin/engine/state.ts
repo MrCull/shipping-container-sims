@@ -501,7 +501,7 @@ export interface RailTractorState {
   /** The train box it is out for or has on its trailer, or the one a stacker is about to set on it; null = it stands empty and free. */
   box: { trainId: string; containerId: string } | null
   trips: number
-  /** Set on a cassette (#602), which cannot drive: the tractor under it, or null, and what it waits for one for. */
+  /** Set on a cassette (#602), which cannot drive: the tractor under it, or null, what it waits for one for, and since when it waits (or was last set down). */
   cassette?: { tractorId: string | null; waitsFor: CassetteTrip | null; since: number; /** The place of another block kept for it. */ nextStallId: string | null }
 }
 
@@ -1436,7 +1436,7 @@ function initRail(state: SimState, config: ScenarioConfig, seed: number): void {
   const stackers = Array.from({ length: rail.stackers }, (_, section): StackerState => ({ id: `${layout.gantries ? 'RG' : 'RS'}${section + 1}`, section, status: 'idle', x: sectionMiddle(layout, section), carrying: null, lift: null, motion: [], lifts: 0, busyS: 0, ...(layout.gantries ? { trolley: GANTRY_REST_M } : {}) }))
   const cassettes = cassettesOf(config)
   layout.rowOf.forEach((bays, section) => {
-    if (!layout.onTrailers || !state.landside) return
+    if (!layout.rowIsVehicles || !state.landside) return
     for (const bay of bays) {
       const id = (cassettes ? cassetteId : railTractorId)(bay.index)
       state.trucks[id] = makeRailTractor(id, bay.id, section)

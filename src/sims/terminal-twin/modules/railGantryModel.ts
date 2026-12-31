@@ -48,16 +48,26 @@ function stairs(k: RailKit, z: number): void {
   }
 }
 
+const [LEG_M, PIVOT_FROM_LEG_M, WHEEL_FROM_PIVOT_M] = [7.6, 0.95, 0.42]
+export const GANTRY_WHEEL_M = 0.33
+/** The middle of every wheel of a gantry. */
+export const GANTRY_WHEELS: V3[] = GANTRY_LEGS_Z.flatMap((z) => SIDES.flatMap((l) => SIDES.flatMap((p) => SIDES.map((w): V3 => [l * LEG_M + p * PIVOT_FROM_LEG_M + w * WHEEL_FROM_PIVOT_M, GANTRY_WHEEL_M, z]))))
+
+/** One wheel, its middle at the origin: tread, flange, hub, and holes in its disc that show it turn. */
+export function railGantryWheel(k: RailKit): void {
+  k.cyl(GANTRY_WHEEL_M, GANTRY_WHEEL_M, 0.2, [0, 0, 0], STEEL, 'z', 18)
+  k.cyl(0.38, 0.38, 0.04, [0, 0, 0.12], STEEL, 'z', 18)
+  k.cyl(0.1, 0.1, 0.62, [0, 0, 0], DARK, 'z', 10)
+  for (let i = 0; i < 5; i++) k.cyl(0.045, 0.045, 0.29, [Math.cos((i * Math.PI) / 2.5) * 0.2, Math.sin((i * Math.PI) / 2.5) * 0.2, 0], DARK, 'z', 6)
+}
+
 function bogie(k: RailKit, x: number, z: number): void {
   // two trucks of two wheels under one balance beam
   k.ext([[-1.45, 0.95], [-1.45, 1.15], [-0.45, 1.5], [0.45, 1.5], [1.45, 1.15], [1.45, 0.95]], 0.5, [x, 0, z], EDGE, [0, 0, 0], 0.02)
   for (const s of SIDES) {
     k.ext([[-0.72, 0.35], [-0.72, 0.62], [-0.2, 0.98], [0.2, 0.98], [0.72, 0.62], [0.72, 0.35]], 0.56, [x + s * 0.95, 0, z], DARK)
-    for (const w of [-0.42, 0.42]) {
-      k.cyl(0.32, 0.32, 0.2, [x + s * 0.95 + w, 0.33, z], STEEL, 'z', 18)
-      k.cyl(0.38, 0.38, 0.04, [x + s * 0.95 + w, 0.33, z + 0.12], STEEL, 'z', 18)
-      k.cyl(0.1, 0.1, 0.62, [x + s * 0.95 + w, 0.33, z], DARK, 'z', 10)
-    }
+    // near by they are drawn on their own, because they turn
+    if (!k.detail) for (const w of [-WHEEL_FROM_PIVOT_M, WHEEL_FROM_PIVOT_M]) k.cyl(GANTRY_WHEEL_M, GANTRY_WHEEL_M, 0.2, [x + s * PIVOT_FROM_LEG_M + w, GANTRY_WHEEL_M, z], STEEL, 'z', 18)
     k.cyl(0.14, 0.14, 0.62, [x + s * 0.95, 0.98, z], GREY, 'z', 12)
   }
   // motor and brake on the outside
@@ -72,7 +82,7 @@ function legs(k: RailKit, z: number): void {
   k.box(2 * HALF_M - 1.4, 1.05, 0.95, [0, 2.05, z], PAINT, [0, 0, 0], 0.05)
   for (let x = -8; x <= 8; x += 2) k.box(0.05, 1.05, 1.03, [x, 2.05, z], EDGE, [0, 0, 0], 0)
   for (const s of SIDES) {
-    bogie(k, s * 7.6, z)
+    bogie(k, s * LEG_M, z)
     k.box(0.5, 0.42, 0.42, [s * (HALF_M - 0.55), 1.75, z], DARK)
     k.cyl(0.2, 0.2, 0.35, [s * (HALF_M - 0.18), 1.75, z], RED, 'x', 14)
     // warning stripes at the ends and a lamp above

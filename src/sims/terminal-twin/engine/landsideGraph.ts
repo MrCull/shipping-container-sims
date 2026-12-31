@@ -144,6 +144,8 @@ export const cassetteId = (index: number): string => `CS${index + 1}`
 export const isCassetteId = (id: string): boolean => /^CS\d+$/.test(id)
 export const cassetteTractorId = (index: number): string => `TL${index + 1}`
 export const isCassetteTractorId = (id: string): boolean => /^TL\d+$/.test(id)
+/** A gantry over the tracks (#602); reach stackers are `RS1` up. */
+export const isRailGantryId = (id: string): boolean => /^RG\d+$/.test(id)
 /** Any of the rail terminal's own vehicles on the ground, as the scene names them. */
 export const isRailVehicleId = (id: string): boolean => isRailTractorId(id) || isCassetteTractorId(id)
 
