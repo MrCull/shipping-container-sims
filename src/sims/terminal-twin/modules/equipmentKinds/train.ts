@@ -3,8 +3,9 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { RAIL_TOP_M, type TrainState } from '../../engine'
 import type { EntityView } from '../entityInspector'
+import { glowTexture } from '../glowTexture'
 import { bufferStop, RailKit } from '../railKit'
-import { loadTrainModels, LOCO, TRACK, type ModelPart, type TrainModels, type TrainSet } from '../trainModels'
+import { loadTrainModels, LOCO, LOCO_LAMPS, TRACK, type ModelPart, type TrainModels, type TrainSet } from '../trainModels'
 import { railGeometry, stoneBed, TRACK_BED_HALF_M } from '../railTrack'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 
@@ -22,6 +23,9 @@ const WELL_COUPLER_M = 0.7
 const WAITING = { wagons: 13, fromM: 62 }
 /** How much lighter or darker one wagon's paint is than the next: a train is never one even colour. */
 const WEAR = ['#ffffff', '#d9d4cc', '#efe9e2', '#c9c6c2', '#f7f0e8', '#dcdfe0']
+
+/** The red lamps on the last wagon (height above the rail and from the middle, m). */
+const TAIL_LAMPS = [[1.32, -1.12], [1.32, 1.12]] as const
 
 /** One mesh of the models, drawn at a list of places. */
 class Fleet {
@@ -59,6 +63,7 @@ class TrainRenderer implements KindRenderer {
   private readonly locoAhead: number
   private nearSleepers: THREE.InstancedMesh | null = null
   private trackX0 = 0
+  private lamps: THREE.Points | null = null
 
   constructor(private readonly host: KindRendererHost) {
     const { rail } = host.model
@@ -116,7 +121,23 @@ class TrainRenderer implements KindRenderer {
       this.fleets[name] = fleet
       this.group.add(fleet.mesh)
     }
+    this.addLamps(rail.trainM)
     this.addBed(track, rail.tracksZ, rail.trainX0 + rail.trainM + TRACK_AWAY_M)
+  }
+
+  /** White lamps at the locomotive's leading end and red ones on the last wagon, placed from the last wagon's end. */
+  private addLamps(trainM: number): void {
+    const map = glowTexture()
+    if (!map) return
+    const front = LOCO_LAMPS[this.set].map(([x, y, z]) => [x + trainM + this.locoAhead, y, z])
+    const tail = TAIL_LAMPS.map(([y, z]) => [-0.1, y, z])
+    const geometry = new THREE.BufferGeometry()
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([...front, ...tail].flat(), 3))
+    geometry.setAttribute('color', new THREE.Float32BufferAttribute([...front.map(() => [1, 0.96, 0.86]), ...tail.map(() => [1, 0.08, 0.04])].flat(), 3))
+    const { host } = this
+    this.lamps = new THREE.Points(host.track(geometry), host.track(new THREE.PointsMaterial({ map: host.track(map), size: 0.95, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
+    this.lamps.frustumCulled = false
+    this.group.add(this.lamps)
   }
 
   /** The ballast and the sleepers in it: with their clips near the camera, plain blocks along the whole track. */
@@ -164,6 +185,7 @@ class TrainRenderer implements KindRenderer {
       nearSleepers.position.x = this.trackX0 + first * pitch
     }
     for (const fleet of Object.values(f)) fleet.mesh.count = 0
+    if (this.lamps) this.lamps.visible = false
     const isNear = (x: number, atZ = z) => Math.hypot(c.x - x, c.y, c.z - atZ) < NEAR_M * frame.lodScale
     if (rail.tracksZ.length > 1) {
       const last = rail.tracksZ[rail.tracksZ.length - 1]
@@ -185,6 +207,10 @@ class TrainRenderer implements KindRenderer {
       f.truck?.add(last, z)
       f.end?.add(first, z, true)
       f.end?.add(last, z)
+      if (this.lamps) {
+        this.lamps.visible = true
+        this.lamps.position.set(first, RAIL_TOP_M, z)
+      }
       const x = last + this.locoAhead
       if (!isNear(x)) f.locoFar?.add(x, z)
       else {

@@ -172,7 +172,7 @@ def sd70_side(flip):
     d.fill(f * 5.95, 4.5, f * 8.6, 4.95, GREY)
     d.fill(f * 5.95, 4.44, f * 8.6, 4.5, RED)
     # the hood: name, seams of the upper panels
-    d.text('UNION PACIFIC', f * -1.55, 3.71, 0.44, RED, outline='#1c1a18', stretch=1.05)
+    d.text('UNION PACIFIC', f * -2.2, 3.71, 0.42, RED, outline='#1c1a18', stretch=1.05)
     for a in (-9.35, -5.15, -3.2, -1.2, 0.8, 2.55):
         d.seam([(f * a, 1.9), (f * a, 4.7)])
     d.seam([(-9.4, 3.42), (6.0, 3.42)] if not flip else [(9.4, 3.42), (-6.0, 3.42)])
@@ -319,7 +319,7 @@ def loco_na(k, glass):
     k.box((2.2, 0.03, 2.9), (7.1, 2.27, 0), CABIN)
     # --- inverter cabinet and dynamic brake behind the cab
     k.prism([(-1.5, deck), (0.93, deck), (0.93, 3.42), (-1.5, 3.3)], 1.9, (4.9, 0, 0), yellow, 'x', bevel=0.02, keep=True)
-    db = Solid([(-0.93, 3.0), (0.93, 3.0), (0.93, 3.45), (1.36, 3.82), (1.36, 4.42), (1.05, 4.72), (-1.05, 4.72), (-1.36, 4.42), (-1.36, 3.82), (-0.93, 3.45)], 3.2, 'x', (4.35, 0, 0))
+    db = Solid([(-0.945, 3.4), (0.945, 3.4), (0.945, 3.45), (1.36, 3.82), (1.36, 4.42), (1.05, 4.72), (-1.05, 4.72), (-1.36, 4.42), (-1.36, 3.82), (-0.945, 3.45)], 3.2, 'x', (4.35, 0, 0))
     for s in (-1, 1):
         db.cut_box((2.5, 0.46, 0.14), (4.4, 4.11, s * 1.36))
     db.round(0.025, 1)
@@ -352,7 +352,7 @@ def loco_na(k, glass):
     for x in (-3.4, 0.45):
         k.box((1.2, 0.05, 1.1), (x, 4.48, 0), roof, bevel=0.012)
     # --- flared radiators
-    rad = Solid([(-0.93, 3.2), (0.93, 3.2), (0.93, 3.62), (1.53, 4.18), (1.53, 4.52), (1.2, 4.74), (-1.2, 4.74), (-1.53, 4.52), (-1.53, 4.18), (-0.93, 3.62)], 4.1, 'x', (-7.25, 0, 0))
+    rad = Solid([(-0.945, 3.56), (0.945, 3.56), (0.945, 3.62), (1.53, 4.18), (1.53, 4.52), (1.2, 4.74), (-1.2, 4.74), (-1.53, 4.52), (-1.53, 4.18), (-0.945, 3.62)], 4.1, 'x', (-7.25, 0, 0))
     for s in (-1, 1):
         rad.cut_box((3.8, 0.5, 0.16), (-7.25, 3.9 + 0.01, s * 1.235), (s * 0.82, 0, 0))
     rad.round(0.025, 1)
@@ -893,15 +893,16 @@ WELL_HALF = 8.1  # half of 16.2 m between the shared trucks
 def well_side():
     d = Drawing((-8.2, 8.2, 0.2, 1.5), 128)
     ink = '#ece9df'
-    d.text('DTTX', -4.9, 1.02, 0.2, ink)
-    d.text('748215', -3.6, 1.02, 0.2, ink)
-    d.text('40\'', 4.9, 1.0, 0.24, ink)
-    for a, t in ((-1.6, 'LD LMT 120,000'), (0.3, 'LT WT 41,100'), (2.4, 'NO HUMPING')):
+    # between the posts, which stand every 1.02 m
+    d.text('DTTX', -4.59, 0.98, 0.2, ink)
+    d.text('748215', -3.57, 0.98, 0.17, ink)
+    d.text('40\'', 4.59, 0.98, 0.24, ink)
+    for a, t in ((-1.53, 'LD LMT 120,000'), (0.51, 'LT WT 41,100'), (2.55, 'NO HUMPING')):
         d.text(t, a, 1.1, 0.075, ink, 'Montserrat-SemiBold.ttf')
-    for a, t in ((-1.6, 'CAPY 121,000 LB'), (0.3, 'NEW 03-14')):
+    for a, t in ((-1.53, 'CAPY 121,000 LB'), (0.51, 'NEW 03-14')):
         d.text(t, a, 0.96, 0.075, ink, 'Montserrat-SemiBold.ttf')
-    for i in range(10):  # the reflective strips along the sill
-        d.fill(-6.0 + i * 1.33 - 0.22, 0.47, -6.0 + i * 1.33 + 0.22, 0.56, '#e3c23a')
+    for i in range(-6, 6, 2):  # the reflective strips along the sill
+        d.fill((i + 0.5) * 1.02 - 0.22, 0.47, (i + 0.5) * 1.02 + 0.22, 0.56, '#e3c23a')
     for i in range(-6, 7):
         d.bolts(i * 1.02 - 0.12, 1.22, i * 1.02 + 0.12, 1.22, 0.06)
     return d.layer()

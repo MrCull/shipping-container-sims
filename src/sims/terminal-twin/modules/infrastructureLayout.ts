@@ -5,7 +5,7 @@
  * Scene axes: quay along +x, water towards -z, up +y. Gate modules face +Z (the direction a truck drives):
  * inbound and out-of-gauge lanes are yawed pi (trucks drive -Z), outbound lanes are not.
  */
-import { apronLayout, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railStartZ, transferStallLayout, type BlockSpec, type LandsideGraph } from '../engine'
+import { apronLayout, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { ASC, STS } from './equipmentDims'
 import type { InfraKey } from './infrastructureAssets'
@@ -88,7 +88,7 @@ export function quayMastRow(config: ScenarioConfig): { z: number; clearX: (x: nu
  * High-mast positions (also used by the atmosphere's night glow): the quay row, then the yard. Yard masts stand only
  * in the gaps between neighbouring blocks (mid-gap) and beside the outermost blocks, never inside a block footprint:
  * a block's centre line is where its ASCs travel (V11-03). Each gap lights both blocks beside it. Last the truck roads
- * and the gate (`landsideMastSpots`).
+ * and the gate (`landsideMastSpots`), and the tracks (`railMastSpots`).
  */
 export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'> & { landside?: LandsideGraph | null }): [number, number][] {
   const spots: [number, number][] = []
@@ -113,6 +113,8 @@ export function mastSpots(input: Pick<InfraLayoutInput, 'config' | 'blocks'> & {
     for (const z of [...zs].sort((a, b) => a - b)) spots.push([x, z])
   }
   if (input.landside) spots.push(...landsideMastSpots(input.landside))
+  const rail = railLayoutOf(input.config)
+  if (rail) spots.push(...railMastSpots(rail, input.landside ?? null))
   return spots.slice(0, MAX_MASTS)
 }
 
@@ -157,6 +159,16 @@ export function landsideMastSpots(g: LandsideGraph): [number, number][] {
   for (const x of evenly(east, g.gate.eastX)) spots.push([x, g.gate.roadOutZ + MAST_ROADSIDE_M])
   if (g.access) for (const x of evenly(east, g.access.fromX)) spots.push([x, g.access.z + MAST_ROADSIDE_M])
   return spots.filter(([x, z]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M)
+}
+
+/** From the middle of the last track to the masts behind it (m). */
+const MAST_BEHIND_TRACK_M = 6.5
+
+/** A row of masts behind the tracks, along the train and its locomotive. */
+function railMastSpots(rail: RailLayout, g: LandsideGraph | null): [number, number][] {
+  const z = rail.tracksZ[rail.tracksZ.length - 1] + MAST_BEHIND_TRACK_M
+  const spots = evenly(rail.trainX0 - 10, rail.trainX0 + rail.trainM + 40).map((x): [number, number] => [x, z])
+  return g ? spots.filter(([x]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M) : spots
 }
 
 /** One gate cluster lane as laid out: what the assembly is built from. */

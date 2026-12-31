@@ -10,6 +10,7 @@ import { floodMapOf, setFloodGlow, useFloodMap } from './floodlight'
 import { ambientIntensity, type Lighting } from './atmosphere'
 import type { QualityProfile } from './quality'
 import type { SceneModel } from './sceneModel'
+import { glowTexture } from './glowTexture'
 import { MAX_MASTS, mastSpots } from './infrastructureLayout'
 import { EnvironmentCache, environmentIntensity, skyColours } from './skyEnvironment'
 import { createSkyDome, createSkyUniforms, setDisplayColour } from './skyDome'
@@ -66,21 +67,6 @@ function buildSkyTexture(pmrem: THREE.PMREMGenerator, mode: Lighting['mode']): T
   sun.geometry.dispose()
   sunMat.dispose()
   return target.texture
-}
-
-function glowTexture(): THREE.Texture | null {
-  if (typeof document === 'undefined') return null
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 64
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return null
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32)
-  g.addColorStop(0, 'rgba(255,236,190,1)')
-  g.addColorStop(0.25, 'rgba(255,200,120,0.55)')
-  g.addColorStop(1, 'rgba(255,170,80,0)')
-  ctx.fillStyle = g
-  ctx.fillRect(0, 0, 64, 64)
-  return new THREE.CanvasTexture(canvas)
 }
 
 export class AtmosphereRig {
@@ -164,7 +150,7 @@ export class AtmosphereRig {
     this.mastGlow.visible = false
     scene.add(this.mastGlow)
 
-    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length
+    const equipIds = model.config.sts.length + model.ascIds.length + model.shcIds.length + model.stackerIds.length
     this.equipPositions = new Float32Array(Math.max(1, equipIds) * 3)
     const equipGeo = new THREE.BufferGeometry()
     equipGeo.setAttribute('position', new THREE.BufferAttribute(this.equipPositions, 3))
@@ -286,6 +272,10 @@ export class AtmosphereRig {
     for (const id of model.shcIds) {
       const p = model.shcPose(id, t)
       put(p.x, 5.5, p.z)
+    }
+    for (const id of model.stackerIds) {
+      const p = model.stackerPose(id, t)
+      put(p.x, 4.6, p.z)
     }
     this.equipCount = n
     this.equipGlow.geometry.setDrawRange(0, n)

@@ -30,6 +30,11 @@ export const LOCO: Record<TrainSet, { halfM: number; bogieX: number[] }> = {
   flat: { halfM: euro4000.dimensions.overBuffersM / 2, bogieX: euro4000.attachPoints.map((p) => p.x) },
   well: { halfM: sd70.dimensions.overCouplersM / 2, bogieX: sd70.attachPoints.map((p) => p.x) },
 }
+/** The lit lamps at a locomotive's leading end, in its own frame (m). */
+export const LOCO_LAMPS: Record<TrainSet, [number, number, number][]> = {
+  flat: [[11.16, 2.24, -0.54], [11.16, 2.24, 0.54], [10.2, 3.87, 0]],
+  well: [[10.72, 1.98, -0.98], [10.72, 1.98, 0.98], [9.97, 3, 0]],
+}
 export const TRACK = { flat: iberian.dimensions, well: standard.dimensions }
 
 /** One mesh of a model, its geometry in the vehicle's own frame. */

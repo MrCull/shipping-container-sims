@@ -4,7 +4,7 @@
   "machine": "40 ft well of an articulated double-stack set, Gunderson Maxi-Stack type",
   "dimensions": {
     "boundsMin": [
-      -9.54,
+      -9.449,
       -0.03,
       -1.58
     ],
@@ -29,6 +29,10 @@
     },
     {
       "name": "wagon",
+      "role": "mesh"
+    },
+    {
+      "name": "truck",
       "role": "mesh"
     },
     {
@@ -64,8 +68,9 @@
     }
   ],
   "triangles": {
-    "wagon": 14740,
-    "end": 11400,
+    "wagon": 4744,
+    "truck": 9996,
+    "end": 1404,
     "far": 1576
   }
 }
