@@ -168,6 +168,15 @@ describe('a train served by tractors at the block ends', () => {
     expect(total('landside.road-trucks')).toBeCloseTo(area / sim.now, 2)
   })
 
+  it('leaves them out where the yard crane fetches a box before its truck is there, too', () => {
+    const run = createSimulation({ ...config(), decisions: { points: { ascDispatch: { strategy: 'pre-retrieval' } } } })
+    run.runUntil()
+    const early = of(run.eventLog(), 'AscJobAssigned').filter((e) => e.payload.early && e.payload.truckId)
+    expect(early.some((e) => isRailTractorId(e.payload.truckId!))).toBe(true)
+    // counted twice, apart: by the engine, and by the series from the events
+    expect(run.kpiReport().landside!.stallWaitS.mean).toBeCloseTo(run.kpiSeries().series['landside.stall-wait-s'].entities.terminal.total!, 2)
+  })
+
   it('spreads the waits over the trucks alone while a tractor waits too', () => {
     const run = createSimulation(config())
     run.runUntil({ predicate: (e) => e.t > 9500 && run.query.trucks().some((x) => x.tractor && x.status === 'waiting-for-stall') && run.query.trucks().every((x) => x.tractor || x.status !== 'waiting-for-stall') })
@@ -227,7 +236,7 @@ describe('the setting', () => {
     expect(buildLandsideGraph(c).track!.onX).toBe(onX)
   })
 
-  it('brings a train in from beyond the way out, however wide the yard is, and gives every stacker wagons', () => {
+  it('brings a train in from beyond the way out, however wide the yard is', () => {
     const c = composeScenario(presets[TTI_2028_PRESET_NAME]!(), { overrides: { quayLengthM: 1500, derive: true }, yard: { blocks: Array.from({ length: 40 }, () => ({ bays: 45, tiers: 5, wtpPads: 5, transferStalls: 5 })), asc: presets[TTI_2028_PRESET_NAME]!().kinematics.asc! } })
     expect(validateScenario(c).errors).toEqual([])
     // the first train at once, and no ships or boxes: only its way in matters here
@@ -238,7 +247,10 @@ describe('the setting', () => {
     sim.runUntil({ eventType: 'TrainApproaching' })
     const [from] = of(sim.eventLog(), 'TrainApproaching')[0].payload.segments
     expect(layout.trainX0 + from.from).toBeGreaterThan(railCrossingOf(layout, landsideGraphOf(c))!.x1 + 5)
-    expect(errors((x) => Object.assign(x.rail!, { wagons: 2, stackers: 3, carriers: { kind: 'tractors', count: 6 } }))).toContain('no wagon')
+  })
+
+  it('is refused where a stacker would have no wagon beside it', () => {
+    expect(errors((x) => Object.assign(x.rail!, { wagons: 1 }))).toContain('no wagon')
   })
 
   it('stops a train nearer to the gate than its bays where its locomotive would stand on the way out', () => {

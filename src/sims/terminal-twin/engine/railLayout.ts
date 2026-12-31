@@ -203,7 +203,7 @@ export function railFitProblems(config: ScenarioConfig): string[] {
   const layout = build(config, graph) as RailLayout
   const { trainX0, trainM, tracksZ } = layout
   const served = new Set(Array.from({ length: config.rail.wagons }, (_, k) => wagonSection(layout, k)))
-  if (served.size < config.rail.stackers) out.push(`a train of ${config.rail.wagons} wagons is too short for ${config.rail.stackers} reach stackers with ${tractors.count} tractors: ${config.rail.stackers - served.size} of them would have no wagon beside it`)
+  if (out.length === 0 && served.size < config.rail.stackers) out.push(`a train of ${config.rail.wagons} wagons is too short for ${config.rail.stackers} reach stackers with ${tractors.count} tractors: ${config.rail.stackers - served.size} of them would have no wagon beside it`)
   const roadZ = Math.min(graph.exitRoad?.z ?? Infinity, graph.access?.z ?? Infinity) - ROAD_HALF_WIDTH_M
   const overM = Math.max(...tracksZ) + TRACK_CLEAR_M - roadZ
   if (overM > 0) out.push(`the blocks are ${Math.ceil(overM)} m too long: the tracks behind them would lie on the trucks' way out. Use fewer bays or switch the trains off`)

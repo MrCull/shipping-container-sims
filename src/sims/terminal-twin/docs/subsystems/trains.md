@@ -89,7 +89,8 @@ block <-> trailer in a truck stall <-> tractor <-> its bay beside the track <-> 
   (`trains.ts#startRun`): trucks wait before it, and a late train starts later when a truck has them. At its place it stands clear of the crossing
   with its locomotive, and further towards the gate than its bays where the yard is short.
 - **Room** (`railLayout.ts#railFitProblems`, an error of the scenario): the bays must fit along the lane and the train between the gate and the way out. TTI 2028
-  needs 13 of its 22 blocks for its 20 wagons and ten tractors, and blocks of at most 60 bays: behind longer ones the tracks would lie on the trucks' exit road. A gate at the high-X end or a stepped truck road (London Gateway) is refused until it is built.
+  needs 13 of its 22 blocks for its 20 wagons and ten tractors, and blocks of at most 60 bays: behind longer ones the tracks would lie on the trucks' exit road. Every stacker needs a wagon beside it. A train appears beyond the way
+  out, however wide the yard is (`trains.ts#wayInM`). A gate at the high-X end or a stepped truck road (London Gateway) is refused until it is built.
 - **TTI 2028:** 10 tractors for 2 stackers. On the peak day a trip takes 7 to 8 minutes, and a train of 56 lifts is done 2.2 hours after work starts.
 
 ## Wagons
