@@ -73,3 +73,26 @@ These are counts, not frame rates: this was measured on a machine without a grap
 | 13 Asset replacement | No TTI name or scenery left (test); scenery has one level of detail |
 | 14 Charging | Not modelled |
 | 15 Tide | Not modelled; one water level |
+
+## The row nearest the stacks first
+
+Shuttles here use the pad choice `balanced-stack-first`: the block `balanced` picks, and in it the row of pads nearest the stacks before the row nearest the quay ([horizontal.md](../subsystems/horizontal.md)). It is an assumption. The satellite picture of 6 August 2025 has about 31 boxes on the row nearest the stacks and 34 on the other (counted by eye), and does not show who set them down. No published rule was found.
+
+First 4 hours of the normal day, own seed, where the shuttles set boxes down:
+
+| Pad choice | Row nearest the stacks | Row nearest the quay |
+|---|---|---|
+| `balanced` | 61 | 529 |
+| `balanced-stack-first` | 551 | 38 |
+
+Peak day, 1 h warm-up and 4 h measured, seeds 1 to 8, differences paired by seed with 95 % confidence intervals (`experiments/london-pad-rows.json`). No broken rules in any run. The window is mostly discharge.
+
+| KPI | `balanced` | `balanced-stack-first` | Difference |
+|---|---|---|---|
+| Gross moves per hour, all cranes | 416.5 | 422.3 | +5.7 [-3.5, 15.0] |
+| Net moves per hour (waits left out) | 519.6 | 519.4 | -0.2 [-2.4, 2.0] |
+| SHC busy | 38.8 % | 39.8 % | +1.0 [0.0, 1.9] points |
+| Yard crane busy | 33.2 % | 33.2 % | -0.1 [-0.5, 0.4] points |
+| Truck turnaround | 1,142 s | 1,137 s | -5 [-16, 6] s |
+
+No measurable change of pace. The shuttles are busy about one point more, because they drive 18 m further.
