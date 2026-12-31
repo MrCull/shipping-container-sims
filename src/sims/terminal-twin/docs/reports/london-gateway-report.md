@@ -2,7 +2,7 @@
 
 **Question.** Does London Gateway (#602) run its two days to the end without a broken rule, how long do the ships take, and how much heavier is its 3D view than TTI's?
 
-**Answer.** Both days end with 0 broken rules. The normal day takes 23.5 hours for 4,500 boxes, the peak day PEAKHOURS hours for 8,800. The view draws about 1.4 times the triangles and 1.7 times the draw calls of TTI's peak day.
+**Answer.** Both days end with 0 broken rules. The normal day takes 23.5 hours for 4,500 boxes, the peak day 36.1 hours for 8,800. The view draws about 1.4 times the triangles and 1.7 times the draw calls of TTI's peak day.
 
 One run each, `pnpm run tt:run --preset "London Gateway, normal day"` and `"London Gateway, peak day"`, each scenario's own seed, invariants on. No paired seeds: there is no other version to compare with yet.
 
@@ -12,12 +12,12 @@ One run each, `pnpm run tt:run --preset "London Gateway, normal day"` and `"Lond
 |---|---|---|
 | Ships | 4 | 5 |
 | Quay crane moves | 4,500 | 8,800 |
-| Last ship done | 23.5 h | PEAKHOURS h |
-| Broken rules | 0 (235,825 checks) | PEAKVIOL |
-| Trucks in, out | 1,866, 1,850 | PEAKTRUCKS |
-| Truck visit, arrival to gate out, mean | 1,096 s | PEAKVISIT |
-| Longest queue at the gate | 4 | PEAKQUEUE |
-| Yard crane busy | 18 % | PEAKASC |
+| Last ship done | 23.5 h | 36.1 h |
+| Broken rules | 0 (235,825 checks) | 0 (489,608 checks) |
+| Trucks in, out | 1,866, 1,850 | 4,004, 3,991 |
+| Truck visit, arrival to gate out, mean | 1,096 s | 1,117 s |
+| Longest queue at the gate | 4 | 7 |
+| Yard crane busy | 18 % | 24 % |
 
 A truck visit is about 18 minutes. The drive takes four of them, because the gate stands about 800 m past the end of the quay. No published figure of the real terminal's truck visits was found to hold this against.
 
@@ -38,9 +38,9 @@ So a ship gets at most four here (`terminals/london-gateway/days.ts`). In the fu
 | Finish of the ship, predicted / actual | V001 | V002 | V003 | V004 | V005 |
 |---|---|---|---|---|---|
 | Normal day | 21:04 / 23:08 | 13:52 / 19:12 | 10:11 / 11:20 | 9:57 / 11:01 | |
-| Peak day | PEAKPLAN |
+| Peak day | 24:14 / 27:51 | 21:38 / 25:56 | 15:08 / 25:07 | 9:44 / 13:43 | 26:26 / 35:40 |
 
-The ships finish later than predicted: by about a tenth where no crane waits long, by more where one does. The layout has no measured pace of its own (`planPace`), so the plan counts nominal crane cycles. TTI's pace is measured on TTI and was not copied. It changes predicted times only.
+The ships finish later than predicted: by a tenth to a fifth where no crane waits long, by more where one does (V002 on the normal day, V003 and V005 on the peak day) or many ships share the yard. The layout has no measured pace of its own (`planPace`), so the plan counts nominal crane cycles. TTI's pace is measured on TTI and was not copied. It changes predicted times only.
 
 ## The 3D view
 

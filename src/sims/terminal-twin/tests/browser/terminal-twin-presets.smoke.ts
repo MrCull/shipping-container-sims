@@ -66,7 +66,7 @@ test('two tabs with counts from the data; the detail pane shows chips and sketch
   const count = await rows.count()
   expect(count).toBeGreaterThanOrEqual(16)
   await expect(dialog.getByTestId('tt-count-benches')).toHaveText(String(count))
-  await expect(dialog.locator('[data-group]')).toHaveCount(7)
+  await expect(dialog.locator('[data-group]')).toHaveCount(5)
   await rows.first().click()
   const benchId = await rows.first().getAttribute('data-scenario')
   await expect(detail).toHaveAttribute('data-scenario', benchId!)
