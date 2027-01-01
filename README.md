@@ -2,13 +2,14 @@
 
 **Play free in your browser (no install, no signup):** **[container-games.net](https://container-games.net)**
 
-This is a small **Vue 3** hub for three standalone **3D browser games**, all themed around shipping containers. Open the site, choose a card on the home page, and you are in the sim within seconds; everything runs locally in the tab with **WebGL (Three.js)** under the hood.
+This is a small **Vue 3** hub for standalone **3D browser games**, all themed around shipping containers. Open the site, choose a card on the home page, and you are in the sim within seconds; everything runs locally in the tab with **WebGL (Three.js)** under the hood.
 
 **What is here**
 
 - **Stowage Master:** a planning puzzle: weight, cargo compatibility, and port rotation on a real bay layout.
 - **Contenga:** a physics stacker: pull and pile containers without collapsing the tower.
 - **Box Empire:** a terminal tycoon: routes, upgrades, fleets, and rivals on a stylised map.
+- **Terminal Twin:** a digital twin of an automated container port, with real terminals, ships, trucks and trains. **[Read the guide: everything it does](src/sims/terminal-twin/docs/user-guide.md)**
 
 Below you will see the **home portal** first, then each game with **live gameplay** (not the menu). **Stowage Master** is captured **about 15 seconds after** you start Level 1 so the scene and motion read clearly.
 
@@ -51,6 +52,16 @@ Below you will see the **home portal** first, then each game with **live gamepla
 **What you do:** Start from a **single container** and grow a **logistics empire**: buy **routes**, **upgrade ports**, manage **fleets**, and stay ahead of **rivals**. Numbers, maps, and narrative beats frame a management sim built around real terminal ideas.
 
 **Vibe:** Longer sessions, progression, and empire-building.
+
+---
+
+## Terminal Twin
+
+*A working model of an automated container port*
+
+**What you do:** Pick TTI Algeciras, London Gateway or a small terminal, and watch ships, cranes, shuttle carriers, trucks and trains work at up to 3,600 times real speed. Look into any box, ship or machine, find out what holds the terminal up, change the layout or the rules, and run it again.
+
+**Guide:** [everything Terminal Twin does, part by part](src/sims/terminal-twin/docs/user-guide.md). The same guide opens in the app with the **Guide** button.
 
 ---
 
@@ -129,6 +140,7 @@ The land round London Gateway in Terminal Twin is built from map data © [OpenSt
 
 ## More resources
 
+- **Terminal Twin guide:** `src/sims/terminal-twin/docs/user-guide.md`
 - **Sim guides:** e.g. `src/sims/box-empire/box-empire-AGENTS.md`
 - **Domain knowledge:** `knowledge-base/`
 - **Pre-sourced assets:** `available-media/3d-models/`, `available-media/sound-samples/`

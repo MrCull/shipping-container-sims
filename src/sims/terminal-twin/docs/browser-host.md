@@ -181,7 +181,7 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   three choices, all filled in: terminal (tiles, `tt-terminal-tile`), version (`tt-home-versions`, only where the terminal
   has more than one) and scenario (a radio card per day of that version, `tt-preset-card`), the size of the run as edited (`tt-home-facts`), Start
   (`tt-setup-start-button`), and buttons for the settings (`tt-home-settings`), the test benches (`tt-home-benches`,
-  the settings on that list) and the saves (`tt-home-saves`, the saves dialog with only its load half). Behind it is a
+  the settings on that list) the saves (`tt-home-saves`, the saves dialog with only its load half) and the guide (`tt-home-guide`). Behind it is a
   still of the chosen scenario (`terminals/pictures.ts`), so the menu costs no 3D work. The settings' Back
   (`tt-setup-back`) returns with the edits kept (`tt-home-edited` says so); a chosen bench shows as `tt-home-bench`; a
   problem shows as `tt-home-problem` and disables or redirects Start to its tab. Over a run ("New scenario") the
@@ -780,6 +780,13 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
 - Date entry (`LocaleDateTimeInput.vue`, `i18n/dateInput.ts`): shows and parses the chosen locale's order, separators
   and 12/24 h; model stays a local ISO string; bad text emits `''` with `aria-invalid`. Never `datetime-local`.
 
+## User guide
+
+`docs/user-guide.md` is the one text on screen outside the message catalogue: `components/modals/GuideDialog.vue` imports it (`?raw`) and draws
+what `modules/guideText.ts#parseGuide` reads, without HTML strings. Opens from the start screen (`tt-home-guide`), the top bar
+(`tt-guide-button`) and the shortcut help; state `store.guideOpen`. While it is open over a run only Esc reaches the shortcuts, so
+the arrow keys and Space scroll it. Tests: `tests/user-guide.test.ts` (complete against the code), `tests/components/guide-dialog.test.ts`.
+
 ## Keyboard shortcuts and keyboard camera
 
 `modules/shortcuts.ts` (`shortcutFor`, `SHORTCUT_HELP`, rendered by `ShortcutHelp.vue`, which on a touch device puts `TOUCH_HELP` first and folds the keys away; add new keys there) ->
@@ -788,7 +795,7 @@ follow, `N` follow next truck, Esc, `B` dashboard, `O` overlays master, `L` feed
 G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). Ignored with Ctrl/Meta/Alt, in typing
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
-- Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: setup dialog (with a scenario
+- Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: the guide, setup dialog (with a scenario
   loaded, not loading), saves, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
   selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.

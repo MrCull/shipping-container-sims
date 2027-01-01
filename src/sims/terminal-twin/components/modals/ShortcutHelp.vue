@@ -67,6 +67,14 @@ const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false
         <button
           type="button"
           class="btn"
+          data-testid="tt-help-guide"
+          @click="store.setGuideOpen(true)"
+        >
+          {{ t('guide.openAll') }}
+        </button>
+        <button
+          type="button"
+          class="btn"
           @click="store.setHelpOpen(false)"
         >
           {{ t('shortcuts.close') }}
@@ -175,6 +183,7 @@ summary {
 .buttons {
   display: flex;
   justify-content: flex-end;
+  gap: 0.5rem;
 }
 
 .btn {

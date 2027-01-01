@@ -49,6 +49,7 @@ const SIM = /^src\/sims\/([^/]+)\//
 export const UNIT_READ_DOCS = {
   'docs/reference/london-gateway/MEASUREMENTS.md': 'terminal-twin',
   'src/sims/terminal-twin/docs/decision-points.md': 'terminal-twin',
+  'src/sims/terminal-twin/docs/user-guide.md': 'terminal-twin',
 }
 /** Paths only browser smoke tests use (#396): the smoke map, any `*.smoke.ts`, and the shared smoke helpers. */
 const SMOKE_ONLY = /^scripts\/smoke-map\.txt$|\.smoke\.ts$|^src\/tests\/browser\//

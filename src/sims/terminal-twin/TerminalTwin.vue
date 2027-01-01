@@ -17,6 +17,7 @@ import TopBar from './components/TopBar.vue'
 import SetupDialog from './components/modals/SetupDialog.vue'
 import SavesDialog from './components/modals/SavesDialog.vue'
 import ShortcutHelp from './components/modals/ShortcutHelp.vue'
+import GuideDialog from './components/modals/GuideDialog.vue'
 import { useTwinScene } from './composables/useTwinScene'
 import { useTwinShortcuts } from './composables/useTwinShortcuts'
 import { useInfoStore } from './store/infoStore'
@@ -177,6 +178,7 @@ onBeforeUnmount(() => {
     <ShortcutHelp v-if="store.helpOpen && store.phase === 'running'" />
     <SavesDialog v-if="store.savesOpen && (store.phase === 'running' || !store.hasScenario)" />
     <SetupDialog v-if="store.phase === 'setup'" />
+    <GuideDialog v-if="store.guideOpen" />
   </div>
 </template>
 

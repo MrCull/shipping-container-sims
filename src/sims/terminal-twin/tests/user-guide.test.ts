@@ -1,0 +1,99 @@
+/**
+ * The user guide (`docs/user-guide.md`) names everything the app offers, by the name on screen. A new overlay, view, shortcut,
+ * strategy, scenario or test bench fails here until the guide has it; the lists come from the code, never from this file.
+ */
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { DECISION_POINT_IDS, strategies } from '../engine'
+import { t, type MessageKey } from '../i18n/messages'
+import { COLOUR_BY_MODES, ROB_DISPLAY_MODES } from '../modules/colourBy'
+import { parseGuide, type GuideBlock } from '../modules/guideText'
+import { stripItems } from '../modules/kpiStrip'
+import { OVERLAY_KEYS } from '../modules/overlays'
+import { SETUP_TABS } from '../modules/setupTabs'
+import { SHORTCUT_HELP, TOUCH_HELP } from '../modules/shortcuts'
+import { SPEEDS } from '../modules/twinController'
+import { VIEW_PRESETS } from '../modules/viewPresets'
+import { FIXTURE_GROUPS, fixtureCopy } from '../scenario/fixtures/definitions'
+import { VESSEL_CLASSES } from '../scenario/vesselClasses'
+import { DAY_NAMES, TERMINAL_CATALOGUE } from '../terminals/catalogue'
+
+const text = readFileSync(new URL('../docs/user-guide.md', import.meta.url), 'utf8')
+const blocks = parseGuide(text)
+
+/** The text under a heading, up to the next heading of the same level or above. */
+function section(title: string): string {
+  const lines = text.split('\n')
+  const from = lines.findIndex((l) => /^#+ /.test(l) && l.replace(/^#+ /, '') === title)
+  expect(from, `heading "${title}"`).toBeGreaterThanOrEqual(0)
+  const level = lines[from].indexOf(' ')
+  const rest = lines.slice(from + 1)
+  const end = rest.findIndex((l) => /^#+ /.test(l) && l.indexOf(' ') <= level)
+  return (end < 0 ? rest : rest.slice(0, end)).join('\n')
+}
+const missing = (title: string, names: string[]): string[] => {
+  const s = section(title)
+  return names.filter((n) => !s.includes(n))
+}
+const names = (ids: readonly string[], prefix: string): string[] => ids.map((id) => t(`${prefix}.${id}` as MessageKey))
+
+describe('user guide', () => {
+  it('every link inside it leads to a heading, and no two headings share an anchor', () => {
+    const ids = blocks.flatMap((b) => (b.kind === 'heading' ? [b.id] : []))
+    expect(new Set(ids).size).toBe(ids.length)
+    const links = [...text.matchAll(/\]\(#([^)]+)\)/g)].map((m) => m[1])
+    expect(links.filter((id) => !ids.includes(id))).toEqual([])
+  })
+
+  it('every row of a table has as many cells as its head', () => {
+    const tables = blocks.filter((b): b is GuideBlock & { kind: 'table' } => b.kind === 'table')
+    expect(tables.flatMap((b) => b.rows.filter((r) => r.length !== b.head.length))).toEqual([])
+  })
+
+  it('has every terminal, version and day', () => {
+    const rows = TERMINAL_CATALOGUE.flatMap((term) => term.versions.flatMap((v) => v.scenarios.map((s) => `| ${t(term.name)} | ${t(v.label)} | ${t(DAY_NAMES[s.day])} |`)))
+    expect(missing('Terminals and scenarios', rows)).toEqual([])
+  })
+
+  it('has every test bench with what it shows, under its group', () => {
+    for (const g of FIXTURE_GROUPS) {
+      const rows = Object.values(fixtureCopy).filter((c) => c.group === g.id).map((c) => `| ${c.name} | ${c.summary} |`)
+      expect(missing(g.title, rows), g.title).toEqual([])
+    }
+  })
+
+  it('has every key and gesture', () => {
+    expect(missing('Keyboard shortcuts', SHORTCUT_HELP.map((r) => `| \`${t(r.keys)}\` |`))).toEqual([])
+    expect(missing('Moving around', TOUCH_HELP.map((r) => `| ${t(r.keys)} | ${t(r.action)} |`))).toEqual([])
+  })
+
+  it('has every decision point with all its strategies', () => {
+    const s = section('Decision points').split('\n')
+    for (const id of DECISION_POINT_IDS) {
+      const row = s.find((l) => l.startsWith(`| \`${id}\` |`)) ?? ''
+      expect(Object.keys(strategies[id].strategies).filter((name) => !row.includes(`\`${name}\``)), id).toEqual([])
+    }
+  })
+
+  it('has every overlay, colour mode, view, speed, figure and ship size', () => {
+    expect(missing('Overlays', names(OVERLAY_KEYS, 'overlays'))).toEqual([])
+    expect(missing('Colour by', names(COLOUR_BY_MODES, 'colourBy.mode').map((n) => `| ${n} |`))).toEqual([])
+    expect(missing('Moving around', names(VIEW_PRESETS, 'view').map((n) => `**${n}**`))).toEqual([])
+    expect(missing('Controlling time', SPEEDS.map((n) => n.toLocaleString('en-GB')))).toEqual([])
+    expect(missing('Display menu', [t('topbar.rob'), ...ROB_DISPLAY_MODES])).toEqual([])
+    expect(missing('Ships', Object.values(VESSEL_CLASSES).map((c) => `${c.label} (${c.loaM} m)`))).toEqual([])
+    const all = { movesDone: 1, vesselsDone: 1, grossMovesPerHour: 1, netMovesPerHour: 1, shcBusyPct: 1, shcEmptyTravelRatio: 1, ascUtilisationPct: 1, yardFillPct: 1, wtpDwellS: 1 }
+    const strip = stripItems(all as Parameters<typeof stripItems>[0]).map((i) => `| ${t(i.labelKey)} |`)
+    expect(strip).toHaveLength(9)
+    expect(missing('KPI strip', strip)).toEqual([])
+  })
+
+  it('has every tab and view of the windows', () => {
+    const headings = blocks.flatMap((b) => (b.kind === 'heading' ? [b.text] : []))
+    for (const name of [...names(SETUP_TABS, 'setup.section'), ...names(['bays', 'ship', 'crane-plan'], 'bayViewer.mode')]) expect(headings).toContain(name)
+    expect(missing('Gatehouse and truck bookings', names(['overview', 'land', 'forecast', 'visits', 'slots', 'groups', 'list'], 'gatehouse.view').map((n) => `| ${n} |`))).toEqual([])
+    const tabs = ['info.overview.tab', 'info.all.path', 'info.yard.name', 'info.train.trains', 'dashboard.tab.charts', 'dashboard.tab.report'] as const
+    expect(missing('Dashboard', tabs.map((k) => `| ${t(k)} |`))).toEqual([])
+    expect(missing('Charts', names(['quay', 'horizontal', 'yard', 'landside', 'handlers'], 'dashboard.group'))).toEqual([])
+  })
+})
