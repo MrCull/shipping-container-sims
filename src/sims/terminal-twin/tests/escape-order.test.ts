@@ -9,6 +9,7 @@ const closed: EscapeState = {
   phase: 'running',
   hasScenario: true,
   loading: false,
+  guideOpen: false,
   savesOpen: false,
   colourByOpen: false,
   runToOpen: false,
@@ -23,6 +24,7 @@ const closed: EscapeState = {
 
 /** The flag each target clears when Esc closes it (what the shortcut handler does to the store). */
 const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
+  guide: 'guideOpen',
   saves: 'savesOpen',
   colourBy: 'colourByOpen',
   runTo: 'runToOpen',
@@ -66,6 +68,11 @@ describe('escapeTarget', () => {
     expect(escapeTarget({ ...closed, phase: 'setup', hasScenario: false, savesOpen: true })).toBe('saves')
   })
 
+  it('closes the guide first, over the start screen and over a run', () => {
+    expect(escapeTarget({ ...closed, phase: 'setup', hasScenario: false, guideOpen: true })).toBe('guide')
+    expect(pressUntilClear({ ...closed, guideOpen: true, savesOpen: true, selected: true })).toEqual(['guide', 'saves', 'selection'])
+  })
+
   it('ignores the run-view layers while the setup dialog is the one on screen', () => {
     const behindSetup = { ...closed, phase: 'setup' as const, savesOpen: true, inspectorOpen: true, selected: true }
     expect(escapeTarget(behindSetup)).toBe('setup')
@@ -86,6 +93,7 @@ describe('escapeTarget', () => {
       phase: 'running',
       hasScenario: true,
       loading: false,
+      guideOpen: true,
       savesOpen: true,
       colourByOpen: true,
       runToOpen: true,
@@ -97,7 +105,7 @@ describe('escapeTarget', () => {
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['saves', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['guide', 'saves', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
   })
 
   it('puts the popups before the bay viewer, help over them all, and both before the inspector', () => {
