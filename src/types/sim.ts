@@ -1,4 +1,5 @@
 import type { Component } from 'vue'
+import type { SeoGuide } from '@/utils/seo'
 
 export type SimStatus = 'playable' | 'coming-soon' | 'wip'
 
@@ -29,6 +30,8 @@ export interface SimDefinition {
   seoKind?: string
   /** Search phrases people use for this kind of game; used in page copy and JSON-LD keywords. */
   seoKeywords?: string[]
+  /** A guide that is also served as a web page of its own, at `/sim/<id>/guide`. */
+  guide?: SeoGuide
   order?: number
   progressSummary?: () => string | null
   component: () => Promise<{ default: Component }>

@@ -784,9 +784,10 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
 ## User guide
 
 `docs/user-guide.md` is the one text on screen outside the message catalogue: `components/modals/GuideDialog.vue` imports it (`?raw`) and draws
-what `modules/guideText.ts#parseGuide` reads, without HTML strings. Opens from the start screen (`tt-home-guide`), the top bar
+what `src/utils/guideText.ts#parseGuide` reads, without HTML strings. Opens from the start screen (`tt-home-guide`), the top bar
 (`tt-guide-button`) and the shortcut help; state `store.guideOpen`. While it is open over a run only Esc reaches the shortcuts, so
-the arrow keys and Space scroll it. Tests: `tests/user-guide.test.ts` (complete against the code), `tests/components/guide-dialog.test.ts`.
+the arrow keys and Space scroll it. The same file is a web page of its own, `/sim/terminal-twin/guide`
+(`docs/agents/app-shell.md`, **SEO**); the dialog links to it under its contents (`tt-guide-page`). Tests: `tests/user-guide.test.ts` (complete against the code, down to every setting label and sound), `tests/components/guide-dialog.test.ts`.
 
 ## Keyboard shortcuts and keyboard camera
 

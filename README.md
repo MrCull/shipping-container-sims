@@ -61,7 +61,7 @@ Below you will see the **home portal** first, then each game with **live gamepla
 
 **What you do:** Pick TTI Algeciras, London Gateway or a small terminal, and watch ships, cranes, shuttle carriers, trucks and trains work at up to 3,600 times real speed. Look into any box, ship or machine, find out what holds the terminal up, change the layout or the rules, and run it again.
 
-**Guide:** [everything Terminal Twin does, part by part](src/sims/terminal-twin/docs/user-guide.md). The same guide opens in the app with the **Guide** button.
+**Guide:** [everything Terminal Twin does, part by part](src/sims/terminal-twin/docs/user-guide.md). The same guide opens in the app with the **Guide** button, and is [a web page of its own](https://www.container-games.net/sim/terminal-twin/guide).
 
 ---
 

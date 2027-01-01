@@ -131,7 +131,7 @@ From the knowledge base "Sim deviations" section, plus engine rules that are sim
 
 ## Not modelled
 
-- Dangerous goods segregation, weight stacking in the yard, rail, the "8 big blocks" scenario (out of scope).
+- Dangerous goods segregation, weight stacking in the yard, the "8 big blocks" scenario (out of scope).
 - `ContainerProps.holds` is carried on every box but never created or enforced.
 - Equipment breakdowns, maintenance, battery or fuel, weather and wind stops: no code exists for them.
 - Reefer plug monitoring, power cuts, temperature events, vessel reefer plugs.

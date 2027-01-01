@@ -30,47 +30,93 @@ The start screen offers a terminal, a version where there is more than one, and 
 
 Where a version rests on guesses or leaves something out, the start screen lists them under **What is assumed in this version** or **What is simplified or assumed here**.
 
+### How the terminals differ
+
+| | Small terminal | TTI Algeciras today | TTI Algeciras 2028 | London Gateway |
+|---|---|---|---|---|
+| Quay | 400 m | 850 m | 850 m | 1,690 m |
+| Quay cranes | 3 | 8, of two sizes | 10, of two sizes | 16 |
+| Yard blocks | 6 | 16 | 22 | 39 |
+| Size of a block | 30 bays, 8 rows, 4 high | 45 bays, 8 rows, 5 high | 45 bays, 8 rows, 5 high | 30 to 49 bays, 10 rows, 5 high |
+| Yard cranes | 12 | 32 | 44 | 78 |
+| Shuttle carriers | 8 | 23, of which 5 serve trucks (8 on the peak day) | 29 | 60 |
+| Gate lanes in and out | 2 and 2 | 3 and 3 | 3 and 3, the way out at the far end | 6 and 6 |
+| Trucks are served | At the blocks | At 8 places beside the gate | At the blocks | At the blocks, 6 places each |
+| Trucks a day | About 200 | About 500, peak day 1,500 | About 500, peak day 1,500 | About 1,800, peak day 2,600 |
+| Trains a day | None | 1, peak day 2 | 1, peak day 2 | 11 |
+| Boxes of a train are moved by | | 2 reach stackers and the shuttle carriers | 2 reach stackers and 10 tractors with trailers | 5 rail gantries, 14 tractors and 50 cassettes |
+| Yard at the start | 60% full | 60% full, peak day 75% | 60% full, peak day 75% | 50% full, peak day 65% |
+| Mostly | Mixed | Boxes that change ship | Boxes that change ship | Boxes to and from the country |
+| Plugs for refrigerated boxes | None | Racks in every block | Racks in every block | Racks in every block |
+| Crane booms go up and down | No | Yes | Yes | Yes |
+
+Truck bookings and waiting places for trucks are used on the two peak days of TTI Algeciras. On the other days trucks come at random, more in the busy hours.
+
 Three more buttons sit under Start: **Settings** ([change anything about the run](#settings)), **Test benches** ([small set-ups that show one behaviour](#test-benches)) and **Load a run** ([carry on from a save](#save-load-and-rewind)). If you change the settings of a scenario, its card says **Changed** and **Undo changes** puts it back.
 
 ## What happens on the terminal
 
+### Boxes
+
+- 20 ft, 40 ft and 40 ft high boxes, full or empty, dry or refrigerated. Each has its own number, shipping line, type code, weight, ports of loading and discharge, booking, and way in and out.
+- Ten shipping lines: Maersk, MSC, CMA CGM, Hapag-Lloyd, ONE, Evergreen, COSCO, HMM, Yang Ming and ZIM.
+- Import boxes come by ship and leave by truck or train, export boxes the other way round, and transhipment boxes change from ship to ship.
+
 ### Ships
 
 - Five sizes: Feeder (140 m), Feedermax (180 m), Panamax (294 m), Neo-Panamax (366 m) and ULCV (400 m).
-- A ship arrives, waits at anchor if there is no room, moors, is worked, unmoors and leaves. Her label shows what she is doing, with a countdown before work and boxes done during it.
-- Boxes come off and go on by bay, on deck and in the hold. Hatch covers are unlashed, lifted off, stacked on the quay, put back and secured.
-- Boxes for later ports stay on board. Loading puts later ports and heavy boxes low in each stack, and never a 20 ft box on top of a 40 ft one.
+- A ship arrives, waits at anchor if there is no room, moors, is worked, unmoors and leaves. Ships are given a berth in the order they come; a [test bench](#quay-and-ships) shows a small one going first. Her label shows what she is doing, with a countdown before work and boxes done during it.
+- On the start screen's terminals, mooring takes 30 minutes and unmooring 20.
+- Boxes come off and go on by bay, on deck and in the hold. A bay is emptied before it is loaded.
+- Hatch covers are unlashed (5 minutes), lifted off by the quay crane (4 minutes), stacked on the quay, put back and secured (3 minutes). A hold is never worked through a closed cover.
+- The hold is narrower at the bottom, as in a real hull, so its outer stacks start higher.
+- Boxes for later ports stay on board, under the boxes for this port or in bays of their own. Loading puts later ports and heavy boxes low in each stack, and never a 20 ft box on top of a 40 ft one.
+- A ship waits for boxes that are still on their way to her.
 
 ### Quay cranes (STS)
 
-- They share one rail, cannot pass each other, and wait or step aside when a neighbour is too close.
-- They can lift two 20 ft boxes at once. Their booms go up for mooring and to pass a ship's bridge or funnel.
+- They share one rail, cannot pass each other, and wait or step aside when a neighbour is too close. Driving, trolley and hoist each speed up and slow down, and can move at once.
+- They can lift two 20 ft boxes at once.
+- Their booms go up for mooring and to pass a ship's bridge or funnel. That takes two and a half minutes each way.
+- At TTI, three of the cranes are a smaller class that cannot reach the top of the largest ships.
+- They set boxes down in lanes on the quay. When all the places are taken, the crane waits.
 - Every ship gets a crane plan: which crane works which bay, in which order, and when it should finish.
 
 ### Shuttle carriers (SHC)
 
-- They carry boxes between the quay cranes and the yard blocks on one-way lanes. They reserve the crossings they drive over, queue near the work, and can take two 20 ft boxes at once if you allow it.
+- They carry boxes between the quay cranes and the yard blocks on one-way lanes, slow down in corners and keep clear of the cranes' legs.
+- They reserve the crossings they drive over, so they never meet. They queue near the work and park when there is none.
+- They can take two 20 ft boxes at once if you allow it.
 - They hand over on pads at the quay end of each block, called the WSTP.
 
 ### Yard blocks and yard cranes (ASC)
 
 - Each block has one or two automated stacking cranes on one rail. One looks after the quay end (WSTP), the other the truck end (LSTP). They wait and step aside for each other.
-- Boxes are grouped so that those leaving together stand together. When a wanted box is buried, the crane digs it out first.
-- Refrigerated boxes (reefers) only go where there is a plug. Empties have a pool of their own, and ships pick from it.
-- Transhipment boxes stay for a time and then go out on another ship.
+- A stack holds boxes of one length. Boxes are grouped so that those leaving together stand together. When a wanted box is buried, the crane digs it out first.
+- Some stacks are kept free at the real terminals, so that there is always room to dig.
+- Refrigerated boxes (reefers) only go where there is a plug, and no more than four high. Empties have a pool of their own, and ships pick from it.
+- Transhipment boxes stay for a time and then go out on another ship. Import boxes stay for some days before a truck comes.
 
 ### Trucks and the gate
 
 - Trucks come to drop off an export or an empty, collect an import or an empty, or do both in one visit. How many come depends on the hour of the day.
-- They queue, check in at a kiosk, go to their place, are served, and drive out. A busy terminal can use booked time slots and holding places.
+- They queue and move up, check in at a kiosk (40 seconds), go to their place, reverse in, are served, and drive out past another kiosk (20 seconds).
+- With bookings, each time slot takes a set number of trucks. A truck that finds its slot full gets the nearest one with room, and a truck whose job is not possible gets another.
+- With waiting places, a truck is let in when there is a place for it. The rest wait outside, and a truck that can be served may pass one that cannot.
 - At TTI today, trucks stop beside the gate and shuttle carriers bring their boxes. At the other terminals they back in at the end of a yard block.
 - Past the gate, a truck sets off only when its whole way is clear of the other trucks on the move.
 
 ### Trains
 
-- A train brings boxes and takes booked ones away, against a deadline. A box that misses its train goes on the next one, or by truck.
+- A train brings boxes and takes booked ones away, against a deadline. It is placed, checked, unloaded, loaded and checked again. A box that misses its train goes on the next one, or by truck.
 - At TTI, reach stackers lift the boxes, and shuttle carriers (today) or tractors with trailers (2028) carry them. At London Gateway, rail gantries work over several tracks and tractors move the boxes on cassettes. The gantries and the tractors keep clear of each other.
-- Trains can carry one layer of boxes, or two where nothing is in the way overhead.
+- In the 2028 version the track crosses the trucks' way out, and they wait while a train passes.
+- Trains can carry one layer of boxes, or two where nothing is in the way overhead. Weight limits per wagon are kept.
+
+### How exact it is
+
+- Every move has a distance, a top speed and a speed-up, so its time is worked out and not guessed. Moves and drivers vary a little by chance, which the [seed](#advanced) fixes.
+- The run checks its own rules as it goes: no two machines in one place, no box in the air, no crane past another. A broken rule stops the run.
 
 ### The view itself
 
@@ -115,7 +161,7 @@ To go back in time, use a [rewind point](#save-load-and-rewind).
 
 ## Selecting and inspecting
 
-Click a container, ship, crane, vehicle, train or hatch cover. The **Inspector** opens on the right (`I`) and shows:
+Click a container, ship, crane, shuttle carrier, truck, train, hatch cover, or one of the machines of the rail terminal (reach stacker, gantry, tractor, cassette). The **Inspector** opens on the right (`I`) and shows:
 
 - **State** and **Current job**: what it is doing now, from where to where.
 - **Box details**: shipping line, size and ISO type, weights, ports of loading and discharge, how it came and how it leaves, booking, reefer temperature, and days on the terminal.
@@ -254,7 +300,12 @@ Press `B`. The Dashboard explains the whole terminal in plain sentences, and eve
 
 ### Charts
 
-- Groups: **Quay**, **Horizontal transport**, **Yard**, **Landside** and **TOS handlers**, by hour or by shift.
+- **Quay**: boxes an hour per crane and per berth, what the cranes waited for (a carrier, work or the rail), work packages, boxes each ship has left, her time at the quay and at anchor.
+- **Horizontal transport**: how the shuttle carriers spend their time, cycle times, jobs, and distance driven loaded and empty.
+- **Yard**: how busy the yard cranes are, cycle times, jobs, fill of each block, digging per box moved, and how long boxes stand on the pads.
+- **Landside**: trucks in and out, queue and wait at the gate, wait for a place, drive and visit times, trucks on the roads, use of the waiting places, and late bookings.
+- **TOS handlers**: calls, reply times, failures, fallbacks, backlog, and machines standing idle for a decision.
+- All of them by hour or by shift.
 - A timeline of ships and cranes, a heat map of yard fill per block, and a landside summary.
 - Zoom with the scroll wheel or slider. Every chart but the heat map has a **Table view**.
 
@@ -296,29 +347,138 @@ Choose a scenario or a test bench. Each one says what it shows, what to watch fo
 
 ### Vessels
 
-- A table of ships. Set each one's arrival, size class, boxes to discharge and load, transhipment in and out, empties, and the most cranes that may work it. Add and remove ships.
-- **Generate N vessels…** makes a schedule from a number of ships, the time between them, how much that time varies, how busy each call is, a mix of sizes, a mix of import, export and transhipment, and its own seed.
-- How long transhipment boxes stay, and how many empties are in the pool at the start.
+The table has a row for each ship, up to 60. Add and remove ships as you like.
+
+| Column | What it sets |
+|---|---|
+| Arrival | When she arrives |
+| Size class | One of the five sizes |
+| Discharge | Boxes that come off |
+| Tranship in | How many of those go on to another ship. The rest are imports |
+| Load | Export boxes that go on |
+| Tranship out | Boxes from other ships that go on |
+| Empties | Empty boxes that go on, from the pool |
+| Import / export / tranship % | The shares that come of the numbers you set. Not a setting |
+| Max cranes | The most quay cranes that may work on her |
+
+**Generate N vessels…** replaces the table with a schedule:
+
+| Setting | What it does |
+|---|---|
+| Vessels | How many ships, up to 60 |
+| First arrival | When the first one arrives |
+| Interval (h) | Time between two ships |
+| Jitter ± (min) | How much that time varies |
+| Moves scale | How busy each call is. 1 is normal for her size |
+| Generator seed | Another number gives another schedule |
+| Size mix (weights) | How often each size comes |
+| Flow mix (% of moves) | The shares of **Import**, **Export** and **Transhipment**. **TTI hub mix** sets 85% transhipment |
+
+**Transhipment and empties**:
+
+| Setting | What it does |
+|---|---|
+| Transhipment dwell, median (hours) | How long a box stays between two ships |
+| Empty pool at start (boxes) | Empties in the yard when the run starts |
+| Pool age, up to (days) | How long they may have stood there |
 
 ### Yard and equipment
 
-- **Layout**: quay length and number of quay cranes, with a plan of the terminal that follows your changes.
-- **Quay cranes**: speeds, lock and unlock times, how much their moves vary, and how much the drivers of the shuttle carriers vary.
-- **Landside**: peak trucks per hour, gate lanes in and out, trucks served beside the gate or at the blocks, truck places, shuttles for trucks and trains, trains a day, and one or two layers of boxes on them.
-- **Shuttle carriers**: how many, speeds, lock times, and twin carry.
-- **Yard blocks and stacking cranes**: number of blocks; bays, tiers, pads and truck stalls for all of them or block by block; one or two cranes per block, and their speeds.
-- **Yard start**: pre-filled to a level you choose, a warm-up that is not counted in the results, or empty.
-- **Vessel planning**: how the boxes that stay on board are stowed, and how load boxes are given their cells.
-- **Subsystem modes**: run the quay cranes, the choice of berths or the yard as **Real**, **Instant** (no time passes) or **Off**, to study the rest without it.
+Only what the scenario has is shown: one without trucks has no Landside part. Every speed follows your choice of units. A line under each group shows what the settings come to, such as boxes an hour for a crane that never waits.
+
+**Layout**, with a plan from above that follows your changes:
+
+| Setting | What it does |
+|---|---|
+| Quay length (m) | 100 to 3,000 m |
+| Quay cranes | 1 to 24. They must fit on the quay |
+
+**Quay cranes (ship-to-shore, STS)**:
+
+| Setting | What it does |
+|---|---|
+| Gantry speed | Driving along the quay |
+| Trolley speed | Moving the box out over the ship and back |
+| Hoist speed, loaded | Lifting with a box |
+| Hoist speed, empty | Lifting without one |
+| Lock / unlock (s) | Time to grip a box and to let go |
+| Move variation (± %) | How much a crane's moves vary by chance |
+| Carrier driver variability (± %) | How much the trips of shuttle carriers vary by chance |
+
+**Landside**:
+
+| Setting | What it does |
+|---|---|
+| Peak trucks per hour | The busiest hour, up to 600. The other hours follow |
+| Gate lanes in | Lanes with a kiosk on the way in |
+| Gate lanes out | The same on the way out |
+| Trucks are served | **Beside the gate**, by shuttle carriers, or **At the yard blocks**, by the yard cranes |
+| Truck places | Places beside the gate |
+| Shuttles for trucks and trains | Shuttle carriers that work on the land side only |
+| Trains a day | None, 1 or 2, and up to 11 at London Gateway. Needs shuttles on the land side, or a scenario with its own rail tractors |
+| Boxes on trains | **One layer** or **Double-stacked**. TTI Algeciras and London Gateway allow one layer: bridges, tunnels and wires are too low for two |
+
+**Shuttle carriers (SHC)**:
+
+| Setting | What it does |
+|---|---|
+| Count | 1 to 120 |
+| Empty speed | Top speed without a box |
+| Loaded speed | Top speed with a box |
+| Acceleration, empty | How fast they speed up |
+| Deceleration, empty | How fast they slow down |
+| Lock / unlock (s) | Time to grip a box and to let go |
+| Twin carry | Carriers can lift two 20 ft boxes at once |
+
+**Yard blocks and stacking cranes (ASC)**:
+
+| Setting | What it does |
+|---|---|
+| Blocks | 1 to 40. They must fit behind the quay |
+| Bays (20 ft) | Length of a block, up to 80. For all blocks, or for each one |
+| Tiers | How high boxes stand, up to 6 |
+| Water-side pads per row | Places where shuttle carriers hand over, up to 5 |
+| Truck stalls | Places at the truck end, up to 5, or 6 in blocks ten rows wide |
+| Stacking cranes per block | **1 crane** or **2 cranes** |
+| Gantry speed | Driving along the block |
+| Trolley speed | Moving the box across the block |
+| Hoist speed, loaded | Lifting with a box |
+| Lock / unlock (s) | Time to grip a box and to let go |
+
+**Yard start**:
+
+| Choice | What it does |
+|---|---|
+| Pre-filled | Starts with boxes in the yard, up to the **Fill target (% of cells)** |
+| Warm-up | Starts empty and runs for the **Warm-up (h)** you set, which the results leave out. Needs trucks |
+| Empty | Starts empty. Trucks bring the export boxes |
+
+**Vessel planning**:
+
+| Setting | Choices |
+|---|---|
+| Arrival stow | **Layered (ROB under discharge)**: boxes that stay on board lie under those for this port. **ROB bays**: they have whole bays to themselves |
+| Load stowage | `tier-first`: every bay is filled layer by layer, with later ports and heavy boxes low. `grouped`: boxes of one port and weight together. `round-robin`: one box to each bay in turn |
+
+**Subsystem modes**: run a part as **Real**, **Instant** (the same steps, but they take no time) or **Off**, to study the rest without it. The parts are **Quay cranes**, **Berth allocation** and **Yard**.
 
 ### Advanced
 
-- **Seed**: the number behind all chance in the run. Another seed gives another day. **Re-roll** picks one.
-- **Start date/time**.
-- **End conditions**: stop after a number of ships, hours or moves, whichever comes first.
-- **Display**: language format for dates and numbers, and metric or imperial units.
-- **Strict checks**: check the rules of the terminal after every event instead of now and then. Slower.
-- **Decision points**: see below.
+The seed and start, the **End conditions**, the **Display** of figures, and the decisions.
+
+| Setting | What it does |
+|---|---|
+| Seed | The number behind all chance in the run. Another seed gives another day. **Re-roll** picks one |
+| Start date/time | The date and hour the run starts. The hour decides how many trucks come |
+| Vessels completed | Stop after this many ships. Empty means all of them |
+| Sim duration (hours) | Stop after this many hours |
+| Total container moves | Stop after this many boxes |
+| Locale | How dates and numbers are written |
+| Units | Metric or imperial |
+| Strict checks | Check the rules of the terminal after every event instead of now and then. Slower |
+| Decision points | See below |
+
+The run stops at the first end condition it meets.
 
 ## Decision points
 
@@ -341,7 +501,18 @@ A real terminal is run by a terminal operating system (TOS), which decides who d
 | `landCarrierDispatch` | Which truck or train box a shuttle on the land side takes |
 | `trainLoadPlan` | Which box goes on which wagon |
 
-Each one can also be given a delay (fixed, uniform or exponential), timeouts and errors, to see what a slow or failing TOS does to the terminal. While a reply is pending, the terminal either keeps running or pauses the clock. If a reply fails, a fallback strategy answers, and the final report counts how often.
+You can also see what a slow or failing TOS does to the terminal:
+
+| Setting | What it does |
+|---|---|
+| While a decision is pending | **Keep running**, or **Pause the clock** until the reply comes |
+| Strategy | Who decides: one of the strategies below |
+| Latency | How the delay of a reply varies: **None**, **Fixed**, **Uniform (0 to max)** or **Exponential** |
+| Delay (ms) | How long a reply takes |
+| Timeouts (%) | How many replies never come |
+| Errors (%) | How many replies fail |
+
+If a reply fails, a fallback strategy answers, and the final report counts how often.
 
 ### Strategies
 
@@ -400,12 +571,34 @@ Press `L` for a live list of everything that happens, with a filter by type, box
 
 ## Sound
 
-Sounds come from where they happen, so they grow as the camera gets closer. Set the volume or mute everything with the speaker button. **Advanced sounds**, in the same place, switches each sound on or off and lets you hear it. **Terminal mix** is the normal choice, and **Trucks only** leaves just trucks standing and driving.
+Sounds come from where they happen, so they grow as the camera gets closer. The speaker button mutes everything, and the arrow beside it has sliders for **Master**, **Music** and **Effects**.
 
-- **Ships**: vessel horn, arrival wash, alongside, departure wash.
-- **Cranes and spreaders**: STS and ASC travel warnings, lift, lower, lock, unlock, quayside and yard impacts, and a landed cue.
-- **Vehicles**: shuttle carrier travel, truck idle, truck driving, air brake, reversing beeper.
-- **Around**: refrigerated container fans, harbour ambience, a seagull now and then, and a chime when the scenario is complete.
+**Advanced sounds**, in the same place, switches each sound on or off, with **Play** to hear it on its own. **Terminal mix** is the normal choice: all but the landed cue. **Trucks only** leaves just trucks standing and driving. **Enable all** and **Disable all** do what they say.
+
+| Sound | When you hear it |
+|---|---|
+| Truck · idle | A truck stands with its engine running |
+| Truck · driving | A truck drives |
+| Truck · air brake | A truck stops |
+| Reversing beeper | A truck or a shuttle carrier backs up |
+| Shuttle carrier · travel | A shuttle carrier drives |
+| STS · travel warning | A quay crane drives along the quay |
+| ASC · travel warning | A yard crane drives along its block |
+| Spreader · lift | A crane lifts |
+| Spreader · lower | A crane lowers |
+| Spreader · lock | A crane or a carrier grips a box |
+| Spreader · unlock | A crane or a carrier lets go of a box |
+| Container · quayside impact | A quay crane sets a box down |
+| Container · yard impact | A yard crane or a shuttle carrier sets a box down |
+| Container · landed cue | A second sound for a box that lands. Off in the normal mix |
+| Refrigerated container · fan | Refrigerated boxes stand near |
+| Vessel · arrival wash | A ship comes in |
+| Vessel · alongside | A ship lies at the quay |
+| Vessel · departure wash | A ship leaves |
+| Vessel horn | A ship arrives, comes alongside or leaves |
+| Harbour ambience | All the time, in the background |
+| Seagull | Now and then |
+| Scenario complete | The run has ended |
 
 ## Keyboard shortcuts
 
@@ -524,7 +717,7 @@ The quay, yard and equipment of the real terminals come from published sources a
 
 ## Command line tools
 
-For developers, with the source code. They run the same engine without the 3D view, so a run gives the same result in both.
+For developers, with the source code. They run the same engine without the 3D view, so a run gives the same result in both. `tt:run` can also change things that have no place in the settings window: the order of work on a ship, shuttle carriers, yard cranes, trucks or booms switched off, and any other value of a scenario with `--patch`.
 
 | Command | What it does |
 |---|---|

@@ -31,6 +31,7 @@ Everything outside a sim's own folder that a sim or the site relies on. `AGENTS.
 - `vite-plugins/seoPages.ts` fills index.html's `seo:start`/`seo:end` block and, at build, writes `sitemap.xml`, `robots.txt`, a `sim/<id>.html` per playable sim (its own head, so crawlers and link previews see the game without running JavaScript) and the `staticwebapp.config.json` rewrites that serve them at `/sim/<id>`, all from the sims' definitions: never hand-edit a sitemap.
 - Each page's HTML also carries readable content inside `#app` (between `seo-body:start`/`seo-body:end`: a heading, description and links to every game) that Vue replaces on mount.
 - A sim's optional `seoKind` (e.g. "free container yard puzzle game") and `seoKeywords` feed its title, heading and JSON-LD; the home page's visible "Free container games and puzzle challenges" section lists every game for crawlers that run JavaScript.
+- A sim's optional `guide` (`{ file, title, description }`, a Markdown file in its folder) is also served as a page of its own at `/sim/<id>/guide`: static HTML with the whole text and no app script, written by `src/utils/guidePage.ts` with `vite-plugins/guidePage.css`, in the sitemap and linked from the home page and the prerendered pages. The router does not know it, so link to it with a plain `<a :href="guidePath(id)">`. `src/utils/guideText.ts` says which Markdown it can draw. Smoke: `src/tests/browser/guide-page.prod.smoke.ts`.
 - `src/composables/useSiteHead.ts` keeps the head current in the browser.
 - The home share image is `public/og-image.jpg` (1200 by 630).
 

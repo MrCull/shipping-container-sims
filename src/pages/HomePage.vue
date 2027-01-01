@@ -11,6 +11,7 @@ import { futureGameTeasers } from '@/data/future-game-teasers'
 import { trackEvent } from '@/utils/analytics'
 import { formatBuildStamp } from '@/utils/buildStamp'
 import { orderWithFeaturedFirst, readLastPlayed } from '@/utils/lastPlayed'
+import { guidePath } from '@/utils/seo'
 
 const buildStamp = formatBuildStamp({
   buildTime: __BUILD_TIME__,
@@ -154,6 +155,10 @@ function dismissCookieNotice(): void {
                 <span v-if="sim.seoKind">: {{ sim.seoKind }}</span>
               </h3>
               <p>{{ sim.description }}</p>
+              <p v-if="sim.guide">
+                <!-- a static page, outside the router -->
+                <a :href="guidePath(sim.id)">{{ sim.guide.title }}</a>
+              </p>
             </li>
           </ul>
         </section>
