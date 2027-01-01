@@ -365,6 +365,13 @@ onBeforeUnmount(() => window.clearTimeout(preload))
         </button>
         <button
           type="button"
+          data-testid="tt-home-guide"
+          @click="store.setGuideOpen(true)"
+        >
+          <TtIcon name="book" /> {{ t('guide.open') }}
+        </button>
+        <button
+          type="button"
           class="theme"
           :title="themes.theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
           :aria-label="themes.theme === 'dark' ? t('theme.toLight') : t('theme.toDark')"
