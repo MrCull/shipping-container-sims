@@ -75,6 +75,8 @@ export const usePerfStore = defineStore('terminal-twin-perf', () => {
   const overlayVisible = ref(read(KEY_OVERLAY) === '1')
   const stats = ref<PerfStats>({ fps: 0, calls: 0, triangles: 0, cpuMs: 0, poseMs: 0, closeup: 0, closeupFaces: 0, heroFaces: 0, heroEquipment: 0, boxesPosed: 0, instanceBytes: 0 })
   const benchmark = ref<BenchmarkProgress | null>(null)
+  /** The panel is asking whether the benchmark may replace the loaded run (#641). */
+  const benchmarkAsk = ref(false)
   /** How many times Auto changed the level (dev API / tests). */
   const autoChanges = ref(0)
   /** Dev only: busy-wait this many ms every frame, to prove Auto steps down and recovers. */
@@ -106,6 +108,7 @@ export const usePerfStore = defineStore('terminal-twin-perf', () => {
 
   function toggleOverlay(): void {
     overlayVisible.value = !overlayVisible.value
+    benchmarkAsk.value = false
     write(KEY_OVERLAY, overlayVisible.value ? '1' : '0')
   }
 
@@ -113,5 +116,5 @@ export const usePerfStore = defineStore('terminal-twin-perf', () => {
     stats.value = next
   }
 
-  return { benchmark, renderEnabled, setting, effective, rung, rungLabel, overlayVisible, stats, autoChanges, debugLoadMs, debugAuto, pausedDetail, pausedDetailActive, setSetting, setRung, toggleOverlay, report }
+  return { benchmark, benchmarkAsk, renderEnabled, setting, effective, rung, rungLabel, overlayVisible, stats, autoChanges, debugLoadMs, debugAuto, pausedDetail, pausedDetailActive, setSetting, setRung, toggleOverlay, report }
 })

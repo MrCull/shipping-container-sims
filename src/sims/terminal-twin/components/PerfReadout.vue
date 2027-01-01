@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** The performance panel: live figures and the Benchmark button. Opened by the FPS chip, the Stats button or P; stays up while a benchmark runs. */
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { usePerfStore } from '../store/perfStore'
 import { useTwinStore } from '../store/twinStore'
 import { useFrameBenchmark } from '../composables/useFrameBenchmark'
@@ -8,6 +9,27 @@ import { t, type MessageKey } from '../i18n/messages'
 const perf = usePerfStore()
 const store = useTwinStore()
 const bench = useFrameBenchmark()
+const openButton = ref<HTMLButtonElement | null>(null)
+const keepButton = ref<HTMLButtonElement | null>(null)
+
+// The benchmark replaces the loaded run (#641): ask first. The run goes on as it was meanwhile.
+watch(
+  () => perf.benchmarkAsk,
+  async (asking) => {
+    await nextTick()
+    ;(asking ? keepButton : openButton).value?.focus()
+  },
+)
+function start(): void {
+  perf.benchmarkAsk = false
+  void bench.start()
+}
+// another run, or no run view at all: the question was about the one that is gone
+const drop = (): void => {
+  perf.benchmarkAsk = false
+}
+watch(() => store.runCount, drop)
+onBeforeUnmount(drop)
 </script>
 
 <template>
@@ -69,13 +91,44 @@ const bench = useFrameBenchmark()
         data-testid="tt-perf-rung"
       >{{ t(`perf.rung.${perf.rungLabel}` as MessageKey) }}</span>
     </div>
+    <div
+      v-if="perf.benchmarkAsk && !perf.benchmark"
+      class="ask"
+      role="alertdialog"
+      :aria-label="t('perf.benchmark')"
+      aria-describedby="tt-benchmark-warning"
+      data-testid="tt-benchmark-ask"
+      @keydown.space.stop
+    >
+      <p id="tt-benchmark-warning">
+        {{ t('perf.benchmarkWarn') }}
+      </p>
+      <button
+        type="button"
+        class="opt stats"
+        data-testid="tt-benchmark-confirm"
+        @click="start"
+      >
+        {{ t('perf.benchmarkConfirm') }}
+      </button>
+      <button
+        ref="keepButton"
+        type="button"
+        class="opt stats"
+        data-testid="tt-benchmark-keep"
+        @click="perf.benchmarkAsk = false"
+      >
+        {{ t('perf.benchmarkKeep') }}
+      </button>
+    </div>
     <button
-      v-if="!perf.benchmark"
+      v-else-if="!perf.benchmark"
+      ref="openButton"
       type="button"
       class="opt stats"
       :title="t('perf.benchmarkHint')"
       data-testid="tt-benchmark-start"
-      @click="bench.start()"
+      @click="perf.benchmarkAsk = true"
     >
       {{ t('perf.benchmark') }}
     </button>
@@ -136,6 +189,16 @@ const bench = useFrameBenchmark()
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   text-align: right;
+}
+
+.ask {
+  display: grid;
+  gap: 0.4rem;
+  max-width: 15rem;
+}
+
+.ask p {
+  margin: 0;
 }
 
 .progress {

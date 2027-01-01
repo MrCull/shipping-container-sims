@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
  * Component test (#338): the final report, mounted with the real Pinia store over the engine host in-process (fixture
- * `asc-1sts-10-boxes-1block`). Asserts the end reason, the highlights, the headline moves, close and reopen, and the four
+ * `asc-1sts-10-boxes-1block`, or the bench that shows the case). Asserts the end reason, the highlights, the headline moves, close and reopen, and the four
  * exports (KPI report and event log as JSON and CSV). Moved from `browser/terminal-twin-kpi.smoke.ts` and
  * `browser/terminal-twin-dashboard.smoke.ts`, which keep the wiring (an end condition locks the time controls, the
  * report opens as the dashboard's report tab and docks over the 3D view, Reset hides it).
@@ -11,8 +11,10 @@ import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { createPinia, setActivePinia, type Pinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import type { EngineResponse } from '../../modules/engineClient'
+import { makeConfigSave } from '../../persistence/saves'
 import { createEngineHost } from '../../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
+import { boxWaits, type EngineEvent } from '../../engine'
 import type { ScenarioChoice } from '../../store/twinStore'
 
 vi.mock('../../modules/engineClient', () => ({
@@ -37,9 +39,16 @@ let downloads: { blob: Blob; name: string }[] = []
 
 const Host = defineComponent({ setup: () => () => h(FinalReport) })
 
-async function endedReport(endConditions?: ScenarioChoice['endConditions']): Promise<VueWrapper> {
+async function endedReport(endConditions?: ScenarioChoice['endConditions'], name = 'asc-1sts-10-boxes-1block', more: Partial<ScenarioChoice> = {}): Promise<VueWrapper> {
   const store = useTwinStore()
-  await store.startScenario({ ...store.choice, name: 'asc-1sts-10-boxes-1block', ...(endConditions ? { endConditions } : {}) }, { autoplay: false })
+  await store.startScenario({ ...store.choice, name, ...(endConditions ? { endConditions } : {}), ...more }, { autoplay: false })
+  return finish()
+}
+
+/** Runs the loaded scenario to its end and shows its report. */
+async function finish(): Promise<VueWrapper> {
+  const store = useTwinStore()
+  wrapper?.unmount()
   await store.controller()!.runUntil()
   store.sync()
   await store.refreshKpis()
@@ -108,5 +117,153 @@ describe('final report', () => {
     expect(JSON.parse((await download(w, 'events-json')).text)).toHaveLength(events.length)
     expect((await download(w, 'kpi-csv')).text.split('\n')[0]).toBe('kpi,unit,entityKind,entity,bucket,index,startS,endS,value')
     expect((await download(w, 'events-csv')).text.trim().split('\n').length).toBeGreaterThan(events.length)
+  })
+})
+
+const text = (w: VueWrapper, id: string) => w.get(`[data-testid=${id}]`).text()
+const cells = (w: VueWrapper, id: string) => w.findAll(`[data-testid=${id}] td`).map((c) => c.text())
+/** Tracer bench of one crane and nothing else. */
+const TRACER = 'tracer-1sts-10-boxes'
+const failing = (latency: object): Partial<ScenarioChoice> => ({ overrides: { decisions: { points: { stsGroundPosition: { latency } } } } })
+
+describe('failed requests (#635)', () => {
+  it.each([
+    ['errors', { errorPct: 100 }, (n: number) => `${n} (0 timed out, ${n} errors)`],
+    ['timeouts', { delay: { kind: 'fixed', ms: 10 }, timeoutPct: 100 }, (n: number) => `${n} (${n} timed out, 0 errors)`],
+  ])('counts %s once, beside the fallback replies', async (_, latency, failed) => {
+    const w = await endedReport({ moves: 4 }, TRACER, failing(latency as object))
+    const k = useTwinStore().finalReport!.kpis.handlers.stsGroundPosition
+    expect(k.timeouts + k.errors).toBeGreaterThan(0)
+    expect(k.timeouts * k.errors).toBe(0)
+    expect(cells(w, 'tt-report-handler-stsGroundPosition').slice(0, 3)).toEqual([String(k.calls), failed(k.timeouts + k.errors), String(k.fallbacks)])
+    expect(k.timeouts + k.errors).toBeLessThanOrEqual(k.calls)
+  })
+
+  it('a normal reply is neither', async () => {
+    const w = await endedReport({ moves: 4 }, TRACER)
+    expect(cells(w, 'tt-report-handler-stsGroundPosition').slice(1, 3)).toEqual(['0', '0'])
+  })
+})
+
+describe('crane cycles (#640)', () => {
+  it('shows twin lifts as two moves in one cycle', async () => {
+    expect(cells(await endedReport(undefined, 'twin-20-lift'), 'tt-report-crane-STS01').slice(0, 4)).toEqual(['4', '2', '2', '2.00'])
+  })
+  it('shows single lifts as one box a cycle, and no ratio before the first box is down', async () => {
+    expect(cells(await endedReport(undefined, TRACER), 'tt-report-crane-STS01').slice(0, 4)).toEqual(['10', '10', '0', '1.00'])
+    expect(cells(await endedReport({ simDurationS: 60 }, TRACER), 'tt-report-crane-STS01')[3]).toBe('–')
+  })
+})
+
+describe('unfinished work (#637)', () => {
+  it('counts the queue once and agrees with the trucks themselves', async () => {
+    const w = await endedReport({ simDurationS: 3300 }, 'truck-gate-queue')
+    const trucks = (await useTwinStore().controller()!.query<{ tractor?: boolean; gateStartedAt: number | null }[]>('trucks')).filter((x) => !x.tractor)
+    const queued = trucks.filter((x) => x.gateStartedAt === null).length
+    expect(queued).toBeGreaterThan(0)
+    expect(text(w, 'tt-report-unfinished-queued')).toBe(String(queued))
+    expect(text(w, 'tt-report-unfinished-past')).toBe(String(trucks.length - queued))
+    expect(text(w, 'tt-report-unfinished')).toContain('Reached the sim duration of 55 min 00 s')
+    expect(w.find('[data-testid=tt-report-unfinished-trains]').exists()).toBe(false)
+  })
+  it('counts a train that is not ready', async () => {
+    const store = useTwinStore()
+    const w = await endedReport({ simDurationS: 8000 }, 'train-in-and-out')
+    expect(Object.values(store.finalReport!.kpis.rail!.trains).map((x) => x.readyS)).toEqual([null])
+    expect(text(w, 'tt-report-unfinished-trains')).toBe('1')
+  })
+  it('a finished crane-only bench has no ship left and no gate or rail rows; a stopped one has its ship', async () => {
+    const w = await endedReport(undefined, TRACER)
+    expect(w.findAll('[data-testid=tt-report-unfinished] dd').map((x) => x.text())).toEqual(['0'])
+    expect(text(await endedReport({ moves: 4 }, TRACER), 'tt-report-unfinished-ships')).toBe('1')
+  })
+})
+
+describe('longest waits (#642)', () => {
+  it('lists on request what boxWaits finds in the log, and goes with the report', async () => {
+    const store = useTwinStore()
+    const w = await endedReport({ moves: 4 })
+    expect(w.find('[data-testid=tt-report-waits] table').exists()).toBe(false)
+    const log = JSON.parse(await store.exportRun('events-json')) as EngineEvent[]
+    const expected = boxWaits(log, store.info!.now).top
+    expect(expected.some((x) => x.open)).toBe(true)
+    await w.get('[data-testid=tt-report-waits-find]').trigger('click')
+    await flushPromises()
+    const rows = w.findAll('[data-testid=tt-report-waits] tbody tr')
+    expect(rows.map((r) => r.get('button').text())).toEqual(expected.map((x) => x.containerId))
+    expect(rows.map((r) => r.findAll('td')[3].text())).toEqual(expected.map((x) => store.fmt.duration(x.seconds)))
+    expect(rows.map((r) => r.findAll('td')[4].text() === 'Still waiting')).toEqual(expected.map((x) => x.open))
+    await rows[0].get('button').trigger('click')
+    expect(store.selectedId).toBe(expected[0].containerId)
+    await store.reset()
+    await finish()
+    expect(wrapper!.find('[data-testid=tt-report-waits] table').exists()).toBe(false)
+  })
+  it('says so when no box waited', async () => {
+    const w = await endedReport({ simDurationS: 60 }, TRACER)
+    await w.get('[data-testid=tt-report-waits-find]').trigger('click')
+    await flushPromises()
+    expect(w.find('[data-testid=tt-report-waits-none]').exists()).toBe(true)
+  })
+})
+
+describe('copy run summary (#638)', () => {
+  const clipboard = (writeText: (s: string) => Promise<void>) => vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('copies the run in plain text, the same for an identical rerun', async () => {
+    const copies: string[] = []
+    clipboard(async (s) => void copies.push(s))
+    for (let i = 0; i < 2; i++) {
+      const w = await endedReport({ moves: 4 }, TRACER, { edited: true })
+      await w.get('[data-testid=tt-report-copy]').trigger('click')
+      await flushPromises()
+      expect(text(w, 'tt-report-copied')).toBe('Copied')
+      expect(w.find('textarea').exists()).toBe(false)
+    }
+    const store = useTwinStore()
+    expect(copies[1]).toBe(copies[0])
+    for (const part of [`[${TRACER}] (settings edited)`, `Seed: ${store.choice.seed}`, 'Warm-up: none', 'Stopped: Reached 4 container moves', `Event-log hash: ${store.info!.eventLogHash}`, 'Moves: 4', 'stsGroundPosition: '])
+      expect(copies[0]).toContain(part)
+    expect(copies[0]).not.toContain('Truck turnaround')
+  })
+  it('offers the text to copy by hand when the clipboard refuses, and says the settings came from a file', async () => {
+    clipboard(() => Promise.reject(new Error('no')))
+    const store = useTwinStore()
+    await endedReport({ moves: 4 }, TRACER, { edited: true })
+    await store.importSaveText(JSON.stringify(makeConfigSave('mine', store.config!, 7)))
+    const w = await finish()
+    await w.get('[data-testid=tt-report-copy]').trigger('click')
+    await flushPromises()
+    expect(text(w, 'tt-report-copied')).not.toContain('Copied')
+    const value = (w.get('[data-testid=tt-report-copy-text]').element as HTMLTextAreaElement).value
+    expect(value).toContain('(settings from a file)')
+    expect(value).toContain('Seed: 7')
+  })
+})
+
+describe('baseline (#634)', () => {
+  const changes = (w: VueWrapper) => ['moves', 'gross', 'truckTurnaround', 'shcEmpty'].map((id) => cells(w, `tt-report-compare-${id}`)[2])
+
+  it('pins a run, keeps it over reset and a new scenario, shows the change, and clears', async () => {
+    const store = useTwinStore()
+    let w = await endedReport({ moves: 4 }, TRACER)
+    await w.get('[data-testid=tt-report-pin]').trigger('click')
+    expect(w.find('[data-testid=tt-report-compare] table').exists()).toBe(false)
+    const pinned = store.baseline
+
+    await store.reset()
+    w = await finish()
+    expect(changes(w)).toEqual(['0 (0.0 %)', '0.0 (0.0 %)', '–', '–'])
+    expect(w.find('[data-testid=tt-report-compare-warnings]').exists()).toBe(false)
+
+    w = await endedReport({ moves: 6 }, TRACER, { seed: store.choice.seed + 1 })
+    expect(store.baseline).toBe(pinned)
+    expect(changes(w)[0]).toBe('+2 (+50.0 %)')
+    expect(w.findAll('[data-testid=tt-report-compare-warnings] li')).toHaveLength(2)
+
+    await w.get('[data-testid=tt-report-unpin]').trigger('click')
+    expect(w.find('[data-testid=tt-report-compare] table').exists()).toBe(false)
+    expect(w.find('[data-testid=tt-report-pin]').exists()).toBe(true)
   })
 })

@@ -18,7 +18,7 @@ import { composeScenario } from '../scenario/compose'
 import { presets } from '../terminals/presets'
 import type { YardSetup } from '../scenario/builder'
 import type { ContainerSize, DisplaySettings, EndConditions, ScenarioConfig, ShcKinematics } from '../scenario/types'
-import { EXPORT_FILES, ScenarioValidationError, stsBoom, validateScenario, type ContainerState, type CranePlanView, type PlanAccuracy, type EngineEvent, type SimSnapshot, type ExportKind, type HeadlineKpis, type Highlight, type KpiReport, type KpiSeriesReport, type TruckState, type VesselState } from '../engine'
+import { EXPORT_FILES, ScenarioValidationError, stsBoom, validateScenario, type BoxWait, type ContainerState, type CranePlanView, type PlanAccuracy, type EngineEvent, type SimSnapshot, type ExportKind, type HeadlineKpis, type Highlight, type KpiReport, type KpiSeriesReport, type TruckState, type VesselState } from '../engine'
 import type { BreakpointHit, Checkpoint, Delta, EngineInfo, EventSummary } from '../worker/protocol'
 import { parseBreakpointInput, type Breakpoint, type BreakpointKind } from '../modules/breakpoints'
 import type { CraneWork } from '../modules/craneWork'
@@ -42,6 +42,7 @@ import { t, type MessageKey, type MessageParams } from '../i18n/messages'
 import { DEFAULT_SCENARIO_NAME } from '../terminals/catalogue'
 import { startDateOf } from '../modules/startDate'
 import { readLastScenario } from '../modules/lastScenario'
+import { summariseRun, type RunSummary } from '../modules/runSummary'
 import { NO_OVERLAYS, type OverlayState } from '../modules/overlays'
 import type { RenderedLivery, SceneStats } from '../modules/sceneRenderer'
 import { CuePlanner } from '../modules/cues'
@@ -77,6 +78,8 @@ export interface ScenarioChoice {
   name: string
   /** The settings differ from the scenario as shipped: its saves and downloads say so. */
   edited?: boolean
+  /** The settings came from a saved or imported file, which does not say how they differ from the scenario it names. */
+  fromFile?: boolean
   seed: number
   /** ISO date-time of sim t = 0. */
   startDateTime: string
@@ -103,6 +106,8 @@ export interface FinalReportData extends KpiHeadlineState {
   eventLogHash: string
   /** Plan accuracy per vessel (#288). */
   planAccuracy: PlanAccuracy[]
+  /** The run in a few figures: to copy, and to pin as the baseline. */
+  run: RunSummary
 }
 
 /** What the 3D view registers so the dev API can reach it. */
@@ -266,6 +271,11 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /** The final report data, once the run has ended. */
   const finalReport = shallowRef<FinalReportData | null>(null)
   const reportOpen = ref(true)
+  /** The run pinned in the final report to compare later ones with (#634): kept over resets and new runs, until the page closes. */
+  const baseline = shallowRef<RunSummary | null>(null)
+  function setBaseline(run: RunSummary | null): void {
+    baseline.value = run
+  }
   /** The run is over and the display has reached its end: only Reset and New Scenario remain. */
   const runEnded = computed(() => {
     const i = info.value
@@ -591,7 +601,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       kpiEvents = eventsAt
       if (c.info.status !== 'ready' && finalReport.value?.eventLogHash !== c.info.eventLogHash) {
         const [kpis, series, planAccuracy] = await Promise.all([c.query<KpiReport>('kpis'), c.query<KpiSeriesReport>('kpiSeries'), c.query<PlanAccuracy[]>('planAccuracy')])
-        finalReport.value = markRaw({ ...kpi.value, kpis, series, planAccuracy, eventLogHash: c.info.eventLogHash })
+        finalReport.value = markRaw({ ...kpi.value, kpis, series, planAccuracy, eventLogHash: c.info.eventLogHash, run: markRaw(summariseRun(choice.value, c.info, kpis, kpi.value.headline)) })
       }
     } catch {
       // the scenario was replaced meanwhile: the next poll catches up
@@ -622,6 +632,11 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   async function exportRun(kind: ExportKind): Promise<string> {
     const text = await ctl().passthrough<string>({ op: 'export', kind })
     return text
+  }
+
+  /** The longest waits of boxes over the whole run, worked out by the worker when the final report asks (#642). */
+  function longestWaits(): Promise<BoxWait[]> {
+    return ctl().query<BoxWait[]>('longestWaits')
   }
 
   async function downloadExport(kind: ExportKind): Promise<void> {
@@ -1051,7 +1066,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /** Start a run from a config and seed (paused at t = 0). */
   async function startFromConfig(cfg: ScenarioConfig, seed: number): Promise<void> {
     const runConfig = adoptDisplay(JSON.parse(JSON.stringify(cfg)) as ScenarioConfig)
-    await launch(runConfig, { name: runConfig.name, seed, startDateTime: runConfig.startDateTime }, (c) => c.load(runConfig, seed, strictChecks.value), { autoplay: false })
+    await launch(runConfig, { name: runConfig.name, fromFile: true, seed, startDateTime: runConfig.startDateTime }, (c) => c.load(runConfig, seed, strictChecks.value), { autoplay: false })
   }
 
   /** Apply a parsed save: start the config, resume the snapshot, or (other engine version) ask first. */
@@ -1069,7 +1084,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     }
     const snap = plan.snapshot
     const runConfig = adoptDisplay(JSON.parse(JSON.stringify(snap.config)) as ScenarioConfig)
-    await launch(runConfig, { name: runConfig.name, seed: snap.seed, startDateTime: runConfig.startDateTime }, (c) => c.restore({ ...snap, config: runConfig }, strictChecks.value), { autoplay: false })
+    await launch(runConfig, { name: runConfig.name, fromFile: true, seed: snap.seed, startDateTime: runConfig.startDateTime }, (c) => c.restore({ ...snap, config: runConfig }, strictChecks.value), { autoplay: false })
     savesInfo('saves.loadedSnapshot', { name: file.name })
     return 'loaded'
   }
@@ -1378,6 +1393,9 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     toast,
     kpi,
     finalReport,
+    longestWaits,
+    baseline,
+    setBaseline,
     reportOpen,
     runEnded,
     refreshKpis,

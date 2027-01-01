@@ -102,6 +102,29 @@ describe('what the overview says', () => {
     expect(GATE_PHASES.reduce((n, p) => n + visit.phases[p], 0)).toBeCloseTo(visit.totalS, 6)
   })
 
+  /** One truck per entry: its minutes at the gate and then inside, and when it left (null: still here). */
+  function visits(list: { gateMin: number; insideMin: number; outS: number | null }[]): GateBookData {
+    return {
+      booked: false, slotS: 3600, slots: 1, capPerSlot: null, refused: 0, moved: 0,
+      visits: list.map((v, i) => {
+        const arrivedS = (v.outS ?? 7000) - (v.gateMin + v.insideMin) * 60
+        const gateStartS = arrivedS + v.gateMin * 60
+        return { bookingId: null, slot: 0, transaction: 'dropEmpty' as const, bookedTransaction: null, truckId: `T${i}`, boxes: [], vesselId: null, arrivedS, gateStartS, gateInS: gateStartS, blockId: null, blockS: null, stallS: gateStartS, doneS: gateStartS, outS: v.outS }
+      }),
+    }
+  }
+  const oneToTwenty = Array.from({ length: 20 }, (_, i) => ({ gateMin: 0, insideMin: 20 - i, outS: 6000 }))
+
+  it('has the P50 and P95 of the whole visits that ended in the last hour, by nearest rank (#639)', () => {
+    expect(meanVisit(buildGateBook(visits(oneToTwenty), 7200))).toMatchObject({ trucks: 20, p50S: 600, p95S: 19 * 60 })
+    // a truck still here, one that leaves later than the time shown, and one that left over an hour ago change nothing
+    const more = [...oneToTwenty, { gateMin: 50, insideMin: 50, outS: null }, { gateMin: 50, insideMin: 50, outS: 7300 }, { gateMin: 50, insideMin: 9, outS: 3600 }]
+    expect(meanVisit(buildGateBook(visits(more), 7200))).toMatchObject({ trucks: 20, p50S: 600, p95S: 19 * 60 })
+    expect(meanVisit(buildGateBook(visits([{ gateMin: 12, insideMin: 18, outS: 6000 }]), 7200))).toMatchObject({ trucks: 1, p50S: 1800, p95S: 1800 })
+    // rewound to before the first of them left
+    expect(meanVisit(buildGateBook(visits(oneToTwenty), 5999))).toBeNull()
+  })
+
   /** Ten trucks a slot of 30 minutes, all arriving as it starts; `admitted` of them let in, one every `everyS`. */
   function queueing(admitted: number, everyS: number): GateBookData {
     const visits = Array.from({ length: 80 }, (_, i) => {

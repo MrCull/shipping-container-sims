@@ -1,11 +1,11 @@
 /**
  * The one ordered Esc (#169). Each press closes only the topmost open thing, in this order: the guide (it lies over everything, the
  * start screen included), the setup dialog, the saves
- * dialog, the Run to popup, the open HUD menu (display, overlays, speeds), shortcut help, the Dashboard (the info window), the Colour by popup, the gatehouse bookings, the bay viewer, the right inspector, and
+ * dialog, the benchmark's question, the Run to popup, the open HUD menu (display, overlays, speeds), shortcut help, the Dashboard (the info window), the Colour by popup, the gatehouse bookings, the bay viewer, the right inspector, and
  * last the selection. Pure: the shortcut composable reads the store into an `EscapeState` and clears the target it names.
  */
 
-export type EscapeTarget = 'guide' | 'setup' | 'saves' | 'runTo' | 'hudMenu' | 'help' | 'info' | 'colourBy' | 'gatehouse' | 'bayViewer' | 'inspector' | 'selection'
+export type EscapeTarget = 'guide' | 'setup' | 'saves' | 'benchmarkAsk' | 'runTo' | 'hudMenu' | 'help' | 'info' | 'colourBy' | 'gatehouse' | 'bayViewer' | 'inspector' | 'selection'
 
 export interface EscapeState {
   /** The UI phase: the setup dialog replaces the run view while it is `setup`. */
@@ -16,6 +16,8 @@ export interface EscapeState {
   guideOpen: boolean
   savesOpen: boolean
   colourByOpen: boolean
+  /** The performance panel asks whether the benchmark may replace the run. */
+  benchmarkAsk: boolean
   runToOpen: boolean
   hudMenuOpen: boolean
   helpOpen: boolean
@@ -33,6 +35,7 @@ export function escapeTarget(s: EscapeState): EscapeTarget | null {
   if (s.savesOpen && !s.hasScenario) return 'saves'
   if (s.phase === 'setup') return s.hasScenario && !s.loading ? 'setup' : null
   if (s.savesOpen) return 'saves'
+  if (s.benchmarkAsk) return 'benchmarkAsk'
   if (s.runToOpen) return 'runTo'
   if (s.hudMenuOpen) return 'hudMenu'
   if (s.helpOpen) return 'help'

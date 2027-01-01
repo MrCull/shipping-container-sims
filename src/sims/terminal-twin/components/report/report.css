@@ -1,0 +1,92 @@
+/* Shared look of the cards of the final report: `../FinalReport.vue` and the cards beside this file import it scoped. */
+h3 {
+  margin-bottom: 0.35rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--tt-text-muted);
+}
+
+.export-btn {
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--tt-hairline);
+  border-radius: 6px;
+  background: var(--tt-control);
+  color: var(--tt-text);
+  cursor: pointer;
+  font: inherit;
+}
+
+.export-btn:hover {
+  background: var(--tt-surface-hover);
+}
+
+.muted {
+  color: var(--tt-text-muted);
+  font-size: 0.8rem;
+}
+
+.card {
+  margin-top: 0.7rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 8px;
+  border: 1px solid var(--tt-border);
+  background: var(--tt-surface-sunken);
+}
+
+/* a line of text above a button or a table */
+.card > .muted {
+  margin-bottom: 0.35rem;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.15rem 0.3rem;
+  text-align: right;
+  font-size: 0.76rem;
+  font-weight: 400;
+}
+
+th:first-child {
+  text-align: left;
+}
+
+thead th {
+  color: var(--tt-text-muted);
+  font-weight: 500;
+}
+
+.exports {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+/* A wide table scrolls in its card, never the page. */
+.scroll {
+  overflow-x: auto;
+}
+
+.kpis {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.2rem 0.8rem;
+  margin: 0;
+}
+
+.kpis dt {
+  color: var(--tt-text-muted);
+}
+
+.kpis dd {
+  margin: 0;
+  text-align: right;
+  font-family: var(--tt-font-mono);
+  font-variant-numeric: tabular-nums;
+}

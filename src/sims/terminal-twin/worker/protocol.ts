@@ -101,6 +101,8 @@ export type QueryKind =
   | 'kpiHeadline'
   /** `DashboardData`: KPI series, vessel/STS timeline and per-block yard fill, in one round trip. */
   | 'dashboard'
+  /** `BoxWait[]`: the ten longest waits of boxes over the whole log, for the final report (#642). */
+  | 'longestWaits'
   | 'summary'
   | 'invariants'
   | 'eventLog'

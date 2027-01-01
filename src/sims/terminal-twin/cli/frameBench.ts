@@ -78,6 +78,10 @@ async function run(b: Build, quick: boolean): Promise<{ text: string; probes: nu
       await page.evaluate(START_PROBES)
       const file = page.waitForEvent('download', { timeout: RUN_TIMEOUT_MS })
       await button.click()
+      // the page asks before it replaces the run (#641); a build from before that starts at once
+      const confirm = page.getByTestId('tt-benchmark-confirm')
+      await confirm.or(page.getByTestId('tt-benchmark-progress')).first().waitFor()
+      if (await confirm.isVisible()) await confirm.click()
       const chunks: Buffer[] = []
       for await (const chunk of await (await file).createReadStream()) chunks.push(chunk as Buffer)
       if (errors.length > 0) throw new Error(`page error in ${b.ref}: ${errors[0]}`)
