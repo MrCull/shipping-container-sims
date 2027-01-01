@@ -64,11 +64,12 @@ Three more buttons sit under Start: **Settings** ([change anything about the run
 - Trucks come to drop off an export or an empty, collect an import or an empty, or do both in one visit. How many come depends on the hour of the day.
 - They queue, check in at a kiosk, go to their place, are served, and drive out. A busy terminal can use booked time slots and holding places.
 - At TTI today, trucks stop beside the gate and shuttle carriers bring their boxes. At the other terminals they back in at the end of a yard block.
+- Past the gate, a truck sets off only when its whole way is clear of the other trucks on the move.
 
 ### Trains
 
 - A train brings boxes and takes booked ones away, against a deadline. A box that misses its train goes on the next one, or by truck.
-- At TTI, reach stackers lift the boxes, and shuttle carriers (today) or tractors with trailers (2028) carry them. At London Gateway, rail gantries work over several tracks and tractors move the boxes on cassettes.
+- At TTI, reach stackers lift the boxes, and shuttle carriers (today) or tractors with trailers (2028) carry them. At London Gateway, rail gantries work over several tracks and tractors move the boxes on cassettes. The gantries and the tractors keep clear of each other.
 - Trains can carry one layer of boxes, or two where nothing is in the way overhead.
 
 ### The view itself
