@@ -119,7 +119,9 @@ function derivedFacts(box: Readonly<ContainerState>, extras: EntityExtras): Fact
 }
 
 function containerView(box: Readonly<ContainerState>, extras: EntityExtras): EntityView {
-  const history = box.custodyHistory
+  // the engine runs ahead of the display: only what has happened on screen
+  const history = box.custodyHistory.filter((h, i) => i === 0 || extras.now === undefined || h.t <= extras.now)
+  const held = history[history.length - 1].owner
   const props = propFacts(box)
   const derived = derivedFacts(box, extras)
   return {
@@ -129,7 +131,7 @@ function containerView(box: Readonly<ContainerState>, extras: EntityExtras): Ent
       { label: 'inspector.fact.line', value: box.line },
       { label: 'inspector.fact.size', value: box.size },
       { label: 'inspector.fact.load', value: box.full ? 'full' : 'empty', token: 'load' },
-      { label: 'inspector.fact.custody', value: `${box.custody.kind}:${box.custody.id}`, owner: { kind: box.custody.kind, id: box.custody.id, size: box.size } },
+      { label: 'inspector.fact.custody', value: `${held.kind}:${held.id}`, owner: { kind: held.kind, id: held.id, size: box.size } },
       ...derived,
       ...props.all,
     ],

@@ -7,6 +7,7 @@ import { type Page } from '@playwright/test'
 import { expect, test } from './twinTest'
 import type { EngineEvent } from '../../engine'
 import type {} from '../../dev/devApi' // window.__tt typing
+import type { EventSummary } from '../../worker/protocol'
 import { openTwin } from './openTwin'
 
 const FIXTURE = 'shc-1sts-2shc-1wtp'
@@ -362,4 +363,17 @@ test('each overlay toggles independently and reflects live engine state', { tag:
   await page.waitForFunction(() => window.__tt!.scene()!.layers.labels === 0)
   await page.keyboard.press('o')
   await page.waitForFunction(() => window.__tt!.scene()!.layers.labels > 0)
+})
+
+test('a selected crane shows where the box was during its last wait, over the real worker', { tag: '@analysis' }, async ({ page }) => {
+  await open(page, 'load-1sts-10-boxes-1block')
+  // the first wait, from a run that is then started again
+  await page.evaluate(() => window.__tt!.runTo(2000))
+  const end = (await page.evaluate(() => window.__tt!.query<EventSummary[]>('eventLog'))).find((e) => e.type === 'StsBoxWaitEnded')!
+  await page.evaluate(() => window.__tt!.reset())
+  await page.evaluate((t) => window.__tt!.runTo(t), end.t - 5)
+  await page.evaluate((id) => window.__tt!.select(id), end.subjects.equipment![0])
+  await page.getByTestId('tt-box-wait-find').click()
+  const trace = page.getByTestId('tt-box-wait')
+  await expect(trace.locator('li')).not.toHaveCount(0)
 })

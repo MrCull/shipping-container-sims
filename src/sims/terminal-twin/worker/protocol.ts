@@ -103,6 +103,11 @@ export type QueryKind =
   | 'dashboard'
   /** `BoxWait[]`: the ten longest waits of boxes over the whole log, for the final report (#642). */
   | 'longestWaits'
+  /**
+   * `CraneBoxWait | null`: where a box was while a quay crane waited for it (#654), as at `at`. Id `event:<id>` (either event of
+   * the wait) or `crane:<sts id>` (its latest wait).
+   */
+  | 'craneBoxWait'
   | 'summary'
   | 'invariants'
   | 'eventLog'
