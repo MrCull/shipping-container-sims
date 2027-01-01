@@ -10,6 +10,7 @@ const closed: EscapeState = {
   hasScenario: true,
   loading: false,
   guideOpen: false,
+  logCompareOpen: false,
   compareOpen: false,
   challengeOpen: false,
   savesOpen: false,
@@ -28,6 +29,7 @@ const closed: EscapeState = {
 /** The flag each target clears when Esc closes it (what the shortcut handler does to the store). */
 const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
   guide: 'guideOpen',
+  logCompare: 'logCompareOpen',
   compare: 'compareOpen',
   challenge: 'challengeOpen',
   saves: 'savesOpen',
@@ -83,6 +85,11 @@ describe('escapeTarget', () => {
     expect(pressUntilClear({ ...closed, phase: 'setup', compareOpen: true })).toEqual(['compare', 'setup'])
   })
 
+  it('closes the comparison of event logs first, over the start screen and over a run', () => {
+    expect(pressUntilClear({ ...closed, phase: 'setup', hasScenario: false, logCompareOpen: true })).toEqual(['logCompare'])
+    expect(pressUntilClear({ ...closed, logCompareOpen: true, infoOpen: true })).toEqual(['logCompare', 'info'])
+  })
+
   it('closes the shuttle challenge before the start screen it was opened from', () => {
     expect(pressUntilClear({ ...closed, phase: 'setup', challengeOpen: true })).toEqual(['challenge', 'setup'])
   })
@@ -108,6 +115,7 @@ describe('escapeTarget', () => {
       hasScenario: true,
       loading: false,
       guideOpen: true,
+      logCompareOpen: true,
       compareOpen: true,
       challengeOpen: true,
       savesOpen: true,
@@ -122,7 +130,7 @@ describe('escapeTarget', () => {
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['guide', 'compare', 'challenge', 'saves', 'benchmarkAsk', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['guide', 'logCompare', 'compare', 'challenge', 'saves', 'benchmarkAsk', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
   })
 
   it('puts the popups before the bay viewer, help over them all, and both before the inspector', () => {

@@ -266,7 +266,8 @@ pnpm run tt:diff (--fixture <id|file.json> | --preset <name>) [--seed n] [--a-se
 
 Two files: `.jsonl` event logs (from `tt:run --events`), a JSON array, or snapshot files (their embedded log). Two
 runs: side B defaults to side A's settings; both run with `invariants.failFast: false`. `--context` (default 3) events
-around the divergence. Uses `engine/runDiff.ts#diffEventLogs`.
+around the divergence. Uses `engine/runDiff.ts#diffEventLogs`. **Compare event logs** on the start screen shows the same first
+difference for two exports, and the first different choice ([browser-host.md](browser-host.md), **Event-log comparison**).
 
 Output: `A: <label> (N events)`, `B: ...`, then `No divergence: N events identical` (exit 0) or `First divergence at
 seq N (after M identical events)`, `Differing fields: ...`, common context, `A > <event>` and `B > <event>` with the

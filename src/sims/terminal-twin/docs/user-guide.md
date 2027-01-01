@@ -52,7 +52,7 @@ Where a version rests on guesses or leaves something out, the start screen lists
 
 Truck bookings and waiting places for trucks are used on the two peak days of TTI Algeciras. On the other days trucks come at random, more in the busy hours.
 
-Five more buttons sit under Start: **Settings** ([change anything about the run](#settings)), **Test benches** ([small set-ups that show one behaviour](#test-benches)), **Beat the baseline** ([a short challenge with the shuttle carriers](#beat-the-baseline)), **Compare strategies** ([find out which of two ways to send out the shuttle carriers is better](#compare-two-strategies)) and **Load a run** ([carry on from a save](#save-load-and-rewind)). If you change the settings of a scenario, its card says **Changed** and **Undo changes** puts it back.
+Six more buttons sit under Start: **Settings** ([change anything about the run](#settings)), **Test benches** ([small set-ups that show one behaviour](#test-benches)), **Beat the baseline** ([a short challenge with the shuttle carriers](#beat-the-baseline)), **Compare strategies** ([find out which of two ways to send out the shuttle carriers is better](#compare-two-strategies)), **Compare event logs** ([find the first place where two runs differ](#compare-two-event-logs)) and **Load a run** ([carry on from a save](#save-load-and-rewind)). If you change the settings of a scenario, its card says **Changed** and **Undo changes** puts it back.
 
 ## What happens on the terminal
 
@@ -631,6 +631,19 @@ A short challenge, on the start screen. One crane unloads a ship while a second 
 - The result says which target was missed and by how much. A try with the same distance and the same finish is a draw. Even a thousandth of a metre counts.
 - **Your tries in this round** keeps every try with its settings until you reload the page. Nothing is saved or sent anywhere.
 - When you have beaten the practice round, take the same settings to the **Second round**. It has its own small differences and its own target, and what won the first may lose there. To find out what holds over many rounds, [compare two strategies](#compare-two-strategies).
+
+### Compare two event logs
+
+Did another setting really lead to another choice? **Compare event logs**, on the start screen and next to the downloads in the [final report](#final-report-and-exports), finds the first place where two runs differ. It is meant for short runs.
+
+1. Download **Events (JSON)** from the final report of each run.
+2. Choose the two files as **Log A** and **Log B**, each at most 10 MiB, and press **Compare**. They are read on your computer and not kept, and your own run stays as it is.
+
+- **First different choice** goes through both logs until the same request got a different job, pad or slot, and shows both answers. A choice was selected, which does not say that it was carried out.
+- It stops as soon as the logs are no longer comparable: something else happened, something came at another time, or the next request was not the same. It then says why, and what was the last thing they had in common. Later differences can come from the first, so it does not guess at them.
+- Differences that leave the choices as they are, such as the name of the strategy, are listed apart. So is a strategy that failed, where its fallback gave the answer.
+- **First raw difference** compares the events word by word, with up to three events before and after. Here the order in which the parts of an event are written counts too.
+- A log holds the scenario name and the seed, but not the settings or the version of Terminal Twin. Two logs alone do not show that the runs started out the same.
 
 ## Event feed and breakpoints
 

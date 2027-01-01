@@ -15,7 +15,7 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
 | Decisions (TOS seams) | `engine/decisions/` | with the engine | engine | 12 decision points, built-in strategies, async/latency runtime |
 | Experiments | `experiment/` | Node, Web Worker, main thread | `engine/index.ts`, `scenario/`, `terminals/presets.ts`, `modules/unfinishedWork.ts` (pure) | plan, replicate, KPIs, statistics and trains one by one of paired-seed experiments; what a run that goes to its own end got done |
 | CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, `experiment/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
-| Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, `experiment/`, some pure `modules/` | one `Simulation` (a second worker runs the replicates of a strategy comparison and the tries of the shuttle challenge), request/reply protocol, compact `Delta` per request, checkpoints |
+| Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, `experiment/`, some pure `modules/` | one `Simulation` (a second worker runs the replicates of a strategy comparison and the tries of the shuttle challenge, a third compares two event-log files), request/reply protocol, compact `Delta` per request, checkpoints |
 | Browser host | `store/`, `components/`, `composables/`, `modules/` | main thread | `engine/index.ts` only (no other engine file), `experiment/` | playback clock, `SceneModel`, Three.js renderers, dashboard, debugger, inspector, setup dialog |
 | Persistence | `persistence/` | main thread | `engine/index.ts` | save formats and migrations (pure), IndexedDB list |
 | Terminals, data | `terminals/` except the files below | anywhere | `scenario/`, `engine/` leaf files, nothing UI | every terminal, version, layout and day; the presets built from them |
@@ -49,9 +49,9 @@ terminal-twin/
 ├── engine/                  Headless engine (see below)
 ├── scenario/                Scenario config types, builder, fixtures, bay plan, container factory, validation
 ├── worker/                  Engine Web Worker: engine.worker.ts (entry), engineHost.ts (serves requests), protocol.ts;
-│                            experiment.worker.ts (one replicate per message)
+│                            experiment.worker.ts (one replicate per message), logCompare.worker.ts (two event-log files)
 ├── store/                   Pinia: twinStore.ts (UI facade over the run), perfStore.ts (quality level, frame stats), hudStore.ts, themeStore.ts,
-│                            compareStore.ts (strategy comparison), challengeStore.ts (shuttle challenge)
+│                            compareStore.ts (strategy comparison), challengeStore.ts (shuttle challenge), logCompareStore.ts (two event-log files)
 ├── composables/             useTwinScene.ts (Three.js view, render loop), useTwinShortcuts.ts, useSetupDraft.ts, useHudMenu.ts,
 │                            useFloatingPanel.ts, useFrameBenchmark.ts
 ├── components/              Vue UI: top bar, KPI strip, dashboard, bay viewer, colour-by, final report; debug/, modals/, setup/, ui/

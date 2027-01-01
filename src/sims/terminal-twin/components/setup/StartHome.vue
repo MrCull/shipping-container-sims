@@ -5,6 +5,7 @@ import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
 import { useChallengeStore } from '../../store/challengeStore'
 import { useCompareStore } from '../../store/compareStore'
+import { useLogCompareStore } from '../../store/logCompareStore'
 import { useThemeStore } from '../../store/themeStore'
 import { useTwinStore } from '../../store/twinStore'
 import { loadScenery } from '../../terminals/looks'
@@ -33,6 +34,7 @@ const store = useTwinStore()
 const themes = useThemeStore()
 const compare = useCompareStore()
 const challenge = useChallengeStore()
+const logCompare = useLogCompareStore()
 
 /** Null while a test bench is chosen: benches belong to no terminal. */
 const place = computed(() => placeOf(d.name))
@@ -374,6 +376,13 @@ onBeforeUnmount(() => window.clearTimeout(preload))
           @click="compare.open = true"
         >
           <TtIcon name="chart" /> {{ t('compare.open') }}
+        </button>
+        <button
+          type="button"
+          data-testid="tt-home-log-compare"
+          @click="logCompare.open = true"
+        >
+          <TtIcon name="list" /> {{ t('logs.open') }}
         </button>
         <button
           type="button"

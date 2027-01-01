@@ -1,8 +1,8 @@
-/* Dialogs that run scenarios in the background and show the result: the strategy comparison and the challenge. */
+/* Dialogs that work in the background and show the result: the strategy comparison, the challenge and the comparison of event logs. */
 .backdrop {
   position: absolute;
   inset: 0;
-  z-index: 70; /* over the start screen and the settings, which open it */
+  z-index: 70; /* over the start screen, the settings and the final report, which open it */
   display: flex;
   align-items: center;
   justify-content: center;

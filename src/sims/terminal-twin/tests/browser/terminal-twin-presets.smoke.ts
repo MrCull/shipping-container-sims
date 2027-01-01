@@ -192,6 +192,21 @@ test('the shuttle challenge gets its target and scores a try in the background',
   await expect(challenge.getByTestId('tt-challenge-verdict')).toHaveAttribute('data-verdict', 'draw')
 })
 
+test('two event logs are read and compared in the background', { tag: '@setup' }, async ({ page }) => {
+  await openTwin(page)
+  await page.getByTestId('tt-home-log-compare').click()
+  const logs = page.getByTestId('tt-logs')
+  const file = (seed: number) => ({
+    name: `${seed}.json`,
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([{ id: 0, seq: 0, t: 0, type: 'ScenarioStarted', causedBy: null, subjects: {}, payload: { scenario: 'x', seed } }])),
+  })
+  await logs.getByTestId('tt-logs-file-a').setInputFiles(file(1))
+  await logs.getByTestId('tt-logs-file-b').setInputFiles(file(2))
+  await logs.getByTestId('tt-logs-start').click()
+  await expect(logs.getByTestId('tt-logs-finding')).toHaveAttribute('data-kind', 'boundary')
+})
+
 test('the TTI preset runs in the browser', { tag: '@setup' }, async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))

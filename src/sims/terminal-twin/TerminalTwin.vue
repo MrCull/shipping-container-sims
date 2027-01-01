@@ -15,6 +15,7 @@ import OverlayToggles from './components/OverlayToggles.vue'
 import TapLabel from './components/TapLabel.vue'
 import TopBar from './components/TopBar.vue'
 import SetupDialog from './components/modals/SetupDialog.vue'
+import LogCompareDialog from './components/modals/LogCompareDialog.vue'
 import SavesDialog from './components/modals/SavesDialog.vue'
 import ShortcutHelp from './components/modals/ShortcutHelp.vue'
 import ChallengeDialog from './components/modals/ChallengeDialog.vue'
@@ -25,6 +26,7 @@ import { useTwinShortcuts } from './composables/useTwinShortcuts'
 import { useChallengeStore } from './store/challengeStore'
 import { useCompareStore } from './store/compareStore'
 import { useInfoStore } from './store/infoStore'
+import { useLogCompareStore } from './store/logCompareStore'
 import { useTwinStore } from './store/twinStore'
 import { applyTheme, useThemeStore } from './store/themeStore'
 import { describeEndReason } from './modules/endReason'
@@ -36,6 +38,7 @@ const store = useTwinStore()
 const info = useInfoStore()
 const compare = useCompareStore()
 const challenge = useChallengeStore()
+const logCompare = useLogCompareStore()
 const soundPanel = ref<InstanceType<typeof AdvancedSounds>>()
 /** Leaving disposes the run: SimPage asks first, with the run paused. A run that has ended has nothing left to interrupt. */
 const leaveGuard: LeaveGuard = {
@@ -100,6 +103,7 @@ onBeforeUnmount(() => {
   store.dispose()
   compare.dispose()
   challenge.open = false
+  logCompare.close()
 })
 </script>
 
@@ -188,6 +192,7 @@ onBeforeUnmount(() => {
     <SetupDialog v-if="store.phase === 'setup'" />
     <CompareDialog v-if="compare.open && store.phase === 'setup'" />
     <ChallengeDialog v-if="challenge.open && store.phase === 'setup'" />
+    <LogCompareDialog v-if="logCompare.open" />
     <GuideDialog v-if="store.guideOpen" />
   </div>
 </template>

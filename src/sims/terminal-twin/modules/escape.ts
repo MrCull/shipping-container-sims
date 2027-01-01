@@ -1,11 +1,11 @@
 /**
  * The one ordered Esc (#169). Each press closes only the topmost open thing, in this order: the guide (it lies over everything, the
- * start screen included), the strategy comparison and the shuttle challenge, the setup dialog, the saves
+ * start screen included), the comparison of two event logs, the strategy comparison and the shuttle challenge, the setup dialog, the saves
  * dialog, the benchmark's question, the Run to popup, the open HUD menu (display, overlays, speeds), shortcut help, the Dashboard (the info window), the Colour by popup, the gatehouse bookings, the bay viewer, the right inspector, and
  * last the selection. Pure: the shortcut composable reads the store into an `EscapeState` and clears the target it names.
  */
 
-export type EscapeTarget = 'guide' | 'compare' | 'challenge' | 'setup' | 'saves' | 'benchmarkAsk' | 'runTo' | 'hudMenu' | 'help' | 'info' | 'colourBy' | 'gatehouse' | 'bayViewer' | 'inspector' | 'selection'
+export type EscapeTarget = 'guide' | 'logCompare' | 'compare' | 'challenge' | 'setup' | 'saves' | 'benchmarkAsk' | 'runTo' | 'hudMenu' | 'help' | 'info' | 'colourBy' | 'gatehouse' | 'bayViewer' | 'inspector' | 'selection'
 
 export interface EscapeState {
   /** The UI phase: the setup dialog replaces the run view while it is `setup`. */
@@ -14,6 +14,8 @@ export interface EscapeState {
   /** A scenario is loading: the setup dialog cannot be dismissed meanwhile. */
   loading: boolean
   guideOpen: boolean
+  /** The comparison of two event logs lies over the start screen or the final report. */
+  logCompareOpen: boolean
   /** The comparison of two strategies lies over the start screen or the settings. */
   compareOpen: boolean
   /** The shuttle challenge lies over the start screen. */
@@ -35,6 +37,7 @@ export interface EscapeState {
 /** The thing one Esc press closes, or null when nothing is open. */
 export function escapeTarget(s: EscapeState): EscapeTarget | null {
   if (s.guideOpen) return 'guide'
+  if (s.logCompareOpen) return 'logCompare'
   if (s.compareOpen) return 'compare'
   if (s.challengeOpen) return 'challenge'
   // the start screen opens the saves over itself

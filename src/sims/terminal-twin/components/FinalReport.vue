@@ -2,6 +2,7 @@
 import TtIcon from './ui/TtIcon.vue'
 import { computed, ref } from 'vue'
 import type { ExportKind } from '../engine'
+import { useLogCompareStore } from '../store/logCompareStore'
 import { useTwinStore } from '../store/twinStore'
 import { describeEndReason } from '../modules/endReason'
 import { highlightText } from '../modules/highlights'
@@ -20,6 +21,7 @@ import { useFloatingPanel } from '../composables/useFloatingPanel'
 /** `embedded`: shown inside the dashboard's report tab (no docking, no close button). */
 const props = defineProps<{ embedded?: boolean }>()
 const store = useTwinStore()
+const logCompare = useLogCompareStore()
 
 /** Over the scene the report can be dragged by its header. */
 const panelEl = ref<HTMLElement | null>(null)
@@ -488,6 +490,13 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
             @click="store.downloadExport(e.kind)"
           >
             {{ t(e.label) }}
+          </button>
+          <button
+            class="export-btn"
+            data-testid="tt-report-log-compare"
+            @click="logCompare.open = true"
+          >
+            {{ t('logs.open') }}
           </button>
         </div>
       </section>

@@ -31,6 +31,8 @@ vi.mock('../../modules/engineClient', () => ({
 }))
 
 const { useTwinStore } = await import('../../store/twinStore')
+const { useLogCompareStore } = await import('../../store/logCompareStore')
+const { useTwinShortcuts } = await import('../../composables/useTwinShortcuts')
 const { default: FinalReport } = await import('../../components/FinalReport.vue')
 
 let pinia: Pinia
@@ -370,5 +372,27 @@ describe('shuttle driving and truck visits (#646, #647)', () => {
     const kept = ['early', 'onTime', 'late', 'noShow', 'pending'].map((k) => Number(text(strayed, `tt-report-trucks-${k}`)))
     expect(kept.reduce((a, b) => a + b)).toBe(Number(text(strayed, 'tt-report-trucks-made')))
     expect(Number(text(strayed, 'tt-report-trucks-queueMissed'))).toBeGreaterThan(0)
+  })
+
+  it('opens the comparison of event logs over the run, which then gets no keys (#660)', async () => {
+    const w = await endedReport()
+    const store = useTwinStore()
+    const logs = useLogCompareStore()
+    const keys = mount(defineComponent({ setup: () => (useTwinShortcuts(), () => null) }), { global: { plugins: [pinia] } })
+    const press = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key }))
+    const state = () => JSON.stringify([store.phase, store.hasScenario, store.reportOpen, store.inspectorOpen, store.choice])
+    const before = state()
+    await w.get('[data-testid=tt-report-log-compare]').trigger('click')
+    expect(logs.open).toBe(true)
+    press('i')
+    press('w')
+    expect(state()).toBe(before)
+    expect(store.cameraKeys.held.size).toBe(0)
+    press('Escape')
+    expect(logs.open).toBe(false)
+    expect(state()).toBe(before)
+    press('i')
+    expect(state()).not.toBe(before)
+    keys.unmount()
   })
 })
