@@ -6,8 +6,9 @@
  *
  * In the engine because trucks are planned clear of each other as they are drawn (`truckClearance.ts`); the 3D view draws from the same code.
  */
+import type { ContainerSize } from '../scenario/types'
 import { positionAt, type MotionSegment } from './kinematics'
-import { TRUCK_TURN_RADIUS_M } from './landsideGraph'
+import { isRailVehicleId, TRUCK_TURN_RADIUS_M } from './landsideGraph'
 
 export interface PlanPoint {
   x: number
@@ -219,6 +220,10 @@ export function truckOnPath(path: TruckPath, s: number, forwards: boolean, maxAr
 
 /** ISO 1161: a single 20 ft box on the front pins of a 40 ft chassis sits 3.0675 m ahead of the 40 ft centre (matches the truck sidecar's `load_20_front`). */
 export const TRUCK_BOX20_OFFSET_M = 3.0675
+/** How far a truck with a first box of `size` stands ahead of the box centre the engine places (m): behind it with a single 20 ft box, which sits on the front pins. */
+export const truckLoadOffsetM = (id: string, size: ContainerSize | undefined): number =>
+  // a tractor's box stands in the middle of its trailer whatever its length: it does not go on the public road
+  size === '20' && !isRailVehicleId(id) ? -TRUCK_BOX20_OFFSET_M : 0
 /** The most a tractor swings against its chassis (the truck sidecar's `fifth_wheel` travel), and its front wheels steer. */
 export const MAX_ARTICULATION_RAD = (40 * Math.PI) / 180
 export const MAX_STEER_RAD = (35 * Math.PI) / 180

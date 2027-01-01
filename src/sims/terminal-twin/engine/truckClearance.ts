@@ -100,7 +100,7 @@ function touch(a: Body, b: Body): boolean {
  * The first start, out of those `next` offers (the first at or after a time that its zones allow), at which `trip` (times from its own
  * start) touches none of `others`. `stays`: it stands where the trip ends, so those that still pass there count too.
  */
-export function clearStart(trip: DrawnTrip | null, others: readonly DrawnTrip[], earliest: number, next: (from: number) => number, stays: boolean): number {
+export function clearTruckStart(trip: DrawnTrip | null, others: readonly DrawnTrip[], earliest: number, next: (from: number) => number, stays: boolean): number {
   let start = next(earliest)
   if (!trip) return start
   const mine = new Map<number, Body[]>()

@@ -82,7 +82,7 @@ import {
   FRONT_AXLE_M,
   MAX_STEER_RAD,
   onRuns,
-  TRUCK_BOX20_OFFSET_M,
+  truckLoadOffsetM,
   type DrivenLeg,
   type TruckRun,
 } from '../engine'
@@ -733,12 +733,6 @@ export class SceneModel {
     return i < 0 ? list[0].from : positionAt(list[i], time)
   }
 
-  /** How far a truck stands ahead of the box centre the engine places (m): behind it with a single 20 ft box, which sits on the front pins. */
-  private truckLoadOffset(id: string): number {
-    // a tractor's box stands in the middle of its trailer whatever its length: it does not go on the public road
-    return this.truckLoad[id] === '20' && !isRailVehicleId(id) ? -TRUCK_BOX20_OFFSET_M : 0
-  }
-
   /** Drop history no longer needed to draw times >= `time` (display time never goes back). */
   prune(time: number): void {
     for (const axes of Object.values(this.axisSegments)) {
@@ -809,7 +803,7 @@ export class SceneModel {
     const visible = i >= 0 && list[i].status !== 'gone'
     const drive = this.driveState(id, time)
     const resting = this.drives[id]?.length || this.tractorBay[id] ? drive : { ...drive, yaw: Math.PI / 2 }
-    const loadOffsetM = this.truckLoadOffset(id)
+    const loadOffsetM = truckLoadOffsetM(id, this.truckLoad[id])
     const line = { x: this.truckAxisAt(id, 'x', time), z: this.truckAxisAt(id, 'z', time) }
     const run = onRuns(this.truckRuns[id] ?? [], time, loadOffsetM)
     if (!run) return { ...line, ...resting, visible, articulationRad: 0, loadOffsetM }

@@ -1,10 +1,10 @@
 /** Trucks drawn through each other (#614, #622): checked on the trucks as the 3D view has them (`SceneModel.truckPose`), trailer and cab, not just centres. */
-import { createSimulation, KINGPIN_M, type MotionSegment } from '../engine'
+import { createSimulation, isCassetteId, isCassetteTractorId, KINGPIN_M, type MotionSegment } from '../engine'
 import { SceneModel, type TruckPose } from '../modules/sceneModel'
 import type { ScenarioConfig } from '../scenario/types'
 import { emptyDelta } from './delta'
 
-/** The model's trailer and tractor (m along the truck from its centre, and from the fifth wheel), and half its width. */
+/** Measured off the model, on purpose not the engine's own figures. Trailer and tractor (m along the truck from its centre, and from the fifth wheel), and half its width. */
 const TRAILER = [-6.6, 6.2]
 const TRACTOR = [-0.9, 4.8]
 const HALF_WIDTH_M = 1.275
@@ -38,8 +38,24 @@ export function truckOverlaps(config: ScenarioConfig, until: number, where: (pos
   const sim = createSimulation(config, undefined, { invariants: { enabled: false } })
   const model = new SceneModel(config)
   const sent = new Map<string, readonly MotionSegment[]>()
+  const under: Record<string, { t: number; cassetteId: string }[]> = {}
+  /** A tractor stands or drives under a cassette: the one it goes to, or the one it left last (at the start: the one it stands at). */
+  const belongs = (id: string, other: string, t: number) => {
+    if (!isCassetteTractorId(id) || !isCassetteId(other)) return false
+    const sofar = (under[id] ?? []).filter((u) => u.t <= t)
+    const [a, b] = [model.truckPose(id, 0), model.truckPose(other, 0)]
+    return sofar.slice(-2).some((u) => u.cassetteId === other) || (sofar.length < 2 && Math.hypot(a.x - b.x, a.z - b.z) < 1)
+  }
   sim.subscribe((e) => {
-    if (!e.type.startsWith('Truck')) return
+    if (!e.type.startsWith('Truck') && !e.type.startsWith('Cassette')) return
+    // a tractor under a cassette drives as the cassette does, as the worker tells the 3D view
+    for (const t of sim.query.cassetteTractors()) {
+      const motion = t.status === 'towing' ? sim.query.truck(t.cassetteId!).motion : t.motion
+      if (e.type === 'CassetteTractorAssigned' && e.payload.tractorId === t.id) (under[t.id] ??= []).push({ t: e.t, cassetteId: e.payload.cassetteId })
+      if (sent.get(t.id) === motion || motion.length === 0) continue
+      sent.set(t.id, motion)
+      model.apply(emptyDelta({ motion: [{ entityId: t.id, segments: motion.map((m) => ({ ...m, entityId: t.id })) }], entities: [{ kind: 'truck', id: t.id, t: e.t, status: t.status }] }))
+    }
     for (const t of sim.query.trucks()) {
       if (sent.get(t.id) === t.motion || t.motion.length === 0) continue
       sent.set(t.id, t.motion)
@@ -55,11 +71,11 @@ export function truckOverlaps(config: ScenarioConfig, until: number, where: (pos
     const here = model.truckIds
       .map((id) => ({ id, pose: model.truckPose(id, t) }))
       .filter(({ id, pose }) => pose.visible && where(pose, id))
-      .map((x) => ({ ...x, parts: bodies(x.pose) }))
+      .map((x) => ({ ...x, parts: bodies(x.pose).slice(0, isCassetteId(x.id) ? 1 : 2) })) // the tractor under a cassette is a vehicle of its own
     most = Math.max(most, here.length)
     here.forEach((a, i) => {
       for (const b of here.slice(i + 1)) {
-        if (Math.hypot(a.pose.x - b.pose.x, a.pose.z - b.pose.z) > 30) continue
+        if (Math.hypot(a.pose.x - b.pose.x, a.pose.z - b.pose.z) > 30 || belongs(a.id, b.id, t) || belongs(b.id, a.id, t)) continue
         const into = Math.max(...a.parts.flatMap((p) => b.parts.map((q) => depth(p, q))))
         if (into > 0.05) overlaps.push(`${a.id} and ${b.id} at ${t} s: ${into.toFixed(1)} m`)
       }

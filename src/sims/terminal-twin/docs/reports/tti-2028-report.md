@@ -128,4 +128,5 @@ Peak days from 08:00, this change against 0.98.0, differences paired by seed wit
 
 - No difference can be told from noise. The same number of trucks gets in and out, give or take a few.
 - Pairs of trucks drawn through each other, seed 1, once a second over the first 6,300 s: 31 at TTI today (up to 3.5 m deep), 6 at TTI 2028 and 8 at London Gateway before; none after. None either in 9,000 s of seeds 2 and 3 at TTI today and seed 2 at the other two.
+- London Gateway's own tractors, on their way to a cassette, clipped others too (14 pairs in 21,600 s); they now wait in the same way. The table was measured before they did.
 - The check takes about 4 % of the time of a run.
