@@ -46,7 +46,9 @@ export function renderGuideBody(sim: SeoSim, markdown: string, image: string, ot
  * No router counts the visit here, so the Google tag sends it itself.
  */
 export function guideDocument(indexHtml: string, css: string, body: string): string {
-  for (const part of ['send_page_view: false', '</head>', '<body>']) {
+  // the smoke build has no Google tag; where there is one, its page view must be there to switch on
+  const needed = ['</head>', '<body>', ...(indexHtml.includes("gtag('config'") ? ['send_page_view: false'] : [])]
+  for (const part of needed) {
     if (!indexHtml.includes(part)) throw new Error(`guide page: index.html has no ${part}`)
   }
   return indexHtml

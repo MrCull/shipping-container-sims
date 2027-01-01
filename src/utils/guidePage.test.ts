@@ -38,4 +38,10 @@ describe('guide page', () => {
     expect(html).toContain('<main>text</main>')
     expect(html).not.toMatch(/\.js|\.css|id="app"/)
   })
+
+  it('builds without a Google tag, and refuses one whose page view it cannot switch on', () => {
+    const page = (head: string) => guideDocument(`<html><head>${head}</head><body></body></html>`, '', 'text')
+    expect(page('')).toContain('<body>\ntext\n</body>')
+    expect(() => page("<script>gtag('config', 'G')</script>")).toThrow('send_page_view')
+  })
 })
