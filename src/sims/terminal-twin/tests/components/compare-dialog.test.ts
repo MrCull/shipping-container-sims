@@ -110,7 +110,7 @@ describe('compare dialog', () => {
 
   it('goes on behind a closed window', async () => {
     await w.get('[data-testid=tt-compare] form').trigger('submit')
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    w.get('input[name=compare-seeds]').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
     expect(w.find('[data-testid=tt-compare]').exists()).toBe(false)
     expect(job.cancelled).toBe(0)

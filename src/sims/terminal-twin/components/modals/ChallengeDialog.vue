@@ -86,6 +86,7 @@ const attempts = computed(() => (c.round?.attempts ?? []).map(attemptRow).revers
       aria-modal="true"
       aria-labelledby="tt-challenge-title"
       tabindex="-1"
+      data-tt-popup
       data-testid="tt-challenge"
     >
       <h2 id="tt-challenge-title">

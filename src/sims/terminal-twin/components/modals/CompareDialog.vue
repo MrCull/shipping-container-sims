@@ -105,6 +105,7 @@ const pairNotes = (p: SeedPair): string => [...notes(p.baseline), ...notes(p.cha
       aria-modal="true"
       aria-labelledby="tt-compare-title"
       tabindex="-1"
+      data-tt-popup
       data-testid="tt-compare"
     >
       <h2 id="tt-compare-title">

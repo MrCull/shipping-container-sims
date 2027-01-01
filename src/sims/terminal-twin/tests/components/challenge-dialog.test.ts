@@ -168,7 +168,7 @@ describe('challenge dialog', () => {
     expect(job.cancelled).toBe(1)
     expect(w.find('[data-testid=tt-challenge-result]').exists()).toBe(false)
     await tryIt('300')
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    w.get('input[name=challenge-pairing]').element.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await nextTick()
     expect(w.find('[data-testid=tt-challenge]').exists()).toBe(false)
     expect(job.cancelled).toBe(2)

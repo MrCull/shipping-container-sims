@@ -182,8 +182,8 @@ test('two strategies are compared in a worker of their own', { tag: '@setup' }, 
 })
 
 test('the shuttle challenge gets its target and scores a try in the background', { tag: '@setup' }, async ({ page }) => {
-  const dialog = await openDialog(page)
-  await dialog.getByTestId('tt-home-challenge').click()
+  await openTwin(page)
+  await page.getByTestId('tt-home-challenge').click()
   const challenge = page.getByTestId('tt-challenge')
   await expect(challenge.getByTestId('tt-challenge-target').locator('li')).toHaveCount(3)
   await challenge.locator('[name=challenge-strategy]').selectOption('chained-nearest')
