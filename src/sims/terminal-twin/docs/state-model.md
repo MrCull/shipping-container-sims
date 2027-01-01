@@ -39,7 +39,7 @@ strategy that looks at state, debugging a snapshot, or replacing a whole-state s
 | `ascs`, `ascJobs`, `nextAscJob`, `nextClaimSeq` | records, counters | stacking cranes, yard jobs (`A<n>`), slot claim order |
 | `yardBlocks`, `yardSlots` | records | stack heights per block; stacked boxes |
 | `workPackages`, `nextWorkPackage` | record, counter | STS work packages (`WP<n>`) |
-| `hatchPanels`, `hatchLaydown` | records | hatch panels; quay laydown bays in use |
+| `hatchPanels`, `hatchLaydown`, `lashing?` | records | hatch panels; quay laydown bays in use; lashing teams' work by vessel |
 | `emptiesAsking` | string or null | the empties package whose `emptyAllocation` is pending (one at a time) |
 | `loadOrders` | `Record<containerId, LoadOrder>` | export boxes in load preparation |
 | `reservations`, `nextReservationId` | `Reservation[]`, counter | conflict-zone time windows (SHC, ASC, trucks) |
@@ -203,6 +203,8 @@ two 20s of a twin lift (`engine/twinPositions.ts`); `sts.groundPositionIds` list
 `HatchPanelState`: `vesselId`, `bay`, `index`, rows covered, size and weight, `home` and `pos`, `status`
 (`secured -> unsecured -> lifted -> in-laydown -> lifted -> replaced -> secured`), `opens`, lashing and lift times,
 `stsId`, `siteId`, `level`, `cycles`, `deckBoxes`, `placedOn`. Panels are not containers: no custody, never a move.
+`lashing?[vesselId]` (#661, only with `hatch.lashingTeams`): `LashingPool { active, queue }` of `LashingTask { panelId, work, cycle,
+durationS, eligibleAt, startedAt }`, queue oldest first.
 `HatchLaydownSite { id, x, panelIds }`: one stack per hatch, bottom first. Details: [subsystems/quay.md](subsystems/quay.md).
 
 ## Horizontal transport

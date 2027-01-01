@@ -7,7 +7,7 @@
  * fixtures give each crane enough ground positions for all its boxes
  * (real cranes have ~3).
  *
- * Hatch covers (TT-R09) are on by default. Every fixture here except the two `hatch-*` ones turns them off
+ * Hatch covers (TT-R09) are on by default. Every fixture here except the `hatch-*` ones, `rob-bays` and `vessel-ordering-pod-weight` turns them off
  * (`.hatch({ enabled: false })`): they test other subsystems and their goldens and tests are about those.
  */
 import { ScenarioBuilder } from '../builder'
@@ -1142,6 +1142,30 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
       .emptyPool({ count: 40, sizeMix: { '40': 1 }, lines: { MSC: 1 } })
       .shcs(2)
       .block('B01', { x: 20, bays: 10, tiers: 3 })
+      .endWhen({ vesselsCompleted: 1 })
+      .build(),
+  },
+
+  /**
+   * #661: two cranes, each with one box in the hold of its own bay and nothing on deck, so both hatch covers ask for
+   * unlashing as the ship berths. One lashing team does them one after the other, and the second crane waits.
+   */
+  'hatch-lashing-team': {
+    group: 'quay',
+    name: 'Hatch covers: one lashing team',
+    summary: 'Two quay cranes, two hatch covers, and one lashing team to unlash them.',
+    description: 'A small ship has one box in each of two holds, and a quay crane for each. Both covers must be unlashed before they can come off, but the ship has only one lashing team. The team does one cover at a time.',
+    watch: 'Watch the second crane stand still over a cover that nobody has started on. The final report tells that wait apart from the unlashing itself. Then set two lashing teams, or none at all, and run it again.',
+    build: () =>
+    new ScenarioBuilder('hatch-lashing-team', 'Two cranes on two bays share one lashing team: the second hatch cover waits for it')
+      .seed(2)
+      .quay(300, { mooringS: 60, unmooringS: 60 })
+      .sts('STS01', { gantryX: 60, groundPositions: 3 })
+      .sts('STS02', { gantryX: 160, groundPositions: 3 })
+      .vesselCall('V001', { name: 'Cover Star', sizeClass: 'feeder', discharge: 2, maxSts: 2, sizeMix: { '40': 1 } })
+      .shcs(3)
+      .block('B01', { x: 20, bays: 10, tiers: 3 })
+      .hatch({ lashingTeams: 1 })
       .endWhen({ vesselsCompleted: 1 })
       .build(),
   },

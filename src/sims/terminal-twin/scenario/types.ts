@@ -746,6 +746,11 @@ export interface HatchConfig {
   cycleS?: number
   /** Panels per laydown stack. */
   laydownStackLimit?: number
+  /**
+   * Lashing teams of each vessel (#661), 1 or more: they share the release and the securing of all its panels, one panel
+   * per team at a time, oldest first. Absent = as many as needed, every log unchanged.
+   */
+  lashingTeams?: number
 }
 
 /** A truck's transaction: one drop or pick, or `dual` (drop an export and pick an import in one visit). */

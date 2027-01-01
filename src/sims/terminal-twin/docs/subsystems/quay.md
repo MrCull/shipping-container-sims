@@ -501,17 +501,24 @@ Presets run with hatch covers on; most fixtures set `hatch.enabled: false`.
   They are not containers: no custody, no yard slot, no move count.
 - **Sequence**: at crane split `openingPanels` marks panels with hold work under them (hold discharge or a hold load
   slot) and `prepareHatches` counts their deck boxes. `deckBoxChanged` (from `StsPicked` / `StsLoaded`) keeps the count;
-  at 0 `maybeReleaseLashing` schedules `HatchLashingReleased` (status `unsecured`) `lashingReleaseS` later.
+  at 0 `maybeReleaseLashing` schedules `HatchLashingReleased` (status `unsecured`) `lashingReleaseS` later, or after a team is free (Lashing teams, below).
   `StsHatchStarted` (re-raised after a rail or lashing wait): panel still secured -> `StsWaitingForHatch {reason:
   lashing}`; else `claimLaydown`, rail reserved for the whole move (`reserveRail(..., alsoX)`), leg 1 to the panel ->
   `HatchLifted {from: hatch|laydown}` -> leg 2 -> `HatchSetInLaydown {siteId, level}` (remove) or `HatchReplaced`
-  (replace) -> `HatchSecured` after `lashingSecureS`. Each is caused by the one before; panels and the crane are the
+  (replace) -> `HatchSecured` after `lashingSecureS` (and a free team). Each is caused by the one before; panels and the crane are the
   `equipment` subjects.
 - **Cycle**: the motion is planned like a box move; `padOf` adds handling time split over lock and unlock so start to
   set-down = `cycleS` (the hoist back to the safe height comes after, so a measured move is a little longer).
 - **Waits**: lashing release before a removal, securing before a deck load onto a replaced hatch (`hatchBlocker`), and
   the last securing before `StsWorkComplete` (`hatchOpenPanel`: no departure with an unsecured panel). KPI
   `hatch.waitS`.
+- **Lashing teams** (`hatch.lashingTeams`, #661, `engine/lashing.ts`; absent = no limit and no state): a pool per vessel for its
+  releases and securings. `startLashing` asks when the panel is ready (`maybeReleaseLashing`, `HatchReplaced`): a free team and
+  an empty queue start it, else it queues. `HatchLashingReleased` and `HatchSecured` free the team, which starts the oldest task
+  at the same time; only then are the cranes woken. Nothing else is logged: `delayS` stays the work itself, and the wait is the
+  gap before it. Work of 0 s (and the instant quay) needs no team. A crane waits for a team while its panel
+  (`hatchJob.panelId` for a release, `hatchWaitPanel` for a securing) is in the queue. The crane plan's estimates (`cranePlan`,
+  `hatch-clear`) do not know the limit.
 - **Laydown**: `laydownSites`: one site per lane-graph station, X = -15 + pitch x k + 5 + (pitch - 5)/2 (25 k with the
   default 25 m station spacing: between an up spine and the next down spine), id `LD@<x>`. `claimLaydown` takes the
   nearest site with room whose stack holds only panels of the same hatch (throws when none), sites inside the crane's
@@ -526,9 +533,9 @@ Presets run with hatch covers on; most fixtures set `hatch.enabled: false`.
 - **Invariants** (tampered-snapshot tests in `tests/hatch.test.ts`): `hatch.no-removal-with-boxes-on-top`,
   `hatch.no-lift-before-lashing-release`, `hatch.no-hold-access-through-closed-hatch` (spreader below the hatch plane
   over a closed panel, from the planned end positions), `hatch.no-deck-load-on-missing-hatch`, `hatch.replace-own-hatch`,
-  `hatch.laydown-stack-limit`, `hatch.no-departure-open`. Scoped checks read the panel in `subjects.equipment`.
+  `hatch.laydown-stack-limit`, `hatch.no-departure-open`; `hatch.lashing-teams` in `tests/lashing-teams.test.ts`. Scoped checks read the panel in `subjects.equipment`.
 - Fixtures `hatch-cover-cycle` (bay 0 has deck discharge, hold discharge, hold load, deck load) and
-  `hatch-deck-only-no-open` (no hatch moves). 3D panels, hull openings and the dev API: [../rendering-3d.md](../rendering-3d.md).
+  `hatch-deck-only-no-open` (no hatch moves), `hatch-lashing-team` (#661). 3D panels, hull openings and the dev API: [../rendering-3d.md](../rendering-3d.md).
 
 ## Predictions published by the quay
 

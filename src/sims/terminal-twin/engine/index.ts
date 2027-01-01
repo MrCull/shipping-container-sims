@@ -184,6 +184,8 @@ export type { KpiReport, HorizontalKpiReport, WorkPackageKpiReport, OrderingKpiR
 export type { DigCounts, WorkPackage, WorkPackageKind, WorkPackageStatus, LoadOrder } from './state'
 export type { HatchPanelState, HatchPanelStatus, HatchLaydownSite } from './state'
 export type { HatchKpiReport } from './kpis'
+export { LASHING_WORK, type LashingWork } from './state'
+export type { LashingKpiReport, LashingWorkReport } from './lashing'
 export { hatchEnabled, hatchSettings, hatchLaydownProblems, laydownSites, laydownRect, laydownCentreZ, laydownTopY } from './hatch'
 export { hashDigest, HASH_SEED, hashUpdate, type HashState } from './hash'
 export { nextRandom, streamSeedState, type RngStream, type RngStreams, type SeededStream, type SideStream } from './rng'

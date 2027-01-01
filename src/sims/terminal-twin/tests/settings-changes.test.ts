@@ -10,7 +10,7 @@ const shipped = (): SetupFields => ({
   peakTrucks: 60, gateIn: 2, gateOut: 2, trucksAt: 'blocks', truckPlaces: 5, truckShuttles: 3, trainsPerDay: 0, doubleStack: false, decisions: {},
   modes: { quay: 'real', berth: 'real', yard: 'real' }, arrivalStow: 'layered', loadStowage: 'pod-blocks' as SetupFields['loadStowage'], endFields: { vessels: '', hours: '24', moves: '' },
   shcCount: 4, shcTwinCarry: false, shcK: structuredClone(DEFAULT_SHC_KINEMATICS), yardBlocks: Array.from({ length: 3 }, () => ({ bays: 20, tiers: 5, wtpPads: 5, transferStalls: 5 })),
-  ascK: structuredClone(DEFAULT_ASC_KINEMATICS), avoidDigs: false, ascsPerBlock: 2, startMode: 'prefilled', startTargetPct: 60, startWarmUpH: 24,
+  ascK: structuredClone(DEFAULT_ASC_KINEMATICS), avoidDigs: false, lashingTeams: '', ascsPerBlock: 2, startMode: 'prefilled', startTargetPct: 60, startWarmUpH: 24,
 })
 const context: SettingsContext = { fmt: createFormatter({ locale: 'en-GB', units: 'metric' }), imperial: false, speedFactor: 3.6, accelFactor: 1, hasShcs: true, hasBlocks: true, hasLandside: true, hasTrains: true, mayDoubleStack: true, startDate: new Date(2027, 0, 1) }
 
@@ -27,6 +27,10 @@ describe('settingsChanges', () => {
   it('names a speed in the chosen units, and drops it once it reads the same again', () => {
     expect(changes((f) => (f.stsK.gantry.vMax = 10 / 3.6))).toEqual([expect.stringMatching(/\| Gantry speed \(km\/h\) \| .* \| 10$/)])
     expect(changes((f) => (f.stsK.gantry.vMax = Number((DEFAULT_STS_KINEMATICS.gantry.vMax * 3.6).toFixed(2)) / 3.6))).toEqual([])
+  })
+
+  it('says no limit for lashing teams left empty (#661)', () => {
+    expect(changes((f) => (f.lashingTeams = 2))).toEqual(['Vessel planning | Lashing teams per ship | no limit | 2'])
   })
 
   it('names a decision point with its strategy, and not a default that was chosen by hand', () => {

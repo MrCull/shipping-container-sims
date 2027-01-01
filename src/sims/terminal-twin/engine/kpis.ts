@@ -7,6 +7,7 @@ import { blockCells } from './yardLayout'
 import type { TransitDirection } from '../scenario/types'
 import { zeroStateS, type ShcOperationalState } from './shcStates'
 import { dwellS, isTerminalCustody } from './transit'
+import { lashingReport, type LashingKpiReport } from './lashing'
 import { attendanceOfBook, type AttendanceCounts } from './appointments'
 import type { AppointmentBook, DigCounts, LandsideKpiCounters, LandsideState, SimState, VesselLoadStowage } from './state'
 
@@ -83,6 +84,8 @@ export interface KpiReport {
   loadStowage?: LoadStowageKpiReport
   /** Hatch cover moves of the STS cranes (only when a hatch move has started). */
   hatch?: HatchKpiReport
+  /** Lashing teams (#661; only with `hatch.lashingTeams`, once a panel needed one). */
+  lashing?: LashingKpiReport
   /** Trucks and the gate (only when the landside is on). */
   landside?: LandsideKpiReport
   /** Trains that have come (only with `config.rail`, #564). */
@@ -595,6 +598,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
     ...(state.landside && Object.keys(state.landside.holding).length > 0 ? { holding: holdingReport(state.landside, ls, state.now, measuredS) } : {}),
   }
   const dwell = dwellReport(state)
+  const lashing = lashingReport(state)
   const rail = railReport(state)
   return {
     simTimeS: r3(state.now - (state.warmUp?.ended ? state.warmUp.durationS : 0)),
@@ -625,6 +629,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
           },
         }
       : {}),
+    ...(lashing ? { lashing } : {}),
     ...(state.kpis.workPackages.released > 0
       ? {
           workPackages: {

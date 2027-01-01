@@ -123,7 +123,8 @@ From the knowledge base "Sim deviations" section, plus engine rules that are sim
 6. Hatch panel counts per class and hatch timings are sim configuration (`ScenarioConfig.hatch`, lashing release
    about 5 min, securing about 3 min, one hatch move about 4 min).
 7. One length per yard stack: a stack takes the length of its bottom box until empty (R06).
-8. Panels, lashing crews and crane drivers are not resources: lashing and securing are fixed delays.
+8. Crane drivers are not resources, and lashing teams only with `hatch.lashingTeams` (#661: so many per vessel, no shifts, no
+   walking time). Lashing and securing take fixed times.
 9. Container properties (`ContainerState.props`) are drawn once from their own RNG stream and never recomputed;
    transit status, content status and dwell are derived, never stored ([state-model.md](state-model.md)).
 10. Planned departure uses an estimated vessel ETD: arrival + moves at 25 per STS-hour + 30 min

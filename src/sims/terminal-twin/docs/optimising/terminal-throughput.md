@@ -92,7 +92,7 @@ grounded). Everything above that gap is waiting.
    62 % of export retrievals buried and 263 rehandle lifts against 66 productive retrievals in 7,200 s (before the
    `grouped` and `pod-weight` defaults). Busy blocks queue their ASC jobs even with ASC utilisation low.
 5. **Hatch covers.** `HATCH_DEFAULTS` (`scenario/vesselClasses.ts`): `lashingReleaseS` 300, `cycleS` 240 per cover,
-   `lashingSecureS` 180, `laydownStackLimit` 3 (assumptions). One removal pair is about 730 s of crane time. Large share
+   `lashingSecureS` 180, `laydownStackLimit` 3 (assumptions). `hatch.lashingTeams` limits the teams (#661, default no limit); read `lashing.*.craneTeamWaitS`, not `queueS`. One removal pair is about 730 s of crane time. Large share
    only early in a call; 1 to 4 % over whole runs.
 6. **Idle equipment is a symptom, not a cause.** 0.5 peak day: SHC busy 9 %, empty travel ratio 0.67, 14 of 23 SHCs at
    99 % idle or more (`chained-nearest` takes the lowest-numbered free SHC, so work piles on SHC01 to SHC07); ASC

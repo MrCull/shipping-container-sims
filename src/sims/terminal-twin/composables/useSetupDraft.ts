@@ -7,7 +7,7 @@
 import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from 'vue'
 import { randomSeed, resolveScenario, scenarioCatalogue, useTwinStore } from '../store/twinStore'
 import { fromLocalInputValue, toLocalInputValue } from '../modules/time'
-import { BLOCK_ROWS, validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
+import { BLOCK_ROWS, hatchEnabled, validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
 import { settingsChanges, type SetupFields } from '../modules/settingsChanges'
 import type { ParamTexts } from '../modules/strategyTuning'
 import { startDateOf } from '../modules/startDate'
@@ -74,6 +74,10 @@ function createSetupDraft() {
   // Vessel planning (#447): arrival stow and load stowage; an override only when they differ from the scenario's own.
   const arrivalStow = ref<ArrivalStow>(DEFAULT_ARRIVAL_STOW)
   const loadStowage = ref<LoadStowage>(DEFAULT_LOAD_STOWAGE)
+  /** Lashing teams per ship (#661); empty = as many as needed. */
+  const lashingTeams = ref<number | ''>('')
+  /** The scenario's ships have hatch covers, so lashing teams have work. */
+  const hatchCovers = ref(true)
 
   function loadDraft(scenario: string, overrides: ScenarioOverrides = {}): void {
     try {
@@ -104,6 +108,8 @@ function createSetupDraft() {
       modes.value = { quay: config.subsystems?.quay ?? 'real', berth: config.subsystems?.berth ?? 'real', yard: config.subsystems?.yard ?? 'real' }
       arrivalStow.value = arrivalStowOf(config)
       loadStowage.value = loadStowageOf(config)
+      lashingTeams.value = config.hatch?.lashingTeams ?? ''
+      hatchCovers.value = hatchEnabled(config)
     } catch {
       vessels.value = []
     }
@@ -265,8 +271,8 @@ function createSetupDraft() {
     const stacked = doubleStack.value && mayDoubleStack.value && trainsPerDay.value > 0
     return own.perDay === trainsPerDay.value && own.stacked === stacked ? {} : { trains: { perDay: trainsPerDay.value, stacked } }
   }
-  /** The dialog's arrival stow and load stowage, only where they differ from the scenario's own (so a later default still applies). */
-  function vesselPlanningOverrides(): Pick<ScenarioOverrides, 'arrivalStow' | 'loadStowage'> {
+  /** The dialog's arrival stow, load stowage and lashing teams, only where they differ from the scenario's own (so a later default still applies). */
+  function vesselPlanningOverrides(): Pick<ScenarioOverrides, 'arrivalStow' | 'loadStowage' | 'lashingTeams'> {
     let own: ScenarioConfig
     try {
       own = resolveScenario(name.value)
@@ -276,6 +282,7 @@ function createSetupDraft() {
     return {
       ...(arrivalStow.value !== arrivalStowOf(own) ? { arrivalStow: arrivalStow.value } : {}),
       ...(loadStowage.value !== loadStowageOf(own) ? { loadStowage: loadStowage.value } : {}),
+      ...(lashingTeams.value !== (own.hatch?.lashingTeams ?? '') ? { lashingTeams: lashingTeams.value === '' ? null : lashingTeams.value } : {}),
     }
   }
   function yardStartConfig(): NonNullable<YardSetup['start']> {
@@ -314,7 +321,7 @@ function createSetupDraft() {
   const fields = {
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays, stsK, moveVariationPct, driverVariabilityPct,
     peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, decisions, paramTexts, modes, arrivalStow,
-    loadStowage, endFields, shcCount, shcTwinCarry, shcK, yardBlocks, ascK, ascsPerBlock, avoidDigs, startMode, startTargetPct, startWarmUpH,
+    loadStowage, lashingTeams, endFields, shcCount, shcTwinCarry, shcK, yardBlocks, ascK, ascsPerBlock, avoidDigs, startMode, startTargetPct, startWarmUpH,
   }
   const fieldValues = (): string => JSON.stringify(Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])))
   function setFields(values: string): void {
@@ -397,7 +404,7 @@ function createSetupDraft() {
   return reactive({
     catalogue, name, seed, start, selected, startDate, isPreset, reroll,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
-    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, trainsOffered, decisions, paramTexts, modes, arrivalStow, loadStowage,
+    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, trainsOffered, decisions, paramTexts, modes, arrivalStow, loadStowage, lashingTeams, hatchCovers,
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, yardRows, ascK, ascsPerBlock, avoidDigs, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,

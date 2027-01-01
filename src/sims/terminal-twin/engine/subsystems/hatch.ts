@@ -4,7 +4,7 @@
  * Work order within a bay (`workPackages.ts`): deck discharge → `hatch-remove` per panel that has hold work under it →
  * hold discharge → hold load → `hatch-replace` per panel (last removed first) → deck load.
  *
- *   deck boxes above a panel gone → [lashing delay] → HatchLashingReleased (panel `unsecured`)
+ *   deck boxes above a panel gone → [a lashing team free] → [lashing delay] → HatchLashingReleased (panel `unsecured`)
  *   hatch-remove:  StsHatchStarted (rail, gantry, trolley, hoist, lock) → HatchLifted (`lifted`)
  *                  → (hoist, gantry to the laydown bay, trolley, down, unlock) → HatchSetInLaydown (`in-laydown`)
  *   hatch-replace: StsHatchStarted → HatchLifted (from the laydown) → HatchReplaced (`replaced`) → [secure delay]
@@ -12,12 +12,13 @@
  *
  * Panels are not containers: they never take custody, never occupy yard slots and are never counted as moves. The
  * crane idles (`StsWaitingForHatch`) for a lashing release before a removal and for securing before a deck load.
+ * With `hatch.lashingTeams` both kinds of work first wait for a free team of the vessel (`../lashing.ts`).
  * A hatch move takes the hatch cycle time (default 240 s): the motion is planned like a box move and the remainder is
  * handling time (hooking up the cover spreader), split over the lock and the unlock.
  */
 import type { EngineContext, ReactorMap } from '../context'
 import type { MotionSegment } from '../kinematics'
-import { stsSafeHoist, type HatchJob, type HatchPanelState, type HatchKpiCounters, type StsState, type WorkPackage } from '../state'
+import { stsSafeHoist, type LashingWork, type HatchJob, type HatchPanelState, type HatchKpiCounters, type StsState, type WorkPackage } from '../state'
 import {
   hatchEnabled,
   hatchSettings,
@@ -26,6 +27,7 @@ import {
   laydownTopY,
   type HatchSettings,
 } from '../hatch'
+import { craneWaitEnds, finishLashing, requestLashing } from '../lashing'
 import { hatchPanelId, hatchPanelOfRow, vesselClass } from '../../scenario/vesselClasses'
 import { canLowerAt, clearBetween, passSuperstructure } from './boom'
 import { continueWork, gantryStopped, stsKinematics, variation, wakeQuayRail } from './quay'
@@ -43,6 +45,32 @@ function settingsOf(ctx: EngineContext, panel: HatchPanelState): HatchSettings {
 
 /** Lashing and securing are crew work; the instant quay mode takes them to zero with every crane time. */
 const delayS = (ctx: EngineContext, s: number): number => (isInstant(ctx) ? 0 : s)
+
+/** Ask for a lashing team for a panel (#661): the work starts now, or when one of a limited number of teams is free. */
+function startLashing(ctx: EngineContext, panel: HatchPanelState, work: LashingWork): void {
+  const { lashingReleaseS, lashingSecureS } = settingsOf(ctx, panel)
+  const durationS = delayS(ctx, work === 'release' ? lashingReleaseS : lashingSecureS)
+  const teams = ctx.config.hatch?.lashingTeams
+  if (teams === undefined || requestLashing(ctx.state, teams, panel.vesselId, { panelId: panel.id, work, cycle: panel.cycles, durationS }))
+    lash(ctx, panel, work, durationS)
+}
+
+/** A team is at work on the panel: schedule the end. */
+function lash(ctx: EngineContext, panel: HatchPanelState, work: LashingWork, durationS: number): void {
+  ctx.schedule(work === 'release' ? 'HatchLashingReleased' : 'HatchSecured', ctx.state.now + durationS, { vessels: [panel.vesselId], equipment: [panel.id] }, {
+    vesselId: panel.vesselId,
+    bay: panel.bay,
+    panelId: panel.id,
+    delayS: durationS,
+  })
+}
+
+/** The work on a panel ended: a limited team goes on with the next panel that waits, at this same time. */
+function endLashing(ctx: EngineContext, panel: HatchPanelState, work: LashingWork, durationS: number): void {
+  if (ctx.config.hatch?.lashingTeams === undefined) return
+  const next = finishLashing(ctx.state, panel.vesselId, panel.id, work, durationS)
+  if (next) lash(ctx, ctx.state.hatchPanels[next.panelId], next.work, next.durationS)
+}
 
 /** The panel above a row of a bay, or undefined when the vessel has no panels (hatch covers off). */
 export function panelAbove(ctx: EngineContext, vesselId: string, bay: number, row: number): HatchPanelState | undefined {
@@ -103,13 +131,7 @@ export function prepareHatches(ctx: EngineContext, vesselId: string, bays: numbe
 export function maybeReleaseLashing(ctx: EngineContext, panel: HatchPanelState): void {
   if (!panel.opens || panel.lashingScheduled || panel.status !== 'secured' || panel.deckBoxes > 0) return
   panel.lashingScheduled = true
-  const delay = delayS(ctx, settingsOf(ctx, panel).lashingReleaseS)
-  ctx.schedule('HatchLashingReleased', ctx.state.now + delay, { vessels: [panel.vesselId], equipment: [panel.id] }, {
-    vesselId: panel.vesselId,
-    bay: panel.bay,
-    panelId: panel.id,
-    delayS: delay,
-  })
+  startLashing(ctx, panel, 'release')
 }
 
 /** A deck box left (`-1`) or entered (`+1`) the slot at `bay`/`row`: keep the panel's count and maybe start its release. */
@@ -150,9 +172,10 @@ export function waitForHatch(ctx: EngineContext, sts: StsState, panelId: string,
   if (reason === 'securing') sts.hatchWaitPanel = panelId
 }
 
-/** End a crane's hatch wait: add the idle time to the KPIs. */
+/** End a crane's hatch wait: add the idle time to the KPIs. Call it before clearing what the crane waited for. */
 function endWait(ctx: EngineContext, sts: StsState, at: number): void {
   if (sts.hatchWaitSince == null) return
+  craneWaitEnds(ctx.state, sts, at)
   const waited = at - sts.hatchWaitSince
   sts.hatchWaitSince = null
   hatchKpi(ctx, sts.id).waitS += waited
@@ -337,10 +360,11 @@ export const hatchReactors: ReactorMap = {
     const panel = state.hatchPanels[e.payload.panelId]
     panel.status = 'unsecured'
     panel.lashingReleasedAt = e.t
+    endLashing(ctx, panel, 'release', e.payload.delayS)
     for (const sts of Object.values(state.sts)) {
       if (sts.hatchJob?.panelId !== panel.id || !sts.hatchJob.waiting) continue
-      sts.hatchJob.waiting = false
       endWait(ctx, sts, e.t)
+      sts.hatchJob.waiting = false
       if (sts.status === 'idle') continueWork(ctx, sts, e.t)
     }
   },
@@ -426,13 +450,7 @@ export const hatchReactors: ReactorMap = {
     sts.carryingPanel = null
     hatchTotals(ctx).replaces++
     releaseRail(sts)
-    const delay = delayS(ctx, settingsOf(ctx, panel).lashingSecureS)
-    ctx.schedule('HatchSecured', e.t + delay, { vessels: [panel.vesselId], equipment: [panel.id] }, {
-      vesselId: panel.vesselId,
-      bay: panel.bay,
-      panelId: panel.id,
-      delayS: delay,
-    })
+    startLashing(ctx, panel, 'secure')
     const { segments, end } = planSequence(sts, e.t, variation(ctx, sts.id), [
       { axis: 'hoist', to: stsSafeHoist(config, sts.id), profile: config.kinematics.sts.hoistEmpty },
     ], isInstant(ctx))
@@ -451,10 +469,11 @@ export const hatchReactors: ReactorMap = {
     panel.liftedAt = null
     panel.placedOn = null
     panel.cycles++
+    endLashing(ctx, panel, 'secure', e.payload.delayS)
     for (const sts of Object.values(state.sts)) {
       if (sts.hatchWaitPanel !== panel.id) continue
-      sts.hatchWaitPanel = null
       endWait(ctx, sts, e.t)
+      sts.hatchWaitPanel = null
       if (sts.status === 'idle') continueWork(ctx, sts, e.t)
     }
   },

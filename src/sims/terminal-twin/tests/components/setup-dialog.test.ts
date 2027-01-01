@@ -131,6 +131,34 @@ describe('setup dialog', () => {
     expect((await start(w)).yard).toMatchObject({ avoidDigs: true })
   })
 
+  it('lashing teams per ship are without limit by default; a number goes with Start, a broken one does not (#661)', async () => {
+    const w = await mountDialog()
+    await openTab(w, 'yard')
+    const teams = w.get('[data-testid=tt-lashing-teams]')
+    expect((teams.element as HTMLInputElement).value).toBe('')
+    await teams.setValue('1.5')
+    expect(tabButton(w, 'yard').attributes('data-has-error')).toBe('true')
+    await teams.setValue('2')
+    expect(w.text()).toContain('Lashing teams per ship')
+    expect((await start(w)).overrides).toMatchObject({ lashingTeams: 2 })
+  })
+
+  it('clears the lashing teams of a scenario that has them, and hides them without hatch covers (#661)', async () => {
+    const at = async (id: string) => {
+      useTwinStore().choice = { ...useTwinStore().choice, name: id }
+      const w = await mountDialog()
+      await openTab(w, 'yard')
+      return w
+    }
+    const w = await at('hatch-lashing-team')
+    const teams = w.get('[data-testid=tt-lashing-teams]')
+    expect((teams.element as HTMLInputElement).value).toBe('1')
+    await teams.setValue('')
+    expect((await start(w)).overrides).toMatchObject({ lashingTeams: null })
+    w.unmount()
+    expect((await at('asc-1sts-10-boxes-1block')).find('[data-testid=tt-lashing-teams]').exists()).toBe(false)
+  })
+
   it('strict checks is off by default; checking it sets the store and is remembered', async () => {
     const w = await mountDialog()
     await openTab(w, 'advanced')

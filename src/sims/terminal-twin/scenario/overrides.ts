@@ -44,6 +44,8 @@ export interface ScenarioOverrides {
   arrivalStow?: ArrivalStow
   /** Load stowage (#447, `vesselPlanning.loadStowage`): set only when the dialog picks one. */
   loadStowage?: LoadStowage
+  /** Lashing teams per ship (#661, `hatch.lashingTeams`), or null for as many as needed: set only when the dialog changes it. */
+  lashingTeams?: number | null
 }
 
 /** Spec scale limits. */
@@ -86,6 +88,8 @@ export function applyOverrides(base: ScenarioConfig, o: ScenarioOverrides): Scen
   if (o.decisions) config.decisions = JSON.parse(JSON.stringify(o.decisions))
   if (o.arrivalStow !== undefined) config.vesselPlanning = { ...config.vesselPlanning, arrivalStow: o.arrivalStow }
   if (o.loadStowage !== undefined) config.vesselPlanning = { ...config.vesselPlanning, loadStowage: o.loadStowage }
+  if (o.lashingTeams === null) delete config.hatch?.lashingTeams
+  else if (o.lashingTeams !== undefined) config.hatch = { ...config.hatch, lashingTeams: o.lashingTeams }
   if (o.vessels) config.vessels = JSON.parse(JSON.stringify(o.vessels))
   if (o.dwellMedianS !== undefined) {
     const current = (base.transshipment ?? DEFAULT_TRANSSHIPMENT).dwell

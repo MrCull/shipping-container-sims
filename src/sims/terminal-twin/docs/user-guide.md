@@ -321,6 +321,12 @@ Press `B`. The Dashboard explains the whole terminal in plain sentences, and eve
 
 When a run ends, the **Final report** opens. It has the headline figures, highlights such as the hardest-working crane and the longest wait, and tables for cranes, ships, trains, the accuracy of the crane plans and the [decision points](#decision-points).
 
+With a number of **Lashing teams per ship** set, the report has a **Lashing teams** card, for unlashing and for securing:
+
+- **Covers waited for a team** and **Teams at work** are added up over the covers and the teams. Two covers that wait for the same minute count as two minutes, so this is not time the ship lost.
+- **Cranes stood still because no team was free** is what the queue cost the cranes. **Cranes stood still for the rest of the job** is the wait that more teams would not have saved, mostly while the crew was at work on that cover.
+- Whether the ship left later is for the ship table to say: run it again with more teams and compare. One crane can wait while another has the longer job.
+
 **Left unfinished** counts what was still going on at the moment the run stopped: ships that had arrived and not left, trains not yet ready, and trucks in the gate queue and past it, up to the out gate. Ships and trucks still to come are not in it.
 
 **Shuttle driving** shows how far all shuttle carriers of the quay drove empty, and how much that is for each completed trip. A trip with two boxes counts once. The share driven empty is an average of the carriers, each counted alike, so it can fall while the fleet drives farther. Driving to park and trips not finished at the end count as well, so a short run reads a little high. Shuttles and tractors on the land side are not in it.
@@ -488,6 +494,7 @@ Only what the scenario has is shown: one without trucks has no Landside part. Ev
 |---|---|
 | Arrival stow | **Layered (ROB under discharge)**: boxes that stay on board lie under those for this port. **ROB bays**: they have whole bays to themselves |
 | Load stowage | `tier-first`: every bay is filled layer by layer, with later ports and heavy boxes low. `grouped`: boxes of one port and weight together. `round-robin`: one box to each bay in turn |
+| Lashing teams per ship | Empty: every hatch cover is unlashed or secured as soon as it can be. A number, 1 or more: each ship has that many teams of its own, a team does one cover at a time, and the cover that has waited longest is next. Shown where the ships have hatch covers; no effect with the quay on instant. Shifts and walking are left out |
 
 **Subsystem modes**: run a part as **Real**, **Instant** (the same steps, but they take no time) or **Off**, to study the rest without it. The parts are **Quay cranes**, **Berth allocation** and **Yard**.
 
@@ -746,6 +753,7 @@ Small set-ups that each show one behaviour. They start in seconds. Open them wit
 | Stowing 20 ft and 40 ft boxes | Mixed sizes in hold and on deck, and never a 20 ft box on top of a 40. |
 | Stowage by destination and weight | Later ports and heavy boxes go low in each stack. |
 | Hatch covers: full cycle | Deck work, covers off, hold work, covers back on, then deck loading in one bay. |
+| Hatch covers: one lashing team | Two cranes, two hatch covers and one team to unlash them, so one crane waits for the team. |
 | Hatch covers: deck work only | Only deck boxes are worked, so no hatch cover is ever lifted. |
 | Bays that stay on board | A feeder keeps 3 of 7 bays untouched, with hatch covers closed. |
 

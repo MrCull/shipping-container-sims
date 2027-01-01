@@ -971,7 +971,7 @@ export interface HatchPanelState {
   status: HatchPanelStatus
   /** The bay has hold work under this panel, so it will be opened. */
   opens: boolean
-  /** A lashing release is already scheduled for this opening. */
+  /** The lashing release of this opening has been asked for: scheduled, or queued for a team (#661). */
   lashingScheduled: boolean
   lashingReleasedAt: number | null
   liftedAt: number | null
@@ -1100,6 +1100,33 @@ export interface HatchKpiCounters {
   perSts: Record<string, { moves: number; timeS: number; waitS: number }>
 }
 
+/** The two kinds of work of a lashing team on a hatch panel (#661). */
+export const LASHING_WORK = ['release', 'secure'] as const
+export type LashingWork = (typeof LASHING_WORK)[number]
+
+/** One panel's need for a lashing team (#661). At most one per panel, work and cycle. */
+export interface LashingTask {
+  panelId: string
+  work: LashingWork
+  /** `HatchPanelState.cycles` when it was asked for. */
+  cycle: number
+  durationS: number
+  eligibleAt: number
+  /** Null in the queue. */
+  startedAt: number | null
+}
+
+/** The lashing teams of one vessel: their tasks at work, and those waiting, oldest first. */
+export interface LashingPool {
+  active: LashingTask[]
+  queue: LashingTask[]
+}
+
+/** Lashing teams (#661), see `lashing.ts`. */
+export interface LashingKpiCounters extends Record<LashingWork, { done: number; queueS: number; activeS: number; craneWaitS: number; craneTeamWaitS: number }> {
+  perSts: Record<string, { waitS: number; teamWaitS: number }>
+}
+
 export interface KpiCounters {
   movesCompleted: number
   vesselsCompleted: number
@@ -1116,6 +1143,8 @@ export interface KpiCounters {
   loadStowage?: LoadStowageKpiCounters
   /** Hatch moves (TT-R09; present once one has started). */
   hatch?: HatchKpiCounters
+  /** Lashing teams (#661; present with `hatch.lashingTeams` once a panel needed one). */
+  lashing?: LashingKpiCounters
   /** Trucks and the gate (present when the landside is on). */
   landside?: LandsideKpiCounters
 }
@@ -1271,6 +1300,8 @@ export interface SimState {
   hatchPanels: Record<string, HatchPanelState>
   /** Laydown bays in use on the quay (created on first use). */
   hatchLaydown: Record<string, HatchLaydownSite>
+  /** The lashing teams' work by vessel id (#661). Absent until a panel needs a team, and always without `hatch.lashingTeams`. */
+  lashing?: Record<string, LashingPool>
   /** Empties package whose `emptyAllocation` decision is pending (one at a time), or null. */
   emptiesAsking: string | null
   loadOrders: Record<string, LoadOrder>

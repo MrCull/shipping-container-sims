@@ -33,6 +33,8 @@ export interface SetupFields {
   decisions: DecisionsConfig
   modes: Record<'quay' | 'berth' | 'yard', SubsystemMode>
   arrivalStow: ArrivalStow
+  /** Empty = as many as needed. */
+  lashingTeams: number | ''
   loadStowage: LoadStowage
   endFields: EndFields
   shcCount: number
@@ -155,6 +157,7 @@ export function settingsChanges(from: SetupFields, to: SetupFields, c: SettingsC
   group(t('setup.planning.title'), [
     both(t('setup.planning.arrivalStow'), (f) => t(`setup.planning.arrivalStow.${f.arrivalStow}`)),
     both(t('setup.planning.loadStowage'), (f) => f.loadStowage),
+    both(t('setup.planning.lashingTeams'), (f) => (f.lashingTeams === '' ? t('setup.planning.lashingTeams.any') : f.lashingTeams)),
   ])
   group(t('setup.modes.title'), (['quay', 'berth', 'yard'] as const).map((m) => both(t(`setup.modes.${m}`), (f) => t(`setup.modes.${f.modes[m]}`))))
   group(t('setup.end.title'), [
