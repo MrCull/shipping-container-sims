@@ -41,6 +41,7 @@ export interface SetupFields {
   yardBlocks: YardSetup['blocks'][number][]
   ascK: AscKinematics
   ascsPerBlock: 1 | 2
+  avoidDigs: boolean
   startMode: YardStartMode
   startTargetPct: number
   startWarmUpH: number
@@ -139,6 +140,7 @@ export function settingsChanges(from: SetupFields, to: SetupFields, c: SettingsC
     group(t('setup.yard.title'), [
       both(t('setup.yard.blocks'), (f) => f.yardBlocks.length),
       both(t('setup.yard.ascs'), (f) => f.ascsPerBlock),
+      both(t('setup.yard.avoidDigs'), (f) => t(f.avoidDigs ? 'setup.changes.on' : 'setup.changes.off')),
       both(t('setup.yard.start'), (f) => t(`setup.yard.start.${f.startMode}`)),
       to.startMode === 'prefilled' && both(t('setup.yard.targetPct'), (f) => f.startTargetPct),
       to.startMode === 'warmup' && both(t('setup.yard.warmUpH'), (f) => f.startWarmUpH),

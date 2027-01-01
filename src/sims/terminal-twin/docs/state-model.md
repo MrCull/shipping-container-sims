@@ -250,7 +250,7 @@ Geometry (`engine/yardLayout.ts`): `ROW_PITCH_M` 2.9, `BAY_PITCH_M` 6.7 (20 ft b
 `AscJob`: `blockId`, `containerId`, `wtpPadId`, `vesselId`, `allocation` (`waiting`, `asked`, `claimed`, `full`),
 `yardSlotId` (stacking: the claimed slot; retrieve and rehandle: the box being lifted), `claimSeq`, `cleared`,
 `ascId`, `dispatch?`, `kind?` (absent = stack, `retrieve`, `rehandle`), `targetSlotId?` and `forJobId?` (rehandle),
-`rehandle?` (`required`/`full`), `stallId?` and `truckId?` (truck interchange). Details:
+`rehandle?` (`required`/`full`), `digSlotId?` (only with `yard.avoidDigs`), `stallId?` and `truckId?` (truck interchange). Details:
 [subsystems/yard.md](subsystems/yard.md).
 
 ## Landside

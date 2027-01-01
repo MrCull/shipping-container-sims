@@ -7,7 +7,7 @@ import { blockCells } from './yardLayout'
 import type { TransitDirection } from '../scenario/types'
 import { zeroStateS, type ShcOperationalState } from './shcStates'
 import { dwellS, isTerminalCustody } from './transit'
-import type { AppointmentBook, LandsideKpiCounters, LandsideState, SimState, VesselLoadStowage } from './state'
+import type { AppointmentBook, DigCounts, LandsideKpiCounters, LandsideState, SimState, VesselLoadStowage } from './state'
 
 /** Per-decision-point (TOS handler) KPIs. Latencies are per resolved decision. */
 export interface HandlerKpiReport {
@@ -239,6 +239,7 @@ export interface YardKpiReport {
    * earlier, heavier export above lighter); `mixedBay`: a new stack in a bay of other groups only.
    */
   grouping?: { placements: number; mixedStack: number; orderBroken: number; mixedBay: number }
+  digs?: DigCounts
   /**
    * Rehandles (blocker moves, TT-12) against productive ASC moves (stack + retrieve);
    * `perProductiveMove` is null until a productive move is done.
@@ -505,6 +506,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
     boxesInTransit: Object.values(state.ascJobs).filter((j) => j.kind !== 'rehandle' && j.truckId === undefined).length,
     allocationFailures: y.allocationFailures,
     ...(y.grouping ? { grouping: { ...y.grouping } } : {}),
+    ...(y.digs ? { digs: { ...y.digs } } : {}),
     rehandles: {
       total: y.rehandles,
       productiveMoves: y.productiveMoves,

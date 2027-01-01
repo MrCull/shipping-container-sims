@@ -33,6 +33,7 @@ import type {
   TrainState,
   VesselSlotState,
   VesselState,
+  DigCounts,
   WtpPadState,
   YardBlockState,
   YardSlotState,
@@ -70,6 +71,8 @@ export interface SimQuery {
   yardBlocks(): readonly Readonly<YardBlockState>[]
   /** Moves and vessels completed so far: `kpiReport()`'s two counts without building the report, which is dear on a large yard. */
   completed(): { moves: number; vessels: number }
+  /** `kpis.yard.digs` (#657): null unless `yard.avoidDigs` is on. */
+  digCounts(): Readonly<DigCounts> | null
   /** Stacked boxes (a block's, or all). */
   yardSlots(blockId?: string): readonly Readonly<YardSlotState>[]
   yardSlot(id: string): Readonly<YardSlotState>
@@ -160,6 +163,7 @@ export function createQuery(getState: () => SimState, config: ScenarioConfig): S
     ascJobs: () => Object.values(getState().ascJobs),
     yardBlock: (id) => get(getState().yardBlocks, id, 'yard block'),
     yardBlocks: () => Object.values(getState().yardBlocks),
+    digCounts: () => getState().kpis.yard?.digs ?? null,
     completed: () => ({ moves: getState().kpis.movesCompleted, vessels: getState().kpis.vesselsCompleted }),
     yardSlots: (blockId) => (blockId === undefined ? Object.values(getState().yardSlots) : [...(yardIndexOf(getState()).byBlock.get(blockId) ?? [])]),
     yardSlot: (id) => get(getState().yardSlots, id, 'yard slot'),

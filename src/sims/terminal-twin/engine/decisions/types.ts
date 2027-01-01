@@ -192,6 +192,8 @@ export interface YardAllocationRequest extends YardStacks {
    * boxes stack tall and leave stacks free for the filler (which never stands on another group). Never sent outside the pre-fill.
    */
   stackOwnGroup?: true
+  /** `yard.avoidDigs` only (#657): the stacks (indices as in `heights`) being dug out for a ship, any tier; absent when there are none. A preference, never a limit. */
+  digStacks?: number[]
   /** Uniform [0, 1) drawn from the engine's seeded RNG (the only source of randomness for strategies). */
   random: number
 }
@@ -199,6 +201,8 @@ export interface YardAllocationRequest extends YardStacks {
 export interface YardAllocationReply {
   /** Slot (anchor cell `<block>:<bay>-<row>-<tier>`), or null when the block has no room (the box stays on the pad). */
   slotId: string | null
+  /** The slot without `digStacks`, from a strategy that heeds them (#657); absent without any. */
+  usualSlotId?: string
 }
 
 // ── ascDispatch ────────────────────────────────────────────────────────────

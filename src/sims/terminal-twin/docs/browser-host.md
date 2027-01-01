@@ -510,7 +510,7 @@ in the page value), `BlockTable` (every column sorts, both ways: `sortBlocks`).
 - Box colours: `modules/yardBoxColours.ts` and `--tt-box-*` / `.box-*` in `skin.css`. Orange is digging only, and no box colour is one
   that a crane's work has on the same page.
 - How boxes are placed: the strategy of the running config (`yardAllocation`, `rehandleTarget`). The share on their own kind
-  (`ownKind`, by `yardGroupKey`) shows only with `grouped`.
+  (`ownKind`, by `yardGroupKey`) shows only with `grouped`. What `yard.avoidDigs` did (`YardData.digs`) shows only with that setting.
 - Tests: `tests/yard-blocks.test.ts`, `tests/yard-peak-day.test.ts`, `tests/components/info-window.test.ts`,
   `tests/browser/info-window.smoke.ts`.
 

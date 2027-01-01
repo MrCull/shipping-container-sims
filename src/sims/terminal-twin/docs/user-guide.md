@@ -300,6 +300,7 @@ Press `B`. The Dashboard explains the whole terminal in plain sentences, and eve
 
 - The whole yard: a table of all blocks that sorts by any column, what is in the yard, and what takes it away.
 - One block: every box from above, from the side and from the end, what is on its pads and truck bays, and the next boxes to dig out.
+- How new boxes get their place. With **Keep new boxes off digs for ships** on, it also counts the boxes that went elsewhere for it, and those that had no other place.
 - The maps can be coloured by **Digging**, **Stack height**, **Time in yard**, **Type of box** or, with trains, **Leaves by**.
 
 ### Charts
@@ -464,6 +465,7 @@ Only what the scenario has is shown: one without trucks has no Landside part. Ev
 | Water-side pads per row | Places where shuttle carriers hand over, up to 5 |
 | Truck stalls | Places at the truck end, up to 5, or 6 in blocks ten rows wide |
 | Stacking cranes per block | **1 crane** or **2 cranes** |
+| Keep new boxes off digs for ships | An experiment, off by default. While boxes are moved off one that a ship wants, a new box goes to another place in the block if there is one. Works with the yard strategies `grouped` and `nearest-wtp` |
 | Gantry speed | Driving along the block |
 | Trolley speed | Moving the box across the block |
 | Hoist speed, loaded | Lifting with a box |

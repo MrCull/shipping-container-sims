@@ -172,6 +172,11 @@ export interface YardConfig {
    * 0 = loads are fetched only once their ground position is claimed, every log unchanged.
    */
   loadReleaseAhead?: number
+  /**
+   * Keep new boxes off a stack that is being dug out for a ship (#657, experimental): `grouped` and `nearest-wtp` then prefer any other legal
+   * slot of the block, and fall back to their usual one when there is none. Absent or false = off, every log unchanged.
+   */
+  avoidDigs?: boolean
 }
 
 /**

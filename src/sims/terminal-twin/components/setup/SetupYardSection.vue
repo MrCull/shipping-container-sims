@@ -184,6 +184,21 @@ const yardReadout = computed(() => readoutOf(d))
         {{ t('setup.yard.ascsTwo') }}
       </label>
     </div>
+    <label class="unit-choice">
+      <input
+        v-model="d.avoidDigs"
+        type="checkbox"
+        name="yard-avoid-digs"
+        aria-describedby="tt-avoid-digs-hint"
+      >
+      {{ t('setup.yard.avoidDigs') }}
+    </label>
+    <p
+      id="tt-avoid-digs-hint"
+      class="hint"
+    >
+      {{ t('setup.yard.avoidDigsHint') }}
+    </p>
     <div
       class="grid"
       role="radiogroup"

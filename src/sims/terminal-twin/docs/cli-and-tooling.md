@@ -233,7 +233,7 @@ Experiment file (format `terminal-twin-experiment`, version 1):
   driving off and the invariant count; what each one counts: [experiments.md](experiments.md)). Higher is better: `grossMovesPerHour`,
   `netMovesPerHour`, `movesDone`, `vesselsDone`, `trucksCompleted`, `trainMarginS`. Lower is
   better: `meanVesselTurnaroundS` (berth to departure), `meanAnchorageWaitS`, `truckTurnaroundS`, `trucksOutstanding`,
-  `trainBoxesMissed`, `trainsUnfinished`, `shcEmptyTravelRatio`, `shcBusyPct`, `ascUtilisationPct` (less crane time for the same work), `rehandlesPerProductiveMove`, `equipmentIdleS`
+  `trainBoxesMissed`, `trainsUnfinished`, `shcEmptyTravelRatio`, `shcBusyPct`, `ascUtilisationPct` (less crane time for the same work), `stsBoxWaitS`, `ascGantryM`, `rehandlesPerProductiveMove`, `equipmentIdleS`
   (decision-caused, summed over the decision points), `invariantViolations`. Every KPI is reported for every config.
   A KPI that is null for a replicate (subsystem absent) is not compared for that pair.
 - Guards (`guards`, optional): `{ "kpi", "tolerance": { "abs": n } | { "pct": n } }`; a percent tolerance is taken of

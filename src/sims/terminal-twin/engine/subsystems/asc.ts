@@ -35,6 +35,7 @@ import type { EventOf } from '../events'
 import type { PredictedReady } from '../predictions'
 import { type AscJob, type AscState, type AscStatus } from '../state'
 import { parseVesselSlotId } from '../../scenario/vesselClasses'
+import { digOutcome } from '../decisions/yardStrategies'
 import { maybeDispatch, padRoomMayHaveRisen } from './shc'
 import { createLoadShcJob, pumpLoadPrep } from './loadPrep'
 
@@ -181,6 +182,9 @@ export const ascReactors: ReactorMap = {
       dropMetFull(ctx, job)
     } else {
       claimSlot(ctx, job, slotId)
+      const digs = state.kpis.yard?.digs
+      const outcome = digs && digOutcome(e.payload.request, e.payload.reply)
+      if (outcome) digs[outcome]++
       job.allocation = 'claimed'
     }
     pumpAllocation(ctx, job.blockId)
@@ -303,7 +307,10 @@ export const ascReactors: ReactorMap = {
     if (rehandle) {
       // the box has a new address: a retrieval waiting for it follows it
       for (const j of Object.values(state.ascJobs))
-        if (j.kind === 'retrieve' && j.containerId === e.payload.containerId) j.yardSlotId = e.payload.yardSlotId
+        if (j.kind === 'retrieve' && j.containerId === e.payload.containerId) {
+          j.yardSlotId = e.payload.yardSlotId
+          delete j.digSlotId // it stands free now (#657)
+        }
       if (yard) {
         yard.rehandles++
         yard.perBlock[asc.blockId].rehandles++

@@ -224,7 +224,10 @@ const kinds = computed(() => {
         </p>
       </section>
     </div>
-    <FillStrategy :kinds="kinds" />
+    <FillStrategy
+      :kinds="kinds"
+      :digs="data.digs"
+    />
   </div>
 </template>
 

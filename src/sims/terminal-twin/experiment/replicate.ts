@@ -51,10 +51,12 @@ export function executeReplicateHeadless(plan: ReplicatePlan, handlers: Partial<
     sim.runUntil({})
     const summary = summarizeRun(sim)
     const report = sim.kpiReport()
-    const headline = headlineKpis(sim.kpiSeries(), report)
+    const series = sim.kpiSeries()
+    const headline = headlineKpis(series, report)
+    const waits = Object.values(series.series['sts.wait-shc-s']?.entities ?? {}).flatMap((e) => e.total ?? [])
     const invariantViolations = summary.invariants.violations
     return {
-      kpis: readExperimentKpis({ headline, report, trucksLeaving: trucksLeaving(sim.query.trucks()), invariantViolations }),
+      kpis: readExperimentKpis({ headline, report, trucksLeaving: trucksLeaving(sim.query.trucks()), stsBoxWaitS: waits.length > 0 ? waits.reduce((a, b) => a + b, 0) : null, invariantViolations }),
       ...(report.rail ? { trains: trainOutcomes(report.rail, sim.query.trains()) } : {}),
       invariantViolations,
       firstError: summary.firstError ? summary.firstError.message : null,

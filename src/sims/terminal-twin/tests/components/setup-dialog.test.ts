@@ -122,6 +122,15 @@ describe('setup dialog', () => {
     expect((await start(w)).yard).toMatchObject({ ascsPerBlock: 1 })
   })
 
+  it('keeping new boxes off digs is off by default; ticked, it goes with Start (#657)', async () => {
+    const w = await mountDialog()
+    await openTab(w, 'yard')
+    const box = w.get('input[name=yard-avoid-digs]')
+    expect((box.element as HTMLInputElement).checked).toBe(false)
+    await box.setValue(true)
+    expect((await start(w)).yard).toMatchObject({ avoidDigs: true })
+  })
+
   it('strict checks is off by default; checking it sets the store and is remembered', async () => {
     const w = await mountDialog()
     await openTab(w, 'advanced')
