@@ -79,7 +79,7 @@ export const TRUCK_ZONE_CLEARANCE_M = 10
 export const TRUCK_FRONT_M = 9.5
 /** Half the width of a terminal road as drawn (m). */
 export const ROAD_HALF_WIDTH_M = 3.5
-/** Turning radius of a tractor and trailer, at the centre of its box (m): the turnaround, and every corner as drawn (`modules/truckPath.ts`). */
+/** Turning radius of a tractor and trailer, at the centre of its box (m): the turnaround, and every corner as drawn (`engine/truckPath.ts`). */
 export const TRUCK_TURN_RADIUS_M = 12
 /**
  * From a stall centre to the centre line of the manoeuvring lane (m): room to swing round at `TRUCK_TURN_RADIUS_M` clear of

@@ -1,6 +1,6 @@
 # Architecture: layers, folders, data flow, determinism
 
-Checked against ENGINE_VERSION 0.98.0.
+Checked against ENGINE_VERSION 0.100.0.
 
 Read this when you need to know where code belongs, what may import what, how a scenario becomes pixels on screen,
 or what you must not break to keep runs reproducible. It is the map; the loop itself is in
@@ -83,6 +83,8 @@ engine/
 ├── cycleTime.ts        Nominal STS/SHC/ASC cycle readouts for the setup dialog
 ├── predictions.ts      predictedReady: when quay and pad boxes become collectable (SHC pre-dispatch)
 ├── reservations.ts     Conflict-zone time windows: earliestStart, reserve, mergeWindows, overlap checks
+├── truckPath.ts        The curve a truck is drawn along, and the truck on it (the 3D view uses it too)
+├── truckClearance.ts   A truck trip starts when it touches no other planned trip, as trucks are drawn
 ├── laneGraph.ts        Waterside one-way lane graph + shortest paths (cached per config)
 ├── landCarrierGraph.ts Truck places, landside pads and the road of the shuttles that serve trucks (#577)
 ├── railLayout.ts       Track, row of ground places, wagon places (#564)

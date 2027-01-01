@@ -1,6 +1,6 @@
 # Landside: trucks, gate, roads and transfer stalls
 
-Checked against ENGINE_VERSION 0.98.0
+Checked against ENGINE_VERSION 0.100.0
 
 Read this when you change how external trucks arrive, pass the gate, choose and reach a transfer stall, hand boxes
 to the landside ASC and leave, when you tune appointments, holding positions or stall strategies, or when you chase a
@@ -19,6 +19,7 @@ stranded truck): [GLOSSARY.md](../../../../../GLOSSARY.md).
 | Trucks served beside the gate (`handover`): the shuttles' road, pads and truck places | `engine/landCarrierGraph.ts#landCarrierGraphOf`, `#handoverPlaces`, `#blockPadPlace` |
 | Trucks served beside the gate: the shuttles' work and trips | `engine/subsystems/landCarriers.ts#landCarrierReactors` |
 | Truck trip building, reservations | `engine/subsystems/shc.ts#TripBuilder`, `engine/reservations.ts` |
+| Trips planned clear of each other, as trucks are drawn | `engine/truckClearance.ts#clearTruckStart`, `landside.ts#tripStart` |
 | ASC interchange phases | `engine/subsystems/asc.ts` (`AscPickedFromTruck`, `AscDroppedAtStall`) |
 | Rehandle room for picks | `engine/subsystems/rehandle.ts#rehandleRoomFor`, `#admittedPicksKeepRoom` |
 | Stranded truck and deadline | `engine/invariants.ts` (`landside.stranded-truck`, `#invariantDeadline`) |
@@ -247,6 +248,11 @@ routing-to-exit`; tractors of the rail terminal also `routing-to-track at-track`
   soon as the truck stays `QUEUE_GAP_M` 20 m behind the drives planned for the truck in front, and for those on their way to a lane, all the
   way, measured along the curves trucks are drawn on. A truck that turns up right behind another appears that far behind it. A lane may be
   given while the truck still drives up: `TruckState.motion` then holds both drives. Test: `tests/gate-queue.test.ts`, on the trucks as drawn.
+- **Distance past the gate** (`engine/truckClearance.ts`, #622): zones go by a truck's centre, so they miss the cab that sticks out past a set-up point and the
+  trailer that swings round a corner. Every trip from a kiosk, holding position, stall or tractor bay, and of a tractor on its way to a cassette (`tripStart`), is therefore compared, trailer and tractor as
+  drawn (`engine/truckPath.ts`), with all trips already planned, and starts later until it stays `TRUCK_GAP_M` 0.3 m clear of each and its zones are free too. It
+  waits where it stands. A truck that stands with no trip planned is not compared, since waiting would not move it, so every trip gets a start. Skipped in instant
+  mode. Test: `tests/truck-clearance.test.ts`.
 - **Without holding:** after `TruckGateIn` the truck waits at its kiosk (`waiting-for-stall`) and **holds its gate
   lane** until it drives to a stall; `TruckWaitingForStall` marks a wait with no free stall at all. `pumpStalls` serves
   `stallWaiting` in order but skips a truck with no free legal stall, so a truck whose block is full does not hold up

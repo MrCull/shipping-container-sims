@@ -6,7 +6,7 @@
  *   gate lanes  <-  head (0 m)  <-  slots  <-  turn off the access road  <-  slots  <-  where trucks appear
  *                   passing file, `PASSING_FILE_M` to the driver's left: a truck that goes ahead of a blocked head (#184)
  *
- * A place on the way is given in metres before the head. Trucks are drawn cutting the corner (`modules/truckPath.ts`), which
+ * A place on the way is given in metres before the head. Trucks are drawn cutting the corner (`engine/truckPath.ts`), which
  * brings them nearer each other there than the road distance says, and swinging over to their gate lane, which starts before the head:
  * `drawnBeforeM` counts what is left.
  */
@@ -20,7 +20,7 @@ export const QUEUE_GAP_M = 20
 const PASSING_FILE_M = GATE_LANE_W_M + GATE_ISLAND_W_M
 /** A corner drawn as a quarter circle is this much shorter per metre of road. */
 const CORNER_SHARE = Math.PI / 4
-/** The swing over from the queue to a gate lane is drawn over this much road before the head and after it (m): `SIDESTEP_REACH_M` in `modules/truckPath.ts`. */
+/** The swing over from the queue to a gate lane is drawn over this much road before the head and after it (m): `SIDESTEP_REACH_M` in `engine/truckPath.ts`. */
 const LANE_SWING_M = 14
 /** Steps in which a start is put off, and in which a drive is checked (s). */
 const START_STEP_S = 0.25

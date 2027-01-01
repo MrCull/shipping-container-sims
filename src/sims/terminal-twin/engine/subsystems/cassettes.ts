@@ -10,9 +10,9 @@
  */
 import type { EngineContext, ReactorMap } from '../context'
 import { cassetteId, landsideGraphOf } from '../landsideGraph'
-import { earliestStart, reserve } from '../reservations'
+import { reserve } from '../reservations'
 import type { CassetteTractorState, CassetteTrip, RailTractorState, SimState, TruckState } from '../state'
-import { moveCassetteOn, reverseIntoStall, roadDistance, startTrip, driveSpeed } from './landside'
+import { moveCassetteOn, reverseIntoStall, roadDistance, startTrip, driveSpeed, tripStart } from './landside'
 
 /** [A] A tractor needs this long to line up under a cassette and lift it, and to set it down and drive clear (s). */
 export const LIFT_CASSETTE_S = 45
@@ -87,7 +87,7 @@ function sendForCassette(ctx: EngineContext, tractor: CassetteTractorState, truc
   if (tractor.nodeId !== truck.nodeId) reverseIntoStall(ctx, trip, tractor.nodeId, placeId, false)
   trip.dwell(LIFT_CASSETTE_S)
   const windows = trip.windows()
-  const start = earliestStart(state, windows, state.now)
+  const start = tripStart(ctx, tractor, trip, windows)
   const reservations = reserve(state, tractor.id, windows, start)
   tractor.status = 'coming'
   tractor.cassetteId = truck.id

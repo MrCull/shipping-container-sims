@@ -1,13 +1,12 @@
 /**
- * The curve trucks are drawn along (`modules/truckPath.ts`) and the trucks on it, over real engine runs: no jumps, no
+ * The curve trucks are drawn along (`engine/truckPath.ts`) and the trucks on it, over real engine runs: no jumps, no
  * turning on the spot, the trailer behind the cab, and exactly the engine's place wherever a truck stands.
  */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, landsideGraphOf, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M, type MotionSegment } from '../engine'
-import { SceneModel, TRUCK_BOX20_OFFSET_M } from '../modules/sceneModel'
+import { createSimulation, landsideGraphOf, ROAD_HALF_WIDTH_M, TRUCK_FRONT_M, type MotionSegment, BOGIE_M, FRONT_AXLE_M, KINGPIN_M, roundedPath, TRUCK_BOX20_OFFSET_M, truckOnPath } from '../engine'
+import { SceneModel } from '../modules/sceneModel'
 import { TRUCK } from '../modules/equipmentDims'
 import { SHELTER_M, shelterAt } from '../modules/truckPlaceSigns'
-import { BOGIE_M, FRONT_AXLE_M, KINGPIN_M, roundedPath, truckOnPath } from '../modules/truckPath'
 import { presets } from '../terminals/presets'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'

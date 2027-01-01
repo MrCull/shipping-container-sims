@@ -75,6 +75,16 @@ import {
   type MotionSegment,
   type Reservation,
   stsSafeHoist,
+  addToRuns,
+  BOGIE_M,
+  drivenLeg,
+  driveYaw,
+  FRONT_AXLE_M,
+  MAX_STEER_RAD,
+  onRuns,
+  truckLoadOffsetM,
+  type DrivenLeg,
+  type TruckRun,
 } from '../engine'
 import { planCargo } from '../scenario/bayPlan'
 import { isoTypeOf, type ContainerProps } from '../scenario/containerProps'
@@ -82,10 +92,9 @@ import { cameBy, leavesBy } from './carrierKind'
 import { subjectOfBox, type ColourSubject } from './colourBy'
 import type { RobBox } from '../scenario/robBays'
 import { planExportYard } from '../scenario/exportYard'
-import { driveYaw, shcSpawnYaw } from './shcSpawn'
+import { shcSpawnYaw } from './shcSpawn'
 import { crossingRiseM, type LevelCrossing } from './crossingRise'
 import { asideAt, branchM, THROAT_AHEAD_M } from './railThroat'
-import { BOGIE_M, FRONT_AXLE_M, roundedPath, truckOnPath, wrapPi, type PlanPoint, type TruckPath } from './truckPath'
 import type { Berthing } from './cues'
 import { approachS, mooringPose, unmooringPose } from './vesselPassage'
 import type { ContainerSize, ScenarioConfig, VesselConfig } from '../scenario/types'
@@ -227,32 +236,10 @@ export interface ShcPose {
 const TURN_S = 2
 /** A shuttle carrier has its new heading at the latest this far along a spur (m): past that its corner would sweep over a neighbour on the next pad. */
 const SPUR_TURN_M = 4.5
-const MAX_STEER_RAD = (35 * Math.PI) / 180
-
-/** A truck's legs in one direction, one after the other (`addToRun`): `s` = how far into the run a leg starts (m). */
-interface TruckRun {
-  t0: number
-  fwd: 1 | -1
-  start: PlanPoint | null
-  legs: { leg: DriveLeg; s: number }[]
-  length: number
-  /** The curve through the legs, built when first drawn. */
-  path: TruckPath | null
-}
 
 /** One X/Z leg with the heading it was driven at, precomputed on ingest. */
-interface DriveLeg {
-  t0: number
-  t1: number
-  axis: 'x' | 'z'
-  from: number
-  to: number
-  yaw0: number
-  yaw1: number
-  /** +1 driving forwards, -1 backing up (a leg marked `reverse`, or unmarked and turning more than 135° from the heading). */
-  fwd: 1 | -1
+interface DriveLeg extends DrivenLeg {
   odoStart: number
-  seg: MotionSegment
 }
 
 /** Where a truck is (plan view, origin = the centre of the box on its chassis) and how its body is turned. */
@@ -272,7 +259,7 @@ export interface TruckPose {
   travelling: boolean
   /** In the scene: it has arrived at the gate and has not left yet. */
   visible: boolean
-  /** Tractor yaw against the chassis (rad about +Y): the cab leads into a turn and the trailer follows (`truckPath.ts`). */
+  /** Tractor yaw against the chassis (rad about +Y): the cab leads into a turn and the trailer follows (`engine/truckPath.ts`). */
   articulationRad: number
   /**
    * Where the model sits along its heading (m, truck frame): -3.0675 for a 20 ft box, so that box (drawn at the pose
@@ -280,11 +267,6 @@ export interface TruckPose {
    */
   loadOffsetM: number
 }
-
-/** ISO 1161: a single 20 ft box on the front pins of a 40 ft chassis sits 3.0675 m ahead of the 40 ft centre (matches the truck sidecar's `load_20_front`). */
-export const TRUCK_BOX20_OFFSET_M = 3.0675
-/** The most a tractor swings against its chassis (the truck sidecar's `fifth_wheel` travel). */
-export const MAX_ARTICULATION_RAD = (40 * Math.PI) / 180
 
 /** A hatch panel as the scene draws it (TT-R10): centre, size (length along X, width along Z) and the state it is in. */
 export interface HatchPanelPose extends Vec3 {
@@ -716,27 +698,10 @@ export class SceneModel {
     // a truck appears facing its first drive (the access road, #146: north; the terminal road: towards the gate);
     // a shuttle carrier too (#142), so its first move needs no turn on the spot
     const yawPrev = prev ? prev.yaw1 : this.truckIds.includes(shcId) ? (seg.axis === 'x' ? target : Math.PI / 2) : shcSpawnYaw({ axis: seg.axis as 'x' | 'z', from: seg.from, to: seg.to })
-    const turn = wrapPi(target - yawPrev)
-    // #454: a marked leg is backed along tail first whatever the turn; an unmarked one is backed up when it turns more
-    // than 135 degrees (the old rule). Backing up keeps the heading on a straight leg (the body lines up with the leg,
-    // tail first, on any other).
-    const reverse = seg.reverse ?? Math.abs(turn) > (3 * Math.PI) / 4
-    const align = seg.reverse ? wrapPi(target + Math.PI - yawPrev) : 0
-    const delta = !reverse ? turn : Math.abs(align) < 1e-9 ? 0 : align
     const odoPrev = prev ? prev.odoStart + prev.fwd * Math.abs(prev.to - prev.from) : 0
-    list.push({
-      t0: seg.t0,
-      t1: seg.t1,
-      axis: seg.axis as 'x' | 'z',
-      from: seg.from,
-      to: seg.to,
-      yaw0: yawPrev,
-      yaw1: yawPrev + delta,
-      fwd: reverse ? -1 : 1,
-      odoStart: odoPrev,
-      seg,
-    })
-    if (this.truckIds.includes(shcId)) this.addToRun(shcId, list[list.length - 1], prev)
+    const leg = { ...drivenLeg(seg, yawPrev), odoStart: odoPrev }
+    list.push(leg)
+    if (this.truckIds.includes(shcId)) addToRuns((this.truckRuns[shcId] ??= []), leg, prev)
   }
 
   /** Reservations active at `time` (zone → holder). */
@@ -747,21 +712,6 @@ export class SceneModel {
       if (r) active[zone] = r.holder
     }
     return active
-  }
-
-  /**
-   * A truck's run: the legs it drives one after the other in one direction (forwards or in reverse), drawn as one curve
-   * (`truckPath.ts`). A new run starts where it changes direction or sets off round a corner from a stand.
-   */
-  private addToRun(id: string, leg: DriveLeg, prev: DriveLeg | undefined): void {
-    const runs = (this.truckRuns[id] ??= [])
-    const run = runs[runs.length - 1]
-    const along = !prev || (prev.axis === leg.axis && Math.sign(prev.to - prev.from) === Math.sign(leg.to - leg.from))
-    if (run && prev && run.fwd === leg.fwd && (along || Math.abs(prev.t1 - leg.t0) < 1e-6)) {
-      run.legs.push({ leg, s: run.length })
-      run.length += Math.abs(leg.to - leg.from)
-      run.path = null
-    } else runs.push({ t0: leg.t0, fwd: leg.fwd, start: null, legs: [{ leg, s: 0 }], length: Math.abs(leg.to - leg.from), path: null })
   }
 
   /** Where a run starts: its first leg gives one coordinate, the truck's other axis at that moment the other. */
@@ -781,35 +731,6 @@ export class SceneModel {
     if (list.length === 0) return (axis === 'x' ? this.landside?.gate.queueX : this.landside?.gate.spawnZ) ?? 0
     const i = lastAtOrBefore(list, time, (s) => s.t0)
     return i < 0 ? list[0].from : positionAt(list[i], time)
-  }
-
-  /** How far a truck stands ahead of the box centre the engine places (m): behind it with a single 20 ft box, which sits on the front pins. */
-  private truckLoadOffset(id: string): number {
-    // a tractor's box stands in the middle of its trailer whatever its length: it does not go on the public road
-    return this.truckLoad[id] === '20' && !isRailVehicleId(id) ? -TRUCK_BOX20_OFFSET_M : 0
-  }
-
-  /** Where a truck is drawn on its run at `time`, or null before its first. */
-  private truckOnRun(id: string, time: number): ReturnType<typeof truckOnPath> | null {
-    const runs = this.truckRuns[id] ?? []
-    const run = runs[lastAtOrBefore(runs, time, (r) => r.t0)]
-    if (!run?.start) return null
-    const first = run.legs[0].leg
-    if (!run.path) {
-      const points = [run.start]
-      for (const { leg } of run.legs) points.push({ ...points[points.length - 1], [leg.axis]: leg.to })
-      run.path = roundedPath(points, first.yaw0 + (run.fwd === 1 ? 0 : Math.PI))
-    }
-    const { leg, s } = run.legs[lastAtOrBefore(run.legs, time, (l) => l.leg.t0)]
-    const pose = truckOnPath(run.path, s + Math.abs(positionAt(leg.seg, time) - leg.from), run.fwd === 1, MAX_ARTICULATION_RAD, MAX_STEER_RAD, this.truckLoadOffset(id))
-    // a run that does not start the way the truck stands (only a drive from a stand round a corner): it turns on the spot first
-    const off = wrapPi(first.yaw0 - (run.path.at(0).yaw + (run.fwd === 1 ? 0 : Math.PI)))
-    const p = Math.min(1, Math.max(0, (time - first.t0) / Math.max(1e-6, Math.min(TURN_S, (first.t1 - first.t0) * 0.6))))
-    if (Math.abs(off) > 1e-6 && p < 1) {
-      pose.yaw += off * (1 - p * p * (3 - 2 * p))
-      pose.steerRad = -Math.sign(off) * MAX_STEER_RAD * Math.sin(Math.PI * p)
-    }
-    return pose
   }
 
   /** Drop history no longer needed to draw times >= `time` (display time never goes back). */
@@ -882,9 +803,9 @@ export class SceneModel {
     const visible = i >= 0 && list[i].status !== 'gone'
     const drive = this.driveState(id, time)
     const resting = this.drives[id]?.length || this.tractorBay[id] ? drive : { ...drive, yaw: Math.PI / 2 }
-    const loadOffsetM = this.truckLoadOffset(id)
+    const loadOffsetM = truckLoadOffsetM(id, this.truckLoad[id])
     const line = { x: this.truckAxisAt(id, 'x', time), z: this.truckAxisAt(id, 'z', time) }
-    const run = this.truckOnRun(id, time)
+    const run = onRuns(this.truckRuns[id] ?? [], time, loadOffsetM)
     if (!run) return { ...line, ...resting, visible, articulationRad: 0, loadOffsetM }
     const { straight, ...onRun } = run
     // off the corners a truck stands exactly where the engine has it
