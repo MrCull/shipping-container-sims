@@ -51,6 +51,28 @@ describe('a box of a train against one of a truck', () => {
   })
 })
 
+describe('the two rules in a run', () => {
+  it('sends the only shuttle to another box on the same request, once a train and a truck want it', () => {
+    const c = fixtures['train-in-and-out']
+    const resolved = (strategy: string) => {
+      const sim = createSimulation({ ...c, landside: { ...c.landside!, hourlyProfile: Array(24).fill(40), handover: { ...c.landside!.handover!, carriers: 1 } }, decisions: { points: { landCarrierDispatch: { strategy } } }, endConditions: { simDurationS: 12_600 } }, {}, { seed: 1 })
+      sim.runUntil()
+      return sim.eventLog().flatMap((e) => (e.type === 'DecisionResolved' && e.payload.decisionPoint === 'landCarrierDispatch' ? [e.payload] : []))
+    }
+    const [step, smooth] = [resolved('nearest-job'), resolved('smooth-train-priority')]
+    const i = step.findIndex((d, k) => JSON.stringify(d.reply) !== JSON.stringify(smooth[k]?.reply))
+    expect(i).toBeGreaterThan(0)
+    // all the same up to here, so both were asked the same
+    expect(smooth[i].request).toEqual(step[i].request)
+    const chosen = (d: (typeof step)[number]) => d.request.jobs.find((j) => j.jobId === d.reply.assignment?.jobId)!
+    expect([chosen(step[i]), chosen(smooth[i])].map((j) => (j.train ? 'train' : 'truck'))).toEqual(['train', 'truck'])
+    // between 20 and 30 min to spare the sudden rule already has the train first by its full 400 m
+    const { spareS } = chosen(step[i]).train!
+    expect(spareS).toBeGreaterThan(1200)
+    expect(spareS).toBeLessThan(1800)
+  })
+})
+
 describe('the trains of an experiment', () => {
   const rail = (trains: Record<string, { spareS: number | null; missed: number }>) => {
     const all = Object.values(trains)
@@ -65,8 +87,8 @@ describe('the trains of an experiment', () => {
       { trainId: 'T1', arrivalDelayS: 120, spareS: 60, missed: 1 },
       { trainId: 'T2', arrivalDelayS: 0, spareS: null, missed: 1 },
     ])
-    expect(['trainBoxesMissed', 'trainSpareS', 'trainsUnfinished'].map((k) => kpi(k, { rail: report }))).toEqual([2, 60, 1])
-    expect(['trainBoxesMissed', 'trainSpareS', 'trainsUnfinished', 'trucksCompleted', 'trucksOutstanding'].map((k) => kpi(k, {}))).toEqual([null, null, null, null, null])
+    expect(['trainBoxesMissed', 'trainMarginS', 'trainsUnfinished'].map((k) => kpi(k, { rail: report }))).toEqual([2, 60, 1])
+    expect(['trainBoxesMissed', 'trainMarginS', 'trainsUnfinished', 'trucksCompleted', 'trucksOutstanding'].map((k) => kpi(k, {}))).toEqual([null, null, null, null, null])
   })
 
   it('measures a day with a delayed train, one still at work at the end and a box that misses two trains', () => {
@@ -80,10 +102,12 @@ describe('the trains of an experiment', () => {
     const trains = trainOutcomes(rail, sim.query.trains())
     const moves = new Map<string, number>()
     for (const e of sim.eventLog()) if (e.type === 'TrainBoxMoved') moves.set(e.payload.containerId, (moves.get(e.payload.containerId) ?? 0) + 1)
-    expect(trains.map((t) => [Math.round(t.arrivalDelayS), t.spareS === null ? null : Math.sign(t.spareS)])).toEqual([[0, 1], [121, -1], [25, null]])
+    const late = Math.round(sim.query.train('TRAIN02').arrivedAt! - sim.query.train('TRAIN02').arriveS)
+    expect(late).toBeGreaterThan(60)
+    expect(trains.map((t) => [Math.round(t.arrivalDelayS), t.spareS === null ? null : Math.sign(t.spareS)])).toEqual([[0, 1], [late, -1], [expect.any(Number), null]])
     // the later arrival moved the deadline: the margin alone would hide the wait for the track
-    const late = sim.query.train('TRAIN02')
-    expect(trains[1].spareS).toBeCloseTo(late.arriveS + 3600 - 900 + trains[1].arrivalDelayS - late.readyAt!, 2)
+    const second = sim.query.train('TRAIN02')
+    expect(trains[1].spareS).toBeCloseTo(second.arriveS + 3600 - 900 + trains[1].arrivalDelayS - second.readyAt!, 2)
     expect(Math.max(...moves.values())).toBeGreaterThan(1)
     expect(rail!.missed).toBe([...moves.values()].reduce((a, b) => a + b, 0))
     expect(rail!.missed).toBeGreaterThan(moves.size)

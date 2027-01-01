@@ -28,7 +28,7 @@ export interface TrainPair {
   challenger: TrainOutcome | null
 }
 
-/** Every train of the seeds whose two runs are both valid, by seed and train. A run without `trains` is not valid. */
+/** Every train of the seeds whose two runs are both valid, by seed and train. Leave `trains` out for a run that is not valid; a run without rail has none either. */
 export function pairTrains({ configs, baseline, seeds, replicates }: {
   configs: readonly string[]
   baseline: string

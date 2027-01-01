@@ -111,7 +111,7 @@ describe('runExperiment: KPI catalogue, guards and invalid replicates (fake exec
     'trucksCompleted',
     'trucksOutstanding',
     'trainBoxesMissed',
-    'trainSpareS',
+    'trainMarginS',
     'trainsUnfinished',
     'shcEmptyTravelRatio',
     'shcBusyPct',

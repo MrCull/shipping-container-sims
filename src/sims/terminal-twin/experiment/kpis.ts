@@ -92,7 +92,7 @@ export const EXPERIMENT_KPIS: Record<string, ExperimentKpi> = {
     description: 'Boxes that missed the train they were booked on, over the trains that arrived (a box that misses two trains counts twice)',
     read: ({ report }) => report.rail?.missed ?? null,
   },
-  trainSpareS: {
+  trainMarginS: {
     unit: 's',
     direction: 'higher',
     description: 'Mean time the trains were ready before their deadline, below 0 for late. Only trains that got ready: read it with `trainsUnfinished`',

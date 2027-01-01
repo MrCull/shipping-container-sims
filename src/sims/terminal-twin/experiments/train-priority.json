@@ -8,7 +8,7 @@
   "horizonS": 18000,
   "seeds": { "count": 10, "from": 1 },
   "baseline": "step",
-  "primary": { "kpi": "trainSpareS" },
+  "primary": { "kpi": "trainMarginS" },
   "guards": [{ "kpi": "truckTurnaroundS", "tolerance": { "pct": 5 } }, { "kpi": "trainsUnfinished", "tolerance": { "abs": 0 } }],
   "configs": [
     { "name": "step", "strategies": { "landCarrierDispatch": "nearest-job" }, "patch": { "landside": { "appointments": { "windowS": 1800 } }, "rail": { "liftsPerHour": 10 } } },

@@ -4,7 +4,8 @@
  * `../experiment/`, which the browser shares (#653). No file or process work here beyond calling the executor; the CLI is
  * `experimentCli.ts`.
  *
- * Report format `terminal-twin-experiment-report` (version 2 added `guards`; version 3 added `expanded.warmUpS` and `warnings`; version 5 added `trains`).
+ * Report format `terminal-twin-experiment-report` (version 2 added `guards`; version 3 added `expanded.warmUpS` and `warnings`; version 4 added each replicate's
+ * `eventLogHash`; version 5 added `trains`).
  */
 import { arch, cpus } from 'node:os'
 import { ENGINE_VERSION } from '../engine'
@@ -58,7 +59,7 @@ export interface ExperimentReport {
   /** One entry per guard of the file, with a result per non-baseline config. */
   guards: (ExperimentGuard & { direction: KpiDirection; statuses: Record<string, GuardResult> })[]
   droppedSeeds: { config: string; seed: number; reason: string }[]
-  /** With rail: every train of the measured period in both runs of a pair; empty without. */
+  /** With rail: every train of the measured period in both runs of a pair; empty without, or when one side does not report its trains (an older commit, `--before`). */
   trains: TrainPair[]
   notes: string[]
 }

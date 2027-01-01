@@ -28,7 +28,7 @@ Copy one of the checked-in examples in `experiments/`:
 
 | File | Question | Size |
 |---|---|---|
-| [`experiments/train-priority.json`](../experiments/train-priority.json) | `landCarrierDispatch` `smooth-train-priority` against `nearest-job` on the five shuttles that TTI Algeciras shares between trucks and trains. Slower reach stackers make the train short of time, and trucks come by appointment so that both runs of a seed get the same ones. Primary `trainSpareS`, guards `truckTurnaroundS` within 5 % and `trainsUnfinished`. Result: [report](reports/experiment-train-priority-report.md). | 2 configs x 10 seeds x 5 h |
+| [`experiments/train-priority.json`](../experiments/train-priority.json) | `landCarrierDispatch` `smooth-train-priority` against `nearest-job` on the five shuttles that TTI Algeciras shares between trucks and trains. Slower reach stackers make the train short of time, and trucks come by appointment so that both runs of a seed get the same ones. Primary `trainMarginS`, guards `truckTurnaroundS` within 5 % and `trainsUnfinished`. Result: [report](reports/experiment-train-priority-report.md). | 2 configs x 10 seeds x 5 h |
 | [`experiments/train-priority-two-shuttles.json`](../experiments/train-priority-two-shuttles.json) | The same with two shuttles, which compete far more often (same report). | 2 configs x 10 seeds x 5 h |
 | [`experiments/pad-selection-baseline.json`](../experiments/pad-selection-baseline.json) | Strategy study: `wtpPadSelection` `balanced` (the preset's choice) against `nearest-box` on the TTI Algeciras baseline preset. Primary `grossMovesPerHour`, guard `truckTurnaroundS` within 5 %. | 2 configs x 10 seeds x (2 h warm-up + 24 h) |
 | [`experiments/peak-day-change.json`](../experiments/peak-day-change.json) | For `--before`: gross moves per hour on the peak day, guards on truck turnaround and SHC driving. | 2 sides x 8 seeds x 12 h |
@@ -92,7 +92,7 @@ another primary KPI.
 | `trucksCompleted` | trucks | higher | truck visits completed: out of the gate (`landside.trucksOut`) |
 | `trucksOutstanding` | trucks | lower | trucks that have arrived and are not out of the gate at the end, in the queue or past it. Bookings still to come do not count |
 | `trainBoxesMissed` | bookings | lower | `rail.missed`: bookings that missed their train, over the trains that arrived. A box that misses two trains counts twice, so never add it to a number of trains |
-| `trainSpareS` | s | higher | mean of the trains' final margin, `deadlineS - readyAt`, negative for late. Only trains that got ready: a config can raise it by leaving a train unfinished, so read it with the next one and the **Trains** table |
+| `trainMarginS` | s | higher | mean of the trains' final margin, `deadlineS - readyAt`, negative for late. Only trains that got ready: a config can raise it by leaving a train unfinished, so read it with the next one and the **Trains** table |
 | `trainsUnfinished` | trains | lower | trains that arrived and are not ready at the end, those that wait for their checks included |
 | `shcEmptyTravelRatio` | ratio | lower | empty share of SHC travel, mean over the SHCs |
 | `shcBusyPct` | % | lower | share of time the SHCs spend moving (less driving for the same work) |
