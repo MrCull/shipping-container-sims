@@ -13,7 +13,7 @@ import { scenarioDisplayName } from './scenarioPicker'
 /** Where the run's settings came from. A file does not say how it differs from the scenario it names. */
 export type SettingsOrigin = 'shipped' | 'edited' | 'file'
 
-export interface RunSummary {
+export interface RunFigures {
   scenario: string
   settings: SettingsOrigin
   seed: number
@@ -29,16 +29,16 @@ export interface RunSummary {
   endReason: string | null
   hash: string
   headline: HeadlineKpis
-  /** The decision points the run called, and who answered. */
-  handlers: { point: string; handler: string }[]
+  /** The decision points the run called, the strategy set for each, and how many of its calls the fallback answered instead. */
+  handlers: { point: string; handler: string; calls: number; fallbacks: number }[]
 }
 
-export function summariseRun(
+export function figuresOfRun(
   choice: { name: string; edited?: boolean; fromFile?: boolean; seed: number; startDateTime: string },
   info: { status: 'ready' | 'ended' | 'failed'; endReason: string | null; firstError: string | null; eventLogHash: string },
   kpis: KpiReport,
   headline: HeadlineKpis,
-): RunSummary {
+): RunFigures {
   const failed = info.status === 'failed'
   return {
     scenario: choice.name,
@@ -53,19 +53,19 @@ export function summariseRun(
     endReason: failed ? info.firstError : info.endReason,
     hash: info.eventLogHash,
     headline,
-    handlers: Object.entries(kpis.handlers).map(([point, h]) => ({ point, handler: h.handler.replace(/^strategy:/, '') })),
+    handlers: Object.entries(kpis.handlers).map(([point, h]) => ({ point, handler: h.handler.replace(/^strategy:/, ''), calls: h.calls, fallbacks: h.fallbacks })),
   }
 }
 
-export const settingsText = (s: RunSummary): string => t(`report.settings.${s.settings}`)
+export const settingsText = (s: RunFigures): string => t(`report.settings.${s.settings}`)
 
-export function warmUpText(s: RunSummary, fmt: Formatter): string {
+export function warmUpText(s: RunFigures, fmt: Formatter): string {
   if (s.warmUpS === 0) return t('report.copy.noWarmUp')
   return s.inWarmUp ? t('report.copy.inWarmUp', { time: fmt.duration(s.warmUpS) }) : fmt.duration(s.warmUpS)
 }
 
 /** The summary as plain text, one figure a line. Figures without data are left out. */
-export function runSummaryText(s: RunSummary, fmt: Formatter): string {
+export function runSummaryText(s: RunFigures, fmt: Formatter): string {
   const line = (label: string, value: string) => t('report.copy.line', { label, value })
   const name = scenarioDisplayName(s.scenario)
   const start = fmt.dateTime(new Date(s.startDateTime))
@@ -84,7 +84,7 @@ export function runSummaryText(s: RunSummary, fmt: Formatter): string {
     '',
     t('report.headline'),
     ...kpis,
-    ...(s.handlers.length > 0 ? ['', t('report.copy.strategies'), ...s.handlers.map((h) => line(h.point, h.handler))] : []),
+    ...(s.handlers.length > 0 ? ['', t('report.copy.strategies'), ...s.handlers.map((h) => line(h.point, h.fallbacks === 0 ? h.handler : t('report.copy.fellBack', { handler: h.handler, n: fmt.number(h.fallbacks, 0), calls: fmt.number(h.calls, 0) })))] : []),
     '',
     t('report.copy.exact'),
   ].join('\n')

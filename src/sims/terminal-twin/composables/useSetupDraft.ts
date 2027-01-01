@@ -332,7 +332,14 @@ function createSetupDraft() {
       startDate: startDate.value,
     }),
   )
-  const shippedSeed = computed(() => resolveScenario(name.value).seed)
+  /** Null for a run from a file whose scenario this version does not have. */
+  const shippedSeed = computed(() => {
+    try {
+      return resolveScenario(name.value).seed
+    } catch {
+      return null
+    }
+  })
   const shippedStart = computed(() => startDateOf(name.value))
   /** The scenarios with changes, the chosen one included. */
   const changed = computed(() => new Set([...[...store.keptEdits.keys()].filter((n) => n !== name.value), ...(edited.value ? [name.value] : [])]))

@@ -6,6 +6,7 @@
  */
 import { HANDOVER_ID, type AppointmentBook, type EngineEvent, type TruckLegInfo } from '../engine'
 import type { TruckTransactionKind } from '../scenario/types'
+import { percentile } from './frameBenchmark'
 import type { LandWorkData } from './landWork'
 import { blockOfPad, createTruckPlacesReader, placesNow, type TruckPlacesData, type TruckPlacesNow } from './truckPlaces'
 
@@ -424,15 +425,9 @@ export interface MeanVisit {
   trucks: number
   phases: PhaseTimes
   totalS: number
-  /** Arrival at the gate to gate-out (s) that half, and 95 in 100, of these visits did not exceed. */
+  /** Arrival at the gate to gate-out (s) that half, and 95 in 100, of these visits did not exceed, by nearest rank. */
   p50S: number
   p95S: number
-}
-
-/** Nearest rank: the value at place ceil(p x n), counted from 1, of the sorted values (at least one). */
-export function percentile(values: readonly number[], p: number): number {
-  const sorted = [...values].sort((a, b) => a - b)
-  return sorted[Math.max(1, Math.ceil(p * sorted.length - 1e-9)) - 1]
 }
 
 /** The average visit of the trucks that left in the last hour (null when none did). */
@@ -441,8 +436,8 @@ export function meanVisit(book: GateBook): MeanVisit | null {
   if (left.length === 0) return null
   const phases: PhaseTimes = { wait: 0, in: 0, work: 0, out: 0 }
   for (const r of left) for (const p of GATE_PHASES) phases[p] += (r.phases?.[p] ?? 0) / left.length
-  const visits = left.map((r) => r.totalS ?? 0)
-  return { trucks: left.length, phases, totalS: GATE_PHASES.reduce((n, p) => n + phases[p], 0), p50S: percentile(visits, 0.5), p95S: percentile(visits, 0.95) }
+  const visits = left.map((r) => r.totalS ?? 0).sort((a, b) => a - b)
+  return { trucks: left.length, phases, totalS: GATE_PHASES.reduce((n, p) => n + phases[p], 0), p50S: percentile(visits, 50), p95S: percentile(visits, 95) }
 }
 
 /** Something worth knowing, with the list filter that shows its trucks. */

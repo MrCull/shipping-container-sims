@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest'
 import type { HeadlineKpis } from '../engine'
 import { createFormatter } from '../i18n/format'
 import { compareRuns, comparisonWarnings } from '../modules/runComparison'
-import type { RunSummary } from '../modules/runSummary'
+import type { RunFigures } from '../modules/runFigures'
 
 const fmt = createFormatter({ locale: 'en-GB', units: 'metric' })
-const run = (h: Partial<HeadlineKpis>, more: Partial<RunSummary> = {}): RunSummary =>
-  ({ scenario: 'a', seed: 1, warmUpS: 0, inWarmUp: false, measuredS: 3600, failed: false, headline: { movesDone: 0, grossMovesPerHour: null, truckTurnaroundS: null, shcEmptyTravelRatio: null, ...h }, ...more }) as RunSummary
-const changes = (a: RunSummary, b: RunSummary) => Object.fromEntries(compareRuns(a, b, fmt).map((r) => [r.id, r.change]))
+const run = (h: Partial<HeadlineKpis>, more: Partial<RunFigures> = {}): RunFigures =>
+  ({ scenario: 'a', seed: 1, warmUpS: 0, inWarmUp: false, measuredS: 3600, failed: false, headline: { movesDone: 0, grossMovesPerHour: null, truckTurnaroundS: null, shcEmptyTravelRatio: null, ...h }, ...more }) as RunFigures
+const changes = (a: RunFigures, b: RunFigures) => Object.fromEntries(compareRuns(a, b, fmt).map((r) => [r.id, r.change]))
 
 describe('compareRuns', () => {
   it('is this run minus the baseline, a share in percentage points', () => {

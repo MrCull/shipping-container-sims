@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /** Copy run summary (#638): plain text to the clipboard, or a box to copy it from where the browser refuses. */
 import { nextTick, ref } from 'vue'
-import { runSummaryText, type RunSummary } from '../../modules/runSummary'
+import { runSummaryText, type RunFigures } from '../../modules/runFigures'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ run: RunSummary }>()
+const props = defineProps<{ run: RunFigures }>()
 const store = useTwinStore()
 const copied = ref(false)
 /** The text to copy by hand, after the clipboard refused. */

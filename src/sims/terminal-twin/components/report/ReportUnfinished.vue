@@ -6,12 +6,12 @@ import { unfinishedWork } from '../../modules/unfinishedWork'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ kpis: KpiReport; reason: string }>()
+const props = defineProps<{ kpis: KpiReport; trucksLeaving: number; reason: string }>()
 const store = useTwinStore()
 const n = (v: number) => store.fmt.number(v, 0)
 
 const rows = computed(() => {
-  const left = unfinishedWork(props.kpis)
+  const left = unfinishedWork(props.kpis, props.trucksLeaving)
   const out = [{ id: 'ships', label: t('report.unfinished.ships'), value: n(left.ships) }]
   if (left.trains !== null) out.push({ id: 'trains', label: t('report.unfinished.trains'), value: n(left.trains) })
   if (left.trucks !== null) {

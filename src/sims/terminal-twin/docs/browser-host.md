@@ -60,7 +60,7 @@ Requests (`WorkerRequest`):
 
 `QueryKind`: `container containers vessel vessels vesselSlots bayView craneWork quayCranes vesselStatus sts stsList groundPosition shc
 shcList shcJobs wtpPad asc ascList truck trucks hatch hatchList transferStalls yardBlocks yardSlots reservations kpis
-kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
+kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard longestWaits summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
 `dashboard` = `DashboardData { series, timeline (buildTimeline), yard: {id, fillPct}[], landside | null }` in one trip;
 `bayView` = `collectBayViewData`; `vesselStatus` = `collectVesselStatusInput`; `eventLog` = summaries.
 
@@ -286,7 +286,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   file names from `exportFileName`). Closable and reopenable. KPI content: [kpis-and-reports.md](kpis-and-reports.md).
   Its cards live in `components/report/`: `ReportUnfinished` (`modules/unfinishedWork.ts`), `ReportWaits` (worker query
   `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`) and `ReportCopy`. The last two read
-  `finalReport.run`, a `RunSummary` (`modules/runSummary.ts`) taken when the report is made; the pinned one is
+  `finalReport.run`, a `RunFigures` (`modules/runFigures.ts`) taken when the report is made; the pinned one is
   `store.baseline`, which no reset or load clears. A run from a save has `choice.fromFile`, as nothing says how it was edited.
 - The Dashboard (`B` or `tt-dashboard-button`) is the info window, below. Two of its tabs are here: Charts (`ChartsTab.vue`, query
   `dashboard`: group Quay, Horizontal transport, Yard, Landside, TOS handlers; hour or shift bucketing) and Final report
@@ -802,7 +802,7 @@ G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). I
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
 - Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: the guide, setup dialog (with a scenario
-  loaded, not loading), saves, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
+  loaded, not loading), saves, the benchmark's question, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
   selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.
   `AudioControls.vue` swallows the Esc it uses. `tests/escape-order.test.ts`.

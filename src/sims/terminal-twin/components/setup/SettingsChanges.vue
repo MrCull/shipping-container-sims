@@ -9,7 +9,8 @@ const d = useSetupDraft()
 const store = useTwinStore()
 const count = computed(() => d.changes.reduce((n, g) => n + g.changes.length, 0))
 /** Seed and start are not part of the edits that Undo changes takes back: they are named apart. */
-const seedText = computed(() => t(d.seed === d.shippedSeed ? 'setup.changes.seed' : 'setup.changes.seedOwn', { seed: String(d.seed), own: String(d.shippedSeed) }))
+const seedDiffers = computed(() => d.shippedSeed !== null && d.seed !== d.shippedSeed)
+const seedText = computed(() => t(!seedDiffers.value ? 'setup.changes.seed' : 'setup.changes.seedOwn', { seed: String(d.seed), own: String(d.shippedSeed) }))
 const startText = computed(() => {
   const own = store.fmt.dateTime(d.shippedStart)
   return d.startDate && Math.abs(d.startDate.getTime() - d.shippedStart.getTime()) >= 60_000 ? t('setup.changes.start', { own: `${own.date} ${own.time}` }) : ''
@@ -18,15 +19,15 @@ const startText = computed(() => {
 
 <template>
   <details
-    v-if="d.edited"
+    v-if="d.edited || seedDiffers || startText"
     class="changes"
     data-testid="tt-setup-changes"
   >
-    <summary>{{ count === 0 ? t('setup.changes.none') : tCount('setup.changes.title', count, { n: store.fmt.number(count, 0) }) }}</summary>
+    <summary>{{ count === 0 ? t(seedDiffers || startText ? 'setup.changes.seedOnly' : 'setup.changes.none') : tCount('setup.changes.title', count, { n: store.fmt.number(count, 0) }) }}</summary>
     <div class="list">
       <section
-        v-for="g in d.changes"
-        :key="g.title"
+        v-for="(g, i) in d.changes"
+        :key="i"
       >
         <h4>{{ g.title }}</h4>
         <ul>

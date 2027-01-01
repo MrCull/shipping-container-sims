@@ -33,7 +33,8 @@ const rows = computed(() =>
       key: `${w.path}|${w.stage}|${w.containerId}|${w.startS}`,
       id: w.containerId,
       path: t(`report.waits.path.${w.path}`),
-      stage: t(`report.waits.stage.${w.stage}`),
+      // a discharge box that waits at the crane hangs from it, until the quay under it is free
+      stage: t(`report.waits.stage.${w.path === 'discharge' && w.stage === 'sts' ? 'place' : w.stage}`),
       start: `${at.day} ${at.time}`,
       time: store.fmt.duration(w.seconds),
       end: t(w.open ? 'report.waits.open' : 'report.waits.over'),

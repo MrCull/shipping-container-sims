@@ -264,7 +264,7 @@ describe('start screen', () => {
     await strategy.setValue('nearest-job')
     expect(lines()).toEqual([`Count: ${count} 9`, `Strategy: ${was} nearest-job`])
     await scenario('TTI Algeciras, peak day')
-    expect(w.find('[data-testid=tt-setup-changes]').exists()).toBe(false)
+    expect(lines()).toEqual([])
     await scenario('TTI Algeciras baseline')
     expect(lines()).toHaveLength(2)
     await w.get('select[name=dp-strategy-shcDispatch]').setValue(was)
@@ -276,6 +276,8 @@ describe('start screen', () => {
     await w.get('[data-testid=tt-home-undo]').trigger('click')
     await w.get('[data-testid=tt-home-settings]').trigger('click')
     expect(lines()).toEqual([])
+    // the seed is not taken back with the edits, so it is still named
+    expect(w.get('[data-testid=tt-setup-changes] summary').text()).toMatch(/^Only the seed/)
   })
 
   it('a run with changed settings says so to the store, and still shows them when the settings open again', async () => {

@@ -14,7 +14,7 @@ import type { EngineResponse } from '../../modules/engineClient'
 import { makeConfigSave } from '../../persistence/saves'
 import { createEngineHost } from '../../worker/engineHost'
 import type { Delta, EngineInfo, WorkerRequest } from '../../worker/protocol'
-import { boxWaits, type EngineEvent } from '../../engine'
+import { boxWaits, type BoxWait, type EngineEvent } from '../../engine'
 import type { ScenarioChoice } from '../../store/twinStore'
 
 vi.mock('../../modules/engineClient', () => ({
@@ -195,9 +195,42 @@ describe('longest waits (#642)', () => {
     expect(rows.map((r) => r.findAll('td')[4].text() === 'Still waiting')).toEqual(expected.map((x) => x.open))
     await rows[0].get('button').trigger('click')
     expect(store.selectedId).toBe(expected[0].containerId)
+    // the same mounted report, over a reset and a rerun
     await store.reset()
+    await flushPromises()
+    await store.controller()!.runUntil()
+    store.sync()
+    await store.refreshKpis()
+    await flushPromises()
+    expect(w.find('[data-testid=tt-report-waits-find]').exists()).toBe(true)
+    expect(w.find('[data-testid=tt-report-waits] table').exists()).toBe(false)
+  })
+  it('counts an open wait to the end of the run, not to the length measured after a warm-up', async () => {
+    const store = useTwinStore()
+    await endedReport({ moves: 4 }, TRACER)
+    await store.importSaveText(JSON.stringify(makeConfigSave('warm', { ...store.config!, measurementWarmUpS: 100 }, 7)))
     await finish()
-    expect(wrapper!.find('[data-testid=tt-report-waits] table').exists()).toBe(false)
+    expect(store.finalReport!.kpis.warmUp).toMatchObject({ durationS: 100, ended: true })
+    expect(store.finalReport!.kpis.simTimeS).toBeLessThan(store.info!.now)
+    const open = (await store.longestWaits()).filter((x) => x.open)
+    expect(open.length).toBeGreaterThan(0)
+    for (const x of open) expect(x.endS).toBe(store.info!.now)
+  })
+  it('drops an answer that arrives after a reset', async () => {
+    const store = useTwinStore()
+    const w = await endedReport({ moves: 4 }, TRACER)
+    let answer: (rows: BoxWait[]) => void = () => {}
+    const rows = await store.longestWaits()
+    vi.spyOn(store, 'longestWaits').mockReturnValue(new Promise((done) => (answer = done)))
+    await w.get('[data-testid=tt-report-waits-find]').trigger('click')
+    await store.reset()
+    await store.controller()!.runUntil()
+    store.sync()
+    await store.refreshKpis()
+    answer(rows)
+    await flushPromises()
+    expect(w.find('[data-testid=tt-report-waits]').exists()).toBe(true)
+    expect(w.find('[data-testid=tt-report-waits] table').exists()).toBe(false)
   })
   it('says so when no box waited', async () => {
     const w = await endedReport({ simDurationS: 60 }, TRACER)
@@ -227,6 +260,15 @@ describe('copy run summary (#638)', () => {
       expect(copies[0]).toContain(part)
     expect(copies[0]).not.toContain('Truck turnaround')
   })
+  it('says how often the fallback answered in place of the strategy', async () => {
+    const copies: string[] = []
+    clipboard(async (s) => void copies.push(s))
+    const w = await endedReport({ moves: 4 }, TRACER, failing({ errorPct: 100 }))
+    await w.get('[data-testid=tt-report-copy]').trigger('click')
+    await flushPromises()
+    expect(copies[0]).toMatch(/stsGroundPosition: \S+ \(the fallback answered \d+ of \d+ calls\)/)
+    expect(copies[0]).toMatch(/Gross moves\/h: \d/)
+  })
   it('offers the text to copy by hand when the clipboard refuses, and says the settings came from a file', async () => {
     clipboard(() => Promise.reject(new Error('no')))
     const store = useTwinStore()
@@ -239,6 +281,18 @@ describe('copy run summary (#638)', () => {
     const value = (w.get('[data-testid=tt-report-copy-text]').element as HTMLTextAreaElement).value
     expect(value).toContain('(settings from a file)')
     expect(value).toContain('Seed: 7')
+  })
+})
+
+describe('a run that stopped with an error (#634)', () => {
+  it('can be read against the baseline but not pinned', async () => {
+    const store = useTwinStore()
+    const w = await endedReport({ moves: 4 }, TRACER)
+    await w.get('[data-testid=tt-report-pin]').trigger('click')
+    store.finalReport = { ...store.finalReport!, run: { ...store.finalReport!.run, failed: true } }
+    await flushPromises()
+    expect(w.find('[data-testid=tt-report-pin]').exists()).toBe(false)
+    expect(text(w, 'tt-report-compare-warnings')).toContain('stopped with an error')
   })
 })
 

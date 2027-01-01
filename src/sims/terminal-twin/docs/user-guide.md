@@ -315,13 +315,13 @@ Press `B`. The Dashboard explains the whole terminal in plain sentences, and eve
 
 When a run ends, the **Final report** opens. It has the headline figures, highlights such as the hardest-working crane and the longest wait, and tables for cranes, ships, trains, the accuracy of the crane plans and the [decision points](#decision-points).
 
-**Left unfinished** counts what was still going on at the moment the run stopped: ships that had arrived and not left, trains not yet ready, and trucks in the gate queue and past it. Ships and trucks still to come are not in it.
+**Left unfinished** counts what was still going on at the moment the run stopped: ships that had arrived and not left, trains not yet ready, and trucks in the gate queue and past it, up to the out gate. Ships and trucks still to come are not in it.
 
-**Longest waits of boxes** lists, when you ask for it, the ten times a box stood ready longest before the next machine took it: a yard crane, a shuttle or a quay crane. One box can be in it more than once. It covers the whole run, warm-up included. Click a box to select it.
+**Longest waits of boxes** lists, when you ask for it, the ten times a box stood ready longest for the next machine (a yard crane, a shuttle or a quay crane), or hung from a quay crane with no free place on the quay. One box can be in it more than once. It covers the whole run, warm-up included. Click a box to select it.
 
-In the table of cranes, a **move** is one box and a **cycle** is one trip of the spreader, so two 20 ft boxes lifted together (a **twin lift**) are two moves in one cycle. **Boxes per cycle** is the one divided by the other. A cycle counts when the crane starts it and a move when the box is down, so a run stopped in the middle of a lift can read a little low.
+In the table of cranes, a **move** is one box and a **cycle** is one trip of the spreader, so two 20 ft boxes lifted together (a **twin lift**) are two moves in one cycle. **Boxes per cycle** is the one divided by the other. A cycle counts when the crane starts it and a move when the box is down, so a run stopped in the middle of a lift can read a little low, and one measured after a warm-up a little high.
 
-**Copy run summary** puts the run on the clipboard as a few lines of plain text: scenario, seed, engine version, how long it was measured, why it stopped, the headline figures and the strategies that were used. For the exact settings use [Export config file](#save-load-and-rewind).
+**Copy run summary** puts the run on the clipboard as a few lines of plain text: scenario, seed, engine version, how long it was measured, why it stopped, the headline figures and the strategies that were used, with how often a fallback had to answer. For the exact settings use [Export config file](#save-load-and-rewind).
 
 To see what a setting changed, choose **Pin as baseline**, change the setting and run again. The next final report shows both runs side by side and the change in moves, moves an hour, truck turnaround and how far the carriers drove empty. It says so when the scenario, the seed or the measured period differs. The baseline stays until you replace or clear it, or reload the page. It compares two runs only, so a small change can be chance.
 

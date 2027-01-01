@@ -211,6 +211,7 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
 
       <ReportUnfinished
         :kpis="report.kpis"
+        :trucks-leaving="report.trucksLeaving"
         :reason="heading"
       />
 

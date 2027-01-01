@@ -76,6 +76,15 @@ it('keeps the run, its time, selection and pause when the answer is no, by butto
   expect(start).not.toHaveBeenCalled()
 })
 
+it('leaves a playing run playing', async () => {
+  const store = useTwinStore()
+  store.togglePause()
+  await press('start')
+  await press('keep')
+  expect(store.paused).toBe(false)
+  store.pause()
+})
+
 it('starts the benchmark once when confirmed', async () => {
   await press('start')
   expect(start).not.toHaveBeenCalled()

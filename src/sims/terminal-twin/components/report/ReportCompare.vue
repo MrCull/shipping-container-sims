@@ -2,12 +2,12 @@
 /** The final report's baseline card (#634): pin this run, and read a later run against the pinned one. */
 import { computed } from 'vue'
 import { compareRuns, comparisonWarnings } from '../../modules/runComparison'
-import { settingsText, warmUpText, type RunSummary } from '../../modules/runSummary'
+import { settingsText, warmUpText, type RunFigures } from '../../modules/runFigures'
 import { scenarioDisplayName } from '../../modules/scenarioPicker'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ run: RunSummary }>()
+const props = defineProps<{ run: RunFigures }>()
 const store = useTwinStore()
 
 const isBaseline = computed(() => store.baseline === props.run)
@@ -18,7 +18,7 @@ const warnings = computed(() => (base.value ? comparisonWarnings(base.value, pro
 const facts = computed(() => {
   const b = base.value
   if (!b) return []
-  const row = (label: string, of: (s: RunSummary) => string) => ({ label, baseline: of(b), current: of(props.run) })
+  const row = (label: string, of: (s: RunFigures) => string) => ({ label, baseline: of(b), current: of(props.run) })
   return [
     row(t('report.copy.scenario'), (s) => t('report.copy.scenarioValue', { name: scenarioDisplayName(s.scenario), settings: settingsText(s) })),
     row(t('report.copy.seed'), (s) => String(s.seed)),

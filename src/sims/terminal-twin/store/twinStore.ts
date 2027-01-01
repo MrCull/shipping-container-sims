@@ -42,7 +42,8 @@ import { t, type MessageKey, type MessageParams } from '../i18n/messages'
 import { DEFAULT_SCENARIO_NAME } from '../terminals/catalogue'
 import { startDateOf } from '../modules/startDate'
 import { readLastScenario } from '../modules/lastScenario'
-import { summariseRun, type RunSummary } from '../modules/runSummary'
+import { figuresOfRun, type RunFigures } from '../modules/runFigures'
+import { trucksLeaving } from '../modules/unfinishedWork'
 import { NO_OVERLAYS, type OverlayState } from '../modules/overlays'
 import type { RenderedLivery, SceneStats } from '../modules/sceneRenderer'
 import { CuePlanner } from '../modules/cues'
@@ -106,8 +107,10 @@ export interface FinalReportData extends KpiHeadlineState {
   eventLogHash: string
   /** Plan accuracy per vessel (#288). */
   planAccuracy: PlanAccuracy[]
+  /** Trucks out of the gate and driving off at the end. */
+  trucksLeaving: number
   /** The run in a few figures: to copy, and to pin as the baseline. */
-  run: RunSummary
+  run: RunFigures
 }
 
 /** What the 3D view registers so the dev API can reach it. */
@@ -272,8 +275,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const finalReport = shallowRef<FinalReportData | null>(null)
   const reportOpen = ref(true)
   /** The run pinned in the final report to compare later ones with (#634): kept over resets and new runs, until the page closes. */
-  const baseline = shallowRef<RunSummary | null>(null)
-  function setBaseline(run: RunSummary | null): void {
+  const baseline = shallowRef<RunFigures | null>(null)
+  function setBaseline(run: RunFigures | null): void {
     baseline.value = run
   }
   /** The run is over and the display has reached its end: only Reset and New Scenario remain. */
@@ -600,8 +603,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       kpi.value = markRaw(await c.query<KpiHeadlineState>('kpiHeadline'))
       kpiEvents = eventsAt
       if (c.info.status !== 'ready' && finalReport.value?.eventLogHash !== c.info.eventLogHash) {
-        const [kpis, series, planAccuracy] = await Promise.all([c.query<KpiReport>('kpis'), c.query<KpiSeriesReport>('kpiSeries'), c.query<PlanAccuracy[]>('planAccuracy')])
-        finalReport.value = markRaw({ ...kpi.value, kpis, series, planAccuracy, eventLogHash: c.info.eventLogHash, run: markRaw(summariseRun(choice.value, c.info, kpis, kpi.value.headline)) })
+        const [kpis, series, planAccuracy, trucks] = await Promise.all([c.query<KpiReport>('kpis'), c.query<KpiSeriesReport>('kpiSeries'), c.query<PlanAccuracy[]>('planAccuracy'), c.query<TruckState[]>('trucks')])
+        finalReport.value = markRaw({ ...kpi.value, kpis, series, planAccuracy, trucksLeaving: trucksLeaving(trucks), eventLogHash: c.info.eventLogHash, run: markRaw(figuresOfRun(choice.value, c.info, kpis, kpi.value.headline)) })
       }
     } catch {
       // the scenario was replaced meanwhile: the next poll catches up

@@ -6,7 +6,7 @@ import type { HeadlineKpis } from '../engine'
 import type { Formatter } from '../i18n/format'
 import { t, type MessageKey } from '../i18n/messages'
 import { kpiFormat } from './kpiStrip'
-import type { RunSummary } from './runSummary'
+import type { RunFigures } from './runFigures'
 
 interface Measure {
   id: 'moves' | 'gross' | 'truckTurnaround' | 'shcEmpty'
@@ -47,7 +47,7 @@ function changeText(m: Measure, base: number, now: number, fmt: Formatter): stri
   return t('report.compare.change', { absolute, relative: signed((100 * d) / base, (v) => kpiFormat.pct(fmt, v)) })
 }
 
-export function compareRuns(base: RunSummary, now: RunSummary, fmt: Formatter): ComparisonRow[] {
+export function compareRuns(base: RunFigures, now: RunFigures, fmt: Formatter): ComparisonRow[] {
   return MEASURES.map((m) => {
     const [b, n] = [m.value(base.headline), m.value(now.headline)]
     const text = (v: number | null) => (v === null ? t('unit.none') : m.format(fmt, v))
@@ -56,7 +56,7 @@ export function compareRuns(base: RunSummary, now: RunSummary, fmt: Formatter): 
 }
 
 /** Why the two runs may not be a fair comparison; empty when nothing stands out. */
-export function comparisonWarnings(base: RunSummary, now: RunSummary): MessageKey[] {
+export function comparisonWarnings(base: RunFigures, now: RunFigures): MessageKey[] {
   const out: MessageKey[] = []
   if (base.scenario !== now.scenario) out.push('report.compare.differs.scenario')
   if (base.seed !== now.seed) out.push('report.compare.differs.seed')

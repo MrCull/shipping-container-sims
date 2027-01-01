@@ -105,4 +105,11 @@ describe('boxWaits', () => {
     expect(r.paths.discharge.meanS.horizontal).toBe(125)
     expect(r.top).toEqual([expect.objectContaining({ containerId: 'D5', stage: 'horizontal', seconds: 240 })])
   })
+
+  it('puts tied waits in order of start, then box, and cuts an open wait at the end given', () => {
+    const at = (t: number, box: string) => ev(t, 'StsGrounded', { stsId: 'S1', containerId: box })
+    const gone = (t: number, box: string) => ev(t, 'ShcPicked', { shcId: 'H1', containerId: box })
+    const top = boxWaits([at(0, 'C'), at(5, 'B'), at(5, 'A'), at(8, 'D'), gone(10, 'C'), gone(15, 'B'), gone(15, 'A')], 40).top
+    expect(top.map((w) => [w.containerId, w.seconds, w.open])).toEqual([['D', 32, true], ['C', 10, false], ['A', 10, false], ['B', 10, false]])
+  })
 })
