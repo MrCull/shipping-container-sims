@@ -21,6 +21,12 @@ export const paramKey = (dp: DecisionPointId, name: string): string => `${dp}.${
 
 export const strategyOf = (decisions: DecisionsConfig, dp: DecisionPointId): string => decisions.points?.[dp]?.strategy ?? strategies[dp].default
 
+/** A param as set by hand or by the scenario; undefined where the strategy's default counts. */
+export const setParam = (decisions: DecisionsConfig, dp: DecisionPointId, name: string): number | undefined => decisions.points?.[dp]?.params?.[name]
+
+/** A param in full, as a small difference counts too (20 is more decimals than a number has). */
+export const paramNumber = (fmt: Formatter, value: number): string => fmt.number(value, 20)
+
 /** Every param the strategy declares, offered or not. */
 export function declaredParams(dp: DecisionPointId, strategy: string): Readonly<Record<string, StrategyParamSpec>> {
   return strategies[dp].strategies[strategy]?.params ?? {}
@@ -47,7 +53,7 @@ export function tunableParams(decisions: DecisionsConfig, texts: ParamTexts, dp:
     .filter(([name]) => name in OFFERED)
     .map(([name, spec]) => {
       const typed = texts[paramKey(dp, name)]
-      const set = decisions.points?.[dp]?.params?.[name]
+      const set = setParam(decisions, dp, name)
       return { name, label: paramLabel(name, spec), spec, text: typed ?? String(set ?? spec.default), changed: typed !== undefined || set !== undefined }
     })
 }
@@ -63,7 +69,7 @@ export function parseParam(text: string, spec: StrategyParamSpec): number | null
 
 export function paramError(text: string, spec: StrategyParamSpec, fmt: Formatter): string | null {
   if (parseParam(text, spec) !== null) return null
-  return t('setup.decisions.paramError', { min: fmt.number(spec.min, 20), max: fmt.number(spec.max, 20), unit: spec.unit })
+  return t('setup.decisions.paramError', { min: paramNumber(fmt, spec.min), max: paramNumber(fmt, spec.max), unit: spec.unit })
 }
 
 /** The decisions with one param set, or without it (null: back to the strategy's default). Everything else stays as it is. */

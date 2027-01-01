@@ -39,10 +39,10 @@ const QUEUED = 'dp-param-wtpPadSelection-BALANCED_QUEUED_M'
 let pinia: Pinia
 let wrapper: VueWrapper | null = null
 
-/** The settings of a scenario, on the Advanced tab. */
-async function open(name = FIXTURE): Promise<VueWrapper> {
+/** The settings of the paired dispatch bench, or of a run of it with other decisions, on the Advanced tab. */
+async function open(decisions?: DecisionsConfig): Promise<VueWrapper> {
   const store = useTwinStore()
-  store.choice = { ...store.choice, name, seed: fixtures[FIXTURE].seed }
+  store.choice = { ...store.choice, name: FIXTURE, seed: fixtures[FIXTURE].seed, overrides: decisions && { decisions } }
   wrapper = mount(SetupDialog, { global: { plugins: [pinia] }, attachTo: document.body })
   await wrapper.get('[data-testid=tt-home-settings]').trigger('click')
   await wrapper.get('[data-testid=tt-setup-tab-advanced]').trigger('click')
@@ -140,18 +140,12 @@ describe('strategy tuning', () => {
   })
 
   it('resets one weight and keeps the other, the latency and a strategy number that has no field', async () => {
-    const w = await open()
-    const d = fixtures[FIXTURE].decisions!
-    const store = useTwinStore()
-    w.unmount()
-    store.choice = { ...store.choice, overrides: { decisions: { points: { ...d.points, yardAllocation: { strategy: 'nearest-wtp', params: { TIER_COST_M: 9 } }, wtpPadSelection: { strategy: 'balanced', latency: { errorPct: 5 } } } } } }
-    wrapper = mount(SetupDialog, { global: { plugins: [pinia] }, attachTo: document.body })
-    await wrapper.get('[data-testid=tt-home-settings]').trigger('click')
-    await field(wrapper, FILL).setValue('3000')
-    await field(wrapper, QUEUED).setValue('0')
-    resetButton(wrapper, FILL).click()
+    const w = await open({ points: { yardAllocation: { strategy: 'nearest-wtp', params: { TIER_COST_M: 9 } }, wtpPadSelection: { strategy: 'balanced', latency: { errorPct: 5 } } } })
+    await field(w, FILL).setValue('3000')
+    await field(w, QUEUED).setValue('0')
+    resetButton(w, FILL).click()
     await flushPromises()
-    const points = (await sent(wrapper))!.points!
+    const points = (await sent(w))!.points!
     expect(points.wtpPadSelection).toEqual({ strategy: 'balanced', latency: { errorPct: 5 }, params: { BALANCED_QUEUED_M: 0 } })
     expect(points.yardAllocation?.params).toEqual({ TIER_COST_M: 9 })
   })
@@ -169,6 +163,14 @@ describe('strategy tuning', () => {
     expect(points.wtpPadSelection).toEqual({ strategy: 'balanced-stack-first', params: { BALANCED_FILL_M: 3000 } })
   })
 
+  it('does not leave the front part of a refused number among the changes', async () => {
+    const w = await open()
+    await field(w, RADIUS).setValue('300')
+    expect(w.get('[data-testid=tt-setup-changes]').text()).toContain('300')
+    await field(w, RADIUS).setValue('300x')
+    expect(w.findAll('[data-testid=tt-setup-changes] li')).toHaveLength(0)
+  })
+
   it('a refused number goes away with its strategy', async () => {
     const w = await open()
     await field(w, RADIUS).setValue('-1')
@@ -181,13 +183,13 @@ describe('strategy tuning', () => {
 
   it('a tuned run comes through export and import as it was, and is the run of the command line', async () => {
     const w = await open()
-    await field(w, RADIUS).setValue('300')
+    await field(w, RADIUS).setValue('300.5')
     const decisions = (await sent(w))!
     resetButton(w, RADIUS).click()
     await flushPromises()
     const untuned = (await sent(w))!
     expect(hashOf({ ...fixtures[FIXTURE], decisions: untuned })).toBe(cliHash())
-    const tuned = cliHash('--param', 'shcDispatch.PAIRING_RADIUS_M=300')
+    const tuned = cliHash('--param', 'shcDispatch.PAIRING_RADIUS_M=300.5')
     expect(tuned).toBeDefined()
     expect(tuned).not.toBe(cliHash())
 
@@ -198,7 +200,7 @@ describe('strategy tuning', () => {
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
     await store.exportToFile('config')
     const saved = await file!.text()
-    expect(JSON.parse(saved).config.decisions.points.shcDispatch.params).toEqual({ PAIRING_RADIUS_M: 300 })
+    expect(JSON.parse(saved).config.decisions.points.shcDispatch.params).toEqual({ PAIRING_RADIUS_M: 300.5 })
     await store.startScenario({ ...store.choice, overrides: undefined }, { autoplay: false })
     expect(await store.importSaveText(saved)).toBe('loaded')
     expect(hashOf(store.config!)).toBe(tuned)

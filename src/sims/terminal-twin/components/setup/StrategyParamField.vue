@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { t } from '../../i18n/messages'
-import { paramError, type TunableParam } from '../../modules/strategyTuning'
+import { paramError, paramNumber, type TunableParam } from '../../modules/strategyTuning'
 import { useTwinStore } from '../../store/twinStore'
 
 /** One number of a decision strategy (#652): a text field, as a number field hides what it cannot read. */
@@ -12,7 +12,7 @@ const store = useTwinStore()
 const id = useId()
 const input = ref<HTMLInputElement | null>(null)
 const error = computed(() => paramError(props.param.text, props.param.spec, store.fmt))
-const number = (n: number): string => store.fmt.number(n, 20)
+const number = (n: number): string => paramNumber(store.fmt, n)
 const range = computed(() => {
   const { min, max, unit, default: own } = props.param.spec
   return t('setup.decisions.paramRange', { min: number(min), max: number(max), default: number(own), unit })

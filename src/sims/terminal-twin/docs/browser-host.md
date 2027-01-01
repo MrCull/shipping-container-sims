@@ -211,8 +211,8 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   `BALANCED_QUEUED_M`) of the chosen strategy, with limits, default, unit and description from the engine registry; the fields
   (`setup/StrategyParamField.vue`, `dp-param-<dp>-<name>`) sit in a fold under the strategy (`tt-tuning-<dp>`). To offer another
   one, add it there with a label and a row in the user guide; `PREDISPATCH_MARGIN_S` is left out, as `queueAreas.predispatchMarginS` sets it
-  too. A valid number goes into `decisions.points.<dp>.params` as typed, in the engine's unit. Other text stays in the draft's
-  `paramTexts`, never in the config, and blocks Start (`validateTuning`, and `setCustomValidity` so the rejected-input path opens the
+  too. A valid number goes into `decisions.points.<dp>.params` as typed, in the engine's unit. Other text takes the param out of the
+  config, stays in the draft's `paramTexts` and blocks Start (`validateTuning`, and `setCustomValidity` so the rejected-input path opens the
   fold). A change of strategy keeps only the params the new one declares (`withStrategy`), since the engine refuses any other.
 - Picker (#145): `setup/ScenarioPicker.vue` with tabs Scenarios (presets, `Small automated` first) and Test benches
   (fixtures under `FIXTURE_GROUPS`), counts from data (`tt-count-scenarios`, `tt-count-benches`; tabs `tt-tab-*`).

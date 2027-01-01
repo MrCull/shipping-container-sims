@@ -8,7 +8,7 @@ import type { YardSetup } from '../scenario/builder'
 import type { ArrivalStow, AscKinematics, LoadStowage, ShcKinematics, StsKinematics, SubsystemMode, VesselConfig, YardStartMode } from '../scenario/types'
 import { VESSEL_CLASSES } from '../scenario/vesselClasses'
 import type { Formatter } from '../i18n/format'
-import { declaredParams, paramLabel, strategyOf } from './strategyTuning'
+import { declaredParams, paramLabel, paramNumber, setParam, strategyOf } from './strategyTuning'
 import { t, tCount, type MessageKey } from '../i18n/messages'
 import type { EndFields } from './endConditions'
 
@@ -182,15 +182,15 @@ function endValue(v: string | number | null, empty: MessageKey): Value {
   return text === '' ? t(empty) : Number(text)
 }
 
-/** The strategy numbers that are set on either side; in full, as a small difference counts too. One the strategy does not take reads as none. */
+/** The strategy numbers that are set on either side. One the strategy does not take reads as none. */
 function paramChanges(from: DecisionsConfig, to: DecisionsConfig, id: DecisionPointId, fmt: Formatter): [label: string, from: Value, to: Value][] {
   const inForce = (d: DecisionsConfig, name: string): Value => {
     const spec = declaredParams(id, strategyOf(d, id))[name]
-    return spec ? fmt.number(d.points?.[id]?.params?.[name] ?? spec.default, 20) : null
+    return spec ? paramNumber(fmt, setParam(d, id, name) ?? spec.default) : null
   }
   const declared = { ...declaredParams(id, strategyOf(from, id)), ...declaredParams(id, strategyOf(to, id)) }
   return Object.entries(declared)
-    .filter(([name]) => [from, to].some((d) => d.points?.[id]?.params?.[name] !== undefined))
+    .filter(([name]) => [from, to].some((d) => setParam(d, id, name) !== undefined))
     .map(([name, spec]) => [paramLabel(name, spec), inForce(from, name), inForce(to, name)])
 }
 

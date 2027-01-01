@@ -60,10 +60,13 @@ function setText(key: string, text: string | null): void {
   texts.value = next
 }
 
-/** A valid number goes into the config at once; the text stays only while it is not that number as written ("200." on the way to 200.5). */
+/**
+ * A valid number goes into the config at once; the text stays only while it is not that number as written ("200." on the way to
+ * 200.5). Anything else takes the number out again, so the 300 of "300x" is not left behind.
+ */
 function typeParam(id: DecisionPointId, p: TunableParam, text: string): void {
   const value = parseParam(text, p.spec)
-  if (value !== null) model.value = withParam(model.value, id, p.name, value)
+  model.value = withParam(model.value, id, p.name, value)
   setText(paramKey(id, p.name), text === String(value) ? null : text)
 }
 
