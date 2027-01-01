@@ -357,6 +357,14 @@ async function submitRunTo(): Promise<void> {
           </div>
         </div>
         <button
+          class="action-btn icon-btn"
+          :title="t('guide.openHint')"
+          data-testid="tt-guide-button"
+          @click="store.setGuideOpen(true)"
+        >
+          <TtIcon name="book" /><span class="action-text">{{ t('guide.open') }}</span>
+        </button>
+        <button
           class="action-btn help-btn"
           :title="t('topbar.shortcuts')"
           :aria-label="t('topbar.shortcuts')"

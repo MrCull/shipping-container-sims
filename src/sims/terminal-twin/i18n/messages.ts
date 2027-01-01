@@ -51,6 +51,12 @@ const en = {
   'sounds.landed': 'Container · landed cue',
   'sounds.hornLarge': 'Vessel horn',
   'sounds.complete': 'Scenario complete',
+  // The user guide: its text is `docs/user-guide.md`, the one text on screen that is not in this catalogue
+  'guide.open': 'Guide',
+  'guide.openHint': 'Everything Terminal Twin does, part by part',
+  'guide.openAll': 'Open the full guide',
+  'guide.contents': 'Contents',
+  'guide.close': 'Close the guide',
   // Root view
   'twin.leaveWarning': 'This run will end. Anything you have not saved is lost.',
   'twin.webglUnavailable': '3D view unavailable: WebGL could not start in this browser. The simulation still runs.',

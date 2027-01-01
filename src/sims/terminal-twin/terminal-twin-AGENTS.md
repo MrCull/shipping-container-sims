@@ -17,6 +17,8 @@ The headless engine covers vessels and berthing, STS cranes and hatch covers, SH
 
 ## Docs
 
+**What the app does, for users: [docs/user-guide.md](docs/user-guide.md)**, shown in the app by the Guide button. A feature a user can see or choose is added there in the same PR (`tests/user-guide.test.ts` checks what it can).
+
 A full doc set for agents lives in [`docs/`](docs/): architecture, data structures, algorithms, every subsystem, decision point and invariant, the tooling, and three optimisation guides. Each file answers one question, cites code as `path#symbol`, and states the `ENGINE_VERSION` it was checked against. Start at the index: **[docs/README.md](docs/README.md)**.
 
 Main entry points:

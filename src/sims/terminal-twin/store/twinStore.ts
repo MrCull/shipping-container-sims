@@ -256,6 +256,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const dashboardBucketing = ref<Bucketing>('hour')
   const dashboardRendered = shallowRef<DashboardRendered | null>(null)
   const helpOpen = ref(false)
+  /** The user guide (`docs/user-guide.md`), over the start screen or a run. */
+  const guideOpen = ref(false)
   const toast = ref<{ id: number; text: string } | null>(null)
   let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -1220,6 +1222,11 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     helpOpen.value = open
   }
 
+  function setGuideOpen(open: boolean): void {
+    guideOpen.value = open
+    if (open) helpOpen.value = false
+  }
+
   /** A camera key was pressed: the user steers by hand now, so follow mode (and a pending follow-next-truck) ends. */
   function releaseFollow(): void {
     followNextPending.value = false
@@ -1255,6 +1262,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     if (toastTimer) clearTimeout(toastTimer)
     toast.value = null
     config.value = null
+    guideOpen.value = false
     savesOpen.value = false
     colourByOpen.value = false
     runToOpen.value = false
@@ -1356,6 +1364,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     dashboardBucketing,
     dashboardRendered,
     helpOpen,
+    guideOpen,
     previewingSound,
     enabledSamples,
     sounds,
@@ -1418,6 +1427,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     cameraKeys,
     toggleOverlays,
     setHelpOpen,
+    setGuideOpen,
     setViewPreset,
     attachView,
     dispose,

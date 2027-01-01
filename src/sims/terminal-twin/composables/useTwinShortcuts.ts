@@ -76,6 +76,7 @@ export function useTwinShortcuts(): void {
       phase: store.phase,
       hasScenario: store.hasScenario,
       loading: store.loading,
+      guideOpen: store.guideOpen,
       savesOpen: store.savesOpen,
       colourByOpen: store.colourByOpen,
       runToOpen: store.runToOpen,
@@ -91,6 +92,9 @@ export function useTwinShortcuts(): void {
 
   function closeEscapeTarget(target: EscapeTarget): void {
     switch (target) {
+      case 'guide':
+        store.setGuideOpen(false)
+        break
       case 'setup':
         store.cancelSetup()
         break
@@ -144,6 +148,7 @@ export function useTwinShortcuts(): void {
       return
     }
     if (store.phase !== 'running' || !store.hasScenario) return
+    if (store.guideOpen) return // arrows, Page Up and Down and Space scroll the guide
     // Camera keys are held state (moved each frame by the scene loop), not key repeat.
     const cameraKey = cameraKeyFor(event)
     if (cameraKey) {
