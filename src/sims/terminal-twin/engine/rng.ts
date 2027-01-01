@@ -13,7 +13,8 @@
  * - `reactor`: any other reactor randomness (none today).
  * Side streams kept in their own state, with the salts below: `latency`
  * (`SimState.decisions.rngState`, injected decision latency) and `landside`
- * (`SimState.landside.rngState`, truck arrivals, transactions, dwell). The bay
+ * (`SimState.landside.rngState`, truck arrivals, transactions, dwell).
+ * `attendance` (#658) is drawn once at the start and not kept. The bay
  * plan, pre-fill and container-property streams have their own salts in their
  * modules.
  */
@@ -33,8 +34,8 @@ export function nextRandom(state: number): [number, number] {
 /** A reactor stream: one per STS, one per SHC, decision requests, and the rest. */
 export type RngStream = `sts:${string}` | `shc:${string}` | 'decisions' | 'reactor'
 
-/** A side stream kept in its own state: injected decision latency, and the landside (trucks, transactions, dwell). */
-export type SideStream = 'latency' | 'landside' | 'rail'
+/** A side stream: injected decision latency, the landside (trucks, transactions, dwell) and trains, each kept in its own state; `attendance` is used up at the start. */
+export type SideStream = 'latency' | 'landside' | 'rail' | 'attendance'
 
 /** Any stream `streamSeedState` seeds: a reactor stream or a side stream. */
 export type SeededStream = RngStream | SideStream
@@ -46,6 +47,7 @@ const SALTS: Record<NamedStream, number> = {
   latency: 0x1b873593,
   landside: 0x5bd1e995,
   rail: 0x3c6ef372,
+  attendance: 0x85ebca6b,
   decisions: 0x27d4eb2f,
   reactor: 0x165667b1,
 }

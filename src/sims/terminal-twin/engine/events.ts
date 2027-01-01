@@ -298,8 +298,9 @@ export interface EventPayloads {
    * A truck reached the gate and joined the queue. `transaction` is what it came for; each leg names its box (a drop
    * brings a new box that rides the chassis, a pick collects a box that is in the yard with its dwell elapsed).
    * `fallback` = the drawn transaction could not be served (no eligible box or vessel) and it came to drop an empty.
+   * `windowIndex` = the window it booked, sent only where drivers stray from their booking (#658); elsewhere it is the one it came in.
    */
-  TruckArrived: { truckId: string; transaction: TruckTransactionKind; legs: TruckLegInfo[]; queueLength: number; fallback?: true; appointmentId?: string }
+  TruckArrived: { truckId: string; transaction: TruckTransactionKind; legs: TruckLegInfo[]; queueLength: number; fallback?: true; appointmentId?: string; windowIndex?: number }
   /** The gateLaneAssignment decision gave the head of the queue a free inbound lane; it drives to the kiosk. */
   TruckGateStarted: { truckId: string; laneId: string; queueWaitS: number; queueLength: number }
   /** Gate processing is done (the truck is in); a transfer stall is allocated next. */

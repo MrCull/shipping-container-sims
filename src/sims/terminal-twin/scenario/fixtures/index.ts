@@ -12,6 +12,7 @@ import truckGateQueue from './truck-gate-queue.json'
 import hatchCoverCycle from './hatch-cover-cycle.json'
 import hatchDeckOnly from './hatch-deck-only-no-open.json'
 import truckAppointmentWindows from './truck-appointment-windows.json'
+import truckAttendance from './truck-attendance.json'
 import truckHoldingOverflow from './truck-holding-overflow.json'
 import trainDoubleStacked from './train-double-stacked.json'
 import trainInAndOut from './train-in-and-out.json'
@@ -74,6 +75,7 @@ export const fixtures: Record<string, ScenarioConfig> = {
   'hatch-cover-cycle': hatchCoverCycle as ScenarioConfig,
   'hatch-deck-only-no-open': hatchDeckOnly as ScenarioConfig,
   'truck-appointment-windows': truckAppointmentWindows as ScenarioConfig,
+  'truck-attendance': truckAttendance as ScenarioConfig,
   'truck-holding-overflow': truckHoldingOverflow as ScenarioConfig,
   'train-in-and-out': trainInAndOut as ScenarioConfig,
   'train-double-stacked': trainDoubleStacked as ScenarioConfig,

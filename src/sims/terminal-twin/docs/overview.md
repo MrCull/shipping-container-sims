@@ -42,7 +42,7 @@ Presets (`terminals/presets.ts#presets`):
 `TTI_BAYS` (45) is derived from 28,647 TEU / (16 x 8 x 5): an assumption (`terminals/tti-algeciras/constants.ts`).
 Vessel volumes scale with `terminals/tti-algeciras/days.ts#TTI_MOVES_SCALE` (1 since #222), which needs
 `TTI_YARD_RESERVE` 0.1 (stacks kept free so a dig always finds room) and `TTI_LOAD_RELEASE_AHEAD` 4. Fixtures
-(`scenario/fixtures/definitions.ts`, 31 with goldens) are small hand-placed scenarios, one per behaviour.
+(`scenario/fixtures/definitions.ts`, 41 with goldens) are small hand-placed scenarios, one per behaviour.
 
 ## Entities at a glance
 
@@ -115,8 +115,8 @@ From the knowledge base "Sim deviations" section, plus engine rules that are sim
 2. Internal slot ids stay (`B01:03-5-2` yard, `V001:03-04-05a` vessel); maritime notation is display only
    (`modules/locationNotation.ts`).
 3. No 40-on-20 exception on board: the sim never stows a 40 on a 20 (`stowage.order` invariant).
-4. No ANPR and no early/late truck handling: identification is a fixed kiosk time; appointments are honoured, or a
-   window cap delays or rejects them.
+4. No ANPR: identification is a fixed kiosk time. Drivers keep to their appointment, unless a scenario lets them come early, late or not at all
+   by made-up numbers (#658). There is no grace period, rebooking or fine.
 5. Reefers need a plug: a share of full boxes (`cargo.reeferShare`) stand only beside the reefer racks at the truck end of a
    block (`BlockConfig.reeferRacks`, #565, the TTI presets) or in its `poweredRows`, at most
    `engine/yardLayout.ts#REEFER_MAX_TIERS` (4) high. The share of the TTI presets (8 %) is an assumption.

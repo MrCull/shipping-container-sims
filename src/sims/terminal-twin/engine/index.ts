@@ -38,6 +38,7 @@ export type {
   TransferStallState,
   HoldingPositionState,
   LandsideState,
+  Appointment,
   AppointmentBook,
   YardBlockState,
   YardSlotState,
@@ -117,7 +118,7 @@ export { placeOnTrain, trainPlanProblems, trainWagons } from './trainPlan'
 export type { PlacedBox, TrainBoxToPlace, TrainWagons } from './trainPlan'
 export type { LandCarrierGraph, LandCarrierNode, LandPadLayout } from './landCarrierGraph'
 export { truckPositionAt } from './subsystems/landside'
-export { appointmentCap, appointmentWindowS, planAppointments, swapImpossibleJobs, type JobSupply } from './appointments'
+export { appointmentCap, appointmentWindowS, ATTENDANCES, attendanceOf, attendancePlan, countAttendance, driversStray, planAppointments, strayingOf, swapImpossibleJobs, type Attendance, type AttendanceCounts, type JobSupply } from './appointments'
 export type { Reservation } from './reservations'
 export type { ShcPhasePayload, AscPhasePayload, TruckLegInfo } from './events'
 export { defaultHandlers } from './handlers'

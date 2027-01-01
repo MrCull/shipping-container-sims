@@ -836,6 +836,24 @@ const fixtureEntries: Record<string, FixtureDefinition> = {
       .build(),
   },
 
+  /** #658: the appointment windows terminal with drivers who come early, late or not at all, and one slow gate lane, so that the queue makes some late who came in time. The numbers are made up, not observed. */
+  'truck-attendance': {
+    group: 'gate',
+    name: 'Trucks: early, late and no-shows',
+    summary: 'Drivers stray from their booking: up to 20 minutes early, 30 late, and 1 in 10 stays away.',
+    description: 'The same bookings as in "Trucks: appointment windows", but drivers come up to 20 minutes before or 30 minutes after the time planned for them, and one in ten does not come. One slow gate lane makes a queue. These numbers are made up, not observed.',
+    watch: 'Open the gatehouse to see who kept to the booking, and who came in time but was held up by the queue.',
+    build: () => {
+      const config = fixtureEntries['truck-appointment-windows'].build()
+      return {
+        ...config,
+        name: 'truck-attendance',
+        description: 'Booked trucks that come early, late or not at all',
+        landside: { ...config.landside!, gate: { inLanes: 1, outLanes: 2, inProcessingS: 130, outProcessingS: 20 }, appointments: { ...config.landside!.appointments, maxEarlyS: 1200, maxLateS: 1800, noShowProbability: 0.1 } },
+      }
+    },
+  },
+
   /**
    * TT-R16 stall admission and holding: the gate-queue terminal (2 transfer stalls) with 2 holding positions. A burst
    * of 10 trucks 5 s apart: the first two are admitted with a reserved stall, the next two wait in the holding

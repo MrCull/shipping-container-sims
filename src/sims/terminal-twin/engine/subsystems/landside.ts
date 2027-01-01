@@ -45,8 +45,9 @@ import {
 } from '../landsideGraph'
 import { arrivalDrive, currentMotion, isAhead, moveUpDrive, restAt, type QueueDrive } from '../gateQueue'
 import { earliestStart, mergeWindows, reserve, startFinder, type WindowSpec } from '../reservations'
-import { nextRandom } from '../rng'
+import { nextRandom, streamSeedState } from '../rng'
 import type {
+  Appointment,
   CassetteTractorState,
   AscJob,
   CassetteTrip,
@@ -83,7 +84,7 @@ import type { ContainerSize, LandsideConfig, TruckTransactionKind, VesselConfig 
 import { DEFAULT_LANDSIDE } from '../../scenario/builder'
 import { vesselClass, vesselSlotId } from '../../scenario/vesselClasses'
 import { robStackFloors } from '../../scenario/stackFloors'
-import { appointmentWindowS, planAppointments, type JobSupply } from '../appointments'
+import { appointmentWindowS, attendancePlan, driversStray, planAppointments, type JobSupply } from '../appointments'
 import { maybeDispatchAsc, pumpAllocation } from './asc'
 import { admittedPicksKeepRoom, rehandleRoomFor } from './rehandle'
 import { TripBuilder, blockRoom, waypoints, type Waypoint } from './shc'
@@ -1598,6 +1599,12 @@ export function truckPlaceCleared(ctx: EngineContext, placeId: string): void {
   if (truck && truck.atStallAt !== null && truck.interchangeDoneAt === null && truck.legs.every((l) => l.done)) finishInterchange(ctx, truck)
 }
 
+/** The booking of a truck where drivers stray from theirs (#658), else undefined: elsewhere the book stays as it was made. */
+function bookingOf(state: SimState, id: string | undefined): Appointment | undefined {
+  const book = state.landside?.appointments
+  return book?.maxLateS === undefined || id === undefined ? undefined : book.list.find((a) => a.id === id)
+}
+
 export const landsideReactors: ReactorMap = {
   /** Start the arrival process. */
   ScenarioStarted: (_e, ctx) => {
@@ -1607,7 +1614,18 @@ export const landsideReactors: ReactorMap = {
       // TT-R15: appointment windows replace the Poisson arrivals; every booking is one arrival at its time
       const plan = planAppointments(ctx.config, () => landsideRandom(state), jobSupply(ctx))
       landside(state).appointments = { windowS: appointmentWindowS(ctx.config), capPerWindow: plan.capPerWindow, windows: plan.windows, rejected: plan.rejected, list: plan.appointments }
-      for (const a of plan.appointments) ctx.schedule('TruckArrivalDue', a.arriveAtS, {}, { transaction: a.transaction, appointmentId: a.id })
+      let arrivals: { appointment: Appointment; arriveAtS: number | null }[] = plan.appointments.map((appointment) => ({ appointment, arriveAtS: appointment.arriveAtS }))
+      if (driversStray(ctx.config)) {
+        // #658: a stream of its own, so the plan and every later draw stay as they are
+        let rng = streamSeedState(state.rng.seed, 'attendance')
+        arrivals = attendancePlan(ctx.config, plan.appointments, () => {
+          const [value, next] = nextRandom(rng)
+          rng = next
+          return value
+        })
+        landside(state).appointments!.maxLateS = landsideOf(ctx.config).appointments!.maxLateS ?? 0
+      }
+      for (const { appointment: a, arriveAtS } of arrivals) if (arriveAtS !== null) ctx.schedule('TruckArrivalDue', arriveAtS, {}, { transaction: a.transaction, appointmentId: a.id })
     } else {
       const next = nextPoissonArrival(ctx, 0)
       if (next !== null) ctx.schedule('TruckArrivalDue', next, {}, {})
@@ -1620,6 +1638,8 @@ export const landsideReactors: ReactorMap = {
     const { state } = ctx
     const ls = landside(state)
     const plan = drawTransaction(ctx, e.payload.transaction)
+    const booking = bookingOf(state, e.payload.appointmentId)
+    if (booking) booking.arrivedAtS = e.t
     const id = truckId(++ls.nextTruck)
     const legs = makeLegs(ctx, id, plan.transaction)
     const graph = graphOf(ctx)
@@ -1642,6 +1662,7 @@ export const landsideReactors: ReactorMap = {
       gateInAt: null,
       stallAssignedAt: null,
       booked: e.payload.appointmentId !== undefined,
+      ...(booking ? { appointment: { id: booking.id, windowIndex: booking.windowIndex } } : {}),
       driveS: 0,
       driveSince: null,
       atStallAt: null,
@@ -1675,6 +1696,7 @@ export const landsideReactors: ReactorMap = {
       queueLength: ls.queue.length,
       ...(plan.fallback ? { fallback: true as const } : {}),
       ...(e.payload.appointmentId ? { appointmentId: e.payload.appointmentId } : {}),
+      ...(booking ? { windowIndex: booking.windowIndex } : {}),
     })
     // the next arrival of the Poisson process (scripted trucks were scheduled at the start)
     if (e.payload.transaction === undefined && !landsideOf(ctx.config).appointments) {
@@ -1698,8 +1720,10 @@ export const landsideReactors: ReactorMap = {
   TruckGateStarted: (e, ctx) => {
     const truck = ctx.state.trucks[e.payload.truckId]
     const book = ctx.state.landside?.appointments
+    const booking = bookingOf(ctx.state, truck.appointment?.id)
+    if (booking) booking.gateStartedAtS = e.t
     // TT-R18: a booked truck is delayed when it passes the gate after the end of its window
-    if (truck.booked && book && e.t >= (Math.floor(truck.arrivedAt / book.windowS) + 1) * book.windowS) counters(ctx.state).appointmentsDelayed++
+    if (truck.booked && book && e.t >= ((truck.appointment?.windowIndex ?? Math.floor(truck.arrivedAt / book.windowS)) + 1) * book.windowS) counters(ctx.state).appointmentsDelayed++
     scheduleNext(ctx, truck)
     pumpGate(ctx) // another lane may be free for the next truck
   },

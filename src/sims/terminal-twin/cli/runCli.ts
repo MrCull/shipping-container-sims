@@ -324,6 +324,8 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
     if (ls.holding)
       lines.push(`  holding: ${ls.holding.positions} positions, ${ls.holding.utilisationPct} % used (max ${ls.holding.maxInUse}), ${ls.holding.heldOutside} trucks waited outside`)
     if (ls.appointments) lines.push(`  appointments: ${ls.appointments.booked} booked, ${ls.appointments.moved === undefined ? '' : `${ls.appointments.moved} given another time, `}${ls.appointments.rejected} rejected, ${ls.appointments.swapped} given another job while booking, ${ls.appointments.delayed} delayed`)
+    const kept = ls.appointments?.attendance
+    if (kept) lines.push(`  drivers: ${kept.early} early, ${kept.onTime} on time, ${kept.late} late, ${kept.noShow} no-shows, ${kept.pending} may still come; ${kept.queueMissed} in time but held up by the queue, ${kept.queueOverrun} still waiting after their slot`)
   }
   const rail = s.kpis.rail
   if (rail) {

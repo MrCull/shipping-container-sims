@@ -7,6 +7,7 @@ import { blockCells } from './yardLayout'
 import type { TransitDirection } from '../scenario/types'
 import { zeroStateS, type ShcOperationalState } from './shcStates'
 import { dwellS, isTerminalCustody } from './transit'
+import { attendanceOfBook, type AttendanceCounts } from './appointments'
 import type { AppointmentBook, DigCounts, LandsideKpiCounters, LandsideState, SimState, VesselLoadStowage } from './state'
 
 /** Per-decision-point (TOS handler) KPIs. Latencies are per resolved decision. */
@@ -152,6 +153,8 @@ export interface LandsideKpiReport {
     maxBookedPerWindow: number
     /** Booked trucks that passed the gate after the end of their window (TT-R18). */
     delayed: number
+    /** How the drivers kept their bookings, over the whole run whatever was measured; only where they stray from them (#658). */
+    attendance?: AttendanceCounts
   }
   /** Stall admission and holding (only with `config.landside.holding`, TT-R16). */
   holding?: {
@@ -365,8 +368,9 @@ function railReport(state: SimState): RailKpiReport | undefined {
 }
 
 /** Trucks that have been given a stall (through the gate minus those still waiting for one). */
-function appointmentReport(book: AppointmentBook, k: LandsideKpiCounters): NonNullable<LandsideKpiReport['appointments']> {
+function appointmentReport(book: AppointmentBook, k: LandsideKpiCounters, nowS: number): NonNullable<LandsideKpiReport['appointments']> {
   const moved = book.list.filter((a) => a.askedWindow !== undefined).length
+  const attendance = attendanceOfBook(book, nowS)
   const perWindow = new Map<number, number>()
   for (const a of book.list) perWindow.set(a.windowIndex, (perWindow.get(a.windowIndex) ?? 0) + 1)
   return {
@@ -379,6 +383,7 @@ function appointmentReport(book: AppointmentBook, k: LandsideKpiCounters): NonNu
     swapped: book.list.filter((a) => a.askedFor !== undefined).length,
     maxBookedPerWindow: Math.max(0, ...perWindow.values()),
     delayed: k.appointmentsDelayed,
+    ...(attendance ? { attendance } : {}),
   }
 }
 
@@ -586,7 +591,7 @@ export function buildKpiReport(state: SimState, eventsProcessed: number): KpiRep
           ),
         }
       : {}),
-    ...(state.landside?.appointments ? { appointments: appointmentReport(state.landside.appointments, ls) } : {}),
+    ...(state.landside?.appointments ? { appointments: appointmentReport(state.landside.appointments, ls, state.now) } : {}),
     ...(state.landside && Object.keys(state.landside.holding).length > 0 ? { holding: holdingReport(state.landside, ls, state.now, measuredS) } : {}),
   }
   const dwell = dwellReport(state)

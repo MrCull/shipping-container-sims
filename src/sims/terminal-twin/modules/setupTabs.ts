@@ -48,6 +48,8 @@ export const CHECK_KEY_TABS: Record<string, SetupTab> = {
   'setup.check.importsReady': 'yard',
   'setup.check.startNeedsLandside': 'yard',
   'setup.check.measurementWarmUp': 'yard',
+  'setup.check.attendance': 'yard',
+  'setup.check.attendanceStart': 'yard',
   'setup.check.warmUpOverridden': 'yard',
   'setup.check.modeNoSts': 'yard',
   'setup.check.modeNoBlocks': 'yard',

@@ -100,11 +100,14 @@ export function gateForecast(book: GateBook, config: ScenarioConfig, hours: Fore
   const slots: ForecastSlot[] = []
   if (book.booked) {
     // no bookings are made past the last slot of the book, so there is nothing to say about the time after it
-    for (let slot = book.nowSlot; slot < Math.min(last, book.slots.length); slot++) {
-      slots.push({ ...span(slot), trucks: 0, range: null, jobs: noJobs(), free: Math.max(0, capPerSlot - book.slots[slot].total) })
+    // (but a truck of the last one may still come after it, where drivers stray, #658)
+    const overdue = book.rows.some((r) => r.stage === 'due' && r.slot < book.nowSlot)
+    for (let slot = book.nowSlot; slot < Math.min(last, Math.max(book.slots.length, overdue ? book.nowSlot + 1 : 0)); slot++) {
+      slots.push({ ...span(slot), trucks: 0, range: null, jobs: noJobs(), free: slot < book.slots.length ? Math.max(0, capPerSlot - book.slots[slot].total) : 0 })
     }
     for (const r of book.rows) {
-      const s = r.stage === 'due' ? slots[r.slot - book.nowSlot] : undefined
+      // a truck that missed its slot and may still come is expected now
+      const s = r.stage === 'due' ? slots[Math.max(0, r.slot - book.nowSlot)] : undefined
       if (!s) continue
       s.trucks++
       s.jobs[r.job]++

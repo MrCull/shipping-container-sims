@@ -102,6 +102,7 @@ Four more buttons sit under Start: **Settings** ([change anything about the run]
 - Trucks come to drop off an export or an empty, collect an import or an empty, or do both in one visit. How many come depends on the hour of the day.
 - They queue and move up, check in at a kiosk (40 seconds), go to their place, reverse in, are served, and drive out past another kiosk (20 seconds).
 - With bookings, each time slot takes a set number of trucks. A truck that finds its slot full gets the nearest one with room within 4 hours, or is turned down, and a truck whose job is not possible gets another.
+- In a scenario file or with `--patch`, `landside.appointments` can let drivers stray from their booking: `maxEarlyS` and `maxLateS` (whole seconds) and `noShowProbability` (0 to 1). The bookings stay the same. It needs a yard that starts with boxes.
 - With waiting places, a truck is let in when there is a place for it. The rest wait outside, and a truck that can be served may pass one that cannot.
 - At TTI today, trucks stop beside the gate and shuttle carriers bring their boxes. At the other terminals they back in at the end of a yard block.
 - Past the gate, a truck sets off only when its whole way is clear of the other trucks on the move.
@@ -275,6 +276,8 @@ Click the gatehouse, or **Truck bookings** in the bottom bar. Only terminals wit
 
 The Overview gives the average visit of the trucks that left in the last hour, and beside it what half of them (**P50**) and 95 % of them (**P95**) stayed within, as an average hides the slowest. A visit runs from arriving at the gate to leaving, the queue included.
 
+Drivers keep to their bookings, except where a scenario says they stray from them, such as the test bench **Trucks: early, late and no-shows**. The Overview then also counts who came **early**, **in their slot**, **late**, **did not come** or **may still come**. Together these are all the bookings. It goes by the time the truck turns up, so a truck that was in time but got its turn at the gate after its slot is the queue's doing, and is counted apart. The window calls a truck a no-show only once it can no longer come, and never says beforehand who will stay away. How far drivers stray is made up, not observed.
+
 Where trucks are served beside the gate, the window also shows every truck place, and what the truck on it is waiting for. In a scenario without bookings, the figures for the hours ahead are estimates, and the window says so.
 
 ## Dashboard
@@ -322,7 +325,7 @@ When a run ends, the **Final report** opens. It has the headline figures, highli
 
 **Shuttle driving** shows how far all shuttle carriers of the quay drove empty, and how much that is for each completed trip. A trip with two boxes counts once. The share driven empty is an average of the carriers, each counted alike, so it can fall while the fleet drives farther. Driving to park and trips not finished at the end count as well, so a short run reads a little high. Shuttles and tractors on the land side are not in it.
 
-**Truck bookings and visits** keeps two things apart. Bookings are all those made, also for the warm-up and for times after the end of the run, and say nothing about whether the truck has come: how many were made, how many of those were **moved** to another time slot or given **another job** because the first could not be done, and how many requests were **refused**. One booking can be both moved and changed. Visits are the trucks that left through the gate in the measured period, and the arrivals that brought an empty because their job could not be done by then. Without bookings only the visits are there.
+**Truck bookings and visits** keeps two things apart. Bookings are all those made, also for the warm-up and for times after the end of the run, and say nothing about whether the truck has come: how many were made, how many of those were **moved** to another time slot or given **another job** because the first could not be done, and how many requests were **refused**. One booking can be both moved and changed. Visits are the trucks that left through the gate in the measured period, and the arrivals that brought an empty because their job could not be done by then. Without bookings only the visits are there. Where drivers stray from their bookings, a third part says how they kept them, over the whole run.
 
 **Longest waits of boxes** lists, when you ask for it, the ten times a box stood ready longest for the next machine (a yard crane, a shuttle or a quay crane), or hung from a quay crane with no free place on the quay. One box can be in it more than once. It covers the whole run, warm-up included. Click a box to select it.
 
@@ -752,6 +755,7 @@ Small set-ups that each show one behaviour. They start in seconds. Open them wit
 | Trucks: drop and pick in one visit | One truck leaves an export and collects an import. |
 | Trucks: queue at a one-lane gate | A burst of 14 trucks fills the gate queue and the transfer stalls. |
 | Trucks: appointment windows | Trucks book 30 minute windows, and a bunched window hits its cap. |
+| Trucks: early, late and no-shows | Drivers stray from their booking: up to 20 minutes early, 30 late, and 1 in 10 stays away. |
 | Trucks: holding area overflow | Ten trucks arrive at once. Two fit in holding, the rest wait outside. |
 | Trucks: served beside the gate | Trucks stop beside the gate. Shuttles bring and fetch their boxes. |
 | Train: boxes in and out | A train brings boxes and takes others away. |
