@@ -127,9 +127,9 @@ Three more buttons sit under Start: **Settings** ([change anything about the run
 
 ## Moving around
 
-The bar at the bottom has camera views: **Quay**, **Yard**, **Gate**, **Trains** and **Overview**. Gate and Trains are there only if the terminal has them.
+The bar at the bottom has camera views: **Quay**, **Yard**, **Gate**, **Trains** and **Overview**. Only those the scenario has something to show in are there: **Yard** needs yard blocks, **Gate** needs road trucks and **Trains** needs a track.
 
-**Follow next truck** selects the next truck to arrive and follows it from the gate until it leaves. To follow anything else, select it and press `F` or **Follow** in the inspector. You can turn and zoom with the mouse while you follow. Moving the camera away stops it.
+**Follow next truck** selects the next truck to arrive and follows it from the gate until it leaves. It is there only where trucks come by road. To follow anything else, select it and press `F` or **Follow** in the inspector. You can turn and zoom with the mouse while you follow. Moving the camera away stops it.
 
 With a mouse, drag with the left button to turn, drag with the right button to move, scroll to zoom and double click to go somewhere. All keys are under [Keyboard shortcuts](#keyboard-shortcuts).
 
@@ -154,6 +154,7 @@ The top bar shows the time, the date and how long the run has lasted.
 - **Speed**: 1, 2, 5, 10, 30, 60, 120, 300, 600, 1,200, 1,800 or 3,600 times real time. If your computer cannot keep up, the bar shows the speed you are really getting.
 - **Step**: go to the next single event. Useful with the [event feed](#event-feed-and-breakpoints).
 - **Run to…**: jump to a time you enter, or to the **Next vessel departure**. The run is worked out at full speed without drawing it.
+- **Run to…** can also stop at the next event of a kind: **Next rehandle** where there is a yard, **Next train arrival** where trains come, and **Next TOS failure** where you have set [replies to fail](#decision-points) or to come too late. It stops there, paused, with the event open in the Inspector. One of your own breakpoints that comes first stops it too. If the run ends before the event, a message says so and the final report opens as usual.
 - **Reset**: back to the start with the same seed.
 - **New Scenario**: choose another one.
 
@@ -317,9 +318,15 @@ When a run ends, the **Final report** opens. It has the headline figures, highli
 
 **Left unfinished** counts what was still going on at the moment the run stopped: ships that had arrived and not left, trains not yet ready, and trucks in the gate queue and past it, up to the out gate. Ships and trucks still to come are not in it.
 
+**Shuttle driving** shows how far all shuttle carriers of the quay drove empty, and how much that is for each completed trip. A trip with two boxes counts once. The share driven empty is an average of the carriers, each counted alike, so it can fall while the fleet drives farther. Driving to park and trips not finished at the end count as well, so a short run reads a little high. Shuttles and tractors on the land side are not in it.
+
+**Truck bookings and visits** keeps two things apart. Bookings are over the whole run, warm-up included, and say nothing about whether the truck has come: how many were made, how many of those were **moved** to another time slot or given **another job** because the first could not be done, and how many requests were **refused**. One booking can be both moved and changed. Visits are the trucks that left through the gate in the measured period, and the arrivals that brought an empty because their job could not be done by then. Without bookings only the visits are there.
+
 **Longest waits of boxes** lists, when you ask for it, the ten times a box stood ready longest for the next machine (a yard crane, a shuttle or a quay crane), or hung from a quay crane with no free place on the quay. One box can be in it more than once. It covers the whole run, warm-up included. Click a box to select it.
 
 In the table of cranes, a **move** is one box and a **cycle** is one trip of the spreader, so two 20 ft boxes lifted together (a **twin lift**) are two moves in one cycle. **Boxes per cycle** is the one divided by the other. A cycle counts when the crane starts it and a move when the box is down, so a run stopped in the middle of a lift can read a little low, and one measured after a warm-up a little high.
+
+In the table of plan accuracy, **Finish against plan** says how much earlier or later the cranes finished a ship than their plan predicted when it was made. It is not the error of the single starts, which has a column of its own.
 
 **Copy run summary** puts the run on the clipboard as a few lines of plain text: scenario, seed, engine version, how long it was measured, why it stopped, the headline figures and the strategies that were used, with how often a fallback had to answer. For the exact settings use [Export config file](#save-load-and-rewind).
 
@@ -355,9 +362,11 @@ Open **Settings** on the start screen, or **New Scenario** during a run. A mista
 
 Once you change something, a line above the tabs' contents counts the **changes from the scenario as shipped**. Open it to see each one with its old and new value, and the seed. Changes stay with their scenario when you look at another one. **Undo changes** on the start screen takes them all back.
 
+The **Guide** links open this guide at the part about those settings. Close it and you are back where you were, with your changes.
+
 ### Scenario
 
-Choose a scenario or a test bench. Each one says what it shows, what to watch for, and how big it is.
+Choose a scenario or a test bench. Each one says what it shows, what to watch for, and how big it is. A time marked as an **estimate** is worked out from the arrivals, the time to moor and unmoor, and 25 boxes an hour for each crane. Waiting for a berth or for other cranes is not in it.
 
 ### Vessels
 
@@ -580,7 +589,8 @@ The first one of each decision point is used when nothing else is chosen. The te
 Press `L` for a live list of everything that happens, with a filter by type, box or machine.
 
 - Click an event to see what it was about, and its **Cause chain**: every event that led to it, back to the first.
-- For a decision, you also see what was asked, which strategy answered, and the answer.
+- For a decision, you also see what was asked, which strategy answered, and the answer. **Copy decision JSON** puts an answered one on the clipboard.
+- For a `yardAllocation` decision you also see how many **legal positions** the block had for that box at that moment, and which was chosen. None chosen means either that there was none or that the strategy took none of them. Positions can overlap, as a 40 ft box takes two bays, so the number is not how many boxes would fit. Stacks the terminal keeps free are not counted.
 - Add a **breakpoint** on an event type, a container, a piece of equipment or a decision point. The run stops when it is hit, and **Continue** goes on.
 
 ## Sound

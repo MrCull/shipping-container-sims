@@ -47,6 +47,7 @@ Requests (`WorkerRequest`):
 | `reset` | restart the loaded config and seed | initial |
 | `advance { to }` | `runUntilAsync({ time: to, predicate: stopAtBreakpoint })`: playback look-ahead | full |
 | `run { condition }` | flat out to `WorkerRunCondition` (`RunCondition` minus predicate) | compacted |
+| `runToEvent { type, after }` | the next event of a type after the displayed one (#643): looked up in the log first, as the engine runs ahead of the display; then the run, stopping at a user breakpoint too. Result the event, or null | compact |
 | `step` | one event (`sim.step()`), breakpoint checked | full |
 | `query { kind, id?, at? }` | read-only query (below); `at` = the sim time to answer for (`quayCranes`) | none |
 | `inject { type, at, subjects, payload }` | `sim.inject`: a new root event | as processed |
@@ -118,7 +119,7 @@ kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard long
   slice per `tick`, no new `advance` is sent meanwhile, and `info` (hence the display limit) moves to the reply's horizon
   with its last slice; any other request first flushes the queue (`tests/playback-pacing.test.ts`). Restart resets the rate.
 - Flat-out (`flatOut`, `busy` = true, rendering skipped): `runTo(time)` (top bar "Run to…", resumes at the current
-  speed), `runToNextDeparture()` (`eventType: 'VesselDeparted'`, `tt-run-to-departure`), `runUntil(cond)` and `step()`
+  speed), `runToNextDeparture()` (`eventType: 'VesselDeparted'`, `tt-run-to-departure`), `runToEvent(type)` (#643, `tt-run-to-rehandle`, `-train`, `-tosFailure`; `modules/runToEvents.ts` says which a scenario offers), `runUntil(cond)` and `step()`
   (both pause, display jumps to engine time). `runTo` rejects a time not after the display.
 - Generation guard: `restart` (load, reset, restore, rewind) bumps `generation`, sets display 0 and paused, sends the
   request and builds a new `SceneModel` while the worker sets up (#618); replies of the old generation are dropped. When the
@@ -211,9 +212,9 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   Rows (`role=radio`, Enter/Space/click) are `tt-preset-card` / `tt-fixture-row` with `data-scenario` = technical id.
   The tab opens on the selected kind; switching restores each tab's last choice. `setup/ScenarioDetail.vue` (right of
   the list, below under 760 px): kind, plain name, summary, `LayoutSketch.vue`, chips `tt-chip-*`, What it shows, What
-  to watch for, Size of the run (`scenarioDurationS`), set-up facts `tt-summary-*`, the derived-bays note
+  to watch for, Size of the run (`runLengthOf`), set-up facts `tt-summary-*`, the derived-bays note
   `tt-bays-assumption`. Model: `modules/scenarioPicker.ts` (`pickerModel`, `scenarioStats`, `statChips`,
-  `layoutSketch`, `scenarioDurationS`, `presetCopy`, `scenarioDisplayName`, `pickerSectionOf`).
+  `layoutSketch`, `runLengthOf`, `presetCopy`, `scenarioDisplayName`, `pickerSectionOf`).
 - Plain names only (#156): no technical id is visible text anywhere. Copy lives with the definition (fixtures:
   `fixtureCopy`; presets: `preset.<x>.*` keys via `CatalogueScenario.copy`, texts in `terminals/<id>/texts.ts`). A fresh load selects
   the device's last scenario, else `DEFAULT_SCENARIO_NAME` (TTI baseline), with its own seed and opens on Scenarios. Smoke specs that press Start on a
@@ -285,7 +286,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   highlights (`modules/highlights.ts`), headline, cranes, vessels, TOS handler table, export buttons (worker `export`,
   file names from `exportFileName`). Closable and reopenable. KPI content: [kpis-and-reports.md](kpis-and-reports.md).
   Its cards live in `components/report/`: `ReportUnfinished` (`modules/unfinishedWork.ts`), `ReportWaits` (worker query
-  `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`) and `ReportCopy`. The last two read
+  `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`) `ReportShuttles` (`modules/shuttleTravel.ts`), `ReportTrucks` (`modules/truckFigures.ts`) and `ReportCopy` (over the shared `ui/CopyText.vue`, as the inspector's Copy decision JSON). `ReportCompare` and `ReportCopy` read
   `finalReport.run`, a `RunFigures` (`modules/runFigures.ts`) taken when the report is made; the pinned one is
   `store.baseline`, which no reset or load clears. A run from a save has `choice.fromFile`, as nothing says how it was edited.
 - The Dashboard (`B` or `tt-dashboard-button`) is the info window, below. Two of its tabs are here: Charts (`ChartsTab.vue`, query
@@ -360,7 +361,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   (status labels above STS, SHC, ASC and vessels, decluttered by `modules/labelDeclutter.ts`: world size 36 x 8 m,
   priority selected then registry order), `ascRail` (ASC rail segments reserved or held, per ASC). `O` is the master
   switch. `scene().layers` reports counts.
-- View presets (`modules/viewPresets.ts#viewPresetPose`): quay, yard, gate (null without landside), trains (null without `rail`), overview; region
+- The view bar offers `viewsOf(config)`, and Follow next truck where `hasRoadTrucks(config)` (#650). View presets (`modules/viewPresets.ts#viewPresetPose`): quay, yard, gate (null without landside), trains (null without `rail`), overview; region
   centre as target, distance fitted to the aspect (FOV 45). `K Y G V`, `tt-view-<preset>`, `__tt.viewPreset`; all
   release follow.
 
@@ -786,6 +787,8 @@ null once departed). `formatCountdown` gives `mm:ss` or `h:mm:ss`.
   and 12/24 h; model stays a local ISO string; bad text emits `''` with `aria-invalid`. Never `datetime-local`.
 
 ## User guide
+
+Settings link to its parts through `setup/GuideLink.vue` and `modules/guideSections.ts`: rename a heading there too.
 
 `docs/user-guide.md` is the one text on screen outside the message catalogue: `components/modals/GuideDialog.vue` imports it (`?raw`) and draws
 what `src/utils/guideText.ts#parseGuide` reads, without HTML strings. Opens from the start screen (`tt-home-guide`), the top bar

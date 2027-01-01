@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { createSimulation } from '../engine'
 import { fixtures } from '../scenario/fixtures'
-import { describeEvent } from '../modules/eventInspector'
+import { decisionJson, describeEvent } from '../modules/eventInspector'
 
 const sim = createSimulation(fixtures['shc-1sts-2shc-1wtp'])
 sim.runUntil()
@@ -32,6 +32,22 @@ describe('describeEvent', () => {
     expect(d.decision!.outcome).toBe('ok')
     expect(JSON.parse(d.decision!.replyJson!)).toEqual((resolved.payload as { reply: unknown }).reply)
     expect(JSON.parse(d.decision!.requestJson!)).toEqual((resolved.payload as { request: unknown }).request)
+  })
+
+  it('a resolved decision copies as JSON that parses back to the event, fallback and null reply included', () => {
+    const failing = createSimulation({ ...fixtures['shc-1sts-2shc-1wtp'], decisions: { points: { shcDispatch: { latency: { errorPct: 100 } } } } })
+    failing.runUntil()
+    const events = [...log, ...failing.eventLog()].flatMap((e) => (e.type === 'DecisionResolved' ? [e] : []))
+    const ok = events.find((e) => e.payload.outcome === 'ok')!
+    const fallback = events.find((e) => e.payload.outcome === 'fallback')!
+    expect(fallback.payload.handler).toMatch(/^fallback:/)
+    const nullReply = { ...ok, payload: { ...ok.payload, reply: null } } as unknown as typeof ok
+    for (const e of [ok, fallback, nullReply]) {
+      const { decisionPoint, version, correlationId, handler, outcome, request, reply } = e.payload
+      expect(JSON.parse(decisionJson(e))).toEqual({ decisionPoint, version, correlationId, t: e.t, handler, outcome, request, reply })
+    }
+    expect(describeEvent(fallback).decision!.resolved).toBe(fallback)
+    for (const e of failing.eventLog()) if (e.type === 'DecisionFailed' || e.type === 'DecisionRequested') expect(describeEvent(e).decision!.resolved).toBeNull()
   })
 
   it('a decision request shows the request and no reply yet', () => {

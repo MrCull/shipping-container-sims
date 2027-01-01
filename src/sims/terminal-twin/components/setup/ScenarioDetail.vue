@@ -4,7 +4,7 @@ import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
 import { resolveScenario, useTwinStore } from '../../store/twinStore'
 import { placeOf } from '../../terminals/catalogue'
-import { layoutSketch, pickerModel, scenarioDisplayName, scenarioDurationS, scenarioStats, statChips } from '../../modules/scenarioPicker'
+import { layoutSketch, pickerModel, scenarioDisplayName, runLengthOf, runLengthText, scenarioStats, statChips } from '../../modules/scenarioPicker'
 import LayoutSketchView from './LayoutSketch.vue'
 
 /**
@@ -38,10 +38,11 @@ const chips = computed(() => (base.value ? statChips(scenarioStats(base.value)).
 const size = computed(() => {
   const config = base.value
   if (!config) return ''
-  const duration = store.fmt.duration(scenarioDurationS(config))
+  const run = runLengthOf(config)
+  const length = t(run.estimated ? 'setup.detail.lengthEstimate' : 'setup.detail.length', { duration: runLengthText(run, store.fmt) })
   return config.vessels.length === 1
-    ? t('setup.detail.sizeValueOne', { duration })
-    : t('setup.detail.sizeValue', { vessels: config.vessels.length, duration })
+    ? t('setup.detail.sizeValueOne', { length })
+    : t('setup.detail.sizeValue', { vessels: config.vessels.length, length })
 })
 
 /** Key figures of the scenario as edited, in the chosen units (the config itself stays SI). */

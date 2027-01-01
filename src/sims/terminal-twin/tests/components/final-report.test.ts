@@ -251,7 +251,7 @@ describe('copy run summary (#638)', () => {
       const w = await endedReport({ moves: 4 }, TRACER, { edited: true })
       await w.get('[data-testid=tt-report-copy]').trigger('click')
       await flushPromises()
-      expect(text(w, 'tt-report-copied')).toBe('Copied')
+      expect(text(w, 'tt-report-copy-said')).toBe('Copied')
       expect(w.find('textarea').exists()).toBe(false)
     }
     const store = useTwinStore()
@@ -277,7 +277,7 @@ describe('copy run summary (#638)', () => {
     const w = await finish()
     await w.get('[data-testid=tt-report-copy]').trigger('click')
     await flushPromises()
-    expect(text(w, 'tt-report-copied')).not.toContain('Copied')
+    expect(text(w, 'tt-report-copy-said')).not.toContain('Copied')
     const value = (w.get('[data-testid=tt-report-copy-text]').element as HTMLTextAreaElement).value
     expect(value).toContain('(settings from a file)')
     expect(value).toContain('Seed: 7')
@@ -319,5 +319,51 @@ describe('baseline (#634)', () => {
     await w.get('[data-testid=tt-report-unpin]').trigger('click')
     expect(w.find('[data-testid=tt-report-compare] table').exists()).toBe(false)
     expect(w.find('[data-testid=tt-report-pin]').exists()).toBe(true)
+  })
+})
+
+describe('finish against plan (#648)', () => {
+  it('reads early, late or on time from the seconds, and nothing for unfinished work', async () => {
+    const store = useTwinStore()
+    const w = await endedReport()
+    const [row] = store.finalReport!.planAccuracy
+    const day = 86_400
+    const cases = [
+      [1489, 1566, '1 min 17 s late'],
+      [1566, 1489, '1 min 17 s early'],
+      [1489, 1489.4, 'on time'],
+      [day - 30, day + 30, '1 min 00 s late'],
+      [1489, null, '–'],
+    ] as const
+    for (const [predictedFinishS, actualFinishS, words] of cases) {
+      store.finalReport = { ...store.finalReport!, planAccuracy: [{ ...row, predictedFinishS, actualFinishS }] }
+      await flushPromises()
+      expect(text(w, `tt-report-plan-difference-${row.vesselId}`)).toBe(words)
+    }
+    expect(w.get('[data-testid=tt-report-plan-accuracy]').text()).toContain('still working')
+  })
+})
+
+describe('shuttle driving and truck visits (#646, #647)', () => {
+  it('has the shuttle card where there are carriers, in the chosen units, and the trucks by what applies', async () => {
+    const store = useTwinStore()
+    const plain = await endedReport(undefined, TRACER)
+    expect(plain.find('[data-testid=tt-report-shuttles]').exists()).toBe(false)
+    expect(plain.find('[data-testid=tt-report-trucks]').exists()).toBe(false)
+
+    const shuttles = await endedReport(undefined, 'shc-1sts-2shc-1wtp')
+    store.setDisplay({ units: 'metric' })
+    await flushPromises()
+    expect(text(shuttles, 'tt-report-shuttles-perTrip')).toMatch(/ m$/)
+    store.setDisplay({ units: 'imperial' })
+    await flushPromises()
+    for (const id of ['empty', 'perTrip']) expect(text(shuttles, `tt-report-shuttles-${id}`)).toMatch(/ ft$/)
+
+    const walkIn = await endedReport(undefined, 'truck-gate-queue')
+    expect(walkIn.find('[data-testid=tt-report-trucks-made]').exists()).toBe(false)
+    expect(Number(text(walkIn, 'tt-report-trucks-completed'))).toBeGreaterThan(0)
+    const booked = await endedReport(undefined, 'truck-appointment-windows')
+    expect(Number(text(booked, 'tt-report-trucks-refused'))).toBeGreaterThan(0)
+    expect(text(booked, 'tt-report-trucks')).toContain('One booking can be both')
   })
 })

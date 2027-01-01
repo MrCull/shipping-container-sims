@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { parseGuide } from '@/utils/guideText'
 import { guidePath } from '@/utils/seo'
 import guide from '../../docs/user-guide.md?raw'
+import { GUIDE_SECTIONS } from '../../modules/guideSections'
 import { t } from '../../i18n/messages'
 import { useTwinStore } from '../../store/twinStore'
 import TtIcon from '../ui/TtIcon.vue'
@@ -25,9 +26,9 @@ function go(id: string): void {
 }
 
 // The text has the focus, so that the arrow keys, Page Down and Space scroll it at once.
-onMounted(() => body.value?.focus())
+onMounted(() => (store.guideSection ? go(GUIDE_SECTIONS[store.guideSection]) : body.value?.focus()))
 onBeforeUnmount(() => {
-  if (openedFrom instanceof HTMLElement) openedFrom.focus()
+  if (openedFrom instanceof HTMLElement) openedFrom.focus({ preventScroll: true })
 })
 </script>
 

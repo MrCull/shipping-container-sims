@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import TtIcon from '../ui/TtIcon.vue'
 import { computed, onBeforeUnmount, onMounted } from 'vue'
+import CopyText from '../ui/CopyText.vue'
+import { decisionJson } from '../../modules/eventInspector'
+import { yardDecisionOf } from '../../modules/yardDecision'
 import { eventsInvolving, kindNameKey, type Fact } from '../../modules/entityInspector'
 import type { InfoPage } from '../../modules/infoPages'
 import { eventMachine, eventWords, statusWords } from '../../modules/plainWords'
@@ -23,6 +26,8 @@ const inspected = computed(() => {
   return e ? { ...e, current: e.chain[e.index] } : null
 })
 
+const copyDecision = (): string => decisionJson(inspected.value!.current.decision!.resolved!)
+
 const view = computed(() => store.entityView)
 /** The page about what is selected: a train's own, the trains for a reach stacker, else the machine's; null where there is none. */
 const page = computed<InfoPage | null>(() => {
@@ -40,6 +45,18 @@ const opsStartText = computed(() => {
   if (!v || v.opsStartS === null) return t('vesselStatus.unknown')
   const time = clockText(v.opsStartS)
   return v.opsStartEstimated ? t('vesselStatus.opsStartEstimate', { time }) : t('vesselStatus.opsStartActual', { time })
+})
+
+/** What the yard decision being looked at could choose from: worked out for this one event only. */
+const yardDecision = computed(() => {
+  const d = inspected.value?.current.decision
+  if (!d?.yardRequest) return null
+  const y = yardDecisionOf(d.yardRequest, d.resolved)
+  return {
+    ...y,
+    count: store.fmt.number(y.positions, 0),
+    chosen: y.outcome === null ? null : typeof y.outcome === 'string' ? t(`inspector.yard.${y.outcome}`) : store.locations.owner('yardSlot', y.outcome.slotId, y.size),
+  }
 })
 
 /** Slot ids in the inspected event's payload, in maritime notation. */
@@ -195,6 +212,39 @@ onBeforeUnmount(() => {
               <dd>{{ inspected.current.decision.failure }}: {{ inspected.current.decision.message }}</dd>
             </template>
           </dl>
+          <CopyText
+            v-if="inspected.current.decision.resolved"
+            :key="inspected.current.id"
+            :label="t('inspector.copyDecision')"
+            :box-label="t('inspector.copyDecision')"
+            :text="copyDecision"
+            testid="tt-decision-copy"
+          />
+          <template v-if="yardDecision">
+            <h3>{{ t('inspector.yard') }}</h3>
+            <dl
+              class="facts"
+              data-testid="tt-yard-decision"
+            >
+              <dt>{{ t('inspector.yard.box') }}</dt>
+              <dd>{{ t('inspector.yard.boxValue', { id: yardDecision.containerId, size: yardDecision.size }) }}</dd>
+              <dt>{{ t('inspector.yard.block') }}</dt>
+              <dd>{{ yardDecision.blockId }}</dd>
+              <dt>{{ t('inspector.yard.positions') }}</dt>
+              <dd data-testid="tt-yard-positions">
+                {{ yardDecision.count }}
+              </dd>
+              <template v-if="yardDecision.chosen !== null">
+                <dt>{{ t('inspector.yard.chosen') }}</dt>
+                <dd data-testid="tt-yard-chosen">
+                  {{ yardDecision.chosen }}
+                </dd>
+              </template>
+            </dl>
+            <p class="muted">
+              {{ t('inspector.yard.note') }}
+            </p>
+          </template>
           <template v-if="inspected.current.decision.requestJson">
             <h3>{{ t('inspector.request') }}</h3>
             <pre data-testid="tt-decision-request">{{ inspected.current.decision.requestJson }}</pre>

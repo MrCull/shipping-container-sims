@@ -116,6 +116,12 @@ export type WorkerRequest =
   | { op: 'advance'; to: number }
   /** Run flat out until the condition. Compact delta (latest state per entity only). */
   | { op: 'run'; condition: WorkerRunCondition }
+  /**
+   * Run flat out to the next event of a type after the one on screen (`after`: its time, and the event there when one was
+   * just stopped at), or to a user breakpoint before it. Events the look-ahead has passed count. Result `EventSummary`, or
+   * null when a breakpoint or the end of the run came first. Compact delta.
+   */
+  | { op: 'runToEvent'; type: EventType; after: { t: number; eventId: number | null } }
   | { op: 'step' }
   | { op: 'query'; kind: QueryKind; id?: string; /** Sim time to answer for, at most the engine's own (only the queries that say so read it). */ at?: number }
   | { op: 'inject'; type: EventType; at: number; subjects: EventSubjects; payload: EventPayloads[EventType] }

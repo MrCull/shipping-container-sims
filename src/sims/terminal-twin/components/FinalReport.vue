@@ -6,10 +6,13 @@ import { useTwinStore } from '../store/twinStore'
 import { describeEndReason } from '../modules/endReason'
 import { highlightText } from '../modules/highlights'
 import { stripItems } from '../modules/kpiStrip'
+import { shuttleTravel } from '../modules/shuttleTravel'
 import { trainName } from '../modules/trainText'
 import { t } from '../i18n/messages'
 import ReportCompare from './report/ReportCompare.vue'
 import ReportCopy from './report/ReportCopy.vue'
+import ReportShuttles from './report/ReportShuttles.vue'
+import ReportTrucks from './report/ReportTrucks.vue'
 import ReportUnfinished from './report/ReportUnfinished.vue'
 import ReportWaits from './report/ReportWaits.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
@@ -107,6 +110,12 @@ const vessels = computed(() => {
   }))
 })
 
+/** Seconds after the agreed or planned time, in words. */
+function lateness(lateS: number): string {
+  if (Math.round(Math.abs(lateS)) === 0) return t('report.onTime')
+  return t(lateS > 0 ? 'report.late' : 'report.early', { time: fmt.value.duration(Math.abs(lateS)) })
+}
+
 /** Trains (#564): one line for all of them, a row for each. */
 const trains = computed(() => {
   const r = report.value?.kpis.rail
@@ -122,10 +131,12 @@ const trains = computed(() => {
       boxesOut: n(k.boxesOut),
       missed: n(k.missed),
       work: k.workStartedS === null || k.workDoneS === null ? t('unit.none') : fmt.value.duration(k.workDoneS - k.workStartedS),
-      spare: k.spareS === null ? t('report.plan.open') : t(k.spareS >= 0 ? 'report.trains.early' : 'report.trains.late', { time: fmt.value.duration(Math.abs(k.spareS)) }),
+      spare: k.spareS === null ? t('report.plan.open') : lateness(-k.spareS),
     })),
   }
 })
+
+const travel = computed(() => report.value && shuttleTravel(report.value.series, report.value.headline))
 
 const planRows = computed(() => {
   const r = report.value
@@ -136,6 +147,7 @@ const planRows = computed(() => {
     strategy: a.strategy,
     predictedFinish: at(a.predictedFinishS),
     actualFinish: a.actualFinishS === null ? t('report.plan.open') : at(a.actualFinishS),
+    difference: a.actualFinishS === null || a.predictedFinishS === null ? t('unit.none') : lateness(a.actualFinishS - a.predictedFinishS),
     predictedConflict: fmt.value.duration(a.predictedConflictS),
     railWait: fmt.value.duration(a.actualRailWaitS),
     startError: at(a.meanStartErrorS),
@@ -295,6 +307,16 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
         </div>
       </section>
 
+      <ReportShuttles
+        v-if="travel"
+        :travel="travel"
+      />
+
+      <ReportTrucks
+        v-if="report.kpis.landside"
+        :landside="report.kpis.landside"
+      />
+
       <ReportWaits :warm-up="report.kpis.warmUp !== undefined" />
 
       <section class="card">
@@ -378,6 +400,7 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
                 <th>{{ t('report.col.planStrategy') }}</th>
                 <th>{{ t('report.col.predictedFinish') }}</th>
                 <th>{{ t('report.col.actualFinish') }}</th>
+                <th>{{ t('report.col.finishDifference') }}</th>
                 <th>{{ t('report.col.predictedConflict') }}</th>
                 <th>{{ t('report.col.railWait') }}</th>
                 <th>{{ t('report.col.startError') }}</th>
@@ -394,6 +417,9 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
                 <td>{{ p.strategy }}</td>
                 <td>{{ p.predictedFinish }}</td>
                 <td>{{ p.actualFinish }}</td>
+                <td :data-testid="`tt-report-plan-difference-${p.id}`">
+                  {{ p.difference }}
+                </td>
                 <td>{{ p.predictedConflict }}</td>
                 <td>{{ p.railWait }}</td>
                 <td>{{ p.startError }}</td>

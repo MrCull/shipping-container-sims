@@ -5,6 +5,7 @@ import { useTwinStore } from '../store/twinStore'
 import { QUICK_SPEEDS, SPEEDS } from '../modules/twinController'
 import { fromLocalInputValue, simDate, toLocalInputValue } from '../modules/time'
 import { t, type MessageKey } from '../i18n/messages'
+import { runToEventsOf, type RunToEvent } from '../modules/runToEvents'
 import { ROB_DISPLAY_MODES } from '../modules/colourBy'
 import PerfPanel from './PerfPanel.vue'
 import { useHudMenu } from '../composables/useHudMenu'
@@ -63,6 +64,14 @@ function openRunTo(): void {
 async function submitRunToDeparture(): Promise<void> {
   store.setRunToOpen(false)
   await store.runToNextDeparture().catch(() => {})
+}
+
+/** The events this scenario can have. */
+const runToEvents = computed(() => (store.config ? runToEventsOf(store.config) : []))
+
+async function submitRunToEvent(event: RunToEvent): Promise<void> {
+  store.setRunToOpen(false)
+  await store.runToNextEvent(event).catch(() => {})
 }
 
 async function submitRunTo(): Promise<void> {
@@ -226,6 +235,17 @@ async function submitRunTo(): Promise<void> {
               @click="submitRunToDeparture"
             >
               {{ t('topbar.runToDeparture') }}
+            </button>
+            <button
+              v-for="e in runToEvents"
+              :key="e"
+              type="button"
+              class="action-btn"
+              :title="t('runTo.hint')"
+              :data-testid="`tt-run-to-${e}`"
+              @click="submitRunToEvent(e)"
+            >
+              {{ t(`runTo.event.${e}`) }}
             </button>
             <p
               v-if="runToError"

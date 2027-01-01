@@ -3,6 +3,7 @@
  * preset, the two sections of the start screen (Scenarios, Test benches), and the catalogue keys of the preset copy. Everything
  * numeric is derived from the `ScenarioConfig`, never written by hand.
  */
+import type { Formatter } from '../i18n/format'
 import { t, type MessageKey } from '../i18n/messages'
 import { FIXTURE_GROUPS, fixtureCopy, type FixtureGroupId } from '../scenario/fixtures/definitions'
 import { planOf } from './planModel'
@@ -35,23 +36,38 @@ export function scenarioStats(config: ScenarioConfig): ScenarioStats {
 
 /** Productive moves per STS per hour assumed by the run-length estimate (a typical gross crane rate). */
 const ESTIMATE_MOVES_PER_STS_HOUR = 25
-/** Mooring time before a berthed vessel starts working (s). */
-const ESTIMATE_MOORING_S = 1800
+
+/** How long a run takes (sim s): stated by its end conditions, or an estimate. */
+export interface RunLength {
+  seconds: number
+  estimated: boolean
+}
 
 /**
- * Run length shown on a scenario card (s): the stated end time when the scenario has one, else an estimate of when
- * the last vessel is done (its arrival, mooring, then its moves at the assumed rate over its crane limit).
+ * Run length shown for a scenario: the stated end time when it has one, else an estimate of when the last vessel has
+ * left: her arrival, mooring, her moves at the assumed rate over her crane limit, unmooring. As in the engine, mooring
+ * and unmooring take time only where berth operations are real.
  */
-export function scenarioDurationS(config: ScenarioConfig): number {
+export function runLengthOf(config: ScenarioConfig): RunLength {
   const stated = config.endConditions.simDurationS
-  if (stated !== undefined) return stated
+  if (stated !== undefined) return { seconds: stated, estimated: false }
+  const { mooringS, unmooringS } = config.quay
+  const berthS = (config.subsystems?.berth ?? 'real') === 'real' ? mooringS + unmooringS : 0
   let end = 0
   for (const v of config.vessels) {
     const moves = v.discharge + v.load + v.transshipment
     const workS = (moves / (Math.max(1, v.maxSts) * ESTIMATE_MOVES_PER_STS_HOUR)) * 3600
-    end = Math.max(end, v.arrivalS + ESTIMATE_MOORING_S + workS)
+    end = Math.max(end, v.arrivalS + berthS + workS)
   }
-  return end
+  return { seconds: end, estimated: true }
+}
+
+/** A run length in words, no finer than it is known: minutes up to ten hours, then hours; a stated one in full. */
+export function runLengthText({ seconds, estimated }: RunLength, fmt: Formatter): string {
+  const minutes = Math.round(seconds / 60)
+  if (estimated && minutes < 60) return t('unit.minutes', { value: fmt.number(minutes, 0) })
+  if (minutes % 60 === 0 || (estimated && minutes >= 600)) return t('unit.hours', { value: fmt.number(Math.round(minutes / 60), 0) })
+  return fmt.duration(seconds)
 }
 
 export interface ChipSpec {
