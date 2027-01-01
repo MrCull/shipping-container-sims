@@ -21,12 +21,18 @@ export const headingId = (text: string): string => text.toLowerCase().replace(/[
 
 const INLINE = /\*\*(.+?)\*\*|`([^`]+)`|\[([^\]]+)\]\(([^)]+)\)/g
 
+/** Markdown left over in plain text or inside bold would show as raw signs. */
+const plain = (text: string): string => {
+  if (/[*`]|\]\(/.test(text)) throw new Error(`guide: Markdown the app cannot draw: ${text}`)
+  return text
+}
+
 export function spansOf(line: string): GuideSpan[] {
   const out: GuideSpan[] = []
   let at = 0
   for (const m of line.matchAll(INLINE)) {
-    if (m.index > at) out.push({ kind: 'text', text: line.slice(at, m.index) })
-    if (m[1] !== undefined) out.push({ kind: 'bold', text: m[1] })
+    if (m.index > at) out.push({ kind: 'text', text: plain(line.slice(at, m.index)) })
+    if (m[1] !== undefined) out.push({ kind: 'bold', text: plain(m[1]) })
     else if (m[2] !== undefined) out.push({ kind: 'code', text: m[2] })
     else {
       if (!/^(#|https:\/\/)/.test(m[4])) throw new Error(`guide: a link must go to a heading or an https address: ${m[4]}`)
@@ -34,7 +40,7 @@ export function spansOf(line: string): GuideSpan[] {
     }
     at = m.index + m[0].length
   }
-  if (at < line.length) out.push({ kind: 'text', text: line.slice(at) })
+  if (at < line.length) out.push({ kind: 'text', text: plain(line.slice(at)) })
   return out
 }
 

@@ -15,10 +15,12 @@ const store = useTwinStore()
 const blocks = parseGuide(guide)
 const contents = computed(() => blocks.flatMap((b) => (b.kind === 'heading' && b.level === 2 ? [b] : [])))
 const body = ref<HTMLElement | null>(null)
-const openedFrom = document.activeElement
+/** Where the focus goes back to. Opened from the shortcuts window, that button is gone, so the top bar's takes it. */
+const openedFrom = document.activeElement === document.body ? document.querySelector('[data-testid=tt-guide-button]') : document.activeElement
 
 function go(id: string): void {
   body.value?.querySelector(`[id="guide-${id}"]`)?.scrollIntoView({ block: 'start' })
+  body.value?.focus({ preventScroll: true })
 }
 
 // The text has the focus, so that the arrow keys, Page Down and Space scroll it at once.
@@ -99,7 +101,10 @@ onBeforeUnmount(() => {
                     :key="j"
                     scope="col"
                   >
-                    <GuideSpans :spans="cell" />
+                    <GuideSpans
+                      :spans="cell"
+                      @go="go"
+                    />
                   </th>
                 </tr>
               </thead>

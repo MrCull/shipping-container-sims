@@ -1,7 +1,8 @@
 /**
- * The one ordered Esc (#169). Each press closes only the topmost open thing, in this order: the setup dialog, the saves
+ * The one ordered Esc (#169). Each press closes only the topmost open thing, in this order: the guide (it lies over everything, the
+ * start screen included), the setup dialog, the saves
  * dialog, the Run to popup, the open HUD menu (display, overlays, speeds), shortcut help, the Dashboard (the info window), the Colour by popup, the gatehouse bookings, the bay viewer, the right inspector, and
- * last the selection. The guide lies over everything, the start screen included, so it goes first. Pure: the shortcut composable reads the store into an `EscapeState` and clears the target it names.
+ * last the selection. Pure: the shortcut composable reads the store into an `EscapeState` and clears the target it names.
  */
 
 export type EscapeTarget = 'guide' | 'setup' | 'saves' | 'runTo' | 'hudMenu' | 'help' | 'info' | 'colourBy' | 'gatehouse' | 'bayViewer' | 'inspector' | 'selection'

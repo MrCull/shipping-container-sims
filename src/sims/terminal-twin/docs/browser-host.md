@@ -148,7 +148,8 @@ Y up, quay edge at Z = 0, sea at -Z, yard at +Z, X along the quay.
 
 `store/twinStore.ts#useTwinStore` (about 1,250 lines, a known hub). State groups: run (`phase setup|running`, `choice`,
 `config`, `info`, `displayTime`, `speed`, `paused`, `busy`, `error`), UI toggles (`overlays`, `overlaysVisible`,
-`following`, `followNextPending`, `helpOpen`, `feedOpen`, `inspectorOpen`, `colourByOpen`, `runToOpen`, `toast`),
+`following`, `followNextPending`, `helpOpen`, `guideOpen`, `feedOpen`, `inspectorOpen`, `colourByOpen`, `runToOpen`,
+`toast`),
 charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and on what, is `store/infoStore.ts`), KPIs (`kpi`, `finalReport`, `reportOpen`), debugger
 (`breakpoints`, `breakHit`, `inspectedEvent`, `entityView`, `selectedId`), bay viewer (`bayViewerVesselId`,
 `bayViewerBay`, `bayViewData`, `bayPlan`), colour (`colourBy`, `robDisplay`), saves (`savesOpen`, `saves`, `storage`,
@@ -165,7 +166,7 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   buttons, Follow next truck, `ColourByMenu.vue`), `debug/EventFeedPanel.vue`, `debug/InspectorPanel.vue`,
   `BayViewer.vue`, `FinalReport.vue`, `info/InfoWindow.vue` (the Dashboard), `ChartsHost.vue` -> `ChartsTab.vue`, `DepartureBanner.vue`,
   `FpsChip.vue` (teleported into the shared header slot), `PerfPanel.vue` (Quality, Stats), `PerfReadout.vue` (figures and Benchmark), `LocaleDateTimeInput.vue`,
-  `modals/SetupDialog.vue`, `modals/SavesDialog.vue`, `modals/ShortcutHelp.vue`, `setup/*` (one section component per
+  `modals/SetupDialog.vue`, `modals/SavesDialog.vue`, `modals/ShortcutHelp.vue`, `modals/GuideDialog.vue`, `setup/*` (one section component per
   part plus `*Validation.ts`), `ui/TtIcon.vue`.
 - Composables: `useTwinScene` (renderer, camera, OrbitControls min 3 m max 3500 m, the frame loop, pointer picking),
   `useTwinShortcuts` (window keydown/keyup to store actions), `useSetupDraft` (`provideSetupDraft`/`useSetupDraft`: the
@@ -181,7 +182,7 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   three choices, all filled in: terminal (tiles, `tt-terminal-tile`), version (`tt-home-versions`, only where the terminal
   has more than one) and scenario (a radio card per day of that version, `tt-preset-card`), the size of the run as edited (`tt-home-facts`), Start
   (`tt-setup-start-button`), and buttons for the settings (`tt-home-settings`), the test benches (`tt-home-benches`,
-  the settings on that list) the saves (`tt-home-saves`, the saves dialog with only its load half) and the guide (`tt-home-guide`). Behind it is a
+  the settings on that list), the saves (`tt-home-saves`, the saves dialog with only its load half) and the guide (`tt-home-guide`). Behind it is a
   still of the chosen scenario (`terminals/pictures.ts`), so the menu costs no 3D work. The settings' Back
   (`tt-setup-back`) returns with the edits kept (`tt-home-edited` says so); a chosen bench shows as `tt-home-bench`; a
   problem shows as `tt-home-problem` and disables or redirects Start to its tab. Over a run ("New scenario") the

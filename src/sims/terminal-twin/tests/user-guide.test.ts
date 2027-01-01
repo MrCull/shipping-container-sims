@@ -1,12 +1,15 @@
 /**
  * The user guide (`docs/user-guide.md`) names everything the app offers, by the name on screen. A new overlay, view, shortcut,
- * strategy, scenario or test bench fails here until the guide has it; the lists come from the code, never from this file.
+ * strategy, scenario or test bench fails here until the guide has it. Most lists come from the code; the Dashboard tabs, chart groups and
+ * figures are named here, so add a new one by hand.
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DECISION_POINT_IDS, strategies } from '../engine'
 import { t, type MessageKey } from '../i18n/messages'
+import { BAY_VIEW_MODES } from '../modules/bayView'
 import { COLOUR_BY_MODES, ROB_DISPLAY_MODES } from '../modules/colourBy'
+import { GATE_VIEWS } from '../modules/gateBookings'
 import { parseGuide, type GuideBlock } from '../modules/guideText'
 import { stripItems } from '../modules/kpiStrip'
 import { OVERLAY_KEYS } from '../modules/overlays'
@@ -68,10 +71,12 @@ describe('user guide', () => {
   })
 
   it('has every decision point with all its strategies', () => {
-    const s = section('Decision points').split('\n')
+    expect(missing('Decision points', DECISION_POINT_IDS.map((id) => `\n| \`${id}\` | `))).toEqual([])
+    const rows = section('Strategies').split('\n').flatMap((l) => /^\| `(\w+)` \| `([\w-]+)` \| \S/.exec(l)?.slice(1).join(' ') ?? [])
     for (const id of DECISION_POINT_IDS) {
-      const row = s.find((l) => l.startsWith(`| \`${id}\` |`)) ?? ''
-      expect(Object.keys(strategies[id].strategies).filter((name) => !row.includes(`\`${name}\``)), id).toEqual([])
+      const named = rows.filter((r) => r.startsWith(`${id} `)).map((r) => r.split(' ')[1])
+      expect([...named].sort(), id).toEqual(Object.keys(strategies[id].strategies).sort())
+      expect(named[0], `${id}: the default comes first`).toBe(strategies[id].default)
     }
   })
 
@@ -79,7 +84,7 @@ describe('user guide', () => {
     expect(missing('Overlays', names(OVERLAY_KEYS, 'overlays'))).toEqual([])
     expect(missing('Colour by', names(COLOUR_BY_MODES, 'colourBy.mode').map((n) => `| ${n} |`))).toEqual([])
     expect(missing('Moving around', names(VIEW_PRESETS, 'view').map((n) => `**${n}**`))).toEqual([])
-    expect(missing('Controlling time', SPEEDS.map((n) => n.toLocaleString('en-GB')))).toEqual([])
+    expect(SPEEDS.filter((n) => !new RegExp(`(?<![\\d,])${n.toLocaleString('en-GB')}(?![\\d,]\\d)(?!\\d)`).test(section('Controlling time')))).toEqual([])
     expect(missing('Display menu', [t('topbar.rob'), ...ROB_DISPLAY_MODES])).toEqual([])
     expect(missing('Ships', Object.values(VESSEL_CLASSES).map((c) => `${c.label} (${c.loaM} m)`))).toEqual([])
     const all = { movesDone: 1, vesselsDone: 1, grossMovesPerHour: 1, netMovesPerHour: 1, shcBusyPct: 1, shcEmptyTravelRatio: 1, ascUtilisationPct: 1, yardFillPct: 1, wtpDwellS: 1 }
@@ -90,8 +95,8 @@ describe('user guide', () => {
 
   it('has every tab and view of the windows', () => {
     const headings = blocks.flatMap((b) => (b.kind === 'heading' ? [b.text] : []))
-    for (const name of [...names(SETUP_TABS, 'setup.section'), ...names(['bays', 'ship', 'crane-plan'], 'bayViewer.mode')]) expect(headings).toContain(name)
-    expect(missing('Gatehouse and truck bookings', names(['overview', 'land', 'forecast', 'visits', 'slots', 'groups', 'list'], 'gatehouse.view').map((n) => `| ${n} |`))).toEqual([])
+    for (const name of [...names(SETUP_TABS, 'setup.section'), ...names(BAY_VIEW_MODES, 'bayViewer.mode')]) expect(headings).toContain(name)
+    expect(missing('Gatehouse and truck bookings', names(GATE_VIEWS, 'gatehouse.view').map((n) => `| ${n} |`))).toEqual([])
     const tabs = ['info.overview.tab', 'info.all.path', 'info.yard.name', 'info.train.trains', 'dashboard.tab.charts', 'dashboard.tab.report'] as const
     expect(missing('Dashboard', tabs.map((k) => `| ${t(k)} |`))).toEqual([])
     expect(missing('Charts', names(['quay', 'horizontal', 'yard', 'landside', 'handlers'], 'dashboard.group'))).toEqual([])

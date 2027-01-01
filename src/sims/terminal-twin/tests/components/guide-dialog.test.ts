@@ -47,6 +47,7 @@ describe('guide dialog', () => {
     await wrapper.findAll('[data-testid=tt-guide] nav button').find((b) => b.text() === 'Dashboard')!.trigger('click')
     await wrapper.get('[data-testid=tt-guide-body] a[href="#settings"]').trigger('click')
     expect(seen).toEqual(['guide-dashboard', 'guide-settings'])
+    expect((document.activeElement as HTMLElement).dataset.testid).toBe('tt-guide-body') // so the keys scroll the text
     spy.mockRestore()
   })
 

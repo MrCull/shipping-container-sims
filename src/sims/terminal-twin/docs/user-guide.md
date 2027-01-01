@@ -73,7 +73,7 @@ Three more buttons sit under Start: **Settings** ([change anything about the run
 
 ### The view itself
 
-- The sun moves with the clock: day, dusk and a floodlit night. Lock it to daylight if you prefer.
+- The sun moves with the clock, but every run starts locked to daylight. Turn off **Display**, **Daylight** to see dusk and the floodlit night.
 - Boxes carry their shipping line's colours and markings. Cranes, vehicles and ships gain detail as you get closer.
 - The land, roads, buildings and water round TTI Algeciras and London Gateway follow the real places.
 - A banner marks each ship that sails, and a note says when the next one is due while the quay is empty.
@@ -121,7 +121,7 @@ Click a container, ship, crane, vehicle, train or hatch cover. The **Inspector**
 - **Custody history**: everything that has held the box, with times.
 - **Vessel status**: phase, ETA, start of work, and boxes done and remaining, in total and per crane. **Open bay viewer** goes to [the ship's bays](#bay-viewer-and-crane-plan).
 - **Recent events**: what happened to it. Click one to see why it happened.
-- **Follow** and **Deselect**.
+- **Follow**, **Deselect**, and **Open its page**, which shows it in the [Dashboard](#dashboard).
 
 Two things open a window of their own: clicking a ship opens the bay viewer, and clicking the gatehouse opens the [truck bookings](#gatehouse-and-truck-bookings).
 
@@ -129,7 +129,7 @@ Two things open a window of their own: clicking a ship opens the bay viewer, and
 
 ### KPI strip
 
-The figures across the top of the 3D view. One flashes when it crosses a level worth noticing.
+The figures across the top of the 3D view. One flashes when it crosses a level worth noticing. **More** adds Net moves/h and Carriers empty.
 
 | Figure | Meaning |
 |---|---|
@@ -145,7 +145,7 @@ The figures across the top of the 3D view. One flashes when it crosses a level w
 
 ### Overlays
 
-The **Overlays** menu draws extra information on the terminal. `O` switches them all on or off.
+The **Overlays** menu draws extra information on the terminal. `O` hides the ones you picked and shows them again.
 
 | Overlay | What it draws |
 |---|---|
@@ -179,10 +179,10 @@ The **Overlays** menu draws extra information on the terminal. `O` switches them
 ### Display menu
 
 - **On-board boxes**: show, grey out or hide the boxes that stay on a ship.
-- **Daylight**: keep it light all night.
+- **Daylight**: keep it light all night. On at the start of every run; turn it off to see the night.
 - **Light theme** or **Dark theme** for the panels.
 - **Quality**: Auto, Low, Medium or High. Auto lowers the detail when frames are slow and raises it again when there is room.
-- **Stats** (`P`, or click the FPS figure): frames per second, draw calls, triangles and more. Its **Benchmark** button plays a fixed tour for about 6 minutes and downloads the results.
+- **Stats** (`P`, or click the FPS figure): frames per second, draw calls, triangles and more. Its **Benchmark** button plays a fixed tour for about 6 minutes and downloads the results. It loads its own run in place of yours, so save first.
 
 ## Bay viewer and crane plan
 
@@ -255,7 +255,7 @@ Press `B`. The Dashboard explains the whole terminal in plain sentences, and eve
 
 - Groups: **Quay**, **Horizontal transport**, **Yard**, **Landside** and **TOS handlers**, by hour or by shift.
 - A timeline of ships and cranes, a heat map of yard fill per block, and a landside summary.
-- Zoom with the scroll wheel or slider. Every chart has a **Table view**.
+- Zoom with the scroll wheel or slider. Every chart but the heat map has a **Table view**.
 
 ## Final report and exports
 
@@ -279,11 +279,11 @@ Open **Save / Load** in the top bar.
 - **Save config**: the settings and the seed. Small, and it plays the same run again from the start.
 - **Save snapshot**: the whole run as it stands. Loading it carries on from exactly there.
 - Saves are kept in this browser only. **Export config file** and **Export snapshot file** write a file to keep or share, and **Import file…** reads one.
-- **Rewind**: the run keeps a rewind point every 15 simulated minutes. Jump to any of them, or change the interval.
+- **Rewind**: the run keeps a rewind point every 15 simulated minutes. Jump to any of them, or change the interval, which counts from the next load, reset or rewind.
 
 A snapshot made by another version of the engine cannot be resumed exactly. You are then offered a restart from its settings instead.
 
-Your choices for the display, sound, units and folded bars are also remembered in this browser.
+Your choices for the theme, quality, sound, units and folded bars are also remembered in this browser.
 
 ## Settings
 
@@ -296,19 +296,19 @@ Choose a scenario or a test bench. Each one says what it shows, what to watch fo
 ### Vessels
 
 - A table of ships. Set each one's arrival, size class, boxes to discharge and load, transhipment in and out, empties, and the most cranes that may work it. Add and remove ships.
-- **Generate N vessels…** makes a schedule from a number of ships, the time between them, a mix of sizes and a mix of import, export and transhipment.
+- **Generate N vessels…** makes a schedule from a number of ships, the time between them, how much that time varies, how busy each call is, a mix of sizes, a mix of import, export and transhipment, and its own seed.
 - How long transhipment boxes stay, and how many empties are in the pool at the start.
 
 ### Yard and equipment
 
 - **Layout**: quay length and number of quay cranes, with a plan of the terminal that follows your changes.
-- **Quay cranes**: speeds, lock and unlock times, and how much their moves vary.
+- **Quay cranes**: speeds, lock and unlock times, how much their moves vary, and how much the drivers of the shuttle carriers vary.
 - **Landside**: peak trucks per hour, gate lanes in and out, trucks served beside the gate or at the blocks, truck places, shuttles for trucks and trains, trains a day, and one or two layers of boxes on them.
-- **Shuttle carriers**: how many, speeds, lock times, driver variability, and twin carry.
+- **Shuttle carriers**: how many, speeds, lock times, and twin carry.
 - **Yard blocks and stacking cranes**: number of blocks; bays, tiers, pads and truck stalls for all of them or block by block; one or two cranes per block, and their speeds.
 - **Yard start**: pre-filled to a level you choose, a warm-up that is not counted in the results, or empty.
 - **Vessel planning**: how the boxes that stay on board are stowed, and how load boxes are given their cells.
-- **Subsystem modes**: run a part of the terminal as **Real**, **Instant** (no time passes) or **Off**, to study the rest without it.
+- **Subsystem modes**: run the quay cranes, the choice of berths or the yard as **Real**, **Instant** (no time passes) or **Off**, to study the rest without it.
 
 ### Advanced
 
@@ -323,24 +323,71 @@ Choose a scenario or a test bench. Each one says what it shows, what to watch fo
 
 A real terminal is run by a terminal operating system (TOS), which decides who does what. In Terminal Twin you can change how each of those decisions is made, under **Settings**, **Advanced**. That makes it a test bench for TOS logic.
 
-| Decision point | What it decides | Strategies |
-|---|---|---|
-| `berthAllocation` | Where a ship moors | `first-fit`, `best-fit` |
-| `cranePlan` | Which cranes work which bays, and in what order | `as-today`, `balanced-moves` (old name of `as-today`), `equal-bays`, `hatch-clear` |
-| `workPackageRelease` | How far ahead jobs are released to the yard | `keep-k-ahead`, `just-in-time` |
-| `stsGroundPosition` | Where a quay crane puts a box down | `lowest-free-lane`, `highest-free-lane` |
-| `shcDispatch` | Which job a shuttle carrier takes next | `oldest-job`, `nearest-job`, `chained-nearest`, `paired-dual-cycle`, `predispatch` |
-| `wtpPadSelection` | Which block and pad a box goes to | `first-free`, `nearest-box`, `balanced`, `balanced-stack-first`, `last-free` |
-| `yardAllocation` | Which stack a box goes on | `grouped`, `nearest-wtp`, `random` |
-| `ascDispatch` | Which yard crane takes a job | `waterside-first`, `pre-retrieval`, `balanced` |
-| `rehandleTarget` | Where a box that is in the way goes | `nearest-valid`, `min-future-rehandles` |
-| `emptyAllocation` | Which empties a ship gets | `iso-type-best-position`, `nearest-wtp`, `oldest-first` |
-| `gateLaneAssignment` | Which gate lane a truck takes | `lowest-free-lane`, `least-used-lane` |
-| `transferStallSelection` | Which truck stall a truck goes to | `nearest-to-box`, `spread-drops`, `least-loaded-block` |
-| `landCarrierDispatch` | Which truck or train box a shuttle on the land side takes | `nearest-job`, `longest-wait` |
-| `trainLoadPlan` | Which box goes on which wagon | `fewest-digs`, `booking-order` |
+| Decision point | What it decides |
+|---|---|
+| `berthAllocation` | Where a ship moors |
+| `cranePlan` | Which cranes work which bays, and in what order |
+| `workPackageRelease` | How far ahead jobs are released to the yard |
+| `stsGroundPosition` | Where a quay crane puts a box down |
+| `shcDispatch` | Which job a shuttle carrier takes next |
+| `wtpPadSelection` | Which block and pad a box goes to |
+| `yardAllocation` | Which stack a box goes on |
+| `ascDispatch` | Which yard crane takes a job |
+| `rehandleTarget` | Where a box that is in the way goes |
+| `emptyAllocation` | Which empties a ship gets |
+| `gateLaneAssignment` | Which gate lane a truck takes |
+| `transferStallSelection` | Which truck stall a truck goes to |
+| `landCarrierDispatch` | Which truck or train box a shuttle on the land side takes |
+| `trainLoadPlan` | Which box goes on which wagon |
 
 Each one can also be given a delay (fixed, uniform or exponential), timeouts and errors, to see what a slow or failing TOS does to the terminal. While a reply is pending, the terminal either keeps running or pauses the clock. If a reply fails, a fallback strategy answers, and the final report counts how often.
+
+### Strategies
+
+The first one of each decision point is used when nothing else is chosen. The terminals on the start screen choose their own for three: `chained-nearest` for shuttle carriers, `spread-drops` for truck stalls, and `balanced` for pads, or `balanced-stack-first` at London Gateway.
+
+| Decision point | Strategy | How it decides |
+|---|---|---|
+| `berthAllocation` | `first-fit` | The first place along the quay where the ship fits |
+| `berthAllocation` | `best-fit` | The free gap that wastes the least quay |
+| `cranePlan` | `as-today` | Neighbouring bays for each crane, with about the same number of boxes each |
+| `cranePlan` | `balanced-moves` | The old name of `as-today` |
+| `cranePlan` | `equal-bays` | Neighbouring bays for each crane, with the same number of bays each |
+| `cranePlan` | `hatch-clear` | Shares the bays as `as-today`, then picks the working order with the least waiting for hatch covers and for other cranes |
+| `workPackageRelease` | `keep-k-ahead` | Keeps the next 2 pieces of work of each crane released, so the yard can prepare |
+| `workPackageRelease` | `just-in-time` | Releases the next piece only when the crane has run out |
+| `stsGroundPosition` | `lowest-free-lane` | The free place nearest the water |
+| `stsGroundPosition` | `highest-free-lane` | The free place farthest from the water |
+| `shcDispatch` | `oldest-job` | The box that has waited longest |
+| `shcDispatch` | `nearest-job` | The nearest box |
+| `shcDispatch` | `chained-nearest` | The nearest box, asked for straight after each delivery. With no work at hand, the carrier waits near the next job instead of parking |
+| `shcDispatch` | `paired-dual-cycle` | As `chained-nearest`, but prefers a box to load after a discharged one and the other way round, so it drives empty less |
+| `shcDispatch` | `predispatch` | As `chained-nearest`, and sends idle carriers ahead to where a box is about to be ready |
+| `wtpPadSelection` | `first-free` | The first free pad on the list |
+| `wtpPadSelection` | `nearest-box` | The free pad nearest the box |
+| `wtpPadSelection` | `balanced` | Weighs the distance against how full and how busy each block is |
+| `wtpPadSelection` | `balanced-stack-first` | The same block as `balanced`, then the pad nearest its stacks |
+| `wtpPadSelection` | `last-free` | The last free pad on the list |
+| `yardAllocation` | `grouped` | With boxes of its own kind, such as the same ship and port, with the first to leave on top |
+| `yardAllocation` | `nearest-wtp` | The nearest stack to the pad, low stacks first |
+| `yardAllocation` | `random` | Any stack that is allowed |
+| `ascDispatch` | `waterside-first` | The waterside crane does the quay side and the landside crane the trucks. They help each other when there is room |
+| `ascDispatch` | `pre-retrieval` | As `waterside-first`, and an idle crane fetches a box before its truck gets there |
+| `ascDispatch` | `balanced` | The idle crane that has done the fewest jobs |
+| `rehandleTarget` | `nearest-valid` | The nearest stack that is allowed, low stacks first |
+| `rehandleTarget` | `min-future-rehandles` | A stack where it buries no box that is needed sooner |
+| `emptyAllocation` | `iso-type-best-position` | The right type with the fewest boxes on top, then the nearest to the ship |
+| `emptyAllocation` | `nearest-wtp` | The ones nearest the pads |
+| `emptyAllocation` | `oldest-first` | The ones that have stood longest |
+| `gateLaneAssignment` | `lowest-free-lane` | The first free lane |
+| `gateLaneAssignment` | `least-used-lane` | The free lane that has had the fewest trucks |
+| `transferStallSelection` | `nearest-to-box` | A stall at the block of the box it collects, or the nearest to the gate for a drop-off |
+| `transferStallSelection` | `spread-drops` | The same for a collection. A drop-off weighs the distance against how full and how busy each block is |
+| `transferStallSelection` | `least-loaded-block` | A stall at the block with the fewest trucks |
+| `landCarrierDispatch` | `nearest-job` | The least empty driving, with something extra for trucks that have waited. Trains go after trucks until time runs short |
+| `landCarrierDispatch` | `longest-wait` | The truck that has stood longest |
+| `trainLoadPlan` | `fewest-digs` | The boxes with the fewest others on top first |
+| `trainLoadPlan` | `booking-order` | The order they were booked in, however deep they stand |
 
 ## Event feed and breakpoints
 
@@ -352,7 +399,7 @@ Press `L` for a live list of everything that happens, with a filter by type, box
 
 ## Sound
 
-Sounds come from where they happen, so they grow as the camera gets closer. Set the volume or mute everything with the speaker button. **Advanced sounds**, in the same place, switches each sound on or off and lets you hear it. **Terminal mix** is the normal choice, and **Trucks only** leaves just the trucks.
+Sounds come from where they happen, so they grow as the camera gets closer. Set the volume or mute everything with the speaker button. **Advanced sounds**, in the same place, switches each sound on or off and lets you hear it. **Terminal mix** is the normal choice, and **Trucks only** leaves just trucks standing and driving.
 
 - **Ships**: vessel horn, arrival wash, alongside, departure wash.
 - **Cranes and spreaders**: STS and ASC travel warnings, lift, lower, lock, unlock, quayside and yard impacts, and a landed cue.
