@@ -753,7 +753,7 @@ Small set-ups that each show one behaviour. They start in seconds. Open them wit
 | Stowing 20 ft and 40 ft boxes | Mixed sizes in hold and on deck, and never a 20 ft box on top of a 40. |
 | Stowage by destination and weight | Later ports and heavy boxes go low in each stack. |
 | Hatch covers: full cycle | Deck work, covers off, hold work, covers back on, then deck loading in one bay. |
-| Hatch covers: one lashing team | Two cranes, two hatch covers and one team to unlash them, so one crane waits for the team. |
+| Hatch covers: one lashing team | Two quay cranes, two hatch covers, and one lashing team to unlash them. |
 | Hatch covers: deck work only | Only deck boxes are worked, so no hatch cover is ever lifted. |
 | Bays that stay on board | A feeder keeps 3 of 7 bays untouched, with hatch covers closed. |
 
