@@ -52,7 +52,7 @@ Where a version rests on guesses or leaves something out, the start screen lists
 
 Truck bookings and waiting places for trucks are used on the two peak days of TTI Algeciras. On the other days trucks come at random, more in the busy hours.
 
-Three more buttons sit under Start: **Settings** ([change anything about the run](#settings)), **Test benches** ([small set-ups that show one behaviour](#test-benches)) and **Load a run** ([carry on from a save](#save-load-and-rewind)). If you change the settings of a scenario, its card says **Changed** and **Undo changes** puts it back.
+Four more buttons sit under Start: **Settings** ([change anything about the run](#settings)), **Test benches** ([small set-ups that show one behaviour](#test-benches)), **Compare strategies** ([find out which of two ways to send out the shuttle carriers is better](#compare-two-strategies)) and **Load a run** ([carry on from a save](#save-load-and-rewind)). If you change the settings of a scenario, its card says **Changed** and **Undo changes** puts it back.
 
 ## What happens on the terminal
 
@@ -596,6 +596,22 @@ The first one of each decision point is used when nothing else is chosen. The te
 | `landCarrierDispatch` | `longest-wait` | The truck that has stood longest |
 | `trainLoadPlan` | `fewest-digs` | The boxes with the fewest others on top first |
 | `trainLoadPlan` | `booking-order` | The order they were booked in, however deep they stand |
+
+### Compare two strategies
+
+One run can be lucky. **Compare strategies**, on the start screen and next to the decision points in the settings, runs a scenario twice for each seed, once with each of two strategies for the shuttle carriers, and compares the pairs. It works in the background without the 3D view, and your own run and settings stay as they are.
+
+1. Choose the scenario, and two `shcDispatch` strategies: the **Baseline**, and the **Challenger** you think is better. The numbers each one uses stand under it.
+2. Set the **Warm-up**, which is not measured, and the **Measured time**.
+3. Type 1 to 10 **Seeds**. The line next to **Compare** says how many runs that makes. More seeds and more hours take longer.
+4. Press **Compare**. **Stop** ends it at once, without a result. You can close the window while it works.
+
+- The scenario runs as it is shipped, without changes you made in the settings.
+- The aim is a smaller share of empty driving. The limit is the number of container moves: it may not drop by more than 2%. A challenger that drives less empty but breaks the limit, or may break it, does not win.
+- **95% interval** is where the real difference very likely lies. If it includes zero, the result is **Inconclusive**: these seeds show no difference, which does not prove that there is none.
+- With fewer than two valid pairs you see the figures, but no interval and no winner.
+- **By seed** shows every pair. A run that failed, or has no figure, is left out of the sums, with the reason in the last column.
+- **Repeat a run on the command line** gives the command for each run, for developers.
 
 ## Event feed and breakpoints
 

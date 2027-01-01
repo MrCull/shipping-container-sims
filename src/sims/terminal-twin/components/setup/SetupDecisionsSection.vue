@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { t } from '../../i18n/messages'
+import { useCompareStore } from '../../store/compareStore'
 import { useSetupDraft } from '../../composables/useSetupDraft'
+import TtButton from '../ui/TtButton.vue'
 import GuideLink from './GuideLink.vue'
 import DecisionSettings from './DecisionSettings.vue'
 
 const d = useSetupDraft()
+const compare = useCompareStore()
 </script>
 
 <template>
@@ -18,7 +21,21 @@ const d = useSetupDraft()
         v-model:param-texts="d.paramTexts"
       />
     </details>
+    <TtButton
+      class="compare"
+      icon="chart"
+      data-testid="tt-setup-compare"
+      @click="compare.open = true"
+    >
+      {{ t('compare.open') }}
+    </TtButton>
   </fieldset>
 </template>
 
 <style scoped src="./setupSection.css"></style>
+
+<style scoped>
+.compare {
+  align-self: flex-start;
+}
+</style>

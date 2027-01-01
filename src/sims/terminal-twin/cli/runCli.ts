@@ -12,9 +12,10 @@
  */
 import { closeSync, openSync, readFileSync, writeFileSync, writeSync } from 'node:fs'
 import { readJsonFile, writeJsonFile } from './snapshotFile'
-import { parseLatencySpec } from './latencySpec'
-import { applyDecisionOverrides, type DecisionOverrides } from './decisionOverrides'
-import { mergePatch, readPatchArg } from './scenarioPatch'
+import { parseLatencySpec } from '../experiment/latencySpec'
+import { applyDecisionOverrides, type DecisionOverrides } from '../experiment/decisionOverrides'
+import { mergePatch } from '../experiment/mergePatch'
+import { readPatchArg } from './scenarioPatch'
 import { parseArgs } from 'node:util'
 import {
   checkInvariants,

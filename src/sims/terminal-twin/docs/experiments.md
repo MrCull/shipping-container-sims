@@ -6,8 +6,9 @@ An **experiment** runs several configs of one base preset or fixture on the same
 **baseline config**, seed by seed (spec #309). Use it whenever a question is "does this strategy, parameter, fleet size or
 TOS latency change the terminal's results?": one seed can make a lucky config look like an improvement, an experiment
 cannot. Terms: [GLOSSARY.md](../../../../GLOSSARY.md), section **Experiments**. Every flag and file field in full:
-[cli-and-tooling.md](cli-and-tooling.md), **tt:experiment**. Code: `cli/experiment.ts` (core: plan, statistics, report),
-`cli/experimentCli.ts` (CLI, workers, cost guard, heavy lock).
+[cli-and-tooling.md](cli-and-tooling.md), **tt:experiment**. Code: `experiment/` (plan, one
+replicate, KPIs, statistics; no Node, shared with the browser), `cli/experiment.ts` (the run over two checkouts and the
+report), `cli/experimentCli.ts` (CLI, workers, cost guard, heavy lock).
 
 ## Did my change help? This checkout against another commit
 
@@ -71,7 +72,7 @@ invalid scenario, duplicate names. The error names the config and field.
 
 ## KPI catalogue
 
-`EXPERIMENT_KPIS` in `cli/experiment.ts`. Every KPI is reported for every config; only the primary gets a verdict and
+`EXPERIMENT_KPIS` in `experiment/kpis.ts`. Every KPI is reported for every config; only the primary gets a verdict and
 only guards get a status. A KPI that is null for a replicate (its subsystem is absent, e.g. `truckTurnaroundS` on a
 fixture without trucks) is not compared for that pair. A primary KPI that is null on the baseline is an error: the
 baseline's first seed runs first, and if it is `ok` with a null primary KPI the run stops there (exit 2) and asks for
@@ -123,6 +124,16 @@ another primary KPI.
   `terminal-twin-experiment-report`, version 4), `report.md` and `replicates/<config>/<seed>.summary.json`.
 - Exit code 0 when every replicate was valid (whatever the verdicts), 1 when any was invalid, 2 for a usage or
   validation error or a refused cost confirmation.
+
+## In the browser
+
+**Compare strategies** on the start screen and in the settings (#653) answers one fixed kind of question: two `shcDispatch`
+strategies on a shipped preset or fixture with shuttle carriers, 1 to 10 typed seeds, primary `shcEmptyTravelRatio`, guard
+`movesDone` within 2 %. Plan, replicates and statistics are the same code (`experiment/`), so the same question gives the same
+figures, intervals and statuses as `tt:experiment` (`tests/strategy-comparison.test.ts`), and each run's `tt:run` command stands
+under the result. It names a winner only when the primary is conclusive **and** the guard is held. It runs one replicate at a
+time, writes no report file and knows no grid, patch, latency or other KPI: use the command line for those. How it runs:
+[browser-host.md](browser-host.md), **Strategy comparison**.
 
 ## Reading the report
 

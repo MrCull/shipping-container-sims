@@ -44,6 +44,7 @@ components/debug/ => analysis
 components/info/|(^|/)(info|quayCrane|yardCrane|yardBlock|yardBox|shuttle|tableSort)[A-Za-z-]*\.ts$ => analysis
 (^|/)(gate|Gate)[A-Za-z-]*\.(ts|vue)$|(^|/)picking\.ts$ => analysis
 (^|/)(persistence|saves)/ => setup
+(^|/)(CompareDialog|compareStore|strategyComparison|replicateRunner)\.(ts|vue)$|(^|/)experiment/|worker/experiment => setup
 (^|/)(atmosphere|backdrop)[A-Za-z-]*\.ts$|terminals/ => yard
 (^|/)(FpsChip|PerfPanel|positionalSound|soundMixer|audio)[A-Za-z-]*\.(ts|vue)$ => shell
 (^|/)(positionalSound|soundMixer|soundShots|sceneModel|synth|gantryBeacons)\.ts$|assets/sounds/ => equipment

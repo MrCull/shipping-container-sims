@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtIcon from '../ui/TtIcon.vue'
 import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
+import { useCompareStore } from '../../store/compareStore'
 import { useThemeStore } from '../../store/themeStore'
 import { useTwinStore } from '../../store/twinStore'
 import { loadScenery } from '../../terminals/looks'
@@ -29,6 +30,7 @@ const emit = defineEmits<{ settings: []; benches: []; saves: [] }>()
 const d = useSetupDraft()
 const store = useTwinStore()
 const themes = useThemeStore()
+const compare = useCompareStore()
 
 /** Null while a test bench is chosen: benches belong to no terminal. */
 const place = computed(() => placeOf(d.name))
@@ -356,6 +358,13 @@ onBeforeUnmount(() => window.clearTimeout(preload))
           @click="emit('benches')"
         >
           <TtIcon name="target" /> {{ t('home.benches') }}
+        </button>
+        <button
+          type="button"
+          data-testid="tt-home-compare"
+          @click="compare.open = true"
+        >
+          <TtIcon name="chart" /> {{ t('compare.open') }}
         </button>
         <button
           type="button"
@@ -1065,10 +1074,6 @@ legend {
   .card img {
     width: 5.2rem;
     height: 3rem;
-  }
-
-  .links {
-    flex-wrap: nowrap;
   }
 
   .links button {

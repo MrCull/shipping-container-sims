@@ -21,7 +21,7 @@ and runs from the repo root: `pnpm exec tsx --tsconfig tsconfig.app.json /tmp/<n
 |---|---|---|
 | `tt:run` | `cli/run.ts` -> `cli/runCli.ts#runCli` | Headless run of a fixture, preset, JSON config or snapshot |
 | `tt:diff` | `cli/diff.ts` -> `cli/diffCli.ts#runDiffCli` | First diverging event between two logs or two runs |
-| `tt:experiment` | `cli/experimentRun.ts` -> `cli/experimentCli.ts#runExperimentCli` (core: `cli/experiment.ts#runExperiment`) | Run configs x seeds in parallel under the heavy lock and compare each config with the baseline, paired by seed (spec #309) |
+| `tt:experiment` | `cli/experimentRun.ts` -> `cli/experimentCli.ts#runExperimentCli` (core: `cli/experiment.ts#runExperiment` over `experiment/`) | Run configs x seeds in parallel under the heavy lock and compare each config with the baseline, paired by seed (spec #309) |
 | `tt:golden` | `cli/golden-cli.ts` -> `cli/golden.ts#runGoldenCli` | Check or rewrite fixture golden summaries |
 | `tt:fixtures` | `cli/build-fixtures.ts` | Regenerate every fixture JSON from `definitions.ts` |
 | `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log; `--rail-classes` classifies the rail wait (#417) |
@@ -64,7 +64,7 @@ Scenario source (exactly one):
 |---|---|---|
 | `--seed <n>` | integer | override the scenario seed |
 | `--moves-scale <n>` | number above 0 | with `--preset` only: rebuild the preset's vessel calls at this moves scale (TTI presets default 1, `Small automated` 0.1), e.g. `0.5` for a half-size peak day; the hash differs from a default run. Use it instead of editing `TTI_MOVES_SCALE`; not with `--from-snapshot` |
-| `--patch <json\|file>` | a JSON object inline (starts with `{`) or a JSON file | JSON Merge Patch (RFC 7396, `cli/scenarioPatch.ts#mergePatch`, the same one experiment configs use) on the loaded scenario, applied before every other flag; not with `--from-snapshot`. Example: `--patch '{"quay":{"mooringS":90}}'` |
+| `--patch <json\|file>` | a JSON object inline (starts with `{`) or a JSON file | JSON Merge Patch (RFC 7396, `experiment/mergePatch.ts#mergePatch`, the same one experiment configs use) on the loaded scenario, applied before every other flag; not with `--from-snapshot`. Example: `--patch '{"quay":{"mooringS":90}}'` |
 | `--until <cond>` | `end` (default), `time:<s>`, `moves:<n>`, `vessels:<n>`, `event:<Type>` | stop condition (`parseUntil`); `time:T` leaves `now = T` exactly |
 | `--end <cond>` | `moves:<n>`, `vessels:<n>`, `time:<s>`; repeatable | replaces `config.endConditions`; the first met ends the run |
 | `--warm-up <s>` | seconds, 0 or more | sets `config.measurementWarmUpS` (#311): KPIs and end conditions count only after it, from any yard start; overrides a `warmup` start's `warmUpS`; 0 = none. `--until time:` stays absolute sim time |
@@ -200,7 +200,7 @@ Experiment file (format `terminal-twin-experiment`, version 1):
   - `params`: `{ "<dp>": { "<NAME>": n } }`, strategy params (`--param`), checked against the point's strategy (this
     config's, else the patched base's, else the default) by `resolveStrategyParams`.
   - `latency`: `{ "<dp>": "<spec>" }`, the `tt:run --latency` syntax (`none`, `fixed:<ms>`, `uniform:<min>-<max>`,
-    `exp:<mean>`, then `,timeout:<pct>`, `,error:<pct>`, `,timeoutMs:<ms>`; `cli/latencySpec.ts`).
+    `exp:<mean>`, then `,timeout:<pct>`, `,error:<pct>`, `,timeoutMs:<ms>`; `experiment/latencySpec.ts`).
   The last three write into `decisions.points`, over whatever the patch set.
 - `grid.factors` (optional) maps config paths to value lists and adds the cross product after the explicit configs:
   `strategies.<dp>`, `params.<dp>.<name>`, `latency.<dp>`, `patch.<path>` (dots into the patch). Each grid config is
