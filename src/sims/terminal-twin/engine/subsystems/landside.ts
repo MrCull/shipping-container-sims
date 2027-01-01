@@ -32,6 +32,7 @@ import type { EngineContext, ReactorMap } from '../context'
 import type { EventOf, TruckLegInfo } from '../events'
 import { positionAt, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
 import {
+  isRailTractorId,
   landsideGraphOf,
   landsideRoute,
   ROAD_HALF_WIDTH_M,
@@ -62,6 +63,8 @@ import type {
 } from '../state'
 import { indexVesselSlotAdded } from '../vesselSlotIndex'
 import { occupancySlotCleared } from '../vesselOccupancy'
+import { clearStart, drawnTrip, type DrawnTrip } from '../truckClearance'
+import { TRUCK_BOX20_OFFSET_M } from '../truckPath'
 import { blockSpecs, candidateSlots, fillFor, parseYardSlotId, reeferFields, reserveFields } from '../yardLayout'
 import { notePlanChanged, stackSpansOf } from '../yardIndex'
 import { withoutPendingPickups } from './ascStorage'
@@ -1251,6 +1254,26 @@ export const startTrip = (ctx: EngineContext, id: string, nodeId: string): TripB
 
 export const driveSpeed = (ctx: EngineContext): number => driveOf(ctx).vMax
 
+/** How far a truck stands ahead of the box centre the engine places (m): behind it with a single 20 ft box, which sits on the front pins. */
+const loadOffsetOf = (state: SimState, truck: TruckState): number =>
+  // a tractor's box stands in the middle of its trailer whatever its length: it does not go on the public road
+  !isRailTractorId(truck.id) && state.containers[truck.legs[0].containerId].size === '20' ? -TRUCK_BOX20_OFFSET_M : 0
+
+/** The first start for a trip at which its zones are free and it keeps clear of every other trip, as trucks are drawn (#622). `stays`: it stands where it ends. */
+function tripStart(ctx: EngineContext, truck: TruckState, trip: TripBuilder<PlannedType>, windows: WindowSpec[], stays = true): number {
+  const { state } = ctx
+  const next = (from: number) => earliestStart(state, windows, from)
+  if (isInstant(state)) return next(state.now)
+  const others: DrawnTrip[] = []
+  for (const o of Object.values(state.trucks)) {
+    // the queue and the gate lanes have a distance of their own (`gateQueue.ts`)
+    if (o.id === truck.id || o.status === 'queued' || o.status === 'in-lane' || !o.motion.some((s) => s.t1 > state.now)) continue
+    const drawn = drawnTrip(o.motion, loadOffsetOf(state, o))
+    if (drawn) others.push(drawn)
+  }
+  return clearStart(drawnTrip(trip.segments, loadOffsetOf(state, truck)), others, state.now, next, stays)
+}
+
 /** Plan and reserve the truck's trip from where it stands to its stall (reserved already) and announce it. */
 function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): void {
   const { state } = ctx
@@ -1264,7 +1287,7 @@ function planStallTrip(ctx: EngineContext, truck: TruckState, stallId: string): 
   if (cassetteOf(truck)) trip.dwell(LEAVE_CASSETTE_S)
   trip.mark('TruckAtStall')
   const windows = trip.windows()
-  const start = earliestStart(state, windows, state.now)
+  const start = tripStart(ctx, truck, trip, windows)
   const reservations = reserve(state, truck.id, windows, start)
   install(truck, trip, start)
   truck.nodeId = graph.stallNode[stallId]
@@ -1305,7 +1328,7 @@ function planHoldingTrip(ctx: EngineContext, truck: TruckState): void {
   trip.driveThrough(waypoints(graph, path).slice(1), driveOf(ctx))
   trip.mark('TruckAtHolding')
   const windows = trip.windows()
-  const start = earliestStart(state, windows, state.now)
+  const start = tripStart(ctx, truck, trip, windows)
   reserve(state, truck.id, windows, start)
   install(truck, trip, start)
   truck.nodeId = holding.nodeId
@@ -1332,7 +1355,9 @@ function planExit(ctx: EngineContext, truck: TruckState): void {
     trip.driveThrough(waypoints(graph, rest).slice(1), driveOf(ctx))
     trip.mark('TruckDeparted')
     const windows = mergeWindows(trip.windows())
-    const start = earliestStart(state, windows, state.now)
+    // no need to look closer at a lane that is free later than the best so far
+    if (best !== null && earliestStart(state, windows, state.now) >= best.start - 1e-9) continue
+    const start = tripStart(ctx, truck, trip, windows, false)
     if (best === null || start < best.start - 1e-9) best = { trip, lane, windows, start }
   }
   const chosen = best as NonNullable<typeof best>
@@ -1417,7 +1442,7 @@ function planTrackTrip(ctx: EngineContext, truck: TruckState): void {
   } else trip.driveThrough(waypoints(graph, landsideRoute(graph, truck.nodeId, bay.nodeId)).slice(1), driveOf(ctx))
   trip.mark('TruckAtTrack')
   const windows = trip.windows()
-  const start = earliestStart(state, windows, state.now)
+  const start = tripStart(ctx, truck, trip, windows)
   const reservations = reserve(state, truck.id, windows, start)
   install(truck, trip, start)
   truck.nodeId = bay.nodeId

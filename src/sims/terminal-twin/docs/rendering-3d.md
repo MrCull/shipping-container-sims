@@ -1,6 +1,6 @@
 # Rendering (3D view)
 
-Checked against ENGINE_VERSION 0.98.0.
+Checked against ENGINE_VERSION 0.99.0.
 
 Read this when you change anything drawn in the Three.js view: containers, equipment rigs, vessel hulls, hatch panels,
 infrastructure, quality tiers, lighting, the backdrop and scenery, positional sound, or the home card. Pipeline, budgets
@@ -607,7 +607,7 @@ Twist-locks cast no shadow (`castsSpreaderShadow`), which pays for the two slidi
 - Frame: origin under the centre of a 40 ft box, cab at +X; deck `TRUCK_DECK_M` 1.3 m.
 - Pose (`SceneModel.truckPose`, `tests/{truck-pose,truck-path}.test.ts`): wheel roll = -odometerM / 0.5; `loadOffsetM` =
   -3.0675 (`TRUCK_BOX20_OFFSET_M`) for a 20 ft box so it sits on the front pins. A truck's box is drawn doors to the rear (yaw + PI).
-- **Turning** (`modules/truckPath.ts`, pure): the engine drives straight legs that meet at corners; the scene model joins the
+- **Turning** (`engine/truckPath.ts`, pure): the engine drives straight legs that meet at corners; the scene model joins the
   legs of one run (up to a stop or a change between forwards and reverse) and `roundedPath` rounds them: a 90 degree turn is a
   quarter circle of `TRUCK_TURN_RADIUS_M` 12 m, a sidestep of up to 17 m between two legs of one direction (a lane link, the
   gate's lanes) an S. Where a turn and a sidestep share a short leg the turn keeps its radius. On straights a truck is

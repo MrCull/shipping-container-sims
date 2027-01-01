@@ -5,10 +5,9 @@
  * by day and by night and needs no light or shadow of its own.
  */
 import * as THREE from 'three'
-import { ascSpanM, QUEUE_PITCH_M, STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ, LANE_A_M, LANE_B_M, STAND_AT_M, trackPoint, type RailLayout } from '../engine'
+import { ascSpanM, QUEUE_PITCH_M, STALL_LENGTH_M, TRUCK_TURN_RADIUS_M, type BlockSpec, type LandCarrierGraph, type LandsideGraph, type LaneGraph, bayZ, LANE_A_M, LANE_B_M, STAND_AT_M, trackPoint, type RailLayout, pathPoints, roundedPath, type PlanPoint } from '../engine'
 import { SHC, STS } from './equipmentDims'
 import { surfaceTextures } from './surfaceTextures'
-import { pathPoints, roundedPath, type PlanPoint } from './truckPath'
 
 export type WearKind = 'truckTrack' | 'shcTrack' | 'oil' | 'patch' | 'drain'
 const KIND_CODE: Record<WearKind, number> = { truckTrack: 0, shcTrack: 1, oil: 2, patch: 3, drain: 4 }

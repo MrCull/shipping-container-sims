@@ -138,7 +138,9 @@ import { assertValidScenario } from '../scenario/validate'
 // hashes and goldens of every scenario with trucks change; others do not.
 // 0.98.0 (#602): rail gantries (`rail.gantries`) and tractors that move cassettes (`rail.carriers`: cassettes, events `Cassette*`,
 // invariants `rail.gantry-order` and `rail.cassette-towed`). London Gateway has trains now, so its event logs change; no others do.
-export const ENGINE_VERSION = '0.98.0'
+// 0.99.0 (#622): past the gate a truck starts its trip when the whole of it keeps clear of every other trip, as trucks are drawn
+// (`engine/truckClearance.ts`). Event-log hashes and goldens of scenarios in which two trucks would have touched change; others do not.
+export const ENGINE_VERSION = '0.99.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */

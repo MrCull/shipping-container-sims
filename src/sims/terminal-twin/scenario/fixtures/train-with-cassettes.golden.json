@@ -3,7 +3,7 @@
   "seed": 5,
   "status": "ended",
   "endReason": "simDurationS >= 21600",
-  "eventLogHash": "1ec4ae6b3c49da",
+  "eventLogHash": "017748356a3890",
   "kpis": {
     "simTimeS": 21600,
     "eventsProcessed": 2348,
@@ -455,9 +455,9 @@
           "boxesOut": 8,
           "missed": 0,
           "workStartedS": 9300,
-          "workDoneS": 12179.143144883265,
-          "readyS": 12479.143144883265,
-          "spareS": 6420.857
+          "workDoneS": 12181.143144883265,
+          "readyS": 12481.143144883265,
+          "spareS": 6418.857
         }
       }
     },
@@ -465,7 +465,7 @@
       "IMPORT": {
         "count": 249,
         "departed": 22,
-        "meanS": 20597.37,
+        "meanS": 20597.394,
         "maxS": 21898
       },
       "EXPORT": {
