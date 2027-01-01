@@ -3,7 +3,7 @@
   "seed": 21,
   "status": "ended",
   "endReason": "simDurationS >= 5400",
-  "eventLogHash": "1026197862d633",
+  "eventLogHash": "0fc99bc037c2ba",
   "kpis": {
     "simTimeS": 5400,
     "eventsProcessed": 2601,
@@ -417,7 +417,7 @@
       "gateQueue": 0,
       "gateQueueMax": 1,
       "turnTimeS": {
-        "mean": 553.549,
+        "mean": 553.882,
         "max": 1259.309
       },
       "gateWaitS": {
@@ -425,11 +425,11 @@
         "max": 55.724
       },
       "stallAllocWaitS": {
-        "mean": 90.99,
+        "mean": 91.167,
         "max": 471.918
       },
       "stallWaitS": {
-        "mean": 177.848,
+        "mean": 177.734,
         "max": 800.331
       },
       "gateProcessingS": {
@@ -441,14 +441,14 @@
         "max": 59.712
       },
       "totalTurnaroundS": {
-        "mean": 640.489,
+        "mean": 640.822,
         "max": 1344.13
       },
       "road": {
         "meanTrucks": 1.219,
         "maxTrucks": 3
       },
-      "serviceS": 349.266,
+      "serviceS": 349.146,
       "transactions": {
         "dropExport": 18,
         "pickImport": 11,
@@ -470,7 +470,7 @@
       "EXPORT": {
         "count": 30,
         "departed": 0,
-        "meanS": 3044.571,
+        "meanS": 3044.537,
         "maxS": 5400
       },
       "STORAGE": {

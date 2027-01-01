@@ -2,7 +2,7 @@
 
 **Question.** The planned terminal has 22 yard blocks instead of 16 and 10 quay cranes instead of 8, and its trucks drive to the block ends (#601). What does that change for the same ships and trucks?
 
-Note (0.97.0, #614 and #615): trucks now queue clear of each other, see "Queue at the gate" at the end. The tables below are from 0.94.0.
+Note (0.97.0, #614 and #615): trucks now queue clear of each other, see "Queue at the gate". Since 0.100.0 (#622) they also keep clear of each other past it, see the end. The tables below are from 0.94.0.
 
 **Answer.** On the peak day the quay cranes make about 15 % more moves in 12 hours. On the normal day the ships do not need the extra cranes, and nothing changes that can be told from noise. A truck visit takes 1.5 to 2.5 minutes longer at the blocks than in today's truck area, but the queue at the gate is shorter on the peak day.
 
@@ -113,3 +113,20 @@ Trucks used to drive into each other in the queue. Now each one keeps 20 m from 
 - The gate lets as many trucks through as before. A truck in 2028 waits a second longer for its lane; no other difference can be told from noise.
 - Drawn overlaps before the gate, seed 1, once a second: 34 pairs of trucks for 1,823 truck-seconds in the first 7,200 s of the 2028 peak day (up to 4.2 m deep), 58 pairs in the first 6,300 s of today's. After: none in either.
 - Stuck trucks (#615): 24 seeds of the 2028 peak day run to their end with every truck out again. Seed 6 stopped at 18,781 s before.
+
+## Trucks past the gate (ENGINE_VERSION 0.100.0, #622)
+
+Trucks used to be drawn through each other at the truck places, in front of the blocks and on the way out. Now a truck waits where it stands until its whole trip keeps clear of all the others. Does the waiting cost anything?
+
+Peak days from 08:00, this change against 0.98.0, differences paired by seed with 95 % confidence intervals:
+
+| Terminal | Seeds x hours | Truck visit before | After | Difference | Quay crane moves per hour, difference |
+|---|---|---|---|---|---|
+| TTI today | 4 x 6 | 607 s | 614 s | +8 +/- 29 s | -0.7 +/- 11 |
+| TTI 2028 | 4 x 6 | 685 s | 693 s | +9 +/- 23 s | 0 +/- 6 |
+| London Gateway | 2 x 3 | 1,132 s | 1,131 s | -1 +/- 22 s | -0.7 +/- 5 |
+
+- No difference can be told from noise. The same number of trucks gets in and out, give or take a few.
+- Pairs of trucks drawn through each other, seed 1, once a second over the first 6,300 s: 31 at TTI today (up to 3.5 m deep), 6 at TTI 2028 and 8 at London Gateway before; none after. None either in 9,000 s of seeds 2 and 3 at TTI today and seed 2 at the other two.
+- London Gateway's own tractors, on their way to a cassette, clipped others too (14 pairs in 21,600 s); they now wait in the same way: none in the first 10,000 s of seeds 1 and 2.
+- The check takes about 4 % of the time of a run.

@@ -3,10 +3,10 @@
   "seed": 31,
   "status": "ended",
   "endReason": "vesselsCompleted >= 2",
-  "eventLogHash": "1cd94a5762b87b",
+  "eventLogHash": "0aef63becc4363",
   "kpis": {
     "simTimeS": 33730.02,
-    "eventsProcessed": 8813,
+    "eventsProcessed": 8814,
     "movesCompleted": 72,
     "vesselsCompleted": 2,
     "sts": {
@@ -380,7 +380,7 @@
           "trolleyM": 1915.95,
           "hoistM": 6029.464,
           "padWaitS": 0,
-          "railWaitS": 813.373,
+          "railWaitS": 813.873,
           "busyS": 17386.98,
           "yields": 25
         }
@@ -393,19 +393,19 @@
       "gateQueue": 0,
       "gateQueueMax": 2,
       "turnTimeS": {
-        "mean": 258.183,
-        "max": 708.107
+        "mean": 258.293,
+        "max": 708.607
       },
       "gateWaitS": {
-        "mean": 3.373,
+        "mean": 3.385,
         "max": 91.398
       },
       "stallAllocWaitS": {
-        "mean": 13.664,
+        "mean": 13.692,
         "max": 161.194
       },
       "stallWaitS": {
-        "mean": 49.278,
+        "mean": 49.273,
         "max": 478.172
       },
       "gateProcessingS": {
@@ -417,14 +417,14 @@
         "max": 53.149
       },
       "totalTurnaroundS": {
-        "mean": 349.48,
-        "max": 797.927
+        "mean": 349.603,
+        "max": 798.427
       },
       "road": {
         "meanTrucks": 0.606,
         "maxTrucks": 4
       },
-      "serviceS": 105.602,
+      "serviceS": 105.597,
       "transactions": {
         "dropExport": 39,
         "pickImport": 7,
@@ -446,13 +446,13 @@
       "EXPORT": {
         "count": 56,
         "departed": 56,
-        "meanS": 17091.186,
+        "meanS": 17091.248,
         "maxS": 32185.608
       },
       "STORAGE": {
         "count": 66,
         "departed": 50,
-        "meanS": 2332.591,
+        "meanS": 2332.621,
         "maxS": 8436.3
       }
     },
@@ -475,7 +475,7 @@
       "started": 62,
       "completed": 62,
       "leadTimeMeanS": 702.344,
-      "leadTimeMaxS": 1712.098,
+      "leadTimeMaxS": 1711.598,
       "boxesLoaded": 56
     },
     "ordering": {
@@ -515,7 +515,7 @@
   },
   "invariants": {
     "enabled": true,
-    "checks": 7602,
+    "checks": 7603,
     "violations": 0,
     "first": null
   },
