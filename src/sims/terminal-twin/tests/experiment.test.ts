@@ -116,6 +116,8 @@ describe('runExperiment: KPI catalogue, guards and invalid replicates (fake exec
     'shcEmptyTravelRatio',
     'shcBusyPct',
     'ascUtilisationPct',
+    'stsBoxWaitS',
+    'ascGantryM',
     'rehandlesPerProductiveMove',
     'equipmentIdleS',
     'invariantViolations',

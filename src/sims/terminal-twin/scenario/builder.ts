@@ -130,6 +130,8 @@ export interface YardSetup {
   asc: AscKinematics
   /** ASCs per block (TT-08); omitted keeps the scenario's value. */
   ascsPerBlock?: 1 | 2
+  /** Keep new boxes off active digs (#657); omitted keeps the scenario's value. */
+  avoidDigs?: boolean
   /** Yard start mode (TT-14); omitted keeps the scenario's value. */
   start?: YardStartConfig
 }
@@ -165,6 +167,7 @@ export function withYard(config: ScenarioConfig, setup: YardSetup): ScenarioConf
   if (config.yard?.placement) next.yard.placement = { ...config.yard.placement }
   if (config.yard?.reserveShare) next.yard.reserveShare = config.yard.reserveShare
   if (config.yard?.loadReleaseAhead) next.yard.loadReleaseAhead = config.yard.loadReleaseAhead
+  if (setup.avoidDigs ?? config.yard?.avoidDigs) next.yard.avoidDigs = true
   if (setup.start) {
     // the dialog has no fields for the pre-fill's shares: they stay the scenario's own
     const { mix, importsReadyPct } = config.yardStart ?? {}

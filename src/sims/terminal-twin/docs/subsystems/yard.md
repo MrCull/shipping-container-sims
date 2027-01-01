@@ -147,8 +147,8 @@ AscJobAssigned -> AscRoutingToPad -> AscPositioningAtPad -> AscLocking -> AscPic
 Block geometry (`bays rows tiers blockX firstBayZ`), origin `wtpX/wtpZ` (the pad, or the stall for a truck drop),
 `heights` (from `withoutPendingPickups`: stacks holding a box a truck is coming for read full), `topVessels`,
 `stackSpans`, the box (`containerId size full line vesselId wtpPadId`, `stallId` for truck drops), reefer and
-reserve fields, `random` (always drawn, so swapping strategies keeps the RNG stream), and only while the
-configured strategy is `grouped` (`yardGroupingOn`) `box` (`YardBoxView`) and `stackTops`. Reply `{slotId}`;
+reserve fields, `digStacks` (below), `random` (always drawn, so swapping strategies keeps the RNG stream), and only while the
+configured strategy is `grouped` (`yardGroupingOn`) `box` (`YardBoxView`) and `stackTops`. Reply `{slotId, usualSlotId?}`;
 `null` = no room: `allocation: 'full'`, `kpis.yard.allocationFailures++` (each refused retry counts again), and for
 a truck drop `engine/subsystems/landside.ts#dropMetFull`. Shapes: [decision-points.md](../decision-points.md).
 
@@ -175,6 +175,21 @@ Costs are metres of plan distance and are preferences only; every legal slot sta
 - KPI `kpis.yard.grouping {placements, mixedStack, orderBroken, mixedBay}`, counted at claim, present only with
   `grouped`. `nearest-wtp` keeps the shortest ASC trips: pick it for a pure cycle-time comparison (several SHC
   fixtures pin it to isolate dispatch).
+
+### Keeping off a dig (`yard.avoidDigs`, #657)
+
+Off by default and experimental. Between two blockers, and after the last one, the stack being dug is open to a new box, which then has to be
+moved too. With the setting on, a retrieval for a ship notes its slot in `AscJob.digSlotId` once its first blocker has a place to go
+(`resolveRehandleTarget`), and it stays noted until the box is lifted.
+
+- `ascStorage.ts#activeDigStacks` turns these into `digStacks` of the request, both stacks of a 40. It is left out when empty.
+- A dig that finds no room (`rehandle: 'full'`) drops the note, and a later try that succeeds sets it again. A box that is itself moved out of the way loses it too. It is in the state, so it
+  survives a snapshot.
+- Digs for trucks, trains and landside pads are not protected, nor are the places rehandled boxes go to.
+- `yardStrategies.ts#clearOfDigs` runs the strategy's own rule over the slots clear of the digs, or over all of them when none is clear.
+  It is a preference: no slot is lost, so truck admission and the reserve work as before.
+- KPI `kpis.yard.digs {moved, forced}`, only with the setting, counted at claim from the request and the reply (`digOutcome`).
+- On TTI Algeciras it hardly ever matters: [report](../reports/experiment-keep-off-digs-report.md).
 
 ## Twin ASCs: rail and passing
 

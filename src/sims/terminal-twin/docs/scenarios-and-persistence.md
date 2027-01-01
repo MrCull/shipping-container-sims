@@ -56,7 +56,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `vessels[]` | the vessel table (`VesselConfig`: id, sizeClass, arrivalS, discharge, load, transshipment, maxSts, empties, ...) |
 | `cargo` | lines weights (default `DEFAULT_LINE_WEIGHTS`; the TTI presets set `TTI_LINE_WEIGHTS`), sizeMix, emptyShare, `reeferShare` (drawn by id hash, not an RNG stream) |
 | `endConditions` | `{ vesselsCompleted?, simDurationS?, moves? }`; first met ends the run; none set = all scheduled vessels |
-| `shcs?`, `yard?` | SHC fleet (`{ id, twinCarry? }`: may lift two 20s at once); blocks (+ `ascsPerBlock` 1 or 2, `reserveShare` 0 to `MAX_YARD_RESERVE` 0.5, `loadReleaseAhead` 0 to `MAX_LOAD_RELEASE_AHEAD` 20) |
+| `shcs?`, `yard?` | SHC fleet (`{ id, twinCarry? }`: may lift two 20s at once); blocks (+ `ascsPerBlock` 1 or 2, `reserveShare` 0 to `MAX_YARD_RESERVE` 0.5, `loadReleaseAhead` 0 to `MAX_LOAD_RELEASE_AHEAD` 20, `avoidDigs` off) |
 | `yardStart?` | `{ mode: 'prefilled' \| 'warmup' \| 'empty', targetPct (60), warmUpS (48 h), mix?, importsReadyPct? }`; absent = legacy start (`scenario/exportYard.ts#planExportYard`) |
 | `measurementWarmUpS?` | measurement warm-up (s, #311) for any yard start: KPIs and end conditions count only after it; overrides a `warmup` start's `warmUpS`; 0 = none (`measurementWarmUpOf`) |
 | `apron?`, `queueAreas?` | lane-graph geometry overrides (`keepClear`: SHC trips keep clear of other SHCs and of standing boxes); the TTI presets and Small automated put the lanes behind the crane and two rows of WTP pads in front of each block (`padRows`, `padRowPitchM`); SHC queue areas (see [subsystems/horizontal.md](subsystems/horizontal.md)) |

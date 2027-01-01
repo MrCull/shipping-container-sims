@@ -78,7 +78,7 @@ describe('the trains of an experiment', () => {
     const all = Object.values(trains)
     return { missed: all.reduce((n, t) => n + t.missed, 0), trains: Object.fromEntries(Object.entries(trains).map(([id, t]) => [id, { ...t, readyS: t.spareS === null ? null : 1 }])) } as unknown as NonNullable<KpiReport['rail']>
   }
-  const kpi = (name: string, report: object, trucksLeaving = 0) => EXPERIMENT_KPIS[name].read({ headline: {} as never, report: { vessels: {}, ...report } as unknown as KpiReport, trucksLeaving, invariantViolations: 0 })
+  const kpi = (name: string, report: object, trucksLeaving = 0) => EXPERIMENT_KPIS[name].read({ headline: {} as never, report: { vessels: {}, ...report } as unknown as KpiReport, trucksLeaving, stsBoxWaitS: null, invariantViolations: 0 })
 
   it('puts the arrival delay beside the margin, which the later deadline hides, and keeps an unfinished train open', () => {
     // T1 came 120 s late and was ready 60 s before its deadline, which had moved by 120 s; one box missed T1 and then T2

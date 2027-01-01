@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /** How this run chooses a place for a box: read from its scenario, in words. */
 import { computed } from 'vue'
-import { strategies } from '../../engine'
+import { strategies, type DigCounts } from '../../engine'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
-defineProps<{ /** How well it keeps boxes on their own kind; shown only where that is what it tries. */ kinds: string | null }>()
+defineProps<{ /** What keeping off active digs did; null with the setting off. */ digs: DigCounts | null; /** How well it keeps boxes on their own kind; shown only where that is what it tries. */ kinds: string | null }>()
 const store = useTwinStore()
 
 const FILLS = ['grouped', 'nearest-wtp', 'random'] as const
@@ -26,6 +26,13 @@ const text = computed(() => [fill.value && t(`info.yard.strategyText.${fill.valu
     <h3>{{ t('info.yard.strategy', { name: fill ? t(`info.yard.strategy.${fill}`) : name }) }}</h3>
     <p class="prose">
       {{ text }}
+    </p>
+    <p
+      v-if="digs && fill && fill !== 'random'"
+      class="prose"
+      data-testid="tt-info-digs"
+    >
+      {{ t('info.yard.digs', { moved: digs.moved, forced: digs.forced }) }}
     </p>
     <p
       v-if="kinds && fill === 'grouped'"

@@ -4,7 +4,7 @@
  * (`worker/yardCraneWork.ts`), the quay crane logs and the engine state, and shows the yard as it stood at `nowS`, the time of
  * the 3D view (the engine runs ahead of it): a box is where its custody history had it then.
  */
-import { BAYS_PER_RACK, blockCells, firstRackBay, blockersOf, isRailTractorId, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type SimQuery, type YardSlotState } from '../engine'
+import { BAYS_PER_RACK, blockCells, firstRackBay, blockersOf, isRailTractorId, landCarrierGraphOf, parsePlaceId, parseYardSlotId, wtpPadLayout, yardBoxView, yardGroupKey, type ContainerState, type DigCounts, type SimQuery, type YardSlotState } from '../engine'
 import { leavesBy, type CarrierKind } from './carrierKind'
 import { compareKeys, loadSequenceKey } from '../scenario/exportYard'
 import type { ScenarioConfig } from '../scenario/types'
@@ -109,6 +109,8 @@ export interface YardData {
   toCome: number
   /** The train that takes the next boxes: the one at the track, else the next to come. Null without trains. */
   nextTrainId: string | null
+  /** What keeping off digs did in the whole yard so far (#657); null with that setting off. */
+  digs: DigCounts | null
 }
 
 /** Slot ids repeat from second to second, and reading one is the slowest step of a walk over every box. */
@@ -273,7 +275,7 @@ export function collectYard(q: SimQuery, config: ScenarioConfig, log: YardLog, q
   })
   let toCome = 0
   for (const p of q.workPackages()) if (p.kind === 'discharge' && atQuay.has(p.vesselId)) toCome += p.containerIds.filter((id) => aboard.has(id)).length
-  return { nowS, periodS, blocks, cranes, toCome, nextTrainId }
+  return { nowS, periodS, blocks, cranes, toCome, nextTrainId, digs: q.digCounts() }
 }
 
 // ---- Reading a block ----

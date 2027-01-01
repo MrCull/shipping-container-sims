@@ -10,7 +10,7 @@ const shipped = (): SetupFields => ({
   peakTrucks: 60, gateIn: 2, gateOut: 2, trucksAt: 'blocks', truckPlaces: 5, truckShuttles: 3, trainsPerDay: 0, doubleStack: false, decisions: {},
   modes: { quay: 'real', berth: 'real', yard: 'real' }, arrivalStow: 'layered', loadStowage: 'pod-blocks' as SetupFields['loadStowage'], endFields: { vessels: '', hours: '24', moves: '' },
   shcCount: 4, shcTwinCarry: false, shcK: structuredClone(DEFAULT_SHC_KINEMATICS), yardBlocks: Array.from({ length: 3 }, () => ({ bays: 20, tiers: 5, wtpPads: 5, transferStalls: 5 })),
-  ascK: structuredClone(DEFAULT_ASC_KINEMATICS), ascsPerBlock: 2, startMode: 'prefilled', startTargetPct: 60, startWarmUpH: 24,
+  ascK: structuredClone(DEFAULT_ASC_KINEMATICS), avoidDigs: false, ascsPerBlock: 2, startMode: 'prefilled', startTargetPct: 60, startWarmUpH: 24,
 })
 const context: SettingsContext = { fmt: createFormatter({ locale: 'en-GB', units: 'metric' }), imperial: false, speedFactor: 3.6, accelFactor: 1, hasShcs: true, hasBlocks: true, hasLandside: true, hasTrains: true, mayDoubleStack: true, startDate: new Date(2027, 0, 1) }
 

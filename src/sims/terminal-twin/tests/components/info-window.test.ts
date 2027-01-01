@@ -11,6 +11,7 @@ import type { EngineResponse } from '../../modules/engineClient'
 import type { OverviewData } from '../../modules/infoOverview'
 import type { EquipmentData } from '../../modules/infoEquipment'
 import type { QuayCranesData } from '../../modules/quayCranes'
+import { DEFAULT_ASC_KINEMATICS } from '../../scenario/builder'
 import { boxesInBay, worstBay, type YardData } from '../../modules/yardBlocks'
 import type { YardCranesData } from '../../modules/yardCranes'
 import type { ShuttlesData } from '../../modules/shuttles'
@@ -360,6 +361,21 @@ it('compares the blocks in a table that sorts both ways, and opens a bay from th
   expect(title(w)).toBe('Block B02')
   const bays = store.config!.yard!.blocks[1].bays ?? 0
   expect(id(w, 'tt-info-bay').text()).toBe(`Bay ${Math.ceil(0.75 * bays)} of ${bays}, end on`)
+})
+
+it('says what keeping off digs did, only when the run does that (#657)', async () => {
+  const block = { bays: 4, tiers: 4, wtpPads: 5, transferStalls: 0 }
+  for (const [strategy, avoidDigs, shown] of [['nearest-wtp', true, true], ['nearest-wtp', false, false], ['random', true, false]] as const) {
+    const store = useTwinStore()
+    const yard = { blocks: [block, block], asc: DEFAULT_ASC_KINEMATICS, avoidDigs }
+    await store.startScenario({ ...store.choice, name: 'rehandle-random-yard', yard, overrides: { decisions: { points: { yardAllocation: { strategy } } } } }, { autoplay: false })
+    await store.controller()!.runUntil({ eventType: 'RehandleRequired' })
+    store.sync()
+    useInfoStore().open({ page: 'yard' })
+    const w = show(InfoWindow)
+    await flushPromises()
+    expect(w.find('[data-testid=tt-info-digs]').exists()).toBe(shown)
+  }
 })
 
 it('shows a block from the side and a bay of it end on, with what a box is', async () => {

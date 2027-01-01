@@ -165,6 +165,8 @@ function createSetupDraft() {
   const ascK = ref<AscKinematics>(copy(DEFAULT_ASC_KINEMATICS))
   /** ASCs per block; the dialog defaults to two (TTI Algeciras), the engine config to one. */
   const ascsPerBlock = ref<1 | 2>(2)
+  /** Keep new boxes off active digs (#657). */
+  const avoidDigs = ref(false)
   /** Yard start (TT-14): pre-filled (default), warm-up or empty; empty and warm-up need the landside (export boxes arrive by truck). */
   const startMode = ref<YardStartMode>('prefilled')
   const startTargetPct = ref(DEFAULT_YARD_TARGET_PCT)
@@ -194,6 +196,7 @@ function createSetupDraft() {
       }))
     ascK.value = copy(previous?.asc ?? base?.kinematics.asc ?? DEFAULT_ASC_KINEMATICS)
     ascsPerBlock.value = previous?.ascsPerBlock ?? 2
+    avoidDigs.value = previous?.avoidDigs ?? base?.yard?.avoidDigs ?? false
     // a preset chooses its own start mode; the dialog's default is pre-filled
     startMode.value = previous?.start?.mode ?? base?.yardStart?.mode ?? 'prefilled'
     startTargetPct.value = previous?.start?.targetPct ?? base?.yardStart?.targetPct ?? DEFAULT_YARD_TARGET_PCT
@@ -288,7 +291,7 @@ function createSetupDraft() {
     shc: scenarioShcs.value > 0 ? { count: shcCount.value, kinematics: copy(shcK.value), ...(shcTwinCarry.value || baseTwinCarry.value ? { twinCarry: shcTwinCarry.value } : {}) } : undefined,
     yard:
       scenarioBlocks.value > 0
-        ? { blocks: copy(yardBlocks.value), asc: copy(ascK.value), ascsPerBlock: ascsPerBlock.value, start: yardStartConfig() }
+        ? { blocks: copy(yardBlocks.value), asc: copy(ascK.value), ascsPerBlock: ascsPerBlock.value, avoidDigs: avoidDigs.value, start: yardStartConfig() }
         : undefined,
   }))
   /** The scenario as it would start (selected fixture/preset + the edits above): what the plan previews and the checks validate. */
@@ -311,7 +314,7 @@ function createSetupDraft() {
   const fields = {
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays, stsK, moveVariationPct, driverVariabilityPct,
     peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, decisions, paramTexts, modes, arrivalStow,
-    loadStowage, endFields, shcCount, shcTwinCarry, shcK, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH,
+    loadStowage, endFields, shcCount, shcTwinCarry, shcK, yardBlocks, ascK, ascsPerBlock, avoidDigs, startMode, startTargetPct, startWarmUpH,
   }
   const fieldValues = (): string => JSON.stringify(Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])))
   function setFields(values: string): void {
@@ -397,7 +400,7 @@ function createSetupDraft() {
     stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, trainsOffered, decisions, paramTexts, modes, arrivalStow, loadStowage,
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
-    scenarioBlocks, yardBlocks, yardRows, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
+    scenarioBlocks, yardBlocks, yardRows, ascK, ascsPerBlock, avoidDigs, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
     edits, edited, changes, shippedSeed, shippedStart, changed, undoEdits, draftConfig, check, imperial, speedFactor, accelFactor,
   })
 }

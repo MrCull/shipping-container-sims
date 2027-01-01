@@ -2,8 +2,9 @@
  * Built-in yardAllocation strategies (TT-06). Each picks a slot from
  * `candidateSlots(request)`; all are pure (randomness comes from `request.random`).
  */
-import { candidateSlots, firstRackBay, hasPlug, type YardCandidate } from '../yardLayout'
+import { boxSpan, candidateSlots, firstRackBay, hasPlug, parseYardSlotId, type YardCandidate } from '../yardLayout'
 import { yardGroupBreak, yardGroupKey } from './yardGrouping'
+import type { DigCounts } from '../state'
 import type { YardAllocationReply, YardAllocationRequest } from './types'
 
 /**
@@ -65,8 +66,8 @@ export function randomSlot(req: YardAllocationRequest): YardAllocationReply {
   return { slotId: list[Math.min(list.length - 1, Math.floor(req.random * list.length))].slotId }
 }
 
-export function nearestWtpSlot(req: YardAllocationRequest, p: YardCostParams = YARD_COST_DEFAULTS): YardAllocationReply {
-  const best = cheapest(candidateSlots(req), (c) => c.distanceM + p.TIER_COST_M * (c.tier - 1) + pairingCost(req, c, p) + poweredRowCost(req, c, p))
+export function nearestWtpSlot(req: YardAllocationRequest, p: YardCostParams = YARD_COST_DEFAULTS, candidates = candidateSlots(req)): YardAllocationReply {
+  const best = cheapest(candidates, (c) => c.distanceM + p.TIER_COST_M * (c.tier - 1) + pairingCost(req, c, p) + poweredRowCost(req, c, p))
   return { slotId: best?.slotId ?? null }
 }
 
@@ -76,9 +77,8 @@ export function nearestWtpSlot(req: YardAllocationRequest, p: YardCostParams = Y
  * the lowest empty bay; otherwise like nearest-wtp. The `grouped` strategy's fallback for a box without
  * properties (the pre-fill: its boxes do not exist yet).
  */
-function vesselGroupedSlot(req: YardAllocationRequest, p: YardCostParams): YardAllocationReply {
+function vesselGroupedSlot(req: YardAllocationRequest, p: YardCostParams, all: YardCandidate[]): YardAllocationReply {
   // a plain box keeps out of the powered rows while anything else fits (R19; the pre-fill would otherwise fill the plugs, #114)
-  const all = candidateSlots(req)
   const unpowered = req.reefer ? all : all.filter((c) => !hasPlug(req, c.bay, c.row))
   const list = unpowered.length > 0 ? unpowered : all
   const mine = (c: YardCandidate) => c.bayVesselIds.includes(req.vesselId)
@@ -90,7 +90,7 @@ function vesselGroupedSlot(req: YardAllocationRequest, p: YardCostParams): YardA
   if (fresh) return { slotId: fresh.slotId }
   const shared = cheapest(list.filter(mine), (c) => c.bay * 1000 + c.tier * 20 + c.row)
   if (shared) return { slotId: shared.slotId }
-  return nearestWtpSlot(req, p)
+  return nearestWtpSlot(req, p, all)
 }
 
 /** Costs of a grouping mismatch (m of plan distance, like the other preferences): they outweigh a few bays of walking, never a slot's legality. */
@@ -113,10 +113,10 @@ export const YARD_COST_DEFAULTS: Readonly<YardCostParams> = {
  * costs score and never removes a slot, so a slot is found whenever one is legal. A request without box
  * properties (the pre-fill) falls back to keeping a vessel's boxes together.
  */
-export function groupedSlot(req: YardAllocationRequest, p: YardCostParams = YARD_COST_DEFAULTS): YardAllocationReply {
+export function groupedSlot(req: YardAllocationRequest, p: YardCostParams = YARD_COST_DEFAULTS, candidates = candidateSlots(req)): YardAllocationReply {
   const box = req.box
   const tops = req.stackTops
-  if (!box || !tops) return vesselGroupedSlot(req, p)
+  if (!box || !tops) return vesselGroupedSlot(req, p, candidates)
   const key = yardGroupKey(box)
   const topKeys = tops.map((t) => (t ? yardGroupKey(t) : null))
   /** The top box of the stack under position `k` (0-based) of a candidate slot's span, or null for an empty stack. */
@@ -152,7 +152,6 @@ export function groupedSlot(req: YardAllocationRequest, p: YardCostParams = YARD
     }
     return true
   }
-  const candidates = candidateSlots(req)
   const allowed = req.sameGroupOnly ? candidates.filter(sameGroup) : candidates
   if (req.stackOwnGroup) {
     // #270 (pre-fill, booked boxes): on top of the own group in order, before opening a new stack
@@ -168,4 +167,23 @@ export function groupedSlot(req: YardAllocationRequest, p: YardCostParams = YARD
     if (up) return { slotId: up.slotId }
   }
   return { slotId: cheapest(allowed, cost)?.slotId ?? null }
+}
+
+const standsOnDig = (req: YardAllocationRequest, { bay, row }: { bay: number; row: number }): boolean =>
+  Array.from({ length: boxSpan(req.size) }, (_, k) => (bay + k - 1) * req.rows + (row - 1)).some((i) => req.digStacks!.includes(i))
+
+/** `choose` among the legal slots clear of every dig, and among all of them when none is clear (#657). Without digs it is `choose` itself. */
+export function clearOfDigs(req: YardAllocationRequest, choose: (candidates: YardCandidate[]) => YardAllocationReply): YardAllocationReply {
+  const all = candidateSlots(req)
+  const usual = choose(all)
+  if (!req.digStacks || usual.slotId === null) return usual
+  const clear = all.filter((c) => !standsOnDig(req, c))
+  return { slotId: (clear.length > 0 ? choose(clear).slotId : null) ?? usual.slotId, usualSlotId: usual.slotId }
+}
+
+/** What the preference did to a placement: null when it made no difference, or there was nothing to prefer. */
+export function digOutcome(req: YardAllocationRequest, { slotId, usualSlotId }: YardAllocationReply): keyof DigCounts | null {
+  if (slotId === null || usualSlotId === undefined) return null
+  if (slotId !== usualSlotId) return 'moved'
+  return standsOnDig(req, parseYardSlotId(slotId)) ? 'forced' : null
 }

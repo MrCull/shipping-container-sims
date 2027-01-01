@@ -374,6 +374,8 @@ export interface AscJob {
   forJobId?: string
   /** Retrieval jobs: a RehandleRequired event has been sent; 'full' = no slot could take a blocker (no more tries). */
   rehandle?: 'required' | 'full'
+  /** `yard.avoidDigs` only (#657): the slot a retrieval for a ship was in when its dig got going. New boxes keep off that stack until the box is lifted; gone while the dig is stuck. */
+  digSlotId?: string
   /**
    * Truck interchange (TT-13): the job works a transfer stall. A drop job (`kind` absent) lifts the truck's box off the
    * chassis and stacks it; a pick job (`kind` 'retrieve') takes a box out of the stack onto the chassis.
@@ -1164,6 +1166,12 @@ export interface AscKpiCounters {
   yields?: number
 }
 
+/** `yard.avoidDigs` only (#657): new boxes put elsewhere to keep clear of a stack being dug out for a ship, and those put on one as the block had no other legal slot. */
+export interface DigCounts {
+  moved: number
+  forced: number
+}
+
 export interface YardKpiCounters {
   boxesStacked: number
   /** Rehandles (blocker moves) and productive ASC moves (stack + retrieve), overall and per block (TT-12). */
@@ -1179,6 +1187,7 @@ export interface YardKpiCounters {
    * how many broke one: on another group's box, in the wrong order, or opening a stack in a bay of other groups.
    */
   grouping?: { placements: number; mixedStack: number; orderBroken: number; mixedBay: number }
+  digs?: DigCounts
   perAsc: Record<string, AscKpiCounters>
 }
 
@@ -1761,6 +1770,7 @@ export function createInitialState(
         state.wtpPads[place] = { id: place, blockId: p.blockId, containerId: null, claimedBy: null }
     const yard: YardKpiCounters = { boxesStacked: 0, rehandles: 0, productiveMoves: 0, perBlock: {}, rehandleFailures: 0, allocationFailures: 0, perAsc: {} }
     if (yardGroupingOn(config)) yard.grouping = { placements: 0, mixedStack: 0, orderBroken: 0, mixedBay: 0 }
+    if (config.yard?.avoidDigs) yard.digs = { moved: 0, forced: 0 }
     for (const b of blockSpecs(config)) {
       yard.perBlock[b.id] = { rehandles: 0, productiveMoves: 0 }
       state.yardBlocks[b.id] = {

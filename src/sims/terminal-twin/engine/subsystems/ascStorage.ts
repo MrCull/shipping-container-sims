@@ -183,6 +183,26 @@ export function pumpRehandle(ctx: EngineContext, blockId: string): void {
   }
 }
 
+/** No slot could take the blocker: nothing is being dug, so nothing has to be kept clear of it. */
+function markStuck(retr: AscJob): void {
+  retr.rehandle = 'full'
+  delete retr.digSlotId
+}
+
+const isForShip = (j: AscJob): boolean => j.kind === 'retrieve' && j.truckId === undefined && j.trainId === undefined && !j.landPad
+
+/** #657: the stacks of a block over a box that is being dug out for a ship, from the moment its first blocker has a place to go to, until the lift of the box. */
+function activeDigStacks(state: SimState, blockId: string): number[] {
+  const yard = state.yardBlocks[blockId]
+  const out = new Set<number>()
+  for (const j of Object.values(state.ascJobs)) {
+    if (j.blockId !== blockId || j.digSlotId === undefined) continue
+    const slot = retrievalSlot(state, j)
+    if (slot) for (let k = 0; k < slot.span; k++) out.add(stackIndex(yard, slot.bay + k, slot.row))
+  }
+  return [...out].sort((a, b) => a - b)
+}
+
 function boxesAboveIds(state: SimState, slot: NonNullable<ReturnType<typeof retrievalSlot>>): string[] {
   return blockersOf(state, slot).flatMap((s) => (s.containerId ? [s.containerId] : []))
 }
@@ -200,7 +220,7 @@ function requestRehandleTarget(ctx: EngineContext, job: AscJob, retr: AscJob): b
   const candidates = rehandleCandidates(state, ctx.config, block, blocker, digging)
   if (candidates.length === 0) {
     delete state.ascJobs[job.id]
-    retr.rehandle = 'full' // the block has no room for the blocker: the retrieval stays blocked
+    markStuck(retr) // the block has no room for the blocker: the retrieval stays blocked
     if (state.kpis.yard) state.kpis.yard.rehandleFailures++
     return false
   }
@@ -242,7 +262,7 @@ export function resolveRehandleTarget(ctx: EngineContext, request: DecisionReque
   const retr = state.ascJobs[job.forJobId ?? '']
   if (slotId === null) {
     delete state.ascJobs[job.id]
-    if (retr) retr.rehandle = 'full'
+    if (retr) markStuck(retr)
     if (state.kpis.yard) state.kpis.yard.rehandleFailures++
     return
   }
@@ -275,6 +295,7 @@ export function resolveRehandleTarget(ctx: EngineContext, request: DecisionReque
     yard.topVessels[i] = job.vesselId
   }
   job.targetSlotId = slotId
+  if (ctx.config.yard?.avoidDigs && isForShip(retr)) retr.digSlotId = digging.id
   job.claimSeq = state.nextClaimSeq++
   // the blocker stays put until an ASC is free: close its stack now, so no allocation lands on it meanwhile (it would float once the blocker leaves)
   lockStack(state, job)
@@ -369,11 +390,13 @@ function requestAllocation(ctx: EngineContext, job: AscJob): void {
   // #615: but a truck that also collects a box here can go to no other block and gets that box only once its trailer is empty. With no
   // other place for its box it would stand there for good, so it may use the reserve; the box it takes away makes room again
   if (reserve.reservedStacks && job.truckId !== undefined && stall && hasOpenPick(state, job.truckId) && candidateSlots({ ...request, ...reserve }).length === 0) reserve = {}
+  const digStacks = ctx.config.yard?.avoidDigs ? activeDigStacks(state, block.id) : []
   ctx.requestDecision(
     'yardAllocation',
     {
       ...request,
       ...reserve,
+      ...(digStacks.length > 0 ? { digStacks } : {}),
       ...(yardGroupingOn(ctx.config) ? { box: yardBoxView(box), stackTops: stackTopsOf(state, block.id) } : {}),
       random: ctx.random('decisions'),
     },

@@ -1,0 +1,17 @@
+{
+  "format": "terminal-twin-experiment",
+  "version": 1,
+  "name": "Keep new boxes off digs for ships",
+  "description": "While a yard crane moves the boxes off one that a ship wants, a new box can land in the gap and has to be moved too. The challenger sends it to another legal place in the same block when there is one (yard.avoidDigs). The trucks come by appointment, so both runs of a seed get the same trucks at the same times.",
+  "base": { "preset": "TTI Algeciras baseline" },
+  "warmUpS": 0,
+  "horizonS": 28800,
+  "seeds": { "count": 8, "from": 1 },
+  "baseline": "usual",
+  "primary": { "kpi": "rehandlesPerProductiveMove" },
+  "guards": [{ "kpi": "movesDone", "tolerance": { "pct": 1 } }, { "kpi": "stsBoxWaitS", "tolerance": { "pct": 2 } }, { "kpi": "ascGantryM", "tolerance": { "pct": 1 } }],
+  "configs": [
+    { "name": "usual", "patch": { "landside": { "appointments": { "windowS": 1800 } } } },
+    { "name": "avoid-digs", "patch": { "landside": { "appointments": { "windowS": 1800 } }, "yard": { "avoidDigs": true } } }
+  ]
+}

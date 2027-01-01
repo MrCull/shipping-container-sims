@@ -30,6 +30,7 @@ Copy one of the checked-in examples in `experiments/`:
 |---|---|---|
 | [`experiments/train-priority.json`](../experiments/train-priority.json) | `landCarrierDispatch` `smooth-train-priority` against `nearest-job` on the five shuttles that TTI Algeciras shares between trucks and trains. Slower reach stackers make the train short of time, and trucks come by appointment so that both runs of a seed get the same ones. Primary `trainMarginS`, guards `truckTurnaroundS` within 5 % and `trainsUnfinished`. Result: [report](reports/experiment-train-priority-report.md). | 2 configs x 10 seeds x 5 h |
 | [`experiments/train-priority-two-shuttles.json`](../experiments/train-priority-two-shuttles.json) | The same with two shuttles, which compete far more often (same report). | 2 configs x 10 seeds x 5 h |
+| [`experiments/keep-off-digs.json`](../experiments/keep-off-digs.json) | `yard.avoidDigs` on against off: new boxes keep off a stack that is being dug out for a ship. Trucks come by appointment so that both runs of a seed get the same ones. Primary `rehandlesPerProductiveMove`, guards `movesDone`, `stsBoxWaitS` and `ascGantryM`. Result: [report](reports/experiment-keep-off-digs-report.md). | 2 configs x 8 seeds x 8 h |
 | [`experiments/pad-selection-baseline.json`](../experiments/pad-selection-baseline.json) | Strategy study: `wtpPadSelection` `balanced` (the preset's choice) against `nearest-box` on the TTI Algeciras baseline preset. Primary `grossMovesPerHour`, guard `truckTurnaroundS` within 5 %. | 2 configs x 10 seeds x (2 h warm-up + 24 h) |
 | [`experiments/peak-day-change.json`](../experiments/peak-day-change.json) | For `--before`: gross moves per hour on the peak day, guards on truck turnaround and SHC driving. | 2 sides x 8 seeds x 12 h |
 | [`experiments/london-pad-rows.json`](../experiments/london-pad-rows.json) | Strategy study: `wtpPadSelection` `balanced-stack-first` (the preset's choice) against `balanced` on London Gateway's peak day. | 2 configs x 8 seeds x (1 h warm-up + 4 h), about 20 minutes |
@@ -97,6 +98,8 @@ another primary KPI.
 | `shcEmptyTravelRatio` | ratio | lower | empty share of SHC travel, mean over the SHCs |
 | `shcBusyPct` | % | lower | share of time the SHCs spend moving (less driving for the same work) |
 | `ascUtilisationPct` | % | lower | ASC utilisation, mean over the ASCs (less crane time for the same work). Reads 0 after a measurement warm-up at engine 0.59.0 (known bug, [report](reports/experiment-pad-selection-report.md)) |
+| `stsBoxWaitS` | s | lower | time the quay cranes waited on the shuttles and the yard, all cranes together (`sts.wait-shc-s`) |
+| `ascGantryM` | m | lower | how far the yard cranes drove along their blocks, all cranes together |
 | `rehandlesPerProductiveMove` | ratio | lower | yard rehandles (blocker moves) per productive ASC move |
 | `equipmentIdleS` | equipment s | lower | decision-caused idle, summed over the decision points |
 | `invariantViolations` | violations | lower | invariant violations (any makes the replicate invalid) |

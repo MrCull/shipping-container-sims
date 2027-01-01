@@ -10,6 +10,8 @@ export interface ReplicateKpiSource {
   report: KpiReport
   /** Trucks through the out gate that are still driving off: in the report's count of trucks here, though their visit is over. */
   trucksLeaving: number
+  /** Total of `sts.wait-shc-s` over the cranes; null without any. */
+  stsBoxWaitS: number | null
   invariantViolations: number
 }
 
@@ -121,6 +123,18 @@ export const EXPERIMENT_KPIS: Record<string, ExperimentKpi> = {
     direction: 'lower',
     description: 'ASC utilisation, mean over the ASCs (lower: the same work with less crane time)',
     read: ({ headline }) => headline.ascUtilisationPct,
+  },
+  stsBoxWaitS: {
+    unit: 's',
+    direction: 'lower',
+    description: 'Time the quay cranes waited on the shuttles and the yard, all cranes together',
+    read: ({ stsBoxWaitS }) => stsBoxWaitS,
+  },
+  ascGantryM: {
+    unit: 'm',
+    direction: 'lower',
+    description: 'How far the yard cranes drove along their blocks, all cranes together',
+    read: ({ report }) => report.yard ? Object.values(report.yard.ascs).reduce((m, a) => m + a.gantryM, 0) : null,
   },
   rehandlesPerProductiveMove: {
     unit: 'ratio',

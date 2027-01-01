@@ -10,7 +10,7 @@
 import { DEFAULT_PREDISPATCH_MARGIN_S } from '../../scenario/types'
 import { minFutureRehandles, nearestValidRehandle } from './rehandleStrategies'
 import { balancedAscDispatch, preRetrievalDispatch, watersideFirstDispatch } from './ascStrategies'
-import { groupedSlot, nearestWtpSlot, randomSlot, YARD_COST_DEFAULTS, type YardCostParams } from './yardStrategies'
+import { clearOfDigs, groupedSlot, nearestWtpSlot, randomSlot, YARD_COST_DEFAULTS, type YardCostParams } from './yardStrategies'
 import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } from './emptyStrategies'
 import { LAND_WAIT_M_PER_S, TRAIN_M, type LandJobParams, leastLoadedBlockStall, leastUsedLane, longestWaitLandJob, lowestFreeLane, nearestLandJob, nearestToBoxStall, smoothTrainLandJob, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
 import { BALANCED_FILL_M, BALANCED_QUEUED_M, balancedPad, balancedStackFirstPad, isFreePad, nearestFreePad } from './padStrategies'
@@ -233,12 +233,12 @@ export const strategies: StrategyRegistry = {
       'nearest-wtp': tunable(
         'The legal slot nearest the WTP pad, spreading over low tiers before stacking high.',
         yardBaseParams,
-        (params) => (msg) => nearestWtpSlot(msg.payload, yardParams(params)),
+        (params) => ({ payload: req }) => clearOfDigs(req, (slots) => nearestWtpSlot(req, yardParams(params), slots)),
       ),
       grouped: tunable(
         'Groups boxes: imports by line (earlier departure higher), exports by outbound vessel and POD (heavy at the bottom), transshipment by onward vessel and POD, storage empties by line, size and type. A mismatch costs score, never a slot.',
         yardGroupedParams,
-        (params) => (msg) => groupedSlot(msg.payload, yardParams(params)),
+        (params) => ({ payload: req }) => clearOfDigs(req, (slots) => groupedSlot(req, yardParams(params), slots)),
       ),
     },
   },
