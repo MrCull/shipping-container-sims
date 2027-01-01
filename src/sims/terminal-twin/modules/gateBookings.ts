@@ -4,7 +4,7 @@
  * `buildGateBook` turns those into what the panel shows at a display time (the engine runs ahead of the display, so
  * anything that happens later than `asOfS` is not known yet). Read-only: no engine state, event or KPI depends on it.
  */
-import { HANDOVER_ID, type AppointmentBook, type EngineEvent, type TruckLegInfo } from '../engine'
+import { attendanceOf, countAttendance, HANDOVER_ID, type AppointmentBook, type Attendance, type AttendanceCounts, type EngineEvent, type TruckLegInfo } from '../engine'
 import type { TruckTransactionKind } from '../scenario/types'
 import { percentile } from './frameBenchmark'
 import type { LandWorkData } from './landWork'
@@ -47,6 +47,8 @@ export interface GateBookData {
   refused: number
   /** Bookings that got another slot because the one they asked for was full. */
   moved: number
+  /** With drivers who stray from their booking (#658): how long after its slot a truck may still come. Null: they all keep to it. */
+  maxLateS: number | null
   visits: TruckVisit[]
   /** Trucks are served beside the gate (#577): the truck places and the shuttles that serve them. Null where they drive to the blocks. */
   handover?: TruckPlacesData | null
@@ -122,7 +124,7 @@ export function createGateBookReader(handover: { places: string[]; carriers: str
       }
       for (; next < log.length; next++) take(log[next], slotS)
       const lastSlot = visits.reduce((m, v) => Math.max(m, v.slot), -1)
-      return { booked: !!book, slotS, slots: Math.max(book?.windows ?? 0, lastSlot + 1), capPerSlot: book?.capPerWindow ?? null, refused: book?.rejected ?? 0, moved: book?.list.filter((a) => a.askedWindow !== undefined).length ?? 0, visits, handover: beside?.data ?? null }
+      return { booked: !!book, slotS, slots: Math.max(book?.windows ?? 0, lastSlot + 1), capPerSlot: book?.capPerWindow ?? null, refused: book?.rejected ?? 0, moved: book?.list.filter((a) => a.askedWindow !== undefined).length ?? 0, maxLateS: book?.maxLateS ?? null, visits, handover: beside?.data ?? null }
     },
   }
 }
@@ -147,8 +149,8 @@ function blankVisit(bookingId: string | null, slot: number, transaction: TruckTr
   }
 }
 
-/** Where a truck is, in the order it goes through them. */
-export const GATE_STAGES = ['due', 'gate', 'inside', 'gone'] as const
+/** Where a truck is, in the order it goes through them. `absent`: it never came (#658). */
+export const GATE_STAGES = ['due', 'gate', 'inside', 'gone', 'absent'] as const
 export type GateStage = (typeof GATE_STAGES)[number]
 
 export const GATE_GROUPS = ['job', 'slot', 'block', 'vessel'] as const
@@ -170,6 +172,8 @@ export interface GateRow {
   stage: GateStage
   /** Through the gate, or still waiting at it, after the end of its booked slot (the `delayed` KPI's rule). */
   late: boolean
+  /** How the driver kept the booking (#658); null without a booking, or where all drivers keep to theirs. */
+  attendance: Attendance | null
   job: TruckTransactionKind
   truckId: string | null
   boxes: TruckVisit['boxes']
@@ -217,6 +221,10 @@ export interface GateBook {
   moved: number
   /** Trucks that came without a booking although the scenario takes bookings. */
   unbooked: number
+  /** How the drivers kept their bookings so far (#658); null where they all do. */
+  attendance: AttendanceCounts | null
+  /** How long after its slot a truck may still come (#658): 0 where they all keep to it. */
+  maxLateS: number
   nowS: number
   nowSlot: number
   rows: GateRow[]
@@ -230,6 +238,9 @@ export interface GateBook {
 
 const reached = (s: number | null, asOfS: number): boolean => s !== null && s <= asOfS
 
+/** The truck has been seen: it is neither still to come nor a no-show. */
+const hasCome = (stage: GateStage): boolean => stage !== 'due' && stage !== 'absent'
+
 function stageOf(v: TruckVisit, asOfS: number): GateStage {
   if (!reached(v.arrivedS, asOfS)) return 'due'
   if (!reached(v.gateInS, asOfS)) return 'gate'
@@ -237,7 +248,7 @@ function stageOf(v: TruckVisit, asOfS: number): GateStage {
 }
 
 export function totalsOf(rows: readonly GateRow[]): GateTotals {
-  const stages: Record<GateStage, number> = { due: 0, gate: 0, inside: 0, gone: 0 }
+  const stages: Record<GateStage, number> = { due: 0, gate: 0, inside: 0, gone: 0, absent: 0 }
   let late = 0
   let waitSum = 0
   let waits = 0
@@ -267,9 +278,11 @@ function phasesOf(v: TruckVisit, asOfS: number): PhaseTimes {
 export function buildGateBook(data: GateBookData, asOfS: number): GateBook {
   const rows: GateRow[] = []
   let unbooked = 0
+  const seen = (v: TruckVisit) => ({ windowIndex: v.slot, arrivedAtS: reached(v.arrivedS, asOfS) ? v.arrivedS : null, gateStartedAtS: reached(v.gateStartS, asOfS) ? v.gateStartS : null })
   for (const v of data.visits) {
-    const stage = stageOf(v, asOfS)
-    const here = stage !== 'due'
+    const attendance = v.bookingId === null || data.maxLateS === null ? null : attendanceOf(seen(v), data.slotS, data.maxLateS, asOfS)
+    const stage = attendance === 'noShow' ? 'absent' : stageOf(v, asOfS)
+    const here = hasCome(stage)
     if (v.bookingId === null) {
       if (!here) continue // nobody knows about a truck without a booking until it turns up
       if (data.booked) unbooked++
@@ -283,6 +296,7 @@ export function buildGateBook(data: GateBookData, asOfS: number): GateBook {
       slot: v.slot,
       stage,
       late: v.bookingId !== null && here && passedS >= slotEndS,
+      attendance,
       job: here || v.bookedTransaction === null ? v.transaction : v.bookedTransaction,
       truckId: here ? v.truckId : null,
       boxes: here ? v.boxes : [],
@@ -306,7 +320,7 @@ export function buildGateBook(data: GateBookData, asOfS: number): GateBook {
   }
   const count = data.booked ? data.slots : nowSlot + 1
   const slots = Array.from({ length: count }, (_, slot) => ({ slot, fromS: slot * data.slotS, toS: (slot + 1) * data.slotS, ...totalsOf(perSlot.get(slot) ?? []) }))
-  return { booked: data.booked, slotS: data.slotS, capPerSlot: data.capPerSlot, refused: data.refused, moved: data.moved, unbooked, nowS: asOfS, nowSlot, rows, totals: totalsOf(rows), slots, handover: data.handover ? placesNow(data.handover, asOfS) : null, land: data.land ?? null }
+  return { booked: data.booked, slotS: data.slotS, capPerSlot: data.capPerSlot, refused: data.refused, moved: data.moved, unbooked, attendance: data.maxLateS === null ? null : countAttendance(data.visits.filter((v) => v.bookingId !== null).map(seen), data.slotS, data.maxLateS, asOfS), maxLateS: data.maxLateS ?? 0, nowS: asOfS, nowSlot, rows, totals: totalsOf(rows), slots, handover: data.handover ? placesNow(data.handover, asOfS) : null, land: data.land ?? null }
 }
 
 export function groupKeyOf(row: GateRow, by: GateGroupBy): string | null {
@@ -333,7 +347,7 @@ export function groupRows(rows: readonly GateRow[], by: GateGroupBy): GateGroup[
 }
 
 export interface GateFilter {
-  stage: GateStage | 'all' | 'late' | 'swapped'
+  stage: GateStage | 'all' | 'late' | 'swapped' | 'cameEarly' | 'cameLate'
   /** One group picked in the summary or the slot chart. */
   group: { by: GateGroupBy; key: string | null } | null
   /** Matches the booking, truck, box, block or ship id. */
@@ -342,10 +356,19 @@ export interface GateFilter {
 
 export const ALL_TRUCKS: Readonly<GateFilter> = { stage: 'all', group: null, text: '' }
 
+/** What a choice of the filter shows, beside the stages themselves. */
+const SHOWS: Partial<Record<GateFilter['stage'], (r: GateRow) => boolean>> = {
+  all: () => true,
+  late: (r) => r.late,
+  swapped: (r) => r.swapped,
+  cameEarly: (r) => r.attendance === 'early',
+  cameLate: (r) => r.attendance === 'late',
+}
+
 export function filterRows(rows: readonly GateRow[], f: GateFilter): GateRow[] {
   const text = f.text.trim().toLowerCase()
   return rows.filter((r) => {
-    if (f.stage === 'late' ? !r.late : f.stage === 'swapped' ? !r.swapped : f.stage !== 'all' && r.stage !== f.stage) return false
+    if (!SHOWS[f.stage]?.(r) && f.stage !== r.stage) return false
     if (f.group && groupKeyOf(r, f.group.by) !== f.group.key) return false
     if (!text) return true
     return [r.bookingId, r.truckId, r.blockId, r.vesselId, ...r.boxes.map((b) => b.containerId)].some((id) => id?.toLowerCase().includes(text))
@@ -362,10 +385,10 @@ export function sortRows(rows: readonly GateRow[], by: GateSort): GateRow[] {
   if (by === 'wait') return desc((r) => r.waitS)
   if (by === 'total') return desc((r) => r.totalS)
   if (by === 'arrived') return desc((r) => r.arrivedS)
-  const rank: Record<GateStage, number> = { gate: 0, inside: 1, due: 2, gone: 3 }
+  const rank: Record<GateStage, number> = { gate: 0, inside: 1, due: 2, gone: 3, absent: 4 }
   return [...rows].sort((a, b) => {
     if (a.stage !== b.stage) return rank[a.stage] - rank[b.stage]
-    if (a.stage === 'due') return a.slot - b.slot
+    if (a.stage === 'due' || a.stage === 'absent') return a.slot - b.slot
     return a.stage === 'gone' ? (b.outS ?? 0) - (a.outS ?? 0) : (b.totalS ?? 0) - (a.totalS ?? 0)
   })
 }
@@ -398,7 +421,9 @@ export function bookedWithin(book: GateBook, spanS: number): number {
   for (const r of book.rows) {
     if (r.stage !== 'due') continue
     const from = Math.max(book.nowS, r.slot * book.slotS)
-    const to = (r.slot + 1) * book.slotS
+    // after its slot a truck that has not come may still do so until the gate gives up on it
+    const endS = (r.slot + 1) * book.slotS
+    const to = endS > book.nowS ? endS : endS + book.maxLateS
     if (to > from) n += Math.min(1, Math.max(0, (book.nowS + spanS - from) / (to - from)))
   }
   return Math.round(n)
@@ -461,7 +486,7 @@ export function gateInsights(book: GateBook): GateInsight[] {
   const queued = lateRows.filter((r) => r.arrivedS !== null && r.arrivedS < (r.slot + 1) * book.slotS).length
   if (decided.length > 0) out.push({ id: 'on-time', pct: Math.round((100 * (decided.length - late)) / decided.length), late, queued })
   const swapped = book.rows.filter((r) => r.swapped).length
-  if (swapped > 0) out.push({ id: 'swapped', trucks: swapped, of: book.rows.filter((r) => r.bookingId !== null && r.stage !== 'due').length })
+  if (swapped > 0) out.push({ id: 'swapped', trucks: swapped, of: book.rows.filter((r) => r.bookingId !== null && hasCome(r.stage)).length })
   const worst = book.slots.reduce<GateSlot | null>((w, s) => ((s.meanWaitS ?? 0) > (w?.meanWaitS ?? 0) ? s : w), null)
   if (worst?.meanWaitS && worst.meanWaitS >= BUSY_WAIT_S) out.push({ id: 'worst-slot', slot: worst.slot, waitS: worst.meanWaitS })
 

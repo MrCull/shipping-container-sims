@@ -16,6 +16,7 @@ import InfoLink from './info/InfoLink.vue'
 import PanelBack from './info/PanelBack.vue'
 import TtIcon from './ui/TtIcon.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
+import { ATTENDANCES } from '../engine'
 import {
   ALL_TRUCKS,
   filterRows,
@@ -88,9 +89,9 @@ const note = computed(() => {
 
 /** Trucks and trains share their shuttles only where trains come (#564). */
 const views = computed(() => GATE_VIEWS.filter((v) => v !== 'land' || (store.config?.rail && store.config.landside?.handover)))
-const stages = computed(() => GATE_STAGES.filter((s) => book.value?.booked || s !== 'due'))
+const stages = computed(() => GATE_STAGES.filter((s) => (s === 'absent' ? !!book.value?.attendance : book.value?.booked || s !== 'due')))
 /** The stacked parts of a slot or a row, in the order trucks go through them, bottom first. */
-const parts = (g: GateTotals) => (['gone', 'inside', 'gate', 'due'] as const).map((stage) => ({ stage, n: g.stages[stage] })).filter((p) => p.n > 0)
+const parts = (g: GateTotals) => (['gone', 'inside', 'gate', 'due', 'absent'] as const).map((stage) => ({ stage, n: g.stages[stage] })).filter((p) => p.n > 0)
 
 /** Overview: how the gate is coping, in words and three figures. */
 const pulse = computed(() => (book.value ? gatePulse(book.value) : null))
@@ -346,6 +347,32 @@ onBeforeUnmount(() => {
             <span>{{ t(`gatehouse.stage.${s}`) }}</span>
           </button>
         </div>
+
+        <section
+          v-if="book.attendance"
+          class="block"
+          data-testid="tt-gate-attendance"
+        >
+          <h3>
+            {{ t('gatehouse.attendance') }}
+            <span>{{ t('gatehouse.attendance.note') }}</span>
+          </h3>
+          <ul class="phase-key">
+            <li
+              v-for="a in ATTENDANCES"
+              :key="a"
+              :data-testid="`tt-gate-attendance-${a}`"
+            >
+              {{ t(`gatehouse.attendance.${a}`) }} <strong>{{ num(book.attendance[a]) }}</strong>
+            </li>
+          </ul>
+          <p
+            class="muted"
+            data-testid="tt-gate-attendance-queue"
+          >
+            {{ t('gatehouse.attendance.queue', { missed: num(book.attendance.queueMissed), waiting: num(book.attendance.queueOverrun) }) }}
+          </p>
+        </section>
 
         <GatePlaces
           v-if="book.handover"
@@ -723,6 +750,10 @@ onBeforeUnmount(() => {
                 v-if="book.booked"
                 value="late"
               >{{ t('gatehouse.fact.late') }}</option>
+              <template v-if="book.attendance">
+                <option value="cameEarly">{{ t('gatehouse.attendance.early') }}</option>
+                <option value="cameLate">{{ t('gatehouse.attendance.late') }}</option>
+              </template>
               <option
                 v-if="book.booked"
                 value="swapped"
@@ -851,6 +882,11 @@ onBeforeUnmount(() => {
                     class="tag late"
                     :title="t('gatehouse.fact.lateHint')"
                   >{{ t('gatehouse.fact.late') }}</span>
+                  <span
+                    v-if="r.attendance === 'early' || r.attendance === 'late'"
+                    class="tag"
+                    :title="t(`gatehouse.attendance.${r.attendance}Hint`)"
+                  >{{ t(`gatehouse.attendance.${r.attendance}`) }}</span>
                 </td>
                 <td class="n">
                   {{ r.arrivedS === null ? t('inspector.none') : clockText(r.arrivedS) }}
@@ -1210,7 +1246,8 @@ h3 span {
   line-height: 1.15;
 }
 
-.to-due {
+.to-due,
+.to-absent {
   --tone: var(--tt-text-faint);
 }
 
@@ -1329,6 +1366,11 @@ h3 span {
 
 .st-due {
   background: var(--tt-control-hover);
+  box-shadow: inset 0 0 0 1px var(--tt-text-faint);
+}
+
+.st-absent {
+  background: repeating-linear-gradient(135deg, var(--tt-text-faint) 0 2px, transparent 2px 5px);
   box-shadow: inset 0 0 0 1px var(--tt-text-faint);
 }
 

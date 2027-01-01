@@ -9,6 +9,7 @@ import { t } from '../i18n/messages'
 import { validateContainerProps } from './containerProps'
 import { validateRob } from './robBays'
 import { isLoadStowage, LOAD_STOWAGES } from './loadBooking'
+import { driversStray, strayingOf } from '../engine/appointments'
 import { hasLandside, wayOutFits } from '../engine/landsideGraph'
 import { BAYS_PER_RACK, extraSpanM, maxTransferStalls, yardRows } from '../engine/yardLayout'
 import { railFitProblems } from '../engine/railLayout'
@@ -108,6 +109,11 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   const ready = config.yardStart?.importsReadyPct
   if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
   if ((mode === 'empty' || mode === 'warmup') && !config.landside) err('setup.check.startNeedsLandside')
+  const { maxEarlyS, maxLateS, noShowProbability } = strayingOf(config)
+  const wholeSeconds = (n: unknown) => Number.isInteger(n) && (n as number) >= 0
+  if (!wholeSeconds(maxEarlyS) || !wholeSeconds(maxLateS) || !(typeof noShowProbability === 'number' && noShowProbability >= 0 && noShowProbability <= 1)) err('setup.check.attendance')
+  // trucks that bring the ships' own boxes: one that stays away would leave its box out, and the ship waiting for it
+  else if (driversStray(config) && (mode === 'empty' || mode === 'warmup')) err('setup.check.attendanceStart')
   const measured = config.measurementWarmUpS
   if (measured !== undefined && !(typeof measured === 'number' && Number.isFinite(measured) && measured >= 0)) err('setup.check.measurementWarmUp')
   else if (measured !== undefined && mode === 'warmup') warn('setup.check.warmUpOverridden', { s: measured })
@@ -233,6 +239,8 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.frontage',
   'setup.check.startNeedsLandside',
   'setup.check.measurementWarmUp',
+  'setup.check.attendance',
+  'setup.check.attendanceStart',
   'setup.check.yardReserve',
   'setup.check.loadReleaseAhead',
   'setup.check.stallReverse',

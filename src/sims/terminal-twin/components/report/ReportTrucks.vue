@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** The final report's card of truck bookings and truck visits (#646). */
 import { computed } from 'vue'
-import type { LandsideKpiReport } from '../../engine'
+import { ATTENDANCES, type AttendanceCounts, type LandsideKpiReport } from '../../engine'
 import { truckFigures } from '../../modules/truckFigures'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
@@ -11,9 +11,10 @@ const store = useTwinStore()
 
 const parts = computed(() => {
   const { bookings: b, visits: v } = truckFigures(props.landside)
-  const row = (id: 'made' | 'refused' | 'moved' | 'changed' | 'completed' | 'fellBack', n: number) => ({ id, label: t(`report.trucks.${id}`), value: store.fmt.number(n, 0) })
+  const row = (id: 'made' | 'refused' | 'moved' | 'changed' | 'completed' | 'fellBack' | keyof AttendanceCounts, n: number) => ({ id, label: t(`report.trucks.${id}`), value: store.fmt.number(n, 0) })
   return [
     ...(b ? [{ id: 'bookings', note: t('report.trucks.bookingsNote'), rows: [row('made', b.made), row('moved', b.moved), row('changed', b.changed), row('refused', b.refused)] }] : []),
+    ...(b?.attendance ? [{ id: 'attendance', note: t('report.trucks.attendanceNote'), rows: [...ATTENDANCES, 'queueMissed' as const, 'queueOverrun' as const].map((k) => row(k, b.attendance![k])) }] : []),
     { id: 'visits', note: t('report.trucks.visitsNote'), rows: [row('completed', v.completed), row('fellBack', v.fellBack)] },
   ]
 })

@@ -104,7 +104,7 @@ const details = computed(() => {
   >
     <div class="top">
       <p class="muted">
-        {{ t(booked ? 'gatehouse.forecast.note.booked' : 'gatehouse.forecast.note.expected') }}
+        {{ t(book.attendance ? 'gatehouse.forecast.note.stray' : booked ? 'gatehouse.forecast.note.booked' : 'gatehouse.forecast.note.expected') }}
       </p>
       <div
         class="hours"

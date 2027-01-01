@@ -365,5 +365,10 @@ describe('shuttle driving and truck visits (#646, #647)', () => {
     const booked = await endedReport(undefined, 'truck-appointment-windows')
     expect(Number(text(booked, 'tt-report-trucks-refused'))).toBeGreaterThan(0)
     expect(text(booked, 'tt-report-trucks')).toContain('One booking can be both')
+    expect(booked.find('[data-testid=tt-report-trucks-noShow]').exists()).toBe(false)
+    const strayed = await endedReport(undefined, 'truck-attendance') // #658
+    const kept = ['early', 'onTime', 'late', 'noShow', 'pending'].map((k) => Number(text(strayed, `tt-report-trucks-${k}`)))
+    expect(kept.reduce((a, b) => a + b)).toBe(Number(text(strayed, 'tt-report-trucks-made')))
+    expect(Number(text(strayed, 'tt-report-trucks-queueMissed'))).toBeGreaterThan(0)
   })
 })

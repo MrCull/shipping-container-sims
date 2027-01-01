@@ -62,7 +62,7 @@ describe('truckFigures', () => {
 
   it('takes the counters as they are', () => {
     const appointments = { windowS: 1800, capPerWindow: 1, windows: 2, booked: 1, rejected: 0, moved: 1, swapped: 1, maxBookedPerWindow: 1, delayed: 0 }
-    expect(truckFigures({ appointments, trucksOut: 0, fallbacks: 0 })).toEqual({ bookings: { made: 1, refused: 0, moved: 1, changed: 1 }, visits: { completed: 0, fellBack: 0 } })
+    expect(truckFigures({ appointments, trucksOut: 0, fallbacks: 0 })).toEqual({ bookings: { made: 1, refused: 0, moved: 1, changed: 1, attendance: null }, visits: { completed: 0, fellBack: 0 } })
   })
 
   it('has visits and no bookings where trucks come unannounced', () => {

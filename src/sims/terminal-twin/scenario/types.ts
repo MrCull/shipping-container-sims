@@ -803,7 +803,7 @@ export interface BunchingSpan {
 /**
  * Truck appointment system (TT-R15). When present, trucks arrive against booked windows instead of the raw Poisson
  * process: demand per window follows `hourlyProfile` x `bunching`, bookings stop at the window's cap, arrivals are spread
- * uniformly inside the window. No ANPR and no early, late or invalid arrivals.
+ * uniformly inside the window. With `maxEarlyS`, `maxLateS` or `noShowProbability` (#658) the drivers do not all keep to that. No ANPR.
  */
 export interface AppointmentConfig {
   /** Window length (s, default 1800). */
@@ -818,6 +818,14 @@ export interface AppointmentConfig {
   bunching?: BunchingSpan[]
   /** How long to book ahead (s; default the run's `simDurationS` plus warm-up, else 24 h). */
   horizonS?: number
+  /**
+   * [A] How far drivers stray from their booking (#658): each comes up to `maxEarlyS` before or `maxLateS` after the time the plan gives it (whole
+   * seconds, every one as likely). A driver stays away altogether with `noShowProbability` (0 to 1). All 0 by default: every log unchanged.
+   * Made-up numbers, not observed ones.
+   */
+  maxEarlyS?: number
+  maxLateS?: number
+  noShowProbability?: number
   /** True when the numbers come from the TTI research and are not publicly verified. */
   unverified?: boolean
 }

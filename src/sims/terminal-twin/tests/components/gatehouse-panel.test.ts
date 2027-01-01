@@ -65,6 +65,26 @@ it('says how the gate is coping, where the trucks are and what stands out', asyn
   expect(rows(w).every((r) => r.attributes('data-stage') === 'due')).toBe(true)
 })
 
+it('says how the drivers kept their bookings where they stray from them, and lists those who did not come (#658)', async () => {
+  const w = await open('truck-attendance', { time: 7000 })
+  const kept = useTwinStore().gateBook!.attendance!
+  for (const a of ['early', 'onTime', 'late', 'noShow', 'pending'] as const) expect(id(w, `tt-gate-attendance-${a}`).get('strong').text()).toBe(String(kept[a]))
+  expect(id(w, 'tt-gate-attendance-queue').text()).toContain(`${kept.queueMissed} turned up before their slot ended`)
+  expect(kept.noShow).toBeGreaterThan(0)
+  await id(w, 'tt-gate-fact-absent').trigger('click')
+  expect(rows(w)).toHaveLength(kept.noShow)
+  expect(rows(w)[0].text()).toContain('Did not come')
+  await id(w, 'tt-gate-filter-stage').setValue('cameLate')
+  expect(rows(w)).toHaveLength(kept.late)
+  expect(rows(w)[0].text()).toContain('Came late')
+})
+
+it('says nothing of that where all drivers keep to their booking', async () => {
+  const w = await open('truck-appointment-windows', { time: 4000 })
+  expect(w.find('[data-testid=tt-gate-attendance]').exists()).toBe(false)
+  expect(w.find('[data-testid=tt-gate-fact-absent]').exists()).toBe(false)
+})
+
 it('breaks the trucks down by job and by block', async () => {
   const w = await open('truck-appointment-windows', { time: 3000 })
   await id(w, 'tt-gate-view-groups').trigger('click')

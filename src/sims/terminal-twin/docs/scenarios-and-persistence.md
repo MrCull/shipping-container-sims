@@ -214,6 +214,7 @@ A terminal that works another way (blocks along the quay, straddle carriers) nee
 | SHC > 120; peak trucks/h > 600 | `shcCount`; `trucks` | yes |
 | `empty` or `warmup` start without landside | `setup.check.startNeedsLandside` | yes |
 | `measurementWarmUpS` negative or not a finite number | `setup.check.measurementWarmUp` | yes |
+| `maxEarlyS` or `maxLateS` not a whole number from 0, `noShowProbability` outside 0 to 1; any of them above 0 with an `empty` or `warmup` start | `setup.check.attendance`; `setup.check.attendanceStart` | yes |
 | instant quay with no STS, instant yard with no blocks, yard off with asc/landside on | `modeNoSts modeNoBlocks modeYardOff` | yes |
 | `gate.outAt: 'far-end'` with blocks so long that the gate reaches the access road (71 bays at TTI 2028) | `setup.check.wayOut` | yes |
 | trains (`railProblems`, `engine/railLayout.ts#railFitProblems`): who carries the boxes, truck places for tractors, and room for bays, train and tracks | `setup.check.rail` | yes |
@@ -267,6 +268,7 @@ Fixtures without SHCs give each crane enough ground positions for all its boxes,
 | `dual-truck-transaction` | gate | one truck drops an export and picks an import |
 | `truck-gate-queue` | gate | burst of 14 trucks fills the gate queue and stalls |
 | `truck-appointment-windows` | gate | 30 min windows; a bunched window hits its cap |
+| `truck-attendance` | gate | the same bookings with one slow lane and drivers up to 20 min early, 30 late, 1 in 10 absent (made up) |
 | `trucks-beside-the-gate` | gate | trucks served beside the gate by shuttles of their own (#577) |
 | `train-in-and-out` | gate | a train brings boxes and takes booked ones, over a row of ground places (#564) |
 | `train-double-stacked` | gate | the same with well wagons: top boxes off first and on last (#564) |

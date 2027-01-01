@@ -220,7 +220,23 @@ be there: boxes in the yard from `pickupReadyAt`, boxes still aboard from an exp
 crane hour, median dwell), export windows, less the boxes earlier bookings take and the empties vessels load. If no job of
 the mix is possible the booking keeps its job.
 Rejected demand is counted, never booked. Booked kinds are forced like scripted ones (infeasible on arrival falls back, the last resort: no truck in the first 4 h of the peak day).
-`TruckArrivalDue`/`TruckArrived` carry `appointmentId`. Not modelled: ANPR, early or late arrival behaviour.
+`TruckArrivalDue`/`TruckArrived` carry `appointmentId`. Not modelled: ANPR.
+
+**Drivers who stray** (`maxEarlyS`, `maxLateS`, `noShowProbability`, #658, all 0 by default, [A] made-up numbers): once the plan is fixed,
+`attendancePlan` draws from a stream of its own (`streamSeedState(seed, 'attendance')`) for every booking, in booking order, first whether the
+driver stays away and then a whole number of seconds from `-maxEarlyS` to `maxLateS`. Both are always drawn, so another no-show chance moves nobody
+else's time. The truck comes at the planned time plus that offset, never before 0. For a driver who stays away no event is scheduled and nothing is
+kept back. The plan (ids, windows, jobs, `arriveAtS`) is the same whatever the three are; with all three at 0 so is the whole event log.
+
+- The state holds only what the gate has seen: `Appointment.arrivedAtS` and `gateStartedAtS`, and `AppointmentBook.maxLateS` as the mark that
+  drivers stray. Who will stay away is nowhere but in the missing event.
+- `attendanceOf` goes by the arrival against the booked window `[start, end)`: `early`, `onTime`, `late`. Not there yet is `pending`, and `noShow`
+  from `end + maxLateS`. The five add up to the bookings at any time (KPI `appointments.attendance`, whole run, warm-up included).
+- The queue is counted apart: `queueMissed` = came before the window ended, gate start at or after it; `queueOverrun` = the same, still waiting.
+- `TruckArrived.windowIndex` and `TruckState.appointment` carry the booked window, which the `delayed` counter then goes by (also in
+  `engine/kpi/collector.ts`). Without straying drivers the window is the one the truck came in, and neither is sent.
+- Refused with an `empty` or `warmup` yard start (`setup.check.attendanceStart`): there the trucks bring the boxes the ships wait for.
+- A late truck may find its job no longer possible and brings an empty, like any other (`fallbacks`).
 
 ## Truck turn
 
@@ -398,7 +414,7 @@ report time so a mid-run report is exact):
 | `totalTurnaroundS` | `TruckArrived` to `TruckGateOut` (includes waits outside and in holding) |
 | `road {meanTrucks, maxTrucks}` | trucks driving on internal roads, time-weighted (no capacity, not a %) |
 | `transactions`, `boxesDropped`, `boxesPicked`, `fallbacks` | counts |
-| `appointments {windowS, capPerWindow, windows, booked, rejected, moved?, maxBookedPerWindow, delayed}` | with appointments; delayed = gate start after its window ended |
+| `appointments {windowS, capPerWindow, windows, booked, rejected, moved?, maxBookedPerWindow, delayed, attendance?}` | with appointments; delayed = gate start after its window ended; attendance only where drivers stray (#658) |
 | `holding {positions, admittedToStall, admittedToHolding, heldOutside, inUse, maxInUse, waitS, utilisationPct}` | with holding |
 
 Series (dashboard group Landside): `landside.trucks-in`, `trucks-out`, `gate-queue`, `gate-wait-s`,
@@ -409,7 +425,7 @@ zeroes `state.kpis.landside` with the other KPIs at `WarmUpEnded` (see [yard.md]
 
 ## Fixtures
 
-`dual-truck-transaction`, `truck-gate-queue`, `landside-morning-peak`, `truck-appointment-windows` (2 stalls, cap 12,
+`dual-truck-transaction`, `truck-gate-queue`, `landside-morning-peak`, `truck-attendance`, `truck-appointment-windows` (2 stalls, cap 12,
 36 booked, 12 rejected), `truck-holding-overflow` (2 stalls, 2 holding positions, 10 trucks 5 s apart),
 `asc-pre-retrieval`. Tests: `tests/landside.test.ts`, `truck-appointments`, `truck-holding`, `truck-turnaround`,
 `truck-exports-booked`, `spread-drops-stall`, `tti-road`. Browser rendering and `__tt` camera targets for trucks,

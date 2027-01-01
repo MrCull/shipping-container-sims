@@ -554,6 +554,8 @@ export interface TruckState {
   stallAssignedAt: number | null
   /** TT-R18: the truck holds an appointment (it came from the booking system). */
   booked: boolean
+  /** The booking and its window, with drivers who stray from it only (#658): the truck may have come in another window. */
+  appointment?: { id: string; windowIndex: number }
   /** TT-R18: seconds spent driving inside so far, and when the current drive began (null while standing). */
   driveS: number
   driveSince: number | null
@@ -777,6 +779,9 @@ export interface Appointment {
   askedFor?: TruckTransactionKind
   /** The window first asked for, when it was full and the truck got another one (`moveWithinS`). */
   askedWindow?: number
+  /** With drivers who stray from their booking only (#658): when the truck turned up, and when its turn at the gate began. Absent until then: nothing here tells what is still to come. */
+  arrivedAtS?: number
+  gateStartedAtS?: number
 }
 
 export interface AppointmentBook {
@@ -785,6 +790,8 @@ export interface AppointmentBook {
   windows: number
   /** Bookings refused because their window was full (and every window within `moveWithinS` too). */
   rejected: number
+  /** With drivers who stray from their booking only (#658): a truck not seen this long after the end of its window is a no-show. */
+  maxLateS?: number
   list: Appointment[]
 }
 

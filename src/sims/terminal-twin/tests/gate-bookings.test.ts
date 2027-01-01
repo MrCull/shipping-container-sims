@@ -35,7 +35,7 @@ describe('a scenario with bookings', () => {
 
   it('shows every booking as still to come at the start, with nothing the gatehouse can not know yet', () => {
     const book = buildGateBook(booked.data, 0)
-    expect(book.totals.stages).toEqual({ due: book.totals.total, gate: 0, inside: 0, gone: 0 })
+    expect(book.totals.stages).toEqual({ due: book.totals.total, gate: 0, inside: 0, gone: 0, absent: 0 })
     for (const r of book.rows) expect([r.truckId, r.arrivedS, r.blockId, r.vesselId, r.totalS, r.boxes.length, r.late]).toEqual([null, null, null, null, null, 0, false])
   })
 
@@ -105,7 +105,7 @@ describe('what the overview says', () => {
   /** One truck per entry: its minutes at the gate and then inside, and when it left (null: still here). */
   function visits(list: { gateMin: number; insideMin: number; outS: number | null }[]): GateBookData {
     return {
-      booked: false, slotS: 3600, slots: 1, capPerSlot: null, refused: 0, moved: 0,
+      booked: false, slotS: 3600, slots: 1, capPerSlot: null, refused: 0, moved: 0, maxLateS: null,
       visits: list.map((v, i) => {
         const arrivedS = (v.outS ?? 7000) - (v.gateMin + v.insideMin) * 60
         const gateStartS = arrivedS + v.gateMin * 60
@@ -132,7 +132,7 @@ describe('what the overview says', () => {
       const start = i < admitted ? i * everyS + 60 : null
       return { bookingId: `A${i}`, slot, transaction: 'dropEmpty' as const, bookedTransaction: i % 2 ? ('dropEmpty' as const) : ('pickImport' as const), truckId: `T${i}`, boxes: [], vesselId: null, arrivedS: slot * 1800, gateStartS: start, gateInS: start && start + 40, blockId: 'B01', blockS: start && start + 40, stallS: null, doneS: null, outS: null }
     })
-    return { booked: true, slotS: 1800, slots: 8, capPerSlot: 12, refused: 0, moved: 0, visits }
+    return { booked: true, slotS: 1800, slots: 8, capPerSlot: 12, refused: 0, moved: 0, maxLateS: null, visits }
   }
 
   it('calls a gate that lets in fewer than are booked backed up, and expects the queue to grow', () => {

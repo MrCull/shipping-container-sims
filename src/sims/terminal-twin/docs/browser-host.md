@@ -568,8 +568,12 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   not the engine's lead. A truck still to come shows its slot, never the arrival time the engine has already drawn.
 - Stages: still to come, at the gate (queue and kiosk), on the terminal, been and gone (gate-out). Late = passed the
   gate, or still waits at it, after its slot ended; the `appointmentsDelayed` KPI counts only those that passed.
+- Drivers who stray from their booking (#658): `GateBookData.maxLateS` is set, every booked row has an `attendance` (`engine/appointments.ts#attendanceOf`,
+  cut at the display time, so a rewind turns a no-show back into pending) and `GateBook.attendance` the counts. A no-show is the stage `absent`, which
+  shows only there. Nothing in the book tells who will stay away: the forecast counts them as still to come, in the
+  present slot once their own is over.
 - Overview: `gatePulse` (clear, busy or backed up from the longest wait now; unless clear, pace let in against the bookings
-  of the next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour, with their P50 and P95 by nearest rank) and
+  of the next hour), the stages, `meanVisit` (where the time went for the trucks that left in the last hour, with their P50 and P95 by nearest rank) and
   `gateInsights` (on time, jobs changed, worst slot, slowest block, next peak). Every stage and card opens the List
   with its trucks.
 - Truck places (`GatePlaces.vue`, counting in `modules/truckPlaces.ts`, only with `landside.handover`, #577): who stands on each place and for how

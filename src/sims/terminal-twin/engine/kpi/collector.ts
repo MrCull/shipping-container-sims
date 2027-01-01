@@ -480,7 +480,8 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
   const driveInbound: Record<string, number> = {}
   const holdSince: Record<string, number> = {}
   const windowS = config.landside?.appointments ? appointmentWindowS(config) : 0
-  const bookedTrucks = new Set<string>()
+  /** The window each booked truck has: its own where the event names it, else the one it came in. */
+  const bookedWindow = new Map<string, number>()
   // the tractors of the rail terminal (#600) are in no truck figure: their drives start and end unseen
   const driveStart = (id: string, t: number) => {
     if (isRailTractorId(id)) return
@@ -711,7 +712,7 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         break
       case 'TruckArrived':
         arrivedAtGate[e.payload.truckId] = e.t
-        if (e.payload.appointmentId !== undefined) bookedTrucks.add(e.payload.truckId)
+        if (e.payload.appointmentId !== undefined && windowS > 0) bookedWindow.set(e.payload.truckId, e.payload.windowIndex ?? Math.floor(e.t / windowS))
         acc.gauge('ls.queue', 'terminal', h, e.payload.queueLength)
         for (const l of e.payload.legs) if (l.slotId && l.vesselId) vesselBoxes[l.vesselId] = (vesselBoxes[l.vesselId] ?? 0) + 1
         break
@@ -719,7 +720,7 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
         acc.gauge('ls.queue', 'terminal', h, e.payload.queueLength)
         acc.add('ls.gateWaitS', 'terminal', h, e.payload.queueWaitS)
         acc.add('ls.gateStarted', 'terminal', h, 1)
-        if (bookedTrucks.has(e.payload.truckId) && windowS > 0 && e.t >= (Math.floor((arrivedAtGate[e.payload.truckId] ?? e.t) / windowS) + 1) * windowS)
+        if (e.t >= ((bookedWindow.get(e.payload.truckId) ?? Infinity) + 1) * windowS)
           acc.add('ls.delayed', 'terminal', h, 1)
         break
       case 'TruckGateIn':
@@ -756,7 +757,7 @@ export function createKpiCollector(config: ScenarioConfig, info: KpiStaticInfo):
       case 'TruckDeparted':
         delete arrivedAtGate[e.payload.truckId]
         delete driveInbound[e.payload.truckId]
-        bookedTrucks.delete(e.payload.truckId)
+        bookedWindow.delete(e.payload.truckId)
         delete atStallAt[e.payload.truckId]
         servedTrucks.delete(e.payload.truckId)
         break
