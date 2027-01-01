@@ -89,13 +89,17 @@ test('--wait goes on while jobs run or a gate has not started, and stops at a fa
   assert.equal(worthWaiting([...green(), check('Build and Deploy Job', null)]), false)
 })
 
-test('reads the number and the wait in any order', () => {
+test('--wait goes on past the gates of an earlier run while its jobs run again', () => {
+  for (const c of ['cancelled', 'failure']) assert.equal(worthWaiting([...GATES.map((g) => check(g, c)), check('Unit tests (1/3)', null)]), true, c)
+  assert.equal(worthWaiting([check('Unit tests (1/3)', null), ...GATES.map((g) => check(g, 'failure'))]), false)
+})
+
+test('reads the number, then the options, and refuses anything else', () => {
   assert.deepEqual(readArgs(['668']), { number: '668', minutes: undefined })
   assert.deepEqual(readArgs(['668', '--wait']), { number: '668', minutes: 8 })
-  assert.deepEqual(readArgs(['--wait', '668']), { number: '668', minutes: 8 })
+  assert.deepEqual(readArgs(['668', '--wait', '--dry-run']), { number: '668', minutes: 8 })
   assert.deepEqual(readArgs(['668', '--wait', '20', '--dry-run']), { number: '668', minutes: 20 })
-  assert.deepEqual(readArgs(['--wait', '20', '668']), { number: '668', minutes: 20 })
-  assert.deepEqual(readArgs(['--wait']), { number: undefined, minutes: 8 })
+  for (const bad of [[], ['--wait', '20'], ['--wait', '20', '668'], ['668', '--wait=20'], ['668', '20']]) assert.equal(readArgs(bad), null, bad.join(' '))
 })
 
 test('the newest run of a job counts, whatever the order, and replaced runs are passed over', () => {
