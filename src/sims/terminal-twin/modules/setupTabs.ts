@@ -73,6 +73,8 @@ export interface SetupFindings {
   yard: string | null
   /** End conditions (Advanced), only when edited. */
   end: string | null
+  /** `validateTuning`: the numbers of the decision strategies (Advanced). */
+  tuning: string | null
 }
 
 /** Every problem in the order Start checks them; the first one is the message Start reports. */
@@ -87,6 +89,7 @@ export function setupIssues(f: SetupFindings): SetupIssue[] {
   add('yard', f.shc)
   add('yard', f.yard)
   add('advanced', f.end)
+  add('advanced', f.tuning)
   return issues
 }
 

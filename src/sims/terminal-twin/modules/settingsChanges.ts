@@ -3,11 +3,12 @@
  * (`composables/useSetupDraft.ts`), in the names and units of the dialog. Values are compared as the dialog shows them, so
  * typing the old number back leaves nothing. Fields that the present choices hide are left out. No terminal is built for it.
  */
-import { DECISION_POINT_IDS, strategies, type DecisionsConfig, type LatencyDelay } from '../engine'
+import { DECISION_POINT_IDS, type DecisionPointId, type DecisionsConfig, type LatencyDelay } from '../engine'
 import type { YardSetup } from '../scenario/builder'
 import type { ArrivalStow, AscKinematics, LoadStowage, ShcKinematics, StsKinematics, SubsystemMode, VesselConfig, YardStartMode } from '../scenario/types'
 import { VESSEL_CLASSES } from '../scenario/vesselClasses'
 import type { Formatter } from '../i18n/format'
+import { declaredParams, paramLabel, strategyOf } from './strategyTuning'
 import { t, tCount, type MessageKey } from '../i18n/messages'
 import type { EndFields } from './endConditions'
 
@@ -164,7 +165,8 @@ export function settingsChanges(from: SetupFields, to: SetupFields, c: SettingsC
     const point = (f: SetupFields) => f.decisions.points?.[id]
     const delay = (f: SetupFields): LatencyDelay => point(f)?.latency?.delay ?? { kind: 'none' }
     group(id, [
-      both(t('setup.decisions.strategy'), (f) => point(f)?.strategy ?? strategies[id].default),
+      both(t('setup.decisions.strategy'), (f) => strategyOf(f.decisions, id)),
+      ...paramChanges(from.decisions, to.decisions, id, c.fmt),
       both(t('setup.decisions.latency'), (f) => t(`setup.decisions.delay.${delay(f).kind}`)),
       both(t('setup.decisions.delayMs'), (f) => delayMs(delay(f))),
       both(t('setup.decisions.timeoutPct'), (f) => point(f)?.latency?.timeoutPct ?? 0),
@@ -178,6 +180,18 @@ export function settingsChanges(from: SetupFields, to: SetupFields, c: SettingsC
 function endValue(v: string | number | null, empty: MessageKey): Value {
   const text = String(v ?? '').trim()
   return text === '' ? t(empty) : Number(text)
+}
+
+/** The strategy numbers that are set on either side; in full, as a small difference counts too. One the strategy does not take reads as none. */
+function paramChanges(from: DecisionsConfig, to: DecisionsConfig, id: DecisionPointId, fmt: Formatter): [label: string, from: Value, to: Value][] {
+  const inForce = (d: DecisionsConfig, name: string): Value => {
+    const spec = declaredParams(id, strategyOf(d, id))[name]
+    return spec ? fmt.number(d.points?.[id]?.params?.[name] ?? spec.default, 20) : null
+  }
+  const declared = { ...declaredParams(id, strategyOf(from, id)), ...declaredParams(id, strategyOf(to, id)) }
+  return Object.entries(declared)
+    .filter(([name]) => [from, to].some((d) => d.points?.[id]?.params?.[name] !== undefined))
+    .map(([name, spec]) => [paramLabel(name, spec), inForce(from, name), inForce(to, name)])
 }
 
 /** The one number a delay takes in the dialog. */

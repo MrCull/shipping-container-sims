@@ -195,7 +195,8 @@ strategy's params), a param of a strategy that is not selected (same message: it
 that is not a finite number inside `[min, max]`. Params are checked even when a custom handler answers the point. The
 fallback gets them only when it is the selected strategy. Defaults equal the old constants and a run without params calls
 the same handler as before, so event logs and goldens are unchanged. CLI: `tt:run --param <dp>.<name>=<value>`
-(repeatable, [cli-and-tooling.md](cli-and-tooling.md)).
+(repeatable, [cli-and-tooling.md](cli-and-tooling.md)). Settings window: pairing distance and the two `balanced` weights (#652,
+[browser-host.md](browser-host.md), Strategy tuning).
 
 | Decision point | Strategy | Param | Default | Unit | Range | Meaning |
 |---|---|---|---|---|---|---|

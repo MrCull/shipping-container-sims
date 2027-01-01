@@ -200,13 +200,20 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   (`tt-setup-body`) scrolls. Tabs (`role=tab`, `tt-setup-tab-<scenario|vessels|yard|advanced>`, Left/Right arrows;
   panels `v-show` so drafts persist): Scenario (picker and detail), Vessels (`SetupVesselsSection`), Yard and equipment
   (layout, STS, landside, SHC, yard, vessel planning, modes), Advanced (`tt-advanced`: seed and start in `SetupSeedStart.vue`, end
-  conditions, display, decisions in `DecisionSettings.vue`). Footer `tt-setup-footer`: plain name
+  conditions, display, decisions in `DecisionSettings.vue`, whose tuning fields are below). Footer `tt-setup-footer`: plain name
   (`tt-setup-footer-name`, `data-scenario`), Cancel (with a scenario loaded), Start (`tt-setup-start-button`,
   `type=submit`, Enter submits).
 - Validation on tabs: `modules/setupTabs.ts` (`CHECK_KEY_TABS`, `tabOfCheckKey`, `setupIssues`, `tabsWithIssues`)
   puts every problem on the tab holding its field: live list `tt-setup-issues-<tab>`, tab marked (red, alert icon,
   `data-has-error`, aria-label "(needs fixing)"), footer `tt-setup-footer-fix`, engine start error `tt-setup-error`.
   The form is `novalidate`: Start opens the tab of the first input the browser rejects, else the first problem's tab.
+- Strategy tuning (#652): `modules/strategyTuning.ts` offers the params listed in `OFFERED` (`PAIRING_RADIUS_M`, `BALANCED_FILL_M`,
+  `BALANCED_QUEUED_M`) of the chosen strategy, with limits, default, unit and description from the engine registry; the fields
+  (`setup/StrategyParamField.vue`, `dp-param-<dp>-<name>`) sit in a fold under the strategy (`tt-tuning-<dp>`). To offer another
+  one, add it there with a label and a row in the user guide; `PREDISPATCH_MARGIN_S` is left out, as `queueAreas.predispatchMarginS` sets it
+  too. A valid number goes into `decisions.points.<dp>.params` as typed, in the engine's unit. Other text stays in the draft's
+  `paramTexts`, never in the config, and blocks Start (`validateTuning`, and `setCustomValidity` so the rejected-input path opens the
+  fold). A change of strategy keeps only the params the new one declares (`withStrategy`), since the engine refuses any other.
 - Picker (#145): `setup/ScenarioPicker.vue` with tabs Scenarios (presets, `Small automated` first) and Test benches
   (fixtures under `FIXTURE_GROUPS`), counts from data (`tt-count-scenarios`, `tt-count-benches`; tabs `tt-tab-*`).
   Rows (`role=radio`, Enter/Space/click) are `tt-preset-card` / `tt-fixture-row` with `data-scenario` = technical id.
