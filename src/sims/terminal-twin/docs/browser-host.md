@@ -243,6 +243,24 @@ experiment. What it measures and its relation to `tt:experiment`: [experiments.m
   is dropped. A worker that breaks down costs its own replicate (invalid) and the rest go on in a new one.
 - The store keeps a comparison going while the dialog is closed. Leaving Terminal Twin ends it; nothing is saved.
 
+## Shuttle challenge
+
+**Beat the baseline** (#659, `components/modals/ChallengeDialog.vue`, `store/challengeStore.ts`, `modules/shuttleChallenge.ts`) turns
+the fixture `shc-paired-dual-cycle` into a challenge. It uses the runner and worker of the strategy comparison, with one
+`ReplicatePlan` at a time and `complete: true`, so that the result also carries a `RunCompletion` (`experiment/completion.ts`).
+
+- **Fixed**: a copy of the fixture with only `shcDispatch` changed, run to its own end (both vessels away). Never a horizon: the
+  shift takes just over an hour. The reference names `chained-nearest` itself, as the fixture selects `paired-dual-cycle`.
+- **Score** (`scoreAttempt`): strictly less `shcEmptyDistanceM` (the headline KPI, as rounded there) and a finish no later,
+  compared without a tolerance. Before that, `runProblem` refuses a run with an error, a broken invariant, other ship work than
+  the fixture's 16 discharges and 16 loads box by box, a vessel still there or no finite figure. A reference with a problem gives no target.
+- **Reference**: run again for each seed in each page visit and kept in memory only, so it is always of this engine version.
+- **Same run**: `RunCompletion.trace` is a digest of all events but the scenario's start and the decisions. Only an equal digest lets the dialog say that two
+  runs did the same. `shcKindSwitches` is the one measured figure it adds; it names no cause.
+- **Seeds**: 73 to learn on, 78 as the second round. On the fixture's own seed 48 no pairing distance wins. What each seed gives
+  is checked in `tests/shuttle-challenge.test.ts`: after a change to the engine that moves those runs, pick seeds again that have
+  a win, and where the winning distance of the first fails on the second.
+
 ## Skin and landing page
 
 - Tokens: `skin.css` (imported unscoped by `TerminalTwin.vue`) defines every colour, font, radius and shadow as
@@ -834,7 +852,7 @@ follow, `N` follow next truck, Esc, `B` dashboard, `O` overlays master, `L` feed
 G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). Ignored with Ctrl/Meta/Alt, in typing
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
-- Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: the guide, setup dialog (with a scenario
+- Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: the guide, the strategy comparison, the shuttle challenge, setup dialog (with a scenario
   loaded, not loading), saves, the benchmark's question, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
   selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.

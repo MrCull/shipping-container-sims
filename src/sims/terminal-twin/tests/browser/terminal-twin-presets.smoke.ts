@@ -181,6 +181,17 @@ test('two strategies are compared in a worker of their own', { tag: '@setup' }, 
   await expect(compare.locator('.note')).toHaveText(['', ''])
 })
 
+test('the shuttle challenge gets its target and scores a try in the background', { tag: '@setup' }, async ({ page }) => {
+  await openTwin(page)
+  await page.getByTestId('tt-home-challenge').click()
+  const challenge = page.getByTestId('tt-challenge')
+  await expect(challenge.getByTestId('tt-challenge-target').locator('li')).toHaveCount(3)
+  await challenge.locator('[name=challenge-strategy]').selectOption('chained-nearest')
+  await challenge.getByTestId('tt-challenge-try').click()
+  // the baseline against itself: a draw, whatever the figures are
+  await expect(challenge.getByTestId('tt-challenge-verdict')).toHaveAttribute('data-verdict', 'draw')
+})
+
 test('the TTI preset runs in the browser', { tag: '@setup' }, async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (err) => errors.push(err.message))

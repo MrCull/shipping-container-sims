@@ -1,6 +1,7 @@
 /** One replicate of an experiment: its plan, its run and its result. Runs in Node and in the browser (#653). */
 import { createSimulation, headlineKpis, summarizeRun, type HandlerSet, type RunSummary } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
+import { runToCompletion, type RunCompletion } from './completion'
 import { readExperimentKpis } from './kpis'
 import type { ExperimentFile, ExperimentOptions } from './plan'
 import { trucksLeaving } from '../modules/unfinishedWork'
@@ -16,6 +17,8 @@ export interface ReplicatePlan {
   scenario: ScenarioConfig
   /** The `tt:run` command line that reproduces this replicate. */
   command: string
+  /** Also say what work was done and when it was over (`ReplicateResult.completion`). For a scenario that ends by itself. */
+  complete?: true
   /** Set by `--before`: run this replicate with the code (engine, presets, fixtures) of the checkout in `dir`. */
   before?: { dir: string; file: ExperimentFile; options: ExperimentOptions }
 }
@@ -30,6 +33,8 @@ export interface ReplicateResult {
   /** The trains that arrived in the measured period; absent without rail. */
   trains?: TrainOutcome[]
   summary?: RunSummary
+  /** Only when the plan asks for it. */
+  completion?: RunCompletion
   /** Set when the executor itself failed (the replicate is `invalid: error`). */
   error?: string
 }
@@ -48,7 +53,8 @@ export function executeReplicateHeadless(plan: ReplicatePlan, handlers: Partial<
       asyncMode: 'pause',
       invariants: { failFast: false, sweepEvery: EXPERIMENT_SWEEP_EVERY },
     })
-    sim.runUntil({})
+    const completion = plan.complete ? runToCompletion(sim) : undefined
+    if (!completion) sim.runUntil({})
     const summary = summarizeRun(sim)
     const report = sim.kpiReport()
     const series = sim.kpiSeries()
@@ -62,6 +68,7 @@ export function executeReplicateHeadless(plan: ReplicatePlan, handlers: Partial<
       firstError: summary.firstError ? summary.firstError.message : null,
       wallMs: Math.round(performance.now() - started),
       summary,
+      ...(completion ? { completion } : {}),
     }
   } catch (err) {
     return {
