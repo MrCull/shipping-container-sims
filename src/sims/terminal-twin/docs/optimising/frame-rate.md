@@ -129,7 +129,7 @@ How to run it by hand:
    Compare production builds only: a dev server once read 30 fps on a laptop where both production builds held 60. If fps looks
    capped, time bare animation frames on a blank page of the same size before you blame the window or the power plan.
 2. Press **Start** on any scenario, open the performance readout (the FPS button in the top bar, or press P) and click
-   **Benchmark**; the button only exists in a running sim. It restarts the sim on the TTI baseline preset (its own seed), runs it flat out to 7,200 s, then plays
+   **Benchmark**, then **Start benchmark** (it asks, as your run is lost); the button only exists in a running sim. It restarts the sim on the TTI baseline preset (its own seed), runs it flat out to 7,200 s, then plays
    the tour unattended. About 6 minutes. The button shows `Benchmark n of 20: <stage>`; **Cancel benchmark** stops it without a file.
 3. The browser downloads `terminal-twin-benchmark-<time>-<gpu>.json`. The quality setting, speed and pause state come back as they were.
 

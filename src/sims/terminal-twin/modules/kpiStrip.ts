@@ -26,6 +26,8 @@ export const SECONDARY_KPIS: readonly StripItemId[] = ['net', 'shcEmpty']
 const count = (f: Formatter, v: number) => f.fixed(v, 0)
 const rate = (f: Formatter, v: number) => f.fixed(v, 1) // the label carries the unit
 const pct = (f: Formatter, v: number) => t('unit.percent', { value: f.fixed(v, 1) })
+/** How a headline KPI of each kind is written, for other places that show one. */
+export const kpiFormat = { count, rate, pct }
 
 // Widths fit the longest realistic text: "1,000.0", "100.0 %", "12 min 05 s", "99,999".
 const W_COUNT = 6

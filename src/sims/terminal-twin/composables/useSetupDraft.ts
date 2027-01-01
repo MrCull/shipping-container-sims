@@ -8,6 +8,7 @@ import { computed, inject, provide, reactive, ref, watch, type InjectionKey } fr
 import { randomSeed, resolveScenario, scenarioCatalogue, useTwinStore } from '../store/twinStore'
 import { fromLocalInputValue, toLocalInputValue } from '../modules/time'
 import { BLOCK_ROWS, validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
+import { settingsChanges, type SetupFields } from '../modules/settingsChanges'
 import { startDateOf } from '../modules/startDate'
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_SHC_KINEMATICS, DEFAULT_STS_KINEMATICS, type YardSetup } from '../scenario/builder'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
@@ -316,6 +317,30 @@ function createSetupDraft() {
   /** The fields of the chosen scenario as shipped. */
   const shipped = ref('')
   const edited = computed(() => fieldValues() !== shipped.value)
+  /** What those changes are, as the dialog shows them. */
+  const changes = computed(() =>
+    settingsChanges(JSON.parse(shipped.value) as SetupFields, JSON.parse(fieldValues()) as SetupFields, {
+      fmt: store.fmt,
+      imperial: imperial.value,
+      speedFactor: speedFactor.value,
+      accelFactor: accelFactor.value,
+      hasShcs: scenarioShcs.value > 0,
+      hasBlocks: scenarioBlocks.value > 0,
+      hasLandside: scenarioHasLandside.value,
+      hasTrains: mayHaveTrains.value,
+      mayDoubleStack: mayDoubleStack.value,
+      startDate: startDate.value,
+    }),
+  )
+  /** Null for a run from a file whose scenario this version does not have. */
+  const shippedSeed = computed(() => {
+    try {
+      return resolveScenario(name.value).seed
+    } catch {
+      return null
+    }
+  })
+  const shippedStart = computed(() => startDateOf(name.value))
   /** The scenarios with changes, the chosen one included. */
   const changed = computed(() => new Set([...[...store.keptEdits.keys()].filter((n) => n !== name.value), ...(edited.value ? [name.value] : [])]))
 
@@ -369,7 +394,7 @@ function createSetupDraft() {
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, yardRows, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,
-    edits, edited, changed, undoEdits, draftConfig, check, imperial, speedFactor, accelFactor,
+    edits, edited, changes, shippedSeed, shippedStart, changed, undoEdits, draftConfig, check, imperial, speedFactor, accelFactor,
   })
 }
 

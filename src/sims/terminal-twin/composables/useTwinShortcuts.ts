@@ -79,6 +79,7 @@ export function useTwinShortcuts(): void {
       guideOpen: store.guideOpen,
       savesOpen: store.savesOpen,
       colourByOpen: store.colourByOpen,
+      benchmarkAsk: perf.benchmarkAsk,
       runToOpen: store.runToOpen,
       hudMenuOpen: hud.menu !== null,
       helpOpen: store.helpOpen,
@@ -103,6 +104,9 @@ export function useTwinShortcuts(): void {
         break
       case 'colourBy':
         store.setColourByOpen(false)
+        break
+      case 'benchmarkAsk':
+        perf.benchmarkAsk = false
         break
       case 'runTo':
         store.setRunToOpen(false)

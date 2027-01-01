@@ -8,6 +8,10 @@ import { highlightText } from '../modules/highlights'
 import { stripItems } from '../modules/kpiStrip'
 import { trainName } from '../modules/trainText'
 import { t } from '../i18n/messages'
+import ReportCompare from './report/ReportCompare.vue'
+import ReportCopy from './report/ReportCopy.vue'
+import ReportUnfinished from './report/ReportUnfinished.vue'
+import ReportWaits from './report/ReportWaits.vue'
 import { useFloatingPanel } from '../composables/useFloatingPanel'
 
 /** `embedded`: shown inside the dashboard's report tab (no docking, no close button). */
@@ -59,12 +63,22 @@ const cranes = computed(() => {
   return Object.entries(r.kpis.sts).map(([id, k]) => ({
     id,
     moves: fmt.value.number(k.moves, 0),
+    cycles: fmt.value.number(k.cycles, 0),
+    twinLifts: fmt.value.number(k.twinLifts, 0),
+    // a cycle counts when it starts and a move when the box is down: a crane stopped in its first lift has no ratio yet
+    perCycle: k.cycles > 0 && k.moves > 0 ? fmt.value.fixed(k.moves / k.cycles, 2) : t('unit.none'),
     gross: rate(total('sts.gross-moves-per-hour', id)),
     net: rate(total('sts.net-moves-per-hour', id)),
     waitShc: fmt.value.duration(total('sts.wait-shc-s', id) ?? 0),
     waitWork: fmt.value.duration(total('sts.wait-work-s', id) ?? 0),
   }))
 })
+
+/** Failed requests of a decision point: each one timed out or came back as an error, never both. */
+function failedText(timeouts: number, errors: number): string {
+  const n = (v: number) => fmt.value.number(v, 0)
+  return timeouts + errors === 0 ? n(0) : t('report.failedSplit', { n: n(timeouts + errors), timeouts: n(timeouts), errors: n(errors) })
+}
 
 const handlers = computed(() => {
   const r = report.value
@@ -73,7 +87,8 @@ const handlers = computed(() => {
     id,
     handler: h.handler,
     calls: fmt.value.number(h.calls, 0),
-    fallbacks: fmt.value.number(h.fallbacks + h.timeouts + h.errors, 0),
+    failed: failedText(h.timeouts, h.errors),
+    fallbacks: fmt.value.number(h.fallbacks, 0),
     simLatency: fmt.value.duration(h.simLatencyS.mean),
     wallLatency: fmt.value.duration(h.wallLatencyMs.mean / 1000),
     idle: fmt.value.duration(h.equipmentIdleS),
@@ -194,6 +209,12 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
         {{ summary }}
       </p>
 
+      <ReportUnfinished
+        :kpis="report.kpis"
+        :trucks-leaving="report.trucksLeaving"
+        :reason="heading"
+      />
+
       <section
         class="card highlights"
         data-testid="tt-report-highlights"
@@ -230,36 +251,51 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
         </dl>
       </section>
 
+      <ReportCompare :run="report.run" />
+
       <section class="card">
         <h3>{{ t('report.cranes') }}</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>{{ t('report.col.crane') }}</th>
-              <th>{{ t('report.col.moves') }}</th>
-              <th>{{ t('report.col.gross') }}</th>
-              <th>{{ t('report.col.net') }}</th>
-              <th>{{ t('report.col.waitShc') }}</th>
-              <th>{{ t('report.col.waitWork') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="c in cranes"
-              :key="c.id"
-            >
-              <th scope="row">
-                {{ c.id }}
-              </th>
-              <td>{{ c.moves }}</td>
-              <td>{{ c.gross }}</td>
-              <td>{{ c.net }}</td>
-              <td>{{ c.waitShc }}</td>
-              <td>{{ c.waitWork }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ t('report.col.crane') }}</th>
+                <th>{{ t('report.col.moves') }}</th>
+                <th :title="t('report.col.cyclesHint')">
+                  {{ t('report.col.cycles') }}
+                </th>
+                <th>{{ t('report.col.twinLifts') }}</th>
+                <th>{{ t('report.col.perCycle') }}</th>
+                <th>{{ t('report.col.gross') }}</th>
+                <th>{{ t('report.col.net') }}</th>
+                <th>{{ t('report.col.waitShc') }}</th>
+                <th>{{ t('report.col.waitWork') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="c in cranes"
+                :key="c.id"
+                :data-testid="`tt-report-crane-${c.id}`"
+              >
+                <th scope="row">
+                  {{ c.id }}
+                </th>
+                <td>{{ c.moves }}</td>
+                <td>{{ c.cycles }}</td>
+                <td>{{ c.twinLifts }}</td>
+                <td>{{ c.perCycle }}</td>
+                <td>{{ c.gross }}</td>
+                <td>{{ c.net }}</td>
+                <td>{{ c.waitShc }}</td>
+                <td>{{ c.waitWork }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
+
+      <ReportWaits :warm-up="report.kpis.warmUp !== undefined" />
 
       <section class="card">
         <h3>{{ t('report.vessels') }}</h3>
@@ -297,33 +333,35 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
         <p class="muted">
           {{ trains.says }}
         </p>
-        <table>
-          <thead>
-            <tr>
-              <th
-                v-for="c in (['train', 'in', 'out', 'missed', 'work', 'ready'] as const)"
-                :key="c"
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th
+                  v-for="c in (['train', 'in', 'out', 'missed', 'work', 'ready'] as const)"
+                  :key="c"
+                >
+                  {{ t(`report.trains.${c}`) }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="r in trains.rows"
+                :key="r.id"
               >
-                {{ t(`report.trains.${c}`) }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="r in trains.rows"
-              :key="r.id"
-            >
-              <th scope="row">
-                {{ r.name }}
-              </th>
-              <td>{{ r.boxesIn }}</td>
-              <td>{{ r.boxesOut }}</td>
-              <td>{{ r.missed }}</td>
-              <td>{{ r.work }}</td>
-              <td>{{ r.spare }}</td>
-            </tr>
-          </tbody>
-        </table>
+                <th scope="row">
+                  {{ r.name }}
+                </th>
+                <td>{{ r.boxesIn }}</td>
+                <td>{{ r.boxesOut }}</td>
+                <td>{{ r.missed }}</td>
+                <td>{{ r.work }}</td>
+                <td>{{ r.spare }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section
@@ -332,35 +370,37 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
         data-testid="tt-report-plan-accuracy"
       >
         <h3>{{ t('report.plan') }}</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>{{ t('report.col.vessel') }}</th>
-              <th>{{ t('report.col.planStrategy') }}</th>
-              <th>{{ t('report.col.predictedFinish') }}</th>
-              <th>{{ t('report.col.actualFinish') }}</th>
-              <th>{{ t('report.col.predictedConflict') }}</th>
-              <th>{{ t('report.col.railWait') }}</th>
-              <th>{{ t('report.col.startError') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="p in planRows"
-              :key="p.id"
-            >
-              <th scope="row">
-                {{ p.id }}
-              </th>
-              <td>{{ p.strategy }}</td>
-              <td>{{ p.predictedFinish }}</td>
-              <td>{{ p.actualFinish }}</td>
-              <td>{{ p.predictedConflict }}</td>
-              <td>{{ p.railWait }}</td>
-              <td>{{ p.startError }}</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ t('report.col.vessel') }}</th>
+                <th>{{ t('report.col.planStrategy') }}</th>
+                <th>{{ t('report.col.predictedFinish') }}</th>
+                <th>{{ t('report.col.actualFinish') }}</th>
+                <th>{{ t('report.col.predictedConflict') }}</th>
+                <th>{{ t('report.col.railWait') }}</th>
+                <th>{{ t('report.col.startError') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="p in planRows"
+                :key="p.id"
+              >
+                <th scope="row">
+                  {{ p.id }}
+                </th>
+                <td>{{ p.strategy }}</td>
+                <td>{{ p.predictedFinish }}</td>
+                <td>{{ p.actualFinish }}</td>
+                <td>{{ p.predictedConflict }}</td>
+                <td>{{ p.railWait }}</td>
+                <td>{{ p.startError }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section
@@ -369,40 +409,50 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
         data-testid="tt-report-handlers"
       >
         <h3>{{ t('report.handlers') }}</h3>
-        <table>
-          <thead>
-            <tr>
-              <th>{{ t('report.col.handler') }}</th>
-              <th>{{ t('report.col.calls') }}</th>
-              <th>{{ t('report.col.fallbacks') }}</th>
-              <th>{{ t('report.col.simLatency') }}</th>
-              <th>{{ t('report.col.wallLatency') }}</th>
-              <th>{{ t('report.col.equipmentIdle') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="h in handlers"
-              :key="h.id"
-            >
-              <th
-                scope="row"
-                :title="h.handler"
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>{{ t('report.col.handler') }}</th>
+                <th>{{ t('report.col.calls') }}</th>
+                <th :title="t('report.col.failedHint')">
+                  {{ t('report.col.failed') }}
+                </th>
+                <th :title="t('report.col.fallbacksHint')">
+                  {{ t('report.col.fallbacks') }}
+                </th>
+                <th>{{ t('report.col.simLatency') }}</th>
+                <th>{{ t('report.col.wallLatency') }}</th>
+                <th>{{ t('report.col.equipmentIdle') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="h in handlers"
+                :key="h.id"
+                :data-testid="`tt-report-handler-${h.id}`"
               >
-                {{ h.id }}
-              </th>
-              <td>{{ h.calls }}</td>
-              <td>{{ h.fallbacks }}</td>
-              <td>{{ h.simLatency }}</td>
-              <td>{{ h.wallLatency }}</td>
-              <td>{{ h.idle }}</td>
-            </tr>
-          </tbody>
-        </table>
+                <th
+                  scope="row"
+                  :title="h.handler"
+                >
+                  {{ h.id }}
+                </th>
+                <td>{{ h.calls }}</td>
+                <td>{{ h.failed }}</td>
+                <td>{{ h.fallbacks }}</td>
+                <td>{{ h.simLatency }}</td>
+                <td>{{ h.wallLatency }}</td>
+                <td>{{ h.idle }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <section class="card">
         <h3>{{ t('report.export') }}</h3>
+        <ReportCopy :run="report.run" />
         <div class="exports">
           <button
             v-for="e in EXPORTS"
@@ -421,6 +471,8 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
     </template>
   </component>
 </template>
+
+<style scoped src="./report/report.css"></style>
 
 <style scoped>
 .report {
@@ -470,14 +522,6 @@ h2 {
   font-size: 1.1rem;
 }
 
-h3 {
-  margin-bottom: 0.35rem;
-  font-size: 0.78rem;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--tt-text-muted);
-}
-
 .report.embedded {
   position: static;
   max-height: none;
@@ -490,8 +534,7 @@ h3 {
 }
 
 .close,
-.reopen,
-.export-btn {
+.reopen {
   border: 1px solid var(--tt-hairline);
   border-radius: 6px;
   background: var(--tt-control);
@@ -505,8 +548,7 @@ h3 {
 }
 
 .close:hover,
-.reopen:hover,
-.export-btn:hover {
+.reopen:hover {
   background: var(--tt-surface-hover);
 }
 
@@ -524,22 +566,9 @@ h3 {
   font-weight: 600;
 }
 
-.muted {
-  color: var(--tt-text-muted);
-  font-size: 0.8rem;
-}
-
 .hash {
   margin-top: 0.6rem;
   word-break: break-all;
-}
-
-.card {
-  margin-top: 0.7rem;
-  padding: 0.55rem 0.65rem;
-  border-radius: 8px;
-  border: 1px solid var(--tt-border);
-  background: var(--tt-surface-sunken);
 }
 
 .highlights {
@@ -551,57 +580,6 @@ h3 {
   padding-left: 1.1rem;
   display: grid;
   gap: 0.3rem;
-}
-
-.kpis {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 0.2rem 0.8rem;
-  margin: 0;
-}
-
-.kpis dt {
-  color: var(--tt-text-muted);
-}
-
-.kpis dd {
-  margin: 0;
-  text-align: right;
-  font-family: var(--tt-font-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
-}
-
-th,
-td {
-  padding: 0.15rem 0.3rem;
-  text-align: right;
-  font-size: 0.76rem;
-  font-weight: 400;
-}
-
-th:first-child {
-  text-align: left;
-}
-
-thead th {
-  color: var(--tt-text-muted);
-  font-weight: 500;
-}
-
-.exports {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.export-btn {
-  padding: 0.3rem 0.6rem;
 }
 </style>
 

@@ -229,7 +229,7 @@ The **Overlays** menu draws extra information on the terminal. `O` hides the one
 - **Daylight**: keep it light all night. On at the start of every run; turn it off to see the night.
 - **Light theme** or **Dark theme** for the panels.
 - **Quality**: Auto, Low, Medium or High. Auto lowers the detail when frames are slow and raises it again when there is room.
-- **Stats** (`P`, or click the FPS figure): frames per second, draw calls, triangles and more. Its **Benchmark** button plays a fixed tour for about 6 minutes and downloads the results. It loads its own run in place of yours, so save first.
+- **Stats** (`P`, or click the FPS figure): frames per second, draw calls, triangles and more. Its **Benchmark** button plays a fixed tour for about 6 minutes and downloads the results. It loads its own run in place of yours, so it asks first. Save what you want to keep.
 
 ## Bay viewer and crane plan
 
@@ -270,6 +270,8 @@ Click the gatehouse, or **Truck bookings** in the bottom bar. Only terminals wit
 | By time | Trucks and average queue in each time slot |
 | Breakdown | Trucks grouped by job, time slot, yard block or ship |
 | List | Every truck, to search, filter and sort. On a day without bookings, only those that have arrived. Click one to see it in 3D |
+
+The Overview gives the average visit of the trucks that left in the last hour, and beside it what half of them (**P50**) and 95 % of them (**P95**) stayed within, as an average hides the slowest. A visit runs from arriving at the gate to leaving, the queue included.
 
 Where trucks are served beside the gate, the window also shows every truck place, and what the truck on it is waiting for. In a scenario without bookings, the figures for the hours ahead are estimates, and the window says so.
 
@@ -313,6 +315,16 @@ Press `B`. The Dashboard explains the whole terminal in plain sentences, and eve
 
 When a run ends, the **Final report** opens. It has the headline figures, highlights such as the hardest-working crane and the longest wait, and tables for cranes, ships, trains, the accuracy of the crane plans and the [decision points](#decision-points).
 
+**Left unfinished** counts what was still going on at the moment the run stopped: ships that had arrived and not left, trains not yet ready, and trucks in the gate queue and past it, up to the out gate. Ships and trucks still to come are not in it.
+
+**Longest waits of boxes** lists, when you ask for it, the ten times a box stood ready longest for the next machine (a yard crane, a shuttle or a quay crane), or hung from a quay crane with no free place on the quay. One box can be in it more than once. It covers the whole run, warm-up included. Click a box to select it.
+
+In the table of cranes, a **move** is one box and a **cycle** is one trip of the spreader, so two 20 ft boxes lifted together (a **twin lift**) are two moves in one cycle. **Boxes per cycle** is the one divided by the other. A cycle counts when the crane starts it and a move when the box is down, so a run stopped in the middle of a lift can read a little low, and one measured after a warm-up a little high.
+
+**Copy run summary** puts the run on the clipboard as a few lines of plain text: scenario, seed, engine version, how long it was measured, why it stopped, the headline figures and the strategies that were used, with how often a fallback had to answer. For the exact settings use [Export config file](#save-load-and-rewind).
+
+To see what a setting changed, choose **Pin as baseline**, change the setting and run again. The next final report shows both runs side by side and the change in moves, moves an hour, truck turnaround and how far the carriers drove empty. It says so when the scenario, the seed or the measured period differs. The baseline stays until you replace or clear it, or reload the page. It compares two runs only, so a small change can be chance.
+
 You can export:
 
 | File | Contents |
@@ -340,6 +352,8 @@ Your choices for the theme, quality, sound, units, colours, boxes on board, stri
 ## Settings
 
 Open **Settings** on the start screen, or **New Scenario** during a run. A mistake is marked on the tab that holds it, and the run does not start until it is fixed. A warning, such as for a very heavy run, does not stop you.
+
+Once you change something, a line above the tabs' contents counts the **changes from the scenario as shipped**. Open it to see each one with its old and new value, and the seed. Changes stay with their scenario when you look at another one. **Undo changes** on the start screen takes them all back.
 
 ### Scenario
 
@@ -512,7 +526,7 @@ You can also see what a slow or failing TOS does to the terminal:
 | Timeouts (%) | How many replies never come |
 | Errors (%) | How many replies fail |
 
-If a reply fails, a fallback strategy answers, and the final report counts how often.
+If a reply fails, a fallback strategy answers. The final report counts both: **Failed requests**, each one timed out or an error, and **Fallback replies**, the failed requests that were then answered. One failure that was put right shows as 1 and 1.
 
 ### Strategies
 

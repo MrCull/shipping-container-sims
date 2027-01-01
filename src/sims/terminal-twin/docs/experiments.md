@@ -85,7 +85,7 @@ another primary KPI.
 | `vesselsDone` | vessels | higher | vessels completed (measured period) |
 | `meanVesselTurnaroundS` | s | lower | mean berth to departure over the vessels that departed |
 | `meanAnchorageWaitS` | s | lower | mean anchorage wait over the vessels allocated a berth |
-| `truckTurnaroundS` | s | lower | mean truck turnaround, gate-in to gate-out |
+| `truckTurnaroundS` | s | lower | mean truck turnaround, arrival at the gate to gate-out, the queue included (`landside.totalTurnaroundS`; gate-in to gate-out alone is `landside.turnTimeS`) |
 | `shcEmptyTravelRatio` | ratio | lower | empty share of SHC travel, mean over the SHCs |
 | `shcBusyPct` | % | lower | share of time the SHCs spend moving (less driving for the same work) |
 | `ascUtilisationPct` | % | lower | ASC utilisation, mean over the ASCs (less crane time for the same work). Reads 0 after a measurement warm-up at engine 0.59.0 (known bug, [report](reports/experiment-pad-selection-report.md)) |

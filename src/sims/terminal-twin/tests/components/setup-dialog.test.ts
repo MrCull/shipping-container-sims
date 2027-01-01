@@ -247,6 +247,39 @@ describe('start screen', () => {
     expect((await start(w)).overrides).toMatchObject({ stsCount: 8 })
   })
 
+  it('lists what changed on every tab, keeps it with its scenario, and drops a value that is put back (#636)', async () => {
+    const w = await mountDialog()
+    const lines = () => w.findAll('[data-testid=tt-setup-changes] li').map((li) => li.text())
+    const scenario = async (label: string) => {
+      await w.get('[data-testid=tt-setup-back]').trigger('click')
+      await flushPromises()
+      await card(w, label).setValue()
+      await w.get('[data-testid=tt-home-settings]').trigger('click')
+    }
+    expect(w.find('[data-testid=tt-setup-changes]').exists()).toBe(false)
+    const count = input(w, 'tt-setup-body').querySelector<HTMLInputElement>('input[name=shc-count]')!.value
+    const strategy = w.get('select[name=dp-strategy-shcDispatch]')
+    const was = (strategy.element as HTMLSelectElement).value
+    await w.get('input[name=shc-count]').setValue(9)
+    await strategy.setValue('nearest-job')
+    expect(lines()).toEqual([`Count: ${count} 9`, `Strategy: ${was} nearest-job`])
+    await scenario('TTI Algeciras, peak day')
+    expect(lines()).toEqual([])
+    await scenario('TTI Algeciras baseline')
+    expect(lines()).toHaveLength(2)
+    await w.get('select[name=dp-strategy-shcDispatch]').setValue(was)
+    expect(lines()).toEqual([`Count: ${count} 9`])
+    await w.get('input[name=seed]').setValue(5)
+    expect(w.get('[data-testid=tt-setup-changes-seed]').text()).toMatch(/^Seed: 5 \(the scenario has \d+\)/)
+    await w.get('[data-testid=tt-setup-back]').trigger('click')
+    await flushPromises()
+    await w.get('[data-testid=tt-home-undo]').trigger('click')
+    await w.get('[data-testid=tt-home-settings]').trigger('click')
+    expect(lines()).toEqual([])
+    // the seed is not taken back with the edits, so it is still named
+    expect(w.get('[data-testid=tt-setup-changes] summary').text()).toMatch(/^Only the seed/)
+  })
+
   it('a run with changed settings says so to the store, and still shows them when the settings open again', async () => {
     const w = await mountDialog()
     await openTab(w, 'yard')

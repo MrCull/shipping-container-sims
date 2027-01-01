@@ -9,6 +9,7 @@ import { writeLastScenario } from '../../modules/lastScenario'
 import { menuArt } from '../../terminals/pictures'
 import { scenarioDisplayName } from '../../modules/scenarioPicker'
 import { SETUP_TABS, setupIssues, tabOfCheckKey, tabsWithIssues, type SetupTab } from '../../modules/setupTabs'
+import SettingsChanges from '../setup/SettingsChanges.vue'
 import ScenarioPicker from '../setup/ScenarioPicker.vue'
 import ScenarioDetail from '../setup/ScenarioDetail.vue'
 import SetupSeedStart from '../setup/SetupSeedStart.vue'
@@ -267,6 +268,7 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
         class="body"
         data-testid="tt-setup-body"
       >
+        <SettingsChanges />
         <section
           v-for="id in SETUP_TABS"
           v-show="tab === id"

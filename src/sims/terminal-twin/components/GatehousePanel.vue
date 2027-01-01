@@ -360,6 +360,13 @@ onBeforeUnmount(() => {
             <span>{{ visit ? t('gatehouse.phases.note', { n: num(visit.trucks), time: durText(visit.totalS) }) : t('gatehouse.phases.none') }}</span>
           </h3>
           <template v-if="visit">
+            <p
+              class="muted"
+              data-testid="tt-gate-percentiles"
+              :title="t('gatehouse.phases.percentilesHint')"
+            >
+              {{ t('gatehouse.phases.percentiles', { p50: durText(visit.p50S), p95: durText(visit.p95S) }) }}
+            </p>
             <div
               class="phase-bar"
               aria-hidden="true"

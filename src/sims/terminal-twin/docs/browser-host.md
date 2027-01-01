@@ -60,7 +60,7 @@ Requests (`WorkerRequest`):
 
 `QueryKind`: `container containers vessel vessels vesselSlots bayView craneWork quayCranes vesselStatus sts stsList groundPosition shc
 shcList shcJobs wtpPad asc ascList truck trucks hatch hatchList transferStalls yardBlocks yardSlots reservations kpis
-kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
+kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard longestWaits summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
 `dashboard` = `DashboardData { series, timeline (buildTimeline), yard: {id, fillPct}[], landside | null }` in one trip;
 `bayView` = `collectBayViewData`; `vesselStatus` = `collectVesselStatusInput`; `eventLog` = summaries.
 
@@ -174,7 +174,7 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
 - Frame loop (`useTwinScene.loop`): `controller.tick` -> `store.sync` -> rebuild on a new model -> (skip if busy)
   overlays, `setColourBy`, `applyCameraKeys`, follow, lighting (per sim minute) -> `view.update(displayTime, ...)` ->
   positional sound -> render -> quality meter. `perf().stats.poseMs` and `cpuMs` are smoothed per-frame costs; `boxesPosed` and `instanceBytes` (#246) are the last frame's counts (boxes posed, container instance-buffer bytes handed to the GPU upload), also in the performance readout.
-  **One-click benchmark (#254):** the Benchmark button in `PerfReadout.vue` (works in production, no `__tt`) runs `composables/useFrameBenchmark.ts` over the plan in `modules/frameBenchmark.ts` through `store.startScenario`, `store.runTo`, `perf.setSetting`, `store.setSpeed` and the `TwinView` (`viewPreset`, `cameraTo`, `cameraPose`, `setCameraPose`), samples every animation frame and downloads one JSON; progress is `perf.benchmark`. How to run and read it: [optimising/frame-rate.md](optimising/frame-rate.md).
+  **One-click benchmark (#254):** the Benchmark button in `PerfReadout.vue` (works in production, no `__tt`) warns that the loaded run is lost (`perf.benchmarkAsk`, which Esc closes first), then runs `composables/useFrameBenchmark.ts` over the plan in `modules/frameBenchmark.ts` through `store.startScenario`, `store.runTo`, `perf.setSetting`, `store.setSpeed` and the `TwinView` (`viewPreset`, `cameraTo`, `cameraPose`, `setCameraPose`), samples every animation frame and downloads one JSON; progress is `perf.benchmark`. How to run and read it: [optimising/frame-rate.md](optimising/frame-rate.md).
 
 ## Setup dialog and start screen
 
@@ -284,6 +284,10 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 - Final report (`FinalReport.vue`): docked panel when the display reaches the end; reason (`modules/endReason.ts`),
   highlights (`modules/highlights.ts`), headline, cranes, vessels, TOS handler table, export buttons (worker `export`,
   file names from `exportFileName`). Closable and reopenable. KPI content: [kpis-and-reports.md](kpis-and-reports.md).
+  Its cards live in `components/report/`: `ReportUnfinished` (`modules/unfinishedWork.ts`), `ReportWaits` (worker query
+  `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`) and `ReportCopy`. The last two read
+  `finalReport.run`, a `RunFigures` (`modules/runFigures.ts`) taken when the report is made; the pinned one is
+  `store.baseline`, which no reset or load clears. A run from a save has `choice.fromFile`, as nothing says how it was edited.
 - The Dashboard (`B` or `tt-dashboard-button`) is the info window, below. Two of its tabs are here: Charts (`ChartsTab.vue`, query
   `dashboard`: group Quay, Horizontal transport, Yard, Landside, TOS handlers; hour or shift bucketing) and Final report
   (`info/ReportPage.vue`: `FinalReport` with `embedded`). Landside appears only when its series exist (truck turnaround metrics
@@ -538,7 +542,7 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
 - Stages: still to come, at the gate (queue and kiosk), on the terminal, been and gone (gate-out). Late = passed the
   gate, or still waits at it, after its slot ended; the `appointmentsDelayed` KPI counts only those that passed.
 - Overview: `gatePulse` (clear, busy or backed up from the longest wait now; unless clear, pace let in against the bookings
-  of the next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour) and
+  of the next hour), the four stages, `meanVisit` (where the time went for the trucks that left in the last hour, with their P50 and P95 by nearest rank) and
   `gateInsights` (on time, jobs changed, worst slot, slowest block, next peak). Every stage and card opens the List
   with its trucks.
 - Truck places (`GatePlaces.vue`, counting in `modules/truckPlaces.ts`, only with `landside.handover`, #577): who stands on each place and for how
@@ -798,7 +802,7 @@ G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). I
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
 - Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: the guide, setup dialog (with a scenario
-  loaded, not loading), saves, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
+  loaded, not loading), saves, the benchmark's question, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
   selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.
   `AudioControls.vue` swallows the Esc it uses. `tests/escape-order.test.ts`.

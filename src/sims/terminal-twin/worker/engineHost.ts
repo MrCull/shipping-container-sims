@@ -21,7 +21,7 @@ import { createShuttleWorkReader } from './shuttleWork'
 import { createYardCraneReader } from './yardCraneWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
-import { isCassetteTractorId, buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, isLandCarrierId, summarizeRun, type EngineEvent, type Simulation, type TrainState } from '../engine'
+import { boxWaits, isCassetteTractorId, buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, isLandCarrierId, summarizeRun, type EngineEvent, type Simulation, type TrainState } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { HALF_OFFSET_M } from '../scenario/vesselClasses'
 import {
@@ -673,6 +673,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         }
         return data
       }
+      case 'longestWaits':
+        return boxWaits(s.eventLog(), s.now).top
       case 'summary':
         return summarizeRun(s)
       case 'invariants':
