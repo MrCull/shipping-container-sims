@@ -7,6 +7,7 @@ import { RailKit, weatheredPaint, type V3 } from '../railKit'
 import { stackerArmInner, stackerSpreader, stackerSpreaderEnd } from '../reachStacker'
 import { loadStackerBody, loadStackerModels, STACKER_DAMPERS, STACKER_HEAD_SLOPE, STACKER_LAMPS, STACKER_PIN, STACKER_PIVOT, STACKER_RAM, type StackerBody, type StackerModels, type StackerPiece } from '../stackerModels'
 import { STACKER_BOX_AHEAD_M, type StackerPose } from '../sceneModel'
+import { GANTRY_PICK, RailGantryRenderer } from './railGantry'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 
 /** Nearer than this a stacker gets the full model (m, at distance scale 1). */
@@ -300,11 +301,15 @@ export const stackerKind: EquipmentKindDef<'stacker'> = {
   labelled: true,
   ids: (model) => model.stackerIds,
   bounds(model, id, time) {
+    if (model.rail?.gantries) {
+      const g = model.gantryPose(id, time)
+      return { x: g.x, z: g.z, yaw: g.yaw, ...GANTRY_PICK }
+    }
     const p = model.stackerPose(id, time)
     const along = 1 + DRIVE_SHARE * p.reach
     return { x: p.x + Math.cos(p.yaw) * along, y: 2.6, z: p.z - Math.sin(p.yaw) * along, sx: 11, sy: 5.2, sz: 4.4, yaw: p.yaw }
   },
-  sceneState: (model, id, t) => ({ status: model.statusAt('stacker', id, t), ...model.stackerPose(id, t) }),
+  sceneState: (model, id, t) => ({ status: model.statusAt('stacker', id, t), ...(model.rail?.gantries ? model.gantryPose(id, t) : model.stackerPose(id, t)) }),
   describe: (state) => stackerView(state as StackerState),
-  createRenderer: (host) => new StackerRenderer(host),
+  createRenderer: (host) => (host.model.rail?.gantries ? new RailGantryRenderer(host) : new StackerRenderer(host)),
 }

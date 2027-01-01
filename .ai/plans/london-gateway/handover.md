@@ -36,7 +36,8 @@ screen, and this one uses its list of assumed figures. #601 should be merged fir
 - [x] 5a. Scenery: `terminals/london-gateway/{landscape,estate,scenery}.ts`
 - [x] 5b. Menu pictures (`scripts/tt-menu-art.mjs`, `terminals/pictures.ts`)
 - [x] 6. Both full days, setup dialog, tests, report (`docs/reports/london-gateway-report.md`), guides, code review, pull request
-- [ ] 7. Trains and cassettes: decision record first, separate PR
+- [x] 7. Trains and cassettes in the east rail terminal: `docs/adr/0002-cassettes-are-trucks-that-cannot-drive.md`
+- [ ] 8. The west rail terminal: a second rail area (`LandsideGraph.track` and `RailLayout` become lists)
 
 ## Notes for whoever goes on
 

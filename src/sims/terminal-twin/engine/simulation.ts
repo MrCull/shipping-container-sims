@@ -32,6 +32,7 @@ import { emptiesReactors } from './subsystems/empties'
 import { transshipmentReactors } from './subsystems/transshipment'
 import { shcReactors } from './subsystems/shc'
 import { predictedReady, type PredictedReady } from './predictions'
+import { cassetteReactors } from './subsystems/cassettes'
 import { landsideReactors } from './subsystems/landside'
 import { landCarrierReactors } from './subsystems/landCarriers'
 import { trainReactors } from './subsystems/trains'
@@ -135,11 +136,13 @@ import { assertValidScenario } from '../scenario/validate'
 // apart (19 before) that leave the turn off the access road free, and the head 3 m further from the lanes; TTI's trucks keep right on the
 // access road. A truck that brings a box and collects one may drop it in the yard reserve when its block has no other place. Event-log
 // hashes and goldens of every scenario with trucks change; others do not.
-export const ENGINE_VERSION = '0.97.0'
+// 0.98.0 (#602): rail gantries (`rail.gantries`) and tractors that move cassettes (`rail.carriers`: cassettes, events `Cassette*`,
+// invariants `rail.gantry-order` and `rail.cassette-towed`). London Gateway has trains now, so its event logs change; no others do.
+export const ENGINE_VERSION = '0.98.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
-const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, landCarrierReactors, warmUpReactors]
+const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, cassetteReactors, landCarrierReactors, warmUpReactors]
 
 export interface SimulationOptions {
   /** Overrides `config.seed`. */

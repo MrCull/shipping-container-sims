@@ -1,13 +1,13 @@
 /** Container trains (#564): the track with its wagons and locomotive, bounds, inspector view and dev-API state. The boxes on the wagons are drawn with all other boxes. */
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { RAIL_TOP_M, type RailLayout, type TrainState } from '../../engine'
+import { RAIL_TOP_M, trackYaw, workedTracks, type RailLayout, type TrainState } from '../../engine'
 import type { EntityView } from '../entityInspector'
 import { glowTexture } from '../glowTexture'
 import { bufferStop, RailKit } from '../railKit'
 import { loadTrainModels, LOCO, LOCO_LAMPS, TRACK, type ModelPart, type TrainModels, type TrainSet } from '../trainModels'
 import { ASPECTS, lampY, railSideKit, railSignals, type Aspect, type RailSignal } from '../railSignals'
-import { railThroat, type RailThroat } from '../railThroat'
+import { railThroat, type RailThroat, trackEnds } from '../railThroat'
 import { railGeometry, stoneBed, TRACK_BED_HALF_M } from '../railTrack'
 import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from './types'
 
@@ -15,8 +15,6 @@ import type { EquipmentKindDef, KindFrame, KindRenderer, KindRendererHost } from
 const NEAR_M = 65
 /** Sleepers get their clips this near (m). */
 const SLEEPER_NEAR_M = 26
-/** The track goes on this far past the train to the east, where trains come from (m). */
-const TRACK_AWAY_M = 900
 /** The top of the sleepers above the ground (m). */
 const SLEEPER_TOP_M = 0.065
 /** How far a well train's coupler stands ahead of its outer truck when it grips the locomotive's (m). */
@@ -58,9 +56,9 @@ class Fleet {
     this.around.makeEmpty()
   }
 
-  add(x: number, z: number, turned = false, colour?: THREE.Color): void {
+  add(x: number, z: number, turned = false, colour?: THREE.Color, yaw = 0): void {
     const { mesh } = this
-    if (turned) this.at.makeRotationY(Math.PI).setPosition(x, RAIL_TOP_M, z)
+    if (turned || yaw !== 0) this.at.makeRotationY(yaw + (turned ? Math.PI : 0)).setPosition(x, RAIL_TOP_M, z)
     else this.at.makeTranslation(x, RAIL_TOP_M, z)
     mesh.setMatrixAt(mesh.count, this.at)
     if (colour) mesh.setColorAt(mesh.count, colour)
@@ -111,11 +109,16 @@ class TrainRenderer implements KindRenderer {
   private nearSleepers: THREE.InstancedMesh | null = null
   private trackX0 = 0
   private throat: RailThroat | null = null
-  private moving: 'in' | 'out' | null | undefined
+  private moving: string | null | undefined
+  /** The camera as the tracks see it: on the engine's map, whatever angle they stand at. */
+  private readonly camera = new THREE.Vector3()
   private readonly dark = new THREE.Color(0, 0, 0)
   private readonly lamp = new THREE.Color()
   private signals: { of: RailSignal[]; lens: THREE.InstancedMesh; glow: THREE.Points | null } | null = null
-  private lamps: THREE.Points | null = null
+  /** One for each train that can stand here at once. */
+  private readonly lamps: THREE.Points[] = []
+  /** Empty wagons stand on the last track: only where no train uses it. */
+  private readonly waiting: boolean = false
 
   constructor(private readonly host: KindRendererHost) {
     const { rail } = host.model
@@ -123,10 +126,18 @@ class TrainRenderer implements KindRenderer {
     // a flat wagon ends where its buffers do, a well where its truck stands: there the coupler comes on top
     this.locoAhead = LOCO[this.set].halfM + (this.set === 'well' ? WELL_COUPLER_M : 0)
     if (!rail) return
-    this.trackX0 = rail.trainX0 - 4
-    this.throat = railThroat(rail, this.trackX0, rail.trainX0 + rail.trainM + TRACK_AWAY_M)
+    this.waiting = rail.tracksZ.length > workedTracks(rail)
+    const ends = trackEnds(rail)
+    this.trackX0 = ends.x0
+    if (rail.gantries) {
+      const { x, z } = rail.gantries
+      const yaw = trackYaw(rail.gantries)
+      this.group.rotation.y = yaw
+      this.group.position.set(-x, 0, -z).applyAxisAngle(this.group.up, yaw).add(new THREE.Vector3(x, 0, z))
+    }
+    this.throat = railThroat(rail, this.trackX0, ends.x1)
     this.addRails(this.throat, rail)
-    this.addSignals(railSignals(rail, this.throat))
+    this.addSignals(railSignals(rail, this.throat, workedTracks(rail)))
     host.scene.add(this.group)
     loadTrainModels(this.set)
       .then((models) => {
@@ -188,13 +199,14 @@ class TrainRenderer implements KindRenderer {
   }
 
   /** Every signal is red but the one for the train that moves now, `in` or `out`. */
-  private light(moving: 'in' | 'out' | null): void {
-    if (!this.signals || this.moving === moving) return
-    this.moving = moving
+  private light(moving: 'in' | 'out' | null, track = 0): void {
+    const key = moving && `${moving}${track}`
+    if (!this.signals || this.moving === key) return
+    this.moving = key
     const { of, lens, glow } = this.signals
     const shine = glow?.geometry.getAttribute('color')
     of.forEach((s, k) => {
-      const lit: Aspect = moving !== null && s.frees === moving ? 'green' : 'red'
+      const lit: Aspect = moving !== null && s.frees === moving && (moving === 'in' || s.track === track) ? 'green' : 'red'
       ASPECTS.forEach((a, j) => {
         const i = k * ASPECTS.length + j
         const colour = this.lamp.set(SIGNAL_LIGHT[a])
@@ -210,16 +222,17 @@ class TrainRenderer implements KindRenderer {
   private addModels({ loco, wagon, track }: TrainModels): void {
     const { host } = this
     const rail = host.model.rail!
-    const wagons = Math.round(rail.trainM / rail.spec.pitchM) + (rail.tracksZ.length > 1 ? WAITING.wagons : 0)
+    const trains = workedTracks(rail)
+    const wagons = trains * Math.round(rail.trainM / rail.spec.pitchM) + (this.waiting ? WAITING.wagons : 0)
     const fleets: [FleetName, ModelPart | undefined, number][] = [
       ['wagon', wagon.wagon, wagons],
       ['wagonFar', wagon.far, wagons],
-      ['truck', wagon.truck, wagons + 1],
-      ['end', wagon.end, 2],
-      ['body', loco.body, 1],
-      ['bogie', loco.bogie, 2],
-      ['locoFar', loco.far, 1],
-      ['glass', loco.glass && { ...loco.glass, material: host.track(new THREE.MeshStandardMaterial({ color: '#0d1417', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.62, depthWrite: false })) }, 1],
+      ['truck', wagon.truck, wagons + trains],
+      ['end', wagon.end, 2 * trains],
+      ['body', loco.body, trains],
+      ['bogie', loco.bogie, 2 * trains],
+      ['locoFar', loco.far, trains],
+      ['glass', loco.glass && { ...loco.glass, material: host.track(new THREE.MeshStandardMaterial({ color: '#0d1417', roughness: 0.08, metalness: 0.2, transparent: true, opacity: 0.62, depthWrite: false })) }, trains],
     ]
     for (const [name, part, most] of fleets) {
       if (!part) continue
@@ -231,12 +244,12 @@ class TrainRenderer implements KindRenderer {
     const shade = new Fleet({ geometry: host.track(new THREE.BoxGeometry(rail.spec.pitchM - 1.2, 0.8, 2.5).translate(0, 0.75, 0)), material: host.track(new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false })) }, wagons)
     this.fleets.shade = shade
     this.group.add(shade.mesh)
-    this.addLamps(rail.trainM)
+    this.addLamps(rail.trainM, trains)
     this.addBed(track, this.throat!, rail.tracksZ)
   }
 
   /** White lamps at the locomotive's leading end and red ones on the last wagon, placed from the last wagon's end. */
-  private addLamps(trainM: number): void {
+  private addLamps(trainM: number, trains: number): void {
     const map = glowTexture()
     if (!map) return
     const front = LOCO_LAMPS[this.set].map(([x, y, z]) => [x + trainM + this.locoAhead, y, z])
@@ -245,9 +258,14 @@ class TrainRenderer implements KindRenderer {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute([...front, ...tail].flat(), 3))
     geometry.setAttribute('color', new THREE.Float32BufferAttribute([...front.map(() => [1, 0.96, 0.86]), ...tail.map(() => [1, 0.08, 0.04])].flat(), 3))
     const { host } = this
-    this.lamps = new THREE.Points(host.track(geometry), host.track(new THREE.PointsMaterial({ map: host.track(map), size: 0.95, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })))
-    this.lamps.frustumCulled = false
-    this.group.add(this.lamps)
+    const material = host.track(new THREE.PointsMaterial({ map: host.track(map), size: 0.95, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+    host.track(geometry)
+    for (let i = 0; i < trains; i++) {
+      const lamps = new THREE.Points(geometry, material)
+      lamps.frustumCulled = false
+      this.lamps.push(lamps)
+      this.group.add(lamps)
+    }
   }
 
   /** The ballast and the sleepers in it: with their clips near the camera, plain tops along the whole track. */
@@ -281,7 +299,8 @@ class TrainRenderer implements KindRenderer {
     const { model } = this.host
     const { rail } = model
     if (!rail) return
-    const { cameraPosition: c } = frame
+    const { group, camera: c } = this
+    c.copy(frame.cameraPosition).sub(group.position).applyAxisAngle(group.up, -group.rotation.y)
     const { trackZ: z } = rail
     if (nearSleepers) {
       const pitch = TRACK[this.set].sleeperPitchM
@@ -293,10 +312,12 @@ class TrainRenderer implements KindRenderer {
       nearSleepers.position.x = this.trackX0 + first * pitch
     }
     for (const fleet of Object.values(f)) fleet.clear()
-    if (this.lamps) this.lamps.visible = false
+    for (const lamps of this.lamps) lamps.visible = false
     let moving: 'in' | 'out' | null = null
-    const isNear = (x: number, atZ = z) => Math.hypot(c.x - x, c.y, c.z - atZ) < NEAR_M * frame.lodScale
-    if (rail.tracksZ.length > 1) {
+    let onTrack = 0
+    let shown = 0
+    const isNear = (x: number, atZ: number) => Math.hypot(c.x - x, c.y, c.z - atZ) < NEAR_M * frame.lodScale
+    if (this.waiting) {
       const last = rail.tracksZ[rail.tracksZ.length - 1]
       for (let i = 0; i < WAITING.wagons; i++) {
         const x = this.trackX0 + WAITING.fromM + (i + 0.5) * rail.spec.pitchM
@@ -308,34 +329,43 @@ class TrainRenderer implements KindRenderer {
     for (const id of model.trainIds) {
       const offset = model.trainOffset(id, frame.t)
       if (offset === null) continue
+      const trackZ = model.trainTrackZ(id)
+      /** Every piece on its own place on the line, round the curves too. */
+      const put = (fleet: Fleet | undefined, x: number, turned = false, colour?: THREE.Color) => {
+        if (!fleet) return
+        const line = model.lineAt(x, trackZ)
+        fleet.add(x, line.z, turned, colour, line.yaw)
+      }
       if (offset > 0) {
+        onTrack = rail.tracksZ.indexOf(trackZ)
         const next = model.trainOffset(id, frame.t + 1)
         moving = next !== null && next < offset ? 'in' : 'out'
       }
       const [first, last] = [rail.trainX0 + offset, rail.trainX0 + rail.trainM + offset]
       const { pitchM } = rail.spec
       for (let x = first + pitchM / 2, i = 0; x < last; x += pitchM, i++) {
-        const near = isNear(x)
-        ;(near ? f.wagon : f.wagonFar)?.add(x, z, false, this.colours[(i * 5 + id.length) % this.colours.length])
-        if (near) f.truck?.add(x - pitchM / 2, z)
-        else f.shade?.add(x, z)
+        const near = isNear(x, trackZ)
+        put(near ? f.wagon : f.wagonFar, x, false, this.colours[(i * 5 + id.length) % this.colours.length])
+        if (near) put(f.truck, x - pitchM / 2)
+        else put(f.shade, x)
       }
-      f.truck?.add(last, z)
-      f.end?.add(first, z, true)
-      f.end?.add(last, z)
-      if (this.lamps) {
-        this.lamps.visible = true
-        this.lamps.position.set(first, RAIL_TOP_M, z)
+      put(f.truck, last)
+      put(f.end, first, true)
+      put(f.end, last)
+      const lamps = this.lamps[shown++]
+      if (lamps) {
+        lamps.visible = true
+        lamps.position.set(first, RAIL_TOP_M, model.lineAt(first, trackZ).z)
       }
       const x = last + this.locoAhead
-      if (!isNear(x)) f.locoFar?.add(x, z)
+      if (!isNear(x, trackZ)) put(f.locoFar, x)
       else {
-        f.body?.add(x, z)
-        f.glass?.add(x, z)
-        for (const at of LOCO[this.set].bogieX) f.bogie?.add(x + at, z, at < 0)
+        put(f.body, x)
+        put(f.glass, x)
+        for (const at of LOCO[this.set].bogieX) put(f.bogie, x + at, at < 0)
       }
     }
-    this.light(moving)
+    this.light(moving, onTrack)
   }
 
   rigState(): Record<string, unknown> {
@@ -381,10 +411,10 @@ export const trainKind: EquipmentKindDef<'train'> = {
   bounds(model, id, time) {
     const offset = model.trainOffset(id, time)
     if (offset === null || !model.rail) return null
-    const { trainX0, trainM, trackZ } = model.rail
+    const { trainX0, trainM } = model.rail
     // the locomotive: the wagons are under their boxes, which are picked themselves
     const { halfM } = LOCO[model.rail.spec.deckSlots.length > 1 ? 'well' : 'flat']
-    return { x: trainX0 + trainM + halfM + offset, y: 2.3, z: trackZ, sx: 2 * halfM, sy: 4.6, sz: 3.4, yaw: 0 }
+    return { ...model.onTrack(trainX0 + trainM + halfM + offset, model.trainTrackZ(id)), y: 2.3, sx: 2 * halfM, sy: 4.6, sz: 3.4 }
   },
   sceneState: (model, id, t) => ({ status: model.statusAt('train', id, t), offset: model.trainOffset(id, t) }),
   describe: (state) => trainView(state as TrainState),

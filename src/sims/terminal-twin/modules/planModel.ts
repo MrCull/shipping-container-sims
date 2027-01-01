@@ -5,7 +5,7 @@
  * them against `SceneModel`). Plan coordinates are scene metres: X along the quay,
  * Z from the quay edge (0) towards the yard, the sea at negative Z.
  */
-import { BAY_PITCH_M, blockSpecs, ROW_PITCH_M, stacksEndZ, hasLandside, landCarrierGraphOf, landsideGraphOf, railLayoutOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ, ROAD_HALF_WIDTH_M } from '../engine'
+import { BAY_PITCH_M, blockSpecs, ROW_PITCH_M, stacksEndZ, hasLandside, landCarrierGraphOf, landsideGraphOf, railLayoutOf, transferStallLayout, wtpPadLayout, apronLayout, lastPadRowZ, ROAD_HALF_WIDTH_M, trackPoint } from '../engine'
 import { gateClusters } from './infrastructureLayout'
 import type { ScenarioConfig } from '../scenario/types'
 
@@ -28,8 +28,8 @@ export interface PlanModel {
   gate: { lanes: PlanRect; wayOut: PlanRect | null; /** One stretch, and one more after each step. */ roads: PlanRect[] } | null
   /** The road of the shuttle carriers that serve trucks (#577), null where trucks drive to the blocks. */
   carrierRoad: PlanRect | null
-  /** The train at its place (#564), null where none come. */
-  train: PlanRect | null
+  /** The train at its place (#564), or all tracks under rail gantries (#602), turned about a point; null where none come. */
+  train: (PlanRect & { turn?: { deg: number; x: number; z: number } }) | null
   /** Everything drawn, for scaling. */
   bounds: PlanRect
 }
@@ -83,7 +83,12 @@ export function planOf(config: ScenarioConfig): PlanModel {
   const carrierRoad = beside && { x0: beside.road.x0, x1: beside.road.x1, z0: beside.road.westboundZ, z1: beside.road.eastboundZ }
   if (carrierRoad) all.push(carrierRoad)
   const rail = railLayoutOf(config)
-  const train = rail && { x0: rail.trainX0, x1: rail.trainX0 + rail.trainM, z0: rail.trackZ - 1.6, z1: rail.trackZ + 1.6 }
-  if (train) all.push(train)
+  const yard = rail?.gantries
+  const train: PlanModel['train'] = rail && { x0: rail.trainX0, x1: rail.trainX0 + rail.trainM, z0: rail.trackZ - 1.6, z1: (yard ? rail.tracksZ[rail.tracksZ.length - 1] : rail.trackZ) + 1.6 }
+  if (train && yard) {
+    train.turn = { deg: yard.turnDeg * yard.towardsGate, x: yard.x, z: yard.z }
+    const corners = [train.x0, train.x1].flatMap((x) => [train.z0, train.z1].map((z) => trackPoint(yard, x, z)))
+    all.push(...corners.map(({ x, z }) => ({ x0: x, x1: x, z0: z, z1: z })))
+  } else if (train) all.push(train)
   return { quay, sts, blocks, stalls, gate, carrierRoad, train, bounds: union(all) }
 }

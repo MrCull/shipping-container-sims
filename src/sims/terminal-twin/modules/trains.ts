@@ -1,13 +1,13 @@
 /**
  * The figures of the trains pages (#564): each train's boxes and where they are, the lifts done and to come, the row beside the
- * track and the reach stackers. Pure: `collectTrains` runs in the worker and shows everything as it stood at `nowS`, the time of
+ * track and the reach stackers or rail gantries. Pure: `collectTrains` runs in the worker and shows everything as it stood at `nowS`, the time of
  * the 3D view (the engine runs ahead of it): a box is where its custody history had it then.
  */
 import { blockersOf, isRailTractorId, isRowPlaceId, parsePlaceId, parseWagonPlaceId, parseYardSlotId, railDefaults, railLayoutOf, slotsOf, wagonSection, type ContainerState, type SimQuery, type TrainState, type TrainStatus, type YardSlotState } from '../engine'
 import type { ContainerSize, RailConfig, ScenarioConfig } from '../scenario/types'
 import { lastHours, lastWhere, PERIOD_S } from './infoPeriod'
 
-/** Where a box of a train is: on it, beside the track (on the ground, or on a trailer of the terminal's own tractors), on a machine or a ground place on its way, or in the stacks. */
+/** Where a box of a train is: on it, beside the track (on the ground, or on a trailer of the terminal's own tractors or a cassette), on a machine or a ground place on its way, or in the stacks. */
 export const TRAIN_BOX_PLACES = ['train', 'beside', 'moving', 'yard'] as const
 export type TrainBoxPlace = (typeof TRAIN_BOX_PLACES)[number]
 
@@ -59,6 +59,10 @@ export interface StackerView {
   liftsHour: number
 }
 
+/** What a train's boxes wait on beside the track. */
+export type WaitsOn = 'ground' | 'trailers' | 'cassettes'
+export const waitsOn = (rail: Pick<RailConfig, 'carriers'>): WaitsOn => (rail.carriers?.kind === 'cassettes' ? 'cassettes' : rail.carriers?.kind === 'tractors' ? 'trailers' : 'ground')
+
 export interface RowPlaceView {
   id: string
   containerId: string | null
@@ -71,8 +75,8 @@ export interface TrainsData {
   trains: TrainView[]
   row: RowPlaceView[]
   stackers: StackerView[]
-  /** The boxes ride on trailers of terminal tractors (#600): `row` is those trailers. False: shuttle carriers and a row of ground places. */
-  onTrailers: boolean
+  /** What `row` is: places on the ground, trailers of terminal tractors (#600) or cassettes (#602). */
+  waitsOn: WaitsOn
   /** Boxes the shuttle carriers or the tractors ran to and from the track in the last hour. */
   carriedHour: number
   /** Boxes in and out since the start, by train and by truck. */
@@ -194,8 +198,8 @@ export function collectTrains(q: SimQuery, config: ScenarioConfig, nowS: number)
     nowS,
     periodS: Math.min(PERIOD_S, nowS),
     trains,
-    onTrailers: layout.onTrailers,
-    row: (layout.onTrailers ? q.trucks().flatMap((x) => (x.tractor ? [x.id] : [])) : layout.rowOf.flat().map((p) => p.id)).map((id) => {
+    waitsOn: waitsOn(rail),
+    row: (layout.rowIsVehicles ? q.trucks().flatMap((x) => (x.tractor ? [x.id] : [])) : layout.rowOf.flat().map((p) => p.id)).map((id) => {
       const containerId = onRow.get(id) ?? null
       return { id, containerId, way: containerId === null ? null : (wayOf.get(containerId) ?? 'in') }
     }),

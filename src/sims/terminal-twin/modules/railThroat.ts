@@ -15,6 +15,17 @@ const STEP_M = 3
 /** From the last wagon to where the first track starts to turn: a locomotive and its stopping room (m). */
 export const THROAT_AHEAD_M = 45
 
+/** The track goes on this far past the train to the east, where trains come from (m). Under rail gantries the scenery's own line goes on from there. */
+const TRACK_AWAY_M = 900
+const GANTRY_TRACK_AWAY_M = 750
+
+/** From where to where the tracks are drawn, on the engine's map (x). */
+export function trackEnds({ trainX0, trainM, gantries }: Pick<RailLayout, 'trainX0' | 'trainM' | 'gantries'>): { x0: number; x1: number } {
+  const x0 = trainX0 - 4
+  if (!gantries) return { x0, x1: trainX0 + trainM + TRACK_AWAY_M }
+  return { x0: gantries.tracksM === undefined ? x0 : Math.min(x0, gantries.x - gantries.tracksM), x1: trainX0 + trainM + GANTRY_TRACK_AWAY_M }
+}
+
 /** Length along the line of a branch that comes from `asideM` beside it (m). */
 export const branchM = (asideM: number): number => 2 * CURVE_M + (asideM - 2 * CURVE_ASIDE_M) / SLOPE
 

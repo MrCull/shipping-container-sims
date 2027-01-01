@@ -1,7 +1,8 @@
 /**
  * What stands round London Gateway, in one geometry: the railway behind the yard, the terminal's own small buildings, the
  * logistics park (`logisticsPark.ts`) and what lies east of the yard (`eastSide.ts`), both placed from the map (`mapData.ts`).
- * Scenery only: the simulation runs no trains here yet. Seeded, so it is the same on every load.
+ * Scenery only: the tracks the trains use are drawn with them (`modules/equipmentKinds/train.ts`), the line they come along is
+ * here. Seeded, so it is the same on every load.
  */
 import type * as THREE from 'three'
 import { lcg } from '../../modules/backdropGeometry'
@@ -13,42 +14,69 @@ import { addEastSide } from './eastSide'
 import { APRON, essexM, GATE_GROUND, kentM, landHeight } from './landscape'
 import { addLogisticsPark, PLOT_Y } from './logisticsPark'
 import { BARE_PLOTS, BYPASS, EAST_SHORE, OCEAN_BOULEVARD, ROADS, THAMES_HAVEN, WOOD, type Line, type Spot } from './mapData'
+import { LG_RAIL_PLACE, LG_TRACK_M, LG_TRACKS_M, LG_WORKING_TRACKS } from './railTerminal'
 import { along, beside, distanceTo, groundOf, inside, plotOf, ribbon, smooth } from './paint'
 
-/** The tracks run at 7.8 degrees to the quay: map bearing 87.4 against 79.6. `alongM` is west, `inland` away from the river. */
-const RAIL: Footprint = { x: 1677.5, z: 620, length: 0, width: 0, heading: (-7.76 * Math.PI) / 180 }
+/** `alongM` is west, `inland` away from the river. */
+const RAIL: Footprint = { x: LG_RAIL_PLACE.x, z: LG_RAIL_PLACE.z, length: 0, width: 0, heading: (-LG_RAIL_PLACE.turnDeg * Math.PI) / 180 }
 const railPoint = (alongM: number, inland: number): [number, number] => footprintPoint(RAIL, alongM, inland)
 const plot = (alongM: number, inland: number, length: number, width: number): Footprint => {
   const [x, z] = railPoint(alongM, inland)
   return { x, z, length, width, heading: RAIL.heading }
 }
 
-/** Track centre lines inland of the first (m): six working tracks and three through lines. */
-const TRACKS_M = [0, 4.2, 9.6, 15, 19.4, 24.7, 33.1, 38.5, 44.1]
-const RAILWAY = { eastM: -780, westM: 4200, terminalWestM: 25 }
+const TRACKS_M = LG_TRACKS_M
+const RAILWAY = { eastM: -LG_TRACK_M, westM: 4200, terminalWestM: 25 }
+/** Where the working tracks end without trains (m). */
+const WORKING_WEST_M = 1900
 /** Inland edge of the railway's bed (m from the first track). */
 const RAIL_EDGE_M = 49
 const GAUGE_M = 1.435
 /** Where the lorries' road to the gate crosses the railway (x). */
 const CROSSING_X = 2506.7
 
+const railLine = (p: MeshPainter, from: number, to: number, inland: number, width: number, y0: number, y1: number, side: string, top = side) =>
+  p.box(plot((from + to) / 2, inland, to - from, width), y0, y1, side, top)
+
+function addTrack(p: MeshPainter, inland: number, from: number, to: number): void {
+  railLine(p, from, to, inland, 2.5, 0.03, 0.06, '#4c4843')
+  for (const side of [-1, 1]) railLine(p, from, to, inland + (side * GAUGE_M) / 2, 0.16, 0.06, 0.12, '#5c4a40', '#8f8e8b')
+}
+
+const addBufferStop = (p: MeshPainter, inland: number) => p.box(plot(RAILWAY.eastM - 1.5, inland, 1, 2.6), 0, 1.3, '#b3302a')
+
+/** The bed of the whole railway and its three through lines. */
 function addRailway(p: MeshPainter): void {
-  const middle = (TRACKS_M[0] + TRACKS_M[TRACKS_M.length - 1]) / 2
-  const line = (from: number, to: number, inland: number, width: number, y0: number, y1: number, side: string, top = side) => p.box(plot((from + to) / 2, inland, to - from, width), y0, y1, side, top)
-  line(RAILWAY.eastM - 8, RAILWAY.westM, middle, TRACKS_M[TRACKS_M.length - 1] + 7, -0.4, 0.03, '#5b5751', '#5f5a53')
-  // the tractors' road and the row for the trailers along the working tracks
-  line(RAILWAY.eastM, RAILWAY.terminalWestM + 60, -24, 36, -0.4, 0.03, '#77787a')
-  TRACKS_M.forEach((inland, i) => {
-    const west = i < 6 ? RAILWAY.westM - 2300 : RAILWAY.westM
-    line(RAILWAY.eastM, west, inland, 2.5, 0.03, 0.06, '#4c4843')
-    for (const side of [-1, 1]) line(RAILWAY.eastM, west, inland + (side * GAUGE_M) / 2, 0.16, 0.06, 0.12, '#5c4a40', '#8f8e8b')
-    p.box(plot(RAILWAY.eastM - 1.5, inland, 1, 2.6), 0, 1.3, '#b3302a') // buffer stop
-  })
+  const middle = (TRACKS_M[0]! + TRACKS_M[TRACKS_M.length - 1]!) / 2
+  railLine(p, RAILWAY.eastM - 8, RAILWAY.westM, middle, TRACKS_M[TRACKS_M.length - 1]! + 7, -0.4, 0.03, '#5b5751', '#5f5a53')
+  for (const inland of TRACKS_M.slice(LG_WORKING_TRACKS)) {
+    addTrack(p, inland, RAILWAY.eastM, RAILWAY.westM)
+    addBufferStop(p, inland)
+  }
+}
+
+/**
+ * The working tracks: with trains only the line they come along, from where the trains' own drawing of it ends (`railEndX`);
+ * without, all six and the tractors' road beside them.
+ */
+export function workingTracks(railEndX: number | null): THREE.BufferGeometry {
+  const p = new MeshPainter()
+  const tracks = TRACKS_M.slice(0, LG_WORKING_TRACKS)
+  if (railEndX !== null) addTrack(p, 0, railEndX - LG_RAIL_PLACE.x, RAILWAY.westM)
+  else {
+    railLine(p, RAILWAY.eastM, RAILWAY.terminalWestM + 60, -24, 36, -0.4, 0.03, '#77787a')
+    for (const inland of tracks) {
+      addTrack(p, inland, RAILWAY.eastM, WORKING_WEST_M)
+      addBufferStop(p, inland)
+    }
+  }
+  return p.build()
 }
 
 /** Small buildings of the terminal itself: the examination sheds by the gate road and the workshop past the last block. */
 function addTerminalBuildings(p: MeshPainter): void {
-  for (const x of [1690, 1830]) {
+  // clear of the way from the truck road to the rail terminal, at x 1667 to 1677
+  for (const x of [1755, 1895]) {
     const f = { x, z: 575, length: 120, width: 26, heading: 0 }
     p.walls(f, 0, 7.5, '#d5d8d6', FACADE.cladding)
     p.roof({ ...f, length: 121, width: 27 }, 7.5, 1.6, '#9ca4a8', 0, '#d5d8d6')

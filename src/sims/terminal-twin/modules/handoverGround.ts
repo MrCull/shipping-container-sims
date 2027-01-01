@@ -52,7 +52,7 @@ export function railGround(rail: RailLayout, fromZ: number): GroundPiece[] {
     if (i < wagons) for (const b of stencilNumber(i + 1, WAGON_NUMBER_M)) add('warning', x + rail.spec.pitchM / 2 - b.x, lineZ - WAGON_NUMBER_IN_M - b.z, b.w, b.d)
   }
   // the bays of the tractors are drawn with their lane (`landsideRenderer.ts`)
-  for (const p of rail.onTrailers ? [] : row) {
+  for (const p of rail.rowIsVehicles ? [] : row) {
     for (const s of [-1, 1]) {
       add('line', p.x + s * HALF_ROW_BOX_M, p.z, LINE_M, 3.4)
       add('line', p.x, p.z + s * 1.7, 2 * HALF_ROW_BOX_M, LINE_M)

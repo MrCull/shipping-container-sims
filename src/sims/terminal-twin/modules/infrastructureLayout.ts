@@ -5,7 +5,7 @@
  * Scene axes: quay along +x, water towards -z, up +y. Gate modules face +Z (the direction a truck drives):
  * inbound and out-of-gauge lanes are yawed pi (trucks drive -Z), outbound lanes are not.
  */
-import { apronLayout, ascSpanM, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, railEndZ, railLayoutOf, railStartZ, stacksEndZ, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
+import { apronLayout, ascSpanM, GATE_ISLAND_W_M, GATE_LANE_W_M, GATE_OOG_LANE_W_M, LANE_A_M, railEndZ, railLayoutOf, railStartZ, stacksEndZ, trackPoint, transferStallLayout, type BlockSpec, type LandsideGraph, type RailLayout } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { ASC, STS } from './equipmentDims'
 import type { InfraKey } from './infrastructureAssets'
@@ -178,11 +178,18 @@ export function landsideMastSpots(g: LandsideGraph): [number, number][] {
 /** From the middle of the last track to the masts behind it (m). */
 const MAST_BEHIND_TRACK_M = 6.5
 
+/** Under rail gantries (#602) the masts stand on the other side: behind the cranes the through lines may run. */
+const MAST_BESIDE_LANE_A_M = 6.5
+
 /** A row of masts behind the tracks, along the train and its locomotive. */
 export function railMastSpots(rail: RailLayout, g: LandsideGraph | null): [number, number][] {
-  const z = rail.tracksZ[rail.tracksZ.length - 1] + MAST_BEHIND_TRACK_M
-  const spots = evenly(rail.trainX0 - 10, rail.trainX0 + rail.trainM + 40).map((x): [number, number] => [x, z])
-  return g ? spots.filter(([x]) => distanceToTruckPathM(g, x, z) >= MAST_ROAD_CLEARANCE_M) : spots
+  const yard = rail.gantries
+  const z = yard ? yard.z + LANE_A_M - MAST_BESIDE_LANE_A_M : rail.tracksZ[rail.tracksZ.length - 1] + MAST_BEHIND_TRACK_M
+  const clear = (x: number, atZ: number) => !g || distanceToTruckPathM(g, x, atZ) >= MAST_ROAD_CLEARANCE_M
+  const spots = evenly(rail.trainX0 - 10, rail.trainX0 + rail.trainM + 40).filter((x) => clear(x, z))
+  if (!yard) return spots.map((x) => [x, z])
+  // the engine's map has the ways of the tractors, the ground the truck road
+  return spots.map((x) => trackPoint(yard, x, z)).filter((p) => clear(p.x, p.z)).map((p) => [p.x, p.z])
 }
 
 /** One gate cluster lane as laid out: what the assembly is built from. */

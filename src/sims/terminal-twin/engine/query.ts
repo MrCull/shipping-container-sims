@@ -28,6 +28,7 @@ import type {
   HoldingPositionState,
   LandCarrierState,
   LandJob,
+  CassetteTractorState,
   StackerState,
   TrainState,
   VesselSlotState,
@@ -98,7 +99,9 @@ export interface SimQuery {
   train(id: string): Readonly<TrainState>
   /** Height of the underside of the box on a wagon place (m): the wagon's floor, or the box under it. */
   wagonBaseY(placeId: string): number
-  /** The reach stackers beside the track. */
+  /** The tractors that move cassettes (#602); empty without. */
+  cassetteTractors(): readonly Readonly<CassetteTractorState>[]
+  /** The reach stackers beside the track, or the rail gantries over it. */
   stackers(): readonly Readonly<StackerState>[]
   /** Holding positions with the truck that holds each (empty without `config.landside.holding`), TT-R16. */
   holdingPositions(): readonly Readonly<HoldingPositionState>[]
@@ -183,6 +186,7 @@ export function createQuery(getState: () => SimState, config: ScenarioConfig): S
       const state = getState()
       return wagonBaseY(railLayoutOf(config) as RailLayout, state.rail!.trains[parseWagonPlaceId(placeId).trainId].wagonBoxes, placeId, (id) => state.containers[id].size)
     },
+    cassetteTractors: () => Object.values(getState().rail?.tractors ?? {}),
     stackers: () => Object.values(getState().rail?.stackers ?? {}),
     landJobs: () => Object.values(getState().landside?.gateArea?.jobs ?? {}),
     holdingPositions: () => Object.values(getState().landside?.holding ?? {}),

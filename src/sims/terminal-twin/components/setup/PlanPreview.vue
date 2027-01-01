@@ -142,6 +142,7 @@ const rect = (r: { x0: number; x1: number; z0: number; z1: number }) => ({ x: r.
         class="train"
         data-testid="tt-plan-train"
         v-bind="rect(plan.train)"
+        :transform="plan.train.turn && `rotate(${plan.train.turn.deg} ${plan.train.turn.x} ${plan.train.turn.z})`"
       />
       <template v-if="plan.carrierRoad">
         <rect

@@ -73,13 +73,13 @@ const share = computed((): string => {
               {{ name(current.id) }}
             </InfoLink>
           </h3>
-          <span class="note">{{ t(data.onTrailers ? 'info.train.rowNoteTrailers' : 'info.train.rowNote', { n: data.row.filter((p) => p.containerId !== null).length, of: data.row.length }) }}</span>
+          <span class="note">{{ t(`info.train.rowNote.${data.waitsOn}`, { n: data.row.filter((p) => p.containerId !== null).length, of: data.row.length }) }}</span>
         </div>
         <TrackDrawing
           :train="current"
           :row="data.row"
           :rail="rail"
-          :on-trailers="data.onTrailers"
+          :waits-on="data.waitsOn"
         />
       </section>
       <div class="columns half">
@@ -107,7 +107,7 @@ const share = computed((): string => {
               :key="p.id"
               class="place"
             >
-              <strong>{{ p.n }}</strong>{{ t(p.id === 'beside' && data.onTrailers ? 'info.train.place.trailer' : `info.train.place.${p.id}`) }}
+              <strong>{{ p.n }}</strong>{{ t(p.id === 'beside' ? `info.train.place.beside.${data.waitsOn}` : `info.train.place.${p.id}`) }}
             </div>
           </div>
           <table>
@@ -178,12 +178,12 @@ const share = computed((): string => {
         class="card"
         data-testid="tt-info-stackers"
       >
-        <h3>{{ t('info.train.stackers') }}</h3>
+        <h3>{{ t(data.waitsOn === 'cassettes' ? 'info.train.gantries' : 'info.train.stackers') }}</h3>
         <table>
           <thead>
             <tr>
               <th scope="col">
-                {{ t('info.train.col.stacker') }}
+                {{ t(data.waitsOn === 'cassettes' ? 'info.train.col.gantry' : 'info.train.col.stacker') }}
               </th>
               <th scope="col">
                 {{ t('info.train.col.hour') }}
@@ -203,9 +203,9 @@ const share = computed((): string => {
           </tbody>
         </table>
         <p class="note below">
-          {{ t(data.onTrailers ? 'info.train.carriedTrailers' : 'info.train.carried', { n: count(data.carriedHour) }) }}
+          {{ t(`info.train.carried.${data.waitsOn}`, { n: count(data.carriedHour) }) }}
           <InfoLink
-            v-if="!data.onTrailers"
+            v-if="data.waitsOn === 'ground'"
             :to="{ panel: 'gate', view: 'overview' }"
           >
             {{ t('info.shc.forTrucksLink') }}

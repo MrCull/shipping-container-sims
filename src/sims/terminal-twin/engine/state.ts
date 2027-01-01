@@ -11,10 +11,11 @@ import { HASH_SEED, type HashState } from './hash'
 import type { MotionSegment } from './kinematics'
 import { createHatchPanels, hatchEnabled, hatchLaydownProblems } from './hatch'
 import { laneGraphOf, validateLaneLayout } from './laneGraph'
-import { hasLandside, landsideGraphOf, railTractorId } from './landsideGraph'
+import { cassettesOf, parkedTractors } from './cassetteYard'
+import { cassetteId, cassetteTractorId, hasLandside, landsideGraphOf, railTractorId } from './landsideGraph'
 import { DAY_S, kpiClockOf } from './kpi/clock'
 import { landCarrierGraphOf } from './landCarrierGraph'
-import { FIRST_TRAIN_S, railDefaults, railLayoutOf, sectionMiddle, type RailLayout } from './railLayout'
+import { FIRST_TRAIN_S, GANTRY_REST_M, railDefaults, railLayoutOf, sectionMiddle, type RailLayout } from './railLayout'
 import type { Reservation } from './reservations'
 import { halfPlaceId } from './twinPositions'
 import { nextRandom, streamSeedState, type RngStreams } from './rng'
@@ -456,6 +457,7 @@ export interface TruckLeg {
  * once, and one without drives to a holding position: in-lane → routing-to-holding → holding → routing-to-stall.
  * A terminal tractor of the rail terminal (#600, `TruckState.tractor`) goes round for ever: at-track (its trailer stands in its bay)
  * → routing-to-stall → at-stall → being-served → routing-to-track → at-track.
+ * A cassette (#602, `RailTractorState.cassette`) goes the same round, and is waiting-for-tractor before each way.
  */
 export type TruckStatus =
   | 'queued'
@@ -469,6 +471,7 @@ export type TruckStatus =
   | 'routing-to-exit'
   | 'routing-to-track'
   | 'at-track'
+  | 'waiting-for-tractor'
 
 /** One planned phase event of a truck's trip (the next one is scheduled by the previous). */
 export interface TruckPlannedEvent {
@@ -497,6 +500,23 @@ export interface RailTractorState {
   section: number
   /** The train box it is out for or has on its trailer, or the one a stacker is about to set on it; null = it stands empty and free. */
   box: { trainId: string; containerId: string } | null
+  trips: number
+  /** Set on a cassette (#602), which cannot drive: the tractor under it, or null, what it waits for one for, and since when it waits (or was last set down). */
+  cassette?: { tractorId: string | null; waitsFor: CassetteTrip | null; since: number; /** The place of another block kept for it. */ nextStallId: string | null }
+}
+
+/** Where a cassette has to go: to the truck place kept for it, home to its stand, or to a place of another block because this one is full. */
+export type CassetteTrip = 'place' | 'stand' | 'other-place'
+
+/** A terminal tractor with its low trailer (#602): it drives under a cassette, lifts it, takes it along and leaves it. */
+export interface CassetteTractorState {
+  id: string
+  /** `free`: stands where it left its last cassette; `coming`: drives to one and lifts it; `towing`: under it, moving as it does. */
+  status: 'free' | 'coming' | 'towing'
+  nodeId: string
+  cassetteId: string | null
+  /** Its drives without a cassette. */
+  motion: MotionSegment[]
   trips: number
 }
 
@@ -681,6 +701,8 @@ export interface TrainState {
   workDoneAt: number | null
   readyAt: number | null
   departedAt: number | null
+  /** With rail gantries (#602): the track it has or will have (0 = the first), null until one is free. */
+  track?: number | null
   /** No more boxes go on: those that are not on their way to a wagon take the next train. */
   loadingClosed: boolean
   /** In booking order, then in loading order. */
@@ -710,6 +732,8 @@ export interface StackerState {
   motion: MotionSegment[]
   lifts: number
   busyS: number
+  /** A rail gantry (#602): where its trolley stands (m landside of the first track). Its motion has axes x, trolley, turn (degrees from the track) and lift. */
+  trolley?: number
 }
 
 export interface RailState {
@@ -717,6 +741,8 @@ export interface RailState {
   /** In order of arrival. */
   trains: Record<string, TrainState>
   stackers: Record<string, StackerState>
+  /** Only with cassettes (#602). */
+  tractors?: Record<string, CassetteTractorState>
 }
 
 export interface GateAreaState {
@@ -1407,15 +1433,29 @@ function initRail(state: SimState, config: ScenarioConfig, seed: number): void {
     }),
   )
   const layout = railLayoutOf(config) as RailLayout
-  const stackers = Array.from({ length: rail.stackers }, (_, section): StackerState => ({ id: `RS${section + 1}`, section, status: 'idle', x: sectionMiddle(layout, section), carrying: null, lift: null, motion: [], lifts: 0, busyS: 0 }))
+  const stackers = Array.from({ length: rail.stackers }, (_, section): StackerState => ({ id: `${layout.gantries ? 'RG' : 'RS'}${section + 1}`, section, status: 'idle', x: sectionMiddle(layout, section), carrying: null, lift: null, motion: [], lifts: 0, busyS: 0, ...(layout.gantries ? { trolley: GANTRY_REST_M } : {}) }))
+  const cassettes = cassettesOf(config)
   layout.rowOf.forEach((bays, section) => {
-    if (!layout.onTrailers || !state.landside) return
+    if (!layout.rowIsVehicles || !state.landside) return
     for (const bay of bays) {
-      const id = railTractorId(bay.index)
+      const id = (cassettes ? cassetteId : railTractorId)(bay.index)
       state.trucks[id] = makeRailTractor(id, bay.id, section)
+      if (cassettes) state.trucks[id].tractor!.cassette = { tractorId: null, waitsFor: null, since: 0, nextStallId: null }
     }
   })
   state.rail = { rngState: streamSeedState(seed, 'rail'), trains: Object.fromEntries(trains.map((t) => [t.id, t])), stackers: Object.fromEntries(stackers.map((s) => [s.id, s])) }
+  if (cassettes) state.rail.tractors = parkTractors(cassettes, layout)
+}
+
+/** The tractors stand under cassettes, spread over the row. */
+function parkTractors({ tractors }: { tractors: number }, layout: RailLayout): NonNullable<RailState['tractors']> {
+  const row = layout.rowOf.flat()
+  return Object.fromEntries(
+    parkedTractors(tractors, row.length).map((stand, i) => {
+      const id = cassetteTractorId(i)
+      return [id, { id, status: 'free', nodeId: `ls:${row[stand].id}`, cassetteId: null, motion: [], trips: 0 }]
+    }),
+  )
 }
 
 /** A tractor with its empty trailer in its bay. */

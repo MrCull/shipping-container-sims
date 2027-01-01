@@ -21,7 +21,7 @@ import { createShuttleWorkReader } from './shuttleWork'
 import { createYardCraneReader } from './yardCraneWork'
 import { collectVesselStatusInput, type MovesCount } from '../modules/vesselStatus'
 import { blockFillPct } from '../modules/dashboardModel'
-import { buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, isLandCarrierId, summarizeRun, type EngineEvent, type Simulation } from '../engine'
+import { isCassetteTractorId, buildTimeline, createSimulation, hashDigest, exportRun, headlineKpis, highlightsOf, isLandCarrierId, summarizeRun, type EngineEvent, type Simulation, type TrainState } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { HALF_OFFSET_M } from '../scenario/vesselClasses'
 import {
@@ -215,7 +215,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     // Equipment and vessels: only those the event names (#253), in the order of the full scan. The full scan runs at each request boundary (below).
     const named = namedEntities(ev)
     for (const kind of EQUIPMENT_KINDS) for (const id of named[kind]) scanEquipment(kind, sim, id, ev.t)
-    if (ev.type.startsWith('Truck') || ev.type === 'AscJobAssigned') {
+    if (ev.type.startsWith('Cassette') || ev.type.startsWith('Truck')) scanCassetteTractors(sim, ev.t)
+    if (ev.type.startsWith('Truck') || ev.type.startsWith('Cassette') || ev.type === 'AscJobAssigned') {
       for (const truck of sim.query.trucks()) {
         if (motionRefs.get(truck.id) !== truck.motion) {
           motionRefs.set(truck.id, truck.motion)
@@ -236,7 +237,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       }
     }
     if (ev.type === 'ScenarioStarted' || ev.type === 'TrainListClosed' || ev.type === 'TrainBoxMoved') scanBookings(sim)
-    if (ev.type.startsWith('Train') || ev.type.startsWith('Stacker')) scanRail(sim, ev.t)
+    if (ev.type.startsWith('Train') || ev.type.startsWith('Stacker') || ev.type === 'ScenarioStarted') scanRail(sim, ev.t) // tracks are given out at the start (#602)
     for (const r of sim.query.reservations()) {
       if (r.id <= lastReservationId) continue
       lastReservationId = r.id
@@ -270,10 +271,27 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
           if (unit.motion.length > 0) delta.motion.push({ entityId: unit.id, segments: unit.motion.map((m) => ({ ...m })) })
         }
         const key = `${kind}:${unit.id}`
-        if (statusRefs.get(key) === unit.status) continue
-        statusRefs.set(key, unit.status)
-        delta.entities.push({ kind, id: unit.id, t, status: unit.status })
+        const track = kind === 'train' ? ((unit as TrainState).track ?? undefined) : undefined
+        const seen = track === undefined ? unit.status : `${unit.status}@${track}`
+        if (statusRefs.get(key) === seen) continue
+        statusRefs.set(key, seen)
+        delta.entities.push({ kind, id: unit.id, t, status: unit.status, track })
       }
+  }
+
+  /** The tractors that move cassettes (#602): a tractor under one drives as the cassette does. */
+  function scanCassetteTractors(s: Simulation, t: number): void {
+    for (const unit of s.query.cassetteTractors()) {
+      const motion = unit.status === 'towing' ? s.query.truck(unit.cassetteId as string).motion : unit.motion
+      if (motion.length > 0 && motionRefs.get(unit.id) !== motion) {
+        motionRefs.set(unit.id, motion)
+        delta.motion.push({ entityId: unit.id, segments: motion.map((m) => ({ ...m, entityId: unit.id })) })
+      }
+      const key = `truck:${unit.id}`
+      if (statusRefs.get(key) === unit.status) continue
+      statusRefs.set(key, unit.status)
+      delta.entities.push({ kind: 'truck', id: unit.id, t, status: unit.status })
+    }
   }
 
   type EquipmentKind = 'sts' | 'shc' | 'asc'
@@ -357,6 +375,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     for (const kind of EQUIPMENT_KINDS) for (const id of idsOfKind(kind)) scanEquipment(kind, s, id, t)
     for (const id of vesselIds) scanVessel(s, id, t)
     scanRail(s, t)
+    scanCassetteTractors(s, t)
     missed += delta.motion.length + delta.entities.length - before
   }
 
@@ -412,6 +431,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     for (const x of s.query.trains()) statusRefs.set(`train:${x.id}`, x.status)
     for (const x of [...s.query.trains(), ...s.query.stackers()]) motionRefs.set(x.id, x.motion)
     for (const x of s.query.stackers()) statusRefs.set(`stacker:${x.id}`, x.status)
+    for (const x of s.query.cassetteTractors()) statusRefs.set(`truck:${x.id}`, x.status)
     lastReservationId = -1
     trainOf = new Map()
     prevHash = s.eventLogHash()
@@ -609,7 +629,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
       case 'ascList':
         return s.query.ascs()
       case 'truck':
-        return s.query.truck(need())
+        return isCassetteTractorId(need()) ? s.query.cassetteTractors().find((x) => x.id === need()) : s.query.truck(need())
       case 'trucks':
         return s.query.trucks()
       case 'train':

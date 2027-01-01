@@ -59,11 +59,13 @@ function seeded(seed: number): () => number {
 
 /** The lot of a scenario, or null when there is no room for one. */
 export function lotLayout(g: LandsideGraph): LotLayout | null {
-  if (g.track) return null // the tractors' lane and the tracks are there (#600)
+  if (g.track && g.yardEndX === null) return null // the tractors' lane and the tracks are there (#600)
   // on the far side of the gate from its office, along the outbound road up to its first step
   const gateXs = [...(g.farExit ? [] : g.outLanes.map((l) => l.x)), ...g.inLanes.map((l) => l.x), g.gate.queueX].map((x) => x * g.dir)
   const near = Math.max(...gateXs) + CLEAR.gateX
-  const end = Math.min((g.stretches[1]?.inX ?? g.gate.eastX) * g.dir, near + MAX_LENGTH_M)
+  // a rail terminal with gantries (#602) has its ways off the road nearer to the gate than the step
+  const ways = g.track ? Math.min(g.track.offX * g.dir, g.track.onX * g.dir) - CLEAR.gateX : Infinity
+  const end = Math.min((g.stretches[1]?.inX ?? g.gate.eastX) * g.dir, near + MAX_LENGTH_M, ways)
   const [x0, x1] = g.dir === 1 ? [near, end] : [-end, -near]
   const z0 = g.gate.roadOutZ + CLEAR.roadZ
   const z1 = z0 + LOT_DEPTH_M

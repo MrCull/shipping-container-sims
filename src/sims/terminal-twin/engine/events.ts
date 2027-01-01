@@ -338,6 +338,12 @@ export interface EventPayloads {
   TruckRoutingToTrack: { truckId: string; stallId: string; bayId: string; departAt: number; reservations: Reservation[] }
   /** #600: the tractor's trailer stands in its bay, with a box for the train or empty. */
   TruckAtTrack: { truckId: string; bayId: string; segments: MotionSegment[] }
+  /** #602: a tractor sets off, without one, to the cassette `cassetteId` at `placeId` (a truck place or a stand). */
+  CassetteTractorAssigned: { tractorId: string; cassetteId: string; placeId: string; departAt: number; segments: MotionSegment[]; reservations: Reservation[] }
+  /** It has driven under the cassette and lifted it. */
+  CassetteLifted: { tractorId: string; cassetteId: string; placeId: string }
+  /** The cassette stands on its feet and the tractor is free. */
+  CassetteLeft: { tractorId: string; cassetteId: string; placeId: string }
   /** The truck drives out of its stall forwards and heads for an outbound lane. */
   TruckRoutingToExit: { truckId: string; stallId: string; laneId: string; departAt: number; reservations: Reservation[] }
   /** The outbound lane has processed the truck: gate out. `turnS` = gate-in to gate-out. */

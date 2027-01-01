@@ -23,6 +23,8 @@ export interface RailSignal {
   faces: 1 | -1
   /** Which movement it lets go: out of the trains' own track, in from the line, or none (the other tracks). */
   frees: 'out' | 'in' | null
+  /** Of a signal at a track's end: which. */
+  track?: number
 }
 
 /** From the last switch to the camera gate, and to the signal for trains that come in (m). */
@@ -30,8 +32,8 @@ const PORTAL_M = 22
 const ENTRY_M = 48
 
 /** One signal at the end of every track, to the right of a driver who leaves, and one on the line for trains that come in. */
-export function railSignals(rail: Pick<RailLayout, 'trackZ' | 'tracksZ'>, { startX, joinX }: RailThroat): RailSignal[] {
-  const out = rail.tracksZ.map((z, k): RailSignal => ({ x: startX - 4, z: z + BESIDE_M, faces: -1, frees: k === 0 ? 'out' : null }))
+export function railSignals(rail: Pick<RailLayout, 'trackZ' | 'tracksZ'>, { startX, joinX }: RailThroat, worked = 1): RailSignal[] {
+  const out = rail.tracksZ.map((z, k): RailSignal => ({ x: startX - 4, z: z + BESIDE_M, faces: -1, frees: k < worked ? 'out' : null, track: k }))
   return [...out, { x: Math.max(startX, ...joinX) + ENTRY_M, z: rail.trackZ - BESIDE_M, faces: 1, frees: 'in' }]
 }
 

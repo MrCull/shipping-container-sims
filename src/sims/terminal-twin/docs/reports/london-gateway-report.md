@@ -2,7 +2,7 @@
 
 **Question.** Does London Gateway (#602) run its two days to the end without a broken rule, how long do the ships take, and how much heavier is its 3D view than TTI's?
 
-**Answer.** Both days end with 0 broken rules. The normal day takes 23.5 hours for 4,500 boxes, the peak day 36.1 hours for 8,800. The view draws about 1.4 times the triangles and 1.7 times the draw calls of TTI's peak day.
+**Answer (without trains; with them: [the last section](#with-trains-engine_version-0980)).** Both days end with 0 broken rules. The normal day takes 23.5 hours for 4,500 boxes, the peak day 36.1 hours for 8,800. The view draws about 1.4 times the triangles and 1.7 times the draw calls of TTI's peak day.
 
 One run each, `pnpm run tt:run --preset "London Gateway, normal day"` and `"London Gateway, peak day"`, each scenario's own seed, invariants on. No paired seeds: there is no other version to compare with yet.
 
@@ -75,8 +75,11 @@ At the start of the peak day, same settings, the scenery before and after the re
 | 1 Road import | The yard crane serves the truck directly, no shuttle carrier at the land side (`tests/london-gateway.test.ts`); rehandles by the engine's own tests |
 | 2 Dual visit | Not modelled: a truck visits one block |
 | 3 Twin discharge | As at TTI, engine tests |
-| 4, 5, 8 Cassettes | Left out, with the trains |
-| 6, 9 Trains | Left out, said on the start screen |
+| 4 Landside contention | A place at a block has one holder, truck or cassette, and both are served at one block at once (`tests/rail-cassettes.test.ts`). Left out: the safety interlock and a fault of it |
+| 5 Detachable buffer | The tractor leaves a loaded cassette for a busy gantry and moves another one meanwhile (same test) |
+| 6 Rail geography | Two gantries never pass each other (`rail.gantry-order`); two trains stand and are worked on two tracks at once (same test). Left out: the west terminal, and a track that is blocked by a fault |
+| 8 Resource exhaustion | A tractor sets off to a block only once a place there is kept (`docs/adr/0002-cassettes-are-trucks-that-cannot-drive.md`); `rail.cassette-towed` fails on a forgotten cassette |
+| 9 Missed train | A box that is not at the track in time goes to the next train and keeps its place; wagon rules checked all the time (`rail.wagon-load`, `tests/trains.test.ts`) |
 | 7 Inspection | Not modelled |
 | 10 Regression | TTI's golden runs unchanged; full days above |
 | 11 Geography | `tests/london-gateway.test.ts`: jetty on the right, low Kent bank opposite |
@@ -114,3 +117,32 @@ Both full days, one run each, own seed, against the figures at the top of this r
 |---|---|---|---|
 | Normal day | 23.5 h | 22.9 h | 0 |
 | Peak day | 36.1 h | 35.1 h | 0 |
+
+## With trains (ENGINE_VERSION 0.98.0)
+
+The two days again, one run each with the scenario's own seed, eleven trains a day under five gantries (`terminals/london-gateway/railTerminal.ts`). Rules checked in sweeps (every 20,000 events); the fixture `train-with-cassettes` runs with every rule after every event.
+
+| | Normal day | Normal day, no trains | Peak day |
+|---|---|---|---|
+| Last ship gone | 23.5 h | 23.0 h | 35.3 h |
+| Broken rules | 0 | 0 | 0 |
+| Trains gone, or loaded and ready | 10 | | 15 |
+| From a train's arrival to its last lift | 1.4 to 1.8 h | | 1.4 to 1.8 h |
+| Boxes that missed their train and took the next | 1 | | 5 |
+| Truck visit, mean | 1,120 s | 1,102 s | 1,148 s |
+
+One pair of runs does not show whether trains hold up the ships: on the version before the truck fixes of #624 the same pair ended at 23.2 h both. A train has 4.5 hours and needs under two, so the gantries stand still most of the time.
+
+**Cost of the run.** The normal day, with and without trains at the same time on one machine: 225 s against 187 s, a fifth more; setting up 8.6 s against 8.3 s. One pair of runs, measured before #624 came in.
+
+**Cost of the picture.** Two hours into the peak day with one train on its track, High quality, 1280 x 720. Draw calls / triangles:
+
+| View | With trains | Without |
+|---|---|---|
+| Quay | 753 / 1.97 M | 680 / 1.72 M |
+| Yard | 812 / 2.02 M | 712 / 1.75 M |
+| Gate | 846 / 2.08 M | 733 / 1.79 M |
+| Overview | 845 / 2.09 M | 732 / 1.80 M |
+| Trains | 499 / 1.53 M | |
+
+Counts, not frame rates, as above. Nobody has yet measured the frame rate with trains on a machine with a graphics card.

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { SCALE_LIMITS } from '../../scenario/limits'
-import { MAX_TRAINS_A_DAY } from '../../scenario/railSetup'
 import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
 
@@ -95,10 +94,10 @@ const d = useSetupDraft()
             data-testid="tt-trains"
           >
             <option
-              v-for="n in MAX_TRAINS_A_DAY + 1"
+              v-for="n in d.trainsOffered"
               :key="n"
-              :value="n - 1"
-            >{{ n === 1 ? t('setup.landside.trains.none') : n - 1 }}</option>
+              :value="n"
+            >{{ n === 0 ? t('setup.landside.trains.none') : n }}</option>
           </select>
         </label>
         <label

@@ -5,6 +5,7 @@
  */
 import { QUEUE_REACH_M, SHUTTLE_YARD } from '../shuttleYard'
 import type { TerminalLayout } from '../types'
+import { LG_RAIL } from './railTerminal'
 
 /** World X of a place `u` metres east of the measurements' origin. */
 export const xOf = (u: number): number => Math.round((1677.5 - u) * 10) / 10
@@ -57,6 +58,7 @@ export const LG_LAYOUT_TODAY: TerminalLayout = {
   // [V] 60, of which 21 electric
   shuttles: 60,
   // [V] 12 lanes; [A] six each way; [M] about 840 m beyond the west end of the quay
-  gate: { inLanes: 6, outLanes: 6, oogLane: false, end: 'high-x', distanceM: 820 },
+  gate: { inLanes: 6, outLanes: 6, oogLane: false, end: 'high-x', distanceM: 820, runupM: 140 },
   truckRoad: 'stepped',
+  rail: LG_RAIL,
 }

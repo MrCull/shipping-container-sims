@@ -50,10 +50,12 @@ describe('London Gateway', () => {
     expect(blocks.map((b) => ({ x: b.x, bays: b.bays }))).toEqual(measured.sort((a, b) => a.x - b.x))
   })
 
-  it('says what is assumed and that trains are missing', () => {
+  it('says what is assumed and simplified, and has its trains', () => {
     const version = TERMINAL_CATALOGUE.find((x) => x.id === 'london-gateway')!.versions[0]!
     expect(version).toMatchObject({ assumed: expect.anything(), simplified: expect.anything() })
-    expect(config.rail).toBeUndefined()
+    expect(config.rail).toMatchObject({ stackers: 5, carriers: { kind: 'cassettes' } })
+    expect(config.rail!.timetable).toHaveLength(11)
+    expect(config.rail!.gantries!.tracksAtM).toHaveLength(6)
   })
 })
 

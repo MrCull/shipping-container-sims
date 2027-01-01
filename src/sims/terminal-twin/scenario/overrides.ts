@@ -32,7 +32,7 @@ export interface ScenarioOverrides {
   gate?: { inLanes: number; outLanes: number }
   /** Where trucks are served (#577): beside the gate with these places and shuttle carriers, or null for the block ends. */
   handover?: { places: number; carriers: number } | null
-  /** Trains (#564): how many a day and whether they are double-stacked. Needs trucks served beside the gate, or a scenario with tractors of its own (#600). */
+  /** Trains (#564): how many a day and whether they are double-stacked. Needs trucks served beside the gate, or a scenario with tractors of its own (#600, #602). */
   trains?: TrainSetup
   /** Decision points: async mode, strategy per point and latency injection; replaces the scenario's. */
   decisions?: DecisionsConfig
