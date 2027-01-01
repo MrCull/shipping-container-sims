@@ -13,6 +13,7 @@ import { t } from '../i18n/messages'
 import ReportCompare from './report/ReportCompare.vue'
 import ReportCopy from './report/ReportCopy.vue'
 import ReportShuttles from './report/ReportShuttles.vue'
+import ReportLashing from './report/ReportLashing.vue'
 import ReportTrucks from './report/ReportTrucks.vue'
 import ReportUnfinished from './report/ReportUnfinished.vue'
 import ReportWaits from './report/ReportWaits.vue'
@@ -312,6 +313,11 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
       <ReportShuttles
         v-if="travel"
         :travel="travel"
+      />
+
+      <ReportLashing
+        v-if="report.kpis.lashing"
+        :lashing="report.kpis.lashing"
       />
 
       <ReportTrucks

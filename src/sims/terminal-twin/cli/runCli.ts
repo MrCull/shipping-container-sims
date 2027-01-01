@@ -27,6 +27,7 @@ import {
   restoreSimulation,
   SHC_OPERATIONAL_STATES,
   summarizeRun,
+  LASHING_WORK,
   type Simulation,
   type AsyncMode,
   type DecisionPointId,
@@ -273,6 +274,17 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
       `Hatch covers:     ${hatch.moves} moves (${hatch.removes} off, ${hatch.replaces} on), ${hatch.stsTimeS} s of STS time, ${hatch.waitS} s waiting for lashing`,
     )
     for (const [id, k] of Object.entries(hatch.sts)) lines.push(`  ${id.padEnd(15)} ${k.moves} hatch moves, ${k.timeS} s, waited ${k.waitS} s`)
+  }
+  const lashing = s.kpis.lashing
+  if (lashing) {
+    lines.push('Lashing teams:')
+    for (const work of LASHING_WORK) {
+      const w = lashing[work]
+      lines.push(
+        `  ${work.padEnd(15)} ${w.done} done, ${w.active} at work, ${w.queued} waiting; ${w.queueS} s queued, ${w.activeS} s of team time; cranes waited ${w.craneWaitS} s, ${w.craneTeamWaitS} s of it for a free team`,
+      )
+    }
+    for (const [id, k] of Object.entries(lashing.sts)) lines.push(`  ${id.padEnd(15)} waited ${k.waitS} s, ${k.teamWaitS} s of it for a free team`)
   }
   const st = s.kpis.loadStowage
   if (st) {

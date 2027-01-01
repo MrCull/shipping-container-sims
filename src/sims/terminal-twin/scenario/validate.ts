@@ -109,6 +109,8 @@ export function validateScenario(config: ScenarioConfig, overrides: SubsystemMod
   const ready = config.yardStart?.importsReadyPct
   if (ready !== undefined && !(typeof ready === 'number' && ready >= 0 && ready <= 100)) err('setup.check.importsReady')
   if ((mode === 'empty' || mode === 'warmup') && !config.landside) err('setup.check.startNeedsLandside')
+  const teams = config.hatch?.lashingTeams
+  if (teams !== undefined && !(Number.isInteger(teams) && teams >= 1)) err('setup.check.lashingTeams')
   const { maxEarlyS, maxLateS, noShowProbability } = strayingOf(config)
   const wholeSeconds = (n: unknown) => Number.isInteger(n) && (n as number) >= 0
   if (!wholeSeconds(maxEarlyS) || !wholeSeconds(maxLateS) || !(typeof noShowProbability === 'number' && noShowProbability >= 0 && noShowProbability <= 1)) err('setup.check.attendance')
@@ -239,6 +241,7 @@ const ENGINE_ERROR_KEYS: readonly MessageKey[] = [
   'setup.check.frontage',
   'setup.check.startNeedsLandside',
   'setup.check.measurementWarmUp',
+  'setup.check.lashingTeams',
   'setup.check.attendance',
   'setup.check.attendanceStart',
   'setup.check.yardReserve',

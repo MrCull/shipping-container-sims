@@ -83,7 +83,7 @@ detail. Terms: [GLOSSARY.md](../../../../GLOSSARY.md).
   throws on the missing cell (a crash, not a short plan).
 - **Late export bookings** (`bookExtraExport`) need the vessel `scheduled` and with room, else trucks are not offered it.
 - **Hatch panel counts per class** differ from the spec example (feeder 2, ULCV 4): a panel must fit the laydown bay.
-  Every fixture except `hatch-cover-cycle` and `hatch-deck-only-no-open` sets `hatch.enabled: false`.
+  Every fixture except the three `hatch-*` ones, `rob-bays` and `vessel-ordering-pod-weight` sets `hatch.enabled: false`.
 - **`arrivalFill`** (`NORMAL_ARRIVAL_FILL` 0.7) adds ROB bays; ties and bay granularity put `Small automated` at 60 to
   80 %, and at moves scale 1 the load side limits it. [scenarios-and-persistence.md](scenarios-and-persistence.md)
 - **STS ground wake-up**: a crane with no ground position re-asks on a freed position or every `stsGroundRetryS` (30 s,

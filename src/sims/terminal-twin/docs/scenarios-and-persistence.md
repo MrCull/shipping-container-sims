@@ -66,7 +66,7 @@ The engine imports `scenario/` (types, bay plan, fixtures for tests); `scenario/
 | `containerProps?` | port rotation, direction mix, weights, weight classes, expected dwell |
 | `robBayFraction?`, `robFill?` (0.7), `arrivalFill?` | ROB bays and arrival stow (`scenario/robBays.ts`; see [subsystems/quay.md](subsystems/quay.md)) |
 | `workPackages?`, `vesselPlanning?` | `releaseAhead`; `ordering` (`pod-weight` default, or `as-today`), `stowSequence` (`tier`), `loadStowage` (`tier-first` default since #448, or `grouped`, or `round-robin`; #430, [subsystems/quay.md](subsystems/quay.md)) |
-| `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch` |
+| `hatch?` | `{ enabled (true), lashingReleaseS, lashingSecureS, cycleS, laydownStackLimit }` overriding `VESSEL_CLASSES[...].hatch`; `lashingTeams` (#661, whole number from 1; absent = no limit) per vessel |
 | `kpi?` | `{ startTimeOfDayS?, shiftStartHour? }`; KPI bucket clock ([kpis-and-reports.md](kpis-and-reports.md)) |
 | `landside?` | trucks, gate, stalls, appointments, holding, accessRoad, handover ([subsystems/landside.md](subsystems/landside.md)) |
 | `rail?` | trains: timetable, wagons and their type, `maxStack` (1 where bridges and wires are too low for two layers), boxes, row, reach stackers, tracks to draw ([subsystems/trains.md](subsystems/trains.md)); needs `landside.handover`, or `carriers: { kind: 'tractors', count }` with trucks at the block ends and `gate.outAt: 'far-end'` (#600), or `gantries` (place, angle, tracks) and `carriers: { kind: 'cassettes', count, tractors }` (#602) |
@@ -236,8 +236,8 @@ flows, quay, shuttle, yard, gate). `pnpm run tt:fixtures` (`cli/build-fixtures.t
 `scenario/fixtures/index.ts#fixtures` imports them (add the import by hand for a new one). `tests/tracer.test.ts`
 fails if any committed JSON differs from its builder.
 
-Hatch covers are on by default; all fixtures turn them off except `hatch-cover-cycle`, `hatch-deck-only-no-open`,
-`rob-bays` and `vessel-ordering-pod-weight` (the comment at the top of `definitions.ts` names only the two `hatch-*`).
+Hatch covers are on by default; all fixtures turn them off except `hatch-cover-cycle`, `hatch-deck-only-no-open`, `hatch-lashing-team`,
+`rob-bays` and `vessel-ordering-pod-weight`.
 Fixtures without SHCs give each crane enough ground positions for all its boxes, since nothing clears them.
 
 | Fixture | Group | Purpose |
@@ -280,6 +280,7 @@ Fixtures without SHCs give each crane enough ground positions for all its boxes,
 | `liveries-mixed` | yard | 12 boxes of mixed lines and sizes (livery check) |
 | `hatch-cover-cycle` | quay | deck work, covers off, hold work, covers on, deck load in one bay |
 | `hatch-deck-only-no-open` | quay | deck-only work, no cover ever lifted |
+| `hatch-lashing-team` | quay | two cranes, two covers, one lashing team (#661) |
 | `rob-bays` | quay | feeder keeps 3 of 7 bays as ROB (`robBays(0.43, 0.7)`), covers closed, landside exports |
 
 Add a fixture: entry in `definitions.ts` (copy plus builder; technical id = config name), `pnpm run tt:fixtures`, add

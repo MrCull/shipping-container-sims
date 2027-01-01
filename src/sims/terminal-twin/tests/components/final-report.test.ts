@@ -374,6 +374,18 @@ describe('shuttle driving and truck visits (#646, #647)', () => {
     expect(Number(text(strayed, 'tt-report-trucks-queueMissed'))).toBeGreaterThan(0)
   })
 
+  it('tells what a crane lost for want of a lashing team, only with a limit (#661)', async () => {
+    const w = await endedReport(undefined, 'hatch-lashing-team')
+    expect(text(w, 'tt-report-lashing')).toContain('Lashing teams per ship: 1.')
+    expect(text(w, 'tt-report-lashing-release-done')).toBe('2')
+    for (const id of ['queue', 'craneTeam']) expect(text(w, `tt-report-lashing-release-${id}`)).toBe('5 min 00 s')
+    expect(text(w, 'tt-report-lashing-release-active')).toBe('10 min 00 s')
+    expect(text(w, 'tt-report-lashing-secure-craneTeam')).toBe('0 s')
+    expect(w.find('[data-testid=tt-report-lashing-release-left]').exists()).toBe(false)
+    const free = await endedReport(undefined, 'hatch-lashing-team', { overrides: { lashingTeams: null } })
+    expect(free.find('[data-testid=tt-report-lashing]').exists()).toBe(false)
+  })
+
   it('opens the comparison of event logs over the run, which then gets no keys (#660)', async () => {
     const w = await endedReport()
     const store = useTwinStore()

@@ -99,6 +99,7 @@ engine/
 ├── yardIndex.ts        Derived yard lookups (by block, by column), stackSpansOf, stackTopsOf
 ├── vesselSlotIndex.ts  Derived slots-per-vessel lookup
 ├── vesselOccupancy.ts  Derived occupied-cell map per vessel (stowage invariants)
+├── lashing.ts          Lashing teams per vessel (#661): queue, teams at work, their times and the crane waits
 ├── hatch.ts            Hatch covers, pure: settings, panel creation, laydown geometry and lane-graph check
 ├── twinPositions.ts    The two 20 ft halves of an STS ground lane or WTP pad (pure)
 ├── loadStowage.ts      Load stowage KPIs: how well a load plan is grouped (reads only)

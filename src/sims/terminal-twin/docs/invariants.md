@@ -75,9 +75,10 @@ below).
 | `hatch.replace-own-hatch` | a panel goes back only on its own hatch (vessel, bay, place across the beam) at its home position | equipment | yes |
 | `hatch.laydown-stack-limit` | a quay laydown bay holds at most the vessel class's `laydownStackLimit` panels (default 3), all of one hatch | equipment | no |
 | `hatch.no-departure-open` | a vessel does not leave (work complete, unmooring, departed) with a panel off or unsecured | vessel | yes |
+| `hatch.lashing-teams` | only with `hatch.lashingTeams` (#661): per vessel no more teams at work than that, none free while a panel waits, none past the end of its work, no panel with two tasks, queue oldest first, nothing left when the vessel leaves. Test: `tests/lashing-teams.test.ts` | vessel, equipment | no |
 | `berth.no-overlap` | vessels on the quay (mooring, berthed, unmooring) lie within the quay and keep `berthGapM` apart | vessel | no |
 
-37 invariants. The seven `hatch.*` ones are proven on tampered snapshots in `tests/hatch.test.ts`.
+49 invariants. The seven `hatch.*` ones above `hatch.lashing-teams` are proven on tampered snapshots in `tests/hatch.test.ts`.
 
 ## When checks run
 

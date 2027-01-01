@@ -338,7 +338,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   highlights (`modules/highlights.ts`), headline, cranes, vessels, TOS handler table, export buttons (worker `export`,
   file names from `exportFileName`). Closable and reopenable. KPI content: [kpis-and-reports.md](kpis-and-reports.md).
   Its cards live in `components/report/`: `ReportUnfinished` (`modules/unfinishedWork.ts`), `ReportWaits` (worker query
-  `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`), `ReportShuttles` (`modules/shuttleTravel.ts`), `ReportTrucks` (`modules/truckFigures.ts`) and `ReportCopy` (over the shared `ui/CopyText.vue`, as the inspector's Copy decision JSON). `ReportCompare` and `ReportCopy` read
+  `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`), `ReportShuttles` (`modules/shuttleTravel.ts`), `ReportTrucks` (`modules/truckFigures.ts`), `ReportLashing` (#661, `kpis.lashing`) and `ReportCopy` (over the shared `ui/CopyText.vue`, as the inspector's Copy decision JSON). `ReportCompare` and `ReportCopy` read
   `finalReport.run`, a `RunFigures` (`modules/runFigures.ts`) taken when the report is made; the pinned one is
   `store.baseline`, which no reset or load clears. A run from a save has `choice.fromFile`, as nothing says how it was edited.
 - The Dashboard (`B` or `tt-dashboard-button`) is the info window, below. Two of its tabs are here: Charts (`ChartsTab.vue`, query

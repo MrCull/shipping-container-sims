@@ -10,6 +10,7 @@ import craneSplit4Sts from './crane-split-4sts.json'
 import dualTruck from './dual-truck-transaction.json'
 import truckGateQueue from './truck-gate-queue.json'
 import hatchCoverCycle from './hatch-cover-cycle.json'
+import hatchLashingTeam from './hatch-lashing-team.json'
 import hatchDeckOnly from './hatch-deck-only-no-open.json'
 import truckAppointmentWindows from './truck-appointment-windows.json'
 import truckAttendance from './truck-attendance.json'
@@ -74,6 +75,7 @@ export const fixtures: Record<string, ScenarioConfig> = {
   'landside-morning-peak': landsideMorningPeak as ScenarioConfig,
   'hatch-cover-cycle': hatchCoverCycle as ScenarioConfig,
   'hatch-deck-only-no-open': hatchDeckOnly as ScenarioConfig,
+  'hatch-lashing-team': hatchLashingTeam as ScenarioConfig,
   'truck-appointment-windows': truckAppointmentWindows as ScenarioConfig,
   'truck-attendance': truckAttendance as ScenarioConfig,
   'truck-holding-overflow': truckHoldingOverflow as ScenarioConfig,

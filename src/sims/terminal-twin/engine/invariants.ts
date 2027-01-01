@@ -1886,6 +1886,29 @@ export const INVARIANTS: Invariant[] = [
     },
   },
   {
+    id: 'hatch.lashing-teams',
+    reads: ['equipment', 'vessel'],
+    description:
+      "With `hatch.lashingTeams` a vessel's lashing teams are never more than that, none idles while a panel waits, none outlasts its work, no panel has two tasks, the queue is oldest first, and a vessel that leaves has none left.",
+    check(state, config) {
+      const teams = config.hatch?.lashingTeams
+      const messages: string[] = []
+      if (teams === undefined || !state.lashing) return messages
+      for (const [id, { active, queue }] of Object.entries(state.lashing)) {
+        if (active.length > teams) messages.push(`${id} has ${active.length} lashing teams at work, over the limit of ${teams}`)
+        if (queue.length > 0 && active.length < teams) messages.push(`${id} has ${queue.length} panel(s) waiting with ${active.length} of ${teams} lashing teams at work`)
+        const late = active.find((t) => t.startedAt === null || t.startedAt + t.durationS < state.now)
+        if (late) messages.push(`a lashing team is still on the ${late.work} of ${late.panelId}, which was over`)
+        const panels = [...active, ...queue].map((t) => t.panelId)
+        if (new Set(panels).size < panels.length) messages.push(`${id} has two lashing tasks on one panel (${panels.join(', ')})`)
+        if (queue.some((t, i) => i > 0 && t.eligibleAt < queue[i - 1].eligibleAt)) messages.push(`${id}'s lashing queue is not oldest first`)
+        const { status } = state.vessels[id]
+        if (panels.length > 0 && (status === 'unmooring' || status === 'departed')) messages.push(`${id} is ${status} with lashing work left on ${panels.join(', ')}`)
+      }
+      return messages
+    },
+  },
+  {
     id: 'berth.no-overlap',
     reads: ['vessel'],
     description: 'Vessels on the quay (mooring, berthed, unmooring) lie within the quay and keep berthGapM apart.',

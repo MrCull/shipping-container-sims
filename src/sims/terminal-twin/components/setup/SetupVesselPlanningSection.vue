@@ -4,7 +4,7 @@ import { t } from '../../i18n/messages'
 import { ARRIVAL_STOWS } from '../../scenario/robBays'
 import { LOAD_STOWAGES } from '../../scenario/loadBooking'
 
-/** Vessel planning (#447): how a vessel arrives stowed (`arrivalStow`) and how its load is booked (`loadStowage`). */
+/** Vessel planning (#447): how a vessel arrives stowed (`arrivalStow`) and how its load is booked (`loadStowage`). Lashing teams (#661) only with hatch covers. */
 const d = useSetupDraft()
 </script>
 
@@ -46,7 +46,30 @@ const d = useSetupDraft()
           >{{ s }}</option>
         </select>
       </label>
+      <label
+        v-if="d.hatchCovers"
+        class="mini"
+      >
+        <span>{{ t('setup.planning.lashingTeams') }}</span>
+        <input
+          v-model.number="d.lashingTeams"
+          type="number"
+          min="1"
+          step="1"
+          name="lashing-teams"
+          :placeholder="t('setup.planning.lashingTeams.any')"
+          aria-describedby="tt-lashing-teams-hint"
+          data-testid="tt-lashing-teams"
+        >
+      </label>
     </div>
+    <p
+      v-if="d.hatchCovers"
+      id="tt-lashing-teams-hint"
+      class="hint"
+    >
+      {{ t('setup.planning.lashingTeamsHint') }}
+    </p>
   </fieldset>
 </template>
 

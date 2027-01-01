@@ -1,0 +1,408 @@
+{
+  "scenario": "hatch-lashing-team",
+  "seed": 2,
+  "status": "ended",
+  "endReason": "vesselsCompleted >= 1",
+  "eventLogHash": "00156bfebab522",
+  "kpis": {
+    "simTimeS": 1597.91,
+    "eventsProcessed": 137,
+    "movesCompleted": 2,
+    "vesselsCompleted": 1,
+    "sts": {
+      "STS01": {
+        "moves": 1,
+        "cycles": 1,
+        "twinLifts": 0,
+        "grossMovesPerHour": 5.438,
+        "railWaitS": 0
+      },
+      "STS02": {
+        "moves": 1,
+        "cycles": 1,
+        "twinLifts": 0,
+        "grossMovesPerHour": 5.04,
+        "railWaitS": 0
+      }
+    },
+    "vessels": {
+      "V001": {
+        "sizeClass": "feeder",
+        "arrivedAtS": 0,
+        "anchorageWaitS": 0,
+        "berthX": 0,
+        "berthedAtS": 60,
+        "departedAtS": 1597.91,
+        "turnaroundS": 1537.91,
+        "sts": [
+          "STS01",
+          "STS02"
+        ]
+      }
+    },
+    "quay": {
+      "vesselsWaited": 0,
+      "anchorageWaitS": {
+        "total": 0,
+        "mean": 0,
+        "max": 0
+      },
+      "berthTimeS": {
+        "total": 1537.91,
+        "vessels": 1
+      }
+    },
+    "handlers": {
+      "stsGroundPosition": {
+        "handler": "strategy:lowest-free-lane",
+        "calls": 2,
+        "resolved": 2,
+        "ok": 2,
+        "fallbacks": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "lateReplies": 0,
+        "pending": 0,
+        "maxPending": 1,
+        "simLatencyS": {
+          "mean": 0,
+          "max": 0
+        },
+        "wallLatencyMs": {
+          "mean": 0,
+          "max": 0
+        },
+        "equipmentIdleS": 0
+      },
+      "shcDispatch": {
+        "handler": "strategy:oldest-job",
+        "calls": 2,
+        "resolved": 2,
+        "ok": 2,
+        "fallbacks": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "lateReplies": 0,
+        "pending": 0,
+        "maxPending": 1,
+        "simLatencyS": {
+          "mean": 0,
+          "max": 0
+        },
+        "wallLatencyMs": {
+          "mean": 0,
+          "max": 0
+        },
+        "equipmentIdleS": 0
+      },
+      "wtpPadSelection": {
+        "handler": "strategy:first-free",
+        "calls": 2,
+        "resolved": 2,
+        "ok": 2,
+        "fallbacks": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "lateReplies": 0,
+        "pending": 0,
+        "maxPending": 1,
+        "simLatencyS": {
+          "mean": 0,
+          "max": 0
+        },
+        "wallLatencyMs": {
+          "mean": 0,
+          "max": 0
+        },
+        "equipmentIdleS": 0
+      },
+      "yardAllocation": {
+        "handler": "strategy:grouped",
+        "calls": 2,
+        "resolved": 2,
+        "ok": 2,
+        "fallbacks": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "lateReplies": 0,
+        "pending": 0,
+        "maxPending": 1,
+        "simLatencyS": {
+          "mean": 0,
+          "max": 0
+        },
+        "wallLatencyMs": {
+          "mean": 0,
+          "max": 0
+        },
+        "equipmentIdleS": 0
+      },
+      "berthAllocation": {
+        "handler": "strategy:first-fit",
+        "calls": 1,
+        "resolved": 1,
+        "ok": 1,
+        "fallbacks": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "lateReplies": 0,
+        "pending": 0,
+        "maxPending": 1,
+        "simLatencyS": {
+          "mean": 0,
+          "max": 0
+        },
+        "wallLatencyMs": {
+          "mean": 0,
+          "max": 0
+        },
+        "equipmentIdleS": 0
+      },
+      "cranePlan": {
+        "handler": "strategy:as-today",
+        "calls": 1,
+        "resolved": 1,
+        "ok": 1,
+        "fallbacks": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "lateReplies": 0,
+        "pending": 0,
+        "maxPending": 1,
+        "simLatencyS": {
+          "mean": 0,
+          "max": 0
+        },
+        "wallLatencyMs": {
+          "mean": 0,
+          "max": 0
+        },
+        "equipmentIdleS": 0
+      },
+      "workPackageRelease": {
+        "handler": "strategy:keep-k-ahead",
+        "calls": 8,
+        "resolved": 8,
+        "ok": 8,
+        "fallbacks": 0,
+        "timeouts": 0,
+        "errors": 0,
+        "lateReplies": 0,
+        "pending": 0,
+        "maxPending": 2,
+        "simLatencyS": {
+          "mean": 0,
+          "max": 0
+        },
+        "wallLatencyMs": {
+          "mean": 0,
+          "max": 0
+        },
+        "equipmentIdleS": 0
+      }
+    },
+    "horizontal": {
+      "boxesToWtp": 2,
+      "shcs": {
+        "SHC01": {
+          "jobs": 2,
+          "emptyDistanceM": 570,
+          "loadedDistanceM": 570,
+          "reservationWaitS": 0,
+          "stateS": {
+            "parked": 1341.71,
+            "moving-to-collect": 41.689,
+            "queuing-to-collect": 0,
+            "collecting": 76.394,
+            "moving-to-deliver": 7,
+            "queuing-to-deliver": 0,
+            "delivering": 131.117
+          },
+          "handovers": 4,
+          "parkingReturns": 2,
+          "queueArrivals": 0
+        },
+        "SHC02": {
+          "jobs": 0,
+          "emptyDistanceM": 0,
+          "loadedDistanceM": 0,
+          "reservationWaitS": 0,
+          "stateS": {
+            "parked": 1597.91,
+            "moving-to-collect": 0,
+            "queuing-to-collect": 0,
+            "collecting": 0,
+            "moving-to-deliver": 0,
+            "queuing-to-deliver": 0,
+            "delivering": 0
+          },
+          "handovers": 0,
+          "parkingReturns": 0,
+          "queueArrivals": 0
+        },
+        "SHC03": {
+          "jobs": 0,
+          "emptyDistanceM": 0,
+          "loadedDistanceM": 0,
+          "reservationWaitS": 0,
+          "stateS": {
+            "parked": 1597.91,
+            "moving-to-collect": 0,
+            "queuing-to-collect": 0,
+            "collecting": 0,
+            "moving-to-deliver": 0,
+            "queuing-to-deliver": 0,
+            "delivering": 0
+          },
+          "handovers": 0,
+          "parkingReturns": 0,
+          "queueArrivals": 0
+        }
+      },
+      "stsGroundPositionWaitS": {
+        "STS01": 0,
+        "STS02": 0
+      },
+      "stsStraddleWaitS": {
+        "STS01": 0,
+        "STS02": 41.679
+      }
+    },
+    "yard": {
+      "boxesStacked": 2,
+      "boxesInTransit": 0,
+      "allocationFailures": 0,
+      "grouping": {
+        "placements": 2,
+        "mixedStack": 0,
+        "orderBroken": 0,
+        "mixedBay": 0
+      },
+      "rehandles": {
+        "total": 0,
+        "productiveMoves": 2,
+        "perProductiveMove": 0,
+        "failures": 0
+      },
+      "blocks": {
+        "B01": {
+          "boxes": 2,
+          "cells": 4,
+          "capacityCells": 240,
+          "maxHeight": 1,
+          "rehandles": 0,
+          "productiveMoves": 2,
+          "rehandlesPerProductiveMove": 0
+        }
+      },
+      "ascs": {
+        "B01-ASC1": {
+          "jobs": 2,
+          "gantryM": 57.5,
+          "trolleyM": 13.55,
+          "hoistM": 74.304,
+          "padWaitS": 0
+        }
+      }
+    },
+    "dwell": {
+      "IMPORT": {
+        "count": 2,
+        "departed": 0,
+        "meanS": 777.89,
+        "maxS": 933.223
+      }
+    },
+    "hatch": {
+      "moves": 4,
+      "removes": 2,
+      "replaces": 2,
+      "stsTimeS": 1075.046,
+      "waitS": 1227.167,
+      "sts": {
+        "STS01": {
+          "moves": 2,
+          "timeS": 516.683,
+          "waitS": 463.583
+        },
+        "STS02": {
+          "moves": 2,
+          "timeS": 558.362,
+          "waitS": 763.583
+        }
+      }
+    },
+    "lashing": {
+      "release": {
+        "done": 2,
+        "active": 0,
+        "queued": 0,
+        "queueS": 300,
+        "activeS": 600,
+        "craneWaitS": 900,
+        "craneTeamWaitS": 300
+      },
+      "secure": {
+        "done": 2,
+        "active": 0,
+        "queued": 0,
+        "queueS": 0,
+        "activeS": 360,
+        "craneWaitS": 327.167,
+        "craneTeamWaitS": 0
+      },
+      "sts": {
+        "STS02": {
+          "waitS": 763.583,
+          "teamWaitS": 300
+        },
+        "STS01": {
+          "waitS": 463.583,
+          "teamWaitS": 0
+        }
+      }
+    },
+    "workPackages": {
+      "released": 6,
+      "started": 6,
+      "completed": 6,
+      "leadTimeMeanS": 523.722,
+      "leadTimeMaxS": 1016.231,
+      "boxesLoaded": 0
+    },
+    "ordering": {
+      "discharge": {
+        "boxes": 2,
+        "groupSplits": 0
+      },
+      "load": {
+        "boxes": 0,
+        "podOnEarlier": 0,
+        "heavyOnLight": 0
+      }
+    },
+    "loadStowage": {
+      "loadPackages": 0,
+      "meanProfilesPerPackage": 0,
+      "loadBoxes": 0,
+      "freedCellBoxes": 0,
+      "freedCellPct": 0,
+      "vessels": {
+        "V001": {
+          "arrivalFillPct": 0.595,
+          "filledCells": 2,
+          "cells": 336,
+          "loadBoxes": 0,
+          "freedCellBoxes": 0
+        }
+      }
+    }
+  },
+  "invariants": {
+    "enabled": true,
+    "checks": 118,
+    "violations": 0,
+    "first": null
+  },
+  "firstError": null
+}

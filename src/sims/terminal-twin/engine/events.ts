@@ -470,7 +470,7 @@ export interface EventPayloads {
   StsHatchStarted: { stsId: string; vesselId: string; packageId: string; panelId: string; op: 'remove' | 'replace'; segments: MotionSegment[] }
   /** The crane idles: the panel's lashing is not released yet (`lashing`) or a replaced panel is not secured yet (`securing`). */
   StsWaitingForHatch: { stsId: string; vesselId: string; panelId: string; reason: 'lashing' | 'securing' }
-  /** The lashing crew released the cleats of a panel `delayS` after the deck boxes above it were gone: it is `unsecured`. */
+  /** The lashing crew released the cleats of a panel in `delayS`, from when the deck boxes above it were gone and a team was free (#661): it is `unsecured`. */
   HatchLashingReleased: { vesselId: string; bay: number; panelId: string; delayS: number }
   /** Spreader locked on the panel and it is lifted (`from` the hatch for a removal, from the laydown for a replacement). */
   HatchLifted: { stsId: string; vesselId: string; panelId: string; from: 'hatch' | 'laydown'; weightT: number; segments: MotionSegment[] }
@@ -478,7 +478,7 @@ export interface EventPayloads {
   HatchSetInLaydown: { stsId: string; vesselId: string; panelId: string; siteId: string; level: number; x: number; segments: MotionSegment[] }
   /** The panel is set back on `hatch` (the hatch it was placed on: always its own) and the spreader unlocked; securing starts. */
   HatchReplaced: { stsId: string; vesselId: string; panelId: string; hatch: { vesselId: string; bay: number; index: number }; segments: MotionSegment[] }
-  /** The lashing crew secured a replaced panel `delayS` after it was set back: deck boxes may be loaded on it. */
+  /** The lashing crew secured a replaced panel in `delayS`, from when it was set back and a team was free (#661): deck boxes may be loaded on it. */
   HatchSecured: { vesselId: string; bay: number; panelId: string; delayS: number }
   /** All the vessel's moves are done: unmooring starts. */
   VesselWorkComplete: { vesselId: string }
