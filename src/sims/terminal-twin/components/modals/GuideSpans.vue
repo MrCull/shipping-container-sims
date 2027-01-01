@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** A line of the guide: plain text, bold, keys and names in code, and links. */
-import type { GuideSpan } from '../../modules/guideText'
+import type { GuideSpan } from '@/utils/guideText'
 
 defineProps<{ spans: GuideSpan[] }>()
 const emit = defineEmits<{ go: [id: string] }>()

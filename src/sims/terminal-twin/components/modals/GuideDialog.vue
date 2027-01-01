@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { parseGuide } from '@/utils/guideText'
+import { guidePath } from '@/utils/seo'
 import guide from '../../docs/user-guide.md?raw'
 import { t } from '../../i18n/messages'
-import { parseGuide } from '../../modules/guideText'
 import { useTwinStore } from '../../store/twinStore'
 import TtIcon from '../ui/TtIcon.vue'
 import GuideSpans from './GuideSpans.vue'
@@ -51,6 +52,12 @@ onBeforeUnmount(() => {
         >
           {{ h.text }}
         </button>
+        <!-- the same text as a page of its own, to share or keep beside a run -->
+        <a
+          :href="guidePath('terminal-twin')"
+          target="_blank"
+          data-testid="tt-guide-page"
+        >{{ t('guide.page') }}</a>
       </nav>
       <div
         ref="body"
@@ -180,7 +187,8 @@ nav {
   scrollbar-width: thin;
 }
 
-nav button {
+nav button,
+nav a {
   flex: none;
   padding: 0.42rem 0.7rem;
   background: none;
@@ -193,12 +201,19 @@ nav button {
   cursor: pointer;
 }
 
-nav button:hover {
+nav a {
+  color: var(--tt-accent);
+  text-decoration: none;
+}
+
+nav button:hover,
+nav a:hover {
   background: var(--tt-surface-hover);
   color: var(--tt-text);
 }
 
 nav button:focus-visible,
+nav a:focus-visible,
 .close:focus-visible {
   outline: none;
   box-shadow: var(--tt-ring);
@@ -340,7 +355,8 @@ td :deep(code) {
     scrollbar-width: none;
   }
 
-  nav button {
+  nav button,
+  nav a {
     white-space: nowrap;
   }
 

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
+import { guideDocument, renderGuideBody } from '../src/utils/guidePage.ts'
 import {
   HOME_DESCRIPTION,
   HOME_HEADING,
@@ -8,6 +9,9 @@ import {
   HOME_TITLE,
   SITE_NAME,
   absoluteUrl,
+  escapeHtml,
+  guideJsonLd,
+  guidePath,
   homeJsonLd,
   simJsonLd,
   simPageDescription,
@@ -37,10 +41,6 @@ interface PageHead {
 
 const SEO_BLOCK = /<!-- seo:start -->[\s\S]*?<!-- seo:end -->/
 const BODY_BLOCK = /<!-- seo-body:start -->[\s\S]*?<!-- seo-body:end -->/
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-}
 
 function escapeXml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -84,12 +84,14 @@ export function replaceHead(html: string, head: PageHead): string {
     .replace(BODY_BLOCK, () => `<!-- seo-body:start -->${head.body}<!-- seo-body:end -->`)
 }
 
+const guideLink = (sim: SeoSim): string => (sim.guide ? `<p><a href="${guidePath(sim.id)}">${escapeHtml(sim.guide.title)}</a></p>` : '')
+
 function gameLinks(sims: readonly SeoSim[]): string {
   const items = sims.map((sim) => {
     const kind = sim.seoKind ? `: ${escapeHtml(sim.seoKind)}` : ''
     return (
       `<li><h3><a href="${simPath(sim.id)}">${escapeHtml(sim.title)}</a>${kind}</h3>` +
-      `<p>${escapeHtml(sim.description)}</p></li>`
+      `<p>${escapeHtml(sim.description)}</p>${guideLink(sim)}</li>`
     )
   })
   return `<ul>${items.join('')}</ul>`
@@ -118,6 +120,7 @@ export function renderSimBody(sim: SeoSim, others: readonly SeoSim[]): string {
     `<h1>${escapeHtml(simPageHeading(sim))}</h1>` +
     `<p>${escapeHtml(simPageDescription(sim))}</p>` +
     (keywords.length ? `<p>Genre: ${escapeHtml(keywords.join(', '))}.</p>` : '') +
+    guideLink(sim) +
     (others.length ? `<h2>More free container games</h2>${gameLinks(others)}` : '') +
     '</main>'
   )
@@ -152,6 +155,23 @@ function homeHead(sims: readonly SeoSim[]): PageHead {
   }
 }
 
+/** A game's guide page, from index.html as built (or as the dev server sends it). */
+function guidePage(indexHtml: string, root: string, sim: SeoSimDefinition, all: readonly SeoSimDefinition[], image: string): string {
+  if (!sim.guide) throw new Error(`seo-pages: ${sim.id} has no guide`)
+  const markdown = readFileSync(join(root, 'src/sims', sim.id, sim.guide.file), 'utf8')
+  const head: PageHead = {
+    title: `${sim.guide.title} | ${SITE_NAME}`,
+    description: sim.guide.description,
+    path: guidePath(sim.id),
+    image,
+    jsonLd: guideJsonLd(sim, sim.guide, absoluteUrl(image)),
+    body: '',
+  }
+  const others = all.filter((other) => other.id !== sim.id)
+  const css = readFileSync(join(root, 'vite-plugins/guidePage.css'), 'utf8')
+  return guideDocument(replaceHead(indexHtml, head), css, renderGuideBody(sim, markdown, image, others))
+}
+
 /** Playable sims in home-page order, read through Vite so their `?url` imports resolve. */
 async function loadSims(server: ViteDevServer, root: string): Promise<SeoSimDefinition[]> {
   const ids = readdirSync(join(root, 'src/sims')).filter((id) => existsSync(join(root, 'src/sims', id, 'definition.ts')))
@@ -167,7 +187,7 @@ async function loadSims(server: ViteDevServer, root: string): Promise<SeoSimDefi
  * Writes the site's search files at build time from the sims' definitions, so a new game is listed without a
  * hand-edited file: `sitemap.xml`, `robots.txt`, and `sim/<id>.html` per playable game (index.html with that game's
  * title, description, canonical, share image and JSON-LD, so crawlers and link previews that run no JavaScript see
- * the right page), plus the Azure Static Web Apps rewrites that serve those files at `/sim/<id>`. The home head in
+ * the right page), `sim/<id>/guide.html` for a game with a `guide` (static, without the app), plus the Azure Static Web Apps rewrites that serve those files at `/sim/<id>` and `/sim/<id>/guide`. The home head in
  * index.html (between the seo markers) is filled the same way, in the dev server too.
  */
 export function seoPages(): Plugin {
@@ -202,6 +222,19 @@ export function seoPages(): Plugin {
     },
     configureServer(server) {
       devServer = server
+      server.middlewares.use(async (req, res, next) => {
+        try {
+          const path = (req.originalUrl ?? '').split('?')[0]
+          const all = path.startsWith('/sim/') ? await getSims() : []
+          const sim = all.find((s) => s.guide && guidePath(s.id) === path)
+          if (!sim) return next()
+          const html = await server.transformIndexHtml(path, readFileSync(join(root, 'index.html'), 'utf8'))
+          res.setHeader('Content-Type', 'text/html; charset=utf-8')
+          res.end(guidePage(html, root, sim, all, sim.cardImage ?? HOME_SHARE_IMAGE_PATH))
+        } catch (error) {
+          next(error)
+        }
+      })
     },
     async transformIndexHtml(html) {
       return replaceHead(html, homeHead(await getSims()))
@@ -236,6 +269,13 @@ export function seoPages(): Plugin {
         writeFileSync(join(outDir, 'sim', `${sim.id}.html`), replaceHead(indexHtml, head))
         sitemap.push({ path: simPath(sim.id), image })
         routes.push({ route: simPath(sim.id), rewrite: `${simPath(sim.id)}.html` })
+
+        if (sim.guide) {
+          mkdirSync(join(outDir, 'sim', sim.id), { recursive: true })
+          writeFileSync(join(outDir, 'sim', sim.id, 'guide.html'), guidePage(indexHtml, root, sim, all, image))
+          sitemap.push({ path: guidePath(sim.id), image })
+          routes.push({ route: guidePath(sim.id), rewrite: `${guidePath(sim.id)}.html` })
+        }
       }
 
       writeFileSync(join(outDir, 'sitemap.xml'), renderSitemap(sitemap))

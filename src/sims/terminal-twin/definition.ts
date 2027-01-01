@@ -20,5 +20,12 @@ export const definition: SimDefinition = {
   tags: ['Simulation', 'Digital twin', '3D'],
   seoKind: 'free container terminal simulator',
   seoKeywords: ['container terminal simulation', 'port digital twin', 'terminal operating system test bench'],
+  guide: {
+    file: 'docs/user-guide.md',
+    title: 'Terminal Twin guide: how an automated container terminal works',
+    description:
+      'How the free Terminal Twin port simulator works, part by part: quay cranes, shuttle carriers, stacking cranes, trucks and ' +
+      'trains, the dashboard, and the decisions of a terminal operating system.',
+  },
   component: () => import('./TerminalTwin.vue'),
 }

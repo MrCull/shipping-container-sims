@@ -28,6 +28,15 @@ export const PLAY_FREE_LINE = 'Play free in your browser on phone or desktop, no
 /** Share image for the home page (in `public/`): 1200 by 630, the size link previews expect. */
 export const HOME_SHARE_IMAGE_PATH = '/og-image.jpg'
 
+/** A game's guide that is also a web page of its own, at `guidePath(id)`. */
+export interface SeoGuide {
+  /** The Markdown file, from the sim's folder. */
+  file: string
+  /** What it is, in search words; used as the page title and the text of links to it. */
+  title: string
+  description: string
+}
+
 /** The fields of a sim definition that its page metadata needs. */
 export interface SeoSim {
   id: string
@@ -39,6 +48,7 @@ export interface SeoSim {
   seoKind?: string
   /** Search phrases people use for this kind of game. */
   seoKeywords?: string[]
+  guide?: SeoGuide
 }
 
 function capitalise(s: string): string {
@@ -47,6 +57,15 @@ function capitalise(s: string): string {
 
 export function simPath(id: string): string {
   return `/sim/${id}`
+}
+
+/** A static file the app's router does not know: link to it with a plain `<a>`, never a RouterLink. */
+export function guidePath(id: string): string {
+  return `${simPath(id)}/guide`
+}
+
+export function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 }
 
 /** The game's name with what it is, e.g. "Yardshift: Free container yard puzzle game". */
@@ -137,6 +156,35 @@ export function simJsonLd(sim: SeoSim, imageUrl: string | undefined, origin: str
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'Games', item: absoluteUrl('/', origin) },
           { '@type': 'ListItem', position: 2, name: sim.title, item: url },
+        ],
+      },
+    ],
+  }
+}
+
+/** schema.org data of a game's guide page: the article, the game it is about, and the trail back to the home page. */
+export function guideJsonLd(sim: SeoSim, guide: SeoGuide, imageUrl: string): object {
+  const url = absoluteUrl(guidePath(sim.id))
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'TechArticle',
+        headline: guide.title,
+        description: guide.description,
+        url,
+        image: imageUrl,
+        inLanguage: 'en',
+        isAccessibleForFree: true,
+        about: { '@type': 'VideoGame', name: sim.title, url: absoluteUrl(simPath(sim.id)) },
+        publisher: { '@type': 'Organization', name: SITE_NAME, url: absoluteUrl('/') },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Games', item: absoluteUrl('/') },
+          { '@type': 'ListItem', position: 2, name: sim.title, item: absoluteUrl(simPath(sim.id)) },
+          { '@type': 'ListItem', position: 3, name: 'Guide', item: url },
         ],
       },
     ],

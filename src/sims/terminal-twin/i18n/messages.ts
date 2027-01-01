@@ -56,6 +56,7 @@ const en = {
   'guide.openHint': 'Everything Terminal Twin does, part by part',
   'guide.openAll': 'Open the full guide',
   'guide.contents': 'Contents',
+  'guide.page': 'Open as a web page',
   'guide.close': 'Close the guide',
   // Root view
   'twin.leaveWarning': 'This run will end. Anything you have not saved is lost.',

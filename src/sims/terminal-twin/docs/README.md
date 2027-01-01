@@ -2,7 +2,7 @@
 
 Checked against ENGINE_VERSION 0.94.0.
 
-**What the app does, for the people who use it: [user-guide.md](user-guide.md)**, also the **Guide** button in the app. Everything else here is how it works inside.
+**What the app does, for the people who use it: [user-guide.md](user-guide.md)**, also the **Guide** button in the app and the web page `/sim/terminal-twin/guide`, all from that one file. Everything else here is how it works inside.
 
 Written for AI agents that need to learn the Terminal Twin quickly and help decide what to change or optimise. Each file answers one question and can be read alone. Code references are `path#symbol` relative to `src/sims/terminal-twin/` (no line numbers: grep the symbol). Domain terms: [GLOSSARY.md](../../../../GLOSSARY.md). Commands that prove a change: "How to prove a change works" in [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
 
@@ -58,4 +58,4 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 
 ## Keeping these docs current
 
-A feature a user can see or choose goes in [user-guide.md](user-guide.md) in the same PR: `tests/user-guide.test.ts` fails on a missing scenario, test bench, overlay, view, shortcut, strategy or colour mode, and cannot see the rest. Use the names on screen and only the Markdown that `modules/guideText.ts` reads. A change to engine behaviour, a strategy default, a KPI, a CLI flag or a renderer updates the matching doc in the same PR. A PR that changes `ENGINE_VERSION` also bumps the `Checked against ENGINE_VERSION` line of each doc it changes (`verify` fails otherwise); any other PR leaves the line alone, unless you checked the whole doc against the current engine. Reports under `reports/` are records of past measurements: add new sections, do not rewrite old ones.
+A feature a user can see or choose goes in [user-guide.md](user-guide.md) in the same PR: `tests/user-guide.test.ts` fails on a missing scenario, test bench, overlay, view, shortcut, strategy, colour mode, setting label or sound, and on a wrong key figure in the terminal comparison; it cannot see the rest. Use the names on screen and only the Markdown that `src/utils/guideText.ts` reads. A change to engine behaviour, a strategy default, a KPI, a CLI flag or a renderer updates the matching doc in the same PR. A PR that changes `ENGINE_VERSION` also bumps the `Checked against ENGINE_VERSION` line of each doc it changes (`verify` fails otherwise); any other PR leaves the line alone, unless you checked the whole doc against the current engine. Reports under `reports/` are records of past measurements: add new sections, do not rewrite old ones.

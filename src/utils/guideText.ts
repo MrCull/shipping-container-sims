@@ -1,7 +1,7 @@
 /**
- * Reads the user guide (`docs/user-guide.md`) into plain data that `components/modals/GuideDialog.vue` draws. One file serves
- * the app and the repository, so it knows only the Markdown the guide uses: headings, paragraphs, flat lists, tables, bold,
- * code and links. Anything else throws (`tests/user-guide.test.ts` reads the whole guide). Pure TS, no HTML strings.
+ * Reads a game's guide (Terminal Twin's `docs/user-guide.md`) into plain data. One file serves the repository, the game
+ * (`GuideDialog.vue`) and the guide's own web page (`guidePage.ts`), so it knows only the Markdown the guide uses: headings, paragraphs, flat lists, tables, bold,
+ * code and links. Anything else throws (the sim's `tests/user-guide.test.ts` reads the whole guide). Pure TS, no HTML strings.
  */
 export interface GuideSpan {
   kind: 'text' | 'bold' | 'code' | 'link'

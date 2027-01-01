@@ -1,25 +1,27 @@
 /**
  * The user guide (`docs/user-guide.md`) names everything the app offers, by the name on screen. A new overlay, view, shortcut,
- * strategy, scenario or test bench fails here until the guide has it. Most lists come from the code; the Dashboard tabs, chart groups and
+ * strategy, setting, sound, scenario or test bench fails here until the guide has it. Most lists come from the code; the Dashboard tabs, chart groups and
  * figures are named here, so add a new one by hand.
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DECISION_POINT_IDS, strategies } from '../engine'
-import { t, type MessageKey } from '../i18n/messages'
+import { catalogues, t, type MessageKey } from '../i18n/messages'
 import { BAY_VIEW_MODES } from '../modules/bayView'
 import { COLOUR_BY_MODES, ROB_DISPLAY_MODES } from '../modules/colourBy'
 import { GATE_VIEWS } from '../modules/gateBookings'
-import { parseGuide, type GuideBlock } from '../modules/guideText'
+import { parseGuide, type GuideBlock } from '@/utils/guideText'
 import { stripItems } from '../modules/kpiStrip'
 import { OVERLAY_KEYS } from '../modules/overlays'
 import { SETUP_TABS } from '../modules/setupTabs'
+import { samples } from '../modules/soundSettings'
 import { SHORTCUT_HELP, TOUCH_HELP } from '../modules/shortcuts'
 import { SPEEDS } from '../modules/twinController'
 import { VIEW_PRESETS } from '../modules/viewPresets'
 import { FIXTURE_GROUPS, fixtureCopy } from '../scenario/fixtures/definitions'
 import { VESSEL_CLASSES } from '../scenario/vesselClasses'
 import { DAY_NAMES, TERMINAL_CATALOGUE } from '../terminals/catalogue'
+import { presets } from '../terminals/presets'
 
 const text = readFileSync(new URL('../docs/user-guide.md', import.meta.url), 'utf8')
 const blocks = parseGuide(text)
@@ -56,6 +58,46 @@ describe('user guide', () => {
   it('has every terminal, version and day', () => {
     const rows = TERMINAL_CATALOGUE.flatMap((term) => term.versions.flatMap((v) => v.scenarios.map((s) => `| ${t(term.name)} | ${t(v.label)} | ${t(DAY_NAMES[s.day])} |`)))
     expect(missing('Terminals and scenarios', rows)).toEqual([])
+  })
+
+  it('compares the terminals with the figures they run with', () => {
+    const rows = section('How the terminals differ').split('\n').map((l) => l.split('|').slice(1, -1).map((c) => c.trim()))
+    const row = (name: string) => rows.find((r) => r[0] === name)!.slice(1)
+    const lead = (cells: string[]) => cells.map((c) => Number(/^(?:About )?([\d,]+)/.exec(c)?.[1].replace(',', '') ?? 0))
+    const runs = ['Small automated', 'TTI Algeciras baseline', 'TTI Algeciras 2028, normal day', 'London Gateway, normal day'].map((name) => presets[name]())
+    const landShuttles = runs.map((c) => c.landside?.handover?.carriers ?? 0)
+    expect(lead(row('Quay'))).toEqual(runs.map((c) => c.quay.lengthM))
+    expect(lead(row('Quay cranes'))).toEqual(runs.map((c) => c.sts.length))
+    expect(lead(row('Yard blocks'))).toEqual(runs.map((c) => c.yard!.blocks.length))
+    expect(lead(row('Yard cranes'))).toEqual(runs.map((c) => c.yard!.blocks.length * (c.yard!.ascsPerBlock ?? 1)))
+    expect(lead(row('Shuttle carriers'))).toEqual(runs.map((c, i) => c.shcs!.length + landShuttles[i]))
+    expect(lead(row('Gate lanes in and out'))).toEqual(runs.map((c) => c.landside!.gate!.inLanes))
+    expect(lead(row('Trains a day'))).toEqual(runs.map((c) => c.rail?.timetable.length ?? 0))
+    expect(lead(row('Yard at the start'))).toEqual(runs.map((c) => c.yardStart!.targetPct))
+  })
+
+  it('has every setting, by its label in the settings window', () => {
+    const files = readdirSync(new URL('../components/setup/', import.meta.url)).filter((f) => /^(Setup|Vessel|Decision).*\.vue$/.test(f)).map((f) => `setup/${f}`)
+    const keys = [...files, 'modals/SetupDialog.vue'].flatMap((f) => {
+      const source = readFileSync(new URL(`../components/${f}`, import.meta.url), 'utf8')
+      return [...source.matchAll(/(?:<(?:span|th|option|legend)[^>]*>\s*\{\{ |<input[^>]*>\s*\{\{ |\blabel: )(?:t\()?'((?:setup|vessels)\.[\w.-]+)'/g)].map((m) => m[1])
+    })
+    expect(keys.length).toBeGreaterThan(60)
+    // choices whose keys are built from a value, so the pattern above cannot see them
+    const choices = (Object.keys(catalogues.en) as MessageKey[]).filter((k) => /^setup\.(?:modes|planning\.arrivalStow|yard\.start|decisions\.(?:mode|delay))\.[\w-]+$/.test(k) && k !== 'setup.modes.note')
+    expect(choices.length).toBeGreaterThan(14)
+    const s = `${section('Settings')}\n${section('Decision points')}`.toLowerCase()
+    const label = (key: string) => t(key as MessageKey).replace(/ \(\{unit\}\)$/, '').toLowerCase()
+    // not settings: the plan's caption and the name of the scenario in the footer, the column of the remove button; and labels made up of a value
+    const skip = (k: string) => ['setup.plan.title', 'setup.footer.selected', 'vessels.col.remove'].includes(k) || label(k).includes('{')
+    const labels = [...new Set([...keys, ...choices])].filter((k) => !skip(k)).map(label)
+    // a label is the first cell of a row, a heading or bold. One that two machines share (Gantry speed) needs a row for each
+    const found = (l: string) => s.split(`| ${l} |`).length + s.split(`**${l}`).length + s.split(`# ${l}\n`).length - 3
+    expect([...new Set(labels)].filter((l) => found(l) < labels.filter((x) => x === l).length)).toEqual([])
+  })
+
+  it('has every sound', () => {
+    expect(missing('Sound', names(samples, 'sounds').map((n) => `| ${n} |`))).toEqual([])
   })
 
   it('has every test bench with what it shows, under its group', () => {
