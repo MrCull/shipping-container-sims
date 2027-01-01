@@ -1,5 +1,5 @@
 /**
- * Web Worker entry of the strategy comparison (#653): runs one replicate per message, headless, and answers with its figures.
+ * Web Worker entry of the strategy comparison (#653) and the shuttle challenge (#659): runs one replicate per message, headless, and answers with its figures.
  * It is not the worker of the 3D run (`engine.worker.ts`), so that run is never touched.
  */
 import { executeReplicateHeadless, executeSafely, type ReplicatePlan } from '../experiment/replicate'

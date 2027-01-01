@@ -1,0 +1,227 @@
+/* Dialogs that run scenarios in the background and show the result: the strategy comparison and the challenge. */
+.backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 70; /* over the start screen and the settings, which open it */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: var(--tt-scrim);
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  width: min(60rem, 100%);
+  max-height: 100%;
+  overflow: auto;
+  padding: 1.5rem 1.6rem;
+  background: var(--tt-surface);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-lg);
+  box-shadow: var(--tt-shadow-lg);
+  color: var(--tt-text);
+  font-family: var(--tt-font);
+}
+
+.panel:focus-visible {
+  outline: none;
+}
+
+h2 {
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+h3,
+legend {
+  margin-bottom: 0.4rem;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+form,
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.result {
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--tt-hairline);
+}
+
+fieldset {
+  min-width: 0;
+  padding: 0;
+  border: none;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 0.9rem;
+  margin-bottom: 0.7rem;
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: var(--tt-text-sm);
+  font-weight: 500;
+  color: var(--tt-text-muted);
+}
+
+small {
+  font-weight: 400;
+}
+
+input,
+select {
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0 0.7rem;
+  font: inherit;
+  color: var(--tt-text);
+  background: var(--tt-surface-sunken);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+}
+
+input:focus-visible,
+select:focus-visible {
+  outline: none;
+  border-color: var(--tt-accent);
+  box-shadow: var(--tt-ring);
+}
+
+.muted {
+  font-size: var(--tt-text-sm);
+  line-height: 1.5;
+  color: var(--tt-text-muted);
+}
+
+.side {
+  display: block;
+}
+
+.error {
+  font-size: var(--tt-text-sm);
+  color: var(--tt-danger);
+}
+
+.conclusion {
+  padding: 0.6rem 0.8rem;
+  font-weight: 600;
+  background: var(--tt-surface-sunken);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+}
+
+.go {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  align-items: center;
+}
+
+progress {
+  flex: 1;
+  min-width: 8rem;
+  accent-color: var(--tt-accent);
+}
+
+.end {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.btn {
+  height: 2.4rem;
+  padding: 0 1rem;
+  font-size: var(--tt-text-sm);
+  font-weight: 550;
+  color: var(--tt-text);
+  background: var(--tt-control);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+}
+
+.btn:hover:not(:disabled) {
+  background: var(--tt-control-hover);
+}
+
+.btn.primary {
+  color: var(--tt-on-accent);
+  background: var(--tt-accent);
+  border-color: var(--tt-accent);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+}
+
+/* A wide table scrolls in its own box, never the window. */
+.scroll {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 0.3rem 0.5rem;
+  text-align: right;
+  font-weight: 400;
+  border-bottom: 1px solid var(--tt-hairline);
+}
+
+thead th {
+  color: var(--tt-text-muted);
+  font-weight: 550;
+  vertical-align: bottom;
+}
+
+th:first-child,
+.note {
+  text-align: left;
+}
+
+thead tr + tr th:first-child {
+  text-align: right;
+}
+
+details {
+  font-size: var(--tt-text-sm);
+}
+
+summary {
+  cursor: pointer;
+}
+
+code {
+  display: block;
+  margin-top: 0.35rem;
+  font-family: var(--tt-font-mono);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -145,7 +145,8 @@ strategies on a shipped preset or fixture with shuttle carriers, 1 to 10 typed s
 figures, intervals and statuses as `tt:experiment` (`tests/strategy-comparison.test.ts`), and each run's `tt:run` command stands
 under the result. It names a winner only when the primary is conclusive **and** the guard is held. It runs one replicate at a
 time, writes no report file and knows no grid, patch, latency or other KPI: use the command line for those. How it runs:
-[browser-host.md](browser-host.md), **Strategy comparison**.
+[browser-host.md](browser-host.md), **Strategy comparison**. The shuttle challenge on the start screen is a game on one seed, not an
+experiment: same file, **Shuttle challenge**.
 
 ## Reading the report
 

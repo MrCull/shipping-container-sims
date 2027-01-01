@@ -52,7 +52,7 @@ Where a version rests on guesses or leaves something out, the start screen lists
 
 Truck bookings and waiting places for trucks are used on the two peak days of TTI Algeciras. On the other days trucks come at random, more in the busy hours.
 
-Four more buttons sit under Start: **Settings** ([change anything about the run](#settings)), **Test benches** ([small set-ups that show one behaviour](#test-benches)), **Compare strategies** ([find out which of two ways to send out the shuttle carriers is better](#compare-two-strategies)) and **Load a run** ([carry on from a save](#save-load-and-rewind)). If you change the settings of a scenario, its card says **Changed** and **Undo changes** puts it back.
+Five more buttons sit under Start: **Settings** ([change anything about the run](#settings)), **Test benches** ([small set-ups that show one behaviour](#test-benches)), **Beat the baseline** ([a short challenge with the shuttle carriers](#beat-the-baseline)), **Compare strategies** ([find out which of two ways to send out the shuttle carriers is better](#compare-two-strategies)) and **Load a run** ([carry on from a save](#save-load-and-rewind)). If you change the settings of a scenario, its card says **Changed** and **Undo changes** puts it back.
 
 ## What happens on the terminal
 
@@ -619,6 +619,18 @@ One run can be lucky. **Compare strategies**, on the start screen and next to th
 - With fewer than two valid pairs you see the figures, but no interval and no winner.
 - **By seed** shows every pair. A run that failed, or has no figure, is left out of the sums, with the reason in the last column.
 - **Repeat a run on the command line** gives the command for each run, for developers.
+
+### Beat the baseline
+
+A short challenge, on the start screen. One crane unloads a ship while a second loads another, and three shuttle carriers serve them both. Ships, boxes, cranes and carriers are fixed: you choose only how the carriers are sent out. Each try takes a second or so, without the 3D view, and your own run and settings stay as they are.
+
+1. Read the **Target**: how far `chained-nearest` drives empty in the same round, and when its last ship leaves.
+2. Choose a **Shuttle carrier dispatch**, and with `paired-dual-cycle` a **Pairing distance**.
+3. Press **Try it**. To win, your carriers must drive **less** empty, and the last ship may leave no later. All 32 boxes must be moved.
+
+- The result says which target was missed and by how much. A try with the same distance and the same finish is a draw. Even a thousandth of a metre counts.
+- **Your tries in this round** keeps every try with its settings until you reload the page. Nothing is saved or sent anywhere.
+- When you have beaten the practice round, take the same settings to the **Second round**. It has its own small differences and its own target, and what won the first may lose there. To find out what holds over many rounds, [compare two strategies](#compare-two-strategies).
 
 ## Event feed and breakpoints
 

@@ -12,6 +12,7 @@ import { cameraKeyFor, isTypingTarget, shortcutFor, type ShortcutAction } from '
 import { escapeTarget, type EscapeState, type EscapeTarget } from '../modules/escape'
 import { usePerfStore } from '../store/perfStore'
 import { useHudStore } from '../store/hudStore'
+import { useChallengeStore } from '../store/challengeStore'
 import { useCompareStore } from '../store/compareStore'
 import { useInfoStore } from '../store/infoStore'
 import { useTwinStore } from '../store/twinStore'
@@ -27,6 +28,7 @@ export function useTwinShortcuts(): void {
   const hud = useHudStore()
   const info = useInfoStore()
   const compare = useCompareStore()
+  const challenge = useChallengeStore()
 
   function perform(action: ShortcutAction): void {
     switch (action.kind) {
@@ -80,6 +82,7 @@ export function useTwinShortcuts(): void {
       loading: store.loading,
       guideOpen: store.guideOpen,
       compareOpen: compare.open,
+      challengeOpen: challenge.open,
       savesOpen: store.savesOpen,
       colourByOpen: store.colourByOpen,
       benchmarkAsk: perf.benchmarkAsk,
@@ -101,6 +104,9 @@ export function useTwinShortcuts(): void {
         break
       case 'compare':
         compare.open = false
+        break
+      case 'challenge':
+        challenge.open = false
         break
       case 'setup':
         store.cancelSetup()

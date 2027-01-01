@@ -32,8 +32,8 @@ export interface Formatter {
   number(value: number, maxFractionDigits?: number): string
   /** Locale number with exactly `digits` fraction digits (min = max), for values that must not change width. */
   fixed(value: number, digits: number): string
-  /** A length in metres, shown in m or ft. */
-  length(metres: number): string
+  /** A length in metres, shown in m or ft, with at most `maxFractionDigits` (default 1 in m, 0 in ft). */
+  length(metres: number, maxFractionDigits?: number): string
   /** A speed in m/s, shown in km/h or mi/h (never "mph": that is crane moves per hour). */
   speed(metresPerSecond: number): string
   /** A mass in metric tonnes, shown in t or US (short) tons, with at most `maxFractionDigits` (default 1). */
@@ -156,7 +156,7 @@ export function createFormatter(settings: DisplaySettings): Formatter {
     dateTime: (date) => ({ date: dateFmt.format(date), time: timeFmt.format(date) }),
     number,
     fixed,
-    length: (m) => (imperial ? t('unit.ft', { value: number(m / M_PER_FT, 0) }) : t('unit.m', { value: number(m, 1) })),
+    length: (m, digits) => (imperial ? t('unit.ft', { value: number(m / M_PER_FT, digits ?? 0) }) : t('unit.m', { value: number(m, digits ?? 1) })),
     speed: (mps) =>
       imperial
         ? t('unit.mih', { value: number((mps * 3600) / M_PER_MILE, 1) })

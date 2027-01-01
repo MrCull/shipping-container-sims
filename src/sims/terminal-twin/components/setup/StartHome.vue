@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import TtIcon from '../ui/TtIcon.vue'
 import { t } from '../../i18n/messages'
 import { useSetupDraft } from '../../composables/useSetupDraft'
+import { useChallengeStore } from '../../store/challengeStore'
 import { useCompareStore } from '../../store/compareStore'
 import { useThemeStore } from '../../store/themeStore'
 import { useTwinStore } from '../../store/twinStore'
@@ -31,6 +32,7 @@ const d = useSetupDraft()
 const store = useTwinStore()
 const themes = useThemeStore()
 const compare = useCompareStore()
+const challenge = useChallengeStore()
 
 /** Null while a test bench is chosen: benches belong to no terminal. */
 const place = computed(() => placeOf(d.name))
@@ -358,6 +360,13 @@ onBeforeUnmount(() => window.clearTimeout(preload))
           @click="emit('benches')"
         >
           <TtIcon name="target" /> {{ t('home.benches') }}
+        </button>
+        <button
+          type="button"
+          data-testid="tt-home-challenge"
+          @click="challenge.open = true"
+        >
+          <TtIcon name="gauge" /> {{ t('challenge.open') }}
         </button>
         <button
           type="button"
