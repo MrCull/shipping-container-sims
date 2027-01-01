@@ -77,11 +77,13 @@ export function classify(r: ReplicateResult): ReplicateStatus {
 /** True when a replicate result is valid (`ok`). */
 export const replicateOk = (r: ReplicateResult) => classify(r) === 'ok'
 
+export const failedReplicate = (error: string): ReplicateResult => ({ kpis: {}, invariantViolations: 0, firstError: null, wallMs: 0, error })
+
 /** Run one replicate; an executor that throws gives an `invalid: error` result instead of ending the experiment. */
 export function executeSafely(execute: (plan: ReplicatePlan) => ReplicateResult, plan: ReplicatePlan): ReplicateResult {
   try {
     return execute(plan)
   } catch (err) {
-    return { kpis: {}, invariantViolations: 0, firstError: null, wallMs: 0, error: (err as Error).message }
+    return failedReplicate((err as Error).message)
   }
 }

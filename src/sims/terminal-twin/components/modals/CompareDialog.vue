@@ -33,9 +33,10 @@ const hoursText = (s: number): string => fmt.value.number(s / 3600, 2)
 const settingsText = (config: ScenarioConfig): string =>
   strategySettings(config).map((s) => `${s.label}: ${paramNumber(fmt.value, s.value)}`).join(', ') || t('compare.noSettings')
 
-/** The numbers a side would run with. */
+/** The numbers the sides would run with. */
+const chosen = computed(() => resolveScenario(c.scenario))
 function settingsOf(strategy: string): string {
-  const own = resolveScenario(c.scenario)
+  const own = chosen.value
   return settingsText({ ...own, decisions: { ...own.decisions, points: { ...own.decisions?.points, shcDispatch: { strategy } } } })
 }
 
@@ -59,7 +60,12 @@ type Kpi = (typeof KPIS)[number]
 const kpiLabel = (kpi: Kpi): string => t(`compare.kpi.${kpi}`)
 /** Empty driving is a ratio in the report and a percentage here; rounded only for show. */
 const scale = (kpi: Kpi): number => (kpi === PRIMARY_KPI ? 100 : 1)
-const shown = (kpi: Kpi, v: number | null): string => (v === null ? t('unit.none') : fmt.value.number(v * scale(kpi), 2))
+function shown(kpi: Kpi, v: number | null): string {
+  if (v === null) return t('unit.none')
+  const x = v * scale(kpi)
+  // two decimals, more where those would show a small figure as zero: an interval just short of zero is conclusive
+  return fmt.value.number(x, x !== 0 && Math.abs(x) < 0.005 ? 6 : 2)
+}
 const signed = (kpi: Kpi, v: number | null): string => (v !== null && v > 0 ? `+${shown(kpi, v)}` : shown(kpi, v))
 const meanText = (kpi: Kpi, m: Comparison['baseline']): string => tCount('compare.mean', m.n, { value: shown(kpi, m.mean), n: m.n })
 
@@ -82,7 +88,7 @@ function notes(side: PairSide): string[] {
   const { strategy, result } = side
   if (!result) return []
   if (!side.valid) return [t('compare.failed', { strategy, reason: result.error ?? result.firstError ?? tCount('compare.invariants', result.invariantViolations, { n: result.invariantViolations }) })]
-  return KPIS.filter((kpi) => kpiOf(side, kpi) === null).map((kpi) => t('compare.noValue', { strategy, kpi: kpiLabel(kpi) }))
+  return KPIS.filter((kpi) => kpiOf(side, kpi) === null).map((kpi) => t(`compare.noValue.${kpi}`, { strategy }))
 }
 const pairNotes = (p: SeedPair): string => [...notes(p.baseline), ...notes(p.challenger)].join('; ')
 </script>

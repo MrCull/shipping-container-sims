@@ -176,7 +176,7 @@ test('two strategies are compared in a worker of their own', { tag: '@setup' }, 
   await compare.locator('[name=compare-warm-up]').fill('0')
   await compare.locator('[name=compare-measured]').fill('1')
   await compare.getByTestId('tt-compare-start').click()
-  await expect(compare.getByTestId('tt-compare-measures')).toBeVisible({ timeout: 60_000 })
+  await expect(compare.getByTestId('tt-compare-measures')).toBeVisible()
   await expect(compare.getByTestId('tt-compare-pairs').locator('tbody tr')).toHaveCount(2)
   await expect(compare.locator('.note')).toHaveText(['', ''])
 })

@@ -24,21 +24,26 @@ export const useCompareStore = defineStore('terminal-twin-compare', () => {
   const measuredText = ref('1')
 
   const seeds = computed(() => parseSeeds(seedsText.value))
-  const hours = (text: string): number | null => parseParam(text, { min: 0, max: MAX_HOURS })
-  const question = computed<ComparisonQuestion | null>(() => {
-    const [warmUp, measured] = [hours(warmUpText.value), hours(measuredText.value)]
-    if (baseline.value === challenger.value || !seeds.value || warmUp === null || !measured) return null
-    return { scenario: scenario.value, baseline: baseline.value, challenger: challenger.value, seeds: seeds.value, warmUpS: Math.round(warmUp * HOUR_S), measuredS: Math.round(measured * HOUR_S) }
-  })
+  /** Whole seconds of a typed number of hours; null when it is none or out of range. */
+  function seconds(text: string): number | null {
+    const hours = parseParam(text, { min: 0, max: MAX_HOURS })
+    return hours === null ? null : Math.round(hours * HOUR_S)
+  }
+  const warmUpS = computed(() => seconds(warmUpText.value))
+  const measuredS = computed(() => seconds(measuredText.value))
   /** Why it cannot start; null when it can. */
   const problem = computed(() => {
     const max = twin.fmt.number(MAX_HOURS, 0)
     if (baseline.value === challenger.value) return t('compare.error.same')
     if (!seeds.value) return t('compare.error.seeds')
-    if (hours(warmUpText.value) === null) return t('compare.error.warmUp', { max })
-    if (!hours(measuredText.value)) return t('compare.error.measured', { max })
+    if (warmUpS.value === null) return t('compare.error.warmUp', { max })
+    if (!measuredS.value) return t('compare.error.measured', { max })
     return null
   })
+  /** Null while there is a problem. */
+  const question = computed<ComparisonQuestion | null>(() =>
+    problem.value ? null : { scenario: scenario.value, baseline: baseline.value, challenger: challenger.value, seeds: seeds.value!, warmUpS: warmUpS.value!, measuredS: measuredS.value! },
+  )
 
   // the last comparison that was started, whatever is asked by now
   const asked = shallowRef<{ question: ComparisonQuestion; plan: ExperimentPlan } | null>(null)
@@ -63,7 +68,7 @@ export const useCompareStore = defineStore('terminal-twin-compare', () => {
       asked.value = markRaw({ question: q, plan })
       status.value = 'running'
       job = runReplicates(plan.replicates, {
-        onResult: (_, result) => (results.value = [...results.value, result]),
+        onResult: (result) => (results.value = [...results.value, result]),
         onDone: () => (status.value = 'done'),
       })
     } catch (err) {

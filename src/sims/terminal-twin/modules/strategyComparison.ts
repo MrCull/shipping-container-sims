@@ -33,7 +33,7 @@ export interface ComparisonQuestion {
 export function parseSeeds(text: string): number[] | null {
   const parts = text.split(/[\s,;]+/).filter(Boolean)
   const seeds = parts.map(Number)
-  const ok = parts.length > 0 && parts.length <= MAX_SEEDS && parts.every((p) => /^\d+$/.test(p)) && seeds.every(Number.isSafeInteger) && new Set(seeds).size === seeds.length
+  const ok = parts.length > 0 && parts.length <= MAX_SEEDS && parts.every((p) => /^-?\d+$/.test(p)) && seeds.every(Number.isSafeInteger) && new Set(seeds).size === seeds.length
   return ok ? seeds : null
 }
 
@@ -69,6 +69,7 @@ export function strategySettings(scenario: ScenarioConfig): { label: string; val
 export type Conclusion = 'better' | 'worse' | 'open' | 'short' | 'guard.breached' | 'guard.uncertain' | 'guard.insufficient'
 
 function conclude(primary: Comparison, guard: GuardResult): Conclusion {
+  if (guard.status === 'breached') return 'guard.breached'
   if (primary.verdict === 'insufficient data') return 'short'
   if (primary.verdict === 'no difference detected') return 'open'
   if (guard.status !== 'held') return guard.status === 'insufficient data' ? 'guard.insufficient' : `guard.${guard.status}`

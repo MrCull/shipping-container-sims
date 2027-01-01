@@ -36,9 +36,9 @@ const get = (id: string) => w.get(`[data-testid=tt-compare-${id}]`)
 
 /** Ends the next runs with these figures: [empty share, moves], null for a run that fails. */
 async function answer(from: number, figures: ([number | null, number] | null)[]): Promise<void> {
-  figures.forEach((f, i) => {
+  figures.forEach((f) => {
     const result: ReplicateResult = { kpis: f ? { shcEmptyTravelRatio: f[0], movesDone: f[1] } : {}, invariantViolations: 0, firstError: null, wallMs: 1, ...(f ? {} : { error: 'boom' }) }
-    hooks().onResult(from + i, result)
+    hooks().onResult(result)
   })
   if (from + figures.length === plans().length) hooks().onDone()
   await nextTick()
@@ -59,7 +59,7 @@ describe('compare dialog', () => {
   it('says how many runs it will take and the numbers of each side, and refuses a question that is none', async () => {
     expect(get('plan').text()).toBe('3 pairs, 6 runs of 1 h each')
     expect(w.get('select[name=compare-challenger]').element.parentElement!.textContent).toContain('Pairing distance (m): 150')
-    for (const [field, bad, good] of [['seeds', '1, 1', '1, 2, 3'], ['measured', '0', '1'], ['warm-up', 'x', '0']]) {
+    for (const [field, bad, good] of [['seeds', '1, 1', '1, 2, 3'], ['measured', '0', '1'], ['measured', '0.0001', '1'], ['warm-up', 'x', '0']]) {
       await w.get(`input[name=compare-${field}]`).setValue(bad)
       expect(get('start').attributes('disabled')).toBeDefined()
       expect(get('problem').text()).not.toBe('')
@@ -92,7 +92,7 @@ describe('compare dialog', () => {
     await answer(0, [[0.5, 100], null, [0.5, 100], [null, 100], [0.5, 100], [0.4, 100]])
     expect(get('conclusion').attributes('data-conclusion')).toBe('short')
     expect(w.get('[data-seed="1"] .note').text()).toBe('paired-dual-cycle: run not valid (boom)')
-    expect(w.get('[data-seed="2"] .note').text()).toContain('paired-dual-cycle: no figure for Empty driving')
+    expect(w.get('[data-seed="2"] .note').text()).toContain('paired-dual-cycle: no share of empty driving, as no shuttle carrier drove')
   })
 
   it('stops without a result, and starts again cleanly', async () => {

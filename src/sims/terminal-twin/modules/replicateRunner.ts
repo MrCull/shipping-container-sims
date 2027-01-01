@@ -1,5 +1,5 @@
 /** Runs the replicates of a comparison (#653) one after another in a Web Worker of its own, and can be stopped at any moment. */
-import type { ReplicatePlan, ReplicateResult } from '../experiment/replicate'
+import { failedReplicate, type ReplicatePlan, type ReplicateResult } from '../experiment/replicate'
 
 /** The part of a Worker that is used, so that a test can stand in for it. */
 export interface ReplicateWorker {
@@ -12,8 +12,8 @@ export interface ReplicateWorker {
 export const createReplicateWorker = (): ReplicateWorker => new Worker(new URL('../worker/experiment.worker.ts', import.meta.url), { type: 'module' })
 
 export interface ReplicateHooks {
-  /** A replicate has ended; `index` is its place in the list. */
-  onResult: (index: number, result: ReplicateResult) => void
+  /** The next replicate has ended: they come in the order of the list. */
+  onResult: (result: ReplicateResult) => void
   /** All have ended. Not called after a cancel. */
   onDone: () => void
 }
@@ -42,7 +42,7 @@ export function runReplicates(plans: readonly ReplicatePlan[], hooks: ReplicateH
       own.onerror = (e) => {
         if (own !== worker) return
         stop()
-        ended({ kpis: {}, invariantViolations: 0, firstError: null, wallMs: 0, error: e.message || 'worker error' })
+        ended(failedReplicate(e.message || 'worker error'))
       }
       worker = own
     }
@@ -50,7 +50,8 @@ export function runReplicates(plans: readonly ReplicatePlan[], hooks: ReplicateH
   }
 
   function ended(result: ReplicateResult): void {
-    hooks.onResult(at++, result)
+    at++
+    hooks.onResult(result)
     if (!cancelled) next()
   }
 

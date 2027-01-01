@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { runExperiment } from '../cli/experiment'
 import type { ExperimentPlan } from '../experiment/plan'
 import { executeReplicateHeadless, type ReplicatePlan, type ReplicateResult } from '../experiment/replicate'
+import { compareReplicates } from '../experiment/statistics'
 import { runReplicates, type ReplicateWorker } from '../modules/replicateRunner'
 import { comparisonOutcome, comparisonPlan, parseSeeds, strategySettings, type ComparisonQuestion } from '../modules/strategyComparison'
 import { fixtures } from '../scenario/fixtures'
@@ -17,8 +18,10 @@ const resultsOf = (plan: ExperimentPlan, a: ReplicateResult[], b: ReplicateResul
 describe('strategy comparison', () => {
   it('gives the figures, intervals and verdicts of tt:experiment', () => {
     const plan = comparisonPlan(QUESTION)
-    const o = comparisonOutcome(plan, plan.replicates.map((p) => executeReplicateHeadless(p)))
+    const results = plan.replicates.map((p) => executeReplicateHeadless(p))
+    const o = comparisonOutcome(plan, results)
     const report = runExperiment(plan.file)
+    for (const [i, p] of plan.replicates.entries()) expect(report.replicates.find((r) => r.config === p.config && r.seed === p.seed)?.kpis).toEqual(results[i].kpis)
     expect(o.primary.n).toBe(3)
     expect(o.primary).toEqual(report.comparisons.find((c) => c.kpi === 'shcEmptyTravelRatio'))
     expect(o.guardKpi).toEqual(report.comparisons.find((c) => c.kpi === 'movesDone'))
@@ -37,9 +40,10 @@ describe('strategy comparison', () => {
     expect(o.guardKpi.n).toBe(3)
     expect(o.guard.status).toBe('held')
     expect(o.conclusion).toBe('better')
-    const shuffled = comparisonPlan({ ...QUESTION, seeds: [3, 1, 2] })
-    const again = comparisonOutcome(shuffled, resultsOf(shuffled, [A[2], A[0], A[1]], [B(98)[2], B(98)[0], B(98)[1]]))
-    expect(again.primary.meanDiff).toBeCloseTo(-0.1, 12)
+    // the runs of the two sides in two other orders
+    const side = (config: string, results: ReplicateResult[], order: number[]) => order.map((i) => ({ config, seed: plan.seeds[i], status: 'ok' as const, kpis: results[i].kpis }))
+    const again = compareReplicates({ configs: ['a', 'b'], baseline: 'a', seeds: [1, 2, 3], replicates: [...side('b', B(98), [2, 0, 1]), ...side('a', A, [1, 2, 0])] })
+    expect(again.comparisons.find((c) => c.kpi === 'shcEmptyTravelRatio')).toEqual({ ...o.primary, config: 'b' })
   })
 
   it('names no winner when the limit breaks, or with fewer than two valid pairs', () => {
@@ -69,7 +73,7 @@ describe('strategy comparison', () => {
     expect(comparisonOutcome(plan, resultsOf(plan, A, spread)).conclusion).toBe('guard.uncertain')
   })
 
-  it.each([['1, 2, 3', [1, 2, 3]], ['5 7;9', [5, 7, 9]], ['', null], ['1,1', null], ['1.5', null], ['-1', null], ['a', null], ['1 2 3 4 5 6 7 8 9 10 11', null]])('reads the seeds "%s"', (text, seeds) => {
+  it.each([['1, 2, 3', [1, 2, 3]], ['5 7;9', [5, 7, 9]], ['', null], ['1,1', null], ['1.5', null], ['-4, 0', [-4, 0]], ['1 2 3 4 5 6 7 8 9 10', [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]], ['a', null], ['1 2 3 4 5 6 7 8 9 10 11', null]])('reads the seeds "%s"', (text, seeds) => {
     expect(parseSeeds(text)).toEqual(seeds)
   })
 
@@ -100,7 +104,7 @@ describe('replicate runner', () => {
     const workers: FakeWorker[] = []
     const log: string[] = []
     const run = () =>
-      runReplicates(comparisonPlan(QUESTION).replicates, { onResult: (i, r) => log.push(`${i} ${r.error ?? 'ok'}`), onDone: () => log.push('done') }, () => {
+      runReplicates(comparisonPlan(QUESTION).replicates, { onResult: (r) => log.push(r.error ?? 'ok'), onDone: () => log.push('done') }, () => {
         workers.push(new FakeWorker())
         return workers[workers.length - 1]
       })
@@ -114,7 +118,7 @@ describe('replicate runner', () => {
       expect(workers[0].plans).toHaveLength(i)
       workers[0].answer()
     }
-    expect(log).toEqual(['0 ok', '1 ok', '2 ok', '3 ok', '4 ok', '5 ok', 'done'])
+    expect(log).toEqual(['ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'done'])
     expect(workers).toHaveLength(1)
     expect(workers[0].stopped).toBe(true)
   })
@@ -126,11 +130,11 @@ describe('replicate runner', () => {
     job.cancel()
     expect(workers[0].stopped).toBe(true)
     workers[0].answer()
-    expect(log).toEqual(['0 ok'])
+    expect(log).toEqual(['ok'])
     run()
     workers[0].answer()
     workers[1].answer()
-    expect(log).toEqual(['0 ok', '0 ok'])
+    expect(log).toEqual(['ok', 'ok'])
   })
 
   it('counts a broken worker as one invalid run and goes on', () => {
@@ -138,6 +142,6 @@ describe('replicate runner', () => {
     run()
     workers[0].onerror?.({ message: 'out of memory' } as ErrorEvent)
     workers[1].answer()
-    expect(log).toEqual(['0 out of memory', '1 ok'])
+    expect(log).toEqual(['out of memory', 'ok'])
   })
 })
