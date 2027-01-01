@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import TtIcon from '../ui/TtIcon.vue'
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import BoxWaitTrace from './BoxWaitTrace.vue'
 import CopyText from '../ui/CopyText.vue'
 import { decisionJson } from '../../modules/eventInspector'
 import { yardDecisionOf } from '../../modules/yardDecision'
@@ -25,6 +26,19 @@ const inspected = computed(() => {
   const e = store.inspectedEvent
   return e ? { ...e, current: e.chain[e.index] } : null
 })
+
+const BOX_WAIT_EVENTS: ReadonlySet<string> = new Set(['StsWaitingForBox', 'StsBoxWaitEnded'])
+/** The crane that was asked for its last wait and has none. */
+const noWait = ref<string | null>(null)
+watch(() => store.selectedId, () => (noWait.value = null))
+
+/** Opens the event of the crane's latest wait for a box: the breakdown stands with it. */
+async function findBoxWait(stsId: string): Promise<void> {
+  const wait = await store.craneBoxWait({ stsId })
+  if (store.selectedId !== stsId) return
+  noWait.value = wait ? null : stsId
+  if (wait) await store.inspectEvent(wait.openedBy.eventId)
+}
 
 const copyDecision = (): string => decisionJson(inspected.value!.current.decision!.resolved!)
 
@@ -189,6 +203,11 @@ onBeforeUnmount(() => {
           </template>
         </div>
 
+        <BoxWaitTrace
+          v-if="BOX_WAIT_EVENTS.has(inspected.current.type)"
+          :event-id="inspected.current.id"
+        />
+
         <template v-if="inspected.current.decision">
           <h3>{{ t('inspector.decision') }}</h3>
           <dl
@@ -337,6 +356,15 @@ onBeforeUnmount(() => {
             {{ t('info.openPage') }}
           </button>
           <button
+            v-if="view.kind === 'sts'"
+            type="button"
+            class="btn"
+            data-testid="tt-box-wait-find"
+            @click="findBoxWait(view.id)"
+          >
+            {{ t('inspector.boxWait.find') }}
+          </button>
+          <button
             v-if="view.kind === 'vessel'"
             type="button"
             class="btn"
@@ -353,6 +381,13 @@ onBeforeUnmount(() => {
             {{ t('inspector.deselect') }}
           </button>
         </div>
+        <p
+          v-if="noWait === view.id"
+          class="muted"
+          role="status"
+        >
+          {{ t('inspector.boxWait.none') }}
+        </p>
         <section
           v-if="vessel"
           class="vessel-status"

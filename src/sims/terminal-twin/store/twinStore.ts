@@ -21,6 +21,7 @@ import type { ContainerSize, DisplaySettings, EndConditions, ScenarioConfig, Shc
 import { EXPORT_FILES, ScenarioValidationError, stsBoom, validateScenario, type BoxWait, type ContainerState, type CranePlanView, type PlanAccuracy, type EngineEvent, type SimSnapshot, type ExportKind, type HeadlineKpis, type Highlight, type KpiReport, type KpiSeriesReport, type TruckState, type VesselState } from '../engine'
 import type { BreakpointHit, Checkpoint, Delta, EngineInfo, EventSummary } from '../worker/protocol'
 import { parseBreakpointInput, type Breakpoint, type BreakpointKind } from '../modules/breakpoints'
+import type { CraneBoxWait } from '../modules/craneBoxWait'
 import type { CraneWork } from '../modules/craneWork'
 import { createLocationNotation } from '../modules/locationNotation'
 import { defaultBay, type BayPlan, type BayViewData, type BayViewMode } from '../modules/bayView'
@@ -647,6 +648,11 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /** The longest waits of boxes over the whole run, worked out by the worker when the final report asks (#642). */
   function longestWaits(): Promise<BoxWait[]> {
     return ctl().query<BoxWait[]>('longestWaits')
+  }
+
+  /** A quay crane's wait for an export box as it looks now on screen (#654): by one of its events, or a crane's latest one. */
+  function craneBoxWait(of: { eventId: number } | { stsId: string }): Promise<CraneBoxWait | null> {
+    return ctl().query<CraneBoxWait | null>('craneBoxWait', 'eventId' in of ? `event:${of.eventId}` : `crane:${of.stsId}`, displayTime.value)
   }
 
   async function downloadExport(kind: ExportKind): Promise<void> {
@@ -1417,6 +1423,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     kpi,
     finalReport,
     longestWaits,
+    craneBoxWait,
     baseline,
     setBaseline,
     reportOpen,

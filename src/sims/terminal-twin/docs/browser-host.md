@@ -61,7 +61,7 @@ Requests (`WorkerRequest`):
 
 `QueryKind`: `container containers vessel vessels vesselSlots bayView craneWork quayCranes vesselStatus sts stsList groundPosition shc
 shcList shcJobs wtpPad asc ascList truck trucks hatch hatchList transferStalls yardBlocks yardSlots reservations kpis
-kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard longestWaits summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
+kpiSeries kpiHeadline overview equipment shuttles yardCranes yard dashboard longestWaits craneBoxWait summary invariants eventLog checkpoints`. `kpiHeadline` = `{ headline, highlights }`;
 `dashboard` = `DashboardData { series, timeline (buildTimeline), yard: {id, fillPct}[], landside | null }` in one trip;
 `bayView` = `collectBayViewData`; `vesselStatus` = `collectVesselStatusInput`; `eventLog` = summaries.
 
@@ -357,7 +357,10 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   decision handler, outcome, request and reply, and `tt-event-locations` (slots in maritime notation) under the raw
   JSON. A resolved decision has Copy decision JSON (`decisionJson`, `tt-decision-copy`); a yard slot decision also says how
   many legal positions it was given and which it took (`modules/yardDecision.ts`, `tt-yard-decision`). Cause chain via `op: 'why'`, newest first, ending at `ScenarioStarted` or an injected root; clicking an entry
-  keeps the chain. Closing the inspector drops the event (the selection stays), so it opens later without an old one.
+  keeps the chain. A `StsWaitingForBox` or `StsBoxWaitEnded` event also shows where the box was during that wait (#654, `BoxWaitTrace.vue`,
+  worker query `craneBoxWait` = `modules/craneBoxWait.ts`): one wait from its opening event to its end or the display time, split at the custody
+  events of the box in `seq` order. Before an event that does not fit the last one the time is `unknown`. It is read on opening and every 500 ms while the
+  wait is open; **Last wait for a box** on a selected STS opens the latest one. Closing the inspector drops the event (the selection stays), so it opens later without an old one.
 - Entity inspector (`modules/entityInspector.ts#describeEntity`): container, or an equipment kind of
   `modules/equipmentKinds/` (sts, shc, asc, truck, vessel, hatch; each `EquipmentKindDef` has `describe`, optional
   `loadExtras` for `shcJobs`/`vesselStatus`, `bounds`, `sceneState`, `createRenderer`). Refreshed every 500 ms while

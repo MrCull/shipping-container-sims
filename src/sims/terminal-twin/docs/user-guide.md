@@ -169,6 +169,7 @@ Click a container, ship, crane, shuttle carrier, truck, train, hatch cover, or o
 - **Custody history**: everything that has held the box, with times.
 - **Vessel status**: phase, ETA, start of work, and boxes done and remaining, in total and per crane. **Open bay viewer** goes to [the ship's bays](#bay-viewer-and-crane-plan).
 - **Recent events**: what happened to it. Click one to see why it happened.
+- **Last wait for a box**, on a quay crane: where the box was while the crane last stood waiting for one to load, step by step: in its stack, on the yard crane, on a pad, on a shuttle carrier. The steps add up to the whole wait, and an open wait counts on. It says where the box was seen, not what caused the wait. You can also click a **StsWaitingForBox** or **StsBoxWaitEnded** event in the [feed](#event-feed-and-breakpoints). Where the log misses a step, that time is marked as unknown.
 - **Follow**, **Deselect**, and **Open its page**, which shows it in the [Dashboard](#dashboard).
 
 Two things open a window of their own: clicking a ship opens the bay viewer, and clicking the gatehouse opens the [truck bookings](#gatehouse-and-truck-bookings).
