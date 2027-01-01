@@ -158,7 +158,7 @@ Ordered by a per-invariant run after #269 (share of the 136 s of invariant time 
    builds strings. Reuse buffers, numeric keys. Expect GC to fall with every invariant fix.
 4. **Sweep frequency**: `DEFAULT_SWEEP_EVERY` 1000; at scale 1 the 411 sweeps are 27 % of tracker time (#268). A larger value saves sweeps but delays detection of violations in
    state an event did not name (they are attributed to the sweep's event). `tt:bench --sweep-every N` measures it;
-   `tt:run` has no flag for it (programmatic `createSimulation(config, h, {invariants: {sweepEvery}})`).
+   `tt:run` has no flag for N, only `--sweep-only`, which drops the checks between sweeps (programmatic `createSimulation(config, h, {invariants: {sweepEvery}})`).
 5. **More state-neutral event types**: add a type to `STATE_NEUTRAL_EVENTS` only if its reactors and handlers change
    nothing any invariant reads. Changes the check count (goldens), not the event log.
 6. **Hashing**: stringify per event is unavoidable while the hash is over JSON; a cheaper hash input would change every

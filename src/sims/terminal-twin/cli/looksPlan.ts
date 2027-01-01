@@ -34,21 +34,27 @@ export const LOOKS: readonly Look[] = [
 /** A mistake in the command line: looks.ts prints it with the usage and exits 2. */
 export class UsageError extends Error {}
 
-export const VIEW_FORMAT = 'name=<x,y,z|entity id>,distance,azimuth,polar[@hours|@<seconds>s[:dark]]'
+export const VIEW_FORMAT = 'name=<x,y,z|entity id>,distance,azimuth,polar[@<hours>[h]|@<seconds>s[:dark]] (angles in radians)'
 
 /**
  * One `--view`: the six numbers of `window.__tt.cameraPose()`, or an entity id (`STS01`, `B01-ASC1`, a box) in place of the
- * first three to aim at it wherever it is. Then optionally the sim time, in hours after 08:00 (default 3) or in seconds with an
+ * first three to aim at it wherever it is. Then optionally the sim time, in hours after 08:00 (default 3; `@2.5` or `@2.5h`) or in seconds with an
  * `s` (`@1535.8s`, as the event log gives it), and `:dark` to let dusk and night fall instead of locking daylight.
  */
 export function parseView(text: string): Look {
-  const m = /^([\w-]+)=([^@]+)(?:@([\d.]+)(s)?(:dark)?)?$/.exec(text.trim())
+  const m = /^([\w-]+)=([^@]+)(?:@([\d.]+)([hs])?(:dark)?)?$/.exec(text.trim())
   const parts = m?.[2]?.split(',').map((s) => s.trim()) ?? []
   const entity = parts.length === 4 && /^[A-Za-z][\w:-]*$/.test(parts[0]!) ? parts[0] : undefined
   const n = (entity ? ['0', '0', '0', ...parts.slice(1)] : parts).map((s) => (s === '' ? NaN : Number(s)))
-  const at = m?.[3] === undefined ? DEFAULT_HOURS * HOUR : Number(m[3]) * (m[4] ? 1 : HOUR)
+  const at = m?.[3] === undefined ? DEFAULT_HOURS * HOUR : Number(m[3]) * (m[4] === 's' ? 1 : HOUR)
   if (!m || n.length !== 6 || ![...n, at].every(Number.isFinite) || n[3]! <= 0) {
     throw new UsageError(`Bad --view "${text}": expected ${VIEW_FORMAT}`)
+  }
+  const [azimuth, polar] = [n[4]!, n[5]!]
+  // degrees would photograph some other side without a word: each such picture costs a run of a minute
+  if (Math.abs(azimuth) > 2 * Math.PI || polar < 0 || polar > Math.PI) {
+    const radians = (deg: number): number => Number(((deg * Math.PI) / 180).toFixed(3))
+    throw new UsageError(`Bad --view "${text}": azimuth and polar are radians (in degrees they would be ${radians(azimuth)},${radians(polar)})`)
   }
   return { name: m[1]!, at, daylight: !m[5], pose: pose(n[0]!, n[1]!, n[2]!, n[3]!, n[4]!, n[5]!), ...(entity && { entity }) }
 }

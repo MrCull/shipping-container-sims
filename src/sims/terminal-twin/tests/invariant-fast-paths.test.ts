@@ -4,7 +4,7 @@
  * independent oracle.
  */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, INVARIANTS, laneGraphOf, type SimSnapshot } from '../engine'
+import { createSimulation, INVARIANTS, InvariantTracker, laneGraphOf, type EngineEvent, type SimSnapshot } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import { isStackBase, vesselClass } from '../scenario/vesselClasses'
 import { twinScenario } from './twin-scenario'
@@ -65,6 +65,32 @@ describe('asc.no-passing (returns early when the event names no ASC)', () => {
     const { state, config } = tooClose()
     expect(invariant('asc.no-passing').check(state, config, scopeOf(['SHC01', 'STS01', 'job-7']))).toEqual([])
     expect(invariant('asc.no-passing').check(state, config, scopeOf([]))).toEqual([])
+  })
+})
+
+describe('rail.wagon-load (only the trains an event touches)', () => {
+  it('an event that names the train, or moves a box onto or off it, reports what a sweep reports; any other event looks at no train', () => {
+    const sim = createSimulation(fixtures['train-in-and-out'])
+    sim.runUntil({ eventType: 'TrainArrived' })
+    const { state, config } = copy(sim.snapshot())
+    const train = Object.values(state.rail!.trains).find((t) => Object.keys(t.wagonBoxes).length > 1)!
+    const [[placeId, moved], [, heavy]] = Object.entries(train.wagonBoxes)
+    const tracker = new InvariantTracker()
+    expect(tracker.sweep(state, config)).toEqual([])
+    const found = (subjects: EngineEvent['subjects']): string[] => tracker.check(state, config, { subjects }).filter((v) => v.invariant === 'rail.wagon-load').map((v) => v.message)
+    state.containers[heavy].props.cargoKg = 500_000
+    const whole = invariant('rail.wagon-load').check(state, config)
+    expect(whole).toEqual([expect.stringMatching(new RegExp(`^${train.id}: wagon \\d+ is over its weight$`))])
+    expect(found({ equipment: ['STS01'] })).toEqual([])
+    expect(found({ equipment: [train.id] })).toEqual(whole)
+    // the other box leaves the train (only its custody tells which train that was), then comes back
+    const lift = { equipment: ['RS1'], containers: [moved] }
+    delete train.wagonBoxes[placeId]
+    state.containers[moved].custody = { kind: 'external', id: 'test' }
+    expect(found(lift)).toEqual(whole)
+    train.wagonBoxes[placeId] = moved
+    state.containers[moved].custody = { kind: 'wagon', id: placeId }
+    expect(found(lift)).toEqual(whole)
   })
 })
 

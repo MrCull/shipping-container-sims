@@ -158,6 +158,22 @@ export function mainState(runs) {
   return { red: Boolean(last) && last.conclusion !== 'success', last, running: newest[0] !== last && newest.length > 0 }
 }
 
+/** The `NEAR TIMEOUT` lines (`slow-unit-tests.mjs`) among the annotations of a CI run: tests that passed, but fail on a slower machine. */
+export function nearTimeouts(annotations) {
+  return [...new Set(annotations.map((a) => a.message).filter((m) => m?.startsWith('NEAR TIMEOUT: ')))]
+}
+
+/** The same for the unit test jobs among these check runs. They warn and never stop a merge, nor does failing to read them. */
+function readNearTimeouts(checks) {
+  try {
+    const jobs = [...newestRuns(checks).values()].filter((c) => c.name.startsWith('Unit tests') && c.output?.annotations_count > 0)
+    return nearTimeouts(jobs.flatMap((c) => api(`check-runs/${c.id}/annotations?per_page=100`)))
+  } catch (e) {
+    console.warn(`merge-pr: NEAR TIMEOUT lines not read: ${e.message}`)
+    return []
+  }
+}
+
 /** One line on main's CI. */
 export function describeMain({ red, last, running }) {
   if (!last) return 'main: no finished CI run'
@@ -241,7 +257,12 @@ async function main(argv) {
     console.error(`merge-pr: refused: #${number}: ${why}`)
     return 1
   }
-  if (argv.includes('--dry-run')) return 0
+  const slow = readNearTimeouts(checks)
+  if (slow.length) slow.push('These tests fail next on a slower machine: make them cheaper, or file an issue (docs/agents/tooling.md, NEAR TIMEOUT).')
+  if (argv.includes('--dry-run')) {
+    if (slow.length) console.warn(slow.join('\n'))
+    return 0
+  }
   const merged = api(`pulls/${number}/merge`, {
     method: 'PUT',
     body: { merge_method: 'squash', sha: pr.head.sha, commit_title: subject, commit_message: body },
@@ -249,6 +270,7 @@ async function main(argv) {
   console.log(`Merged as ${merged.sha}.`)
   const { message } = api(`commits/${merged.sha}`).commit
   if (/^co-authored-by:/im.test(message)) console.warn('merge-pr: GitHub added a Co-authored-by trailer anyway; tell the owner.')
+  if (slow.length) console.warn(slow.join('\n'))
   return 0
 }
 

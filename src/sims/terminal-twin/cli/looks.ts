@@ -7,7 +7,7 @@
  *   pnpm run tt:looks --compare before after   labelled side-by-side pictures in `.screenshots/looks/before-vs-after/`
  *                                       (each a label, or a folder such as another worktree's)
  *   --only night-yard,quay              some views
- *   --view bow=x,y,z,distance,azimuth,polar[@hours[:dark]]
+ *   --view bow=x,y,z,distance,azimuth,polar[@hours[h][:dark]]   (angles in radians)
  *                                       your own camera, repeatable; read the numbers off `window.__tt.cameraPose()`
  *   --view grab=STS01,distance,azimuth,polar@1535.8s
  *                                       aimed at a machine, vessel or box where it is at that second (`s`) or hour

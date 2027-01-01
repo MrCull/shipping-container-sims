@@ -16,6 +16,16 @@ describe('tt:looks views', () => {
     expect(parseView('bow=1,2,3,4,5,1@14:dark')).toMatchObject({ at: 14 * 3600, daylight: false })
   })
 
+  it('takes hours with or without an h', () => {
+    expect(parseView('bow=1,2,3,4,5,1@2.5h')).toEqual(parseView('bow=1,2,3,4,5,1@2.5'))
+    expect(parseView('bow=1,2,3,4,5,1@14h:dark')).toMatchObject({ at: 14 * 3600, daylight: false })
+  })
+
+  it('refuses angles in degrees and gives them in radians', () => {
+    expect(() => parseView('wheels=RG1,24,60,88')).toThrow('azimuth and polar are radians (in degrees they would be 1.047,1.536)')
+    expect(() => parseView('bow=1,2,3,4,1,88')).toThrow(UsageError)
+  })
+
   it('aims at a machine at an exact second', () => {
     expect(parseView('grab=B01-ASC1,25,0.45,1.1@1535.8s')).toEqual({
       name: 'grab',

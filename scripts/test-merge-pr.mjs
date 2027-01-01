@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { sceneFiles, sourcesAt } from './scene-graph.mjs'
-import { describeMain, mainState, GATES, onlySmallJobsRunning, ownCommits, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
+import { describeMain, mainState, GATES, nearTimeouts, onlySmallJobsRunning, ownCommits, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -132,6 +132,13 @@ test('changes to two different terminals are never drawn together (#612 against 
   assert.match(staleReason(tti, [at('looks')], same), /changed what is drawn/)
   assert.match(staleReason(london, [`${tt}modules/water.ts`], same), /changed what is drawn/)
   assert.match(staleReason([`${tt}modules/water.ts`], london, same), /changed what is drawn/)
+})
+
+test('names the tests close to their time limit once each, and no other warning', () => {
+  const slow = 'NEAR TIMEOUT: src/a.test.ts > a: 45 s of its 60 s'
+  const annotations = [{ message: 'Node.js 20 is deprecated.' }, { message: slow }, { message: slow }, { message: null }]
+  assert.deepEqual(nearTimeouts(annotations), [slow])
+  assert.deepEqual(nearTimeouts([]), [])
 })
 
 test('main is red by its last finished run; cancelled runs say nothing and a newer one is mentioned', () => {

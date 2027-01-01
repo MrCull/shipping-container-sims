@@ -156,6 +156,28 @@ describe('CLI runner', () => {
     expect(status).toBe(1)
   }, 30_000)
 
+  it('--progress prints a line per simulated hour and --sweep-only checks less; neither changes the run', () => {
+    const plain = cli('--fixture', 'train-in-and-out')
+    const { exitCode, text } = cli('--fixture', 'train-in-and-out', '--progress', '--sweep-only')
+    const part = (out: string, label: string): string => out.split('\n').find((l) => l.startsWith(label))!
+    const checks = (out: string): number => Number(/(\d+) checks/.exec(part(out, 'Invariants:'))![1])
+    const hours = Math.floor(JSON.parse(readFileSync(fileURLToPath(new URL('../scenario/fixtures/train-in-and-out.golden.json', import.meta.url)), 'utf8')).kpis.simTimeS / 3600)
+    expect(exitCode).toBe(0)
+    expect(hours).toBeGreaterThan(0)
+    expect(text.split('\n').filter((l) => /^\d\d:00:00\.000 {2}\d+ moves, \d+ ships done.*, 0 violations, \d+ s$/.test(l))).toHaveLength(hours)
+    expect(plain.text).not.toContain('ships done')
+    for (const label of ['Event-log hash:', 'Stopped:', 'Sim time:']) expect(part(text, label)).toBe(part(plain.text, label))
+    expect(checks(text)).toBeLessThan(checks(plain.text))
+  })
+
+  it('--sweep-only still fails a run that is broken where --until stops it', () => {
+    const broken = ['--fixture', 'tracer-1sts-10-boxes', '--handlers', 'broken-first-lane', '--no-fail-fast', '--until', 'moves:3']
+    expect(cli(...broken).exitCode).toBe(1)
+    const { exitCode, text } = cli(...broken, '--sweep-only')
+    expect(exitCode).toBe(1)
+    expect(text).toContain('Broken at the stop: [')
+  })
+
   it('--warm-up sets the measurement warm-up: KPIs restart at it and the summary reports it', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tt-cli-'))
     const out = join(dir, 'summary.json')

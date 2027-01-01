@@ -89,7 +89,8 @@ export const GOLDEN_USAGE = `Usage: pnpm run tt:golden [--update] [--fixture <na
   --fixture <name>  Only this fixture (${Object.keys(fixtures).join(', ')})
   --dir <folder>    Golden folder (default: scenario/fixtures/)`
 
-export function runGoldenCli(argv: string[], print: (line: string) => void = console.log): number {
+/** `all`: the fixtures it checks without `--fixture` (a test passes a few small ones). */
+export function runGoldenCli(argv: string[], print: (line: string) => void = console.log, all: readonly string[] = Object.keys(fixtures)): number {
   // pnpm hands a `--` through literally (`pnpm run tt:golden -- --update`); it is not a flag.
   let args = argv
   while (args[0] === '--') args = args.slice(1)
@@ -119,7 +120,7 @@ export function runGoldenCli(argv: string[], print: (line: string) => void = con
     print(GOLDEN_USAGE)
     return 2
   }
-  const names = values.fixture ? [values.fixture] : Object.keys(fixtures)
+  const names = values.fixture ? [values.fixture] : all
   let failed = 0
   for (const name of names) {
     const result = checkFixtureGolden(name, { update: values.update, dir: values.dir })

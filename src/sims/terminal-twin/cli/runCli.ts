@@ -17,6 +17,7 @@ import { applyDecisionOverrides, type DecisionOverrides } from './decisionOverri
 import { mergePatch, readPatchArg } from './scenarioPatch'
 import { parseArgs } from 'node:util'
 import {
+  checkInvariants,
   createSimulation,
   DECISION_POINT_IDS,
   exportRun,
@@ -25,6 +26,7 @@ import {
   restoreSimulation,
   SHC_OPERATIONAL_STATES,
   summarizeRun,
+  type Simulation,
   type AsyncMode,
   type DecisionPointId,
   type DecisionsConfig,
@@ -75,6 +77,9 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
   --load-stowage <name>  Load booking: tier-first (default; lowest tier first) | grouped (by profile) | round-robin (the 0.64.0 bookings)
   --arrival-stow <name>  Arrival ROB: layered (ROB in every hold, below the discharge) | rob-bays (whole ROB bays, 0.71.0)
   --no-fail-fast         Keep running after an invariant violation
+  --sweep-only           Check the invariants in a full sweep every 1,000 events and where the run stops, not after every event:
+                         same event log, much quicker on a whole day; a violation then names the last event before the sweep
+  --progress             One line per simulated hour while it runs (moves, ships, trucks, violations, wall time)
   --end <cond>           End condition (repeatable; the first one met ends the run): moves:<n> | vessels:<n> | time:<s>
   --warm-up <s>          Measurement warm-up: KPIs and end conditions count only after it (any yard start;
                          replaces a warm-up yard start's warmUpS; 0 = none)
@@ -337,6 +342,20 @@ function formatSummary(s: RunSummary, headline: HeadlineKpis, stopped: string, s
   return lines
 }
 
+/** A run condition that never stops the run: it prints a line at the first event of each simulated hour. */
+function hourlyProgress(sim: Simulation, print: (line: string) => void): () => boolean {
+  const startedMs = Date.now()
+  let hour = Math.floor(sim.now / 3600)
+  return () => {
+    if (sim.now < (hour + 1) * 3600) return false
+    hour = Math.floor(sim.now / 3600)
+    const k = sim.kpiReport()
+    const trucks = k.landside ? `, trucks ${k.landside.trucksIn} in ${k.landside.trucksOut} out` : ''
+    print(`${formatSimTime(hour * 3600)}  ${k.movesCompleted} moves, ${k.vesselsCompleted} ships done${trucks}, ${sim.invariantReport().violations.length} violations, ${Math.round((Date.now() - startedMs) / 1000)} s`)
+    return false
+  }
+}
+
 /** Run the CLI; returns the process exit code. `print` receives output lines. */
 export function runCli(argv: string[], print: (line: string) => void = console.log): number {
   try {
@@ -352,6 +371,8 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         until: { type: 'string' },
         handlers: { type: 'string', default: 'default' },
         'no-fail-fast': { type: 'boolean', default: false },
+        'sweep-only': { type: 'boolean', default: false },
+        progress: { type: 'boolean', default: false },
         subsystem: { type: 'string', multiple: true, default: [] },
         ordering: { type: 'string' },
         'load-stowage': { type: 'string' },
@@ -449,18 +470,21 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
       ? { verbosity, write: (r: LogRecord) => void logLines.push(JSON.stringify(r)) }
       : undefined
 
-    const options = { invariants: { failFast: !values['no-fail-fast'] }, log }
+    const options = { invariants: { failFast: !values['no-fail-fast'], perEvent: !values['sweep-only'] }, log }
     const startNow = start ? start.state.now : 0
     const sim = start
       ? restoreSimulation(start, handlers, options, { adopt: true })
       : createSimulation(config, handlers, { ...options, seed })
     const firstNewEvent = sim.eventLog().length
-    const result = sim.runUntil(condition)
+    const result = sim.runUntil(values.progress ? { ...condition, predicate: hourlyProgress(sim, print) } : condition)
     const summary = summarizeRun(sim)
     const startedAt = start ? `snapshot at ${formatSimTime(startNow)} (after ${firstNewEvent} events)` : 'scenario start'
     const headline = headlineKpis(sim.kpiSeries(), sim.kpiReport())
     for (const line of formatSummary(summary, headline, result.reason, startedAt, result.eventsProcessed, sim.asyncMode)) print(line)
     for (const line of formatPlanAccuracy(sim.planAccuracy())) print(line)
+    // a run that stops at a condition gets no closing sweep from the engine
+    const atStop = values['sweep-only'] && result.reason === 'condition' ? checkInvariants(sim.snapshot().state, sim.config) : []
+    for (const v of atStop) print(`Broken at the stop: [${v.invariant}] ${v.message}`)
     if (values.out) writeFileSync(values.out, `${JSON.stringify(summary, null, 2)}\n`)
     if (values.snapshot) writeJsonFile(values.snapshot, sim.snapshot())
     if (values.log) writeFileSync(values.log, logLines.length ? `${logLines.join('\n')}\n` : '')
@@ -485,7 +509,7 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         closeSync(fd)
       }
     }
-    return summary.invariants.violations > 0 || summary.firstError ? 1 : 0
+    return summary.invariants.violations > 0 || atStop.length > 0 || summary.firstError ? 1 : 0
   } catch (err) {
     if (err instanceof UsageError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
       print(`Error: ${(err as Error).message}`)
