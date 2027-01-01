@@ -41,8 +41,8 @@ const SHOTS = [
   // the planned terminal: trucks at the ends of the new blocks (the peak day has a truck backing in there at that second), then the new quay cranes and blocks from the south
   { id: 'tti-2028-normal', scenario: 'TTI Algeciras 2028, peak day', hour: 8, simHours: 8965 / 3600, pose: { target: { x: 752, y: 5, z: 425 }, distance: 70, azimuth: 0.55, polar: 1.25 } },
   { id: 'tti-2028-peak', scenario: 'TTI Algeciras 2028, peak day', hour: 6, simHours: 4, pose: { target: { x: 640, y: 20, z: 110 }, distance: 400, azimuth: 2.2, polar: 1.33 } },
-  // berth 1 from the river with the oil jetty and the tanks beyond it, then the truck ends of the western blocks
-  { id: 'london-gateway-normal', scenario: 'London Gateway, normal day', hour: 9, simHours: 1.5, pose: { target: { x: 330, y: 30, z: 0 }, distance: 360, azimuth: 2.45, polar: 1.4 } },
+  // berth 1 from the river with the wood, the tanks and Canvey Island beyond it, then the truck ends of the western blocks
+  { id: 'london-gateway-normal', scenario: 'London Gateway, normal day', hour: 9, simHours: 1.5, pose: { target: { x: 250, y: 30, z: 30 }, distance: 430, azimuth: 2.3, polar: 1.27 } },
   { id: 'london-gateway-peak', scenario: 'London Gateway, peak day', hour: 6, simHours: 2, pose: { target: { x: 1450, y: 6, z: 440 }, distance: 230, azimuth: 0.7, polar: 1.25 } },
   { id: 'home', scenario: 'TTI Algeciras, peak day', hour: 1, simHours: 16, cover: true, pose: { target: { x: 450, y: 10, z: 0 }, distance: 260, azimuth: 2.55, polar: 1.3 } },
 ]

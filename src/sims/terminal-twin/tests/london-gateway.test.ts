@@ -12,7 +12,9 @@ import { footprintPoint, type Footprint } from '../modules/meshPainter'
 import { planOf } from '../modules/planModel'
 import { applyOverrides } from '../scenario/overrides'
 import { placeOf, TERMINAL_CATALOGUE } from '../terminals/catalogue'
-import { landHeight } from '../terminals/london-gateway/landscape'
+import { coastGeometry } from '../terminals/london-gateway/coast'
+import { CANVEY, CORYTON_POINT } from '../terminals/london-gateway/coastData'
+import { drawnLandHeight, landHeight } from '../terminals/london-gateway/landscape'
 import { BARE_PLOTS, BYPASS, DHL, OCEAN_BOULEVARD, PARK_HEADING, ROADS, SHEDS, TANKS, THAMES_HAVEN, UPS, WOOD, type Line, type Spot } from '../terminals/london-gateway/mapData'
 import { distanceTo, inside, smooth } from '../terminals/london-gateway/paint'
 import { estateGeometry } from '../terminals/london-gateway/estate'
@@ -253,6 +255,51 @@ describe('the land round London Gateway', () => {
 
   it('costs no more to draw than a tenth over the invented estate it replaced', () => {
     expect(estate.buildings.index!.count / 3).toBeLessThan(33_800) // was 30,666
+  })
+})
+
+describe('the coast downstream of London Gateway', () => {
+  const coast = coastGeometry()
+  const cornersOf = (geometry: THREE.BufferGeometry) => {
+    const at = geometry.getAttribute('position')
+    return Array.from({ length: at.count }, (_, i) => [at.getX(i), at.getY(i), at.getZ(i)] as const)
+  }
+
+  it('keeps Canvey an island: water all round it, and the river open past its south shore', () => {
+    for (const [x, z] of CANVEY) expect(landHeight(x, z), `mainland at ${x}, ${z}`).toBeLessThan(-1)
+    for (const [x, z] of [[-3200, 500], [-1450, 1900], [-7500, 1700], [-4700, -800]]) {
+      expect(landHeight(x!, z!)).toBeLessThan(-2.5)
+      expect(inside(CANVEY, x!, z!) || inside(CORYTON_POINT, x!, z!)).toBe(false)
+    }
+  })
+
+  it('stands every house and tank on land', () => {
+    const wet = cornersOf(coast.canvey).filter(([x, y, z]) => y > 3 && ![CANVEY, CORYTON_POINT].some((land) => inside(land, x, z)))
+    expect(wet).toEqual([])
+    // eaves 3.2 or 5.6 m and a roof of up to 4 m: none buried, none in the air, none in a creek
+    const downs = cornersOf(coast.downs)
+    const above = downs.map(([x, y, z]) => y - drawnLandHeight(x, z))
+    expect(Math.max(...above)).toBeLessThan(13)
+    expect(downs.filter(([x, , z]) => drawnLandHeight(x, z) < -2.5)).toEqual([])
+    // the first four corners of a house are a wall: two at its foot, two at its eaves
+    const house = 16 + 14
+    expect(downs.length % house).toBe(0)
+    for (let i = 0; i < downs.length; i += house) {
+      const walls = above.slice(i, i + 16)
+      expect(Math.max(...walls), `buried at ${downs[i]}`).toBeGreaterThan(1)
+      for (const j of [0, 1, 4, 5, 8, 9, 12, 13]) expect(walls[j], `in the air at ${downs[i + j]}`).toBeLessThan(0.3)
+    }
+  })
+
+  it('keeps the houses of Canvey off the sea wall', () => {
+    const wall = [...CANVEY, CANVEY[0]!]
+    const houses = cornersOf(coast.canvey).filter(([x, y, z]) => y > 3 && x < -4600 && z > -150 && distanceTo(wall, x, z) < 20)
+    expect(houses).toEqual([])
+  })
+
+  it('stays cheap: a backdrop, drawn whole whenever a corner of it is in view', () => {
+    expect(coast.canvey.index!.count / 3).toBeLessThan(24_000)
+    expect(coast.downs.index!.count / 3).toBeLessThan(15_000)
   })
 })
 

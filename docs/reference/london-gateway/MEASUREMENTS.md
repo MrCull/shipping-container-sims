@@ -151,3 +151,9 @@ Derived: 1.78 TEU per box, 23% twenties, 3% of inbound boxes empty, 43% of outbo
 - DHL: 42 m high in the taller half (published). Lower half 24 m, UPS 14 m and most other sheds: estimated.
 - Coryton power station: two chimneys 55 m high (published); its air-cooled condenser stands on legs about 20 m high (estimated).
 - The land between the yard and Coryton (Thames Haven) holds no tanks. The nearest are the 23 of Shell Haven, north of the yard's east end.
+
+## The coast downstream (added for the scenery)
+
+- © OpenStreetMap contributors, Open Database License, read 1 January 2027; the reduced tables are in `src/sims/terminal-twin/terminals/london-gateway/coastData.ts`.
+- Canvey Island lies 2.2 to 9.5 km east of the quay's middle (scene x -1370 to -8660) and its south shore reaches up to 490 m farther into the river than the line of the quay. Holehaven Creek parts it from Coryton.
+- Streets of houses: squares of 250 m with at least 350 m of residential street (500 m on the mainland), each with its main direction. The houses themselves, and every height, are estimated.

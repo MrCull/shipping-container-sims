@@ -19,7 +19,7 @@ const ENGINE_PURITY = [
 // The data half of a terminal (#594) is what headless code reads: every file in terminals/ but the looks, which may use Three.js.
 // So a new file is checked from the start; a new scenery file has to be named here.
 const TERMINAL_DATA = ['src/sims/terminal-twin/terminals/**/*.ts']
-const TERMINAL_LOOKS = ['{looks,pictures,sceneryTypes}', '*/{scenery,landscape,estate,logisticsPark,eastSide,paint,northSide,townscape}'].map((name) => `src/sims/terminal-twin/terminals/${name}.ts`)
+const TERMINAL_LOOKS = ['{looks,pictures,sceneryTypes}', '*/{scenery,landscape,estate,logisticsPark,eastSide,coast,paint,northSide,townscape}'].map((name) => `src/sims/terminal-twin/terminals/${name}.ts`)
 const NO_TERMINALS = { group: ['**/terminals/**'], message: 'engine/ and scenario/ know no terminal: terminals/ builds on them.' }
 const NO_LOOKS = { group: ['**/looks', '**/pictures', '**/scenery', '**/sceneryTypes', '**/modules/**'], message: 'Terminal data stays free of 3D and browser code. A scenery file is named in TERMINAL_LOOKS (eslint.config.js).' }
 

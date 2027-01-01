@@ -160,7 +160,7 @@ export const OLD_JETTY: { deck: Line; approach: Line; walkway: Line } = {
   walkway: [[-678, 112], [-775, 131], [-865, 86], [-901, 90]],
 }
 
-/** The shoreline from Coryton to the quay, east to west. The notch is the mouth of Holehaven Creek. */
+/** The shoreline from Holehaven Creek's side of Coryton to the quay, east to west; farther east see `coastData.ts`. The notch is the mouth of Holehaven Creek. */
 export const EAST_SHORE: Line = [
-  [-1595, 113], [-1329, 123], [-1240, 146], [-1093, 405], [-1040, 455], [-1010, 358], [-957, 315], [-846, 280], [-694, 233], [-596, 188], [-554, 161], [-368, 93], [-237, 41], [-164, 45], [-87, 72],
+  [-1093, 405], [-1040, 455], [-1010, 358], [-957, 315], [-846, 280], [-694, 233], [-596, 188], [-554, 161], [-368, 93], [-237, 41], [-164, 45], [-87, 72],
 ]
