@@ -7,6 +7,7 @@ import { defineComponent, h } from 'vue'
 import GuideDialog from '../../components/modals/GuideDialog.vue'
 import SetupDialog from '../../components/modals/SetupDialog.vue'
 import { useTwinShortcuts } from '../../composables/useTwinShortcuts'
+import { GUIDE_SECTIONS, type GuideSection } from '../../modules/guideSections'
 import { useTwinStore } from '../../store/twinStore'
 
 let pinia: Pinia
@@ -59,5 +60,39 @@ describe('guide dialog', () => {
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[data-testid=tt-guide]').exists()).toBe(false)
     expect(wrapper.find('[data-testid=tt-home]').exists()).toBe(true)
+  })
+
+  it('opens from Settings at the part about the open settings and gives them back as they were (#651)', async () => {
+    await wrapper.get('[data-testid=tt-guide-close]').trigger('click')
+    await wrapper.get('[data-testid=tt-home-settings]').trigger('click')
+    await wrapper.get('[data-testid=tt-setup-tab-advanced]').trigger('click')
+    await wrapper.get('input[name=end-hours]').setValue('5')
+    const seen: string[] = []
+    const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this.id) })
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
+    for (const section of Object.keys(GUIDE_SECTIONS) as GuideSection[]) {
+      const link = wrapper.get<HTMLButtonElement>(`[data-testid=tt-guide-link-${section}]`)
+      link.element.focus()
+      await link.trigger('click')
+      expect(seen.pop()).toBe(`guide-${GUIDE_SECTIONS[section]}`)
+      expect(wrapper.find(`[data-testid=tt-guide-body] [id="guide-${GUIDE_SECTIONS[section]}"]`).exists()).toBe(true)
+      ;(document.activeElement as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await wrapper.vm.$nextTick()
+      expect(wrapper.find('[data-testid=tt-guide]').exists()).toBe(false)
+      expect(document.activeElement).toBe(link.element)
+      expect(focus.mock.lastCall, 'the settings stay scrolled where they were').toEqual([{ preventScroll: true }])
+    }
+    spy.mockRestore()
+    focus.mockRestore()
+    expect(wrapper.get<HTMLInputElement>('input[name=end-hours]').element.value).toBe('5')
+    expect(wrapper.get('[data-testid=tt-setup-tab-advanced]').attributes('aria-selected')).toBe('true')
+    expect(useTwinStore().hasScenario).toBe(false)
+  })
+
+  it('the ordinary Guide button opens it at the top, also after a link to a part', async () => {
+    const store = useTwinStore()
+    store.setGuideOpen(true, 'vessels')
+    store.setGuideOpen(true)
+    expect(store.guideSection).toBeNull()
   })
 })

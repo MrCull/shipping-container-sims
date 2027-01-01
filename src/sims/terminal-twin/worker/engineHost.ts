@@ -29,15 +29,18 @@ import {
   hatchChangeOf,
   summarizeEvent,
   DEFAULT_CHECKPOINT_S,
+  type BreakpointHit,
   type Checkpoint,
   type CustodyChange,
   type DashboardData,
   type Delta,
   type EngineInfo,
+  type EventSummary,
   type MotionPlan,
   type QueryKind,
   type ReplayResult,
   type WorkerReply,
+  type ShownPoint,
   type WorkerRequestMessage,
 } from './protocol'
 
@@ -141,6 +144,8 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   /** Containers created during the run that the scene has been told about. */
   const announced = new Set<string>()
   let breakpoints: Breakpoint[] = []
+  /** The breakpoint the engine stands at; null once it has gone on. */
+  let standing: BreakpointHit | null = null
   /** Rewind points of the current timeline (TT-17). */
   let checkpoints: Checkpoint[] = []
   let checkpointS = DEFAULT_CHECKPOINT_S
@@ -157,8 +162,44 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   function stopAtBreakpoint(ev: EngineEvent): boolean {
     const bp = firstBreakpointHit(breakpoints, ev)
     if (!bp) return false
-    delta.breakpoint = { breakpointId: bp.id, event: summarizeEvent(ev) }
+    standing = delta.breakpoint = { breakpointId: bp.id, event: summarizeEvent(ev) }
     return true
+  }
+
+  /** The first event of a type after the displayed one that the engine has already processed (it runs ahead of the display). */
+  function passedEvent(s: Simulation, type: EngineEvent['type'], after: ShownPoint): EngineEvent | null {
+    const log = s.eventLog()
+    let i = log.length
+    while (i > 0 && log[i - 1].t > after.t) i--
+    if (after.eventId !== null) {
+      // at one instant several events can match: go on behind the one shown last
+      let k = i
+      while (k > 0 && log[k - 1].t === after.t && log[k - 1].id !== after.eventId) k--
+      if (k > 0 && log[k - 1].id === after.eventId) i = k
+    }
+    for (; i < log.length; i++) if (log[i].type === type) return log[i]
+    return null
+  }
+
+  async function runToEvent(type: EngineEvent['type'], after: ShownPoint): Promise<EventSummary | null> {
+    const s = requireSim()
+    const passed = passedEvent(s, type, after)
+    // the look-ahead stopped at a breakpoint the display has not reached: it still counts, for this run or for Play after it
+    const ahead = standing && standing.event.t > after.t && standing.event.id !== passed?.id ? standing : null
+    if (ahead) delta.breakpoint = ahead
+    if (passed) return summarizeEvent(passed)
+    if (ahead) return null
+    standing = null
+    let found: EngineEvent | null = null
+    await s.runUntilAsync({
+      predicate: (ev) => {
+        if (ev.type !== type) return stopAtBreakpoint(ev)
+        found = ev
+        return true
+      },
+    })
+    compactDelta()
+    return found && summarizeEvent(found)
   }
 
   function observe(ev: EngineEvent): void {
@@ -383,6 +424,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
 
   function start(config: ScenarioConfig, seed: number): void {
     // the browser checks invariants by sweeps only (#252): per-event checking was the largest engine cost; "strict checks" restores it
+    standing = null
     sim = createSimulation(config, {}, { seed, invariants: { perEvent: strictChecks } })
     loaded = { config, seed }
     yardAges = startAges(sim.query)
@@ -490,19 +532,25 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return null
       case 'advance':
         // Async variant: awaits Promise handlers (pause mode) instead of stalling the horizon.
+        standing = null
         return requireSim().runUntilAsync({ time: req.to, predicate: stopAtBreakpoint })
       case 'run': {
+        standing = null
         const result = await requireSim().runUntilAsync({ ...req.condition, predicate: stopAtBreakpoint })
         compactDelta()
         return result
       }
+      case 'runToEvent':
+        return runToEvent(req.type, req.after)
       case 'step': {
+        standing = null
         const ev = requireSim().step()
         if (ev) stopAtBreakpoint(ev)
         return ev ? summarizeEvent(ev) : null
       }
       case 'setBreakpoints': {
         breakpoints = req.breakpoints.map((b) => ({ ...b }))
+        if (!breakpoints.some((b) => b.id === standing?.breakpointId)) standing = null
         return null
       }
       case 'inject': {

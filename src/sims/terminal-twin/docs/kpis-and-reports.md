@@ -268,7 +268,7 @@ shc, stsProductivity, boxWaits }`. Exit 0, 1 on an engine error, 2 usage. Exampl
 
 ## Final report and dashboard (pointer)
 
-The final report panel (`components/FinalReport.vue` and the cards in `components/report/`: end reason, unfinished work, baseline, longest waits, run summary, highlights, headline, cranes, vessels, TOS-handler
+The final report panel (`components/FinalReport.vue` and the cards in `components/report/`: end reason, unfinished work, baseline, shuttle driving, truck bookings and visits, longest waits, run summary, highlights, headline, cranes, vessels, TOS-handler
 table, export buttons), the KPI strip (`components/KpiStrip.vue`, `modules/kpiStrip.ts`) and the dashboard tab (charts per
 `modules/dashboardModel.ts#KPI_GROUPS`, yard heatmap, Gantt from `buildTimeline`, lazy ECharts) are documented in
 [browser-host.md](browser-host.md). The worker queries are `kpiSeries`, `kpiHeadline`, `longestWaits`, `dashboard` and the `export`

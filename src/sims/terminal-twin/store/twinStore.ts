@@ -43,6 +43,9 @@ import { DEFAULT_SCENARIO_NAME } from '../terminals/catalogue'
 import { startDateOf } from '../modules/startDate'
 import { readLastScenario } from '../modules/lastScenario'
 import { figuresOfRun, type RunFigures } from '../modules/runFigures'
+import type { GuideSection } from '../modules/guideSections'
+import { hasRoadTrucks } from '../modules/viewPresets'
+import { RUN_TO_EVENTS, type RunToEvent } from '../modules/runToEvents'
 import { trucksLeaving } from '../modules/unfinishedWork'
 import { NO_OVERLAYS, type OverlayState } from '../modules/overlays'
 import type { RenderedLivery, SceneStats } from '../modules/sceneRenderer'
@@ -165,6 +168,8 @@ const RECENT_EVENTS_CAP = FEED_BUFFER_CAP
 /** Below this window width (CSS px) the event feed and the inspector are not open together: they would leave the 3D view a strip. */
 const TWO_SIDE_PANELS_PX = 1100
 const TOAST_MS = 1600
+/** The final report opens with this one: time to read both. */
+const NOT_REACHED_TOAST_MS = 8000
 const KPI_POLL_MS = 1000
 
 /** localStorage, or null where it is unavailable (private mode, blocked, tests). */
@@ -266,6 +271,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   const helpOpen = ref(false)
   /** The user guide (`docs/user-guide.md`), over the start screen or a run. */
   const guideOpen = ref(false)
+  /** The part the guide opens at; null at the top. */
+  const guideSection = ref<GuideSection | null>(null)
   const toast = ref<{ id: number; text: string } | null>(null)
   let toastTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -705,6 +712,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
       clearInspectedEvent()
       clearTapped()
       following.value = false
+      followNextPending.value = false
       hasScenario.value = true
       cues.reset()
       sounds.reset()
@@ -774,6 +782,16 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   function runToNextDeparture() {
     if (runEnded.value) return Promise.resolve(null)
     return run(() => ctl().runToNextDeparture().then((r) => (void refreshKpis(), r)))
+  }
+
+  /** Run to the next event of a kind (#643): stops paused with the event in the inspector, or says what came first. */
+  async function runToNextEvent(event: RunToEvent): Promise<void> {
+    if (runEnded.value) return
+    const c = ctl()
+    const found = await run(() => c.runToEvent(RUN_TO_EVENTS[event]))
+    void refreshKpis()
+    if (found) return inspectEvent(found.id)
+    showToast(c.breakHit ? 'runTo.breakpointFirst' : 'runTo.notReached', { event: t(`runTo.event.${event}`) }, NOT_REACHED_TOAST_MS)
   }
 
   function setOverlays(next: Partial<OverlayState>): OverlayState {
@@ -1177,7 +1195,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     return ev
   }
 
-  function showToast(key: MessageKey, params?: MessageParams): void {
+  function showToast(key: MessageKey, params?: MessageParams, ms = TOAST_MS): void {
     const id = (toast.value?.id ?? 0) + 1
     toast.value = { id, text: t(key, params) }
     if (toastTimer) clearTimeout(toastTimer)
@@ -1185,7 +1203,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     banner.value = null
     toastTimer = setTimeout(() => {
       if (toast.value?.id === id) toast.value = null
-    }, TOAST_MS)
+    }, ms)
   }
 
   function toggleFollow(): void {
@@ -1215,12 +1233,12 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /**
    * "Follow next truck" (button, N, dev API): select the next truck to arrive at or after the display time and follow it
    * through the gate, its stall and out. Returns its id, or null when none is known yet (the request stays pending and
-   * resolves as the engine runs on) or the terminal has no landside.
+   * resolves as the engine runs on) or no truck can come (`hasRoadTrucks`).
    */
   function followNextTruck(): string | null {
     const c = controller
     if (!c?.model) return null
-    if (!c.model.landside) {
+    if (!hasRoadTrucks(c.model.config)) {
       showToast('followNext.unavailable')
       return null
     }
@@ -1240,7 +1258,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     helpOpen.value = open
   }
 
-  function setGuideOpen(open: boolean): void {
+  function setGuideOpen(open: boolean, section: GuideSection | null = null): void {
+    guideSection.value = section
     guideOpen.value = open
     if (open) helpOpen.value = false
   }
@@ -1383,6 +1402,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     dashboardRendered,
     helpOpen,
     guideOpen,
+    guideSection,
     previewingSound,
     enabledSamples,
     sounds,
@@ -1415,6 +1435,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     togglePause,
     runTo,
     runToNextDeparture,
+    runToNextEvent,
     select,
     setDisplay,
     strictChecks,

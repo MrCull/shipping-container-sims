@@ -8,7 +8,7 @@ import { fixtures } from '../scenario/fixtures'
 import { presets, TTI_PRESET_NAME } from '../terminals/presets'
 import type { ScenarioConfig } from '../scenario/types'
 import { SHORTCUT_HELP, shortcutFor } from '../modules/shortcuts'
-import { VIEW_PRESETS, viewPresetPose } from '../modules/viewPresets'
+import { hasRoadTrucks, VIEW_PRESETS, viewPresetPose, viewsOf } from '../modules/viewPresets'
 
 const cases: [string, () => ScenarioConfig][] = [
   ['TTI preset', () => presets[TTI_PRESET_NAME]()],
@@ -94,5 +94,25 @@ describe('view preset shortcuts', () => {
     const actions = SHORTCUT_HELP.map((r) => r.action)
     for (const a of ['shortcuts.viewQuay', 'shortcuts.viewYard', 'shortcuts.viewGate', 'shortcuts.viewOverview']) expect(actions).toContain(a)
     expect(shortcutFor({ ...key('k'), ctrlKey: true })).toBeNull()
+  })
+})
+
+describe('what a scenario has to look at (#650)', () => {
+  it('goes by the configuration, and agrees with the poses the camera has', () => {
+    const cases = [
+      ['tracer-1sts-10-boxes', ['quay', 'overview'], false],
+      ['rehandle-random-yard', ['quay', 'yard', 'overview'], false],
+      ['truck-gate-queue', ['quay', 'yard', 'gate', 'overview'], true],
+      ['train-in-and-out', null, null],
+    ] as const
+    for (const [name, views, trucks] of cases) {
+      const config = fixtures[name]
+      if (views) expect(viewsOf(config), name).toEqual(views)
+      if (trucks !== null) expect(hasRoadTrucks(config), name).toBe(trucks)
+      const model = new SceneModel(config, config.seed)
+      expect(viewsOf(config), name).toEqual(VIEW_PRESETS.filter((v) => viewPresetPose(model, v) !== null))
+    }
+    // as the engine settles it: no trucks without the yard cranes that serve them
+    for (const subsystems of [{ landside: 'off' }, { asc: 'off' }, { yard: 'off' }] as const) expect(hasRoadTrucks({ ...fixtures['truck-gate-queue'], subsystems }), JSON.stringify(subsystems)).toBe(false)
   })
 })

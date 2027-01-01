@@ -7,7 +7,7 @@ import { useThemeStore } from '../../store/themeStore'
 import { useTwinStore } from '../../store/twinStore'
 import { loadScenery } from '../../terminals/looks'
 import { menuArt } from '../../terminals/pictures'
-import { presetCopy, scenarioDisplayName, scenarioDurationS, scenarioStats } from '../../modules/scenarioPicker'
+import { presetCopy, scenarioDisplayName, runLengthOf, runLengthText, scenarioStats } from '../../modules/scenarioPicker'
 import {
   DAY_NAMES, DEFAULT_SCENARIO_NAME, placeOf, presetOf, TERMINAL_CATALOGUE, terminalReady, versionOf, versionReady,
   type CatalogueScenario, type CatalogueTerminal, type CatalogueVersion, type DayId,
@@ -73,11 +73,12 @@ const facts = computed(() => {
   if (!config) return []
   const stats = scenarioStats(config)
   const n = (v: number) => store.fmt.number(v, 0)
+  const length = runLengthOf(config)
   return [
     { id: 'vessels', label: t('home.fact.vessels'), value: n(stats.vessels) },
     { id: 'sts', label: t('home.fact.sts'), value: n(stats.sts) },
     { id: 'blocks', label: t('home.fact.blocks'), value: n(stats.blocks) },
-    { id: 'hours', label: t('home.fact.hours'), value: n(Math.max(1, Math.round(scenarioDurationS(config) / 3600))) },
+    { id: 'length', label: t(length.estimated ? 'home.fact.lengthEstimate' : 'home.fact.length'), value: length.estimated ? t('home.fact.about', { duration: runLengthText(length, store.fmt) }) : runLengthText(length, store.fmt) },
   ]
 })
 

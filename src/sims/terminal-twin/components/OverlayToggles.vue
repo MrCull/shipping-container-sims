@@ -7,7 +7,7 @@ import { useHudMenu } from '../composables/useHudMenu'
 import { useHudStore } from '../store/hudStore'
 import type { OverlayState } from '../modules/overlays'
 import { t, type MessageKey } from '../i18n/messages'
-import type { ViewPresetName } from '../modules/viewPresets'
+import { hasRoadTrucks, viewsOf, type ViewPresetName } from '../modules/viewPresets'
 
 const store = useTwinStore()
 const hud = useHudStore()
@@ -22,8 +22,8 @@ const toggles: { key: keyof OverlayState; label: MessageKey; title: MessageKey }
   { key: 'labels', label: 'overlays.labels', title: 'overlays.labelsHint' },
 ]
 
-/** The trains have a view only where they come (#564). */
-const views = computed(() => ALL_VIEWS.filter((v) => v.preset !== 'trains' || store.config?.rail))
+/** Only the views this scenario has (#650); all of them until one is loaded. */
+const views = computed(() => ALL_VIEWS.filter((v) => !store.config || viewsOf(store.config).includes(v.preset)))
 const ALL_VIEWS: { preset: ViewPresetName; label: MessageKey; title: MessageKey }[] = [
   { preset: 'quay', label: 'view.quay', title: 'view.quayHint' },
   { preset: 'yard', label: 'view.yard', title: 'view.yardHint' },
@@ -133,6 +133,7 @@ function toggleGatehouse(): void {
       :key="item.preset"
       type="button"
       class="toggle view place"
+      :class="{ wide: views.length === 2 }"
       :data-testid="`tt-view-${item.preset}`"
       :title="t(item.title)"
       @click="store.setViewPreset(item.preset)"
@@ -140,6 +141,7 @@ function toggleGatehouse(): void {
       {{ t(item.label) }}
     </button>
     <button
+      v-if="!store.config || hasRoadTrucks(store.config)"
       type="button"
       class="toggle view"
       :class="{ on: store.followNextPending }"
@@ -344,6 +346,10 @@ function toggleGatehouse(): void {
   .overlays > .place {
     grid-column: span 1;
     order: -1;
+  }
+
+  .overlays > .place.wide {
+    grid-column: span 2;
   }
 
   /* its panel hangs from its right edge */

@@ -2,7 +2,7 @@
  * Event inspector model (TT-18): what the debugger shows for one engine event.
  * Pure TS; the component formats it through the message catalogue.
  */
-import type { EngineEvent } from '../engine'
+import type { EngineEvent, EventOf, YardAllocationRequest } from '../engine'
 
 export type SubjectKind = 'container' | 'equipment' | 'vessel' | 'job'
 
@@ -24,6 +24,10 @@ export interface DecisionView {
   message: string | null
   requestJson: string | null
   replyJson: string | null
+  /** The event itself once it is resolved, to copy it or look into the request; only turned into text when asked. */
+  resolved: EventOf<'DecisionResolved'> | null
+  /** The yard request of a `yardAllocation` decision, requested or resolved (#645). */
+  yardRequest: YardAllocationRequest | null
 }
 
 export interface EventDescription {
@@ -65,6 +69,8 @@ export function describeEvent(event: EngineEvent): EventDescription {
       message: typeof p.message === 'string' ? p.message : null,
       requestJson: 'request' in p ? pretty(p.request) : null,
       replyJson: 'reply' in p ? pretty(p.reply) : null,
+      resolved: event.type === 'DecisionResolved' ? event : null,
+      yardRequest: event.type !== 'DecisionFailed' && event.payload.decisionPoint === 'yardAllocation' ? event.payload.request : null,
     }
     delete payload.request
     delete payload.reply
@@ -80,4 +86,10 @@ export function describeEvent(event: EngineEvent): EventDescription {
     payloadJson: pretty(payload),
     decision,
   }
+}
+
+/** One resolved decision as JSON (#644), under the event's own field names. A fallback reply says so in `outcome` and `handler`. */
+export function decisionJson({ t, payload }: EventOf<'DecisionResolved'>): string {
+  const { decisionPoint, version, correlationId, handler, outcome, request, reply } = payload
+  return pretty({ decisionPoint, version, correlationId, t, handler, outcome, request, reply })
 }

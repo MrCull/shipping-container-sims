@@ -9,6 +9,7 @@ import { writeLastScenario } from '../../modules/lastScenario'
 import { menuArt } from '../../terminals/pictures'
 import { scenarioDisplayName } from '../../modules/scenarioPicker'
 import { SETUP_TABS, setupIssues, tabOfCheckKey, tabsWithIssues, type SetupTab } from '../../modules/setupTabs'
+import GuideLink from '../setup/GuideLink.vue'
 import SettingsChanges from '../setup/SettingsChanges.vue'
 import ScenarioPicker from '../setup/ScenarioPicker.vue'
 import ScenarioDetail from '../setup/ScenarioDetail.vue'
@@ -301,6 +302,11 @@ function onTabKey(e: KeyboardEvent, id: SetupTab): void {
               <TtIcon name="warn" /> {{ w.message }}
             </li>
           </ul>
+
+          <GuideLink
+            v-if="id !== 'scenario'"
+            :section="id"
+          />
 
           <ScenarioPicker
             v-if="id === 'scenario'"

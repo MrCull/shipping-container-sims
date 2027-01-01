@@ -131,6 +131,8 @@ export class TwinController {
   /** A breakpoint the engine has stopped at but the display has not reached yet (look-ahead). */
   private pendingBreak: BreakpointHit | null = null
   private breakpoints: Breakpoint[] = []
+  /** The event the last `runToEvent` stopped at, to go on behind it. */
+  private shownEvent: EventSummary | null = null
   /** Sim s per worker wall s, smoothed over about a second of look-ahead requests; null until one has been measured. */
   engineRate: number | null = null
   /** Size (sim s) of the last look-ahead request, and what it cost (ms). */
@@ -256,6 +258,7 @@ export class TwinController {
     this.paused = true
     this.breakHit = null
     this.pendingBreak = null
+    this.shownEvent = null
     this.pendingSlices = []
     this.pendingInfo = null
     this.engineRate = null
@@ -362,12 +365,12 @@ export class TwinController {
     this.breakHit = null
   }
 
-  private async flatOut<T>(req: WorkerRequest, displayAt: (info: EngineInfo) => number): Promise<T> {
+  private async flatOut<T>(req: WorkerRequest, displayAt: (info: EngineInfo, result: T) => number): Promise<T> {
     this.busy = true
     try {
       const res = await this.call<T>(req)
       if (!res) throw new Error('Scenario was replaced during the run')
-      this.displayTime = Math.max(this.displayTime, Math.min(displayAt(res.info), this.limit))
+      this.displayTime = Math.max(this.displayTime, Math.min(displayAt(res.info, res.result), this.limit))
       this.settleBreak()
       return res.result
     } finally {
@@ -390,6 +393,21 @@ export class TwinController {
     this.breakHit = null
     this.pendingBreak = null
     return this.flatOut<RunResult>({ op: 'run', condition: { eventType: 'VesselDeparted' } }, (info) => info.now)
+  }
+
+  /**
+   * "Run to… next <event>" (#643): show the next event of a type after the displayed time, paused. Null when a breakpoint
+   * (then `breakHit` is set) or the end of the run came first.
+   */
+  async runToEvent(type: EventType): Promise<EventSummary | null> {
+    if (!this.info) throw new Error('No scenario loaded')
+    this.paused = true
+    this.breakHit = null
+    this.pendingBreak = null
+    const eventId = this.shownEvent?.t === this.displayTime ? this.shownEvent.id : null
+    // the engine may already be past the event, or past the breakpoint it stands at: show that instant, not the engine's
+    this.shownEvent = await this.flatOut<EventSummary | null>({ op: 'runToEvent', type, after: { t: this.displayTime, eventId } }, (info, found) => found?.t ?? this.pendingBreak?.event.t ?? info.now)
+    return this.shownEvent
   }
 
   /** Dev API: run flat out until a condition, then pause at the engine time. */
