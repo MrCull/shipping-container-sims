@@ -12,7 +12,7 @@ import { minFutureRehandles, nearestValidRehandle } from './rehandleStrategies'
 import { balancedAscDispatch, preRetrievalDispatch, watersideFirstDispatch } from './ascStrategies'
 import { groupedSlot, nearestWtpSlot, randomSlot, YARD_COST_DEFAULTS, type YardCostParams } from './yardStrategies'
 import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } from './emptyStrategies'
-import { LAND_WAIT_M_PER_S, TRAIN_M, leastLoadedBlockStall, leastUsedLane, longestWaitLandJob, lowestFreeLane, nearestLandJob, nearestToBoxStall, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
+import { LAND_WAIT_M_PER_S, TRAIN_M, type LandJobParams, leastLoadedBlockStall, leastUsedLane, longestWaitLandJob, lowestFreeLane, nearestLandJob, nearestToBoxStall, smoothTrainLandJob, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
 import { bookingOrder, fewestDigs } from './trainStrategies'
 import { justInTimeRelease, keepKAheadRelease } from './workPackageStrategies'
 import { asTodayPlan, bestFitBerth, equalBaysPlan, firstFitBerth } from './quayStrategies'
@@ -159,6 +159,15 @@ export interface DecisionPointStrategies<K extends DecisionPointId> {
 }
 
 export type StrategyRegistry = { [K in DecisionPointId]: DecisionPointStrategies<K> }
+
+/** Params shared by `nearest-job` and `smooth-train-priority` of the land-side carriers. */
+const LAND_JOB_PARAMS: Record<keyof LandJobParams, StrategyParamSpec> = {
+  WAIT_M_PER_S: { default: LAND_WAIT_M_PER_S, unit: 'm/s', description: "Metres of empty driving one second of a truck's waiting is worth.", min: 0, max: 1000 },
+  SPREAD_FILL_M: metres(SPREAD_FILL_M, 'Metres of road one unit of block fill is worth for a drop.', 1_000_000),
+  SPREAD_TRUCK_M: metres(SPREAD_TRUCK_M, 'Metres of road one busy landside pad of the block is worth.'),
+  TRAIN_M: metres(TRAIN_M, "Metres of empty driving a truck's box goes before a train's, and a late train's box before a truck's."),
+}
+const landJobParams = (p: StrategyParams): LandJobParams => ({ WAIT_M_PER_S: p.WAIT_M_PER_S, SPREAD_FILL_M: p.SPREAD_FILL_M, SPREAD_TRUCK_M: p.SPREAD_TRUCK_M, TRAIN_M: p.TRAIN_M })
 
 export const strategies: StrategyRegistry = {
   stsGroundPosition: {
@@ -394,13 +403,13 @@ export const strategies: StrategyRegistry = {
     strategies: {
       'nearest-job': tunable(
         "The idle carrier and box with the least empty driving, less 1 m per second the truck has stood; a drop goes to the landside pad of lowest cost, as `spread-drops`. A train's box waits for the trucks' until its train runs short of time.",
-        {
-          WAIT_M_PER_S: { default: LAND_WAIT_M_PER_S, unit: 'm/s', description: "Metres of empty driving one second of a truck's waiting is worth.", min: 0, max: 1000 },
-          SPREAD_FILL_M: metres(SPREAD_FILL_M, 'Metres of road one unit of block fill is worth for a drop.', 1_000_000),
-          SPREAD_TRUCK_M: metres(SPREAD_TRUCK_M, 'Metres of road one busy landside pad of the block is worth.'),
-          TRAIN_M: metres(TRAIN_M, "Metres of empty driving a truck's box goes before a train's, and a late train's box before a truck's."),
-        },
-        (params) => (msg) => nearestLandJob(msg.payload, { WAIT_M_PER_S: params.WAIT_M_PER_S, SPREAD_FILL_M: params.SPREAD_FILL_M, SPREAD_TRUCK_M: params.SPREAD_TRUCK_M, TRAIN_M: params.TRAIN_M }),
+        LAND_JOB_PARAMS,
+        (params) => (msg) => nearestLandJob(msg.payload, landJobParams(params)),
+      ),
+      'smooth-train-priority': tunable(
+        "`nearest-job`, but the priority of a train's box changes gradually, from `TRAIN_M` behind a truck's at 40 minutes of estimated time to spare to `TRAIN_M` before it at 20 minutes. Experimental: the curve is assumed, not measured. Without trains on these carriers it is `nearest-job`.",
+        LAND_JOB_PARAMS,
+        (params) => (msg) => smoothTrainLandJob(msg.payload, landJobParams(params)),
       ),
       'longest-wait': {
         description: 'The box of the truck that has stood longest, by the idle carrier nearest to it.',

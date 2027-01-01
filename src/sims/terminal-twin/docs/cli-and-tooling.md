@@ -151,11 +151,12 @@ smoke suite or another heavy run (printing `tt:experiment: waiting for heavy loc
 Under `BG_HEAVY_HELD=1` (inside `scripts/bg.sh run --heavy`) it does not take the lock again; without a `flock` binary it
 runs unlocked. Progress: one line per finished replicate, `N/M replicates done, K invalid, about X min left`.
 
-`report.json` is format `terminal-twin-experiment-report`, version 4 (version 2 added `guards`, version 3
-`expanded.warmUpS` and `warnings`, version 4 each replicate's `eventLogHash`). Provenance: `ENGINE_VERSION`, commit,
+`report.json` is format `terminal-twin-experiment-report`, version 5 (version 2 added `guards`, version 3
+`expanded.warmUpS` and `warnings`, version 4 each replicate's `eventLogHash`, version 5 `trains`:
+each train of the measured period in both runs of a pair). Provenance: `ENGINE_VERSION`, commit,
 Node, CPU, start and end time. Each replicate carries the `tt:run` command that reproduces it: running it prints the
 same `Event-log hash:` as the replicate's `eventLogHash` (`tests/experiment-cli.test.ts`). `report.md`: warm-up and
-horizon, verdict table, guards table, full KPI table, invalid and dropped replicates, notes, provenance, one `tt:run`
+horizon, verdict table, guards table, full KPI table, with rail a table of every train, invalid and dropped replicates, notes, provenance, one `tt:run`
 line per replicate. Exit codes: 0 completed with every replicate valid, 1 completed with at least one invalid
 replicate, 2 usage or validation error (unknown preset, fixture, KPI, decision point or strategy; a bad guard tolerance,
 `warmUpS` or `--jobs`; a missing or unreadable file) or a refused cost confirmation. Validation warnings (a yardStart
@@ -228,10 +229,11 @@ Experiment file (format `terminal-twin-experiment`, version 1):
   config could be compared on that KPI.
 - Every replicate runs with `asyncMode: 'pause'`, invariants `failFast: false` and `sweepEvery` 10000
   (`executeReplicateHeadless`).
-- KPI catalogue (`EXPERIMENT_KPIS`, read by `readExperimentKpis` from the headline KPIs, the `KpiReport` and the
-  invariant count). Higher is better: `grossMovesPerHour`, `netMovesPerHour`, `movesDone`, `vesselsDone`. Lower is
-  better: `meanVesselTurnaroundS` (berth to departure), `meanAnchorageWaitS`, `truckTurnaroundS`, `shcEmptyTravelRatio`,
-  `shcBusyPct`, `ascUtilisationPct` (less crane time for the same work), `rehandlesPerProductiveMove`, `equipmentIdleS`
+- KPI catalogue (`EXPERIMENT_KPIS`, read by `readExperimentKpis` from the headline KPIs, the `KpiReport`, the trucks
+  driving off and the invariant count; what each one counts: [experiments.md](experiments.md)). Higher is better: `grossMovesPerHour`,
+  `netMovesPerHour`, `movesDone`, `vesselsDone`, `trucksCompleted`, `trainMarginS`. Lower is
+  better: `meanVesselTurnaroundS` (berth to departure), `meanAnchorageWaitS`, `truckTurnaroundS`, `trucksOutstanding`,
+  `trainBoxesMissed`, `trainsUnfinished`, `shcEmptyTravelRatio`, `shcBusyPct`, `ascUtilisationPct` (less crane time for the same work), `rehandlesPerProductiveMove`, `equipmentIdleS`
   (decision-caused, summed over the decision points), `invariantViolations`. Every KPI is reported for every config.
   A KPI that is null for a replicate (subsystem absent) is not compared for that pair.
 - Guards (`guards`, optional): `{ "kpi", "tolerance": { "abs": n } | { "pct": n } }`; a percent tolerance is taken of

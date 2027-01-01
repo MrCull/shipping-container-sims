@@ -60,7 +60,8 @@ Each lift: `StackerAssigned`, `StackerPicked`, `StackerSetDown`, `StackerReady`.
 - **Digging out:** the call makes a retrieval `AscJob` with `landPad` and `trainId` and no `truckId`. It is dug out like an
   export, comes out after the trucks' boxes and never takes the last free landside pad of a block.
 - **Shuttles:** a train's box is a `LandJob` with `truckId: null` and `trainId`. `nearest-job` puts it 400 m behind a truck's
-  (`TRAIN_M`), and 400 m before it once the train has less than 30 min to spare (`trainSpareS`).
+  (`TRAIN_M`), and 400 m before it once the train has less than 30 min to spare (`trainSpareS`). `smooth-train-priority` (#655) goes from one
+  to the other in a straight line between 40 and 20 min.
 - **No shuttle rests in the row,** which is a way through: after setting a box down it drives on to its parking spot.
 - **Reach stackers** have a section each: equal parts of the row and the wagons beside it. Near a border only one works at a
   time (zone `rs:B<n>`). A lift reserves the row place's zone while the arm is out, so no shuttle drives under it.

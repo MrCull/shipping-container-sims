@@ -117,7 +117,7 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 | `rehandleTarget` | an export retrieval is blocked: where does the top blocker go in the same block | `blockId, jobId, containerId, size, from{slotId,...}, retrieval, blockersLeft, retrievalRank, candidates[{slotId, soonestRank, ...}], random` | `{ slotId \| null }` (null: retrieval stays blocked) | **`nearest-valid`** (default); `min-future-rehandles` | `rehandleStrategies.ts` | `subsystems/ascStorage.ts` `requestRehandleTarget` |
 | `gateLaneAssignment` | the truck at the head of the gate queue and at least one free inbound lane | `truckId, transaction, queueLength, waitedS, lanes[{laneId, index, free, processed}]` | `{ laneId \| null }` (null: stays queued) | **`lowest-free-lane`** (default); `least-used-lane` | `landsideStrategies.ts` | `subsystems/landside.ts` |
 | `transferStallSelection` | a truck is through the gate and at least one stall is free | `truckId, transaction, legs[{kind, purpose, blockId}], stalls[{stallId, blockId, occupiedBy, distanceM}], blockLoad, blockFill?` | `{ stallId \| null }` (null: held at the gate) | **`nearest-to-box`** (default); `spread-drops`; `least-loaded-block` | `landsideStrategies.ts` | `subsystems/landside.ts` `askStall` |
-| `landCarrierDispatch` (#577, only with `landside.handover`) | a shuttle that serves trucks is idle and a box can move between a truck and a landside pad (one request at a time) | `carriers[], jobs[{jobId, kind: drop\|pick, truckId, containerId, size, placeId, waitedS, pads[{padId, blockId, distanceM, fill? (a reefer beside racks, #565)}], emptyM{carrierId: m}}], blockFill, padsInUse` | `{ assignment: { carrierId, jobId, padId } \| null }` (null: nothing for now, idle shuttles park) | **`nearest-job`** (default); `longest-wait` | `landsideStrategies.ts` | `engine/subsystems/landCarriers.ts#pumpLandCarriers` |
+| `landCarrierDispatch` (#577, only with `landside.handover`) | a shuttle that serves trucks is idle and a box can move between a truck and a landside pad (one request at a time) | `carriers[], jobs[{jobId, kind: drop\|pick, truckId, containerId, size, placeId, waitedS, pads[{padId, blockId, distanceM, fill? (a reefer beside racks, #565)}], emptyM{carrierId: m}}], blockFill, padsInUse` | `{ assignment: { carrierId, jobId, padId } \| null }` (null: nothing for now, idle shuttles park) | **`nearest-job`** (default); `smooth-train-priority`, `longest-wait` | `landsideStrategies.ts` | `engine/subsystems/landCarriers.ts#pumpLandCarriers` |
 | `trainLoadPlan` (#564, only with `rail`) | the list of a train's booked boxes has closed | `trainId, wagonType, sections[] (per wagon, its stacker), boxes[{containerId, size, grossKg, blockId, blockers}]` | `{ places[{containerId, wagon, deck, slot}] }` in the order they are fetched; a box left out takes the next train | **`fewest-digs`** (default); `booking-order` | `trainStrategies.ts` | `engine/subsystems/trains.ts` |
 
 ### Strategy notes and tuning constants
@@ -176,7 +176,10 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
 - **landCarrierDispatch** (#577): `nearest-job` takes the shuttle and box with the least empty driving, less `WAIT_M_PER_S`
   (1 m) per second the truck has stood; a drop goes to the pad of lowest cost, with the terms of `spread-drops`.
   A train's box (#564, `train.spareS`) counts `TRAIN_M` (400 m)
-  extra, or as much less once its train has under 30 min to spare. `longest-wait` serves trucks strictly in the order they stood still. A pick has one pad: where its box stands.
+  extra, or as much less once its train has under 30 min to spare. `smooth-train-priority` (#655, experimental) is the same but for
+  that term: `TRAIN_M * clamp((spareS - 1800) / 600, -1, 1)`, so +400 m at 40 min, 0 at 30 min and -400 m at 20 min. `spareS` is an
+  estimate at the time of the request (checks and the lifts left of the busiest stacker taken off, whole seconds), not the final margin
+  of the KPI report. Trains served by tractors or cassettes ask `transferStallSelection` instead, so there it changes nothing. `longest-wait` serves trucks strictly in the order they stood still. A pick has one pad: where its box stands.
 - **trainLoadPlan** (#564): both strategies place the boxes with `engine/trainPlan.ts#placeOnTrain`, which spreads them evenly over the reach
   stackers; `fewest-digs` sorts them by the boxes above them first, so the ones that are sure to be ready come first.
 - **transferStallSelection**: `spread-drops` (#188): pick trucks as `nearest-to-box`; drop-only trucks take the lowest
@@ -214,10 +217,10 @@ the same handler as before, so event logs and goldens are unchanged. CLI: `tt:ru
 | `yardAllocation` | `grouped` | `OWN_BAY_BONUS_M` | 10 | m | 0 to 100,000 | bonus (subtracted) for opening a stack in a bay of this group |
 | `transferStallSelection` | `spread-drops` | `SPREAD_FILL_M` | 6000 | m | 0 to 1,000,000 | road distance one unit of block fill is worth (drop-only trucks) |
 | `transferStallSelection` | `spread-drops` | `SPREAD_TRUCK_M` | 60 | m | 0 to 100,000 | road distance one truck of the block is worth |
-| `landCarrierDispatch` | `nearest-job` | `WAIT_M_PER_S` | 1 | m/s | 0 to 1,000 | empty driving one second of a truck's waiting is worth |
-| `landCarrierDispatch` | `nearest-job` | `SPREAD_FILL_M` | 6000 | m | 0 to 1,000,000 | road distance one unit of block fill is worth (drops) |
-| `landCarrierDispatch` | `nearest-job` | `SPREAD_TRUCK_M` | 60 | m | 0 to 100,000 | road distance one busy landside pad of the block is worth |
-| `landCarrierDispatch` | `nearest-job` | `TRAIN_M` | 400 | m | 0 to 100,000 | empty driving a truck's box goes before a train's (and a late train's before a truck's) |
+| `landCarrierDispatch` | `nearest-job`, `smooth-train-priority` | `WAIT_M_PER_S` | 1 | m/s | 0 to 1,000 | empty driving one second of a truck's waiting is worth |
+| `landCarrierDispatch` | `nearest-job`, `smooth-train-priority` | `SPREAD_FILL_M` | 6000 | m | 0 to 1,000,000 | road distance one unit of block fill is worth (drops) |
+| `landCarrierDispatch` | `nearest-job`, `smooth-train-priority` | `SPREAD_TRUCK_M` | 60 | m | 0 to 100,000 | road distance one busy landside pad of the block is worth |
+| `landCarrierDispatch` | `nearest-job`, `smooth-train-priority` | `TRAIN_M` | 400 | m | 0 to 100,000 | empty driving a truck's box goes before a train's (and a late train's before a truck's) |
 | `cranePlan` | `hatch-clear` | `MIN_GAIN_S` | 1800 | s | 0 to 86,400 | predicted seconds a direction set must save over the as-today order |
 | `cranePlan` | `hatch-clear` | `MIN_GAIN_SHARE` | 0.1 | share | 0 to 1 | share of the as-today predicted cost a direction set must save |
 | `cranePlan` | `hatch-clear` | `PACE_SLOW_FACTOR` | 1.5 | factor | 1 to 10 | factor on the even, then the odd, cranes' predicted times in the two uneven pace cases |

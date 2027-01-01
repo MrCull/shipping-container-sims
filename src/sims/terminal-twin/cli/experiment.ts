@@ -4,23 +4,26 @@
  * `../experiment/`, which the browser shares (#653). No file or process work here beyond calling the executor; the CLI is
  * `experimentCli.ts`.
  *
- * Report format `terminal-twin-experiment-report` (version 2 added `guards`; version 3 added `expanded.warmUpS` and `warnings`).
+ * Report format `terminal-twin-experiment-report` (version 2 added `guards`; version 3 added `expanded.warmUpS` and `warnings`; version 4 added each replicate's
+ * `eventLogHash`; version 5 added `trains`).
  */
 import { arch, cpus } from 'node:os'
 import { ENGINE_VERSION } from '../engine'
 import { EXPERIMENT_KPIS, type KpiDirection } from '../experiment/kpis'
 import { ExperimentError, expandConfigs, planExperiment, type ExperimentConfig, type ExperimentFile, type ExperimentOptions, type ExperimentPlan } from '../experiment/plan'
 import { classify, executeReplicateHeadless, executeSafely, type ReplicatePlan, type ReplicateResult, type ReplicateStatus } from '../experiment/replicate'
+import { pairTrains, type TrainPair } from '../experiment/trains'
 import { compareReplicates, type Comparison, type ExperimentGuard, type GuardResult, type Verdict } from '../experiment/statistics'
 
 export * from '../experiment/kpis'
 export * from '../experiment/plan'
 export * from '../experiment/replicate'
 export * from '../experiment/statistics'
+export * from '../experiment/trains'
 export { mergePatch } from '../experiment/mergePatch'
 
 export const EXPERIMENT_REPORT_FORMAT = 'terminal-twin-experiment-report'
-export const EXPERIMENT_REPORT_VERSION = 4
+export const EXPERIMENT_REPORT_VERSION = 5
 
 export interface ExperimentReport {
   format: typeof EXPERIMENT_REPORT_FORMAT
@@ -56,6 +59,8 @@ export interface ExperimentReport {
   /** One entry per guard of the file, with a result per non-baseline config. */
   guards: (ExperimentGuard & { direction: KpiDirection; statuses: Record<string, GuardResult> })[]
   droppedSeeds: { config: string; seed: number; reason: string }[]
+  /** With rail: every train of the measured period in both runs of a pair; empty without, or when one side does not report its trains (an older commit, `--before`). */
+  trains: TrainPair[]
   notes: string[]
 }
 
@@ -185,6 +190,12 @@ export function assembleReport(
     primary: { kpi: file.primary.kpi, direction: EXPERIMENT_KPIS[file.primary.kpi].direction, verdicts },
     guards,
     droppedSeeds,
+    trains: pairTrains({
+      configs: names,
+      baseline,
+      seeds,
+      replicates: plan.replicates.map((p, i) => ({ config: p.config, seed: p.seed, trains: classify(results[i]) === 'ok' ? results[i].trains : undefined })),
+    }),
     notes,
   }
 }

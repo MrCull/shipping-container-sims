@@ -1,5 +1,6 @@
 /** The experiment KPI catalogue (spec #309): what each KPI is read from, its unit and which way is better. Runs in Node and in the browser (#653). */
 import type { HeadlineKpis, KpiReport } from '../engine'
+import { unfinishedWork } from '../modules/unfinishedWork'
 
 export type KpiDirection = 'higher' | 'lower'
 
@@ -7,6 +8,8 @@ export type KpiDirection = 'higher' | 'lower'
 export interface ReplicateKpiSource {
   headline: HeadlineKpis
   report: KpiReport
+  /** Trucks through the out gate that are still driving off: in the report's count of trucks here, though their visit is over. */
+  trucksLeaving: number
   invariantViolations: number
 }
 
@@ -67,6 +70,39 @@ export const EXPERIMENT_KPIS: Record<string, ExperimentKpi> = {
     direction: 'lower',
     description: 'Mean truck turnaround, arrival at the gate to gate-out',
     read: ({ headline }) => headline.truckTurnaroundS,
+  },
+  trucksCompleted: {
+    unit: 'trucks',
+    direction: 'higher',
+    description: 'Truck visits completed (out of the gate)',
+    read: ({ report }) => report.landside?.trucksOut ?? null,
+  },
+  trucksOutstanding: {
+    unit: 'trucks',
+    direction: 'lower',
+    description: 'Trucks that have arrived and are not out of the gate at the end: queued at the gate or past it. Bookings still to come do not count',
+    read: ({ report, trucksLeaving }) => {
+      const { trucks } = unfinishedWork(report, trucksLeaving)
+      return trucks && trucks.queued + trucks.past
+    },
+  },
+  trainBoxesMissed: {
+    unit: 'bookings',
+    direction: 'lower',
+    description: 'Boxes that missed the train they were booked on, over the trains that arrived (a box that misses two trains counts twice)',
+    read: ({ report }) => report.rail?.missed ?? null,
+  },
+  trainMarginS: {
+    unit: 's',
+    direction: 'higher',
+    description: 'Mean time the trains were ready before their deadline, below 0 for late. Only trains that got ready: read it with `trainsUnfinished`',
+    read: ({ report }) => meanOrNull(Object.values(report.rail?.trains ?? {}).map((t) => t.spareS)),
+  },
+  trainsUnfinished: {
+    unit: 'trains',
+    direction: 'lower',
+    description: 'Trains that arrived and are not ready to leave at the end, those that wait for their checks included',
+    read: ({ report, trucksLeaving }) => unfinishedWork(report, trucksLeaving).trains,
   },
   shcEmptyTravelRatio: {
     unit: 'ratio',

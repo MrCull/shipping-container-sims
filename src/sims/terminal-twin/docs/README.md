@@ -54,6 +54,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/pad-rows-report.md](reports/pad-rows-report.md) | A second row of WTP pads: moves per hour, overlaps and plan times with one row and two (engine 0.88.0). |
 | [reports/yard-crane-hoist-report.md](reports/yard-crane-hoist-report.md) | Yard cranes at the published hoist speed: quay crane pace against TTI's 28, where a crane's time goes, plan times (#571). |
 | [reports/bridge-forward-report.md](reports/bridge-forward-report.md) | The largest ships with the bridge forward: moves per hour, boom passes and drawing cost before and after (engine 0.89.0). |
+| [reports/experiment-train-priority-report.md](reports/experiment-train-priority-report.md) | A train's box against a truck's on shared shuttles: gradual or sudden priority, with five shuttles and with two (#655, engine 0.100.0). |
 | [reports/experiment-pad-selection-report.md](reports/experiment-pad-selection-report.md) | First measured experiment (#318): WTP pad selection `balanced` vs `nearest-box` on the TTI Algeciras baseline, paired over seeds. |
 
 ## Keeping these docs current

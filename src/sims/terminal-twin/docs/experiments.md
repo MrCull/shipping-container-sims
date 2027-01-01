@@ -28,6 +28,8 @@ Copy one of the checked-in examples in `experiments/`:
 
 | File | Question | Size |
 |---|---|---|
+| [`experiments/train-priority.json`](../experiments/train-priority.json) | `landCarrierDispatch` `smooth-train-priority` against `nearest-job` on the five shuttles that TTI Algeciras shares between trucks and trains. Slower reach stackers make the train short of time, and trucks come by appointment so that both runs of a seed get the same ones. Primary `trainMarginS`, guards `truckTurnaroundS` within 5 % and `trainsUnfinished`. Result: [report](reports/experiment-train-priority-report.md). | 2 configs x 10 seeds x 5 h |
+| [`experiments/train-priority-two-shuttles.json`](../experiments/train-priority-two-shuttles.json) | The same with two shuttles, which compete far more often (same report). | 2 configs x 10 seeds x 5 h |
 | [`experiments/pad-selection-baseline.json`](../experiments/pad-selection-baseline.json) | Strategy study: `wtpPadSelection` `balanced` (the preset's choice) against `nearest-box` on the TTI Algeciras baseline preset. Primary `grossMovesPerHour`, guard `truckTurnaroundS` within 5 %. | 2 configs x 10 seeds x (2 h warm-up + 24 h) |
 | [`experiments/peak-day-change.json`](../experiments/peak-day-change.json) | For `--before`: gross moves per hour on the peak day, guards on truck turnaround and SHC driving. | 2 sides x 8 seeds x 12 h |
 | [`experiments/london-pad-rows.json`](../experiments/london-pad-rows.json) | Strategy study: `wtpPadSelection` `balanced-stack-first` (the preset's choice) against `balanced` on London Gateway's peak day. | 2 configs x 8 seeds x (1 h warm-up + 4 h), about 20 minutes |
@@ -87,6 +89,11 @@ another primary KPI.
 | `meanVesselTurnaroundS` | s | lower | mean berth to departure over the vessels that departed |
 | `meanAnchorageWaitS` | s | lower | mean anchorage wait over the vessels allocated a berth |
 | `truckTurnaroundS` | s | lower | mean truck turnaround, arrival at the gate to gate-out, the queue included (`landside.totalTurnaroundS`; gate-in to gate-out alone is `landside.turnTimeS`) |
+| `trucksCompleted` | trucks | higher | truck visits completed: out of the gate (`landside.trucksOut`) |
+| `trucksOutstanding` | trucks | lower | trucks that have arrived and are not out of the gate at the end, in the queue or past it. Bookings still to come do not count |
+| `trainBoxesMissed` | bookings | lower | `rail.missed`: bookings that missed their train, over the trains that arrived. A box that misses two trains counts twice, so never add it to a number of trains |
+| `trainMarginS` | s | higher | mean of the trains' final margin, `deadlineS - readyAt`, negative for late. Only trains that got ready: a config can raise it by leaving a train unfinished, so read it with the next one and the **Trains** table |
+| `trainsUnfinished` | trains | lower | trains that arrived and are not ready at the end, those that wait for their checks included |
 | `shcEmptyTravelRatio` | ratio | lower | empty share of SHC travel, mean over the SHCs |
 | `shcBusyPct` | % | lower | share of time the SHCs spend moving (less driving for the same work) |
 | `ascUtilisationPct` | % | lower | ASC utilisation, mean over the ASCs (less crane time for the same work). Reads 0 after a measurement warm-up at engine 0.59.0 (known bug, [report](reports/experiment-pad-selection-report.md)) |
@@ -99,6 +106,8 @@ another primary KPI.
 - **Pairing.** For each config C and KPI, the per-seed difference is `d = C - baseline` over the seeds where both
   replicates are `ok` and the KPI is non-null. The same seed gives every STS and SHC the same random draws whatever the
   strategies (one **RNG stream** per source, #310), so most seed-to-seed noise cancels in `d`.
+- Truck arrivals are not paired in that way: what the yard can hand out decides a truck's draws, and so when the next one comes. A
+  trial about trucks should book them (`landside.appointments` in every config's `patch`), which fixes them at the start of the run.
 - **Interval.** n, mean of `d`, its SD and a 95% CI from Student's t with n - 1 degrees of freedom; plus the change
   against the baseline mean and each side's own mean and CI.
 - **Primary verdict.** **better** when the CI lies entirely on the KPI's good side of 0, **worse** when entirely on the
@@ -121,7 +130,7 @@ another primary KPI.
 - It takes the machine-wide heavy lock (as `scripts/bg.sh run --heavy`), so numbers are not skewed by a smoke suite.
   For a long study: `scripts/bg.sh run --heavy <log> pnpm run tt:experiment <file> --yes`, then `scripts/bg.sh wait <log>`.
 - Output (`--out DIR`, default `.tt-experiments/<timestamp>/`, gitignored): `report.json` (format
-  `terminal-twin-experiment-report`, version 4), `report.md` and `replicates/<config>/<seed>.summary.json`.
+  `terminal-twin-experiment-report`, version 5), `report.md` and `replicates/<config>/<seed>.summary.json`.
 - Exit code 0 when every replicate was valid (whatever the verdicts), 1 when any was invalid, 2 for a usage or
   validation error or a refused cost confirmation.
 

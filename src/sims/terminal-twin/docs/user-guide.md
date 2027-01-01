@@ -594,6 +594,7 @@ The first one of each decision point is used when nothing else is chosen. The te
 | `transferStallSelection` | `spread-drops` | The same for a collection. A drop-off weighs the distance against how full and how busy each block is |
 | `transferStallSelection` | `least-loaded-block` | A stall at the block with the fewest trucks |
 | `landCarrierDispatch` | `nearest-job` | The least empty driving, with something extra for trucks that have waited. Trains go after trucks until time runs short |
+| `landCarrierDispatch` | `smooth-train-priority` | An experiment: the same, but the boxes of a train gain priority bit by bit, between 40 and 20 minutes to spare. For terminals where trucks and trains share the shuttles, such as TTI Algeciras today; elsewhere it does what `nearest-job` does |
 | `landCarrierDispatch` | `longest-wait` | The truck that has stood longest |
 | `trainLoadPlan` | `fewest-digs` | The boxes with the fewest others on top first |
 | `trainLoadPlan` | `booking-order` | The order they were booked in, however deep they stand |
