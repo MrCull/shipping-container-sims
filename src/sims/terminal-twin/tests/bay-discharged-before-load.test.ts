@@ -91,8 +91,8 @@ describe('bay.discharged-before-load invariant', () => {
     'reports none on preset %s (%s) up to its first vessel departure, at a small moves scale',
     (name, _label, patch) => {
       const config = { ...presets[name]({ movesScale: PRESET_SCALE }), ...patch }
-      // a very large yard is not what this rule reads: with few boxes in it a run takes seconds, not a minute
-      if (config.yard!.blocks.length > 30) config.yardStart = { ...config.yardStart!, targetPct: 5 }
+      // this rule reads ships only: at a very large terminal a full yard, its trucks and its trains make the run a minute, not seconds
+      if (config.yard!.blocks.length > 30) Object.assign(config, { yardStart: { ...config.yardStart, targetPct: 5 }, subsystems: { ...config.subsystems, landside: 'off' }, rail: undefined })
       const sim = createSimulation(config, {}, { invariants: { failFast: false } })
       sim.runUntil({ eventType: 'VesselDeparted' })
       expect(sim.invariantReport().violations.filter((v) => v.invariant === ID)).toEqual([])

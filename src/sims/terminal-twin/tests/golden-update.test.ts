@@ -14,9 +14,12 @@ function summary() {
   return summarizeRun(sim)
 }
 
+/** Every fixture's own golden is `golden.test.ts`'s work: these runs take two small ones, or each new fixture makes them slower. */
+const ALL = [NAME, 'shc-1sts-2shc-1wtp']
+
 function cli(...args: string[]) {
   const out: string[] = []
-  const exitCode = runGoldenCli(args, (l) => out.push(l))
+  const exitCode = runGoldenCli(args, (l) => out.push(l), ALL)
   return { exitCode, text: out.join('\n') }
 }
 
@@ -53,12 +56,14 @@ describe('golden updates', () => {
   })
 
   it('tt:golden CLI checks every fixture and only writes with --update', () => {
-    expect(cli().exitCode).toBe(0) // committed goldens match
+    const committed = cli()
+    expect(committed.exitCode).toBe(0) // committed goldens match
+    expect(committed.text.split('\n')).toEqual(ALL.map((name) => `${name}: match`))
 
     const dir = mkdtempSync(join(tmpdir(), 'tt-golden-'))
     const missing = cli('--dir', dir)
     expect(missing.exitCode).toBe(1)
-    expect(missing.text).toContain(`${NAME}: missing`)
+    for (const name of ALL) expect(missing.text).toContain(`${name}: missing`)
 
     expect(cli('--dir', dir, '--update').exitCode).toBe(0)
     const file = join(dir, `${NAME}.golden.json`)
@@ -73,7 +78,7 @@ describe('golden updates', () => {
     expect(cli('--dir', dir, '--update', '--fixture', NAME).text).toContain(`${NAME}: updated`)
     expect(cli('--dir', dir).exitCode).toBe(0)
     expect(cli('--fixture', 'nope').exitCode).toBe(2)
-  }, 60000)
+  })
 
   it('a literal "--" before the flags is ignored, so `pnpm run tt:golden -- --update` updates like `--update`', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tt-golden-'))
@@ -84,5 +89,5 @@ describe('golden updates', () => {
     expect(withSeparator.text).not.toContain('Usage:')
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(summary())
     expect(cli('--', '--dir', dir, '--fixture', NAME).exitCode).toBe(0)
-  }, 60000)
+  })
 })

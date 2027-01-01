@@ -78,6 +78,8 @@ Scenario source (exactly one):
 | `--ordering <name>` | `pod-weight` (engine default), `as-today` | `vesselPlanning.ordering` |
 | `--load-stowage <name>` | `tier-first` (engine default, #448), `grouped`, `round-robin` | `vesselPlanning.loadStowage` (#430) |
 | `--no-fail-fast` | flag | keep running after an invariant violation |
+| `--sweep-only` | flag | check the invariants every 1,000 events and at the end of the scenario, not after every event (the browser worker's way): same event log, for a whole day. A violation names the last event before the sweep: run without it to find the culprit |
+| `--progress` | flag | a line per simulated hour while it runs: moves, ships, trucks, violations, wall time |
 | `--out <file>` | path | `RunSummary` JSON (the golden format) |
 | `--events <file>` | path | event log as JSON lines (only events of this run when resuming) |
 | `--events-json`, `--events-csv` | path | full event log as one JSON array / CSV (`exportRun`) |

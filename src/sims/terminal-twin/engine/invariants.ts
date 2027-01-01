@@ -38,7 +38,9 @@ import {
   type CustodyRef,
   type HatchPanelState,
   type SimState,
+  type RailState,
   type StackerState,
+  type TrainState,
   type TruckState,
   type VesselSlotState,
   type YardSlotState,
@@ -120,6 +122,12 @@ function alongAt(gantry: StackerState, t: number): number {
 }
 
 const refKey = (r: CustodyRef) => `${r.kind}:${r.id}`
+
+/** The trains a touched box left or entered: what stands on any other train is as the last check saw it. */
+function touchedTrains(trains: RailState['trains'], scope: InvariantScope): TrainState[] {
+  const ids = new Set([...scope.custody.keys()].map(parseRefKey).filter((ref) => ref.kind === 'wagon').map((ref) => parseWagonPlaceId(ref.id).trainId))
+  return [...ids].flatMap((id) => trains[id] ?? [])
+}
 
 /** Every place that physically holds a container, with what it holds. */
 function custodyHolders(state: SimState): { owner: CustodyRef; containerId: string }[] {
@@ -1600,12 +1608,13 @@ export const INVARIANTS: Invariant[] = [
     description:
       'What stands on a train (#564) follows the wagon rules at every moment: no two boxes in one place, no wagon over its weight, no ' +
       'top box over an empty place or heavier than the boxes under it, no 20 ft box on top.',
-    check(state, config) {
+    scoped: true,
+    check(state, config, scope) {
       const messages: string[] = []
       const layout = railLayoutOf(config)
       if (!state.rail || !layout) return messages
       const train = trainWagons(layout, (config.rail as RailConfig).wagons)
-      for (const t of Object.values(state.rail.trains)) {
+      for (const t of scope ? touchedTrains(state.rail.trains, scope) : Object.values(state.rail.trains)) {
         const placed = Object.entries(t.wagonBoxes).map(([id, containerId]) => ({ ...parseWagonPlaceId(id), containerId }))
         const boxes = new Map(placed.map((p) => [p.containerId, trainBoxToPlace(state.containers[p.containerId])]))
         for (const m of trainPlanProblems(train, boxes, placed)) messages.push(`${t.id}: ${m}`)

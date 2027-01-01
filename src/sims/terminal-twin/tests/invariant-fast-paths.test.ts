@@ -68,6 +68,24 @@ describe('asc.no-passing (returns early when the event names no ASC)', () => {
   })
 })
 
+describe('rail.wagon-load (only the trains a touched box left or entered)', () => {
+  it('a sweep and an event that puts a box on the train report it with the same message', () => {
+    const sim = createSimulation(fixtures['train-in-and-out'])
+    sim.runUntil({ eventType: 'TrainArrived' })
+    const { state, config } = copy(sim.snapshot())
+    const train = Object.values(state.rail!.trains).find((t) => Object.keys(t.wagonBoxes).length > 0)!
+    const [placeId, boxId] = Object.entries(train.wagonBoxes)[0]
+    const check = invariant('rail.wagon-load').check
+    const touching = (key: string): InvariantScope => ({ ...scopeOf([]), containers: [boxId], custody: new Map([[key, new Set([boxId])]]) })
+    expect(check(state, config)).toEqual([])
+    state.containers[boxId].props.cargoKg = 500_000
+    const whole = check(state, config)
+    expect(whole).toEqual([expect.stringMatching(new RegExp(`^${train.id}: wagon \\d+ is over its weight$`))])
+    expect(check(state, config, touching(`wagon:${placeId}`))).toEqual(whole)
+    expect(check(state, config, touching('truck:T0001'))).toEqual([])
+  })
+})
+
 describe('stowage.order (occupied-cell pre-check)', () => {
   type Half = 'aft' | 'fore' | null
   /** The three rules, written from the invariant's description, over every filled slot. */

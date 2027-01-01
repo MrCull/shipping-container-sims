@@ -20,6 +20,7 @@ afterwards makes every figure stale: #613 measured its pad rows a second time fo
 | Several variants at once | `scripts/proof-runner.sh "--fixture <name>" "--fixture <name> --seed 7"` | one table: exit code, wall seconds, moves, violations per variant (exit 0, `0` violations); one log per variant in the printed dir; runs under the heavy lock |
 | Partial run | `pnpm run tt:run --fixture <name> --until time:600` (or `moves:5`, `vessels:1`, `event:StsPicked`) | stops at the condition |
 | Another seed | `pnpm run tt:run --fixture <name> --seed 7` | runs to the end; hash differs from the golden |
+| A whole day, watched while it runs | `scripts/bg.sh run --heavy /tmp/day.log pnpm run tt:run --preset "London Gateway, peak day" --progress --sweep-only` (other seeds: `--seed`; without trains: `--patch '{"rail":null}'`) | a line per simulated hour, then the summary with truck turnaround, trains in time and `0 violations`. Use it instead of a script of your own |
 | A smaller or larger preset | `pnpm run tt:run --preset "TTI Algeciras, peak day" --moves-scale 0.5 --until vessels:5` | the preset at that moves scale, `TTI_MOVES_SCALE` unchanged; hash differs from a default run |
 | Inspect events | `pnpm run tt:run --fixture <name> --events /tmp/ev.jsonl --out /tmp/summary.json` | one JSON event per line; summary = golden format |
 | Failure path | `pnpm run tt:run --fixture <name> --handlers broken-first-lane` | exit 1, first error names `custody.single-owner` at the offending event |
