@@ -8,8 +8,9 @@ import { CHIMNEY_M, CHIMNEYS, CONDENSER, CORYTON, OLD_JETTY, PIPE_RACK, TANK_BAN
 import { along, between, part } from './paint'
 
 /** An upright cylinder: on a tank a shallow cone and, on those near the port, a wind girder and a stair up the shell. */
-export function addTank(p: MeshPainter, x: number, z: number, radius: number, height: number, colour: string, near: boolean): void {
-  const sides = near ? 28 : radius > 12 ? 12 : 8
+export function addTank(p: MeshPainter, random: () => number, [x, z, radius]: readonly [x: number, z: number, radius: number], sides: number, near = false): void {
+  const height = (radius >= 20 ? 17 : radius >= 12 ? 14 : 9) * (0.92 + 0.16 * random())
+  const colour = random() < 0.75 ? '#e8e8e3' : '#d3cfc0'
   const at = (i: number, r: number, y: number): Point => [x + r * Math.cos((i / sides) * 2 * Math.PI), y, z - r * Math.sin((i / sides) * 2 * Math.PI)]
   for (let i = 0; i < sides; i++) {
     p.face([at(i, radius, -0.5), at(i + 1, radius, -0.5), at(i + 1, radius, height), at(i, radius, height)], colour)
@@ -25,10 +26,7 @@ export function addTank(p: MeshPainter, x: number, z: number, radius: number, he
 
 function addTanks(p: MeshPainter): void {
   const random = lcg(31)
-  for (const [x, z, radius] of TANKS) {
-    const height = radius >= 20 ? 17 : radius >= 12 ? 14 : 9
-    addTank(p, x, z, radius, height * (0.92 + 0.16 * random()), random() < 0.75 ? '#e8e8e3' : '#d3cfc0', x > 0)
-  }
+  for (const tank of TANKS) addTank(p, random, tank, tank[0] > 0 ? 28 : 12, tank[0] > 0)
   // the low bank round the four big tanks nearest the yard
   const { sideM } = TANK_BANK
   const bank: Footprint = { x: TANK_BANK.x, z: TANK_BANK.z, length: sideM, width: sideM, heading: TANK_BANK.heading }

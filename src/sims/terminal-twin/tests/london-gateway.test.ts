@@ -14,7 +14,7 @@ import { applyOverrides } from '../scenario/overrides'
 import { placeOf, TERMINAL_CATALOGUE } from '../terminals/catalogue'
 import { coastGeometry } from '../terminals/london-gateway/coast'
 import { CANVEY, CORYTON_POINT } from '../terminals/london-gateway/coastData'
-import { landHeight } from '../terminals/london-gateway/landscape'
+import { drawnLandHeight, landHeight } from '../terminals/london-gateway/landscape'
 import { BARE_PLOTS, BYPASS, DHL, OCEAN_BOULEVARD, PARK_HEADING, ROADS, SHEDS, TANKS, THAMES_HAVEN, UPS, WOOD, type Line, type Spot } from '../terminals/london-gateway/mapData'
 import { distanceTo, inside, smooth } from '../terminals/london-gateway/paint'
 import { estateGeometry } from '../terminals/london-gateway/estate'
@@ -276,8 +276,25 @@ describe('the coast downstream of London Gateway', () => {
   it('stands every house and tank on land', () => {
     const wet = cornersOf(coast.canvey).filter(([x, y, z]) => y > 3 && ![CANVEY, CORYTON_POINT].some((land) => inside(land, x, z)))
     expect(wet).toEqual([])
-    expect(cornersOf(coast.downs).filter(([x, y, z]) => y > landHeight(x, z) + 14)).toEqual([])
-    expect(cornersOf(coast.downs).filter(([x, , z]) => landHeight(x, z) < -2.5)).toEqual([])
+    // eaves 3.2 or 5.6 m and a roof of up to 4 m: none buried, none in the air, none in a creek
+    const downs = cornersOf(coast.downs)
+    const above = downs.map(([x, y, z]) => y - drawnLandHeight(x, z))
+    expect(Math.max(...above)).toBeLessThan(13)
+    expect(downs.filter(([x, , z]) => drawnLandHeight(x, z) < -2.5)).toEqual([])
+    // the first four corners of a house are a wall: two at its foot, two at its eaves
+    const house = 16 + 14
+    expect(downs.length % house).toBe(0)
+    for (let i = 0; i < downs.length; i += house) {
+      const walls = above.slice(i, i + 16)
+      expect(Math.max(...walls), `buried at ${downs[i]}`).toBeGreaterThan(1)
+      for (const j of [0, 1, 4, 5, 8, 9, 12, 13]) expect(walls[j], `in the air at ${downs[i + j]}`).toBeLessThan(0.3)
+    }
+  })
+
+  it('keeps the houses of Canvey off the sea wall', () => {
+    const wall = [...CANVEY, CANVEY[0]!]
+    const houses = cornersOf(coast.canvey).filter(([x, y, z]) => y > 3 && x < -4600 && z > -150 && distanceTo(wall, x, z) < 20)
+    expect(houses).toEqual([])
   })
 
   it('stays cheap: a backdrop, drawn whole whenever a corner of it is in view', () => {
