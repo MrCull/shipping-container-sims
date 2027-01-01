@@ -35,6 +35,7 @@ import {
   type MeanCi,
   type ReplicatePlan,
   type ReplicateResult,
+  type TrainOutcome,
 } from './experiment'
 import { acquireHeavyLock } from './heavyLock'
 import { UsageError as RefError } from './looksPlan'
@@ -256,6 +257,19 @@ export function formatExperimentMarkdown(r: ExperimentReport): string {
     lines.push(
       `| ${c.kpi} (${EXPERIMENT_KPIS[c.kpi].unit}) | ${c.config} | ${fmtStats(c.baseline)} | ${fmtStats(c.configStats)} | ${signed(c.meanDiff)} ${fmtCi(c.ci)} | ${c.verdict} |`,
     )
+  if (r.trains.length) {
+    const side = (t: TrainOutcome | null) => (t ? `${t.spareS === null ? 'not ready' : signed(t.spareS)} | ${fmt(t.arrivalDelayS)} | ${t.missed}` : 'did not arrive | n/a | n/a')
+    lines.push(
+      '',
+      '## Trains',
+      '',
+      'Each train that arrived in the measured period. Ready: seconds before its deadline, negative when late. The deadline moves with an arrival delay, so read the two together. Missed: bookings that missed this train, not boxes.',
+      '',
+      '| Config | Seed | Train | Baseline ready | Arrival delay | Missed | Config ready | Arrival delay | Missed |',
+      '| --- | --- | --- | --- | --- | --- | --- | --- | --- |',
+      ...r.trains.map((p) => `| ${p.config} | ${p.seed} | ${p.trainId} | ${side(p.baseline)} | ${side(p.challenger)} |`),
+    )
+  }
   const invalid = r.replicates.filter((x) => x.status !== 'ok')
   lines.push('', '## Invalid and dropped replicates', '')
   if (invalid.length === 0 && r.droppedSeeds.length === 0) lines.push('None.')

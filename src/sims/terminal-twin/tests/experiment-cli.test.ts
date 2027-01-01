@@ -91,7 +91,7 @@ describe('tt:experiment CLI (in process)', () => {
     const report = JSON.parse(readFileSync(join(out, 'report.json'), 'utf8'))
     expect(report).toMatchObject({
       format: 'terminal-twin-experiment-report',
-      version: 4,
+      version: 5,
       expanded: { baseline: 'A', seeds: [1, 2], warmUpS: 0, horizonS: 3600 },
       warnings: [],
       primary: { kpi: 'grossMovesPerHour', direction: 'higher' },

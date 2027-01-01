@@ -151,8 +151,9 @@ smoke suite or another heavy run (printing `tt:experiment: waiting for heavy loc
 Under `BG_HEAVY_HELD=1` (inside `scripts/bg.sh run --heavy`) it does not take the lock again; without a `flock` binary it
 runs unlocked. Progress: one line per finished replicate, `N/M replicates done, K invalid, about X min left`.
 
-`report.json` is format `terminal-twin-experiment-report`, version 4 (version 2 added `guards`, version 3
-`expanded.warmUpS` and `warnings`, version 4 each replicate's `eventLogHash`). Provenance: `ENGINE_VERSION`, commit,
+`report.json` is format `terminal-twin-experiment-report`, version 5 (version 2 added `guards`, version 3
+`expanded.warmUpS` and `warnings`, version 4 each replicate's `eventLogHash`, version 5
+`trains`: each train of the measured period in both runs of a pair). Provenance: `ENGINE_VERSION`, commit,
 Node, CPU, start and end time. Each replicate carries the `tt:run` command that reproduces it: running it prints the
 same `Event-log hash:` as the replicate's `eventLogHash` (`tests/experiment-cli.test.ts`). `report.md`: warm-up and
 horizon, verdict table, guards table, full KPI table, invalid and dropped replicates, notes, provenance, one `tt:run`

@@ -3,6 +3,8 @@ import { createSimulation, headlineKpis, summarizeRun, type HandlerSet, type Run
 import type { ScenarioConfig } from '../scenario/types'
 import { readExperimentKpis } from './kpis'
 import type { ExperimentFile, ExperimentOptions } from './plan'
+import { trucksLeaving } from '../modules/unfinishedWork'
+import { trainOutcomes, type TrainOutcome } from './trains'
 
 /** Full invariant sweep every Nth event during experiments (incremental checks in between). */
 export const EXPERIMENT_SWEEP_EVERY = 10000
@@ -25,6 +27,8 @@ export interface ReplicateResult {
   /** The run's first engine error, if any. */
   firstError: string | null
   wallMs: number
+  /** The trains that arrived in the measured period; absent without rail. */
+  trains?: TrainOutcome[]
   summary?: RunSummary
   /** Set when the executor itself failed (the replicate is `invalid: error`). */
   error?: string
@@ -50,7 +54,8 @@ export function executeReplicateHeadless(plan: ReplicatePlan, handlers: Partial<
     const headline = headlineKpis(sim.kpiSeries(), report)
     const invariantViolations = summary.invariants.violations
     return {
-      kpis: readExperimentKpis({ headline, report, invariantViolations }),
+      kpis: readExperimentKpis({ headline, report, trucksLeaving: trucksLeaving(sim.query.trucks()), invariantViolations }),
+      ...(report.rail ? { trains: trainOutcomes(report.rail, sim.query.trains()) } : {}),
       invariantViolations,
       firstError: summary.firstError ? summary.firstError.message : null,
       wallMs: Math.round(performance.now() - started),

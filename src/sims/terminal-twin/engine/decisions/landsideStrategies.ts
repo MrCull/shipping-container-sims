@@ -92,24 +92,38 @@ function cheapestPad(req: LandCarrierDispatchRequest, job: LandCarrierDispatchRe
 }
 
 /**
+ * `smooth-train-priority` (#655): the same swing without the jump, in a straight line from `TRAIN_M` behind the trucks at 40 min
+ * to spare to `TRAIN_M` before them at 20 min. An experiment, not a measured rule. [assumed]
+ */
+export const TRAIN_SWING_S = 600
+
+/** Metres a train's box counts more (or less) than a truck's at the same distance, by the time its train has to spare. */
+type TrainAdjustment = (spareS: number, trainM: number) => number
+const stepAdjustment: TrainAdjustment = (spareS, trainM) => (spareS < TRAIN_SHORT_S ? -trainM : trainM)
+const smoothAdjustment: TrainAdjustment = (spareS, trainM) => trainM * Math.max(-1, Math.min(1, (spareS - TRAIN_SHORT_S) / TRAIN_SWING_S))
+
+export interface LandJobParams { WAIT_M_PER_S: number; SPREAD_FILL_M: number; SPREAD_TRUCK_M: number; TRAIN_M: number }
+export const LAND_JOB_DEFAULTS: LandJobParams = { WAIT_M_PER_S: LAND_WAIT_M_PER_S, SPREAD_FILL_M, SPREAD_TRUCK_M, TRAIN_M }
+
+/**
  * The idle carrier and box with the least empty driving, less what the truck's waiting is worth. The box of a drop goes to
  * the pad of lowest cost, as `spread-drops` chooses a stall.
  */
-export function nearestLandJob(
-  req: LandCarrierDispatchRequest,
-  p: { WAIT_M_PER_S: number; SPREAD_FILL_M: number; SPREAD_TRUCK_M: number; TRAIN_M: number } = { WAIT_M_PER_S: LAND_WAIT_M_PER_S, SPREAD_FILL_M, SPREAD_TRUCK_M, TRAIN_M },
-): LandCarrierDispatchReply {
+export function nearestLandJob(req: LandCarrierDispatchRequest, p: LandJobParams = LAND_JOB_DEFAULTS, adjustment: TrainAdjustment = stepAdjustment): LandCarrierDispatchReply {
   let best: { cost: number; carrierId: string; job: LandCarrierDispatchRequest['jobs'][number] } | null = null
   for (const job of req.jobs)
     for (const carrierId of req.carriers) {
-      const train = job.train === undefined ? 0 : job.train.spareS < TRAIN_SHORT_S ? -p.TRAIN_M : p.TRAIN_M
+      const train = job.train === undefined ? 0 : adjustment(job.train.spareS, p.TRAIN_M)
       const cost = job.emptyM[carrierId] + train - p.WAIT_M_PER_S * job.waitedS
       if (best === null || cost < best.cost - 1e-9) best = { cost, carrierId, job }
     }
   return { assignment: best && { carrierId: best.carrierId, jobId: best.job.jobId, padId: cheapestPad(req, best.job, p) } }
 }
 
+/** `nearest-job` with the gradual swing of a train's priority. */
+export const smoothTrainLandJob = (req: LandCarrierDispatchRequest, p: LandJobParams = LAND_JOB_DEFAULTS): LandCarrierDispatchReply => nearestLandJob(req, p, smoothAdjustment)
+
 /** The box of the truck that has stood longest, by the idle carrier nearest to it. */
 export function longestWaitLandJob(req: LandCarrierDispatchRequest): LandCarrierDispatchReply {
-  return nearestLandJob(req, { WAIT_M_PER_S: 1e6, SPREAD_FILL_M, SPREAD_TRUCK_M, TRAIN_M })
+  return nearestLandJob(req, { ...LAND_JOB_DEFAULTS, WAIT_M_PER_S: 1e6 })
 }
