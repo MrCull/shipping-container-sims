@@ -66,6 +66,10 @@ At the start of the peak day, same settings, the scenery before and after the re
 | Gate | 652 / 1.06 M | 654 / 1.09 M |
 | Overview | 652 / 1.05 M | 654 / 1.09 M |
 
+### With Canvey Island and the coast
+
+Same way of measuring, on engine 0.98.0 with the trains in: the town down the coast adds 1 draw call and about 19,000 triangles to each of the four views, 1.5% (Quay 1.18 M to 1.20 M, Overview 1.27 M to 1.28 M). Looking straight down the coast adds both of its meshes, about 37,000.
+
 ## The acceptance tests of the reference pack
 
 `docs/reference/london-gateway/simulation/Tests.md`, by number:

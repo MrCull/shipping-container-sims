@@ -4,12 +4,13 @@
  */
 import { lcg } from '../../modules/backdropGeometry'
 import { FACADE, footprintPoint, type Footprint, type MeshPainter, type Point } from '../../modules/meshPainter'
-import { CHIMNEY_M, CHIMNEYS, CONDENSER, CORYTON, OLD_JETTY, PIPE_RACK, TANK_BANK, TANKS } from './mapData'
+import { CHIMNEY_M, CHIMNEYS, CONDENSER, CORYTON, OLD_JETTY, PIPE_RACK, TANK_BANK, TANKS, type Line } from './mapData'
 import { along, between, part } from './paint'
 
 /** An upright cylinder: on a tank a shallow cone and, on those near the port, a wind girder and a stair up the shell. */
-function addTank(p: MeshPainter, x: number, z: number, radius: number, height: number, colour: string, near: boolean): void {
-  const sides = near ? 28 : 12
+export function addTank(p: MeshPainter, random: () => number, [x, z, radius]: readonly [x: number, z: number, radius: number], sides: number, near = false): void {
+  const height = (radius >= 20 ? 17 : radius >= 12 ? 14 : 9) * (0.92 + 0.16 * random())
+  const colour = random() < 0.75 ? '#e8e8e3' : '#d3cfc0'
   const at = (i: number, r: number, y: number): Point => [x + r * Math.cos((i / sides) * 2 * Math.PI), y, z - r * Math.sin((i / sides) * 2 * Math.PI)]
   for (let i = 0; i < sides; i++) {
     p.face([at(i, radius, -0.5), at(i + 1, radius, -0.5), at(i + 1, radius, height), at(i, radius, height)], colour)
@@ -25,10 +26,7 @@ function addTank(p: MeshPainter, x: number, z: number, radius: number, height: n
 
 function addTanks(p: MeshPainter): void {
   const random = lcg(31)
-  for (const [x, z, radius] of TANKS) {
-    const height = radius >= 20 ? 17 : radius >= 12 ? 14 : 9
-    addTank(p, x, z, radius, height * (0.92 + 0.16 * random()), random() < 0.75 ? '#e8e8e3' : '#d3cfc0', x > 0)
-  }
+  for (const tank of TANKS) addTank(p, random, tank, tank[0] > 0 ? 28 : 12, tank[0] > 0)
   // the low bank round the four big tanks nearest the yard
   const { sideM } = TANK_BANK
   const bank: Footprint = { x: TANK_BANK.x, z: TANK_BANK.z, length: sideM, width: sideM, heading: TANK_BANK.heading }
@@ -117,17 +115,22 @@ function addOilJetty(p: MeshPainter): void {
   }
 }
 
+/** A jetty's deck along a line, on piles. */
+export function addDeck(p: MeshPainter, line: Line, width: number, spacing: number): void {
+  for (let i = 0; i + 1 < line.length; i++) {
+    // long enough to meet the next one in the bend
+    const deck = between(line[i]!, line[i + 1]!, width)
+    p.box({ ...deck, length: deck.length + width * 0.3 }, JETTY_DECK_Y - 0.9, JETTY_DECK_Y, '#8b877a', '#9b978a')
+  }
+  for (const { x, z, heading } of along(line, spacing, 3)) {
+    for (const side of width > 3 ? [-1, 1] : [0]) pile(p, ...footprintPoint({ x, z, length: 0, width: 0, heading }, 0, side * (width / 2 - 1)))
+  }
+}
+
 /** The jetty east of it, out of use: a bent concrete deck on piles, the way to it and a walkway to its mooring points. */
 function addOldJetty(p: MeshPainter): void {
   for (const [line, width, spacing] of [[OLD_JETTY.deck, 13, 14], [OLD_JETTY.approach, 6, 16], [OLD_JETTY.walkway, 1.6, 22]] as const) {
-    for (let i = 0; i + 1 < line.length; i++) {
-      // long enough to meet the next one in the bend
-      const deck = between(line[i]!, line[i + 1]!, width)
-      p.box({ ...deck, length: deck.length + width * 0.3 }, JETTY_DECK_Y - 0.9, JETTY_DECK_Y, '#8b877a', '#9b978a')
-    }
-    for (const { x, z, heading } of along(line, spacing, 3)) {
-      for (const side of width > 3 ? [-1, 1] : [0]) pile(p, ...footprintPoint({ x, z, length: 0, width: 0, heading }, 0, side * (width / 2 - 1)))
-    }
+    addDeck(p, line, width, spacing)
   }
 }
 

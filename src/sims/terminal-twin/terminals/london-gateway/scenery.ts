@@ -16,13 +16,14 @@ import { treeMaterials, Trees } from '../../modules/trees'
 import { LINE_OWNER_PREFIX } from '../../scenario/lines'
 import { QUAY_ABOVE_WATER_M } from '../../scenario/vesselClasses'
 import type { SceneryContext, TerminalScenery } from '../sceneryTypes'
+import { coastGeometry } from './coast'
 import { estateGeometry, workingTracks, type Estate } from './estate'
 import { APRON, GATE_GROUND, landGeometry } from './landscape'
 import { PLOT_Y } from './logisticsPark'
 
 /** Built once per page: a reset builds a new scene, and `dispose` only frees the GPU's copy of a geometry. */
-let built: { land: THREE.BufferGeometry; estate: Estate } | null = null
-const surroundings = () => (built ??= { land: landGeometry(), estate: estateGeometry() })
+let built: { land: THREE.BufferGeometry; estate: Estate; coast: ReturnType<typeof coastGeometry> } | null = null
+const surroundings = () => (built ??= { land: landGeometry(), estate: estateGeometry(), coast: coastGeometry() })
 
 /** The stacked boxes between the two groups of blocks ([P] seen on the satellite picture, measured; [A] what is in them). */
 const GAP_STORE = { x0: 1232, rows: 33, z0: 175, bays: 5, groupPitchM: 82, groups: 3 }
@@ -64,7 +65,7 @@ function gapStore(site: GroundSite): GroundStore | null {
 
 export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
   kind: 'london-gateway',
-  parts: ['land', 'patches', 'estate', 'workingTracks', 'parkedTrucks', 'parkedCars', 'trees', 'gateGround', 'eastWater', 'westWater'],
+  parts: ['land', 'patches', 'estate', 'workingTracks', 'canvey', 'downs', 'parkedTrucks', 'parkedCars', 'trees', 'gateGround', 'eastWater', 'westWater'],
   modelParts: {},
   ownLand: true,
   apronNorthM: -APRON.minX,
@@ -76,12 +77,13 @@ export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
   groundStore: gapStore,
   build(ctx: SceneryContext): void {
     const track = <T extends { dispose(): void }>(thing: T): T => (ctx.track(thing), thing)
-    const { land, estate } = surroundings()
+    const { land, estate, coast } = surroundings()
     ctx.add('land', land, withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true })), 'country'), 0, 0, 0)
     ctx.add('patches', estate.patches, withGroundDetail(track(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetUnits: -4 })), 'country'), 0, 0, 0).receiveShadow = true
     const facade = track(createFacadeMaterial(ctx.daylight))
     ctx.add('estate', estate.buildings, facade, 0, 0, 0).receiveShadow = true
     ctx.add('workingTracks', workingTracks(ctx.railEndX), facade, 0, 0, 0).receiveShadow = true
+    for (const part of ['canvey', 'downs'] as const) ctx.add(part, coast[part], facade, 0, 0, 0)
     ctx.group.add(buildParkedTrucks(estate.trucks, PLOT_Y, track), buildParkedCars(estate.cars, PLOT_Y, track))
     const trees = new Trees(estate.trees, 'broadleaf', treeMaterials(track), track)
     trees.name = 'trees'
@@ -93,7 +95,7 @@ export const LONDON_GATEWAY_SCENERY: TerminalScenery = {
     // the river behind the line of the quay, at both ends of it: the land hides the rest
     const river = (name: string, x0: number, x1: number, depth: number) =>
       (ctx.add(name, new THREE.PlaneGeometry(x1 - x0, depth).rotateX(-Math.PI / 2), ctx.water, (x0 + x1) / 2, -QUAY_ABOVE_WATER_M, depth / 2).receiveShadow = true)
-    river('eastWater', -15000, APRON.minX, 2400)
+    river('eastWater', -15000, APRON.minX, 4400)
     river('westWater', APRON.maxX, 7000, 900)
   },
 }

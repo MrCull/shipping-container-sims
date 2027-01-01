@@ -948,7 +948,9 @@ the sign rectangles with it. The hero shuttle carrier goes through the same func
   Thames as one height field, mud, marsh), `estate.ts` (railway, the terminal's own buildings, trees; `patches` = bare plots, grass, the river
   bank, creeks), `logisticsPark.ts` (the 18 real sheds with DHL and UPS as themselves, roads, blue lampposts, car and truck parks),
   `eastSide.ts` (tanks, Coryton power station, pipe rack, both jetties) and `paint.ts` (ribbons and plots along a line).
-  Where everything stands is `mapData.ts`: positions from OpenStreetMap, which must stay credited there, in the start screen's
+  `coast.ts` (Coryton's point, Canvey Island behind its sea wall, and the towns on the downs as far as Southend: one mesh each for
+  `canvey` and `downs`, a terrace of houses per gabled block because all of it is 1.5 to 14 km off; its places are in `coastData.ts`).
+  Where everything else stands is `mapData.ts`: positions from OpenStreetMap, which must stay credited there, in the start screen's
   "assumed" list and in the README (Open Database License). To move a building, road or tank change its entry there (the oil jetty is measured in `eastSide.ts`); `tests/london-gateway.test.ts`
   fails when a building stands on a road, a bare plot or its neighbour, or a tree or parked car on one. No company names or logos are drawn.
   It brings a brown river (`waterTint`), the midday sun over the water (`sunOverWater`: the quay faces south) and stacked boxes in the
