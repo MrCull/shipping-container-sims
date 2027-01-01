@@ -2,6 +2,7 @@
 import TtIcon from '../ui/TtIcon.vue'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BoxWaitTrace from './BoxWaitTrace.vue'
+import PadChoice from './PadChoice.vue'
 import CopyText from '../ui/CopyText.vue'
 import { decisionJson } from '../../modules/eventInspector'
 import { yardDecisionOf } from '../../modules/yardDecision'
@@ -269,6 +270,15 @@ onBeforeUnmount(() => {
               {{ t('inspector.yard.note') }}
             </p>
           </template>
+          <p v-if="inspected.current.type === 'DecisionFailed' && inspected.current.decision.decisionPoint === 'wtpPadSelection'">
+            {{ t('inspector.pad.failed') }}
+          </p>
+          <PadChoice
+            v-if="inspected.current.decision.padRequest"
+            :key="inspected.current.id"
+            :request="inspected.current.decision.padRequest"
+            :resolved="inspected.current.decision.resolved"
+          />
           <template v-if="inspected.current.decision.requestJson">
             <h3>{{ t('inspector.request') }}</h3>
             <pre data-testid="tt-decision-request">{{ inspected.current.decision.requestJson }}</pre>

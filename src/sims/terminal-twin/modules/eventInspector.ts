@@ -2,7 +2,7 @@
  * Event inspector model (TT-18): what the debugger shows for one engine event.
  * Pure TS; the component formats it through the message catalogue.
  */
-import type { EngineEvent, EventOf, YardAllocationRequest } from '../engine'
+import type { EngineEvent, EventOf, WtpPadSelectionRequest, YardAllocationRequest } from '../engine'
 
 export type SubjectKind = 'container' | 'equipment' | 'vessel' | 'job'
 
@@ -28,6 +28,8 @@ export interface DecisionView {
   resolved: EventOf<'DecisionResolved'> | null
   /** The yard request of a `yardAllocation` decision, requested or resolved (#645). */
   yardRequest: YardAllocationRequest | null
+  /** The pads of a `wtpPadSelection` decision, requested or resolved (#656). */
+  padRequest: WtpPadSelectionRequest | null
 }
 
 export interface EventDescription {
@@ -71,6 +73,7 @@ export function describeEvent(event: EngineEvent): EventDescription {
       replyJson: 'reply' in p ? pretty(p.reply) : null,
       resolved: event.type === 'DecisionResolved' ? event : null,
       yardRequest: event.type !== 'DecisionFailed' && event.payload.decisionPoint === 'yardAllocation' ? event.payload.request : null,
+      padRequest: event.type !== 'DecisionFailed' && event.payload.decisionPoint === 'wtpPadSelection' ? event.payload.request : null,
     }
     delete payload.request
     delete payload.reply

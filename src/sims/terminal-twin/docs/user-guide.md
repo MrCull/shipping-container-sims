@@ -622,6 +622,7 @@ Press `L` for a live list of everything that happens, with a filter by type, box
 - Click an event to see what it was about, and its **Cause chain**: every event that led to it, back to the first.
 - For a decision, you also see what was asked, which strategy answered, and the answer. **Copy decision JSON** puts an answered one on the clipboard.
 - For a `yardAllocation` decision you also see how many **legal positions** the block had for that box at that moment, and which was chosen. None chosen means either that there was none or that the strategy took none of them. Positions can overlap, as a 40 ft box takes two bays, so the number is not how many boxes would fit. Stacks the terminal keeps free are not counted.
+- For a `wtpPadSelection` decision you also see **Why this pad**: the cheapest free pads with their distance, what the rule adds for a full and a busy block, and the total. The fill is that of the part of the block where this kind of box may stand, so it can differ for a reefer. Under **Try a rule on the same request** you can switch between `balanced` and `nearest-box` or change the weights, and see which pad that takes. It uses the request as it was sent, leaves the run alone, and does not say how the run would have gone on. `balanced-stack-first` picks the pad inside the block in a second step, which the table leaves out.
 - Add a **breakpoint** on an event type, a container, a piece of equipment or a decision point. The run stops when it is hit, and **Continue** goes on.
 
 ## Sound

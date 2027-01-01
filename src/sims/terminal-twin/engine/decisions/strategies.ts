@@ -13,78 +13,19 @@ import { balancedAscDispatch, preRetrievalDispatch, watersideFirstDispatch } fro
 import { groupedSlot, nearestWtpSlot, randomSlot, YARD_COST_DEFAULTS, type YardCostParams } from './yardStrategies'
 import { isoTypeBestPositionEmpties, nearestWtpEmpties, oldestFirstEmpties } from './emptyStrategies'
 import { LAND_WAIT_M_PER_S, TRAIN_M, type LandJobParams, leastLoadedBlockStall, leastUsedLane, longestWaitLandJob, lowestFreeLane, nearestLandJob, nearestToBoxStall, smoothTrainLandJob, SPREAD_FILL_M, SPREAD_TRUCK_M, spreadDropsStall } from './landsideStrategies'
+import { BALANCED_FILL_M, BALANCED_QUEUED_M, balancedPad, balancedStackFirstPad, isFreePad, nearestFreePad } from './padStrategies'
 import { bookingOrder, fewestDigs } from './trainStrategies'
 import { justInTimeRelease, keepKAheadRelease } from './workPackageStrategies'
 import { asTodayPlan, bestFitBerth, equalBaysPlan, firstFitBerth } from './quayStrategies'
 import { HATCH_CLEAR_DEFAULTS, hatchClearPlan } from './hatchClearPlan'
-import type { DecisionHandler, DecisionPointId, HandlerSet, ShcDispatchJob, ShcDispatchPad, WtpPadSelectionRequest } from './types'
+import type { DecisionHandler, DecisionPointId, HandlerSet, ShcDispatchJob, WtpPadSelectionRequest } from './types'
 
 /** `paired-dual-cycle` takes the paired job only when it is at most this far (route length, m) from the SHC; beyond that the nearest job wins. [assumed] */
 export const PAIRING_RADIUS_M = 150
 
-const isFree = (p: ShcDispatchPad) => p.occupiedBy === null && p.claimedBy === null
-
 /** First free pad in list order. */
 function firstFreePad(req: WtpPadSelectionRequest): string | null {
-  return req.wtpPads.find(isFree)?.id ?? null
-}
-
-/** Free pad closest (plan distance) to a point; ties by list order. */
-function nearestFreePad(req: WtpPadSelectionRequest, x: number, z: number): string | null {
-  let best: ShcDispatchPad | null = null
-  let bestD = Infinity
-  for (const p of req.wtpPads) {
-    if (!isFree(p)) continue
-    const d = Math.abs(p.x - x) + Math.abs(p.z - z)
-    if (d < bestD - 1e-9) {
-      best = p
-      bestD = d
-    }
-  }
-  return best?.id ?? null
-}
-
-/** `balanced` pad selection (#207): metres of walking one unit of block fill is worth (a block 10 points fuller costs 600 m). [assumed] */
-export const BALANCED_FILL_M = 6000
-/** `balanced`: metres one queued ASC job of the block is worth. [assumed] */
-export const BALANCED_QUEUED_M = 60
-
-/**
- * Free pad with the lowest cost: plan distance from the box, plus the fill and the queued ASC work of its block (#207).
- * Spreads a vessel's discharge over the blocks (the nearest pad sent every box to the blocks by the cranes); ties by list order.
- */
-export function balancedPad(
-  req: WtpPadSelectionRequest,
-  w: { BALANCED_FILL_M: number; BALANCED_QUEUED_M: number } = { BALANCED_FILL_M, BALANCED_QUEUED_M },
-): string | null {
-  let best: ShcDispatchPad | null = null
-  let bestCost = Infinity
-  for (const p of req.wtpPads) {
-    if (!isFree(p)) continue
-    const load = req.blockLoad?.[p.blockId]
-    const cost = Math.abs(p.x - req.x) + Math.abs(p.z - req.z) + (load ? w.BALANCED_FILL_M * load.fill + w.BALANCED_QUEUED_M * load.queued : 0)
-    if (cost < bestCost - 1e-9) {
-      best = p
-      bestCost = cost
-    }
-  }
-  return best?.id ?? null
-}
-
-/**
- * The block `balanced` picks, but in it the free pad nearest the stacks (highest Z), so that the row behind fills before the one an
- * SHC drives over to reach it. In a row, a pad comes last where the SHC drives over a box to reach it, or where its box would stand in front
- * of a pad still empty (another SHC is on its way there); then the nearest across; ties by list order.
- */
-export function balancedStackFirstPad(req: WtpPadSelectionRequest, w?: Parameters<typeof balancedPad>[1]): string | null {
-  const picked = balancedPad(req, w)
-  const blockId = req.wtpPads.find((p) => p.id === picked)?.blockId
-  const inBlock = req.wtpPads.filter((p) => p.blockId === blockId)
-  const inTheWay = (p: ShcDispatchPad) => inBlock.some((o) => o.x === p.x && ((o.z < p.z && !isFree(o)) || (o.z > p.z && o.occupiedBy === null)))
-  const [best] = inBlock
-    .filter(isFree)
-    .sort((a, b) => b.z - a.z || Number(inTheWay(a)) - Number(inTheWay(b)) || Math.abs(a.x - req.x) - Math.abs(b.x - req.x))
-  return best?.id ?? null
+  return req.wtpPads.find(isFreePad)?.id ?? null
 }
 
 /** A tunable constant of a built-in strategy (#312), set with `config.decisions.points.<dp>.params.<name>`. */
@@ -262,7 +203,7 @@ export const strategies: StrategyRegistry = {
       },
       'nearest-box': {
         description: 'The free WTP pad nearest (plan distance) to where the box stands.',
-        handler: (msg) => ({ wtpPadId: nearestFreePad(msg.payload, msg.payload.x, msg.payload.z) }),
+        handler: (msg) => ({ wtpPadId: nearestFreePad(msg.payload) }),
       },
       balanced: tunable(
         'The free WTP pad with the lowest cost: plan distance from the box plus 6,000 m per unit of its block fill and 60 m per queued ASC job of the block (#207). Spreads discharge over the yard blocks; the TTI presets use it.',
@@ -278,7 +219,7 @@ export const strategies: StrategyRegistry = {
       ),
       'last-free': {
         description: 'The last free WTP pad in list order (fills the yard from the far end).',
-        handler: (msg) => ({ wtpPadId: [...msg.payload.wtpPads].reverse().find(isFree)?.id ?? null }),
+        handler: (msg) => ({ wtpPadId: [...msg.payload.wtpPads].reverse().find(isFreePad)?.id ?? null }),
       },
     },
   },

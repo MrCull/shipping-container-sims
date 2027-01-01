@@ -19,7 +19,8 @@ side and load preparation are [yard.md](yard.md). Terms: [GLOSSARY.md](../../../
 | `engine/kinematics.ts` | Axis profiles, `cornerSpeedCap`, `travelTime` |
 | `engine/predictions.ts` | `predictedReady` (quay and ASC predictions) for pre-dispatch |
 | `engine/subsystems/loadPrep.ts` | Creates export load jobs (`createLoadShcJob`) |
-| `engine/decisions/strategies.ts` | `shcDispatch` and `wtpPadSelection` built-ins, `PAIRING_RADIUS_M`, `balancedPad`, `balancedStackFirstPad` |
+| `engine/decisions/strategies.ts` | `shcDispatch` and `wtpPadSelection` built-ins, `PAIRING_RADIUS_M` |
+| `engine/decisions/padStrategies.ts` | what a pad costs and the pass that takes the cheapest (`balancedPadCost`, `cheapestFreePad`), `balancedPad`, `balancedStackFirstPad`. The Inspector scores a recorded request with the same functions (`modules/padChoice.ts`, #656) |
 
 ## Config and defaults
 

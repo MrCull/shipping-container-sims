@@ -356,7 +356,9 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 - Event inspector (`modules/eventInspector.ts#describeEvent`): payload (motion segments summarised), clickable subjects,
   decision handler, outcome, request and reply, and `tt-event-locations` (slots in maritime notation) under the raw
   JSON. A resolved decision has Copy decision JSON (`decisionJson`, `tt-decision-copy`); a yard slot decision also says how
-  many legal positions it was given and which it took (`modules/yardDecision.ts`, `tt-yard-decision`). Cause chain via `op: 'why'`, newest first, ending at `ScenarioStarted` or an injected root; clicking an entry
+  many legal positions it was given and which it took (`modules/yardDecision.ts`, `tt-yard-decision`).
+  A `wtpPadSelection` decision shows why its pad won and scores another rule on the same request (`components/debug/PadChoice.vue`,
+  `modules/padChoice.ts`, `tt-pad-choice`, #656): main thread only, from the event, with the scoring the engine exports. Cause chain via `op: 'why'`, newest first, ending at `ScenarioStarted` or an injected root; clicking an entry
   keeps the chain. A `StsWaitingForBox` or `StsBoxWaitEnded` event also shows where the box was during that wait (#654, `BoxWaitTrace.vue`,
   worker query `craneBoxWait` = `modules/craneBoxWait.ts`): one wait from its opening event to its end or the display time, split at the custody
   events of the box in `seq` order. Before an event that does not fit the last one the time is `unknown`. It is read on opening and every 500 ms while the

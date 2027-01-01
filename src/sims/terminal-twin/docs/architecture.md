@@ -119,7 +119,7 @@ engine/
 ├── boxWaits.ts         Per-box waits from an event log (tt:profile)
 ├── decisions/          types.ts (request/reply catalogue, contract versions), strategies.ts (registry),
 │                       runtime.ts (dispatch, async, timeouts, KPIs), latency.ts (injector, own RNG stream),
-│                       *Strategies.ts per area (quay, yard, asc, empty, rehandle, workPackage, landside), yardGrouping.ts
+│                       *Strategies.ts per area (quay, yard, asc, empty, rehandle, workPackage, landside, pad, train), yardGrouping.ts
 └── subsystems/         Reactor maps and their helpers:
     ├── berth.ts        Arrival, berth allocation, anchorage, mooring, crane split, departure
     ├── workPackages.ts Package creation, release decision, start/complete
