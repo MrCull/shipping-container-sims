@@ -13,6 +13,7 @@ import type { TreeSpot } from '../../modules/trees'
 import { addEastSide } from './eastSide'
 import { APRON, essexM, GATE_GROUND, kentM, landHeight } from './landscape'
 import { addLogisticsPark, PLOT_Y } from './logisticsPark'
+import { addCoastGround } from './coast'
 import { BARE_PLOTS, BYPASS, EAST_SHORE, OCEAN_BOULEVARD, ROADS, THAMES_HAVEN, WOOD, type Line, type Spot } from './mapData'
 import { LG_RAIL_PLACE, LG_TRACK_M, LG_TRACKS_M, LG_WORKING_TRACKS } from './railTerminal'
 import { along, beside, distanceTo, groundOf, inside, plotOf, ribbon, smooth } from './paint'
@@ -110,6 +111,7 @@ function groundPatches(): THREE.BufferGeometry {
   for (const outline of BARE_PLOTS) groundOf(p, outline, PLOT_Y, '#b09870')
   groundOf(p, THAMES_HAVEN, 0.1, '#8d8468')
   plotOf(p, WOOD, PLOT_Y, '#4d5a38')
+  addCoastGround(p)
   // the made bank from the creek to the quay: its flat top, and the stones down into the river
   const bank: Line = [...EAST_SHORE.slice(EAST_SHORE.findIndex(([x]) => x > -1000)), [APRON.minX, 72]]
   ribbon(p, beside(bank, -BANK_M / 2 - 9), BANK_M, 0.02, GRASS)
