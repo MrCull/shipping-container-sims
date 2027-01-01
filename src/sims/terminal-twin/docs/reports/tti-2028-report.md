@@ -124,9 +124,9 @@ Peak days from 08:00, this change against 0.98.0, differences paired by seed wit
 |---|---|---|---|---|---|
 | TTI today | 4 x 6 | 607 s | 614 s | +8 +/- 29 s | -0.7 +/- 11 |
 | TTI 2028 | 4 x 6 | 685 s | 693 s | +9 +/- 23 s | 0 +/- 6 |
-| London Gateway | 2 x 3 | 1,132 s | 1,133 s | +1 +/- 45 s | +0.7 +/- 32 |
+| London Gateway | 2 x 3 | 1,132 s | 1,131 s | -1 +/- 22 s | -0.7 +/- 5 |
 
 - No difference can be told from noise. The same number of trucks gets in and out, give or take a few.
 - Pairs of trucks drawn through each other, seed 1, once a second over the first 6,300 s: 31 at TTI today (up to 3.5 m deep), 6 at TTI 2028 and 8 at London Gateway before; none after. None either in 9,000 s of seeds 2 and 3 at TTI today and seed 2 at the other two.
-- London Gateway's own tractors, on their way to a cassette, clipped others too (14 pairs in 21,600 s); they now wait in the same way. The table was measured before they did.
+- London Gateway's own tractors, on their way to a cassette, clipped others too (14 pairs in 21,600 s); they now wait in the same way: none in the first 10,000 s of seeds 1 and 2.
 - The check takes about 4 % of the time of a run.
