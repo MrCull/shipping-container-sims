@@ -210,6 +210,14 @@ export function blockSpecs(config: ScenarioConfig): BlockSpec[] {
   return (config.yard?.blocks ?? []).map((b) => blockSpec(config, b))
 }
 
+const specsCache = new WeakMap<ScenarioConfig, ReadonlyMap<string, BlockSpec>>()
+/** Block specs by id, in the order of the config and built once for it: for the engine, whose config does not change during a run. */
+export function blockSpecsById(config: ScenarioConfig): ReadonlyMap<string, BlockSpec> {
+  let specs = specsCache.get(config)
+  if (!specs) specsCache.set(config, (specs = new Map(blockSpecs(config).map((b) => [b.id, b]))))
+  return specs
+}
+
 export const boxSpan = (size: ContainerSize): 1 | 2 => (size === '20' ? 1 : 2)
 
 export function yardSlotId(blockId: string, bay: number, row: number, tier: number): string {

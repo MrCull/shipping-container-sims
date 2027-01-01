@@ -20,7 +20,7 @@
  */
 import type { ContainerSize, RailConfig, ScenarioConfig, WagonType } from '../scenario/types'
 import { CONTAINER_HEIGHT_M } from '../scenario/vesselClasses'
-import { trackPoint, yardPoint, cassettesOf, gantryYardOf, LANE_A_M, type GantryYard } from './cassetteYard'
+import { trackPoint, yardPoint, cassettesOf, gantryYardOf, LANE_A_M, type GantryYard, type LegCrossing } from './cassetteYard'
 import { landCarrierGraphOf, type LandPadLayout } from './landCarrierGraph'
 import { BAY_WAY_M, buildLandsideGraph, hasLandside, landsideGraphOf, railTractorsOf, ROAD_HALF_WIDTH_M, TRACTOR_BAY_PITCH_M, type LandsideGraph } from './landsideGraph'
 
@@ -61,6 +61,10 @@ export const GANTRY_TRAVEL_M = 5.4
 /** [M] A rail gantry along the track (m), and so how far apart the middles of two neighbours stay at least, with a metre to spare. */
 export const GANTRY_M = 20
 export const GANTRY_PITCH_M = GANTRY_M + 1
+/** [M] The middle of a gantry's legs on the side of the tractors' road (m landside of the first track). */
+export const GANTRY_LEG_M = -27.3
+/** A gantry's sill is this near to a link of the tractors' road when a tractor cannot pass (m, middle to middle): half a gantry, half a cassette with its box, and a metre to spare. */
+export const LEG_CLEAR_M = GANTRY_M / 2 + 2.5
 
 /** Where a box stands on a train: `slot` is its first 20 ft length (0 based). */
 export interface WagonPlace {
@@ -115,6 +119,8 @@ export interface RailLayout {
   rowIsVehicles: boolean
   /** With rail gantries (#602): the terminal's place and angle. Null with reach stackers. */
   gantries: GantryYard | null
+  /** Where tractors drive through between the gantries' legs (#626). */
+  legCrossings: LegCrossing[]
 }
 
 /** No train arrives earlier than this after the start (s): its boxes need time to come out of the stacks. */
@@ -157,7 +163,7 @@ function build(config: ScenarioConfig, graph: LandsideGraph | null): RailLayout 
     const borders = Array.from({ length: rail.stackers - 1 }, (_, k) => trainX0 + Math.round(((k + 1) * rail.wagons) / rail.stackers) * spec.pitchM)
     const rowOf = Array.from({ length: rail.stackers }, (_, s) => row.filter((p) => borders.filter((b) => p.x > b).length === s))
     const tracksZ = gantries.tracksAtM.map((m) => gantries.z + m)
-    return { laneZ: rowZ, trackZ: tracksZ[0], tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, rowIsVehicles, gantries }
+    return { laneZ: rowZ, trackZ: tracksZ[0], tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, rowIsVehicles, gantries, legCrossings: track?.legCrossings ?? [] }
   }
   // one section per stacker, as many wagons as places: the borders lie between two places of the row
   const borders = Array.from({ length: rail.stackers - 1 }, (_, k) => {
@@ -170,7 +176,7 @@ function build(config: ScenarioConfig, graph: LandsideGraph | null): RailLayout 
   // beside its row, but with its locomotive clear of the trucks' way out across the track
   const wayOutX = track ? Math.min(...graph!.outLanes.map((l) => l.x)) : Infinity
   const trainX0 = Math.min(mid - trainM / 2, wayOutX - CROSSING_CLEAR_M - LOCOMOTIVE_M - trainM)
-  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, rowIsVehicles, gantries: null }
+  return { laneZ: rowZ + REACH_M, trackZ, tracksZ, rowZ, trainX0, trainM, spec, borders, rowOf, rowIsVehicles, gantries: null, legCrossings: [] }
 }
 
 /** The tracks trains use: all of them under rail gantries, else the one beside the stackers. */
@@ -196,7 +202,17 @@ export const wagonSection = (layout: RailLayout, wagon: number): number => secti
 /** Where the stacker of a section waits (x). */
 export function sectionMiddle(layout: RailLayout, section: number): number {
   const own = layout.rowOf[section]
-  return (own[0].x + own[own.length - 1].x) / 2
+  const middle = (own[0].x + own[own.length - 1].x) / 2
+  return layout.gantries ? gantryRest(layout, section, middle) ?? middle : middle
+}
+
+/** The place nearest to `x` where a gantry of a section can stand for any time: clear of its neighbours' sections and of every way of the tractors. Null when it has none. */
+export function gantryRest({ borders, legCrossings }: RailLayout, section: number, x: number): number | null {
+  const lo = section > 0 ? borders[section - 1] + GANTRY_PITCH_M : -Infinity
+  const hi = section < borders.length ? borders[section] - GANTRY_PITCH_M : Infinity
+  const places = [Math.min(hi, Math.max(lo, x)), ...legCrossings.flatMap((c) => [c.x - LEG_CLEAR_M, c.x + LEG_CLEAR_M])]
+  const clear = places.filter((p) => p >= lo && p <= hi && legCrossings.every((c) => Math.abs(p - c.x) >= LEG_CLEAR_M - 1e-6))
+  return clear.length > 0 ? clear.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a)) : null
 }
 
 /** [A] defaults of `RailConfig`. */
@@ -252,6 +268,8 @@ function yardFitProblems(config: ScenarioConfig): string[] {
   if (overM > 0) out.push(`the blocks are ${Math.ceil(overM)} m too long: the truck road behind them would lie on the road of the rail terminal. Use fewer bays, a smaller angle of the tracks or no trains`)
   const short = layout.rowOf.findIndex((row) => row.length < 3)
   if (short >= 0) out.push(`rail gantry ${short + 1} has fewer than three cassette stands beside its part of a train: use more cassettes, fewer gantries or shorter trains`)
+  const shut = layout.rowOf.findIndex((row, section) => row.length >= 3 && gantryRest(layout, section, row[0].x) === null)
+  if (shut >= 0) out.push(`rail gantry ${shut + 1} has no place to wait clear of the tractors' road: use fewer gantries or longer trains`)
   return out
 }
 

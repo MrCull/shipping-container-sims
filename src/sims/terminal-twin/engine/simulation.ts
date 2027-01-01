@@ -138,7 +138,9 @@ import { assertValidScenario } from '../scenario/validate'
 // hashes and goldens of every scenario with trucks change; others do not.
 // 0.98.0 (#602): rail gantries (`rail.gantries`) and tractors that move cassettes (`rail.carriers`: cassettes, events `Cassette*`,
 // invariants `rail.gantry-order` and `rail.cassette-towed`). London Gateway has trains now, so its event logs change; no others do.
-export const ENGINE_VERSION = '0.98.0'
+// 0.99.0 (#626): a rail gantry has the links of the tractors' road to itself while its legs pass or stand in them, and waits between lifts where no
+// tractor drives (invariant `rail.gantry-clear-of-tractors`). Event logs of scenarios with rail gantries change: London Gateway and `train-with-cassettes`.
+export const ENGINE_VERSION = '0.99.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */

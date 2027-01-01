@@ -1,6 +1,6 @@
 # Trains
 
-Checked against ENGINE_VERSION 0.98.0. Scope: container trains beside the terminal (#564, `config.rail`). Code:
+Checked against ENGINE_VERSION 0.99.0. Scope: container trains beside the terminal (#564, `config.rail`). Code:
 `engine/subsystems/trains.ts` (the train's day, the reach stackers), `engine/railLayout.ts` (track, row, wagons),
 `engine/trainPlan.ts` (which box fits where), `engine/landCarrierGraph.ts` (the road to the row),
 `engine/subsystems/landCarriers.ts` (the shuttles). Real operations and sources: `knowledge-base/dk_ops__rail_container_trains.md`.
@@ -110,9 +110,12 @@ Why it is built this way: [ADR 2](../../../../../docs/adr/0002-cassettes-are-tru
   way of its own off lane B, taken backwards. Stands are 12 m apart and drawn at 45 degrees. `yardPoint` maps the flat plan to the tracks' angle.
 - **Gantries** (`RG1` up, `rail.stackers` of them) have equal parts of the train and the stands beside it, borders between wagons, and work every
   track. Near a border only one works at a time. A lift is a gantry drive, a trolley run and a turn of the box, then the hoist.
+- **Legs and tractors (#626):** the gantries' waterside legs run between lane B and lane A, across the links and the way back. A lift has each of
+  those zones to itself while the gantry is within `LEG_CLEAR_M` of it (`trains.ts#legWindows`), and ends where no tractor drives
+  (`railLayout.ts#gantryRest`), so a gantry without work blocks nobody. Invariant `rail.gantry-clear-of-tractors`.
 - **Tracks:** a train takes the first free one; more trains than tracks wait outside. All tracks run together towards the gate, and a train has
   that throat (zone `rail:throat`) from start to stop, so one moves at a time.
-- **Room** (`railLayout.ts#yardFitProblems`): the yard must lie clear of the truck road and the blocks at its angle, and every gantry needs three stands.
+- **Room** (`railLayout.ts#yardFitProblems`): the yard must lie clear of the truck road and the blocks at its angle, and every gantry needs three stands and a place to wait clear of the tractors.
 - **London Gateway** (`terminals/london-gateway/railTerminal.ts`): 6 tracks, 5 gantries, 50 cassettes, 14 tractors, 11 trains a day of 36 boxes in
   and 36 out. On the normal day a train is worked in about 1.5 hours, its last lift hours before it has to be ready.
 

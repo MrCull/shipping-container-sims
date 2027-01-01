@@ -14,7 +14,7 @@ import type { RehandleCandidate } from '../decisions/types'
 import { compareKeys, loadSequenceKey } from '../../scenario/exportYard'
 import type { ScenarioConfig } from '../../scenario/types'
 import type { AscJob, ContainerState, SimState, YardSlotState } from '../state'
-import { blockSpecs, boxSpan, candidateSlots, fitsRacks, reeferFields, stackIndex, tierLimit, type BlockSpec } from '../yardLayout'
+import { blockSpecsById, boxSpan, candidateSlots, fitsRacks, reeferFields, stackIndex, tierLimit, type BlockSpec } from '../yardLayout'
 import { columnKey, stackSpansOf, yardIndexOf } from '../yardIndex'
 
 /** Columns ("bay-row") a slot covers. */
@@ -206,7 +206,7 @@ export function digReady(state: SimState, config: ScenarioConfig, job: AscJob): 
   const truck = state.trucks[job.truckId ?? '']
   if (!job.landPad || !truck) return false
   if (truck.gateInAt === null && !config.landside?.handover?.fetchAhead) return false
-  const spec = blockSpecs(config).find((b) => b.id === job.blockId)
+  const spec = blockSpecsById(config).get(job.blockId)
   return spec !== undefined && rehandleRoomFor(state, spec, job) && admittedPicksKeepRoom(state, spec, job.truckId as string)
 }
 

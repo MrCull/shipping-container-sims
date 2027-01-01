@@ -43,10 +43,10 @@ import { HALF_OFFSET_M } from '../../scenario/vesselClasses'
 import type { BlockLoad, ShcDispatchPad } from '../decisions/types'
 import { PREDISPATCH_MARGIN_PARAM, resolveStrategyParams } from '../decisions/strategies'
 import type { ContainerState, ShcJob, ShcPlannedEvent, ShcState, ShcStatus, SimState, YardBlockState } from '../state'
-import { blockSpecs, boxSpan, fillFor, firstRackBay, REEFER_MAX_TIERS, stackIndex } from '../yardLayout'
+import { blockSpecsById, boxSpan, fillFor, firstRackBay, REEFER_MAX_TIERS, stackIndex } from '../yardLayout'
 import { stackSpansOf } from '../yardIndex'
 import { DEFAULT_SHC_CORNER, DEFAULT_SHC_KINEMATICS } from '../../scenario/builder'
-import { DEFAULT_PREDISPATCH_MARGIN_S, type ContainerSize, type ScenarioConfig, type ShcKinematics } from '../../scenario/types'
+import { DEFAULT_PREDISPATCH_MARGIN_S, type ContainerSize, type ShcKinematics } from '../../scenario/types'
 import { predictedReady } from '../predictions'
 import { resumeStsWaitingForBox, resumeStsWaitingForGroundPosition } from './quay'
 import { maybeDispatchAsc } from './asc'
@@ -808,20 +808,13 @@ function plainRoom(state: SimState, y: YardBlockState): number {
   return free - BLOCK_FREE_RESERVE * stacks * y.tiers
 }
 
-const reservedCache = new WeakMap<ScenarioConfig, Record<string, boolean[]>>()
-function reservedStacks(config: ScenarioConfig, blockId: string): boolean[] {
-  let byBlock = reservedCache.get(config)
-  if (!byBlock) reservedCache.set(config, (byBlock = Object.fromEntries(blockSpecs(config).map((b) => [b.id, b.reserved]))))
-  return byBlock[blockId]
-}
-
 /**
  * Reefers of this size a block with racks can still place, the reefers coming to it counted. A stack only takes the length of its
  * bottom box, so a block whose reefer stacks all hold 40 ft boxes has no place for a 20 ft one, however empty it is: its box would
  * stay on the pad for good. An empty 40 ft footprint counts for either length, less the coming reefers of the other length.
  */
 function reeferRoom(ctx: EngineContext, y: YardBlockState, size: ContainerSize): number {
-  const reserved = reservedStacks(ctx.config, y.id)
+  const reserved = blockSpecsById(ctx.config).get(y.id)!.reserved
   const spans = stackSpansOf(ctx.state, y.id)
   const span = boxSpan(size)
   const left = (i: number): number => Math.max(0, REEFER_MAX_TIERS - y.heights[i])
