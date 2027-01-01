@@ -78,7 +78,7 @@ const facts = computed(() => {
     { id: 'vessels', label: t('home.fact.vessels'), value: n(stats.vessels) },
     { id: 'sts', label: t('home.fact.sts'), value: n(stats.sts) },
     { id: 'blocks', label: t('home.fact.blocks'), value: n(stats.blocks) },
-    { id: 'length', label: t(length.estimated ? 'home.fact.lengthEstimate' : 'home.fact.length'), value: runLengthText(length, store.fmt) },
+    { id: 'length', label: t(length.estimated ? 'home.fact.lengthEstimate' : 'home.fact.length'), value: length.estimated ? t('home.fact.about', { duration: runLengthText(length, store.fmt) }) : runLengthText(length, store.fmt) },
   ]
 })
 

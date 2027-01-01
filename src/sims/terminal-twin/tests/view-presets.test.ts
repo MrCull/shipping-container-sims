@@ -112,6 +112,7 @@ describe('what a scenario has to look at (#650)', () => {
       const model = new SceneModel(config, config.seed)
       expect(viewsOf(config), name).toEqual(VIEW_PRESETS.filter((v) => viewPresetPose(model, v) !== null))
     }
-    expect(hasRoadTrucks({ ...fixtures['truck-gate-queue'], subsystems: { landside: 'off' } })).toBe(false)
+    // as the engine settles it: no trucks without the yard cranes that serve them
+    for (const subsystems of [{ landside: 'off' }, { asc: 'off' }, { yard: 'off' }] as const) expect(hasRoadTrucks({ ...fixtures['truck-gate-queue'], subsystems }), JSON.stringify(subsystems)).toBe(false)
   })
 })

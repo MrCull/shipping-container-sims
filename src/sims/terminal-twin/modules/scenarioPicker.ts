@@ -3,6 +3,7 @@
  * preset, the two sections of the start screen (Scenarios, Test benches), and the catalogue keys of the preset copy. Everything
  * numeric is derived from the `ScenarioConfig`, never written by hand.
  */
+import { resolveSubsystemModes } from '../engine'
 import type { Formatter } from '../i18n/format'
 import { t, type MessageKey } from '../i18n/messages'
 import { FIXTURE_GROUPS, fixtureCopy, type FixtureGroupId } from '../scenario/fixtures/definitions'
@@ -52,7 +53,7 @@ export function runLengthOf(config: ScenarioConfig): RunLength {
   const stated = config.endConditions.simDurationS
   if (stated !== undefined) return { seconds: stated, estimated: false }
   const { mooringS, unmooringS } = config.quay
-  const berthS = (config.subsystems?.berth ?? 'real') === 'real' ? mooringS + unmooringS : 0
+  const berthS = resolveSubsystemModes(config).berth === 'real' ? mooringS + unmooringS : 0
   let end = 0
   for (const v of config.vessels) {
     const moves = v.discharge + v.load + v.transshipment

@@ -405,11 +405,9 @@ export class TwinController {
     this.breakHit = null
     this.pendingBreak = null
     const eventId = this.shownEvent?.t === this.displayTime ? this.shownEvent.id : null
-    let found: EventSummary | null = null
     // the engine may already be past the event, or past the breakpoint it stands at: show that instant, not the engine's
-    await this.flatOut<EventSummary | null>({ op: 'runToEvent', type, after: { t: this.displayTime, eventId } }, (info, result) => (found = result)?.t ?? this.pendingBreak?.event.t ?? info.now)
-    this.shownEvent = found
-    return found
+    this.shownEvent = await this.flatOut<EventSummary | null>({ op: 'runToEvent', type, after: { t: this.displayTime, eventId } }, (info, found) => found?.t ?? this.pendingBreak?.event.t ?? info.now)
+    return this.shownEvent
   }
 
   /** Dev API: run flat out until a condition, then pause at the engine time. */

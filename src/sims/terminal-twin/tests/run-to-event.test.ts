@@ -39,12 +39,38 @@ describe('which events a scenario can have', () => {
     expect(runToEventsOf(tracer)).toEqual([])
     expect(runToEventsOf(rehandles)).toEqual(['rehandle'])
     expect(runToEventsOf(trains)).toEqual(['rehandle', 'train'])
-    for (const latency of [{ errorPct: 5 }, { timeoutPct: 5 }, { delay: { kind: 'fixed', ms: 6000 } }, { delay: { kind: 'exponential', meanMs: 10 } }]) expect(runToEventsOf(failing(latency)), JSON.stringify(latency)).toEqual(['tosFailure'])
+    for (const latency of [{ errorPct: 5 }, { timeoutPct: 5 }, { delay: { kind: 'fixed', ms: 5000 } }, { delay: { kind: 'exponential', meanMs: 10 } }]) expect(runToEventsOf(failing(latency)), JSON.stringify(latency)).toEqual(['tosFailure'])
     for (const latency of [{}, { errorPct: 0 }, { delay: { kind: 'uniform', minMs: 0, maxMs: 400 } }]) expect(runToEventsOf(failing(latency)), JSON.stringify(latency)).toEqual([])
   })
 })
 
 describe('running to an event', () => {
+  it('leaves a later breakpoint the look-ahead stands at for Play to stop at', async () => {
+    const [first] = await all(rehandles, 'RehandleRequired')
+    const ctl = await loaded(rehandles)
+    await ctl.passthrough({ op: 'advance', to: first!.t }) // past the event, and only then the breakpoint
+    await ctl.setBreakpoints([{ id: 7, kind: 'eventType', value: 'AscJobAssigned' }])
+    const ahead = await ctl.passthrough<{ now: number }>({ op: 'advance', to: first!.t + 3600 })
+    expect(ahead).toBeDefined()
+    const stood = ctl.info!.now
+    expect(stood).toBeGreaterThan(first!.t)
+    expect(await ctl.runToEvent('RehandleRequired')).toEqual(first)
+    expect([ctl.displayTime, ctl.breakHit]).toEqual([first!.t, null])
+    ctl.play()
+    for (let i = 0; i < 2000 && !ctl.breakHit; i++) {
+      ctl.tick(i * 1000)
+      await new Promise((r) => setTimeout(r, 0))
+    }
+    expect([ctl.breakHit?.breakpointId, ctl.breakHit?.event.t, ctl.paused]).toEqual([7, stood, true])
+  })
+
+  it('gives null, paused at the end, when the run ends by its clock before the event', async () => {
+    const cfg: ScenarioConfig = { ...rehandles, endConditions: { simDurationS: 60 } }
+    const ctl = await loaded(cfg)
+    expect(await ctl.runToEvent('RehandleRequired')).toBeNull()
+    expect([ctl.paused, ctl.displayTime]).toEqual([true, 60])
+  })
+
   it('visits every rehandle in turn, paused at each, then says there is none', async () => {
     const expected = await all(rehandles, 'RehandleRequired')
     expect(expected.length).toBeGreaterThan(1)

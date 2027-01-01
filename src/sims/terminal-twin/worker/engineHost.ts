@@ -40,6 +40,7 @@ import {
   type QueryKind,
   type ReplayResult,
   type WorkerReply,
+  type ShownPoint,
   type WorkerRequestMessage,
 } from './protocol'
 
@@ -166,7 +167,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
   }
 
   /** The first event of a type after the displayed one that the engine has already processed (it runs ahead of the display). */
-  function passedEvent(s: Simulation, type: EngineEvent['type'], after: { t: number; eventId: number | null }): EngineEvent | null {
+  function passedEvent(s: Simulation, type: EngineEvent['type'], after: ShownPoint): EngineEvent | null {
     const log = s.eventLog()
     let i = log.length
     while (i > 0 && log[i - 1].t > after.t) i--
@@ -180,14 +181,14 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     return null
   }
 
-  async function runToEvent(type: EngineEvent['type'], after: { t: number; eventId: number | null }): Promise<EventSummary | null> {
+  async function runToEvent(type: EngineEvent['type'], after: ShownPoint): Promise<EventSummary | null> {
     const s = requireSim()
     const passed = passedEvent(s, type, after)
+    // the look-ahead stopped at a breakpoint the display has not reached: it still counts, for this run or for Play after it
+    const ahead = standing && standing.event.t > after.t && standing.event.id !== passed?.id ? standing : null
+    if (ahead) delta.breakpoint = ahead
     if (passed) return summarizeEvent(passed)
-    if (standing && standing.event.t > after.t) {
-      delta.breakpoint = standing // the look-ahead stopped here and the display has not reached it
-      return null
-    }
+    if (ahead) return null
     standing = null
     let found: EngineEvent | null = null
     await s.runUntilAsync({

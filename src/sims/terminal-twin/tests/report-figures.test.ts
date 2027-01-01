@@ -5,6 +5,7 @@ import type { ScenarioConfig } from '../scenario/types'
 import { shuttleTravel } from '../modules/shuttleTravel'
 import { truckFigures } from '../modules/truckFigures'
 import { fixtures } from '../scenario/fixtures'
+import { presets } from '../terminals/presets'
 
 function ended(config: ScenarioConfig) {
   const sim = createSimulation(config)
@@ -46,7 +47,20 @@ describe('truckFigures', () => {
     expect(visits.completed).toBeLessThan(bookings!.made)
   })
 
-  it('a booking both moved and changed is still one booking', () => {
+  it('a booking both moved and changed is still one booking, in the booking the engine makes', () => {
+    const peak = presets['TTI Algeciras, peak day']({ movesScale: 0.1 })
+    // no import is ready at the start, so many jobs are changed; the busy hours move many bookings
+    const sim = createSimulation({ ...peak, yardStart: { ...peak.yardStart!, importsReadyPct: 0 } })
+    sim.runUntil({ time: 1 }) // the bookings are made as the run starts
+    const list = sim.query.appointmentBook()!.list
+    const both = list.filter((a) => a.askedWindow !== undefined && a.askedFor !== undefined).length
+    expect(both).toBeGreaterThan(0)
+    const { made, moved, changed } = truckFigures(sim.kpiReport().landside!).bookings!
+    expect(made).toBe(list.length)
+    expect(moved + changed).toBe(list.filter((a) => a.askedWindow !== undefined || a.askedFor !== undefined).length + both)
+  })
+
+  it('takes the counters as they are', () => {
     const appointments = { windowS: 1800, capPerWindow: 1, windows: 2, booked: 1, rejected: 0, moved: 1, swapped: 1, maxBookedPerWindow: 1, delayed: 0 }
     expect(truckFigures({ appointments, trucksOut: 0, fallbacks: 0 })).toEqual({ bookings: { made: 1, refused: 0, moved: 1, changed: 1 }, visits: { completed: 0, fellBack: 0 } })
   })

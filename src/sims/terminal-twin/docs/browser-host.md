@@ -149,7 +149,7 @@ Y up, quay edge at Z = 0, sea at -Z, yard at +Z, X along the quay.
 
 `store/twinStore.ts#useTwinStore` (about 1,250 lines, a known hub). State groups: run (`phase setup|running`, `choice`,
 `config`, `info`, `displayTime`, `speed`, `paused`, `busy`, `error`), UI toggles (`overlays`, `overlaysVisible`,
-`following`, `followNextPending`, `helpOpen`, `guideOpen`, `feedOpen`, `inspectorOpen`, `colourByOpen`, `runToOpen`,
+`following`, `followNextPending`, `helpOpen`, `guideOpen`, `guideSection`, `feedOpen`, `inspectorOpen`, `colourByOpen`, `runToOpen`,
 `toast`),
 charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and on what, is `store/infoStore.ts`), KPIs (`kpi`, `finalReport`, `reportOpen`), debugger
 (`breakpoints`, `breakHit`, `inspectedEvent`, `entityView`, `selectedId`), bay viewer (`bayViewerVesselId`,
@@ -286,7 +286,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   highlights (`modules/highlights.ts`), headline, cranes, vessels, TOS handler table, export buttons (worker `export`,
   file names from `exportFileName`). Closable and reopenable. KPI content: [kpis-and-reports.md](kpis-and-reports.md).
   Its cards live in `components/report/`: `ReportUnfinished` (`modules/unfinishedWork.ts`), `ReportWaits` (worker query
-  `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`) `ReportShuttles` (`modules/shuttleTravel.ts`), `ReportTrucks` (`modules/truckFigures.ts`) and `ReportCopy` (over the shared `ui/CopyText.vue`, as the inspector's Copy decision JSON). `ReportCompare` and `ReportCopy` read
+  `longestWaits`, asked only on a press), `ReportCompare` (`modules/runComparison.ts`), `ReportShuttles` (`modules/shuttleTravel.ts`), `ReportTrucks` (`modules/truckFigures.ts`) and `ReportCopy` (over the shared `ui/CopyText.vue`, as the inspector's Copy decision JSON). `ReportCompare` and `ReportCopy` read
   `finalReport.run`, a `RunFigures` (`modules/runFigures.ts`) taken when the report is made; the pinned one is
   `store.baseline`, which no reset or load clears. A run from a save has `choice.fromFile`, as nothing says how it was edited.
 - The Dashboard (`B` or `tt-dashboard-button`) is the info window, below. Two of its tabs are here: Charts (`ChartsTab.vue`, query
@@ -327,7 +327,7 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   where `firstBreakpointHit` is the stop predicate of every advance, run and step, so the engine stops right after the
   hit and `Delta.breakpoint` names it. The controller keeps it as `pendingBreak` until the display reaches its time,
   then pauses with `breakHit`; the store opens the inspector on it. `play()`, a speed button, Run to… and Step clear
-  it. A breakpoint catches only events not yet processed (the engine may be up to the look-ahead ahead).
+  it; Run to an event keeps one that lies behind the event it stops at. A breakpoint catches only events not yet processed (the engine may be up to the look-ahead ahead).
 - Step (`.` or `tt-topbar-step`): one engine event per press at any speed; pauses. After a pause the engine may be
   ahead, so the display jumps to the stepped event's time. Pause first (Space or 0) to step event by event.
 - Feed (`modules/eventFeed.ts`): store buffer `FEED_BUFFER_CAP` 1000 summaries; rows rebuilt every `FEED_REFRESH_MS`
@@ -336,7 +336,8 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
   Filter: space-separated terms that must all occur in the type or a subject id.
 - Event inspector (`modules/eventInspector.ts#describeEvent`): payload (motion segments summarised), clickable subjects,
   decision handler, outcome, request and reply, and `tt-event-locations` (slots in maritime notation) under the raw
-  JSON. Cause chain via `op: 'why'`, newest first, ending at `ScenarioStarted` or an injected root; clicking an entry
+  JSON. A resolved decision has Copy decision JSON (`decisionJson`, `tt-decision-copy`); a yard slot decision also says how
+  many legal positions it was given and which it took (`modules/yardDecision.ts`, `tt-yard-decision`). Cause chain via `op: 'why'`, newest first, ending at `ScenarioStarted` or an injected root; clicking an entry
   keeps the chain. Closing the inspector drops the event (the selection stays), so it opens later without an old one.
 - Entity inspector (`modules/entityInspector.ts#describeEntity`): container, or an equipment kind of
   `modules/equipmentKinds/` (sts, shc, asc, truck, vessel, hatch; each `EquipmentKindDef` has `describe`, optional
@@ -355,7 +356,8 @@ figures (FPS chip, P or Stats) or a benchmark are on. Browser specs open a menu 
 - Follow (`F` or the inspector button): the loop re-aims the orbit target at the selection each frame, keeping the
   offset; it releases when the entity leaves (a truck still to arrive keeps the camera still). Follow next truck (`N`,
   `tt-follow-next-truck`, `store.followNextTruck`): earliest known arrival at or after the display time
-  (`SceneModel.nextTruckArrival`); pending (`followNextPending`) until `sync` resolves it; no landside = a toast.
+  (`SceneModel.nextTruckArrival`); pending (`followNextPending`) until `sync` resolves it; where no truck can come
+  (`hasRoadTrucks`: no landside, or switched off by the subsystem modes) the button is not there and `N` gives a toast.
 - Overlays (`modules/overlays.ts`, `OverlayToggles.vue`; drawn by `modules/overlayLayers.ts` from the scene model at
   display time): `laneGraph`, `reservations`, `occupancy` (WTP pads and ground positions free/occupied), `labels`
   (status labels above STS, SHC, ASC and vessels, decluttered by `modules/labelDeclutter.ts`: world size 36 x 8 m,

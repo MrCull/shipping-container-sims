@@ -3,7 +3,7 @@
  * (quay extent, the yard's bounding box, the gate and stalls, the whole terminal), never fixed coordinates, so it fits
  * every preset and fixture. Pure TS: the scene host turns a pose into camera and orbit-target positions.
  */
-import { hasLandside, ROW_PITCH_M, stacksEndZ } from '../engine'
+import { hasLandside, resolveSubsystemModes, ROW_PITCH_M, stacksEndZ } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import type { SceneModel, Vec3 } from './sceneModel'
 
@@ -16,8 +16,8 @@ export function viewsOf(config: ScenarioConfig): ViewPresetName[] {
   return VIEW_PRESETS.filter((v) => has[v])
 }
 
-/** Road trucks can come: false too where the run is set up without them. */
-export const hasRoadTrucks = (config: ScenarioConfig): boolean => hasLandside(config) && config.subsystems?.landside !== 'off'
+/** Road trucks can come: false too where the run is set up without them, or without the yard work they need. */
+export const hasRoadTrucks = (config: ScenarioConfig): boolean => resolveSubsystemModes(config).landside !== 'off'
 
 export const isViewPreset = (name: string): name is ViewPresetName => (VIEW_PRESETS as readonly string[]).includes(name)
 

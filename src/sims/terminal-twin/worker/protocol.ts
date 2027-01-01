@@ -121,7 +121,7 @@ export type WorkerRequest =
    * just stopped at), or to a user breakpoint before it. Events the look-ahead has passed count. Result `EventSummary`, or
    * null when a breakpoint or the end of the run came first. Compact delta.
    */
-  | { op: 'runToEvent'; type: EventType; after: { t: number; eventId: number | null } }
+  | { op: 'runToEvent'; type: EventType; after: ShownPoint }
   | { op: 'step' }
   | { op: 'query'; kind: QueryKind; id?: string; /** Sim time to answer for, at most the engine's own (only the queries that say so read it). */ at?: number }
   | { op: 'inject'; type: EventType; at: number; subjects: EventSubjects; payload: EventPayloads[EventType] }
@@ -213,6 +213,12 @@ export interface EntityStateChange {
   loadSize?: ContainerSize
   /** Trains only: the track it has, once it has one of several (#602). */
   track?: number
+}
+
+/** How far a viewer has seen the run: a sim time and, where one event of that instant was shown, which. */
+export interface ShownPoint {
+  t: number
+  eventId: number | null
 }
 
 /** A summarised event for feeds and the dev API. */

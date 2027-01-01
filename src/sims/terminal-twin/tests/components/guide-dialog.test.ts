@@ -69,6 +69,7 @@ describe('guide dialog', () => {
     await wrapper.get('input[name=end-hours]').setValue('5')
     const seen: string[] = []
     const spy = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) { seen.push(this.id) })
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus')
     for (const section of Object.keys(GUIDE_SECTIONS) as GuideSection[]) {
       const link = wrapper.get<HTMLButtonElement>(`[data-testid=tt-guide-link-${section}]`)
       link.element.focus()
@@ -79,8 +80,10 @@ describe('guide dialog', () => {
       await wrapper.vm.$nextTick()
       expect(wrapper.find('[data-testid=tt-guide]').exists()).toBe(false)
       expect(document.activeElement).toBe(link.element)
+      expect(focus.mock.lastCall, 'the settings stay scrolled where they were').toEqual([{ preventScroll: true }])
     }
     spy.mockRestore()
+    focus.mockRestore()
     expect(wrapper.get<HTMLInputElement>('input[name=end-hours]').element.value).toBe('5')
     expect(wrapper.get('[data-testid=tt-setup-tab-advanced]').attributes('aria-selected')).toBe('true')
     expect(useTwinStore().hasScenario).toBe(false)

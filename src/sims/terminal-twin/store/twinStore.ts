@@ -1233,7 +1233,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /**
    * "Follow next truck" (button, N, dev API): select the next truck to arrive at or after the display time and follow it
    * through the gate, its stall and out. Returns its id, or null when none is known yet (the request stays pending and
-   * resolves as the engine runs on) or the terminal has no landside.
+   * resolves as the engine runs on) or no truck can come (`hasRoadTrucks`).
    */
   function followNextTruck(): string | null {
     const c = controller

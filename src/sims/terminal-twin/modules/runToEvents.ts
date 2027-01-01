@@ -10,7 +10,7 @@ function canFail({ latency, timeoutMs = DEFAULT_DECISION_TIMEOUT_MS }: DecisionP
   if (!latency) return false
   const { delay, timeoutPct = 0, errorPct = 0 } = latency
   const slowestMs = delay?.kind === 'fixed' ? delay.ms : delay?.kind === 'uniform' ? delay.maxMs : delay?.kind === 'exponential' && delay.meanMs > 0 ? Infinity : 0
-  return timeoutPct > 0 || errorPct > 0 || slowestMs > timeoutMs
+  return timeoutPct > 0 || errorPct > 0 || slowestMs >= timeoutMs
 }
 
 export function runToEventsOf(config: Pick<ScenarioConfig, 'yard' | 'rail' | 'decisions'>): RunToEvent[] {
