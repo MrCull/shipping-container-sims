@@ -9,9 +9,11 @@ describe('trucks past the gate', () => {
   it.each([
     ['TTI, truck places beside the gate', PEAK_DAY_PRESET_NAME, 1600],
     ['TTI 2028, at the block ends', TTI_2028_PEAK_DAY_PRESET_NAME, 3100],
-    ['London Gateway, on the left', 'London Gateway, peak day', 1300],
+    ['London Gateway, on the left', 'London Gateway, peak day', 2000],
   ])('are never drawn through each other: %s', (_name, preset, until) => {
-    const { overlaps, most } = truckOverlaps(presets[preset]({ movesScale: 0.1 }), until, () => true)
+    const config = presets[preset]({ movesScale: 0.1 })
+    // little in the yard: filling London Gateway's took most of the test, and the trucks are as many without it (#632)
+    const { overlaps, most } = truckOverlaps({ ...config, yardStart: { ...config.yardStart!, targetPct: 20 } }, until, () => true)
     expect(most).toBeGreaterThanOrEqual(10) // the case is what it says it is
     expect(overlaps).toEqual([])
   })

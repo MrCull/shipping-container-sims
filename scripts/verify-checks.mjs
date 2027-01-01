@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * The first half of `pnpm run verify` (`verify:checks`): the type check, the repo checks and lint side by side, then the
- * build. Each prints its output when it ends, so one run shows every type, repo and lint error; the build only runs
- * when all three pass. Exit 1 when anything failed.
+ * production build and the smoke build (the browser tests' bundle, which leaves parts out and so can fail alone: #633).
+ * Each prints its output when it ends, so one run shows every type, repo and lint error; the builds only run when all
+ * three pass. Exit 1 when anything failed.
  *
  * Test: node --test scripts/test-verify-checks.mjs
  */
@@ -14,7 +15,10 @@ const JOBS = [
   { name: 'repo checks', command: ['pnpm', 'run', 'verify:repo'] },
   { name: 'lint', command: ['pnpm', 'run', 'lint'] },
 ]
-const BUILD = { name: 'build', command: ['pnpm', 'exec', 'vite', 'build'] }
+const BUILDS = [
+  { name: 'build', command: ['pnpm', 'exec', 'vite', 'build'] },
+  { name: 'smoke build', command: ['pnpm', 'run', 'build:smoke', '--logLevel', 'warn'] },
+]
 
 /** Runs one job, prints its output in one piece under a line with its result, and answers whether it passed. */
 function runJob({ name, command: [cmd, ...args] }, { cwd, print }) {
@@ -43,7 +47,7 @@ export async function runStages(stages, { cwd, print = console.log } = {}) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const failed = await runStages([JOBS, [BUILD]], { cwd: fileURLToPath(new URL('..', import.meta.url)) })
+  const failed = await runStages([JOBS, BUILDS], { cwd: fileURLToPath(new URL('..', import.meta.url)) })
   console.log(failed.length ? `verify:checks: FAILED: ${failed.join(', ')}` : 'verify:checks: ok')
   process.exitCode = failed.length ? 1 : 0
 }

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { sceneFiles, sourcesAt } from './scene-graph.mjs'
-import { describeMain, mainState, GATES, nearTimeouts, onlySmallJobsRunning, ownCommits, refusal, splitMessage, squashMessage, staleReason } from './merge-pr.mjs'
+import { describeMain, mainState, GATES, nearTimeouts, onlySmallJobsRunning, ownCommits, readArgs, refusal, splitMessage, squashMessage, staleReason, worthWaiting } from './merge-pr.mjs'
 
 const session = 'Claude-Session: https://claude.ai/code/session_1'
 
@@ -71,6 +71,35 @@ test('waits only when a small job is all that is missing', () => {
   assert.equal(onlySmallJobsRunning([...green(), check('Build and Deploy Job', null)]), false)
   assert.equal(onlySmallJobsRunning([...edited, check('Something else', 'failure')]), false)
   assert.equal(onlySmallJobsRunning([check(GATES[0]), check(GATES[1], null), check('Something else', null)]), false)
+})
+
+test('a PR that GitHub blocks names the jobs it waits for (#668)', () => {
+  const blocked = { ...pr, mergeable_state: 'blocked' }
+  assert.match(refusal(blocked, [check(GATES[0]), check(GATES[1], null)]), /Browser smoke tests \(Terminal Twin\) \(in_progress\); none has failed.*--wait/)
+  assert.doesNotMatch(refusal(blocked, [check(GATES[0], 'failure'), check(GATES[1], null)]), /--wait/)
+})
+
+test('--wait goes on while jobs run or a gate has not started, and stops at a failure', () => {
+  assert.equal(worthWaiting(green()), false)
+  assert.equal(worthWaiting([check(GATES[0]), check(GATES[1], null)]), true)
+  assert.equal(worthWaiting([check('Unit tests (1/3)', null)]), true)
+  assert.equal(worthWaiting([check(GATES[0]), check('Smoke build', 'failure'), check(GATES[1], null)]), false)
+  assert.equal(worthWaiting([check(GATES[0], 'failure'), check(GATES[1], null)]), false)
+  assert.equal(worthWaiting([...GATES.map((g) => check(g, 'failure')), ...GATES.map((g) => check(g, null))]), true)
+  assert.equal(worthWaiting([...green(), check('Build and Deploy Job', null)]), false)
+})
+
+test('--wait goes on past the gates of an earlier run while its jobs run again', () => {
+  for (const c of ['cancelled', 'failure']) assert.equal(worthWaiting([...GATES.map((g) => check(g, c)), check('Unit tests (1/3)', null)]), true, c)
+  assert.equal(worthWaiting([check('Unit tests (1/3)', null), ...GATES.map((g) => check(g, 'failure'))]), false)
+})
+
+test('reads the number, then the options, and refuses anything else', () => {
+  assert.deepEqual(readArgs(['668']), { number: '668', minutes: undefined })
+  assert.deepEqual(readArgs(['668', '--wait']), { number: '668', minutes: 8 })
+  assert.deepEqual(readArgs(['668', '--wait', '--dry-run']), { number: '668', minutes: 8 })
+  assert.deepEqual(readArgs(['668', '--wait', '20', '--dry-run']), { number: '668', minutes: 20 })
+  for (const bad of [[], ['--wait', '20'], ['--wait', '20', '668'], ['668', '--wait=20'], ['668', '20']]) assert.equal(readArgs(bad), null, bad.join(' '))
 })
 
 test('the newest run of a job counts, whatever the order, and replaced runs are passed over', () => {

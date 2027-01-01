@@ -36,7 +36,8 @@ function depth(a: Body, b: Body): number {
 /** Runs the scenario and returns every overlap of two trucks drawn where `where` says, once a second up to `until`, and the most trucks seen there. */
 export function truckOverlaps(config: ScenarioConfig, until: number, where: (pose: TruckPose, id: string) => boolean): { overlaps: string[]; most: number } {
   const sim = createSimulation(config, undefined, { invariants: { enabled: false } })
-  const model = new SceneModel(config)
+  // the model only draws the trucks here: planning the pre-filled yard a second time for it took 4 s of London Gateway's 25
+  const model = new SceneModel(config.yardStart ? { ...config, yardStart: { mode: 'empty' } } : config)
   const sent = new Map<string, readonly MotionSegment[]>()
   const under: Record<string, { t: number; cassetteId: string }[]> = {}
   /** A tractor stands or drives under a cassette: the one it goes to, or the one it left last (at the start: the one it stands at). */

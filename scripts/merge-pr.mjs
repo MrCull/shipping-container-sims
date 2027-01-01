@@ -3,13 +3,14 @@
  * GitHub's own squash message adds `Co-authored-by` for every commit author who is not the merger, so a plain
  * `gh pr merge --squash` breaks the rule on main, where it cannot be mended.
  *
- *   node scripts/merge-pr.mjs <number> [--dry-run] [--fixes-main]
+ *   node scripts/merge-pr.mjs <number> [--dry-run] [--fixes-main] [--wait [minutes]]
  *
  * Refuses unless the PR is open, not a draft, free of conflicts and green: the lint/test and browser smoke jobs must have
  * passed, and nothing else may have failed but the Azure preview deploy. Also refuses a PR that was tested against an older
  * engine or an older drawing cost than main now has (`staleReason`), and any PR while `main` is red, except the one that mends
  * it (`--fixes-main`). Waits up to two minutes when all that is missing is a small job still at work, such as the title and
- * body check after an edit; never for a gate. Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
+ * body check after an edit; never for a gate, unless asked to: `--wait` (8 minutes, or as many as given; a cloud session's
+ * command ends at 10) goes on until every job is green or one has failed. Merges only the head commit it checked. Exit 0 merged (or dry run), 1 refused or failed, 2 usage.
  */
 import { spawnSync } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -56,6 +57,8 @@ export function refusal(pr, checks) {
   if (pr.draft) return 'it is a draft'
   // `unstable` is mergeable with a check that is not green; the checks below say whether that one matters.
   if (!['clean', 'unstable', 'has_hooks'].includes(pr.mergeable_state)) {
+    const missing = pr.mergeable_state === 'blocked' ? notGreen(checks) : []
+    if (missing.length) return `not green: ${missing.join(', ')}${worthWaiting(checks) ? '; none has failed: run this again with --wait' : ''}`
     return `GitHub says ${pr.mergeable_state} (dirty: a conflict, blocked: a required check or review is missing)`
   }
   const red = notGreen(checks)
@@ -77,16 +80,32 @@ export function onlySmallJobsRunning(checks) {
   return running.length > 0 && notGreen(checks.filter((c) => !running.includes(newest.get(c.name)))).length === 0
 }
 
-/** The jobs that stop a merge, each as "name (conclusion)". */
-export function notGreen(checks) {
+/**
+ * The jobs that stop a merge: name, how each stands, and whether it has failed. One that has not can still turn green:
+ * it runs, it has yet to start, or it is a gate of an earlier run whose jobs are running again (GitHub adds the new
+ * gate only once those have ended).
+ */
+function unsettled(checks) {
   const newest = newestRuns(checks)
-  const red = GATES.filter((name) => newest.get(name)?.conclusion !== 'success')
-  for (const c of newest.values()) {
-    if (GATES.includes(c.name) || OPTIONAL.includes(c.name)) continue
-    if (!['success', 'skipped', 'neutral', 'cancelled'].includes(c.conclusion)) red.push(c.name)
-  }
-  return red.map((n) => `${n} (${newest.get(n)?.conclusion ?? newest.get(n)?.status ?? 'no run'})`)
+  const names = [...new Set([...GATES, ...newest.keys()])].filter((name) => !OPTIONAL.includes(name))
+  const lastStarted = Math.max(0, ...names.filter((name) => !GATES.includes(name) && newest.get(name).status !== 'completed').map((name) => newest.get(name).id))
+  return names.flatMap((name) => {
+    const gate = GATES.includes(name)
+    const { id, conclusion, status = 'no run' } = newest.get(name) ?? {}
+    if ((gate ? ['success'] : ['success', 'skipped', 'neutral', 'cancelled']).includes(conclusion)) return []
+    const failed = Boolean(conclusion) && !(gate && (conclusion === 'cancelled' || lastStarted > id))
+    return [{ name, stands: conclusion ?? status, failed }]
+  })
 }
+
+/** Whether some job is missing or still at work and none has failed, so that waiting can make the PR green. */
+export function worthWaiting(checks) {
+  const jobs = unsettled(checks)
+  return jobs.length > 0 && !jobs.some((j) => j.failed)
+}
+
+/** The jobs that stop a merge, each as "name (conclusion)". */
+export const notGreen = (checks) => unsettled(checks).map((j) => `${j.name} (${j.stands})`)
 
 /**
  * Why a green PR must be synced with main first, or null. Two cases, each of which its own green checks cannot see:
@@ -230,24 +249,46 @@ function staleNow(pr) {
   return staleReason(names(own), names(main), mergeFacts(commits))
 }
 
-/** The PR and the check runs of its head, read again while only a small job is still at work: 12 times, 10 s apart. */
-async function settled(number) {
-  for (let left = 12; ; left--) {
+/**
+ * The PR and the check runs of its head, read again every 10 s: for two minutes while only a small job is still at work, or
+ * with `minutes` for that long while any job is. GitHub may call a PR blocked for a moment after its last job passed, so
+ * then `minutes` allows six more looks.
+ */
+async function settled(number, minutes) {
+  const deadline = Date.now() + (minutes ?? 2) * 60_000
+  let looks = minutes ? 6 : 0
+  let said = ''
+  for (;;) {
     const pr = await pullRequest(number)
     const checks = pages(`commits/${pr.head.sha}/check-runs`, (page) => page.check_runs)
-    if (pr.state !== 'open' || left === 0 || !onlySmallJobsRunning(checks)) return { pr, checks }
-    console.log(`Waiting for ${notGreen(checks).join(', ')}`)
+    const late = pr.mergeable_state === 'blocked' && notGreen(checks).length === 0 && looks-- > 0
+    const wait = minutes ? pr.mergeable_state !== 'dirty' && (late || worthWaiting(checks)) : onlySmallJobsRunning(checks)
+    if (pr.state !== 'open' || !wait || Date.now() >= deadline) return { pr, checks }
+    const line = `Waiting for ${late ? 'GitHub to see that every job passed' : notGreen(checks).join(', ')}`
+    if (line !== said) console.log((said = line))
     await sleep(10_000)
   }
 }
 
+const USAGE = 'Usage: node scripts/merge-pr.mjs <number> [--dry-run] [--fixes-main] [--wait [minutes]]'
+
+/** The PR's number and how long `--wait` may take (minutes; undefined without it), or null for anything else than `USAGE`. */
+export function readArgs([number, ...options]) {
+  const at = options.indexOf('--wait')
+  const given = at >= 0 && /^\d+$/.test(options[at + 1] ?? '')
+  const flags = options.filter((_, i) => !(given && i === at + 1))
+  if (!/^\d+$/.test(number ?? '') || !flags.every((f) => ['--dry-run', '--fixes-main', '--wait'].includes(f))) return null
+  return { number, minutes: at < 0 ? undefined : given ? Number(options[at + 1]) : 8 }
+}
+
 async function main(argv) {
-  const number = argv.find((a) => /^\d+$/.test(a))
-  if (!number) {
-    console.error('Usage: node scripts/merge-pr.mjs <number> [--dry-run] [--fixes-main]')
+  const args = readArgs(argv)
+  if (!args) {
+    console.error(USAGE)
     return 2
   }
-  const { pr, checks } = await settled(number)
+  const { number, minutes } = args
+  const { pr, checks } = await settled(number, minutes)
   const { subject, body } = squashMessage({ number: pr.number, title: pr.title, commits: ownCommits(pr) })
   console.log(`${subject}\n\n${body}\n`)
   const main = readMain()
