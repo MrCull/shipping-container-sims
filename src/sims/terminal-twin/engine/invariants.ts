@@ -123,9 +123,10 @@ function alongAt(gantry: StackerState, t: number): number {
 
 const refKey = (r: CustodyRef) => `${r.kind}:${r.id}`
 
-/** The trains a touched box left or entered: what stands on any other train is as the last check saw it. */
+/** The trains the event named, or whose wagons a touched box left or entered: what stands on any other is as the last check saw it. */
 function touchedTrains(trains: RailState['trains'], scope: InvariantScope): TrainState[] {
-  const ids = new Set([...scope.custody.keys()].map(parseRefKey).filter((ref) => ref.kind === 'wagon').map((ref) => parseWagonPlaceId(ref.id).trainId))
+  const wagons = [...scope.custody.keys()].map(parseRefKey).filter((ref) => ref.kind === 'wagon')
+  const ids = new Set([...scope.equipment, ...wagons.map((ref) => parseWagonPlaceId(ref.id).trainId)])
   return [...ids].flatMap((id) => trains[id] ?? [])
 }
 

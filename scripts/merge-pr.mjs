@@ -169,7 +169,8 @@ function readNearTimeouts(checks) {
     const jobs = [...newestRuns(checks).values()].filter((c) => c.name.startsWith('Unit tests') && c.output?.annotations_count > 0)
     return nearTimeouts(jobs.flatMap((c) => api(`check-runs/${c.id}/annotations?per_page=100`)))
   } catch (e) {
-    return [`(NEAR TIMEOUT lines not read: ${e.message})`]
+    console.warn(`merge-pr: NEAR TIMEOUT lines not read: ${e.message}`)
+    return []
   }
 }
 
@@ -257,8 +258,9 @@ async function main(argv) {
     return 1
   }
   const slow = readNearTimeouts(checks)
+  if (slow.length) slow.push('These tests fail next on a slower machine: make them cheaper, or file an issue (docs/agents/tooling.md, NEAR TIMEOUT).')
   if (argv.includes('--dry-run')) {
-    for (const line of slow) console.warn(line)
+    if (slow.length) console.warn(slow.join('\n'))
     return 0
   }
   const merged = api(`pulls/${number}/merge`, {
@@ -268,8 +270,7 @@ async function main(argv) {
   console.log(`Merged as ${merged.sha}.`)
   const { message } = api(`commits/${merged.sha}`).commit
   if (/^co-authored-by:/im.test(message)) console.warn('merge-pr: GitHub added a Co-authored-by trailer anyway; tell the owner.')
-  for (const line of slow) console.warn(line)
-  if (slow.length) console.warn('These tests fail next on a slower machine: make them cheaper, or file an issue (docs/agents/tooling.md, NEAR TIMEOUT).')
+  if (slow.length) console.warn(slow.join('\n'))
   return 0
 }
 

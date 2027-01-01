@@ -78,7 +78,7 @@ Scenario source (exactly one):
 | `--ordering <name>` | `pod-weight` (engine default), `as-today` | `vesselPlanning.ordering` |
 | `--load-stowage <name>` | `tier-first` (engine default, #448), `grouped`, `round-robin` | `vesselPlanning.loadStowage` (#430) |
 | `--no-fail-fast` | flag | keep running after an invariant violation |
-| `--sweep-only` | flag | check the invariants every 1,000 events and at the end of the scenario, not after every event (the browser worker's way): same event log, for a whole day. A violation names the last event before the sweep: run without it to find the culprit |
+| `--sweep-only` | flag | check the invariants every 1,000 events and where the run stops (`Broken at the stop:`), not after every event (the browser worker's way): same event log, for a whole day. A violation names the last event before the sweep: run without it to find the culprit |
 | `--progress` | flag | a line per simulated hour while it runs: moves, ships, trucks, violations, wall time |
 | `--out <file>` | path | `RunSummary` JSON (the golden format) |
 | `--events <file>` | path | event log as JSON lines (only events of this run when resuming) |
@@ -357,8 +357,8 @@ Details of the generators, budgets and sidecars: [assets-pipeline.md](assets-pip
   branch. Uses the machine's GPU through Playwright's Chromium, else an installed Chrome or Edge; `--software` for cloud sessions.
   Dusk and night go through `__tt.lockDaylight(false)`. Looks only, never frame rate. Exit 1 on page errors, 2 usage.
   - Your own camera: `--view bow=150,8,-10,90,1.15,1.42@14:dark`, repeatable. The six numbers are target x, y, z, distance,
-    azimuth and polar, as `__tt.cameraPose()` prints them once you have found the angle in the app; `@14` is sim hours after
-    08:00 (default 3) and `:dark` lets night fall. Only your views are taken unless `--only` adds fixed ones. `--scenario`
+    azimuth and polar, as `__tt.cameraPose()` prints them once you have found the angle in the app: the two angles are in radians, and ones that
+    can only be degrees are refused with their value in radians. `@14` or `@14h` is sim hours after 08:00 (default 3) and `:dark` lets night fall. Only your views are taken unless `--only` adds fixed ones. `--scenario`
     takes another preset or a test fixture with your views.
   - A machine in mid-move: an entity id in place of x, y, z aims at it wherever it is, and `s` makes the time seconds:
     `--view grab=STS01,25,0.3,1.1@1535.8s`. Ids are those of `__tt.cameraTo`; take the second from the event log. Several

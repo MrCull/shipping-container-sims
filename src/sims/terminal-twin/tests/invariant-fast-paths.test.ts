@@ -4,7 +4,7 @@
  * independent oracle.
  */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, INVARIANTS, laneGraphOf, type SimSnapshot } from '../engine'
+import { createSimulation, INVARIANTS, InvariantTracker, laneGraphOf, type EngineEvent, type SimSnapshot } from '../engine'
 import { fixtures } from '../scenario/fixtures'
 import { isStackBase, vesselClass } from '../scenario/vesselClasses'
 import { twinScenario } from './twin-scenario'
@@ -68,21 +68,29 @@ describe('asc.no-passing (returns early when the event names no ASC)', () => {
   })
 })
 
-describe('rail.wagon-load (only the trains a touched box left or entered)', () => {
-  it('a sweep and an event that puts a box on the train report it with the same message', () => {
+describe('rail.wagon-load (only the trains an event touches)', () => {
+  it('an event that names the train, or moves a box onto or off it, reports what a sweep reports; any other event looks at no train', () => {
     const sim = createSimulation(fixtures['train-in-and-out'])
     sim.runUntil({ eventType: 'TrainArrived' })
     const { state, config } = copy(sim.snapshot())
-    const train = Object.values(state.rail!.trains).find((t) => Object.keys(t.wagonBoxes).length > 0)!
-    const [placeId, boxId] = Object.entries(train.wagonBoxes)[0]
-    const check = invariant('rail.wagon-load').check
-    const touching = (key: string): InvariantScope => ({ ...scopeOf([]), containers: [boxId], custody: new Map([[key, new Set([boxId])]]) })
-    expect(check(state, config)).toEqual([])
-    state.containers[boxId].props.cargoKg = 500_000
-    const whole = check(state, config)
+    const train = Object.values(state.rail!.trains).find((t) => Object.keys(t.wagonBoxes).length > 1)!
+    const [[placeId, moved], [, heavy]] = Object.entries(train.wagonBoxes)
+    const tracker = new InvariantTracker()
+    expect(tracker.sweep(state, config)).toEqual([])
+    const found = (subjects: EngineEvent['subjects']): string[] => tracker.check(state, config, { subjects }).filter((v) => v.invariant === 'rail.wagon-load').map((v) => v.message)
+    state.containers[heavy].props.cargoKg = 500_000
+    const whole = invariant('rail.wagon-load').check(state, config)
     expect(whole).toEqual([expect.stringMatching(new RegExp(`^${train.id}: wagon \\d+ is over its weight$`))])
-    expect(check(state, config, touching(`wagon:${placeId}`))).toEqual(whole)
-    expect(check(state, config, touching('truck:T0001'))).toEqual([])
+    expect(found({ equipment: ['STS01'] })).toEqual([])
+    expect(found({ equipment: [train.id] })).toEqual(whole)
+    // the other box leaves the train (only its custody tells which train that was), then comes back
+    const lift = { equipment: ['RS1'], containers: [moved] }
+    delete train.wagonBoxes[placeId]
+    state.containers[moved].custody = { kind: 'external', id: 'test' }
+    expect(found(lift)).toEqual(whole)
+    train.wagonBoxes[placeId] = moved
+    state.containers[moved].custody = { kind: 'wagon', id: placeId }
+    expect(found(lift)).toEqual(whole)
   })
 })
 

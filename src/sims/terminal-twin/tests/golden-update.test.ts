@@ -55,7 +55,7 @@ describe('golden updates', () => {
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual(actual)
   })
 
-  it('tt:golden CLI checks every fixture and only writes with --update', () => {
+  it('tt:golden CLI checks every fixture it is given and only writes with --update', () => {
     const committed = cli()
     expect(committed.exitCode).toBe(0) // committed goldens match
     expect(committed.text.split('\n')).toEqual(ALL.map((name) => `${name}: match`))

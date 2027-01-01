@@ -170,6 +170,14 @@ describe('CLI runner', () => {
     expect(checks(text)).toBeLessThan(checks(plain.text))
   })
 
+  it('--sweep-only still fails a run that is broken where --until stops it', () => {
+    const broken = ['--fixture', 'tracer-1sts-10-boxes', '--handlers', 'broken-first-lane', '--no-fail-fast', '--until', 'moves:3']
+    expect(cli(...broken).exitCode).toBe(1)
+    const { exitCode, text } = cli(...broken, '--sweep-only')
+    expect(exitCode).toBe(1)
+    expect(text).toContain('Broken at the stop: [')
+  })
+
   it('--warm-up sets the measurement warm-up: KPIs restart at it and the summary reports it', () => {
     const dir = mkdtempSync(join(tmpdir(), 'tt-cli-'))
     const out = join(dir, 'summary.json')

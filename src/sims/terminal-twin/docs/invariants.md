@@ -62,7 +62,7 @@ below).
 | `landside.leaves-complete` | a truck leaves only after every drop and pick leg is done (TT-R16) | equipment | no |
 | `landside.carriers-on-own-road` | shuttles that serve trucks beside the gate stay on their own road, never on the trucks' roads or the waterside lanes; a shuttle and its job name each other (#577) | equipment | no |
 | `landside.trailer-stands-still` | such a shuttle is over a trailer only while the truck stands in its place (#577) | equipment | no |
-| `rail.wagon-load` | what stands on a train follows the wagon rules at every moment: places, weight, no top box over a gap or heavier than what is under it (#564) | equipment | yes: trains a touched box left or entered |
+| `rail.wagon-load` | what stands on a train follows the wagon rules at every moment: places, weight, no top box over a gap or heavier than what is under it (#564) | equipment | yes: trains the event names, or a touched box left or entered |
 | `rail.gantry-order` | the rail gantries keep their order along the tracks, their middles at least 20 m apart (#602) | equipment, time | no |
 | `rail.cassette-towed` | a cassette is on the road only with a tractor under it, a tractor has one at a time, and the two name each other; no cassette waits while a tractor is free, and no tractor stands with one for over 60 s (#602) | equipment, time | no |
 | `landside.stranded-truck` | a truck at its stall longer than `STALL_STRAND_LIMIT_S` (1800 s) with no ASC of its block working and no open job that can start is stranded (TT-175); also an exit-slot wait over the same limit (TT-183) | equipment, time | no |
@@ -107,7 +107,8 @@ sweeps excluded. Changing which events are checked changes goldens even though t
 every `sweepEvery` events, at the end of the pre-run and at the end of the run (time-based deadlines still sweep). The
 browser worker runs this way by default (`worker/engineHost.ts`), because the per-event check was the largest engine cost;
 the setup dialog's "strict checks" switch (remembered, `modules/strictChecksSetting.ts`, sent as `strict` in the worker's
-`load` and `restore` requests) restores `perEvent: true` for the next run. Headless runs, tests, goldens and CI never set it.
+`load` and `restore` requests) restores `perEvent: true` for the next run. Headless, only `tt:run --sweep-only`
+(whole days by hand) and a few tests set it; goldens never do.
 With no violation the event log and its hash are identical either way (`tests/sweep-only-invariants.test.ts`); `checks`
 counts sweeps only, so it differs. A violation a sweep finds in this mode carries `foundBy: 'sweep'` (on the report entry
 and the `InvariantViolated` payload) and its failure message says so: the event named is the last one before the sweep,

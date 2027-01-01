@@ -17,6 +17,7 @@ import { applyDecisionOverrides, type DecisionOverrides } from './decisionOverri
 import { mergePatch, readPatchArg } from './scenarioPatch'
 import { parseArgs } from 'node:util'
 import {
+  checkInvariants,
   createSimulation,
   DECISION_POINT_IDS,
   exportRun,
@@ -76,8 +77,8 @@ export const USAGE = `Usage: pnpm run tt:run (--fixture <name|file.json> | --pre
   --load-stowage <name>  Load booking: tier-first (default; lowest tier first) | grouped (by profile) | round-robin (the 0.64.0 bookings)
   --arrival-stow <name>  Arrival ROB: layered (ROB in every hold, below the discharge) | rob-bays (whole ROB bays, 0.71.0)
   --no-fail-fast         Keep running after an invariant violation
-  --sweep-only           Check the invariants in a full sweep every 1,000 events and at the end of the scenario, not after every
-                         event: same event log, much quicker on a whole day; a violation then names the last event before the sweep
+  --sweep-only           Check the invariants in a full sweep every 1,000 events and where the run stops, not after every event:
+                         same event log, much quicker on a whole day; a violation then names the last event before the sweep
   --progress             One line per simulated hour while it runs (moves, ships, trucks, violations, wall time)
   --end <cond>           End condition (repeatable; the first one met ends the run): moves:<n> | vessels:<n> | time:<s>
   --warm-up <s>          Measurement warm-up: KPIs and end conditions count only after it (any yard start;
@@ -481,6 +482,9 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
     const headline = headlineKpis(sim.kpiSeries(), sim.kpiReport())
     for (const line of formatSummary(summary, headline, result.reason, startedAt, result.eventsProcessed, sim.asyncMode)) print(line)
     for (const line of formatPlanAccuracy(sim.planAccuracy())) print(line)
+    // a run that stops at a condition gets no closing sweep from the engine
+    const atStop = values['sweep-only'] && result.reason === 'condition' ? checkInvariants(sim.snapshot().state, sim.config) : []
+    for (const v of atStop) print(`Broken at the stop: [${v.invariant}] ${v.message}`)
     if (values.out) writeFileSync(values.out, `${JSON.stringify(summary, null, 2)}\n`)
     if (values.snapshot) writeJsonFile(values.snapshot, sim.snapshot())
     if (values.log) writeFileSync(values.log, logLines.length ? `${logLines.join('\n')}\n` : '')
@@ -505,7 +509,7 @@ export function runCli(argv: string[], print: (line: string) => void = console.l
         closeSync(fd)
       }
     }
-    return summary.invariants.violations > 0 || summary.firstError ? 1 : 0
+    return summary.invariants.violations > 0 || atStop.length > 0 || summary.firstError ? 1 : 0
   } catch (err) {
     if (err instanceof UsageError || (err as { code?: string }).code?.startsWith('ERR_PARSE_ARGS')) {
       print(`Error: ${(err as Error).message}`)
