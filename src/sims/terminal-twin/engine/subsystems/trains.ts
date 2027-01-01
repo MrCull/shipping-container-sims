@@ -30,7 +30,7 @@ import { cassettesOf, STAND_AT_M, STAND_TURN_DEG } from '../cassetteYard'
 import { isRowPlaceId } from '../landCarrierGraph'
 import { cassetteId, landsideGraphOf, railTractorId } from '../landsideGraph'
 import { CONTAINER_HEIGHT_M } from '../../scenario/vesselClasses'
-import { CROSSING_CLEAR_M, GANTRY_PITCH_M, GANTRY_TRAVEL_M, LOCOMOTIVE_M, parseWagonPlaceId, railCrossingOf, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, workedTracks, type RailLayout } from '../railLayout'
+import { CROSSING_CLEAR_M, GANTRY_PITCH_M, gantryRest, LEG_CLEAR_M, GANTRY_TRAVEL_M, LOCOMOTIVE_M, parseWagonPlaceId, railCrossingOf, railDefaults, railLayoutOf, slotsOf, RAIL_TOP_M, REACH_OUT_M, STACKER_TRAVEL_M as TRAVEL_LIFT_M, wagonBaseY, wagonPlaceId, wagonPlaceX, wagonSection, workedTracks, type RailLayout } from '../railLayout'
 import { earliestStart, reserve, type WindowSpec } from '../reservations'
 import { yardGroupingOn } from '../decisions/yardGrouping'
 import { nextRandom } from '../rng'
@@ -383,8 +383,38 @@ interface Lift {
   readyAt: number
   /** Where the machine ends (x). */
   endX: number
-  /** It needs its place in the row to itself. */
+  /** What it needs to itself: its place in the row and, for a gantry, the tractors' ways its legs pass or stand in. */
   atRow: WindowSpec[]
+}
+
+/** When a move has come to `to`, a place on its way (s). */
+function timeAt(segment: MotionSegment, to: number): number {
+  let [a, b] = [segment.t0, segment.t1]
+  for (let i = 0; i < 40; i++) {
+    const t = (a + b) / 2
+    if ((positionAt(segment, t) - to) * (segment.to - segment.from) < 0) a = t
+    else b = t
+  }
+  return b
+}
+
+/** From when to when a gantry with these drives along the track has its legs in each of the tractors' ways (#626). */
+function legWindows({ legCrossings }: RailLayout, fromX: number, drives: readonly MotionSegment[], endS: number): WindowSpec[] {
+  return legCrossings.flatMap(({ zone, x }) => {
+    const windows: WindowSpec[] = []
+    let since = Math.abs(fromX - x) < LEG_CLEAR_M - 1e-6 ? 0 : null
+    for (const drive of drives) {
+      const on = drive.to > drive.from ? 1 : -1
+      const [enters, leaves] = [x - on * LEG_CLEAR_M, x + on * LEG_CLEAR_M]
+      // it often starts from a resting place at the very edge
+      if (since === null && (enters - drive.from) * on > -1e-6 && (drive.to - enters) * on > 1e-6) since = timeAt(drive, enters)
+      if (since !== null && (drive.to - leaves) * on > -1e-6) {
+        windows.push({ zone, from: since, to: timeAt(drive, leaves) })
+        since = null
+      }
+    }
+    return since === null ? windows : [...windows, { zone, from: since, to: endS }]
+  })
 }
 
 /** A reach stacker: drive, take the box, drive, set it down, arm in. */
@@ -457,7 +487,7 @@ function stackerLift(ctx: EngineContext, train: TrainState, stacker: StackerStat
 
 /**
  * A rail gantry (#602): over the box with the whole crane, its trolley and its turning spreader at once, down, up, over the other place,
- * down and up; at last clear of the borders of its section, so that its neighbour may come up to them.
+ * down and up; at last to a place clear of the borders of its section, so that its neighbour may come up to them, and of the tractors' ways.
  */
 function gantryLift(ctx: EngineContext, train: TrainState, gantry: StackerState, from: LiftEnd, to: LiftEnd): Lift {
   const { state } = ctx
@@ -499,15 +529,13 @@ function gantryLift(ctx: EngineContext, train: TrainState, gantry: StackerState,
   const setDownAt = now
   move({ lift: GANTRY_TRAVEL_M })
   if (isRowPlaceId(to.id)) atRow.push({ zone: to.id, from: overAt, to: now })
-  const { borders } = layout
-  const lo = gantry.section > 0 ? borders[gantry.section - 1] + GANTRY_PITCH_M : -Infinity
-  const hi = gantry.section < borders.length ? borders[gantry.section] - GANTRY_PITCH_M : Infinity
-  move({ turn: 0, x: Math.min(hi, Math.max(lo, at.x)) })
+  move({ turn: 0, x: gantryRest(layout, gantry.section, at.x) ?? at.x })
   gantry.trolley = at.trolley
+  if (!instant) atRow.push(...legWindows(layout, gantry.x, segments.filter((seg) => seg.axis === 'x'), now))
   return { segments, pickedAt, setDownAt, readyAt: now, endX: at.x, atRow }
 }
 
-/** Plan one lift whole. The place in the row and, near it, the section border are reserved. */
+/** Plan one lift whole. The place in the row, the tractors' ways a gantry's legs pass (#626) and, near it, the section border are reserved. */
 function startLift(ctx: EngineContext, train: TrainState, stacker: StackerState, box: TrainBox, from: LiftEnd, to: LiftEnd): void {
   const { state } = ctx
   const layout = layoutOf(ctx)
@@ -563,20 +591,10 @@ function trainRun(ctx: EngineContext, trainId: string, fromM: number, toM: numbe
   if (layout.gantries) return { segment, windows: [{ zone: THROAT, from: 0, to: segment.t1 }] }
   const crossing = railCrossingOf(layout, landsideGraphOf(ctx.config))
   if (!crossing) return { segment, windows: [] }
-  /** When the train has gone past `m`, whichever way it goes. */
-  const passes = (m: number): number => {
-    let [a, b] = [segment.t0, segment.t1]
-    for (let i = 0; i < 40; i++) {
-      const t = (a + b) / 2
-      if ((positionAt(segment, t) - m) * (toM - fromM) < 0) a = t
-      else b = t
-    }
-    return b
-  }
   // how far out the train stands when its first wagon, and when its locomotive, is just clear of the crossing
   const wagonsClear = crossing.x1 + CROSSING_CLEAR_M - layout.trainX0
   const locomotiveClear = crossing.x0 - CROSSING_CLEAR_M - layout.trainX0 - layout.trainM - LOCOMOTIVE_M
-  const [a, b] = [passes(wagonsClear), passes(locomotiveClear)]
+  const [a, b] = [timeAt(segment, wagonsClear), timeAt(segment, locomotiveClear)]
   return { segment, windows: crossing.zones.map((zone) => ({ zone, from: Math.min(a, b), to: Math.max(a, b) })) }
 }
 

@@ -139,12 +139,16 @@ function stageAhead(ctx: EngineContext, orders: LoadOrder[]): void {
 /** Start the next ground-position request of every crane that may stage another export box. */
 export function pumpLoadPrep(ctx: EngineContext): void {
   const { state } = ctx
+  const ordersOf = new Map<string, LoadOrder[]>()
+  for (const o of Object.values(state.loadOrders)) {
+    const orders = ordersOf.get(o.stsId)
+    if (orders) orders.push(o)
+    else ordersOf.set(o.stsId, [o])
+  }
   for (const sts of Object.values(state.sts)) {
-    if (!sts.vesselId) continue
-    const orders = Object.values(state.loadOrders)
-      .filter((o) => o.stsId === sts.id)
-      .sort((a, b) => a.seq - b.seq)
-    if (orders.length === 0) continue
+    const orders = ordersOf.get(sts.id)
+    if (!sts.vesselId || !orders) continue
+    orders.sort((a, b) => a.seq - b.seq)
     stageAhead(ctx, orders)
     if (orders.some((o) => o.stage === 'gp-asked')) continue
     // an earlier empties package whose empties are not allocated yet keeps the later boxes back (load sequence)

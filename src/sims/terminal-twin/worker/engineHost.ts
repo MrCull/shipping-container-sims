@@ -238,8 +238,7 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
     }
     if (ev.type === 'ScenarioStarted' || ev.type === 'TrainListClosed' || ev.type === 'TrainBoxMoved') scanBookings(sim)
     if (ev.type.startsWith('Train') || ev.type.startsWith('Stacker') || ev.type === 'ScenarioStarted') scanRail(sim, ev.t) // tracks are given out at the start (#602)
-    for (const r of sim.query.reservations()) {
-      if (r.id <= lastReservationId) continue
+    for (const r of sim.query.reservationsAfter(lastReservationId)) {
       lastReservationId = r.id
       delta.reservations.push({ ...r })
     }

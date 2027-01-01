@@ -386,7 +386,8 @@ export function planJob(ctx: EngineContext, asc: AscState, job: AscJob): JobPlan
   const railWindows = pieceWindows(block, pieces)
   const park = parkWindows(block, trip.gantry, trip.t)
   const check = [...padWindows, ...railWindows, ...park]
-  let others: readonly Reservation[] = state.reservations.filter((r) => r.holder !== asc.id)
+  const zones = new Set(check.map((w) => w.zone))
+  let others: readonly Reservation[] = state.reservations.filter((r) => r.to > state.now && r.holder !== asc.id && zones.has(r.zone))
   const padStart = earliestStartAmong(others, padWindows, state.now)
   let start = earliestStartAmong(others, check, state.now)
   let yielded: YieldPlan | null = null

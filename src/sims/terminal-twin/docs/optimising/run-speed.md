@@ -1,6 +1,6 @@
 # Optimising headless run speed
 
-Checked against ENGINE_VERSION 0.54.0.
+Checked against ENGINE_VERSION 0.99.0. The measured sections name the older version they were measured on.
 
 Read this when a headless run (`tt:run`, `tt:profile`, `tt:bench`, the test suite) is too slow or uses too much memory, or
 before changing anything on the per-event path (`engine/simulation.ts`, `engine/invariants.ts`, the indexes). It says
@@ -137,6 +137,7 @@ checkInvariants(ev, forceSweep)         skipped for STATE_NEUTRAL_EVENTS unless 
 | `asc.no-passing` returns at once when the event names no ASC; `landside.waiting-off-road` and `landside.stranded-truck` no longer build a set or an array per call (#269) | `waiting-off-road` 22.1 s to 5.9 s, `stranded-truck` 15.8 s to 1.0 s, `asc.no-passing` 9.0 s to 4.6 s | this change |
 | Scoped yard slot list kept per event (`slotsToCheck`, #269) | the eight yard invariants share one list instead of building eight | this change |
 | Setting up a pre-filled yard (#618): a filler box is looked up from the end of the list, a pre-run request is turned into text once, the hash loop runs on whole numbers over bytes, slot costs shared by a row or bay are worked out once | London Gateway's peak day sets up in 9.7 s, was 22 s; the other presets in 50 to 80 % of the time | this change |
+| The browser's run on a large terminal (host, sweeps only): trucks' stall rules worked out once per block instead of per stall; the host reads only new reservations; the path search from a node is kept and goes on for the next goal; a crane's load orders sorted out in one pass; `blockSpecsById` once per config; a sweep settles the stack rules with one number per stack; a planner goes through the reservations once | `tt:cpu --host`: London Gateway's peak day x100 to x186 (2 h to 2.5 h), TTI's x408 to x615 | this change |
 
 Event-log hashes did not move for any of these: all but #618 read state only, and #618 gives the same characters and the same
 slots by a shorter way. Its measurements: [../reports/throughput-and-speed-report.md](../reports/throughput-and-speed-report.md),

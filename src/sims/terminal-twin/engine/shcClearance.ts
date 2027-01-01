@@ -9,7 +9,7 @@
 import type { ScenarioConfig } from '../scenario/types'
 import { positionAt, type MotionSegment } from './kinematics'
 import { laneGraphOf, type LaneGraph } from './laneGraph'
-import { earliestStartAmong, type WindowSpec } from './reservations'
+import { startFinder, type WindowSpec } from './reservations'
 import type { ShcState, SimState } from './state'
 
 /** [A] Half the length of an SHC over its frame and cab (m; `shc.meta.json`, `hero-shc.meta.json`). */
@@ -161,7 +161,8 @@ function tracksMeet(track: Track, shift: number, other: Track, stays: boolean): 
  * `apron.keepClear`, stays clear of every other SHC's plan.
  */
 export function clearStart(state: SimState, config: ScenarioConfig, shc: ShcState, segments: readonly MotionSegment[], windows: WindowSpec[], from: number): number {
-  const byZones = earliestStartAmong(state.reservations, windows, from)
+  const startFrom = startFinder(state.reservations, windows, from)
+  const byZones = startFrom(from)
   const graph = laneGraphOf(config)
   if (!graph.layout.keepClear || state.subsystems.shc === 'instant' || segments.length === 0) return byZones
   const track = trackOf(graph, segments, graph.nodes[shc.nodeId])
@@ -174,7 +175,7 @@ export function clearStart(state: SimState, config: ScenarioConfig, shc: ShcStat
   let k = grid(byZones)
   const limit = k + SEARCH_S / STEP_S
   while (k <= limit) {
-    const zoned = grid(earliestStartAmong(state.reservations, windows, k * STEP_S))
+    const zoned = grid(startFrom(k * STEP_S))
     if (zoned > k) {
       k = zoned
       continue

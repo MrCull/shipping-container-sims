@@ -517,6 +517,87 @@ export function laneGraphOf(config: ScenarioConfig): LaneGraph {
   return g
 }
 
+/** A path graph in numbers: nodes in the order of their ids, so that a tie between ids is one between numbers. */
+interface GraphIndex {
+  ids: string[]
+  at: Map<string, number>
+  /** Ways out of node n: `to` and `cost` from `first[n]` to `first[n + 1]`. */
+  first: Int32Array
+  to: Int32Array
+  cost: Float64Array
+  searches: Map<number, Search>
+}
+
+/** Dijkstra from one node, as far as it was needed until now: the next goal goes on from there. */
+interface Search {
+  dist: Float64Array
+  prev: Int32Array
+  settled: Uint8Array
+  /** Binary heap by distance, then node. */
+  heap: { d: number; n: number }[]
+}
+
+const indexCache = new WeakMap<PathGraph, GraphIndex>()
+
+function indexOf(graph: PathGraph): GraphIndex {
+  let index = indexCache.get(graph)
+  if (index) return index
+  const ids = Object.keys(graph.nodes).sort((a, b) => (a < b ? -1 : 1))
+  const at = new Map(ids.map((id, n) => [id, n]))
+  const ways = ids.map((id) => graph.out[id])
+  const first = new Int32Array(ids.length + 1)
+  ways.forEach((out, n) => (first[n + 1] = first[n] + out.length))
+  const all = ways.flat()
+  index = { ids, at, first, to: Int32Array.from(all, (e) => at.get(e.to)!), cost: Float64Array.from(all, (e) => e.costM ?? e.lengthM), searches: new Map() }
+  indexCache.set(graph, index)
+  return index
+}
+
+function searchFrom(index: GraphIndex, start: number): Search {
+  let search = index.searches.get(start)
+  if (search) return search
+  const size = index.ids.length
+  search = { dist: new Float64Array(size).fill(Infinity), prev: new Int32Array(size).fill(-1), settled: new Uint8Array(size), heap: [{ d: 0, n: start }] }
+  search.dist[start] = 0
+  index.searches.set(start, search)
+  return search
+}
+
+function settle({ first, to, cost }: GraphIndex, { dist, prev, settled, heap }: Search, goal: number): void {
+  const less = (a: number, b: number) => heap[a].d < heap[b].d || (heap[a].d === heap[b].d && heap[a].n < heap[b].n)
+  const swap = (a: number, b: number) => ([heap[a], heap[b]] = [heap[b], heap[a]])
+  while (!settled[goal] && heap.length > 0) {
+    const { d, n } = heap[0]
+    const last = heap.pop()!
+    if (heap.length > 0) {
+      heap[0] = last
+      for (let i = 0; ; ) {
+        let m = i
+        for (let child = 2 * i + 1; child <= 2 * i + 2; child++) if (child < heap.length && less(child, m)) m = child
+        if (m === i) break
+        swap(i, m)
+        i = m
+      }
+    }
+    if (settled[n]) continue
+    settled[n] = 1
+    for (let e = first[n]; e < first[n + 1]; e++) {
+      const next = d + cost[e]
+      const node = to[e]
+      if (next >= dist[node] - 1e-9) continue
+      dist[node] = next
+      prev[node] = n
+      heap.push({ d: next, n: node })
+      for (let i = heap.length - 1; i > 0; ) {
+        const parent = (i - 1) >> 1
+        if (!less(i, parent)) break
+        swap(i, parent)
+        i = parent
+      }
+    }
+  }
+}
+
 /** Shortest path (node ids, inclusive) by length (an edge's `costM` when it has one); ties broken by node id. Null if unreachable. */
 export function shortestPath(graph: PathGraph, from: string, to: string): string[] | null {
   let cache = pathCache.get(graph)
@@ -527,60 +608,15 @@ export function shortestPath(graph: PathGraph, from: string, to: string): string
   const key = `${from}>${to}`
   if (cache.has(key)) return cache.get(key) ?? null
   if (!graph.nodes[from] || !graph.nodes[to]) throw new Error(`shortestPath: unknown node ${graph.nodes[from] ? to : from}`)
-  // Dijkstra with a binary heap of [distance, node id].
-  const dist = new Map<string, number>([[from, 0]])
-  const prev = new Map<string, string>()
-  const heap: [number, string][] = [[0, from]]
-  const less = (a: [number, string], b: [number, string]) => a[0] < b[0] || (a[0] === b[0] && a[1] < b[1])
-  const push = (item: [number, string]) => {
-    heap.push(item)
-    let i = heap.length - 1
-    while (i > 0) {
-      const p = (i - 1) >> 1
-      if (!less(heap[i], heap[p])) break
-      ;[heap[i], heap[p]] = [heap[p], heap[i]]
-      i = p
-    }
-  }
-  const pop = (): [number, string] | undefined => {
-    const top = heap[0]
-    const last = heap.pop()
-    if (heap.length > 0 && last) {
-      heap[0] = last
-      let i = 0
-      for (;;) {
-        const l = 2 * i + 1
-        const r = l + 1
-        let m = i
-        if (l < heap.length && less(heap[l], heap[m])) m = l
-        if (r < heap.length && less(heap[r], heap[m])) m = r
-        if (m === i) break
-        ;[heap[i], heap[m]] = [heap[m], heap[i]]
-        i = m
-      }
-    }
-    return top
-  }
-  const done = new Set<string>()
-  for (let item = pop(); item; item = pop()) {
-    const [d, id] = item
-    if (done.has(id)) continue
-    done.add(id)
-    if (id === to) break
-    for (const e of graph.out[id]) {
-      const nd = d + (e.costM ?? e.lengthM)
-      const cur = dist.get(e.to)
-      if (cur === undefined || nd < cur - 1e-9) {
-        dist.set(e.to, nd)
-        prev.set(e.to, id)
-        push([nd, e.to])
-      }
-    }
-  }
+  const index = indexOf(graph)
+  const goal = index.at.get(to)!
+  const search = searchFrom(index, index.at.get(from)!)
+  settle(index, search, goal)
   let path: string[] | null = null
-  if (done.has(to)) {
-    path = [to]
-    while (path[0] !== from) path.unshift(prev.get(path[0])!)
+  if (search.settled[goal]) {
+    path = []
+    for (let n = goal; n !== -1; n = search.prev[n]) path.push(index.ids[n])
+    path.reverse()
   }
   cache.set(key, path)
   return path

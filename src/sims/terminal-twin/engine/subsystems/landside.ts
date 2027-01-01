@@ -62,7 +62,7 @@ import type {
 } from '../state'
 import { indexVesselSlotAdded } from '../vesselSlotIndex'
 import { occupancySlotCleared } from '../vesselOccupancy'
-import { blockSpecs, candidateSlots, fillFor, parseYardSlotId, reeferFields, reserveFields } from '../yardLayout'
+import { blockSpecsById, candidateSlots, fillFor, parseYardSlotId, reeferFields, reserveFields } from '../yardLayout'
 import { notePlanChanged, stackSpansOf } from '../yardIndex'
 import { withoutPendingPickups } from './ascStorage'
 import { kpiClockOf, HOUR_S } from '../kpi/clock'
@@ -481,7 +481,7 @@ function restOf(truck: TruckState, axis: 'x' | 'z'): { at: number; pos: number }
 }
 
 /** Truck position (plan view) at `t` from its current plan; at rest it is at its node. */
-export function truckPositionAt(graph: LandsideGraph, truck: TruckState, t: number): { x: number; z: number } {
+export function truckPositionAt(graph: LandsideGraph, truck: Pick<TruckState, 'nodeId' | 'motion'>, t: number): { x: number; z: number } {
   const node = graph.nodes[truck.nodeId]
   const axis = (a: 'x' | 'z', rest: number): number => {
     let last: MotionSegment | null = null
@@ -632,7 +632,8 @@ function bypassBlockedHead(ctx: EngineContext): void {
   if (canGo(head)) return
   const picks = head.legs.some((l) => l.kind === 'pick')
   const holdingFree = Object.values(ls.holding).some((h) => h.truckId === null)
-  if (picks && holdingFree && stalls.some((s) => stallLegal(ctx, head, s.blockId, room))) return // it can wait in a holding position
+  const legalForHead = legalBlockReader(ctx, head, room)
+  if (picks && holdingFree && stalls.some((s) => legalForHead(s.blockId))) return // it can wait in a holding position
   // TT-208: queued trucks with a pick and a free stall pass the head, at most one per free stall of their block (and per
   // free lane); each keeps its queue order among the promoted and takes a lane only once it is physically at the head
   // (`pumpGate`)
@@ -823,7 +824,7 @@ function legalBlocks(ctx: EngineContext, truck: TruckState): Set<string> | null 
  */
 function legalCells(ctx: EngineContext, blockId: string, box: ContainerState): number {
   const { state } = ctx
-  const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
+  const spec = blockSpecsById(ctx.config).get(blockId)
   const yard = state.yardBlocks[blockId]
   if (!spec || !yard || blockRoom(ctx, blockId, box) <= 0) return 0
   const slots = candidateSlots({
@@ -869,7 +870,7 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
     // TT-185: a pick-only truck goes to its block only when the rehandles its boxes need have target room there (a dual
     // transaction's own drop is another matter: its pick frees room)
     if (truck.legs.every((l) => l.kind === 'pick' && !l.done)) {
-      const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
+      const spec = blockSpecsById(ctx.config).get(blockId)
       if (spec) {
         for (const job of Object.values(ctx.state.ascJobs)) if (job.truckId === truck.id && job.blockId === blockId && !rehandleRoomFor(ctx.state, spec, job)) return false
         // TT-215: and the picks already admitted to the block keep their room with this truck among them
@@ -880,7 +881,7 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
   }
   if (!truck.legs.every((l) => l.kind !== 'drop' || room(blockId, ctx.state.containers[l.containerId]) > 0)) return false
   // #455: the picks already admitted to the block keep the room their rehandles need with this truck's drops among them
-  const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
+  const spec = blockSpecsById(ctx.config).get(blockId)
   if (spec && !admittedPicksKeepRoom(ctx.state, spec, truck.id)) return false
   // #184: the room a block shows counts only drops whose truck already stands at its stall (their jobs exist). Trucks still
   // driving to a stall of the block would each find the same last cells and several would meet "full" at the stall
@@ -897,6 +898,16 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
   return legal - committed >= dropCells(ctx.state, truck)
 }
 
+/** `stallLegal` for one truck in one decision: each block is worked out once, however many stalls it has. */
+function legalBlockReader(ctx: EngineContext, truck: TruckState, room: (blockId: string, box: ContainerState) => number): (blockId: string) => boolean {
+  const memo = new Map<string, boolean>()
+  return (blockId) => {
+    let legal = memo.get(blockId)
+    if (legal === undefined) memo.set(blockId, (legal = stallLegal(ctx, truck, blockId, room)))
+    return legal
+  }
+}
+
 /**
  * #577: may `truck` take a place beside the gate? A pick-only truck when its block has room to dig its box out, a drop-only
  * truck when the yard has room for its box after the drops of the trucks already at a place or driving to one (which block
@@ -904,18 +915,18 @@ function stallLegal(ctx: EngineContext, truck: TruckState, blockId: string, room
  */
 function placeLegal(ctx: EngineContext, truck: TruckState, room: (blockId: string, box: ContainerState) => number): boolean {
   const { state } = ctx
-  const specs = blockSpecs(ctx.config)
+  const specs = blockSpecsById(ctx.config)
   if (truck.legs.every((l) => l.kind === 'pick'))
     return Object.values(state.ascJobs).every((job) => {
       if (job.truckId !== truck.id) return true
-      const spec = specs.find((b) => b.id === job.blockId)
+      const spec = specs.get(job.blockId)
       return !spec || (rehandleRoomFor(state, spec, job) && admittedPicksKeepRoom(state, spec, truck.id))
     })
   if (truck.legs.some((l) => l.kind === 'pick')) return true
   let committed = 0
   for (const other of Object.values(state.trucks)) if (other.id !== truck.id && other.stallId !== null) committed += dropCells(state, other)
   let free = 0
-  for (const b of specs) free += Math.max(0, landRoom(ctx, b.id, state.containers[truck.legs[0].containerId], room))
+  for (const id of specs.keys()) free += Math.max(0, landRoom(ctx, id, state.containers[truck.legs[0].containerId], room))
   return free - committed >= dropCells(state, truck)
 }
 
@@ -931,7 +942,7 @@ function landRoom(ctx: EngineContext, blockId: string, box: ContainerState, room
 
 /** #577: may a carrier bring `box` to a landside pad of the block? The digs the block has promised keep their room. */
 export function landsideRoomFor(ctx: EngineContext, blockId: string, box: ContainerState): boolean {
-  const spec = blockSpecs(ctx.config).find((b) => b.id === blockId)
+  const spec = blockSpecsById(ctx.config).get(blockId)
   return spec !== undefined && landRoom(ctx, blockId, box, (id, c) => legalCells(ctx, id, c)) >= cellsOfSize(box.size) && admittedPicksKeepRoom(ctx.state, spec, box.truckClaim ?? '')
 }
 
@@ -960,7 +971,7 @@ function askStall(ctx: EngineContext, truck: TruckState): void {
   const { state } = ctx
   const ls = landside(state)
   const room = roomReader(ctx)
-  const blockLoad: Record<string, number> = Object.fromEntries(blockSpecs(ctx.config).map((b) => [b.id, 0]))
+  const blockLoad: Record<string, number> = Object.fromEntries([...blockSpecsById(ctx.config).keys()].map((id) => [id, 0]))
   if (gateAreaOn(state)) blockLoad[HANDOVER_ID] = 0
   for (const st of Object.values(ls.stalls)) if (st.truckId !== null) blockLoad[st.blockId]++
   for (const other of ls.stallWaiting.includes(truck.id) ? ls.stallWaiting : [...ls.stallWaiting, truck.id]) {
@@ -969,6 +980,7 @@ function askStall(ctx: EngineContext, truck: TruckState): void {
   }
   // TT-184: a truck whose drop met "full" is offered the stalls of the other blocks only
   const ahead = reachableStall(ctx, truck)
+  const legal = legalBlockReader(ctx, truck, room)
   ls.stallAsking = truck.id
   ctx.requestDecision(
     'transferStallSelection',
@@ -985,7 +997,7 @@ function askStall(ctx: EngineContext, truck: TruckState): void {
           blockId: l.kind === 'pick' && box.custody.kind === 'yardSlot' ? blockOfSlot(box.custody.id) : null,
         }
       }),
-      stalls: stallOptions(ctx, truck.nodeId, ahead).filter((o) => stallLegal(ctx, truck, o.blockId, room)),
+      stalls: stallOptions(ctx, truck.nodeId, ahead).filter((o) => legal(o.blockId)),
       blockLoad,
       blockFill: Object.fromEntries(Object.values(state.yardBlocks).map((y) => [y.id, fillFor(y, truck.legs.some((l) => l.kind === 'drop' && state.containers[l.containerId].reefer === true))])),
     },
@@ -1005,7 +1017,8 @@ function pumpStalls(ctx: EngineContext): void {
   const room = roomReader(ctx)
   for (const id of ls.stallWaiting) {
     const truck = state.trucks[id]
-    if (!graph.stalls.some((s) => ls.stalls[s.id].truckId === null && stallLegal(ctx, truck, s.blockId, room))) continue
+    const legal = legalBlockReader(ctx, truck, room)
+    if (!graph.stalls.some((s) => ls.stalls[s.id].truckId === null && legal(s.blockId))) continue
     askStall(ctx, truck)
     return
   }
@@ -1019,7 +1032,8 @@ function pumpStalls(ctx: EngineContext): void {
       continue
     }
     const ahead = reachableStall(ctx, truck)
-    if (!graph.stalls.some((s) => ahead(s) && ls.stalls[s.id].truckId === null && stallLegal(ctx, truck, s.blockId, room))) continue
+    const legal = legalBlockReader(ctx, truck, room)
+    if (!graph.stalls.some((s) => ahead(s) && ls.stalls[s.id].truckId === null && legal(s.blockId))) continue
     askStall(ctx, truck)
     return
   }
@@ -1119,8 +1133,8 @@ function admit(ctx: EngineContext, truck: TruckState): boolean {
   const { state } = ctx
   const ls = landside(state)
   const graph = graphOf(ctx)
-  const room = roomReader(ctx)
-  if (graph.stalls.some((s) => stallLegal(ctx, truck, s.blockId, room) && ls.stalls[s.id].truckId === null)) {
+  const legal = legalBlockReader(ctx, truck, roomReader(ctx))
+  if (graph.stalls.some((s) => ls.stalls[s.id].truckId === null && legal(s.blockId))) {
     askStall(ctx, truck)
     return false
   }

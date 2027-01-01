@@ -20,7 +20,7 @@ import { laneGraphOf } from './laneGraph'
 import { halfPlaceId, isPlaceFree, parsePlaceId } from './twinPositions'
 import { cassetteId, hasLandside, landsideGraphOf } from './landsideGraph'
 import { CARRIER_CLEAR_M, isLandPadId, landCarrierGraphOf, landCarrierPositionAt } from './landCarrierGraph'
-import { GANTRY_M, parseWagonPlaceId, railLayoutOf } from './railLayout'
+import { GANTRY_LEG_M, GANTRY_M, parseWagonPlaceId, railLayoutOf } from './railLayout'
 import { trainBoxToPlace, trainPlanProblems, trainWagons } from './trainPlan'
 import { overlappingNewReservations, overlappingReservations } from './reservations'
 import type { EngineEvent } from './events'
@@ -52,7 +52,7 @@ import { boomObstacles } from './subsystems/boom'
 import { gantryPositionAt, inRailReach, railOrder, railReach } from './subsystems/rail'
 import { craneClearHalfM, railCrossings, shcPositionAt } from './craneClearance'
 import { truckPositionAt, truckReadyForPick } from './subsystems/landside'
-import { ASC_MIN_SEPARATION_M, blockSpecs, fitsRacks, hasPlug, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
+import { ASC_MIN_SEPARATION_M, blockSpecsById, fitsRacks, hasPlug, REEFER_MAX_TIERS, travelHoistM } from './yardLayout'
 import type { RailConfig, ScenarioConfig } from '../scenario/types'
 import { hatchPanelId, hatchPanelOfRow, isCellUsable, isStackBase, vesselClass, vesselSlotId } from '../scenario/vesselClasses'
 import { hatchSettings } from './hatch'
@@ -120,6 +120,10 @@ function alongAt(gantry: StackerState, t: number): number {
   const begun = moves.filter((s) => s.t0 <= t)
   return begun.length > 0 ? positionAt(begun[begun.length - 1], t) : (moves[0]?.from ?? gantry.x)
 }
+
+/** Half a tractor's trailer with a cassette, along and across (m). Measured on its own, not from `LEG_CLEAR_M`, by which gantries are planned. */
+const TRACTOR_HALF_M = 7
+const CASSETTE_HALF_W_M = 1.3
 
 const refKey = (r: CustodyRef) => `${r.kind}:${r.id}`
 
@@ -304,7 +308,7 @@ const cellsInHull = (state: SimState, vesselId: string): boolean => {
  * that passes its own scope must do the same after changing the state.
  */
 function slotsToCheck(state: SimState, columns?: ReadonlySet<string>): readonly YardSlotState[] {
-  if (!columns) return Object.values(state.yardSlots)
+  if (!columns) return sweptYard?.of === state.yardSlots ? sweptYard.slots : Object.values(state.yardSlots)
   const index = yardIndexOf(state)
   const kept = scopedSlotsCache.get(columns)
   if (kept && kept.index === index) return kept.slots
@@ -314,6 +318,40 @@ function slotsToCheck(state: SimState, columns?: ReadonlySet<string>): readonly 
   scopedSlotsCache.set(columns, { index, slots })
   return slots
 }
+/** The yard of the sweep that runs now: its checks share one list of slots and the answer of `yardIsSound`. */
+let sweptYard: { of: SimState['yardSlots']; slots: readonly YardSlotState[]; sound: boolean } | null = null
+
+/**
+ * Is every box of the yard in cells of its own, with a box in the cells below and boxes of its own length in its stacks? Answered
+ * with one number per stack. The checks that name the boxes run only when it is not so, when a slot lies outside its block, or when
+ * the yard index they read has not kept up with the slots.
+ */
+function yardIsSound(state: SimState, slots: readonly YardSlotState[]): boolean {
+  let indexed = 0
+  for (const list of yardIndexOf(state).byBlock.values()) indexed += list.length
+  if (indexed !== slots.length) return false
+  const stacks = new Map<string, { cells: Int32Array; spans: Uint8Array }>()
+  for (const s of slots) {
+    if (!s.containerId) continue
+    const block = state.yardBlocks[s.blockId]
+    if (!block || s.tier < 1 || s.tier > 30 || s.row < 1 || s.row > block.rows || s.bay < 1 || s.bay + s.span - 1 > block.bays) return false
+    let of = stacks.get(s.blockId)
+    if (!of) stacks.set(s.blockId, (of = { cells: new Int32Array(block.bays * block.rows), spans: new Uint8Array(block.bays * block.rows) }))
+    const cell = 1 << (s.tier - 1)
+    for (let b = 0; b < s.span; b++) {
+      const i = (s.bay - 1 + b) * block.rows + s.row - 1
+      if (of.cells[i] & cell || (of.spans[i] !== 0 && of.spans[i] !== s.span)) return false
+      of.cells[i] |= cell
+      of.spans[i] = s.span
+    }
+  }
+  // no gap from the ground up: the filled tiers read 1, 11, 111 and so on
+  for (const { cells } of stacks.values()) for (const c of cells) if (c & (c + 1)) return false
+  return true
+}
+/** For a check of `yardIsSound`'s subjects over the whole yard. */
+const sweptSound = (state: SimState, columns: ReadonlySet<string> | undefined): boolean => !columns && sweptYard?.of === state.yardSlots && sweptYard.sound
+
 const scopedSlotsCache = new WeakMap<ReadonlySet<string>, { index: ReturnType<typeof yardIndexOf>; slots: YardSlotState[] }>()
 
 function slotBounds(state: SimState, columns?: ReadonlySet<string>): string[] {
@@ -337,6 +375,7 @@ function stackHeight(state: SimState, columns?: ReadonlySet<string>): string[] {
 }
 
 function noFloating(state: SimState, columns?: ReadonlySet<string>): string[] {
+  if (sweptSound(state, columns)) return []
   const messages: string[] = []
   for (const s of slotsToCheck(state, columns)) {
     if (!s.containerId || s.tier <= 1) continue
@@ -353,6 +392,7 @@ function sharedCells(
   columns: ReadonlySet<string> | undefined,
   report: (cell: string, slots: YardSlotState[], mixed: boolean) => string | null,
 ): string[] {
+  if (sweptSound(state, columns)) return []
   const messages: string[] = []
   const seen = new Set<string>()
   for (const s of slotsToCheck(state, columns)) {
@@ -381,6 +421,7 @@ const mixedLengthOverlap = (state: SimState, columns?: ReadonlySet<string>): str
  * the box at tier 1. A 40 ft box counts in both stacks it covers.
  */
 function mixedLengthStack(state: SimState, columns?: ReadonlySet<string>): string[] {
+  if (sweptSound(state, columns)) return []
   const messages: string[] = []
   const index = yardIndexOf(state)
   const seen = new Set<string>()
@@ -404,7 +445,7 @@ function reeferPowered(state: SimState, config: ScenarioConfig, columns?: Readon
   const blocks = blockSpecsById(config)
   for (const s of slotsToCheck(state, columns)) {
     const box = s.containerId ? state.containers[s.containerId] : undefined
-    const block = blocks[s.blockId]
+    const block = blocks.get(s.blockId)
     if (!box || !block) continue
     if (block.reeferRacks > 0 && !fitsRacks(block, s.bay, s.span, box.reefer === true))
       messages.push(box.reefer ? `reefer ${box.id} at ${s.id} does not stand in line beside a rack` : `box ${box.id} at ${s.id} is no reefer and stands beside a rack`)
@@ -434,14 +475,6 @@ function custodyScoped(state: SimState, scope: InvariantScope): string[] {
     }
   }
   return messages
-}
-
-const blockSpecCache = new WeakMap<ScenarioConfig, Record<string, ReturnType<typeof blockSpecs>[number]>>()
-/** Block specs by id, built once per scenario config (the config is immutable during a run). */
-function blockSpecsById(config: ScenarioConfig) {
-  let by = blockSpecCache.get(config)
-  if (!by) blockSpecCache.set(config, (by = Object.fromEntries(blockSpecs(config).map((b) => [b.id, b]))))
-  return by
 }
 
 /** `Object.keys(record).length === 0` without building the key array. */
@@ -904,7 +937,7 @@ export const INVARIANTS: Invariant[] = [
       for (const id in state.ascs) {
         const asc = state.ascs[id]
         // the hoist alone first: most ASCs are at travel height, and the other two axes are then not needed
-        if (ascHoistAt(asc, state.now) >= travelHoistM(blocks[asc.blockId]) - 1e-6) continue
+        if (ascHoistAt(asc, state.now) >= travelHoistM(blocks.get(asc.blockId)!) - 1e-6) continue
         const pose = ascPoseAt(asc, state.now)
         // outside the box around all pad envelopes: no pad to test
         const box = padEnvelopeBox(graph)
@@ -1639,6 +1672,30 @@ export const INVARIANTS: Invariant[] = [
     },
   },
   {
+    id: 'rail.gantry-clear-of-tractors',
+    reads: ['equipment', 'time'],
+    description: "No tractor is between or under a rail gantry's legs on the side of its road (#626): on a link there, every gantry is at least half its length and half a cassette away.",
+    check(state, config) {
+      const messages: string[] = []
+      const layout = config.rail?.gantries ? railLayoutOf(config) : null
+      if (!layout?.gantries || !state.rail?.tractors) return messages
+      const graph = landsideGraphOf(config)
+      const legZ = layout.trackZ + GANTRY_LEG_M
+      for (const t of Object.values(state.rail.tractors)) {
+        const vehicle = t.status === 'towing' ? state.trucks[t.cassetteId as string] : t
+        if (!vehicle || vehicle.motion.length === 0) continue
+        const at = truckPositionAt(graph, vehicle, state.now)
+        // on a link with its middle near the sills; on the lane beside them (3.8 m off) it only drives past
+        if (at.z > legZ + 3 || at.z < legZ - TRACTOR_HALF_M || !layout.legCrossings.some((c) => Math.abs(c.x - at.x) < 0.1)) continue
+        for (const g of Object.values(state.rail.stackers)) {
+          const gapM = Math.abs(alongAt(g, state.now) - at.x)
+          if (gapM < GANTRY_M / 2 + CASSETTE_HALF_W_M) messages.push(`${t.id} drives through the legs of ${g.id}, ${gapM.toFixed(1)} m from its middle`)
+        }
+      }
+      return messages
+    },
+  },
+  {
     id: 'rail.cassette-towed',
     reads: ['equipment', 'time'],
     description:
@@ -1852,8 +1909,13 @@ export const INVARIANTS: Invariant[] = [
 
 export function checkInvariants(state: SimState, config: ScenarioConfig): InvariantViolation[] {
   const violations: InvariantViolation[] = []
-  for (const inv of INVARIANTS)
-    for (const message of inv.check(state, config)) violations.push({ invariant: inv.id, message })
+  const slots = Object.values(state.yardSlots)
+  sweptYard = { of: state.yardSlots, slots, sound: yardIsSound(state, slots) }
+  try {
+    for (const inv of INVARIANTS) for (const message of inv.check(state, config)) violations.push({ invariant: inv.id, message })
+  } finally {
+    sweptYard = null
+  }
   return violations
 }
 
