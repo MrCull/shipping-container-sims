@@ -2,7 +2,7 @@
 
 Checked against ENGINE_VERSION 0.94.0.
 
-**What the app does, for the people who use it: [user-guide.md](user-guide.md)**, also the **Guide** button in the app. Everything else here is how it works inside.
+**What the app does, for the people who use it: [user-guide.md](user-guide.md)**, also the **Guide** button in the app and the web page `/sim/terminal-twin/guide`, all from that one file. Everything else here is how it works inside.
 
 Written for AI agents that need to learn the Terminal Twin quickly and help decide what to change or optimise. Each file answers one question and can be read alone. Code references are `path#symbol` relative to `src/sims/terminal-twin/` (no line numbers: grep the symbol). Domain terms: [GLOSSARY.md](../../../../GLOSSARY.md). Commands that prove a change: "How to prove a change works" in [terminal-twin-AGENTS.md](../terminal-twin-AGENTS.md).
 

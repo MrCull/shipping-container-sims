@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, existsSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { createServer, type Plugin, type ViteDevServer } from 'vite'
-import { guideDocument, guideJsonLd, renderGuideBody } from '../src/utils/guidePage.ts'
+import { guideDocument, renderGuideBody } from '../src/utils/guidePage.ts'
 import {
   HOME_DESCRIPTION,
   HOME_HEADING,
@@ -10,6 +10,7 @@ import {
   SITE_NAME,
   absoluteUrl,
   escapeHtml,
+  guideJsonLd,
   guidePath,
   homeJsonLd,
   simJsonLd,

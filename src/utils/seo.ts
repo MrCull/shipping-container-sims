@@ -161,3 +161,32 @@ export function simJsonLd(sim: SeoSim, imageUrl: string | undefined, origin: str
     ],
   }
 }
+
+/** schema.org data of a game's guide page: the article, the game it is about, and the trail back to the home page. */
+export function guideJsonLd(sim: SeoSim, guide: SeoGuide, imageUrl: string): object {
+  const url = absoluteUrl(guidePath(sim.id))
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'TechArticle',
+        headline: guide.title,
+        description: guide.description,
+        url,
+        image: imageUrl,
+        inLanguage: 'en',
+        isAccessibleForFree: true,
+        about: { '@type': 'VideoGame', name: sim.title, url: absoluteUrl(simPath(sim.id)) },
+        publisher: { '@type': 'Organization', name: SITE_NAME, url: absoluteUrl('/') },
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Games', item: absoluteUrl('/') },
+          { '@type': 'ListItem', position: 2, name: sim.title, item: absoluteUrl(simPath(sim.id)) },
+          { '@type': 'ListItem', position: 3, name: 'Guide', item: url },
+        ],
+      },
+    ],
+  }
+}

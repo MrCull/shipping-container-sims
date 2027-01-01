@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { DECISION_POINT_IDS, strategies } from '../engine'
-import { t, type MessageKey } from '../i18n/messages'
+import { catalogues, t, type MessageKey } from '../i18n/messages'
 import { BAY_VIEW_MODES } from '../modules/bayView'
 import { COLOUR_BY_MODES, ROB_DISPLAY_MODES } from '../modules/colourBy'
 import { GATE_VIEWS } from '../modules/gateBookings'
@@ -80,14 +80,20 @@ describe('user guide', () => {
     const files = readdirSync(new URL('../components/setup/', import.meta.url)).filter((f) => /^(Setup|Vessel|Decision).*\.vue$/.test(f)).map((f) => `setup/${f}`)
     const keys = [...files, 'modals/SetupDialog.vue'].flatMap((f) => {
       const source = readFileSync(new URL(`../components/${f}`, import.meta.url), 'utf8')
-      return [...source.matchAll(/(?:<(?:span|th|option|legend)[^>]*>\s*\{\{ |\blabel: )(?:t\()?'((?:setup|vessels)\.[\w.-]+)'/g)].map((m) => m[1])
+      return [...source.matchAll(/(?:<(?:span|th|option|legend)[^>]*>\s*\{\{ |<input[^>]*>\s*\{\{ |\blabel: )(?:t\()?'((?:setup|vessels)\.[\w.-]+)'/g)].map((m) => m[1])
     })
     expect(keys.length).toBeGreaterThan(60)
+    // choices whose keys are built from a value, so the pattern above cannot see them
+    const choices = (Object.keys(catalogues.en) as MessageKey[]).filter((k) => /^setup\.(?:modes|planning\.arrivalStow|yard\.start|decisions\.(?:mode|delay))\.[\w-]+$/.test(k) && k !== 'setup.modes.note')
+    expect(choices.length).toBeGreaterThan(14)
     const s = `${section('Settings')}\n${section('Decision points')}`.toLowerCase()
     const label = (key: string) => t(key as MessageKey).replace(/ \(\{unit\}\)$/, '').toLowerCase()
-    // not settings: the plan's caption and the name of the scenario in the footer; and labels made up of a value
-    const skip = (k: string) => ['setup.plan.title', 'setup.footer.selected'].includes(k) || label(k).includes('{')
-    expect([...new Set(keys)].filter((k) => !skip(k) && !s.includes(label(k)))).toEqual([])
+    // not settings: the plan's caption and the name of the scenario in the footer, the column of the remove button; and labels made up of a value
+    const skip = (k: string) => ['setup.plan.title', 'setup.footer.selected', 'vessels.col.remove'].includes(k) || label(k).includes('{')
+    const labels = [...new Set([...keys, ...choices])].filter((k) => !skip(k)).map(label)
+    // a label is the first cell of a row, a heading or bold. One that two machines share (Gantry speed) needs a row for each
+    const found = (l: string) => s.split(`| ${l} |`).length + s.split(`**${l}`).length + s.split(`# ${l}\n`).length - 3
+    expect([...new Set(labels)].filter((l) => found(l) < labels.filter((x) => x === l).length)).toEqual([])
   })
 
   it('has every sound', () => {

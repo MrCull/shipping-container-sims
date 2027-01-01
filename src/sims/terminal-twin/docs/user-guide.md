@@ -37,7 +37,7 @@ Where a version rests on guesses or leaves something out, the start screen lists
 | Quay | 400 m | 850 m | 850 m | 1,690 m |
 | Quay cranes | 3 | 8, of two sizes | 10, of two sizes | 16 |
 | Yard blocks | 6 | 16 | 22 | 39 |
-| Size of a block | 30 bays, 8 rows, 4 high | 45 bays, 8 rows, 5 high | 45 bays, 8 rows, 5 high | 30 to 49 bays, 10 rows, 5 high |
+| Size of a block | 30 bays, 8 rows, 4 high | 44 or 45 bays, 8 rows, 5 high | 44 or 45 bays, 8 rows, 5 high | 30 to 49 bays, 10 rows, 5 high |
 | Yard cranes | 12 | 32 | 44 | 78 |
 | Shuttle carriers | 8 | 23, of which 5 serve trucks (8 on the peak day) | 29 | 60 |
 | Gate lanes in and out | 2 and 2 | 3 and 3 | 3 and 3, the way out at the far end | 6 and 6 |
@@ -75,7 +75,7 @@ Three more buttons sit under Start: **Settings** ([change anything about the run
 
 ### Quay cranes (STS)
 
-- They share one rail, cannot pass each other, and wait or step aside when a neighbour is too close. Driving, trolley and hoist each speed up and slow down, and can move at once.
+- They share one rail, cannot pass each other, and wait or step aside when a neighbour is too close. Driving, trolley and hoist each speed up and slow down. Trolley and hoist can move at once; the crane stands still along the quay while they do.
 - They can lift two 20 ft boxes at once.
 - Their booms go up for mooring and to pass a ship's bridge or funnel. That takes two and a half minutes each way.
 - At TTI, three of the cranes are a smaller class that cannot reach the top of the largest ships.
@@ -94,14 +94,14 @@ Three more buttons sit under Start: **Settings** ([change anything about the run
 - Each block has one or two automated stacking cranes on one rail. One looks after the quay end (WSTP), the other the truck end (LSTP). They wait and step aside for each other.
 - A stack holds boxes of one length. Boxes are grouped so that those leaving together stand together. When a wanted box is buried, the crane digs it out first.
 - Some stacks are kept free at the real terminals, so that there is always room to dig.
-- Refrigerated boxes (reefers) only go where there is a plug, and no more than four high. Empties have a pool of their own, and ships pick from it.
+- Refrigerated boxes (reefers) only go where there is a plug, and no more than four high. At the real terminals, empties have a pool of their own. Ships at London Gateway load from it; at TTI they do once you give a ship **Empties** in the settings.
 - Transhipment boxes stay for a time and then go out on another ship. Import boxes stay for some days before a truck comes.
 
 ### Trucks and the gate
 
 - Trucks come to drop off an export or an empty, collect an import or an empty, or do both in one visit. How many come depends on the hour of the day.
 - They queue and move up, check in at a kiosk (40 seconds), go to their place, reverse in, are served, and drive out past another kiosk (20 seconds).
-- With bookings, each time slot takes a set number of trucks. A truck that finds its slot full gets the nearest one with room, and a truck whose job is not possible gets another.
+- With bookings, each time slot takes a set number of trucks. A truck that finds its slot full gets the nearest one with room within 4 hours, or is turned down, and a truck whose job is not possible gets another.
 - With waiting places, a truck is let in when there is a place for it. The rest wait outside, and a truck that can be served may pass one that cannot.
 - At TTI today, trucks stop beside the gate and shuttle carriers bring their boxes. At the other terminals they back in at the end of a yard block.
 - Past the gate, a truck sets off only when its whole way is clear of the other trucks on the move.
@@ -269,7 +269,7 @@ Click the gatehouse, or **Truck bookings** in the bottom bar. Only terminals wit
 | Visit types | Trucks per hour by what they come to do: drop off, collect or both, laden or empty |
 | By time | Trucks and average queue in each time slot |
 | Breakdown | Trucks grouped by job, time slot, yard block or ship |
-| List | Every truck, to search, filter and sort. Click one to see it in 3D |
+| List | Every truck, to search, filter and sort. On a day without bookings, only those that have arrived. Click one to see it in 3D |
 
 Where trucks are served beside the gate, the window also shows every truck place, and what the truck on it is waiting for. In a scenario without bookings, the figures for the hours ahead are estimates, and the window says so.
 
@@ -335,11 +335,11 @@ Open **Save / Load** in the top bar.
 
 A snapshot made by another version of the engine cannot be resumed exactly. You are then offered a restart from its settings instead.
 
-Your choices for the theme, quality, sound, units and folded bars are also remembered in this browser.
+Your choices for the theme, quality, sound, units, colours, boxes on board, strict checks and folded bars are also remembered in this browser.
 
 ## Settings
 
-Open **Settings** on the start screen, or **New Scenario** during a run. A mistake is marked on the tab that holds it, and the run does not start until it is fixed.
+Open **Settings** on the start screen, or **New Scenario** during a run. A mistake is marked on the tab that holds it, and the run does not start until it is fixed. A warning, such as for a very heavy run, does not stop you.
 
 ### Scenario
 
@@ -428,14 +428,14 @@ Only what the scenario has is shown: one without trucks has no Landside part. Ev
 | Acceleration, empty | How fast they speed up |
 | Deceleration, empty | How fast they slow down |
 | Lock / unlock (s) | Time to grip a box and to let go |
-| Twin carry | Carriers can lift two 20 ft boxes at once |
+| Carriers can lift two 20 ft boxes at once (twin carry) | One trip for two short boxes, when both go the same way |
 
 **Yard blocks and stacking cranes (ASC)**:
 
 | Setting | What it does |
 |---|---|
 | Blocks | 1 to 40. They must fit behind the quay |
-| Bays (20 ft) | Length of a block, up to 80. For all blocks, or for each one |
+| Bays (20 ft) | Length of a block, up to 80. For **All blocks**, or for each one |
 | Tiers | How high boxes stand, up to 6 |
 | Water-side pads per row | Places where shuttle carriers hand over, up to 5 |
 | Truck stalls | Places at the truck end, up to 5, or 6 in blocks ten rows wide |
@@ -475,7 +475,7 @@ The seed and start, the **End conditions**, the **Display** of figures, and the 
 | Total container moves | Stop after this many boxes |
 | Locale | How dates and numbers are written |
 | Units | Metric or imperial |
-| Strict checks | Check the rules of the terminal after every event instead of now and then. Slower |
+| Strict checks | Check the rules of the terminal after every event instead of now and then. Slower. Counts from the next run |
 | Decision points | See below |
 
 The run stops at the first end condition it meets.
@@ -508,7 +508,7 @@ You can also see what a slow or failing TOS does to the terminal:
 | While a decision is pending | **Keep running**, or **Pause the clock** until the reply comes |
 | Strategy | Who decides: one of the strategies below |
 | Latency | How the delay of a reply varies: **None**, **Fixed**, **Uniform (0 to max)** or **Exponential** |
-| Delay (ms) | How long a reply takes |
+| Delay (ms) | How long a reply takes: always for **Fixed**, at most for **Uniform**, and on average for **Exponential** |
 | Timeouts (%) | How many replies never come |
 | Errors (%) | How many replies fail |
 
@@ -571,7 +571,7 @@ Press `L` for a live list of everything that happens, with a filter by type, box
 
 ## Sound
 
-Sounds come from where they happen, so they grow as the camera gets closer. The speaker button mutes everything, and the arrow beside it has sliders for **Master**, **Music** and **Effects**.
+The sounds of machines and boxes come from where they happen, so they grow as the camera gets closer. The horn, the splashes, the harbour and the gulls sound the same everywhere. The speaker button mutes everything, and the arrow beside it has sliders for **Master**, **Music** and **Effects**.
 
 **Advanced sounds**, in the same place, switches each sound on or off, with **Play** to hear it on its own. **Terminal mix** is the normal choice: all but the landed cue. **Trucks only** leaves just trucks standing and driving. **Enable all** and **Disable all** do what they say.
 
@@ -717,7 +717,7 @@ The quay, yard and equipment of the real terminals come from published sources a
 
 ## Command line tools
 
-For developers, with the source code. They run the same engine without the 3D view, so a run gives the same result in both. `tt:run` can also change things that have no place in the settings window: the order of work on a ship, shuttle carriers, yard cranes, trucks or booms switched off, and any other value of a scenario with `--patch`.
+For developers, with the source code. They run the same engine without the 3D view, so a run gives the same result in both. `tt:run` can also change things that have no place in the settings window: the order of work on a ship, shuttle carriers, yard cranes, trucks or booms switched off, the tuning values of a strategy with `--param`, and any other value of a scenario with `--patch`.
 
 | Command | What it does |
 |---|---|

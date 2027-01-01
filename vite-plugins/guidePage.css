@@ -18,7 +18,7 @@ footer p { margin: 0; }
 .contents a { display: block; padding: 0.3rem 0; color: var(--muted); font-size: 0.92rem; text-decoration: none; }
 .contents a:hover { color: var(--accent); }
 main { padding: 1.5rem 0 4rem; }
-main img { display: block; width: 100%; height: auto; margin: 1rem 0 1.5rem; border-radius: 12px; }
+main img { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; object-fit: cover; margin: 1rem 0 1.5rem; border-radius: 12px; }
 h1, h2, h3 { line-height: 1.25; letter-spacing: -0.015em; }
 h1 { font-size: 2.1rem; }
 h2 { margin: 2.8rem 0 0.8rem; padding-top: 1.4rem; border-top: 1px solid var(--line); font-size: 1.45rem; }

@@ -4,7 +4,7 @@
  * Markdown that the game shows.
  */
 import { parseGuide, type GuideSpan } from './guideText.ts'
-import { SITE_NAME, absoluteUrl, escapeHtml, guidePath, simPath, type SeoGuide, type SeoSim } from './seo.ts'
+import { SITE_NAME, escapeHtml, simPath, type SeoSim } from './seo.ts'
 
 const spansHtml = (spans: readonly GuideSpan[]): string =>
   spans
@@ -17,8 +17,8 @@ const spansHtml = (spans: readonly GuideSpan[]): string =>
     })
     .join('')
 
-const cells = (tag: 'th scope="col"' | 'td', row: readonly GuideSpan[][]): string =>
-  `<tr>${row.map((c) => `<${tag}>${spansHtml(c)}</${tag.slice(0, 2)}>`).join('')}</tr>`
+const headRow = (row: readonly GuideSpan[][]): string => `<tr>${row.map((c) => `<th scope="col">${spansHtml(c)}</th>`).join('')}</tr>`
+const bodyRow = (row: readonly GuideSpan[][]): string => `<tr>${row.map((c) => `<td>${spansHtml(c)}</td>`).join('')}</tr>`
 
 /** The body of the page: the way back to the game, the contents, and the text with the anchors GitHub gives its headings. */
 export function renderGuideBody(sim: SeoSim, markdown: string, image: string, others: readonly SeoSim[]): string {
@@ -28,7 +28,7 @@ export function renderGuideBody(sim: SeoSim, markdown: string, image: string, ot
   const text = blocks.map((b) => {
     if (b.kind === 'heading') return `<h${b.level} id="${b.id}">${escapeHtml(b.text)}</h${b.level}>${b.level === 1 ? cover : ''}`
     if (b.kind === 'paragraph') return `<p>${spansHtml(b.spans)}</p>`
-    if (b.kind === 'table') return `<div class="table"><table><thead>${cells('th scope="col"', b.head)}</thead><tbody>${b.rows.map((r) => cells('td', r)).join('')}</tbody></table></div>`
+    if (b.kind === 'table') return `<div class="table"><table><thead>${headRow(b.head)}</thead><tbody>${b.rows.map(bodyRow).join('')}</tbody></table></div>`
     const tag = b.ordered ? 'ol' : 'ul'
     return `<${tag}>${b.items.map((i) => `<li>${spansHtml(i)}</li>`).join('')}</${tag}>`
   })
@@ -46,41 +46,13 @@ export function renderGuideBody(sim: SeoSim, markdown: string, image: string, ot
  * No router counts the visit here, so the Google tag sends it itself.
  */
 export function guideDocument(indexHtml: string, css: string, body: string): string {
-  const html = indexHtml
+  for (const part of ['send_page_view: false', '</head>', '<body>']) {
+    if (!indexHtml.includes(part)) throw new Error(`guide page: index.html has no ${part}`)
+  }
+  return indexHtml
     .replace(/\s*<script\b[^>]*type="module"[^>]*>[\s\S]*?<\/script>/g, '')
     .replace(/\s*<link\b[^>]*rel="(?:stylesheet|modulepreload)"[^>]*>/g, '')
     .replace('send_page_view: false', 'send_page_view: true')
     .replace('</head>', () => `  <style>${css}</style>\n  </head>`)
-  const out = html.replace(/<body>[\s\S]*<\/body>/, () => `<body>\n${body}\n</body>`)
-  if (out === html) throw new Error('guide page: index.html has no <body>')
-  return out
-}
-
-/** schema.org data: the article, the game it is about, and the trail back to the home page. */
-export function guideJsonLd(sim: SeoSim, guide: SeoGuide, imageUrl: string): object {
-  const url = absoluteUrl(guidePath(sim.id))
-  return {
-    '@context': 'https://schema.org',
-    '@graph': [
-      {
-        '@type': 'TechArticle',
-        headline: guide.title,
-        description: guide.description,
-        url,
-        image: imageUrl,
-        inLanguage: 'en',
-        isAccessibleForFree: true,
-        about: { '@type': 'VideoGame', name: sim.title, url: absoluteUrl(simPath(sim.id)) },
-        publisher: { '@type': 'Organization', name: SITE_NAME, url: absoluteUrl('/') },
-      },
-      {
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Games', item: absoluteUrl('/') },
-          { '@type': 'ListItem', position: 2, name: sim.title, item: absoluteUrl(simPath(sim.id)) },
-          { '@type': 'ListItem', position: 3, name: 'Guide', item: url },
-        ],
-      },
-    ],
-  }
+    .replace(/<body>[\s\S]*<\/body>/, () => `<body>\n${body}\n</body>`)
 }
