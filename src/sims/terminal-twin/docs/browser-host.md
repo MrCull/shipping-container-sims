@@ -261,6 +261,21 @@ the fixture `shc-paired-dual-cycle` into a challenge. It uses the runner and wor
   is checked in `tests/shuttle-challenge.test.ts`: after a change to the engine that moves those runs, pick seeds again that have
   a win, and where the winning distance of the first fails on the second.
 
+## Event-log comparison
+
+**Compare event logs** (#660, `components/modals/LogCompareDialog.vue`, `store/logCompareStore.ts`) compares two exports of
+`engine/export.ts#eventLogJson`. A worker of its own (`worker/logCompare.worker.ts`, logic in `worker/logCompare.ts`) gets the two
+`File`s and answers with a small report of clipped texts. Stop, another file and closing terminate it. Files and result go with the window.
+
+- **Reading** (`modules/eventLogFile.ts`): at most 10 MiB a file, checked on `File.size` before it is read, and 64 levels of nesting.
+  Every envelope, `seq` and time in order, and each request with its failure and answer by correlation ID. The first fault refuses the file, with the event and field. Event types and decision points it does not know are let through.
+- **First raw difference**: `diffEventLogs` as it is, so it is that of `tt:diff`. It compares texts, so another order of keys is a
+  difference without paths; the dialog says so. `wallLatencyMs` never counts.
+- **First different choice** (`modules/logComparison.ts#compareDecisions`): both logs step by step. Values are equal by key and value; the order of an array counts, as the order of candidates can decide a tie, and a missing key is not a null. Requests match by place, time, point, version, subjects and data, never by correlation ID. An answer is `jobId` with the twin
+  choice as the engine reads it, `wtpPadId` or `slotId`. Any other difference is a boundary (`Boundary`) and ends the comparison.
+  Only a `DecisionFailed` in one log is stepped over, as the fallback's answer belongs to the same request; it is reported. Requests without an answer at the end are counted.
+- A new decision point with its own answer type: a case in `choiceOf`, `subjectOf` and the two fault tables, and its texts.
+
 ## Skin and landing page
 
 - Tokens: `skin.css` (imported unscoped by `TerminalTwin.vue`) defines every colour, font, radius and shadow as
@@ -852,7 +867,7 @@ follow, `N` follow next truck, Esc, `B` dashboard, `O` overlays master, `L` feed
 G V` views, `?` help. No key changes speed (digits 1 to 9 unbound since #138). Ignored with Ctrl/Meta/Alt, in typing
 targets, on repeat (except `.`), and while the setup dialog is open (except Esc).
 
-- Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: the guide, the strategy comparison, the shuttle challenge, setup dialog (with a scenario
+- Esc (#169): `modules/escape.ts#escapeTarget` closes one thing per press in this order: the guide, the comparison of event logs, the strategy comparison, the shuttle challenge, setup dialog (with a scenario
   loaded, not loading), saves, the benchmark's question, Run to, the top bar's menus, help, the Dashboard, Colour by, truck bookings, bay viewer, inspector,
   selection (`select(null)`,
   stops follow). Never pauses, steps or changes speed; ignored on repeat and in text fields except inside a popup.
