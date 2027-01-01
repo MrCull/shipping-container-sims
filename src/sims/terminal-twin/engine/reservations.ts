@@ -35,30 +35,35 @@ export function earliestStart(state: SimState, windows: WindowSpec[], now: numbe
 
 /** `earliestStart` against an explicit reservation list (e.g. without the planner's own holds). */
 export function earliestStartAmong(list: readonly Reservation[], windows: WindowSpec[], now: number): number {
-  const byZone = new Map<string, { from: number; to: number }[]>()
+  return startFinder(list, windows, now)(now)
+}
+
+/** `earliestStartAmong` for a planner that asks again from later times on (`now` or after): the list is looked through once. */
+export function startFinder(list: readonly Reservation[], windows: WindowSpec[], now: number): (from: number) => number {
   // only the zones the plan's windows touch are looked up below
-  const wanted = new Set<string>()
-  for (const w of windows) wanted.add(w.zone)
-  for (const r of list) {
-    if (r.to <= now || !wanted.has(r.zone)) continue
-    const list = byZone.get(r.zone) ?? []
-    list.push(r)
-    byZone.set(r.zone, list)
-  }
-  let start = now
-  for (let guard = 0; guard < 100000; guard++) {
-    let moved = false
-    for (const w of windows) {
-      for (const r of byZone.get(w.zone) ?? []) {
-        if (overlaps(start + w.from, start + w.to, r.from, r.to)) {
-          start = r.to - w.from
-          moved = true
+  const byZone = new Map<string, { from: number; to: number }[]>()
+  for (const w of windows) if (!byZone.has(w.zone)) byZone.set(w.zone, [])
+  for (const r of list) if (r.to > now) byZone.get(r.zone)?.push(r)
+  const taken = windows.flatMap((w) => {
+    const held = byZone.get(w.zone)!
+    return held.length > 0 ? [{ w, held }] : []
+  })
+  return (from) => {
+    let start = from
+    for (let guard = 0; guard < 100000; guard++) {
+      let moved = false
+      for (const { w, held } of taken) {
+        for (const r of held) {
+          if (r.to > from && overlaps(start + w.from, start + w.to, r.from, r.to)) {
+            start = r.to - w.from
+            moved = true
+          }
         }
       }
+      if (!moved) return start
     }
-    if (!moved) return start
+    throw new Error('earliestStart: no conflict-free start found')
   }
-  throw new Error('earliestStart: no conflict-free start found')
 }
 
 /** Reserve the windows for a plan starting at `start`; prunes reservations that ended before `now`. */

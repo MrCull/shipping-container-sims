@@ -77,6 +77,8 @@ export interface SimQuery {
   yardSlotBaseY(slotId: string): number
   /** Current and future conflict-zone reservations. */
   reservations(): readonly Readonly<Reservation>[]
+  /** Those of `reservations` made after the one with this id, oldest first. */
+  reservationsAfter(id: number): readonly Readonly<Reservation>[]
   /** Work packages (TT-10) in creation order: one crane's, or all. */
   workPackages(stsId?: string): readonly Readonly<WorkPackage>[]
   /** Export boxes in load preparation (released, not yet picked by their crane), in crane then load order. */
@@ -164,6 +166,13 @@ export function createQuery(getState: () => SimState, config: ScenarioConfig): S
     yardSlotBaseY: (slotId) => {
       const state = getState()
       return yardSlotBaseY(state, slotId, get(state.yardSlots, slotId, 'yard slot').span)
+    },
+    reservationsAfter: (id) => {
+      // ids only grow along the list
+      const { reservations, now } = getState()
+      let first = reservations.length
+      while (first > 0 && reservations[first - 1].id > id) first--
+      return reservations.slice(first).filter((r) => r.to > now)
     },
     reservations: () => getState().reservations.filter((r) => r.to > getState().now),
     workPackages: (stsId) => {

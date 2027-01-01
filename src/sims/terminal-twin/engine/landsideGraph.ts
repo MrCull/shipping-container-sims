@@ -42,7 +42,7 @@
  * With cassettes for the trains (`rail.gantries`, #602) a rail terminal with a road of its own lies landside of the truck road: `cassetteYard.ts`.
  * With `truckRoad: 'stepped'` the roads and lanes move towards the quay past a wide gap, where the blocks beyond it are shorter.
  */
-import { buildCassetteYard, cassettesOf, yardWays, type YardWays } from './cassetteYard'
+import { buildCassetteYard, cassettesOf, yardWays, type LegCrossing, type YardWays } from './cassetteYard'
 import { HANDOVER_ID, handoverPlaces, RAIL_ROW_ID, type LandPadLayout } from './landCarrierGraph'
 import { shortestPath, type PathGraph } from './laneGraph'
 import { blockSpecs, transferStallLayout, type TransferStallLayout } from './yardLayout'
@@ -241,7 +241,7 @@ export interface LandsideGraph {
    * The way of the terminal tractors along the track (#600), null without them: a one-way lane west at `laneZ`, off the truck road
    * at `offX` and back onto it at `onX`, and beside it a bay per tractor, west to east. A bay is a place in the row beside the track (`RL<n>`).
    */
-  track: { laneZ: number; onX: number; offX: number; bays: (LandPadLayout & { nodeId: string })[] } | null
+  track: { laneZ: number; onX: number; offX: number; bays: (LandPadLayout & { nodeId: string })[]; legCrossings?: LegCrossing[] } | null
   /** `track` is the road of a rail terminal with cassettes (#602, `cassetteYard.ts`) and ends here; null otherwise. */
   yardEndX: number | null
   /** The turnaround at the far end of the terminal road (#146): its corners in driving order. Empty with a handover area beside the gate (#577) or `farExit`. */
@@ -634,7 +634,7 @@ export function buildLandsideGraph(config: ScenarioConfig): LandsideGraph {
   if (cassettes) {
     const firstLaneX = Math.min(...lanes.map((l) => l.inX))
     yard = buildCassetteYard({ firstLaneX, roadInZ, roadOutZ, dir, node, edge, zone, corner: (id) => (clearanceM[id] = TURN_CLEARANCE_M), roadId }, cassettes.count, config.rail!.gantries!.z)
-    track = { laneZ: yard.laneZ, onX: yard.onX, offX: yard.offX, bays: yard.bays }
+    track = { laneZ: yard.laneZ, onX: yard.onX, offX: yard.offX, bays: yard.bays, legCrossings: yard.legCrossings }
   }
 
   // transfer stalls: a spur off the manoeuvring lane, in (reversing) and out
@@ -813,6 +813,7 @@ function mirrored(g: LandsideGraph): LandsideGraph {
   if (g.exitRoad) g.exitRoad.toX = 0 - g.exitRoad.toX
   if (g.track) {
     g.track.bays.forEach(turn)
+    g.track.legCrossings?.forEach(turn)
     Object.assign(g.track, { onX: 0 - g.track.onX, offX: 0 - g.track.offX })
   }
   if (g.yardEndX !== null) g.yardEndX = 0 - g.yardEndX

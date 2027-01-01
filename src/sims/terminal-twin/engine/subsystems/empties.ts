@@ -16,7 +16,7 @@
 import type { EngineContext, ReactorMap } from '../context'
 import type { EmptyCandidate } from '../decisions/types'
 import type { EmptiesRequirement, SimState, WorkPackage, YardSlotState } from '../state'
-import { blockSpecs, rowX, slotZ, stackIndex } from '../yardLayout'
+import { blockSpecsById, rowX, slotZ, stackIndex } from '../yardLayout'
 import { allocateEmptyProps, isoTypeOf } from '../../scenario/containerProps'
 import type { ContainerSize } from '../../scenario/types'
 import { strategies } from '../decisions/strategies'
@@ -59,7 +59,7 @@ export function matchOf(ctx: EngineContext, pkg: WorkPackage): EmptyMatch {
 export function emptyCandidates(ctx: EngineContext, match: EmptyMatch): EmptyCandidate[] {
   const { state } = ctx
   const { size, line, iso } = match
-  const specs = new Map(blockSpecs(ctx.config).map((b) => [b.id, b]))
+  const specs = blockSpecsById(ctx.config)
   const out: EmptyCandidate[] = []
   let rank: Map<string, number> | null = null
   let allocated: YardSlotState[] = []

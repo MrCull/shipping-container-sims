@@ -1,6 +1,6 @@
 # Invariants
 
-Checked against ENGINE_VERSION 0.98.0.
+Checked against ENGINE_VERSION 0.99.0.
 
 Read this when a run fails with an invariant violation, when you add a rule the engine must never break, or when you want
 to make headless runs faster (invariant checking is the largest single cost of a long run). Everything here lives in
@@ -64,6 +64,7 @@ below).
 | `landside.trailer-stands-still` | such a shuttle is over a trailer only while the truck stands in its place (#577) | equipment | no |
 | `rail.wagon-load` | what stands on a train follows the wagon rules at every moment: places, weight, no top box over a gap or heavier than what is under it (#564) | equipment | no |
 | `rail.gantry-order` | the rail gantries keep their order along the tracks, their middles at least 20 m apart (#602) | equipment, time | no |
+| `rail.gantry-clear-of-tractors` | no tractor is on a link of its road between or under a rail gantry's waterside legs (#626) | equipment, time | no |
 | `rail.cassette-towed` | a cassette is on the road only with a tractor under it, a tractor has one at a time, and the two name each other; no cassette waits while a tractor is free, and no tractor stands with one for over 60 s (#602) | equipment, time | no |
 | `landside.stranded-truck` | a truck at its stall longer than `STALL_STRAND_LIMIT_S` (1800 s) with no ASC of its block working and no open job that can start is stranded (TT-175); also an exit-slot wait over the same limit (TT-183) | equipment, time | no |
 | `yard.no-progress` | a block with a claimed job, all ASCs idle, no ASC job start for more than `STALL_STRAND_LIMIT_S`, no decision or allocation in flight and no pending event that could start a job is deadlocked (TT-183) | equipment, time | no |

@@ -146,3 +146,20 @@ One pair of runs does not show whether trains hold up the ships: on the version 
 | Trains | 499 / 1.53 M | |
 
 Counts, not frame rates, as above. Nobody has yet measured the frame rate with trains on a machine with a graphics card.
+
+## Gantries that keep clear of the tractors, and a faster run (ENGINE_VERSION 0.99.0)
+
+A gantry now has the links of the tractors' road to itself while its legs are in them (#626). The normal day, one run each with the scenario's own seed, both at the same time on one machine, rules checked in sweeps:
+
+| | Before (0.98.0) | After |
+|---|---|---|
+| Last ship gone | 23.5 h | 23.3 h |
+| Trains gone, or loaded and ready | 10 | 10 |
+| From a train's arrival to its last lift, mean | 1.56 h | 1.55 h |
+| Boxes that missed their train | 1 | 0 |
+| Broken rules | 0 | 0 |
+| Time to work the day out | 218 s | 165 s |
+
+One pair of runs: it shows that the gantries do not fall behind, not that they got faster. The first 5 hours, with a train at work, also ran with every rule after every event: none broken, while the same rule breaks within two minutes of the first train's work in `train-with-cassettes` on the old engine.
+
+Through the worker's host, as in the browser (`pnpm run tt:cpu "London Gateway, peak day" --host --from 7200 --for 1800`): x186, was x100. What changed: [run-speed.md](../optimising/run-speed.md), last row of "What has been done".

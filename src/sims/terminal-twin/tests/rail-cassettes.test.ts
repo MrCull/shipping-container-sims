@@ -1,6 +1,6 @@
 /** A rail terminal with gantries over several tracks and boxes on cassettes, as at London Gateway (#602). */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, isCassetteId, isRailTractorId, landsideGraphOf, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment, type SimSnapshot } from '../engine'
+import { createSimulation, isCassetteId, isRailTractorId, landsideGraphOf, LEG_CLEAR_M, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment, type SimSnapshot } from '../engine'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
 import { validateScenario } from '../scenario/validate'
 import { presets } from '../terminals/presets'
@@ -69,6 +69,16 @@ describe('trains under rail gantries, their boxes on cassettes', () => {
     const runs = [...of(events, 'TrainApproaching'), ...of(events, 'TrainLeaving')].map((e) => e.payload.segments[0]).sort((a, b) => a.t0 - b.t0)
     expect(runs).toHaveLength(4)
     for (let i = 1; i < runs.length; i++) expect(runs[i].t0).toBeGreaterThanOrEqual(runs[i - 1].t1)
+  })
+
+  it('has the gantries wait where no tractor drives through (#626)', () => {
+    const { legCrossings } = railLayoutOf(config())!
+    const lifts = of(events, 'StackerAssigned').map((e) => e.payload.segments.filter((s) => s.axis === 'x'))
+    const rests = [...createSimulation(config()).query.stackers().map((g) => g.x), ...lifts.flatMap((drives) => (drives.length > 0 ? [drives[drives.length - 1].to] : []))]
+    expect(rests.length).toBeGreaterThan(20)
+    for (const x of rests) expect(Math.min(...legCrossings.map((c) => Math.abs(c.x - x)))).toBeGreaterThanOrEqual(LEG_CLEAR_M - 1e-6)
+    // and some lift has to stand in a way meanwhile, or nothing was tried
+    expect(lifts.some((drives) => drives.some((s) => legCrossings.some((c) => Math.abs(c.x - s.to) < LEG_CLEAR_M - 1)))).toBe(true)
   })
 
   it('keeps tractors and trucks out of each other on the roads', () => {
@@ -156,6 +166,7 @@ describe('checks on the settings', () => {
     expect(errors((c) => (c.rail!.gantries!.z = 200))).toContain('too long')
     expect(errors((c) => (c.rail!.gantries!.turnDeg = 15))).toContain('too long')
     expect(errors((c) => (c.rail!.gantries!.tracksAtM = [0, 2]))).toContain('at least 4 m apart')
+    expect(errors((c) => Object.assign(c.rail!, { stackers: 4 }))).toContain('no place to wait clear of the tractors')
   })
 })
 
@@ -202,6 +213,18 @@ describe('the checks on cassettes and gantries fire', () => {
         Object.assign(state.rail!.tractors![tractorId], { status: 'towing', cassetteId })
       }),
     ).toMatch(/^rail\.cassette-towed: TL\d+ is towing with CS\d+ and has not moved/)
+  })
+
+  it("when a tractor drives through a gantry's legs", () => {
+    expect(
+      broken('CassetteLifted', (state) => {
+        // the gantry jumps to the next link that this or another tractor takes, and stays
+        const { legCrossings, borders } = railLayoutOf(config())!
+        const ahead = Object.values(state.reservations).filter((r) => r.from > state.now && legCrossings.some((c) => c.zone === r.zone)).sort((a, b) => a.from - b.from)[0]
+        const { x } = legCrossings.find((c) => c.zone === ahead.zone)!
+        Object.assign(Object.values(state.rail!.stackers)[x > borders[0] ? 1 : 0], { x, motion: [] })
+      }),
+    ).toMatch(/^rail\.gantry-clear-of-tractors: TL\d+ drives through the legs of RG\d/)
   })
 
   it('when two gantries are in each other', () => {

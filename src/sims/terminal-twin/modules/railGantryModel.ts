@@ -5,13 +5,14 @@
  *
  * Frame: x along the tracks, z landside with 0 on the first track, ground at y = 0. Two levels, as `RailKit` has them.
  */
+import { GANTRY_LEG_M } from '../engine'
 import type { RailKit, V3 } from './railKit'
 import { stencilNumber } from './truckPlaceSigns'
 
 const PAINT = '#dfe1dc', EDGE = '#c9ccc7', WALK = '#e2b21c', GRATE = '#6d7174', DARK = '#2c2f32', STEEL = '#8f9496', GLASS = '#1c2a33', GREY = '#a3a8aa', RED = '#b3261e'
 
 /** Middle of the legs of either side (m from the first track): the trucks' lane beside the stands is inside, the through lines are outside. */
-export const GANTRY_LEGS_Z = [-27.3, 28.7] as const
+export const GANTRY_LEGS_Z = [GANTRY_LEG_M, 28.7] as const
 export const GANTRY_BEAM = { bottomM: 12.6, topM: 14.9, x: 4.4, widthM: 1.25 }
 const HALF_M = 10
 const SIDES = [-1, 1]

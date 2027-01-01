@@ -108,8 +108,16 @@ export function yardWays(firstLaneX: number): { offX: number; onX: number } {
   return { offX, onX: r3(offX - WAY_PITCH_M) }
 }
 
+/** A piece of the tractors' road that runs under the waterside sills of the gantries. */
+export interface LegCrossing {
+  zone: string
+  x: number
+}
+
 export interface YardWays {
   laneZ: number
+  /** Where a gantry's legs and the tractors meet (#626): the links between the lanes and the way back. */
+  legCrossings: LegCrossing[]
   onX: number
   offX: number
   /** The road's far end. */
@@ -194,5 +202,6 @@ export function buildCassetteYard(b: YardBuilder, cassettes: number, yardZ: numb
     return { id, blockId: RAIL_ROW_ID, index, x: boxX(k), z: zS, nodeId }
   })
   bays.sort((p, q) => p.index - q.index)
-  return { laneZ: zA, onX, offX, endX, bays, junction, reverse }
+  const legCrossings = [...new Set([...toB, ...toA])].map((x) => ({ zone: `ls:YL@${x}`, x }))
+  return { laneZ: zA, legCrossings: [{ zone: 'ls:YON', x: onX }, ...legCrossings], onX, offX, endX, bays, junction, reverse }
 }
