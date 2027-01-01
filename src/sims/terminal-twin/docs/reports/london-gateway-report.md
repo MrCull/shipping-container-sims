@@ -162,4 +162,4 @@ A gantry now has the links of the tractors' road to itself while its legs are in
 
 One pair of runs: it shows that the gantries do not fall behind, not that they got faster. The first 5 hours, with a train at work, also ran with every rule after every event: none broken, while the same rule breaks within two minutes of the first train's work in `train-with-cassettes` on the old engine.
 
-Through the worker's host, as in the browser (`pnpm run tt:cpu "London Gateway, peak day" --host --from 7200 --for 1800`): x186, was x100. What changed: [run-speed.md](../optimising/run-speed.md), last row of "What has been done".
+Through the worker's host, as in the browser (`pnpm run tt:cpu "London Gateway, peak day" --host --from 7200 --for 1800`): x186, was x100, measured before the gantries' rule went in. What changed: [run-speed.md](../optimising/run-speed.md), last row of "What has been done".

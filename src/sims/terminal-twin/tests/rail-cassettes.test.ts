@@ -1,6 +1,6 @@
 /** A rail terminal with gantries over several tracks and boxes on cassettes, as at London Gateway (#602). */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, isCassetteId, isRailTractorId, landsideGraphOf, LEG_CLEAR_M, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment, type SimSnapshot } from '../engine'
+import { createSimulation, GANTRY_LEG_M, isCassetteId, isRailTractorId, landsideGraphOf, LEG_CLEAR_M, landsideRoute, positionAt, railLayoutOf, restoreSimulation, yardPoint, type EngineEvent, type EventOf, type MotionSegment, type SimSnapshot } from '../engine'
 import { fixtureDefinitions } from '../scenario/fixtures/definitions'
 import { validateScenario } from '../scenario/validate'
 import { presets } from '../terminals/presets'
@@ -128,6 +128,19 @@ describe('the yard of the rail terminal', () => {
     for (const stall of [g.stalls[0], g.stalls[g.stalls.length - 1]]) {
       const route = landsideRoute(g, g.stallNode[stall.id], g.outLanes[0].kioskNode)
       expect(route.filter((id) => /^ls:(Y|RL)/.test(id))).toEqual([])
+    }
+  })
+
+  it("knows every way of the tractors between the gantries' legs, whichever end the gate is at (#626)", () => {
+    const lowX = config()
+    lowX.landside!.gate.end = 'low-x'
+    for (const c of [config(), lowX, presets['London Gateway, normal day']()]) {
+      const [g, layout] = [landsideGraphOf(c), railLayoutOf(c)!]
+      const legZ = layout.trackZ + GANTRY_LEG_M
+      const over = g.edges.filter((e) => e.axis === 'z' && (g.nodes[e.from].z - legZ) * (g.nodes[e.to].z - legZ) < 0 && /^ls:Y/.test(e.zone ?? ''))
+      const sorted = (list: { zone: string; x: number }[]) => list.map((w) => `${w.zone} ${w.x}`).sort()
+      expect(over.length).toBeGreaterThan(3)
+      expect(sorted(layout.legCrossings)).toEqual(sorted(over.map((e) => ({ zone: e.zone as string, x: g.nodes[e.from].x }))))
     }
   })
 

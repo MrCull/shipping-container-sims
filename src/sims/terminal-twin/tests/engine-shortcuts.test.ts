@@ -1,7 +1,6 @@
 /** Lookups that take a shorter way than the plain one must give the same answer, or event logs change. */
 import { describe, expect, it } from 'vitest'
 import { buildLaneGraph, createSimulation, shortestPath, type LaneGraph } from '../engine'
-import { earliestStartAmong, startFinder, type Reservation } from '../engine/reservations'
 import { fixtures } from '../scenario/fixtures'
 import { presets, SMALL_PRESET_NAME } from '../terminals/presets'
 
@@ -13,7 +12,7 @@ describe('shortestPath', () => {
       changed = false
       for (const [id, m] of [...at])
         for (const e of graph.out[id]) {
-          const next = m + (e.costM ?? e.lengthM)
+          const next = m + e.lengthM
           if (next < (at.get(e.to) ?? Infinity) - 1e-9) {
             at.set(e.to, next)
             changed = true
@@ -38,7 +37,7 @@ describe('shortestPath', () => {
         else {
           const m = path.slice(1).reduce((sum, id, i) => {
             const e = graph.out[path[i]].find((x) => x.to === id)!
-            return sum + (e.costM ?? e.lengthM)
+            return sum + e.lengthM
           }, 0)
           expect(m, `${from} to ${to}`).toBeCloseTo(plain.get(to)!, 6)
         }
@@ -60,15 +59,5 @@ describe('reservations', () => {
     })
     sim.runUntil({ time: 9000 })
     expect(seen).toBeGreaterThan(100)
-  })
-
-  it('finds the same start from a later time on as a new search', () => {
-    const held: Reservation[] = [[0, 10], [14, 20], [21, 30]].map(([from, to], id) => ({ id, zone: id === 1 ? 'B' : 'A', holder: 'X', from, to }))
-    const windows = [{ zone: 'A', from: 0, to: 2 }, { zone: 'B', from: 1, to: 5 }]
-    const find = startFinder(held, windows, 0)
-    const starts = Array.from({ length: 40 }, (_, t) => find(t))
-    expect(starts).toEqual(starts.map((_, t) => earliestStartAmong(held, windows, t)))
-    expect(starts[0]).toBe(19)
-    expect(starts[20]).toBe(30)
   })
 })

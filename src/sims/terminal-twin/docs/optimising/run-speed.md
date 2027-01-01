@@ -1,6 +1,6 @@
 # Optimising headless run speed
 
-Checked against ENGINE_VERSION 0.54.0.
+Checked against ENGINE_VERSION 0.99.0. The measured sections name the older version they were measured on.
 
 Read this when a headless run (`tt:run`, `tt:profile`, `tt:bench`, the test suite) is too slow or uses too much memory, or
 before changing anything on the per-event path (`engine/simulation.ts`, `engine/invariants.ts`, the indexes). It says

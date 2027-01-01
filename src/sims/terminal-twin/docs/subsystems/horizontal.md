@@ -83,7 +83,7 @@ nodes (`L<j>@<x>`, also the zone of that edge), and each pad with its spur (`<pa
 edges). Pad clear positions, parking spots, aisle nodes and queue spots are not zones: vehicles rest only there.
 
 **Pathfinding**: `shortestPath(graph, from, to)` is Dijkstra with a binary heap, ties by node id, memoised per graph in
-an unbounded `Map` keyed `from>to` (also used by the landside road graph). The search from a node is kept too, and goes on from where it stopped for the next goal. `pathLength` sums Manhattan legs.
+an unbounded `Map` keyed `from>to` (also used by the landside road graph). `pathLength` sums Manhattan legs.
 `laneAccess(graph, lane, x, open)`: enter at the last open down spine at least 1 m before x, leave at the first open up spine
 at least 1 m after it (**Keeping clear of the cranes** below); `walk` = lane nodes in between, the box lies between `walk[before]` and `walk[before + 1]`.
 `laneZonesAt(graph, lane, x, half)`: lane nodes and sections within `half` of x (the STS set-down footprint).

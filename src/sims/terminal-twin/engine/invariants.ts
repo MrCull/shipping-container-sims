@@ -119,7 +119,7 @@ function alongAt(gantry: StackerState, t: number): number {
   return begun.length > 0 ? positionAt(begun[begun.length - 1], t) : (moves[0]?.from ?? gantry.x)
 }
 
-/** Half a tractor's trailer with a cassette, along (to the link's own depth) and across (m). */
+/** Half a tractor's trailer with a cassette, along and across (m). Measured on its own, not from `LEG_CLEAR_M`, by which gantries are planned. */
 const TRACTOR_HALF_M = 7
 const CASSETTE_HALF_W_M = 1.3
 
@@ -309,14 +309,18 @@ function slotsToCheck(state: SimState, columns?: ReadonlySet<string>): readonly 
   scopedSlotsCache.set(columns, { index, slots })
   return slots
 }
-/** The yard of the sweep that runs now: its checks share one list and one map of filled cells. */
+/** The yard of the sweep that runs now: its checks share one list of slots and the answer of `yardIsSound`. */
 let sweptYard: { of: SimState['yardSlots']; slots: readonly YardSlotState[]; sound: boolean } | null = null
 
 /**
  * Is every box of the yard in cells of its own, with a box in the cells below and boxes of its own length in its stacks? Answered
- * with one number per stack. The checks that name the boxes run only when it is not so, or when a slot lies outside its block.
+ * with one number per stack. The checks that name the boxes run only when it is not so, when a slot lies outside its block, or when
+ * the yard index they read has not kept up with the slots.
  */
 function yardIsSound(state: SimState, slots: readonly YardSlotState[]): boolean {
+  let indexed = 0
+  for (const list of yardIndexOf(state).byBlock.values()) indexed += list.length
+  if (indexed !== slots.length) return false
   const stacks = new Map<string, { cells: Int32Array; spans: Uint8Array }>()
   for (const s of slots) {
     if (!s.containerId) continue
