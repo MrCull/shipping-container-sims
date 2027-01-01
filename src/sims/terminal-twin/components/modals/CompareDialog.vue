@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { fixtures } from '../../scenario/fixtures'
-import { t, tCount, type MessageKey } from '../../i18n/messages'
+import { t, tCount } from '../../i18n/messages'
 import { scenarioDisplayName } from '../../modules/scenarioPicker'
-import { DISPATCH_STRATEGIES, GUARD_KPI, GUARD_TOLERANCE_PCT, kpiOf, pairDifference, PRIMARY_KPI, strategySettings, type PairSide, type SeedPair } from '../../modules/strategyComparison'
+import { DISPATCH_STRATEGIES, GUARD_KPI, GUARD_TOLERANCE_PCT, guardKey, kpiOf, pairDifference, PRIMARY_KPI, strategySettings, type PairSide, type SeedPair, verdictKey } from '../../modules/strategyComparison'
 import { paramNumber } from '../../modules/strategyTuning'
 import { useCompareStore } from '../../store/compareStore'
 import { resolveScenario, scenarioCatalogue, useTwinStore } from '../../store/twinStore'
@@ -63,12 +63,10 @@ const shown = (kpi: Kpi, v: number | null): string => (v === null ? t('unit.none
 const signed = (kpi: Kpi, v: number | null): string => (v !== null && v > 0 ? `+${shown(kpi, v)}` : shown(kpi, v))
 const meanText = (kpi: Kpi, m: Comparison['baseline']): string => tCount('compare.mean', m.n, { value: shown(kpi, m.mean), n: m.n })
 
-const VERDICTS = { better: 'better', worse: 'worse', 'no difference detected': 'open', 'insufficient data': 'short' } as const
 const rows = computed(() => {
   const o = c.outcome
   if (!o) return []
-  const guard: MessageKey = o.guard.status === 'insufficient data' ? 'compare.verdict.short' : `compare.guard.${o.guard.status}`
-  return ([[PRIMARY_KPI, o.primary, `compare.verdict.${VERDICTS[o.primary.verdict]}`], [GUARD_KPI, o.guardKpi, guard]] as const).map(([kpi, k, verdict]) => ({
+  return ([[PRIMARY_KPI, o.primary, verdictKey(o.primary.verdict)], [GUARD_KPI, o.guardKpi, guardKey(o.guard.status)]] as const).map(([kpi, k, verdict]) => ({
     label: kpiLabel(kpi),
     baseline: meanText(kpi, k.baseline),
     challenger: meanText(kpi, k.configStats),

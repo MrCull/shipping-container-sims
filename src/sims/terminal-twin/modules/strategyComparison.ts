@@ -8,6 +8,7 @@ import type { ScenarioConfig } from '../scenario/types'
 import { planExperiment, type ExperimentFile, type ExperimentPlan } from '../experiment/plan'
 import { classify, type ReplicateResult } from '../experiment/replicate'
 import { compareReplicates, type Comparison, type GuardResult } from '../experiment/statistics'
+import type { MessageKey } from '../i18n/messages'
 import { fixtures } from '../scenario/fixtures'
 import { declaredParams, paramLabel } from './strategyTuning'
 
@@ -73,6 +74,11 @@ function conclude(primary: Comparison, guard: GuardResult): Conclusion {
   if (guard.status !== 'held') return guard.status === 'insufficient data' ? 'guard.insufficient' : `guard.${guard.status}`
   return primary.verdict
 }
+
+const VERDICT_KEYS = { better: 'better', worse: 'worse', 'no difference detected': 'open', 'insufficient data': 'short' } as const
+/** Catalogue key of a verdict, and of what came of the limit. */
+export const verdictKey = (v: Comparison['verdict']): MessageKey => `compare.verdict.${VERDICT_KEYS[v]}`
+export const guardKey = (s: GuardResult['status']): MessageKey => (s === 'insufficient data' ? 'compare.verdict.short' : `compare.guard.${s}`)
 
 export interface ComparisonOutcome {
   primary: Comparison
