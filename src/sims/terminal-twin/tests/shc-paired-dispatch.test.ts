@@ -39,8 +39,8 @@ const job = (jobId: string, kind: 'load' | undefined, distanceM: number, readyAt
   ...(kind ? { kind, padId: 'P' } : {}),
 })
 
-const ask = (lastJobKind: 'discharge' | 'load' | undefined, jobs: ReturnType<typeof job>[]): string | null => {
-  const handler = getStrategy('shcDispatch', 'paired-dual-cycle')
+const ask = (lastJobKind: 'discharge' | 'load' | undefined, jobs: ReturnType<typeof job>[], radiusM?: number): string | null => {
+  const handler = getStrategy('shcDispatch', 'paired-dual-cycle', radiusM === undefined ? undefined : { PAIRING_RADIUS_M: radiusM })
   const request: ShcDispatchRequest = { shcId: 'SHC01', nodeId: 'N', x: 0, z: 0, ...(lastJobKind ? { lastJobKind } : {}), jobs, wtpPads: [] }
   const reply = (handler as unknown as (m: { payload: ShcDispatchRequest }) => { jobId: string | null })({ payload: request })
   return reply.jobId
@@ -60,6 +60,13 @@ describe('paired-dual-cycle handler', () => {
     expect(ask('discharge', [job('D2', undefined, 90), job('D1', undefined, 40)])).toBe('D1')
     expect(ask(undefined, [job('D', undefined, 90), job('L', 'load', 40)])).toBe('L')
     expect(ask('load', [])).toBeNull()
+  })
+
+  it('PAIRING_RADIUS_M decides between a nearer job and the paired one, the limit itself included, to the fraction of a metre (#652)', () => {
+    const at200 = [job('D', undefined, 40), job('L', 'load', 200)]
+    expect([ask('discharge', at200), ask('discharge', at200, 300)]).toEqual(['D', 'L'])
+    const at200AndAHalf = [job('D', undefined, 40), job('L', 'load', 200.5)]
+    expect([200.49, 200.5].map((r) => ask('discharge', at200AndAHalf, r))).toEqual(['D', 'L'])
   })
 })
 

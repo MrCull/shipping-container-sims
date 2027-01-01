@@ -13,7 +13,10 @@ const d = useSetupDraft()
     <GuideLink section="decisions" />
     <details data-testid="tt-decisions-details">
       <summary>{{ t('setup.decisions.summary') }}</summary>
-      <DecisionSettings v-model="d.decisions" />
+      <DecisionSettings
+        v-model="d.decisions"
+        v-model:param-texts="d.paramTexts"
+      />
     </details>
   </fieldset>
 </template>

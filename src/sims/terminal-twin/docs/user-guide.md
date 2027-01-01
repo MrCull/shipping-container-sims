@@ -535,6 +535,19 @@ You can also see what a slow or failing TOS does to the terminal:
 | Timeouts (%) | How many replies never come |
 | Errors (%) | How many replies fail |
 
+Three strategies have numbers you can change. Choose the strategy, then open **Tune** under it:
+
+| Number | Strategy | What it does |
+|---|---|---|
+| Pairing distance (m) | `paired-dual-cycle` | How far a carrier goes for a box that makes a pair, such as one to load after a discharged one, when another box is nearer. 150 m at first |
+| Weight of a full block (m) | `balanced`, `balanced-stack-first` | How much farther a box may go to avoid a fuller block. At the 6,000 m it starts with, a block that is 10 points fuller counts as 600 m farther away |
+| Weight of a waiting yard crane job (m) | `balanced`, `balanced-stack-first` | The same for each job that waits for the yard cranes of the block. 60 m at first |
+
+- The lowest and highest value stand under each field. Decimals are fine, with a point. The run does not start while a number is empty or out of range.
+- These numbers are always in metres, also with imperial units.
+- **Reset** puts one number back to that of the strategy. Another strategy keeps only the numbers it has too.
+- The numbers you set are listed with your other changes, and go along when you save or export the run.
+
 If a reply fails, a fallback strategy answers. The final report counts both: **Failed requests**, each one timed out or an error, and **Fallback replies**, the failed requests that were then answered. One failure that was put right shows as 1 and 1.
 
 ### Strategies
@@ -741,7 +754,7 @@ The quay, yard and equipment of the real terminals come from published sources a
 
 ## Command line tools
 
-For developers, with the source code. They run the same engine without the 3D view, so a run gives the same result in both. `tt:run` can also change things that have no place in the settings window: the order of work on a ship, shuttle carriers, yard cranes, trucks or booms switched off, the tuning values of a strategy with `--param`, and any other value of a scenario with `--patch`.
+For developers, with the source code. They run the same engine without the 3D view, so a run gives the same result in both. `tt:run` can also change things that have no place in the settings window: the order of work on a ship, shuttle carriers, yard cranes, trucks or booms switched off, every tuning value of a strategy with `--param`, and any other value of a scenario with `--patch`.
 
 | Command | What it does |
 |---|---|

@@ -9,6 +9,7 @@ import { randomSeed, resolveScenario, scenarioCatalogue, useTwinStore } from '..
 import { fromLocalInputValue, toLocalInputValue } from '../modules/time'
 import { BLOCK_ROWS, validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
 import { settingsChanges, type SetupFields } from '../modules/settingsChanges'
+import type { ParamTexts } from '../modules/strategyTuning'
 import { startDateOf } from '../modules/startDate'
 import { DEFAULT_ASC_KINEMATICS, DEFAULT_SHC_KINEMATICS, DEFAULT_STS_KINEMATICS, type YardSetup } from '../scenario/builder'
 import { composeScenario, type ScenarioEdits } from '../scenario/compose'
@@ -67,6 +68,8 @@ function createSetupDraft() {
   const trainsPerDay = ref(0)
   const doubleStack = ref(false)
   const decisions = ref<DecisionsConfig>({})
+  /** What is typed for a strategy's numbers and is not a valid one (#652): kept with the draft, never sent with it. */
+  const paramTexts = ref<ParamTexts>({})
   const modes = ref<Record<(typeof MODE_ROWS)[number], SubsystemMode>>({ quay: 'real', berth: 'real', yard: 'real' })
   // Vessel planning (#447): arrival stow and load stowage; an override only when they differ from the scenario's own.
   const arrivalStow = ref<ArrivalStow>(DEFAULT_ARRIVAL_STOW)
@@ -97,6 +100,7 @@ function createSetupDraft() {
       trainsPerDay.value = trains.perDay
       doubleStack.value = trains.stacked
       decisions.value = copy(config.decisions ?? {})
+      paramTexts.value = {}
       modes.value = { quay: config.subsystems?.quay ?? 'real', berth: config.subsystems?.berth ?? 'real', yard: config.subsystems?.yard ?? 'real' }
       arrivalStow.value = arrivalStowOf(config)
       loadStowage.value = loadStowageOf(config)
@@ -306,7 +310,7 @@ function createSetupDraft() {
   // Changes stay with the scenario they were made for until the page closes, so a look at another one does not lose them.
   const fields = {
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays, stsK, moveVariationPct, driverVariabilityPct,
-    peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, decisions, modes, arrivalStow,
+    peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, decisions, paramTexts, modes, arrivalStow,
     loadStowage, endFields, shcCount, shcTwinCarry, shcK, yardBlocks, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH,
   }
   const fieldValues = (): string => JSON.stringify(Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])))
@@ -390,7 +394,7 @@ function createSetupDraft() {
   return reactive({
     catalogue, name, seed, start, selected, startDate, isPreset, reroll,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
-    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, trainsOffered, decisions, modes, arrivalStow, loadStowage,
+    stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, trainsOffered, decisions, paramTexts, modes, arrivalStow, loadStowage,
     endFields, endEdited,
     scenarioShcs, shcCount, shcTwinCarry, shcK,
     scenarioBlocks, yardBlocks, yardRows, ascK, ascsPerBlock, startMode, startTargetPct, startWarmUpH, scenarioHasLandside,

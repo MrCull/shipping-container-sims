@@ -8,6 +8,7 @@ import { endConditionsFromFields } from '../../modules/endConditions'
 import { writeLastScenario } from '../../modules/lastScenario'
 import { menuArt } from '../../terminals/pictures'
 import { scenarioDisplayName } from '../../modules/scenarioPicker'
+import { validateTuning } from '../../modules/strategyTuning'
 import { SETUP_TABS, setupIssues, tabOfCheckKey, tabsWithIssues, type SetupTab } from '../../modules/setupTabs'
 import GuideLink from '../setup/GuideLink.vue'
 import SettingsChanges from '../setup/SettingsChanges.vue'
@@ -30,7 +31,7 @@ import { validateLayout } from '../setup/layoutValidation'
 import { validateSts } from '../setup/stsValidation'
 import { validateShc } from '../setup/shcValidation'
 import { validateYard } from '../setup/yardValidation'
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 /**
  * Before the first run this is the start screen (`../setup/StartHome.vue`), and the settings open from it; over a run it
@@ -79,6 +80,7 @@ const issues = computed(() => {
     shc: validateShc(d),
     yard: validateYard(d),
     end: end && !end.ok ? t(end.error) : null,
+    tuning: validateTuning(d.decisions, d.paramTexts, store.fmt),
   })
 })
 const warnings = computed(() => d.check.warnings.map((w) => ({ tab: tabOfCheckKey(w.key), message: t(w.key, w.params) })))
@@ -102,10 +104,12 @@ function tabOf(el: Element): SetupTab | null {
 
 const INVALID_INPUT = 'input:invalid, select:invalid'
 
-/** Clears the invalid-input mark once the browser accepts every input again. */
-function recheckInputs(): void {
+/** Clears the invalid-input mark once the browser accepts every input again. A tuning field is judged as it is drawn, so wait for that. */
+async function recheckInputs(): Promise<void> {
+  await nextTick()
   if (invalidInputTab.value && !form.value?.querySelector(INVALID_INPUT)) invalidInputTab.value = null
 }
+watch(() => d.paramTexts, recheckInputs) // a reset is no input event
 
 /**
  * True when the browser rejects an input (min, max, required): its tab opens and the browser reports it there. The form

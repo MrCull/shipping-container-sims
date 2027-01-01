@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { catalogues } from '../i18n/messages'
 import { CHECK_KEY_TABS, SETUP_TABS, setupIssues, tabOfCheckKey, tabsWithIssues } from '../modules/setupTabs'
 
-const none = { layout: null, checkErrors: [], sts: null, shc: null, yard: null, end: null }
+const none = { layout: null, checkErrors: [], sts: null, shc: null, yard: null, end: null, tuning: null }
 
 describe('setup dialog tabs', () => {
   it('has the four tabs of the spec in order', () => {
@@ -42,6 +42,7 @@ describe('setup dialog tabs', () => {
       shc: 'shc',
       yard: 'yard',
       end: 'end',
+      tuning: 'tuning',
     })
     expect(issues).toEqual([
       { tab: 'advanced', message: 'bad seed' },
@@ -50,6 +51,7 @@ describe('setup dialog tabs', () => {
       { tab: 'yard', message: 'shc' },
       { tab: 'yard', message: 'yard' },
       { tab: 'advanced', message: 'end' },
+      { tab: 'advanced', message: 'tuning' },
     ])
   })
 

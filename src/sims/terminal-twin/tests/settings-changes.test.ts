@@ -34,6 +34,15 @@ describe('settingsChanges', () => {
     expect(changes((f) => (f.decisions = { points: { stsGroundPosition: { latency: { delay: { kind: 'none' }, errorPct: 0 } } } }))).toEqual([])
   })
 
+  it('names a tuned number of a strategy in full, and says none where a strategy does not take it (#652)', () => {
+    const tuned = (strategy: string, params?: Record<string, number>) => (f: SetupFields) => (f.decisions = { points: { wtpPadSelection: { strategy, params } } })
+    expect(changes(tuned('balanced', { BALANCED_FILL_M: 6000.001 }))).toEqual(['wtpPadSelection | Strategy | first-free | balanced', 'wtpPadSelection | Weight of a full block (m) | – | 6,000.001'])
+    const [from, to] = [shipped(), shipped()]
+    tuned('balanced', { BALANCED_FILL_M: 3000 })(from)
+    tuned('balanced')(to)
+    expect(settingsChanges(from, to, context).flatMap((g) => g.changes)).toEqual([{ label: 'Weight of a full block (m)', from: '3,000', to: '6,000' }])
+  })
+
   it('puts a ship under her name, and new and lost ships in one line each, never by id', () => {
     const lines = changes((f) => {
       f.vessels[0].discharge = 250
