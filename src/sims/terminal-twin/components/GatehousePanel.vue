@@ -885,7 +885,7 @@ onBeforeUnmount(() => {
                   <span
                     v-if="r.attendance === 'early' || r.attendance === 'late'"
                     class="tag"
-                    :title="t(`gatehouse.attendance.${r.attendance}Hint`)"
+                    :title="t(`gatehouse.attendance.hint.${r.attendance}`)"
                   >{{ t(`gatehouse.attendance.${r.attendance}`) }}</span>
                 </td>
                 <td class="n">
