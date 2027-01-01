@@ -2,7 +2,7 @@
 
 **Question.** Does London Gateway (#602) run its two days to the end without a broken rule, how long do the ships take, and how much heavier is its 3D view than TTI's?
 
-**Answer (without trains; with them: [the last section](#with-trains-engine_version-0970)).** Both days end with 0 broken rules. The normal day takes 23.5 hours for 4,500 boxes, the peak day 36.1 hours for 8,800. The view draws about 1.4 times the triangles and 1.7 times the draw calls of TTI's peak day.
+**Answer (without trains; with them: [the last section](#with-trains-engine_version-0980)).** Both days end with 0 broken rules. The normal day takes 23.5 hours for 4,500 boxes, the peak day 36.1 hours for 8,800. The view draws about 1.4 times the triangles and 1.7 times the draw calls of TTI's peak day.
 
 One run each, `pnpm run tt:run --preset "London Gateway, normal day"` and `"London Gateway, peak day"`, each scenario's own seed, invariants on. No paired seeds: there is no other version to compare with yet.
 
@@ -118,22 +118,22 @@ Both full days, one run each, own seed, against the figures at the top of this r
 | Normal day | 23.5 h | 22.9 h | 0 |
 | Peak day | 36.1 h | 35.1 h | 0 |
 
-## With trains (ENGINE_VERSION 0.97.0)
+## With trains (ENGINE_VERSION 0.98.0)
 
 The two days again, one run each with the scenario's own seed, eleven trains a day under five gantries (`terminals/london-gateway/railTerminal.ts`). Rules checked in sweeps (every 20,000 events); the fixture `train-with-cassettes` runs with every rule after every event.
 
 | | Normal day | Normal day, no trains | Peak day |
 |---|---|---|---|
-| Last ship gone | 23.2 h | 23.2 h | 36.9 h |
+| Last ship gone | 23.5 h | 23.0 h | 35.3 h |
 | Broken rules | 0 | 0 | 0 |
-| Trains gone, or loaded and ready | 9 | | 16 |
-| From a train's arrival to its last lift | 1.3 to 1.7 h | | 1.4 to 1.9 h |
-| Boxes that missed their train and took the next | 0 | | 4 |
-| Truck visit, mean | 1,117 s | 1,096 s | 1,149 s |
+| Trains gone, or loaded and ready | 10 | | 15 |
+| From a train's arrival to its last lift | 1.4 to 1.8 h | | 1.4 to 1.8 h |
+| Boxes that missed their train and took the next | 1 | | 5 |
+| Truck visit, mean | 1,120 s | 1,102 s | 1,148 s |
 
-The trains do not hold up the ships. A train has 4.5 hours, so the gantries stand still most of the time: about a quarter of the day at work each.
+One pair of runs does not show whether trains hold up the ships: on the version before the truck fixes of #624 the same pair ended at 23.2 h both. A train has 4.5 hours and needs under two, so the gantries stand still most of the time.
 
-**Cost of the run.** The normal day, with and without trains side by side on one machine: 225 s against 187 s, a fifth more; setting up 8.6 s against 8.3 s. One pair of runs, on a shared machine.
+**Cost of the run.** The normal day, with and without trains at the same time on one machine: 225 s against 187 s, a fifth more; setting up 8.6 s against 8.3 s. One pair of runs, measured before #624 came in.
 
 **Cost of the picture.** Two hours into the peak day with one train on its track, High quality, 1280 x 720. Draw calls / triangles:
 
