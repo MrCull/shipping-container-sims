@@ -10,6 +10,7 @@ const closed: EscapeState = {
   hasScenario: true,
   loading: false,
   guideOpen: false,
+  compareOpen: false,
   savesOpen: false,
   colourByOpen: false,
   benchmarkAsk: false,
@@ -26,6 +27,7 @@ const closed: EscapeState = {
 /** The flag each target clears when Esc closes it (what the shortcut handler does to the store). */
 const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
   guide: 'guideOpen',
+  compare: 'compareOpen',
   saves: 'savesOpen',
   colourBy: 'colourByOpen',
   benchmarkAsk: 'benchmarkAsk',
@@ -75,6 +77,10 @@ describe('escapeTarget', () => {
     expect(pressUntilClear({ ...closed, guideOpen: true, savesOpen: true, selected: true })).toEqual(['guide', 'saves', 'selection'])
   })
 
+  it('closes the strategy comparison before the settings it was opened from', () => {
+    expect(pressUntilClear({ ...closed, phase: 'setup', compareOpen: true })).toEqual(['compare', 'setup'])
+  })
+
   it('ignores the run-view layers while the setup dialog is the one on screen', () => {
     const behindSetup = { ...closed, phase: 'setup' as const, savesOpen: true, inspectorOpen: true, selected: true }
     expect(escapeTarget(behindSetup)).toBe('setup')
@@ -96,6 +102,7 @@ describe('escapeTarget', () => {
       hasScenario: true,
       loading: false,
       guideOpen: true,
+      compareOpen: true,
       savesOpen: true,
       colourByOpen: true,
       benchmarkAsk: true,
@@ -108,7 +115,7 @@ describe('escapeTarget', () => {
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['guide', 'saves', 'benchmarkAsk', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['guide', 'compare', 'saves', 'benchmarkAsk', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
   })
 
   it('puts the popups before the bay viewer, help over them all, and both before the inspector', () => {

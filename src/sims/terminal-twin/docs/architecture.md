@@ -13,7 +13,8 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
 | Scenario | `scenario/` | anywhere | `engine/` leaf files, nothing UI | `ScenarioConfig` (SI units, `schemaVersion` 1), builder, fixtures, bay plan, container factory, validation, layout derivation |
 | Headless engine | `engine/` | Node, Web Worker | `engine/`, `scenario/` only | `createSimulation`, event loop, reactors (`engine/subsystems/`), `SimState`, invariants, KPIs, logging, diff |
 | Decisions (TOS seams) | `engine/decisions/` | with the engine | engine | 12 decision points, built-in strategies, async/latency runtime |
-| CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
+| Experiments | `experiment/` | Node, Web Worker, main thread | `engine/index.ts`, `scenario/`, `terminals/presets.ts` | plan, replicate, KPIs and statistics of paired-seed experiments |
+| CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, `experiment/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
 | Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, some pure `modules/` | one `Simulation`, request/reply protocol, compact `Delta` per request, checkpoints |
 | Browser host | `store/`, `components/`, `composables/`, `modules/` | main thread | `engine/index.ts` only | playback clock, `SceneModel`, Three.js renderers, dashboard, debugger, inspector, setup dialog |
 | Persistence | `persistence/` | main thread | `engine/index.ts` | save formats and migrations (pure), IndexedDB list |
@@ -28,7 +29,7 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
   `engine/vesselOrdering`, `engine/yardLayout`, `engine/kinematics`, `engine/state` types,
   `engine/decisions/types`) because the engine imports `scenario/` and the barrel would cycle.
 - **One way**: `engine/`, `scenario/`, then the terminals' data, then their looks. `engine/` and `scenario/` never import `terminals/`; data never imports looks.
-- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/`, `worker/` and the terminals' data (every file in `terminals/` that is not in `TERMINAL_LOOKS`, so name a new scenery file there) import no `vue`, `pinia`, `three`,
+- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/`, `worker/`, `experiment/` and the terminals' data (every file in `terminals/` that is not in `TERMINAL_LOOKS`, so name a new scenery file there) import no `vue`, `pinia`, `three`,
   Node built-ins, `@/*` or `cli/`. They may not touch the globals `window`, `document`, `localStorage`, `process`,
   and may not call `Math.random` (`no-restricted-properties`).
 - **Type-checking:** `cli/`, `*.test.ts` and `*.smoke.ts` are checked by `tsconfig.tools.json` (Node types plus DOM
@@ -47,7 +48,8 @@ terminal-twin/
 ├── docs/                    This doc set (index: docs/README.md); reports/ holds measurement records
 ├── engine/                  Headless engine (see below)
 ├── scenario/                Scenario config types, builder, fixtures, bay plan, container factory, validation
-├── worker/                  Engine Web Worker: engine.worker.ts (entry), engineHost.ts (serves requests), protocol.ts
+├── worker/                  Engine Web Worker: engine.worker.ts (entry), engineHost.ts (serves requests), protocol.ts;
+│                            experiment.worker.ts (one replicate per message)
 ├── store/                   Pinia: twinStore.ts (UI facade over the run), perfStore.ts (quality level, frame stats), hudStore.ts, themeStore.ts
 ├── composables/             useTwinScene.ts (Three.js view, render loop), useTwinShortcuts.ts, useSetupDraft.ts, useHudMenu.ts,
 │                            useFloatingPanel.ts, useFrameBenchmark.ts
@@ -57,6 +59,7 @@ terminal-twin/
 ├── terminals/               catalogue.ts, composeDay.ts, presets.ts, looks.ts, pictures.ts, one folder per terminal
 ├── i18n/                    messages.ts (catalogue), format.ts, display.ts, dateInput.ts (no Vue)
 ├── dev/                     devApi.ts (window.__tt), AssetViewer.vue + assetViewerScene.ts (?viewer=<asset>|yard)
+├── experiment/              Paired-seed experiments: plan, replicate, KPIs, statistics (no Node, no DOM; CLI and browser)
 ├── cli/                     Node-only tt:* commands; assets/ (tt:assets*), sounds/ (tt:sounds*)
 ├── experiments/             Committed experiment files for tt:experiment
 ├── perf/                    baseline.json: engine benchmark baseline for tt:bench

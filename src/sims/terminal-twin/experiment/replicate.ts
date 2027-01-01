@@ -1,0 +1,87 @@
+/** One replicate of an experiment: its plan, its run and its result. Runs in Node and in the browser (#653). */
+import { createSimulation, headlineKpis, summarizeRun, type HandlerSet, type RunSummary } from '../engine'
+import type { ScenarioConfig } from '../scenario/types'
+import { readExperimentKpis } from './kpis'
+import type { ExperimentFile, ExperimentOptions } from './plan'
+
+/** Full invariant sweep every Nth event during experiments (incremental checks in between). */
+export const EXPERIMENT_SWEEP_EVERY = 10000
+
+export interface ReplicatePlan {
+  config: string
+  seed: number
+  /** Fully resolved scenario (strategies, async mode, horizon as end condition); the seed is passed separately. */
+  scenario: ScenarioConfig
+  /** The `tt:run` command line that reproduces this replicate. */
+  command: string
+  /** Set by `--before`: run this replicate with the code (engine, presets, fixtures) of the checkout in `dir`. */
+  before?: { dir: string; file: ExperimentFile; options: ExperimentOptions }
+}
+
+export interface ReplicateResult {
+  /** One value per catalogue KPI; null when the KPI does not apply (subsystem absent). */
+  kpis: Record<string, number | null>
+  invariantViolations: number
+  /** The run's first engine error, if any. */
+  firstError: string | null
+  wallMs: number
+  summary?: RunSummary
+  /** Set when the executor itself failed (the replicate is `invalid: error`). */
+  error?: string
+}
+
+export type ReplicateStatus = 'ok' | 'invalid: invariant' | 'invalid: failed' | 'invalid: error'
+
+/**
+ * The default executor: runs the engine headless as `tt:run` does, with sparse invariant sweeps. `handlers` replaces
+ * decision-point handlers (tests use a deliberately broken set to prove invalid replicates).
+ */
+export function executeReplicateHeadless(plan: ReplicatePlan, handlers: Partial<HandlerSet> = {}): ReplicateResult {
+  const started = performance.now()
+  try {
+    const sim = createSimulation(plan.scenario, handlers, {
+      seed: plan.seed,
+      asyncMode: 'pause',
+      invariants: { failFast: false, sweepEvery: EXPERIMENT_SWEEP_EVERY },
+    })
+    sim.runUntil({})
+    const summary = summarizeRun(sim)
+    const report = sim.kpiReport()
+    const headline = headlineKpis(sim.kpiSeries(), report)
+    const invariantViolations = summary.invariants.violations
+    return {
+      kpis: readExperimentKpis({ headline, report, invariantViolations }),
+      invariantViolations,
+      firstError: summary.firstError ? summary.firstError.message : null,
+      wallMs: Math.round(performance.now() - started),
+      summary,
+    }
+  } catch (err) {
+    return {
+      kpis: {},
+      invariantViolations: 0,
+      firstError: null,
+      wallMs: Math.round(performance.now() - started),
+      error: (err as Error).message,
+    }
+  }
+}
+
+export function classify(r: ReplicateResult): ReplicateStatus {
+  if (r.error) return 'invalid: error'
+  if (r.firstError) return 'invalid: failed'
+  if (r.invariantViolations > 0) return 'invalid: invariant'
+  return 'ok'
+}
+
+/** True when a replicate result is valid (`ok`). */
+export const replicateOk = (r: ReplicateResult) => classify(r) === 'ok'
+
+/** Run one replicate; an executor that throws gives an `invalid: error` result instead of ending the experiment. */
+export function executeSafely(execute: (plan: ReplicatePlan) => ReplicateResult, plan: ReplicatePlan): ReplicateResult {
+  try {
+    return execute(plan)
+  } catch (err) {
+    return { kpis: {}, invariantViolations: 0, firstError: null, wallMs: 0, error: (err as Error).message }
+  }
+}

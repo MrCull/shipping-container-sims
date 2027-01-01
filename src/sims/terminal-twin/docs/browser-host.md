@@ -231,6 +231,18 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
   default Monday 08:00 of the current week, local (`modules/time.ts#defaultStartDate`). The End conditions fieldset
   (`modules/endConditions.ts`) replaces the scenario's own only once edited; vessels blank = all scheduled.
 
+## Strategy comparison
+
+**Compare strategies** (#653, `components/modals/CompareDialog.vue`, `store/compareStore.ts`) runs a small paired-seed
+experiment. What it measures and its relation to `tt:experiment`: [experiments.md](experiments.md), **In the browser**.
+
+- `modules/strategyComparison.ts` turns the question into the experiment file and plan of `experiment/`, and the results into
+  the two comparisons, the guard and one conclusion. Figures keep full precision; only the dialog rounds.
+- `modules/replicateRunner.ts` sends one `ReplicatePlan` at a time to `worker/experiment.worker.ts`, a worker of its own, so
+  the 3D run, its worker and the setup draft are never touched. Cancel terminates that worker; an answer that was on its way
+  is dropped. A worker that breaks down costs its own replicate (invalid) and the rest go on in a new one.
+- The store keeps a comparison going while the dialog is closed. Leaving Terminal Twin ends it; nothing is saved.
+
 ## Skin and landing page
 
 - Tokens: `skin.css` (imported unscoped by `TerminalTwin.vue`) defines every colour, font, radius and shadow as

@@ -60,8 +60,8 @@ export function tunableParams(decisions: DecisionsConfig, texts: ParamTexts, dp:
 
 const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
 
-/** The whole text as a number inside the param's range, else null. */
-export function parseParam(text: string, spec: StrategyParamSpec): number | null {
+/** The whole text as a number inside the range, else null. */
+export function parseParam(text: string, spec: Pick<StrategyParamSpec, 'min' | 'max'>): number | null {
   const trimmed = text.trim()
   const value = DECIMAL.test(trimmed) ? Number(trimmed) : NaN
   return Number.isFinite(value) && value >= spec.min && value <= spec.max ? value : null

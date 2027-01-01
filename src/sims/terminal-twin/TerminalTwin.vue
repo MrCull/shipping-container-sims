@@ -17,9 +17,11 @@ import TopBar from './components/TopBar.vue'
 import SetupDialog from './components/modals/SetupDialog.vue'
 import SavesDialog from './components/modals/SavesDialog.vue'
 import ShortcutHelp from './components/modals/ShortcutHelp.vue'
+import CompareDialog from './components/modals/CompareDialog.vue'
 import GuideDialog from './components/modals/GuideDialog.vue'
 import { useTwinScene } from './composables/useTwinScene'
 import { useTwinShortcuts } from './composables/useTwinShortcuts'
+import { useCompareStore } from './store/compareStore'
 import { useInfoStore } from './store/infoStore'
 import { useTwinStore } from './store/twinStore'
 import { applyTheme, useThemeStore } from './store/themeStore'
@@ -30,6 +32,7 @@ import { quayNote } from './modules/microcopy'
 
 const store = useTwinStore()
 const info = useInfoStore()
+const compare = useCompareStore()
 const soundPanel = ref<InstanceType<typeof AdvancedSounds>>()
 /** Leaving disposes the run: SimPage asks first, with the run paused. A run that has ended has nothing left to interrupt. */
 const leaveGuard: LeaveGuard = {
@@ -92,6 +95,7 @@ onBeforeUnmount(() => {
   uninstallDevApi?.()
   store.leaveSim()
   store.dispose()
+  compare.dispose()
 })
 </script>
 
@@ -178,6 +182,7 @@ onBeforeUnmount(() => {
     <ShortcutHelp v-if="store.helpOpen && store.phase === 'running'" />
     <SavesDialog v-if="store.savesOpen && (store.phase === 'running' || !store.hasScenario)" />
     <SetupDialog v-if="store.phase === 'setup'" />
+    <CompareDialog v-if="compare.open && store.phase === 'setup'" />
     <GuideDialog v-if="store.guideOpen" />
   </div>
 </template>
