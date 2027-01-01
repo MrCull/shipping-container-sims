@@ -428,7 +428,7 @@ Only what the scenario has is shown: one without trucks has no Landside part. Ev
 | Acceleration, empty | How fast they speed up |
 | Deceleration, empty | How fast they slow down |
 | Lock / unlock (s) | Time to grip a box and to let go |
-| Carriers can lift two 20 ft boxes at once (twin carry) | One trip for two short boxes, when both go the same way |
+| Carriers can lift two 20 ft boxes at once (twin carry) | One trip for two boxes that a quay crane set down end to end. Without it, two trips |
 
 **Yard blocks and stacking cranes (ASC)**:
 
