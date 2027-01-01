@@ -32,12 +32,25 @@ export interface CraneBoxWait {
   spans: BoxWaitSpan[]
   /** Events that do not fit where the box was last seen; the time before each is unknown. */
   misfits: { eventId: number; type: EngineEvent['type'] }[]
-  /** What the crane's own count (`waitedS`) differs from the two events; null when it agrees or the wait is open. */
+  /** The crane's own count (`waitedS`) where it is not the time between the two events; null when it agrees or the wait is open. */
   countedS: number | null
+}
+
+/** One wait: by an event of it, or a crane, whose latest wait it is. */
+export type BoxWaitRef = { eventId: number } | { stsId: string }
+
+/** The id of the worker query `craneBoxWait`, both ways. */
+export const boxWaitId = (of: BoxWaitRef): string => ('eventId' in of ? `event:${of.eventId}` : `crane:${of.stsId}`)
+export function boxWaitRef(id: string): BoxWaitRef {
+  const [, by, name] = /^(event|crane):(.+)$/.exec(id) ?? []
+  if (!by) throw new Error(`craneBoxWait: "${id}" is neither event:<id> nor crane:<id>`)
+  return by === 'event' ? { eventId: Number(name) } : { stsId: name }
 }
 
 interface Move {
   from: readonly BoxPlace[]
+  /** The slot, pad or ground position it was lifted from, where the event names it. */
+  source?: string
   to: BoxPlace
   at: { kind: CustodyKind; id: string }
   /** The machine and job that carry the box, for a lift and its set-down; absent where a transfer has none. */
@@ -58,6 +71,13 @@ const PLACE_OF: Record<CustodyKind, BoxPlace> = {
   external: 'outside',
 }
 
+/** The part of a shuttle event that is about `boxId`: a twin carry names two boxes. */
+const shareOf = <T extends { containerId: string }>(p: T & { twin?: Omit<T, 'twin'> | { containerId: string } }, boxId: string): T | null =>
+  p.containerId === boxId ? p : p.twin?.containerId === boxId ? (p.twin as T) : null
+
+const yardCrane = (ascId: string) => ({ kind: 'asc', id: ascId }) as const
+const shuttle = (shcId: string) => ({ kind: 'shc', id: shcId }) as const
+
 /** The transfer of custody of `boxId` in an event; null for every other event. A route or a job alone moves nothing. */
 function moveOf(e: EngineEvent, boxId: string): Move | null {
   switch (e.type) {
@@ -70,38 +90,56 @@ function moveOf(e: EngineEvent, boxId: string): Move | null {
       const p = e.payload
       if (p.containerId !== boxId) return null
       const job = `${p.ascId}|${p.jobId}`
-      const lifted = { to: 'yardCrane', at: { kind: 'asc', id: p.ascId }, job } as const
-      if (e.type === 'AscRetrieved') return { from: ['yard'], ...lifted }
-      if (e.type === 'AscPicked') return { from: ['pad', 'outside'], ...lifted }
-      if (e.type === 'AscPickedFromTruck') return { from: ['outside'], ...lifted }
+      if (e.type === 'AscRetrieved') return { from: ['yard'], source: e.payload.yardSlotId, to: 'yardCrane', at: yardCrane(p.ascId), job }
+      if (e.type === 'AscPicked') return { from: ['pad'], source: e.payload.wtpPadId, to: 'yardCrane', at: yardCrane(p.ascId), job }
+      if (e.type === 'AscPickedFromTruck') return { from: ['outside'], to: 'yardCrane', at: yardCrane(p.ascId), job }
       if (e.type === 'AscStacked') return { from: ['yardCrane'], to: 'yard', at: { kind: 'yardSlot', id: e.payload.yardSlotId }, job }
       if (e.type === 'AscDroppedAtWtp') return { from: ['yardCrane'], to: 'pad', at: { kind: 'wtpPad', id: e.payload.wtpPadId }, job }
       return { from: ['yardCrane'], to: 'outside', at: { kind: 'truck', id: e.payload.truckId }, job }
     }
     case 'ShcPickedAtWtp':
-      if (e.payload.containerId !== boxId) return null
-      return { from: ['pad'], to: 'shuttle', at: { kind: 'shc', id: e.payload.shcId }, job: `${e.payload.shcId}|${e.payload.jobId}` }
-    case 'ShcDroppedAtGround':
-      if (e.payload.containerId !== boxId) return null
-      return { from: ['shuttle'], to: 'quay', at: { kind: 'groundPosition', id: e.payload.groundPositionId }, job: `${e.payload.shcId}|${e.payload.jobId}` }
+    case 'ShcDroppedAtGround': {
+      const p = e.payload
+      if (p.containerId !== boxId) return null
+      const job = `${p.shcId}|${p.jobId}`
+      if (e.type === 'ShcPickedAtWtp') return { from: ['pad'], source: e.payload.wtpPadId, to: 'shuttle', at: shuttle(p.shcId), job }
+      return { from: ['shuttle'], to: 'quay', at: { kind: 'groundPosition', id: e.payload.groundPositionId }, job }
+    }
     // a discharge: a transhipment box can still be on its way in when the crane asks for it
     case 'ShcPicked': {
-      const p = e.payload.containerId === boxId ? e.payload : e.payload.twin?.containerId === boxId ? e.payload.twin : null
-      return p && { from: ['quay'], to: 'shuttle', at: { kind: 'shc', id: e.payload.shcId }, job: `${e.payload.shcId}|${p.jobId}` }
+      const p = shareOf(e.payload, boxId)
+      return p && { from: ['quay'], source: p.groundPositionId, to: 'shuttle', at: shuttle(e.payload.shcId), job: `${e.payload.shcId}|${p.jobId}` }
     }
     case 'ShcDroppedAtWtp': {
-      const p = e.payload.containerId === boxId ? e.payload : e.payload.twin?.containerId === boxId ? e.payload.twin : null
+      const p = shareOf(e.payload, boxId)
       return p && { from: ['shuttle'], to: 'pad', at: { kind: 'wtpPad', id: p.wtpPadId }, job: `${e.payload.shcId}|${p.jobId}` }
     }
     case 'StsPicked':
-      if (e.payload.containerId !== boxId && e.payload.twin?.containerId !== boxId) return null
-      return { from: ['outside'], to: 'crane', at: { kind: 'sts', id: e.payload.stsId } }
+      return shareOf(e.payload, boxId) && { from: ['outside'], to: 'crane', at: { kind: 'sts', id: e.payload.stsId } }
     case 'StsGrounded':
       if (e.payload.containerId !== boxId) return null
       return { from: ['crane'], to: 'quay', at: { kind: 'groundPosition', id: e.payload.groundPositionId } }
     case 'StsLoadPicked':
       if (e.payload.containerId !== boxId) return null
-      return { from: ['quay'], to: 'crane', at: { kind: 'sts', id: e.payload.stsId } }
+      return { from: ['quay'], source: e.payload.groundPositionId, to: 'crane', at: { kind: 'sts', id: e.payload.stsId } }
+    // the land side: a box that comes by truck or train while the crane asks for it
+    case 'TruckArrived':
+      if (!e.payload.legs.some((l) => l.kind === 'drop' && l.containerId === boxId)) return null
+      return { from: ['outside'], to: 'outside', at: { kind: 'truck', id: e.payload.truckId } }
+    case 'StackerPicked':
+      if (e.payload.containerId !== boxId) return null
+      return { from: ['outside', 'pad'], to: 'outside', at: { kind: 'stacker', id: e.payload.stackerId } }
+    case 'StackerSetDown':
+      if (e.payload.containerId !== boxId) return null
+      return { from: ['outside'], to: 'outside', at: { kind: 'wagon', id: e.payload.to } }
+    case 'LandCarrierPicked':
+    case 'LandCarrierDropped': {
+      const p = e.payload
+      if (p.containerId !== boxId) return null
+      const job = `${p.carrierId}|${p.jobId}`
+      if (e.type === 'LandCarrierPicked') return { from: ['outside', 'pad'], to: 'shuttle', at: shuttle(p.carrierId), job }
+      return { from: ['shuttle'], to: 'pad', at: { kind: 'wtpPad', id: e.payload.to }, job }
+    }
     default:
       return null
   }
@@ -123,7 +161,7 @@ function shownCount(log: readonly EngineEvent[], nowS: number): number {
 }
 
 /** The index of the opening of the wait that `of` names: an event of it, or a crane, whose latest wait it is; -1 for none. */
-function openingIndex(log: readonly EngineEvent[], shown: number, of: { eventId: number } | { stsId: string }): number {
+function openingIndex(log: readonly EngineEvent[], shown: number, of: BoxWaitRef): number {
   let i = shown - 1
   if ('stsId' in of) {
     while (i >= 0 && !(log[i].type === 'StsWaitingForBox' && (log[i] as EventOf<'StsWaitingForBox'>).payload.stsId === of.stsId)) i--
@@ -146,7 +184,7 @@ function openingIndex(log: readonly EngineEvent[], shown: number, of: { eventId:
 export function craneBoxWait(
   log: readonly EngineEvent[],
   nowS: number,
-  of: { eventId: number } | { stsId: string },
+  of: BoxWaitRef,
   placedAt: (boxId: string) => { kind: CustodyKind; id: string } | null,
 ): CraneBoxWait | null {
   const shown = shownCount(log, nowS)
@@ -186,7 +224,9 @@ export function craneBoxWait(
     if (!move) continue
     // a set-down belongs to the lift before it: the same machine on the same job
     const setDown = move.from[0] === 'yardCrane' || move.from[0] === 'shuttle'
-    const fits = here === 'unknown' || (move.from.includes(here) && !(setDown && job !== undefined && job !== move.job))
+    const sameLift = !setDown || job === undefined || job === move.job
+    const sameSpot = move.source === undefined || at === null || at.id === move.source
+    const fits = here === 'unknown' || (move.from.includes(here) && sameLift && sameSpot)
     if (!fits) misfits.push({ eventId: e.id, type: e.type })
     close(e.t, fits)
     ;({ to: here, at, job } = move)

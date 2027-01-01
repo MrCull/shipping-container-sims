@@ -28,16 +28,21 @@ const inspected = computed(() => {
 })
 
 const BOX_WAIT_EVENTS: ReadonlySet<string> = new Set(['StsWaitingForBox', 'StsBoxWaitEnded'])
-/** The crane that was asked for its last wait and has none. */
-const noWait = ref<string | null>(null)
+/** The crane that was asked for its last wait, and when it had none. */
+const noWait = ref<{ stsId: string; at: number } | null>(null)
 watch(() => store.selectedId, () => (noWait.value = null))
 
 /** Opens the event of the crane's latest wait for a box: the breakdown stands with it. */
 async function findBoxWait(stsId: string): Promise<void> {
-  const wait = await store.craneBoxWait({ stsId })
-  if (store.selectedId !== stsId) return
-  noWait.value = wait ? null : stsId
-  if (wait) await store.inspectEvent(wait.openedBy.eventId)
+  const at = store.displayTime
+  try {
+    const wait = await store.craneBoxWait({ stsId })
+    if (store.selectedId !== stsId) return
+    noWait.value = wait ? null : { stsId, at }
+    if (wait) await store.inspectEvent(wait.openedBy.eventId)
+  } catch {
+    // the scenario was replaced meanwhile
+  }
 }
 
 const copyDecision = (): string => decisionJson(inspected.value!.current.decision!.resolved!)
@@ -382,11 +387,11 @@ onBeforeUnmount(() => {
           </button>
         </div>
         <p
-          v-if="noWait === view.id"
+          v-if="noWait?.stsId === view.id"
           class="muted"
           role="status"
         >
-          {{ t('inspector.boxWait.none') }}
+          {{ t('inspector.boxWait.none', { time: elapsed(noWait.at) }) }}
         </p>
         <section
           v-if="vessel"

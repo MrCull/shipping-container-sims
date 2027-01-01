@@ -5,7 +5,7 @@
  */
 import { firstBreakpointHit, type Breakpoint } from '../modules/breakpoints'
 import { collectBayViewData } from '../modules/bayViewData'
-import { craneBoxWait } from '../modules/craneBoxWait'
+import { boxWaitRef, craneBoxWait } from '../modules/craneBoxWait'
 import { createGateBookReader } from '../modules/gateBookings'
 import type { EquipmentData } from '../modules/infoEquipment'
 import { collectOverview, type OverviewData } from '../modules/infoOverview'
@@ -723,10 +723,9 @@ export function createEngineHost(options: { fullScan?: boolean } = {}) {
         return data
       }
       case 'craneBoxWait': {
-        const [by, name] = need().split(/:(.*)/)
         // the boxes that stand in the yard from the start are put there at 0 s, by no event of their own
         const placedAt = (boxId: string) => s.query.container(boxId).custodyHistory.filter((r) => r.t === 0).pop()?.owner ?? null
-        return craneBoxWait(s.eventLog(), Math.min(at ?? s.now, s.now), by === 'event' ? { eventId: Number(name) } : { stsId: name }, placedAt)
+        return craneBoxWait(s.eventLog(), Math.min(at ?? s.now, s.now), boxWaitRef(need()), placedAt)
       }
       case 'longestWaits':
         return boxWaits(s.eventLog(), s.now).top

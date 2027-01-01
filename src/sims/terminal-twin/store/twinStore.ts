@@ -21,7 +21,7 @@ import type { ContainerSize, DisplaySettings, EndConditions, ScenarioConfig, Shc
 import { EXPORT_FILES, ScenarioValidationError, stsBoom, validateScenario, type BoxWait, type ContainerState, type CranePlanView, type PlanAccuracy, type EngineEvent, type SimSnapshot, type ExportKind, type HeadlineKpis, type Highlight, type KpiReport, type KpiSeriesReport, type TruckState, type VesselState } from '../engine'
 import type { BreakpointHit, Checkpoint, Delta, EngineInfo, EventSummary } from '../worker/protocol'
 import { parseBreakpointInput, type Breakpoint, type BreakpointKind } from '../modules/breakpoints'
-import type { CraneBoxWait } from '../modules/craneBoxWait'
+import { boxWaitId, type BoxWaitRef, type CraneBoxWait } from '../modules/craneBoxWait'
 import type { CraneWork } from '../modules/craneWork'
 import { createLocationNotation } from '../modules/locationNotation'
 import { defaultBay, type BayPlan, type BayViewData, type BayViewMode } from '../modules/bayView'
@@ -651,8 +651,8 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   }
 
   /** A quay crane's wait for an export box as it looks now on screen (#654): by one of its events, or a crane's latest one. */
-  function craneBoxWait(of: { eventId: number } | { stsId: string }): Promise<CraneBoxWait | null> {
-    return ctl().query<CraneBoxWait | null>('craneBoxWait', 'eventId' in of ? `event:${of.eventId}` : `crane:${of.stsId}`, displayTime.value)
+  function craneBoxWait(of: BoxWaitRef): Promise<CraneBoxWait | null> {
+    return ctl().query<CraneBoxWait | null>('craneBoxWait', boxWaitId(of), displayTime.value)
   }
 
   async function downloadExport(kind: ExportKind): Promise<void> {

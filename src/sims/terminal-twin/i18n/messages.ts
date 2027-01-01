@@ -902,7 +902,7 @@ const en = {
   'inspector.boxWait.misfit': 'Does not fit the steps before it: {type}',
   'inspector.boxWait.counted': 'The crane counted {time} itself.',
   'inspector.boxWait.find': 'Last wait for a box',
-  'inspector.boxWait.none': 'This crane has not waited for a box yet.',
+  'inspector.boxWait.none': 'This crane had not waited for a box by {time}.',
   'inspector.request': 'Request',
   'inspector.reply': 'Reply',
   'inspector.selection': 'Selection',
