@@ -45,8 +45,17 @@ describe('every terminal, version and scenario', () => {
       if (day.trains) expect(layout.rail).toBeDefined()
     })
 
+    // two tests, each with a limit of its own: filling a large yard takes longer than the half hour (#632)
+    let started: ReturnType<typeof createSimulation> | undefined
+    const start = () => (started ??= createSimulation(config, {}, { invariants: { sweepEvery: 500 } }))
+
+    it('sets up its yard without breaking a rule', () => {
+      expect(start().invariantReport().violations).toEqual([])
+    })
+
     it('runs its first half hour without breaking a rule', () => {
-      const sim = createSimulation(config, {}, { invariants: { sweepEvery: 500 } })
+      const sim = start()
+      started = undefined // not kept in memory while the other scenarios run
       sim.runUntil({ time: 1800 })
       expect(sim.invariantReport().violations).toEqual([])
       expect(sim.now).toBeGreaterThan(0)
