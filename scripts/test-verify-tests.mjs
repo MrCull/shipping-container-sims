@@ -31,15 +31,22 @@ test('without a browser it warns instead', () => {
 
 const SPEC = ["import x from 'y'", '', "test('a', () => {", '  one', '})', '', "test('b', () => {", '  two', '})'].join('\n')
 
+const linesOf = (source, changed) => changedSmokeTests(source, changed).map((t) => t.line)
+
 test('a changed line selects the browser test it is in, and only that one', () => {
-  assert.deepEqual(changedSmokeTests(SPEC, [8]), [7])
-  assert.deepEqual(changedSmokeTests(SPEC, [4]), [3])
-  assert.deepEqual(changedSmokeTests(SPEC, []), [])
+  assert.deepEqual(linesOf(SPEC, [8]), [7])
+  assert.deepEqual(linesOf(SPEC, [4]), [3])
+  assert.deepEqual(linesOf(SPEC, []), [])
+  assert.deepEqual(linesOf(SPEC.replace("test('b'", "test.only('b'"), [8]), [7])
 })
 
 test('a change above the first test, or a new spec, selects them all', () => {
-  assert.deepEqual(changedSmokeTests(SPEC, [1]), [3, 7])
-  assert.deepEqual(changedSmokeTests(SPEC, 'all'), [3, 7])
+  assert.deepEqual(linesOf(SPEC, [1]), [3, 7])
+  assert.deepEqual(linesOf(SPEC, 'all'), [3, 7])
+})
+
+test('a @load test is marked, since a plain run leaves it out', () => {
+  assert.deepEqual(changedSmokeTests(SPEC.replace("'b'", "'b @load'"), 'all').map((t) => t.load), [false, true])
 })
 
 test('changed lines are read from the new side of a diff, removals included', () => {

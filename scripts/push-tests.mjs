@@ -10,8 +10,9 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { changedFiles, resolveBase } from './unit-select.mjs'
+import { changedFiles, forkPoint } from './unit-select.mjs'
 
+const VITEST = 'node_modules/vitest/vitest.mjs'
 const SIM = 'src/sims/terminal-twin/'
 export const TESTS = ['message-catalogue', 'user-guide', 'decision-points-doc', 'setup-inputs'].map((t) => `${SIM}tests/${t}.test.ts`)
 
@@ -39,16 +40,16 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     plan = pushPlan({
       pushed: pushedCommits(readFileSync(0, 'utf8')),
       head: git('rev-parse', 'HEAD'),
-      files: changedFiles(root, resolveBase(root).sha),
+      files: changedFiles(root, forkPoint(root)),
       dirty: git('status', '--porcelain', '--', SIM) !== '',
-      installed: existsSync(`${root}node_modules/.bin/vitest`),
+      installed: existsSync(`${root}${VITEST}`),
     })
   } catch (e) {
     plan = { run: false, why: e.message.split('\n')[0] }
   }
   if (plan.why) console.error(`push-tests: not run, ${plan.why}`)
   if (plan.run) {
-    const { status, stdout, stderr } = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--project', 'terminal-twin', ...TESTS], { cwd: root, encoding: 'utf8' })
+    const { status, stdout, stderr } = spawnSync(process.execPath, [VITEST, 'run', '--project', 'terminal-twin', ...TESTS], { cwd: root, encoding: 'utf8' })
     if (status !== 0) {
       console.error(`${stdout}${stderr}\npush refused: a text or doc test fails (above). Fix it, commit, and push again.`)
       process.exitCode = 1
