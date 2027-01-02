@@ -21,7 +21,8 @@ export interface RailCrane {
   boomUp?: boolean
   /** Pace of its work: the estimator inputs of its vessel. */
   params: EstimatorParams
-  packages: readonly (EstimatedPackage & Pick<PlanPackage, 'bayX'>)[]
+  /** `liftX`: where the crane stands for the outermost boxes of the package; absent = at the middle of the bay. */
+  packages: readonly (EstimatedPackage & Pick<PlanPackage, 'bayX'> & { liftX?: { lo: number; hi: number } })[]
   /** Its vessel (null = free): hatch covers of the same bay number on two vessels are different hatches. */
   vesselId: string | null
 }
@@ -150,12 +151,13 @@ export function walkRail(gantry: AxisProfile, supply: LoadSupply, spacingM: numb
     if (p.kind === 'hatch-remove') site = claimSite(sites, { hatch, x: p.bayX }, laydown, w.crane.params.boom?.[w.crane.stsId]?.obstacles)
     else if (p.kind === 'hatch-replace') site = stacks.get(hatch)?.slice(-1)[0] ?? null
     const also = site === null ? p.bayX : laydownX(laydown, site)
-    const lo = Math.min(w.x, p.bayX, also)
-    const hi = Math.max(w.x, p.bayX, also)
+    const reach = p.liftX ?? { lo: p.bayX, hi: p.bayX }
+    const lo = Math.min(w.x, reach.lo, also)
+    const hi = Math.max(w.x, reach.hi, also)
     const by = blocker(i, lo, hi, now)
     if (by) {
-      w.wantLo = Math.min(p.bayX, also)
-      w.wantHi = Math.max(p.bayX, also)
+      w.wantLo = Math.min(reach.lo, also)
+      w.wantHi = Math.max(reach.hi, also)
       if (w.waitFrom === null) {
         w.waitFrom = now
         w.waitFor = by

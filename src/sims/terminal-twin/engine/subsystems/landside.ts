@@ -410,8 +410,8 @@ function drawTransaction(ctx: EngineContext, forced: TruckTransactionKind | unde
   return { transaction: drawn, fallback: total === 0 && Object.values(landsideOf(ctx.config).mix).some((w) => (w ?? 0) > 0) }
 }
 
-/** Build the legs of a transaction at `ctx.state.now`, creating the boxes that ride in and claiming the ones that leave. */
-function makeLegs(ctx: EngineContext, truck: string, transaction: TruckTransactionKind): TruckLeg[] {
+/** Build the legs of a transaction at `ctx.state.now`, creating the boxes that ride in and claiming the ones that leave (`wanted`: these, if they can be had). */
+function makeLegs(ctx: EngineContext, truck: string, transaction: TruckTransactionKind, wanted: readonly string[] = []): TruckLeg[] {
   const { state } = ctx
   const rng = () => landsideRandom(state)
   const legs: TruckLeg[] = []
@@ -450,7 +450,8 @@ function makeLegs(ctx: EngineContext, truck: string, transaction: TruckTransacti
   }
   const pick = (purpose: 'import' | 'empty') => {
     const candidates = eligiblePickups(state, purpose === 'import')
-    const box = candidates[Math.min(candidates.length - 1, Math.floor(rng() * candidates.length))]
+    const drawn = candidates[Math.min(candidates.length - 1, Math.floor(rng() * candidates.length))]
+    const box = candidates.find((c) => wanted.includes(c.id)) ?? drawn
     box.truckClaim = truck
     legs.push({ kind: 'pick', purpose, containerId: box.id, done: false })
   }
@@ -1637,11 +1638,21 @@ export const landsideReactors: ReactorMap = {
   TruckArrivalDue: (e, ctx) => {
     const { state } = ctx
     const ls = landside(state)
-    const plan = drawTransaction(ctx, e.payload.transaction)
+    const script = ls.truckScript
+    const same = script?.draws[script.at]
+    const plan = drawTransaction(ctx, same?.transaction ?? e.payload.transaction)
+    if (same) ls.rngState = same.rngState
+    const rngState = ls.rngState
     const booking = bookingOf(state, e.payload.appointmentId)
     if (booking) booking.arrivedAtS = e.t
     const id = truckId(++ls.nextTruck)
-    const legs = makeLegs(ctx, id, plan.transaction)
+    const legs = makeLegs(ctx, id, plan.transaction, same?.picks)
+    const picks = legs.filter((l) => l.kind === 'pick').map((l) => l.containerId)
+    if (script && same) {
+      script.at++
+      if (plan.transaction !== same.transaction) script.otherErrand++
+      else if (picks.some((p) => !same.picks.includes(p))) script.otherBox++
+    }
     const graph = graphOf(ctx)
     const truck: TruckState = {
       id,
@@ -1700,9 +1711,11 @@ export const landsideReactors: ReactorMap = {
     })
     // the next arrival of the Poisson process (scripted trucks were scheduled at the start)
     if (e.payload.transaction === undefined && !landsideOf(ctx.config).appointments) {
-      const next = nextPoissonArrival(ctx, e.t)
+      const drawn = nextPoissonArrival(ctx, e.t)
+      const next = same?.nextS === undefined ? drawn : same.nextS
       if (next !== null) ctx.schedule('TruckArrivalDue', next, {}, {})
-    }
+      ls.truckRecord?.push({ transaction: plan.transaction, picks, rngState, nextS: next })
+    } else ls.truckRecord?.push({ transaction: plan.transaction, picks, rngState })
   },
 
   TruckArrived: (e, ctx) => {

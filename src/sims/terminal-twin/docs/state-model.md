@@ -270,7 +270,7 @@ A cassette (#602) is one too, with `tractor.cassette`; the tractors that move ca
 `LandsideState`: `rngState` (own stream), counters `nextTruck`, `nextBox`, `nextScripted`, `queue` (gate queue),
 `inLanes`, `laneAsking`, `stalls: Record<id, TransferStallState { blockId, x, z, truckId }>`, `stallWaiting`,
 `stallAsking`, `holding: Record<id, HoldingPositionState>`, `appointments?: AppointmentBook` (an `Appointment` swapped while booking keeps its first job in `askedFor`; with drivers who stray from it, #658, it gets `arrivedAtS` and `gateStartedAtS` as they happen),
-`lastDepartureByLane?`, `fullDrops?` (#184), `gateArea?: GateAreaState` (#577, with `landside.handover`: `carriers` (`LandCarrierState`:
+`lastDepartureByLane?`, `fullDrops?` (#184), `truckRecord?` and `truckScript?` (what-if studies only: the trucks of one run, for another to follow, [studies.md](studies.md)), `gateArea?: GateAreaState` (#577, with `landside.handover`: `carriers` (`LandCarrierState`:
 `status`, `nodeId`, `carrying`, `jobId`, `standingAt`, `motion`, `plan`), `jobs` (`LandJob`: one box between a truck and a landside pad), `asking`).
 The landside pads stand in `state.wtpPads` with ids `<block>-LP<n>`; a truck place is a stall `TH<n>` with `blockId` `TH`. Details: [subsystems/landside.md](subsystems/landside.md).
 

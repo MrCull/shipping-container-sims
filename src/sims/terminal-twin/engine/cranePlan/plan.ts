@@ -161,10 +161,38 @@ function expectedCranes(ctx: PlanCtx, vesselId: string): number {
 }
 
 /**
+ * Where a crane stands for the outermost boxes of each package (#663). A 20 ft box lies about 3 m off the middle of its
+ * bay: two cranes two bays apart have just enough room at the middle of both, and too little for such a box. Two
+ * discharged together in one lift are taken from the middle.
+ */
+function liftRanges({ state, config }: PlanCtx, vesselId: string): (p: PlanPackage) => { lo: number; hi: number } {
+  const vessel = state.vessels[vesselId]
+  const spec = vesselClass(vessel.sizeClass)
+  const slotOf = new Map<string, VesselSlotState>()
+  for (const s of Object.values(state.vesselSlots)) {
+    if (s.vesselId !== vesselId) continue
+    if (s.containerId) slotOf.set(s.containerId, s)
+    if (s.plannedContainerId) slotOf.set(s.plannedContainerId, s)
+  }
+  return (p) => {
+    const work = state.workPackages[p.id]
+    const slots = work.emptyReq ? work.emptyReq.slotIds.map((id) => state.vesselSlots[id]) : work.containerIds.map((id) => slotOf.get(id))
+    const halves = slots.filter((s): s is VesselSlotState => !!s && s.half !== null)
+    const cells = new Map<string, number>()
+    for (const s of halves) cells.set(`${s.row}:${s.tier}`, (cells.get(`${s.row}:${s.tier}`) ?? 0) + 1)
+    const xs = halves.filter((s) => p.kind !== 'discharge' || !config.quay.twinLift || cells.get(`${s.row}:${s.tier}`) === 1).map((s) => slotX(spec, vessel.berthX ?? 0, p.bay, s.half))
+    return { lo: Math.min(p.bayX, ...xs), hi: Math.max(p.bayX, ...xs) }
+  }
+}
+
+/** No pace was measured: nothing is known of waits for boxes, so loading goes as fast as the cranes do. */
+const UNLIMITED_SUPPLY = { loadBoxesPerHour: Infinity, dischargeLoadShare: 0 }
+
+/**
  * The rail walk from now (#423) over every crane on the quay: those of other vessels follow their own plans, so a
  * neighbour in the way and the shared supply of load boxes are both seen.
  */
-function walkFrom(ctx: PlanCtx, vesselId: string, pace: PlanPaceConfig): RailWalk {
+function walkFrom(ctx: PlanCtx, vesselId: string, pace: Pick<PlanPaceConfig, 'loadBoxesPerHour' | 'dischargeLoadShare'>, byLift = false): RailWalk {
   const { state, config } = ctx
   const byVessel = new Map<string, { packages: Record<string, PlanPackage>; params: EstimatorParams }>()
   const vesselOf = (id: string) => {
@@ -176,7 +204,9 @@ function walkFrom(ctx: PlanCtx, vesselId: string, pace: PlanPaceConfig): RailWal
     const plan = sts.vesselId ? state.cranePlans[sts.vesselId] : undefined
     const own = plan?.cranes.find((c) => c.stsId === sts.id)
     const vessel = vesselOf(sts.vesselId ?? vesselId)
-    const packages = own ? openPackages(sts, own.packageIds, vessel.packages) : []
+    const open = own ? openPackages(sts, own.packageIds, vessel.packages) : []
+    const rangeOf = byLift && own ? liftRanges(ctx, sts.vesselId as string) : null
+    const packages = rangeOf ? open.map((p) => ({ ...p, liftX: rangeOf(p) })) : open
     return {
       stsId: sts.id,
       railIndex: sts.railIndex,
@@ -329,14 +359,15 @@ export interface CranePlanView {
 }
 
 /** The plan with times recalculated from each crane's position now. Reads only; costs the engine nothing. */
-export function readCranePlan(ctx: PlanCtx, vesselId: string): CranePlanView | null {
+export function readCranePlan(ctx: PlanCtx, vesselId: string, withWaits = false): CranePlanView | null {
   const { state } = ctx
   const plan = state.cranePlans?.[vesselId]
   if (!plan) return null
   const packages = planPackages(state, vesselId)
   const params = estimatorParams(ctx, vesselId)
   const now = state.now
-  const walk = params.pace ? walkFrom(ctx, vesselId, params.pace) : null
+  const pace = params.pace ?? (withWaits ? UNLIMITED_SUPPLY : null)
+  const walk = pace ? walkFrom(ctx, vesselId, pace, withWaits) : null
   const paths: CranePath[] = []
   const bayX: Record<number, number> = {}
   const cranes = plan.cranes.map((c) => {
@@ -393,7 +424,8 @@ export function readCranePlan(ctx: PlanCtx, vesselId: string): CranePlanView | n
 
 /**
  * The plan read for other crane lists than the vessel's own (#663): before its cranes are assigned (`free` cranes then
- * count as assigned), or as they would be after a change. Reads only.
+ * count as assigned), or as they would be after a change. Cranes that wait for each other count in the times on every
+ * terminal, with a measured pace or not: without that, splits that share a busy crane all end at the same time. Reads only.
  */
 export function estimateCranes(ctx: PlanCtx, vesselId: string, cranes: PlanCrane[]): CranePlanView {
   const { state } = ctx
@@ -402,7 +434,7 @@ export function estimateCranes(ctx: PlanCtx, vesselId: string, cranes: PlanCrane
   const plan: CranePlanRecord = { ...(known ?? { vesselId, strategy: '', revision: 0, madeAtS: now, predictedConflictS: 0, railWaitStartS: {}, railWaitEndS: {} }), cranes }
   const sts = { ...state.sts }
   for (const c of cranes) if (sts[c.stsId].vesselId === null) sts[c.stsId] = { ...sts[c.stsId], vesselId, bays: c.bays, packageIds: c.packageIds, workQueue: [], activePackageId: null }
-  return readCranePlan({ ...ctx, state: { ...state, sts, cranePlans: { ...state.cranePlans, [vesselId]: plan } } }, vesselId) as CranePlanView
+  return readCranePlan({ ...ctx, state: { ...state, sts, cranePlans: { ...state.cranePlans, [vesselId]: plan } } }, vesselId, true) as CranePlanView
 }
 
 // ── plan accuracy ────────────────────────────────────────────────────────

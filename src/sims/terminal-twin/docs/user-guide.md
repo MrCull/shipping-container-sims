@@ -661,7 +661,11 @@ Three questions about the run on screen. Each is worked out in the background on
 
 - It goes back to the moment the ship got its cranes, moves one bay to a neighbour or leaves one crane out, and runs the three most promising plans to the end, beside the run as it was.
 - With **Also try one bay that changes cranes during the work** it also tries one change halfway.
-- A plan is only **Better** if this ship is done earlier and no ship leaves later. The estimates before the run are too early on a busy quay: go by the runs.
+- Every plan gets the same ships and the same trucks at the same times. A truck whose box is not in the yard yet takes another one.
+- **When the ship is done** sets the plans side by side, with a dashed line for the plan as it is. Click a split to see it below.
+- **What each crane does** shows, for the plan as it is and the split you picked, which bay each crane works when. Red stripes mean that it stands still for the crane beside it. The bay that changes cranes has a dark outline.
+- **When the ships leave** shows what the split does to every ship. **All figures** opens the table.
+- A plan is only **Better** if this ship is done earlier and no ship leaves later. Each plan is run once, so a few minutes either way can be chance. The estimates in the table are too early on a busy quay: go by the runs.
 
 **What if this crane stops?**, on the page of a yard crane that shares its block with another:
 

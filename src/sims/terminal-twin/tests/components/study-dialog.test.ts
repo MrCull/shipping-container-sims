@@ -83,7 +83,17 @@ describe('the crane study', () => {
     await start()
     expect(has('stop')).toBe(true)
     await work()
-    expect(w.findAll('[data-testid=tt-study-arm]')).toHaveLength(5)
+    expect(w.findAll('[data-testid=tt-study-arm]')).toHaveLength(4)
+    // the best one is shown beside the plan, and a click shows another
+    const bars = w.findAll('[data-testid=tt-study-bar]')
+    const lanes = () => w.findAll('[data-testid=tt-study-lanes] figcaption').map((f) => f.text())
+    expect(bars).toHaveLength(4)
+    const best = bars.find((b) => b.attributes('data-sign') === '1')!
+    expect(best.attributes('aria-pressed')).toBe('true')
+    const other = bars.find((b) => b.attributes('aria-pressed') === 'false')!
+    await other.trigger('click')
+    expect(lanes()).toEqual(['As planned', other.get('.name').text()])
+    expect(best.attributes('aria-pressed')).toBe('false')
     expect(get('finding').text()).toMatch(/done .* earlier, and no ship leaves later/)
     expect(w.findAll('[data-verdict=improvement]')).toHaveLength(1)
     expect(w.text()).not.toContain('study.')

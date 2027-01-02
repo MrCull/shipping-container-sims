@@ -22,7 +22,7 @@ import { bayTransferProblem, bayTransferReactors, boundaryTransfers, transferred
 import type { BayTransfer, BayTransferProblem, PlanCrane } from './cranePlan/types'
 import { estimateCranes, planAccuracy, readCranePlan, type CranePlanView, type PlanAccuracy } from './cranePlan/plan'
 import { drawFrom } from './rng'
-import { createInitialState, resolveSubsystemModes, type CustodyRef, type SimState } from './state'
+import { createInitialState, resolveSubsystemModes, type CustodyRef, type SimState, type TruckDraw } from './state'
 import { ascReactors } from './subsystems/asc'
 import { berthReactors, cranePlanProblem } from './subsystems/berth'
 import { ascOutageProblem, type AscOutageProblem } from './subsystems/ascOutage'
@@ -327,6 +327,13 @@ export interface Simulation {
   cranePlanProblem(reply: CranePlanReply): string | null
   /** Put `reply` in its place: what-if runs only. The log names the handler `substitute`. */
   substituteCranePlan(reply: CranePlanReply): void
+  /** What-if runs (#663): write down every truck that comes from now on, and the list so far. The event log stays as it is. */
+  recordTrucks(): void
+  truckRecord(): readonly TruckDraw[]
+  /** What-if runs: from now on the trucks of another run come, recorded from this same moment. */
+  followTrucks(draws: readonly TruckDraw[]): void
+  /** Of the trucks followed so far: how many came, and how many found their box, or any box of its kind, not there yet. */
+  trucksFollowed(): { came: number; otherBox: number; otherErrand: number }
   /** The bays at a boundary between two cranes, with the reason a bay cannot change cranes now (#663). */
   bayTransfers(vesselId: string): { transfer: BayTransfer; problem: BayTransferProblem | null; cranes: PlanCrane[] }[]
   /** Why a yard crane cannot be taken out of service for `durationS` (#664), or null. */
@@ -760,6 +767,17 @@ export function createSimulation(
       const ev = nextCranePlanReply()
       if (ev?.payload.decisionPoint !== 'cranePlan') throw new Error('substituteCranePlan: the next event is no crane plan reply')
       ev.payload = { ...ev.payload, handler: 'substitute', reply }
+    },
+    recordTrucks() {
+      if (state.landside) state.landside.truckRecord = []
+    },
+    truckRecord: () => state.landside?.truckRecord ?? [],
+    followTrucks(draws) {
+      if (state.landside) state.landside.truckScript = { draws, at: 0, otherBox: 0, otherErrand: 0 }
+    },
+    trucksFollowed: () => {
+      const s = state.landside?.truckScript
+      return { came: s?.at ?? 0, otherBox: s?.otherBox ?? 0, otherErrand: s?.otherErrand ?? 0 }
     },
     bayTransfers: (vesselId) => boundaryTransfers(state, vesselId).map((transfer) => ({ transfer, problem: bayTransferProblem({ state, config }, transfer), cranes: transferredCranes(state, state.cranePlans[vesselId], transfer) })),
     ascOutageProblem: (ascId, durationS) => ascOutageProblem(state, ascId, durationS),
