@@ -1,6 +1,6 @@
 # Decision points (TOS seams)
 
-Checked against ENGINE_VERSION 0.93.0.
+Checked against ENGINE_VERSION 0.101.0.
 
 Read this when you want to change how the terminal decides (which job, which pad, which slot, which crane, which lane),
 compare strategies, plug in an external TOS, inject TOS latency, or add a strategy or a decision point. It is the main
@@ -25,7 +25,8 @@ asking reactor: ctx.requestDecision(dp, request, { equipment: [waitingId], ... }
   `DECISION_CONTRACT_VERSIONS` (all 1 except `shcDispatch`, `workPackageRelease` and `cranePlan`, which are 2).
 - **Handler** (`engine/decisions/types.ts#DecisionHandler`): `(message, query) => reply | Promise<reply>`. `query` is a live read-only
   `SimQuery` (a remote TOS would not have it; built-in strategies use only the payload). The shape is message-like on
-  purpose: an ActiveMQ request/reply or REST adapter is just an async handler, no engine change.
+  purpose: an ActiveMQ request/reply or REST adapter is just an async handler, no engine change. For `shcDispatch` over HTTP there is one,
+  with recording and offline replay: [external-dispatch.md](external-dispatch.md).
 - **Subjects**: the `equipment` in the request's subjects is the equipment idling while it waits; it is copied to the
   outcome events and drives the `equipmentIdleS` KPI. Pre-run decisions also carry `containers` so invariants see them.
 - **State**: everything is plain JSON in `SimState.decisions` (`engine/decisions/runtime.ts#DecisionState`: `nextCorrelation`, `rngState`,
@@ -42,6 +43,10 @@ asking reactor: ctx.requestDecision(dp, request, { equipment: [waitingId], ... }
 1. a handler passed to `createSimulation(config, handlers)` (labelled `custom` in events and KPIs);
 2. else `config.decisions.points.<dp>.strategy` (labelled `strategy:<name>`);
 3. else the decision point's `default` in `strategies.ts`.
+
+A point named in the option `externalDecisions` (#666, labelled `external`) asks none of these. Its requests wait until the host answers
+them: `sim.pendingExternalDecisions()`, `sim.settleExternalDecision(id, outcome)`. No Promise and no timer; use it with `pause`.
+`runUntilAsync` stops for them with `waiting-for-decision`. A snapshot keeps them open, and a restore sends nothing.
 
 The fallback is `points.<dp>.fallbackStrategy`, else the default strategy (labelled `fallback:<name>`). A fallback must be
 synchronous (an async one throws).
@@ -64,7 +69,7 @@ Timing of the outcome event relative to the request:
 - **Failures** (all become `DecisionFailed { failure: 'timeout'|'error', message, fallback }` then
   `DecisionResolved { outcome: 'fallback' }` from the fallback strategy): injected timeout, injected delay at least
   `timeoutMs`, injected error, handler throws, Promise rejects, async reply slower than `timeoutMs` wall time. A late async
-  reply is discarded and counted in `lateReplies`.
+  reply is discarded and counted in `lateReplies`. A Promise from before a `restore` is ignored, though its correlation id is used again.
 - **Timeout default**: `engine/decisions/types.ts#DEFAULT_DECISION_TIMEOUT_MS` = 5000 ms, per point `points.<dp>.timeoutMs`.
 - **Hash**: `DecisionResolved.payload.wallLatencyMs` (present only when > 0) is excluded from the event-log hash
   (`engine/eventJson.ts`), so measured wall time never changes a hash.
@@ -249,6 +254,7 @@ says otherwise (`scenario/fixtures/definitions.ts`).
 |---|---|---|
 | `config.decisions.points.<dp>.strategy` | built-in by name; engine-side switches (chained, paired, predispatch, pre-retrieval, grouped, iso-type) follow the name | `strategy:<name>` |
 | `createSimulation(config, handlers)` | custom handler per point, overrides the configured strategy | `custom` |
+| `createSimulation(..., { externalDecisions })`, `tt:external` | the host answers ([external-dispatch.md](external-dispatch.md)); engine-side switches still follow the configured name | `external` |
 | `config.decisions.points.<dp>.params` / `tt:run --param <dp>.<name>=<value>` | tunes the selected strategy's declared params ([Strategy parameters](#strategy-parameters)) | unchanged |
 | `tt:run --strategy <dp>=<name>` (repeatable) | merged over the scenario's `points` (`cli/runCli.ts` `decisionsFromArgs`); unknown names are usage errors (exit 2) | `strategy:<name>` |
 | `tt:run --handlers <set>` | a named handler set from `cli/handlerSets.ts#handlerSets` passed as custom handlers | `custom` |

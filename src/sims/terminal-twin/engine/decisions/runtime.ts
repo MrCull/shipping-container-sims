@@ -20,6 +20,9 @@
  *
  * All of this state is plain JSON in `SimState.decisions`, except in-flight
  * Promises, which live only in this runtime (a restore re-sends them).
+ *
+ * A decision point named in `externalDecisions` (#666) calls no handler: its requests stay pending until the host
+ * answers them with `settleExternal`. The host owns transport, deadline and restore (`external/batchRunner.ts`).
  */
 import type { EngineContext, ReactorMap } from '../context'
 import type { EventPayloads, EventSubjects, EventType } from '../events'
@@ -36,6 +39,7 @@ import {
   type DecisionHandler,
   type DecisionPointConfig,
   type DecisionPointId,
+  type DecisionReplies,
   type DecisionRequestMessage,
   type DecisionRequests,
   type DecisionsConfig,
@@ -117,6 +121,17 @@ const outcomeSubjects = (p: PendingDecision): EventSubjects => (p.containers ? {
 
 type Outcome = { reply: unknown } | { failure: 'timeout' | 'error'; message: string }
 
+/** What the host answers to an open request of an external decision point: the reply, or why there is none (the fallback then answers). */
+export type ExternalOutcome<K extends DecisionPointId = DecisionPointId> = { reply: DecisionReplies[K] } | { failure: 'timeout' | 'error'; message: string }
+
+/** An open request of an external decision point. The message is the one in the event log: read only. */
+export interface ExternalRequest<K extends DecisionPointId = DecisionPointId> {
+  message: Readonly<DecisionRequestMessage<K>>
+  /** Event id of its `DecisionRequested`. */
+  requestEventId: number
+  equipment: readonly string[]
+}
+
 type ScheduleFn = <K extends EventType>(type: K, at: number, subjects: EventSubjects, payload: EventPayloads[K]) => void
 
 export interface DecisionRuntimeDeps {
@@ -124,6 +139,8 @@ export interface DecisionRuntimeDeps {
   config: DecisionsConfig | undefined
   handlers: Partial<HandlerSet>
   asyncMode: AsyncMode
+  /** Decision points the host answers itself (#666). */
+  external?: readonly DecisionPointId[]
   query: SimQuery
   /** Schedule an event caused by `causedBy` (used when draining async replies). */
   scheduleFrom: <K extends EventType>(
@@ -153,8 +170,14 @@ export interface DecisionRuntime {
   waiting(): boolean
   /** Resolves when an in-flight async decision settles (immediately if one already has). */
   nextSettled(): Promise<void>
-  /** After a restore: forget in-flight Promises and re-send pending async requests. */
+  /** After a restore: forget in-flight Promises and re-send pending async requests (not those the host answers itself). */
   reset(): void
+  /** Requests of external decision points that the host has not answered yet, as they were made. */
+  pendingExternal(): ExternalRequest[]
+  /** Only the host can take the run further: nothing else is in flight. */
+  needsHost(): boolean
+  /** Answer one of them. `wallMs`: how long the host took. */
+  settleExternal(correlationId: string, outcome: ExternalOutcome, wallMs: number): void
 }
 
 const isThenable = (v: unknown): v is PromiseLike<unknown> =>
@@ -174,22 +197,26 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
   // strategy name fails at createSimulation rather than mid-run.
   const resolved = {} as Record<DecisionPointId, { fn: DecisionHandler<DecisionPointId>; name: string }>
   const fallbacks = {} as Record<DecisionPointId, { fn: DecisionHandler<DecisionPointId>; name: string }>
+  const external = new Set(deps.external)
   for (const dp of DECISION_POINT_IDS) {
     const cfg = pointConfig(dp)
     const custom = deps.handlers[dp]
+    if (custom && external.has(dp)) throw new Error(`${dp} is answered by the host (externalDecisions), so it takes no handler`)
     const strategy = cfg.strategy ?? strategies[dp].default
     // params belong to the selected strategy and are checked even when a custom handler answers (#312)
     const configured = getStrategy(dp, strategy, cfg.params)
     resolved[dp] = custom
       ? { fn: custom as DecisionHandler<DecisionPointId>, name: 'custom' }
-      : { fn: configured, name: `strategy:${strategy}` }
+      : { fn: configured, name: external.has(dp) ? 'external' : `strategy:${strategy}` }
     // the fallback takes the params only when it is the selected strategy
     const fb = cfg.fallbackStrategy ?? strategies[dp].default
     fallbacks[dp] = { fn: getStrategy(dp, fb, fb === strategy ? cfg.params : undefined), name: `fallback:${fb}` }
   }
 
   // In-flight async decisions (not in SimState: Promises are not JSON).
-  const inflight = new Map<string, { started: number; timer: ReturnType<typeof setTimeout> }>()
+  const inflight = new Map<string, { timer: ReturnType<typeof setTimeout> }>()
+  /** Goes up at a restore: a Promise sent before it must not answer the request sent again under the same correlation id. */
+  let generation = 0
   const inbox: { correlationId: string; outcome: Outcome; externalMs: number }[] = []
   let wake: (() => void) | null = null
 
@@ -199,6 +226,8 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
   labelHandlers()
 
   const wallField = (ms: number) => (ms > 0 ? { wallLatencyMs: Math.round(ms * 1000) / 1000 } : {})
+
+  const externalField = (p: PendingDecision) => (external.has(p.decisionPoint) ? { external: true as const } : {})
 
   /** Turn an outcome + injection into a scheduled DecisionResolved or DecisionFailed. */
   function deliver(p: PendingDecision, outcome: Outcome, externalMs: number, schedule: ScheduleFn): void {
@@ -229,12 +258,14 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
         handler: resolved[p.decisionPoint].name,
         request: p.message.payload,
         reply: (outcome as { reply: unknown }).reply,
+        ...externalField(p),
         ...wallField(p.wallMs),
       } as EventPayloads['DecisionResolved'])
     }
   }
 
-  function settle(correlationId: string, outcome: Outcome, externalMs: number): void {
+  function settle(sentIn: number, correlationId: string, outcome: Outcome, externalMs: number): void {
+    if (sentIn !== generation) return
     const entry = inflight.get(correlationId)
     if (!entry) {
       const p = getState().decisions.pending[correlationId]
@@ -251,6 +282,10 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
   }
 
   function send(p: PendingDecision, schedule: ScheduleFn): void {
+    if (external.has(p.decisionPoint)) {
+      p.awaitingExternal = true
+      return
+    }
     const handler = resolved[p.decisionPoint].fn
     let result: unknown
     try {
@@ -266,15 +301,16 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
     p.awaitingExternal = true
     const started = nowMs()
     const limit = timeoutMs(p.decisionPoint)
+    const sentIn = generation
     const timer = setTimeout(
-      () => settle(p.correlationId, { failure: 'timeout', message: `no reply within ${limit} ms` }, limit),
+      () => settle(sentIn, p.correlationId, { failure: 'timeout', message: `no reply within ${limit} ms` }, limit),
       limit,
     )
-    inflight.set(p.correlationId, { started, timer })
+    inflight.set(p.correlationId, { timer })
     result.then(
-      (reply) => settle(p.correlationId, { reply }, nowMs() - started),
+      (reply) => settle(sentIn, p.correlationId, { reply }, nowMs() - started),
       (err: unknown) =>
-        settle(p.correlationId, { failure: 'error', message: `handler rejected: ${errorMessage(err)}` }, nowMs() - started),
+        settle(sentIn, p.correlationId, { failure: 'error', message: `handler rejected: ${errorMessage(err)}` }, nowMs() - started),
     )
   }
 
@@ -327,6 +363,7 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
         handler: fb.name,
         request: p.message.payload,
         reply,
+        ...externalField(p),
         ...wallField(p.wallMs),
       } as EventPayloads['DecisionResolved'])
     },
@@ -389,6 +426,7 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
       })
     },
     reset() {
+      generation++
       for (const { timer } of inflight.values()) clearTimeout(timer)
       inflight.clear()
       inbox.length = 0
@@ -397,6 +435,17 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
         if (!p.awaitingExternal) continue
         send(p, (type, at, subjects, payload) => deps.scheduleFrom(p.requestEventId, type, at, subjects, payload))
       }
+    },
+    pendingExternal: () =>
+      Object.values(getState().decisions.pending)
+        .filter((p) => p.awaitingExternal && external.has(p.decisionPoint))
+        .map((p) => ({ message: p.message, requestEventId: p.requestEventId, equipment: p.equipment })),
+    needsHost: () => inflight.size === 0 && inbox.length === 0 && Object.values(getState().decisions.pending).some((p) => p.awaitingExternal && external.has(p.decisionPoint)),
+    settleExternal(correlationId, outcome, wallMs) {
+      const p = getState().decisions.pending[correlationId]
+      if (!p?.awaitingExternal || !external.has(p.decisionPoint)) throw new Error(`No external decision ${correlationId} is waiting for an answer`)
+      p.awaitingExternal = false
+      deliver(p, outcome, wallMs, (type, at, subjects, payload) => deps.scheduleFrom(p.requestEventId, type, at, subjects, payload))
     },
   }
 }

@@ -32,7 +32,7 @@
  */
 import { spreadFactor } from '../rng'
 import type { EngineContext, ReactorMap } from '../context'
-import type { EventOf, ShcPhasePayload } from '../events'
+import type { EventOf, EventPayloads, ShcPhasePayload } from '../events'
 import { cornerSpeedCap, planSegment, positionAt, travelTime, type AxisProfile, type CornerModel, type MotionSegment } from '../kinematics'
 import { edgeBetween, laneAccess, laneGraphOf, laneRoute, laneZonesAt, pathLength, shortestPath, type PathGraph, type QueueArea } from '../laneGraph'
 import { crossingOpen, laneCrossedUntil } from '../craneClearance'
@@ -40,7 +40,7 @@ import { mergeWindows, reserve, type WindowSpec } from '../reservations'
 import { clearStart } from '../shcClearance'
 import { canTwinCarry, halfPlaceId, isPlaceFree, parsePlaceId, placeOccupant, TWIN_FOOTPRINT_M } from '../twinPositions'
 import { HALF_OFFSET_M } from '../../scenario/vesselClasses'
-import type { BlockLoad, ShcDispatchPad } from '../decisions/types'
+import type { BlockLoad, ShcDispatchJob, ShcDispatchPad } from '../decisions/types'
 import { PREDISPATCH_MARGIN_PARAM, resolveStrategyParams } from '../decisions/strategies'
 import type { ContainerState, ShcJob, ShcPlannedEvent, ShcState, ShcStatus, SimState, YardBlockState } from '../state'
 import { blockSpecsById, boxSpan, fillFor, firstRackBay, REEFER_MAX_TIERS, stackIndex } from '../yardLayout'
@@ -699,14 +699,12 @@ function serveQueues(ctx: EngineContext): void {
   }
 }
 
-/** Ask the dispatch decision point on behalf of one free SHC. */
-function requestDispatch(ctx: EngineContext, shc: ShcState): void {
+/** The jobs this SHC may be asked to take now, as the request lists them. */
+function dispatchOffers(ctx: EngineContext, shc: ShcState): ShcDispatchJob[] {
   const { state } = ctx
   const graph = laneGraphOf(ctx.config)
-  const here = graph.nodes[shc.nodeId]
   const open = crossingOpen(state, ctx.config)
-  shc.status = 'waiting-for-dispatch'
-  const jobs = openJobsOf(ctx, shc.id)
+  return openJobsOf(ctx, shc.id)
     .sort((a, b) => a.readyAt - b.readyAt || (a.id < b.id ? -1 : 1))
     .map((j) => {
       if (j.kind === 'load') {
@@ -740,6 +738,12 @@ function requestDispatch(ctx: EngineContext, shc: ShcState): void {
         ...(aft ? { twin: { jobId: aft.id, containerId: aft.containerId } } : {}),
       }
     })
+}
+
+/** Ask the dispatch decision point on behalf of one free SHC. */
+function requestDispatch(ctx: EngineContext, shc: ShcState, jobs: ShcDispatchJob[] = dispatchOffers(ctx, shc)): void {
+  const here = laneGraphOf(ctx.config).nodes[shc.nodeId]
+  shc.status = 'waiting-for-dispatch'
   ctx.requestDecision(
     'shcDispatch',
     {
@@ -1238,6 +1242,46 @@ function dropTwinJob(state: SimState, shc: ShcState): void {
   delete shc.twinJobId
 }
 
+/** A built-in strategy wrote this reply, the configured one or the fallback. Any other handler is trusted: invariants catch its mistakes. */
+const isBuiltIn = (handler: string): boolean => handler.startsWith('strategy:') || handler.startsWith('fallback:')
+
+type ShcDispatchResolved = Extract<EventOf<'DecisionResolved'>['payload'], { decisionPoint: 'shcDispatch' }>
+
+/**
+ * #666: why an external reply (or its fallback) cannot be carried out any more, or null. Other SHCs may have taken work
+ * since the request was made. A reply outside its own request is the host's mistake, and stops the run.
+ */
+function staleChoice(ctx: EngineContext, shc: ShcState, { request, reply }: ShcDispatchResolved): EventPayloads['ShcDispatchStale']['reason'] | null {
+  const offered = request.jobs.find((j) => j.jobId === reply.jobId)
+  if (!offered) throw new Error(`shcDispatch: job ${reply.jobId} was not offered to ${shc.id}`)
+  if (reply.twinCarry === true && !offered.twin) throw new Error(`shcDispatch: job ${reply.jobId} was offered to ${shc.id} without a second box`)
+  const job = ctx.state.shcJobs[offered.jobId]
+  if (!job || job.shcId !== null) return 'job-taken'
+  if (!openJobsOf(ctx, shc.id).includes(job)) return 'no-access'
+  if (offered.twin && reply.twinCarry !== false && twinCarryPartner(ctx, shc, job)?.id !== offered.twin.jobId) return 'pair-broken'
+  return null
+}
+
+/** What is on offer, by job and pair: the same key means that asking again would be the same question. */
+const offerKey = (jobs: ShcDispatchJob[]): string => jobs.map((j) => `${j.jobId}+${j.twin?.jobId ?? ''}`).sort().join(' ')
+
+/**
+ * Nothing is assigned. The SHC asks again when other work is on offer than before, else it waits. An offer only changes
+ * when another SHC takes or returns work, so this cannot go round at one time.
+ */
+function dropStaleChoice(ctx: EngineContext, shc: ShcState, { correlationId, request, reply }: ShcDispatchResolved, reason: EventPayloads['ShcDispatchStale']['reason']): void {
+  const jobs = dispatchOffers(ctx, shc)
+  const again = jobs.length > 0 && offerKey(jobs) !== offerKey(request.jobs)
+  const jobId = reply.jobId as string
+  const twin = reply.twinCarry === false ? undefined : request.jobs.find((j) => j.jobId === jobId)?.twin
+  ctx.schedule('ShcDispatchStale', ctx.state.now, { equipment: [shc.id], jobs: [jobId] }, { shcId: shc.id, correlationId, jobId, ...(twin ? { twinJobId: twin.jobId } : {}), reason, next: again ? 'ask-again' : 'wait' })
+  if (again) requestDispatch(ctx, shc, jobs)
+  else {
+    shc.status = 'available'
+    goIdle(ctx, shc)
+  }
+}
+
 type PhaseReactor<K extends PlannedType> = (e: EventOf<K>, ctx: EngineContext) => void
 
 const phase = <K extends PlannedType>(extra?: (e: EventOf<K>, ctx: EngineContext, shc: ShcState) => void): PhaseReactor<K> =>
@@ -1277,10 +1321,18 @@ export const shcReactors: ReactorMap = {
         goIdle(ctx, shc)
         return
       }
+      const { external } = e.payload
+      if (external) {
+        const stale = staleChoice(ctx, shc, e.payload)
+        if (stale) {
+          dropStaleChoice(ctx, shc, e.payload, stale)
+          return
+        }
+      }
       const job = ctx.state.shcJobs[reply.jobId]
       if (!job) throw new Error(`shcDispatch handler returned unknown job ${reply.jobId}`)
       const taken = job.shcId !== null || (job.kind === 'load' && !wayIn(ctx, job.wtpPadId as string, shc.id))
-      if (taken && e.payload.handler.startsWith('strategy:')) {
+      if (taken && isBuiltIn(e.payload.handler)) {
         // Two SHCs asked at the same sim time and a built-in strategy named the job the other one took (its request was
         // built before the other's reply): ask again with the jobs that are left. A custom handler is trusted, as ever.
         shc.status = 'available'
@@ -1288,7 +1340,9 @@ export const shcReactors: ReactorMap = {
         if (shc.status === 'available') goIdle(ctx, shc)
         return
       }
-      const second = reply.twinCarry === false ? null : twinCarryPartner(ctx, shc, job)
+      // an external reply takes only the pair it was offered, which `staleChoice` has just checked
+      const pair = reply.twinCarry !== false && (!external || request.jobs.some((j) => j.jobId === job.id && j.twin))
+      const second = pair ? twinCarryPartner(ctx, shc, job) : null
       if (second) {
         second.shcId = shc.id
         shc.twinJobId = second.id
@@ -1341,7 +1395,7 @@ export const shcReactors: ReactorMap = {
         return
       }
       const taken = ctx.state.wtpPads[reply.wtpPadId] && (!isPlaceFree(ctx.state.wtpPads, reply.wtpPadId) || !wayIn(ctx, reply.wtpPadId, shc.id))
-      if (taken && e.payload.handler.startsWith('strategy:')) {
+      if (taken && isBuiltIn(e.payload.handler)) {
         // Same race as for jobs: another SHC took the pad a built-in strategy chose from a request built before. Ask again.
         requestPadSelection(ctx, shc, ctx.state.shcJobs[request.jobId])
         return

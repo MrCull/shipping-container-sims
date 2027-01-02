@@ -1,6 +1,6 @@
 # Terminal Twin docs index
 
-Checked against ENGINE_VERSION 0.94.0.
+Checked against ENGINE_VERSION 0.101.0.
 
 **What the app does, for the people who use it: [user-guide.md](user-guide.md)**, also the **Guide** button in the app and the web page `/sim/terminal-twin/guide`, all from that one file. Everything else here is how it works inside.
 
@@ -35,6 +35,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [cli-and-tooling.md](cli-and-tooling.md) | What does every `tt:*` command and helper script do, with which flags and outputs? |
 | [experiments.md](experiments.md) | How do I find out whether config B is better than A: experiment file, KPI catalogue, verdict rules, example files, reading and reproducing a report? |
 | [studies.md](studies.md) | Would another crane split, a stopped yard crane or a later forecast have changed this run: the what-if studies, their rules and commands? |
+| [external-dispatch.md](external-dispatch.md) | How do I let my own service pick the shuttle carriers' jobs over HTTP, and replay a failure without it? |
 | [browser-host.md](browser-host.md) | How does the browser run the engine (worker), and how do playback, dashboard, debugger, inspector, bay viewer and the `window.__tt` dev API work? |
 | [rendering-3d.md](rendering-3d.md) | How is the 3D scene built and posed each frame: instancing, equipment rigs, hulls, quality tiers, lighting, sound? |
 | [assets-pipeline.md](assets-pipeline.md) | How are the GLB models and sounds generated, budgeted and checked? |

@@ -845,6 +845,7 @@ For developers, with the source code. They run the same engine without the 3D vi
 | `pnpm run tt:diff` | Find the first event at which two runs differ |
 | `pnpm run tt:plan` | Print a ship's crane plan |
 | `pnpm run tt:study` | Run a [what-if study](#what-if-studies) of one run |
+| `pnpm run tt:external` | Let a program of your own pick the shuttle carriers' jobs, save the run, and replay it without that program |
 | `pnpm run tt:sts` | Show where the time of the quay cranes went |
 | `pnpm run tt:profile` | Show where the time of a whole run went |
 | `pnpm run tt:cpu` | Show which code takes the computer's time |

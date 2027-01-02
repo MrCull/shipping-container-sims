@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Terminal Twin shcDispatch reply, contract version 1",
+  "description": "Body of the HTTP 200 answer to POST /v1/shc-dispatch. Beyond this schema, jobId must be one of the jobs on offer, and twinCarry may be true only for a job offered with a twin.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "branchId", "correlationId", "reply"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string", "minLength": 1, "description": "Echo of the request." },
+    "branchId": { "type": "string", "minLength": 1, "description": "Echo of the request." },
+    "correlationId": { "type": "string", "minLength": 1, "description": "Echo of the request." },
+    "reply": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId"],
+      "properties": {
+        "jobId": { "type": ["string", "null"], "minLength": 1, "description": "The job to take. null declines: the carrier parks. Leaving it out is an error." },
+        "twinCarry": { "type": "boolean", "description": "Only with a job that is offered with a twin. Left out or true: take exactly that pair. false: take the named box alone. Never null, and never next to a null jobId. false on a single job is allowed." }
+      }
+    }
+  }
+}

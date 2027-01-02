@@ -43,6 +43,7 @@ Which doc to read for a change:
 | Presets, fixtures, layout derivation, validation, saves, snapshots, rewind | [docs/scenarios-and-persistence.md](docs/scenarios-and-persistence.md) |
 | `tt:*` commands and helper scripts | [docs/cli-and-tooling.md](docs/cli-and-tooling.md) |
 | What-if studies of one run (`study/`, `tt:study`): other crane splits, a yard crane that stops, how good the finish forecasts are | [docs/studies.md](docs/studies.md) |
+| Shuttle jobs picked by an outside program over HTTP, with offline replay (`external/`, `tt:external`) | [docs/external-dispatch.md](docs/external-dispatch.md) |
 | Experiments: is config B better than A? File format, KPI catalogue, statistics and verdicts, example files (`experiments/`), reading a report, reproducing a replicate | [docs/experiments.md](docs/experiments.md) |
 | Worker, playback, `SceneModel`, dashboard, info window, debugger, inspector, bay viewer, colour by (coupled to the livery palette), locale, shortcuts, `window.__tt` | [docs/browser-host.md](docs/browser-host.md) |
 | 3D scene, equipment rigs, hulls, quality tiers, lighting (sky environment, contact shadows), far tier, sound, scenery | [docs/rendering-3d.md](docs/rendering-3d.md) |

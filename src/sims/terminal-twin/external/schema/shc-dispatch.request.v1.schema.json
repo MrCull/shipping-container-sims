@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Terminal Twin shcDispatch request, contract version 1",
+  "description": "Body of POST /v1/shc-dispatch. Lengths and positions are metres, times are seconds of simulated time. An optional field is left out when it does not apply; null is written only where the type says so.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "runId", "branchId", "correlationId", "decisionPoint", "decisionVersion", "simTimeS", "order", "request"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "runId": { "type": "string", "minLength": 1, "description": "One recording. With branchId and correlationId it names this question for good: the same three always carry the same body." },
+    "branchId": { "type": "string", "minLength": 1, "description": "Another way on from a checkpoint of the same run has another branchId." },
+    "correlationId": { "type": "string", "minLength": 1 },
+    "decisionPoint": { "const": "shcDispatch" },
+    "decisionVersion": { "const": 2, "description": "The engine's version of the request and reply inside." },
+    "simTimeS": { "type": "number", "description": "Simulated time of the question. The simulated clock stands still until the answer is in." },
+    "order": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["batch", "index", "requestSeq"],
+      "description": "Answers are applied in this order, whatever order they arrive in.",
+      "properties": {
+        "batch": { "type": "integer", "minimum": 0, "description": "Questions of one batch are open at the same time." },
+        "index": { "type": "integer", "minimum": 0 },
+        "requestSeq": { "type": "integer", "minimum": 0, "description": "Place of the question in the event log." }
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["shcId", "nodeId", "x", "z", "jobs", "wtpPads"],
+      "properties": {
+        "shcId": { "type": "string", "minLength": 1, "description": "The shuttle carrier that asks." },
+        "nodeId": { "type": "string", "minLength": 1 },
+        "x": { "type": "number" },
+        "z": { "type": "number" },
+        "lastJobKind": { "enum": ["discharge", "load"], "description": "Sent only when the scenario's shcDispatch strategy is paired-dual-cycle." },
+        "jobs": { "type": "array", "description": "Jobs on offer, oldest first. May be empty.", "items": { "$ref": "#/$defs/job" } },
+        "wtpPads": { "type": "array", "items": { "$ref": "#/$defs/pad" } }
+      }
+    }
+  },
+  "$defs": {
+    "job": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["jobId", "containerId", "groundPositionId", "stsId", "readyAt", "x", "z", "distanceM"],
+      "properties": {
+        "jobId": { "type": "string", "minLength": 1 },
+        "containerId": { "type": "string", "minLength": 1 },
+        "groundPositionId": { "type": "string", "minLength": 1 },
+        "stsId": { "type": "string", "minLength": 1 },
+        "readyAt": { "type": "number", "description": "Simulated time the box was ready (s)." },
+        "x": { "type": "number" },
+        "z": { "type": "number" },
+        "kind": { "const": "load", "description": "An export box on a pad, to be taken to the crane. Left out: a discharged box." },
+        "padId": { "type": "string", "minLength": 1, "description": "Load jobs: the pad the box stands on." },
+        "twin": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["jobId", "containerId"],
+          "description": "The second box this carrier can take on the same trip.",
+          "properties": {
+            "jobId": { "type": "string", "minLength": 1 },
+            "containerId": { "type": "string", "minLength": 1 }
+          }
+        },
+        "distanceM": { "type": "number", "description": "Route length from the carrier to the box (m)." }
+      }
+    },
+    "pad": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "blockId", "x", "z", "occupiedBy", "claimedBy"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "blockId": { "type": "string", "minLength": 1 },
+        "x": { "type": "number" },
+        "z": { "type": "number" },
+        "occupiedBy": { "type": ["string", "null"] },
+        "claimedBy": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

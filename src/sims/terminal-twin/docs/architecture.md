@@ -1,6 +1,6 @@
 # Architecture: layers, folders, data flow, determinism
 
-Checked against ENGINE_VERSION 0.100.0.
+Checked against ENGINE_VERSION 0.101.0.
 
 Read this when you need to know where code belongs, what may import what, how a scenario becomes pixels on screen,
 or what you must not break to keep runs reproducible. It is the map; the loop itself is in
@@ -15,6 +15,7 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
 | Decisions (TOS seams) | `engine/decisions/` | with the engine | engine | 12 decision points, built-in strategies, async/latency runtime |
 | Experiments | `experiment/` | Node, Web Worker, main thread | `engine/index.ts`, `scenario/`, `terminals/presets.ts`, `modules/unfinishedWork.ts` (pure) | plan, replicate, KPIs, statistics and trains one by one of paired-seed experiments; what a run that goes to its own end got done |
 | Studies | `study/` | Node, Web Worker, main thread (types and pure helpers) | `engine/index.ts`, `scenario/`, `experiment/statistics.ts` | what-if studies of one run: crane splits, a stopped yard crane, forecasts ([studies.md](studies.md)) |
+| Outside dispatch | `external/` | Node (pure: no Node built-ins, no network) | `engine/index.ts`, `scenario/` | record and replay a run whose shuttle jobs an outside program picks ([external-dispatch.md](external-dispatch.md)); `external/dotnet/` is the example service |
 | CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, `experiment/`, `study/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
 | Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, `experiment/`, `study/`, `terminals/presets.ts`, some pure `modules/` | one `Simulation` (a second worker runs the replicates of a strategy comparison and the tries of the shuttle challenge, a third compares two event-log files, a fourth runs a what-if study), request/reply protocol, compact `Delta` per request, checkpoints |
 | Browser host | `store/`, `components/`, `composables/`, `modules/` | main thread | `engine/index.ts` only (no other engine file), `experiment/`, `study/` | playback clock, `SceneModel`, Three.js renderers, dashboard, debugger, inspector, setup dialog |
@@ -64,6 +65,7 @@ terminal-twin/
 ├── i18n/                    messages.ts (catalogue), format.ts, display.ts, dateInput.ts (no Vue)
 ├── dev/                     devApi.ts (window.__tt), AssetViewer.vue + assetViewerScene.ts (?viewer=<asset>|yard)
 ├── experiment/              Paired-seed experiments: plan, replicate, completion, KPIs, statistics, trains (no Node, no DOM; CLI and browser)
+├── external/                Shuttle jobs picked by an outside program: contract, recording, replay, .NET example (CLI only)
 ├── study/                   What-if studies of one run: crane splits, a stopped yard crane, forecasts (no Node, no DOM; CLI and worker)
 ├── cli/                     Node-only tt:* commands; assets/ (tt:assets*), sounds/ (tt:sounds*)
 ├── experiments/             Committed experiment files for tt:experiment

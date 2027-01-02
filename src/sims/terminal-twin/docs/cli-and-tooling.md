@@ -1,6 +1,6 @@
 # CLI and tooling
 
-Checked against ENGINE_VERSION 0.81.0.
+Checked against ENGINE_VERSION 0.101.0.
 
 Read this when you run or change a `pnpm run tt:*` command or a file in `cli/`, need a flag, an output format or an
 exit code, or want to run heavy jobs (peak-day runs, the smoke suite) without colliding with other agents.
@@ -22,6 +22,7 @@ A throwaway probe: [proving-changes.md](proving-changes.md), **Any other questio
 | `tt:diff` | `cli/diff.ts` -> `cli/diffCli.ts#runDiffCli` | First diverging event between two logs or two runs |
 | `tt:experiment` | `cli/experimentRun.ts` -> `cli/experimentCli.ts#runExperimentCli` (core: `cli/experiment.ts#runExperiment` over `experiment/`) | Run configs x seeds in parallel under the heavy lock and compare each config with the baseline, paired by seed (spec #309) |
 | `tt:study` | `cli/study.ts` -> `cli/studyCli.ts#runStudyCli` (core: `study/`) | What-if studies of one run: `cranes`, `outage`, `forecast` ([studies.md](studies.md)) |
+| `tt:external` | `cli/external.ts` -> `cli/externalCli.ts#runExternalCli` (core: `external/`; HTTP: `cli/externalHttp.ts`) | Shuttle jobs picked by a local service: `record`, `replay` offline, `compare` ([external-dispatch.md](external-dispatch.md)) |
 | `tt:golden` | `cli/golden-cli.ts` -> `cli/golden.ts#runGoldenCli` | Check or rewrite fixture golden summaries |
 | `tt:fixtures` | `cli/build-fixtures.ts` | Regenerate every fixture JSON from `definitions.ts` |
 | `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log; `--rail-classes` classifies the rail wait (#417) |

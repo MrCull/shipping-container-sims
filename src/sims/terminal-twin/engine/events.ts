@@ -102,7 +102,7 @@ export type DecisionResolvedPayload = {
     version: number
     /** ok = the handler's reply; fallback = the fallback strategy's reply after a DecisionFailed. */
     outcome: 'ok' | 'fallback'
-    /** "strategy:<name>", "custom" or "fallback:<name>". */
+    /** "strategy:<name>", "custom", "external" or "fallback:<name>". */
     handler: string
     request: DecisionRequests[K]
     reply: DecisionReplies[K]
@@ -114,6 +114,8 @@ export type DecisionResolvedPayload = {
      * error it is the wait before the engine gave up, carried by the fallback's DecisionResolved.
      */
     wallLatencyMs?: number
+    /** #666: the host answers this decision point itself (`externalDecisions`), so the reply, or its fallback, is checked again when it is applied. */
+    external?: true
   }
 }[DecisionPointId]
 
@@ -197,6 +199,20 @@ export interface EventPayloads {
     departAt: number
     distanceM: number
     reservations: Reservation[]
+  }
+  /**
+   * An external dispatch reply (#666), or its fallback, named work that is no longer as it was offered, so nothing was
+   * assigned. `ask-again`: other jobs are on offer, and a new request follows. `wait`: the SHC idles until something changes.
+   */
+  ShcDispatchStale: {
+    shcId: string
+    correlationId: string
+    jobId: string
+    /** The other box of the pair the reply asked for. */
+    twinJobId?: string
+    /** `job-taken`: another SHC has the job. `no-access`: the way to it is not free now. `pair-broken`: the other box cannot come along any more. */
+    reason: 'job-taken' | 'no-access' | 'pair-broken'
+    next: 'ask-again' | 'wait'
   }
   ShcRoutingEmpty: ShcPhasePayload
   ShcPositioningAtPickup: ShcPhasePayload

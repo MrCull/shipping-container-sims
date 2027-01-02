@@ -20,7 +20,7 @@ cat > "$scratch/bin/pnpm" <<EOF
 [ "\${FAKE_PNPM_FAIL:-}" = 1 ] && exit 1
 case "\$*" in
   "run tt:golden --update") echo regenerated > $gf ;;
-  "exec vitest run --project terminal-twin drawn-boxes yard-peak-day")
+  "exec vitest run --project terminal-twin drawn-boxes yard-peak-day external-replay")
     [ "\${UPDATE_DRAWN_BOXES:-}\${UPDATE_PEAK_DAY:-}" = 11 ] && echo regenerated | tee $db > $pd ;;
 esac
 exit 0
