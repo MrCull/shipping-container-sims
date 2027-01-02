@@ -72,6 +72,17 @@ export function runOn(sim: Simulation, horizonS: number | undefined, onEvent?: (
   sim.runUntil({ ...(horizonS === undefined ? {} : { time: horizonS }), predicate: (ev) => (onEvent?.(ev), false) })
 }
 
+/** The run on screen as far as it got: a study of it must pass through the same point. */
+export interface KnownRun {
+  events: number
+  hash: string
+}
+
+/** Call after every event of the undisturbed run. Something done by hand in the run on screen is not in its scenario and seed. */
+export function checkKnown(sim: Simulation, known: KnownRun | undefined): void {
+  if (known && sim.eventLog().length === known.events && sim.eventLogHash() !== known.hash) throw new StudyError('other-run', 'the run on screen was changed by hand, so it cannot be made again from its scenario and seed')
+}
+
 /** Ran to its horizon or end, without an engine error or a broken invariant. */
 export const ranClean = (sim: Simulation): boolean => sim.firstError === null && sim.status !== 'failed' && sim.invariantReport().violations.length === 0
 

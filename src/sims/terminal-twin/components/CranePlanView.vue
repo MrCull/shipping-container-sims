@@ -18,10 +18,12 @@ import { craneSummary, sharedWait, WAIT_KINDS, waitShares } from '../modules/cra
 import { hoursMinutes, slipText } from '../modules/cranePlanText'
 import { stripOf } from '../modules/bayView'
 import { useCranePlanModel } from '../composables/useCranePlanModel'
+import { useStudyStore } from '../store/studyStore'
 import { useTwinStore } from '../store/twinStore'
 import { t, type MessageKey } from '../i18n/messages'
 
 const store = useTwinStore()
+const study = useStudyStore()
 
 const MAX_HEIGHT_PX = 760
 const MIN_HEIGHT_PX = 160
@@ -260,6 +262,22 @@ function bayRangeText(nums: number[]): string {
           <dd>{{ f.value }}</dd>
         </div>
       </dl>
+      <div class="studies">
+        <button
+          type="button"
+          data-testid="tt-crane-plan-study"
+          @click="study.show({ kind: 'cranes', vesselId: store.cranePlanData.vesselId })"
+        >
+          {{ t('study.cranes.open') }}
+        </button>
+        <button
+          type="button"
+          data-testid="tt-crane-plan-forecast-study"
+          @click="study.show({ kind: 'forecast' })"
+        >
+          {{ t('study.forecast.open') }}
+        </button>
+      </div>
       <div class="layout">
         <div class="split">
           <div
@@ -590,6 +608,27 @@ function bayRangeText(nums: number[]): string {
   flex-wrap: wrap;
   gap: 0.5rem 2.2rem;
   margin: 0;
+}
+
+.studies {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.studies button {
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: var(--tt-text-sm);
+  color: var(--tt-text);
+  background: var(--tt-control);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+}
+
+.studies button:hover {
+  background: var(--tt-control-hover);
 }
 
 .facts div {

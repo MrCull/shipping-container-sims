@@ -5,7 +5,7 @@
  */
 import { ENGINE_VERSION, type BayTransfer, type BayTransferProblem, type ConflictWindow, type EngineEvent, type CranePlanReply, type CranePlanRequest, type CranePlanView, type Simulation } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
-import { StudyError, digest, forkOf, ranClean, runOn, startRun, type Fork, type OnProgress, type RunPoint } from './common'
+import { StudyError, checkKnown, digest, forkOf, ranClean, runOn, startRun, type Fork, type KnownRun, type OnProgress, type RunPoint } from './common'
 import { craneAlternatives, ownerChanges, planKey, type CraneAlternative } from './craneAlternatives'
 
 export const MAX_REPLAYS = 3
@@ -22,6 +22,8 @@ export interface CraneStudyInput {
   only?: CraneAlternative['change']['kind']
   /** Also try one bay that changes cranes while the ship is being worked. */
   transfer?: boolean
+  /** The run on screen this is about, if any. */
+  known?: KnownRun
 }
 
 export interface PlanEstimate {
@@ -289,7 +291,7 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
     }
   }
   const controlEstimate = estimateOf(reply)
-  runOn(control, horizonS)
+  runOn(control, horizonS, () => checkKnown(control, input.known))
   const controlArm = measure(control, vesselId, { id: 'control', change: 'control', estimate: controlEstimate }, null, started)
 
   const arms: CraneStudy['arms'] = []

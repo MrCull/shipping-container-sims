@@ -5,7 +5,7 @@
  */
 import { ENGINE_VERSION, type AscOutageProblem, type EngineEvent, type Simulation } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
-import { StudyError, digest, forkOf, quantile, ranClean, replayTo, runOn, startRun, type OnProgress, type RunPoint } from './common'
+import { StudyError, checkKnown, digest, forkOf, quantile, ranClean, replayTo, runOn, startRun, type KnownRun, type OnProgress, type RunPoint } from './common'
 import { RECOVERY_HOLD_S, RECOVERY_JOBS, excessJobSeconds, queueRecoveryS, type QueueStep } from './queue'
 
 export const OUTAGE_INPUT_FORMAT = 'terminal-twin-outage-study'
@@ -106,6 +106,8 @@ export interface OutageRequest {
   at: number | RunPoint
   durationS?: number
   horizonS?: number
+  /** The run on screen this is about, if any. */
+  known?: KnownRun
 }
 
 /** Hourly random arrivals are drawn as the run goes, from what the yard then holds: two runs would not get the same trucks. */
@@ -177,11 +179,14 @@ interface RanArm {
   wallMs: number
 }
 
-function runArm(sim: Simulation, horizonS: number, stop: { ascId: string; durationS: number; divert: boolean } | null): RanArm {
+function runArm(sim: Simulation, horizonS: number, stop: { ascId: string; durationS: number; divert: boolean } | null, known?: KnownRun): RanArm {
   const started = performance.now()
   const watch = new Watch(sim)
   if (stop) sim.inject('AscOutageRequested', sim.now, { equipment: [stop.ascId] }, stop)
-  runOn(sim, horizonS, () => watch.look())
+  runOn(sim, horizonS, () => {
+    watch.look()
+    checkKnown(sim, known)
+  })
   return { sim, watch, wallMs: Math.round(performance.now() - started) }
 }
 
@@ -271,6 +276,7 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
   }
   const why = sim.ascOutageProblem(ascId, durationS)
   if (why) throw new StudyError(why, `${ascId}: ${WHY[why]}`)
+  checkKnown(sim, req.known)
   const fork = forkOf(sim)
   const { point } = fork
   const horizonS = req.horizonS ?? point.t + durationS + FOLLOW_UP_S
@@ -288,7 +294,7 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
     horizonS,
     policies: { A: 'none', B: 'outage', C: 'outage-and-divert' },
   }
-  const a = runArm(sim, horizonS, null)
+  const a = runArm(sim, horizonS, null, req.known)
   onProgress(1, 3, 'B')
   const b = runArm(fork.open(), horizonS, { ascId, durationS, divert: false })
   onProgress(2, 3, 'C')

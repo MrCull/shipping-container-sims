@@ -1,0 +1,20 @@
+/* Shared by the results of the what-if studies. */
+ul {
+  margin: 0;
+  padding-left: 1.2rem;
+  list-style: disc;
+}
+
+td.note b {
+  color: var(--tt-text);
+  font-weight: 650;
+}
+
+tr[data-verdict='improvement'] td.note b {
+  color: var(--tt-success);
+}
+
+tr[data-verdict='invalid'] td.note b,
+tr[data-verdict='incomplete'] td.note b {
+  color: var(--tt-warn);
+}
