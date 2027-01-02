@@ -61,7 +61,7 @@ Each smell reads *what it is* → *how to fix*; match it against the diff:
 
 ### 4. Spawn both sub-agents in parallel
 
-Issue both sub-agent calls together, in the foreground, and aggregate the reports they return.
+Issue both sub-agent calls together, in the foreground, and aggregate the reports they return. You can do nothing else until the slower one is back, so end both prompts with its **time limit**: "Report within 5 minutes. Put `timeout 60` before any test or probe you run, and try it on one small case first. A question that needs a longer run goes in the report as an open question, with the command."
 
 **Standards sub-agent prompt** should include:
 

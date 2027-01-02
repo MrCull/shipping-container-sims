@@ -1,5 +1,8 @@
 #!/bin/sh
-# Refuse a push whose newest commit says [skip ci] over older unmarked commits: GitHub would skip CI for all of them
-# (scripts/check-skip-ci-push.mjs). Installed in cloud sessions by .claude/hooks/session-start.sh
-# (git config core.hooksPath .githooks).
-exec node scripts/check-skip-ci-push.mjs
+# Two checks; installed in cloud sessions by .claude/hooks/session-start.sh (git config core.hooksPath .githooks).
+# 1. Refuse a push whose newest commit says [skip ci] over older unmarked commits: GitHub would skip CI for all of them
+#    (scripts/check-skip-ci-push.mjs).
+# 2. Refuse a push that breaks the Terminal Twin's two-second text and doc tests (scripts/push-tests.mjs).
+lines=$(cat)
+printf '%s\n' "$lines" | node scripts/check-skip-ci-push.mjs || exit 1
+printf '%s\n' "$lines" | node scripts/push-tests.mjs

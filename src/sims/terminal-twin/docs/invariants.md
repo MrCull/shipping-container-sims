@@ -78,7 +78,7 @@ below).
 | `hatch.lashing-teams` | only with `hatch.lashingTeams` (#661): per vessel no more teams at work than that, none free while a panel waits, none past the end of its work, no panel with two tasks, queue oldest first, nothing left when the vessel leaves. Test: `tests/lashing-teams.test.ts` | vessel, equipment | no |
 | `berth.no-overlap` | vessels on the quay (mooring, berthed, unmooring) lie within the quay and keep `berthGapM` apart | vessel | no |
 
-49 invariants. The seven `hatch.*` ones above `hatch.lashing-teams` are proven on tampered snapshots in `tests/hatch.test.ts`.
+The seven `hatch.*` ones above `hatch.lashing-teams` are proven on tampered snapshots in `tests/hatch.test.ts`.
 
 ## When checks run
 
