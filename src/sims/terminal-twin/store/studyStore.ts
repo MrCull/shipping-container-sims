@@ -1,4 +1,4 @@
-/** The what-if studies (#663, #664, #665): what is asked, the worker on its way and the answer. Apart from `twinStore.ts`: a study makes its own runs and never touches the one on screen. Nothing is saved. */
+/** The what-if studies (#663, #664, #665): what is asked, the worker on its way and the answer. Apart from `twinStore.ts`: a study makes its own runs and never touches the one on screen. Nothing is saved but how fast this computer was (`studyPace.ts`). */
 import { defineStore } from 'pinia'
 import { computed, markRaw, ref, shallowRef, toRaw } from 'vue'
 import { keepStudyPace, studyPace } from '../modules/studyPace'
@@ -103,7 +103,7 @@ export const useStudyStore = defineStore('terminal-twin-study', () => {
     const about = subject.value
     if (!run.value || !about || problem.value !== null) return null
     const { scenario, atS } = run.value
-    if (about.kind === 'cranes') return craneWork(scenario, transfer.value)
+    if (about.kind === 'cranes') return craneWork(scenario, about.vesselId, transfer.value)
     if (about.kind === 'outage') return outageEndS.value === null ? null : outageWork(scenario, atS, outageEndS.value)
     return file.value || !days.value ? null : forecastWork(scenario, days.value)
   })
@@ -184,8 +184,8 @@ export const useStudyStore = defineStore('terminal-twin-study', () => {
         }
         cancel()
         const scenario = run.value?.scenario
-        // the crane study may have needed fewer runs
-        if (planned !== null) keepPace(data.type === 'cranes' && scenario && progress.value ? progress.value.of * runWork(boxMoves(scenario)) : planned, scenario?.name)
+        // the crane study may have needed fewer runs, or shorter ones
+        if (planned !== null) keepPace(data.type === 'cranes' && scenario && progress.value ? progress.value.work * runWork(boxMoves(scenario)) : planned, scenario?.name)
         result.value = markRaw(data)
       }
       w.onerror = (e) => {

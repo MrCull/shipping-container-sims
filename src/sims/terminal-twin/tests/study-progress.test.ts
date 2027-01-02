@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fixtures } from '../scenario/fixtures'
 import { startRun } from '../study/common'
 import { runCraneStudy } from '../study/cranes'
-import { FEW_DAYS, USUAL_DAYS, craneRuns, durationOf, forecastWork, isLong, outageWork, startDays, timeLeft } from '../study/estimate'
+import { FEW_DAYS, USUAL_DAYS, craneRuns, craneWork, durationOf, forecastWork, isLong, outageWork, startDays, timeLeft } from '../study/estimate'
 import { evaluateForecasts } from '../study/forecast/evaluate'
 import { simulateForecasts } from '../study/forecast/simulate'
 import { runOutageStudy } from '../study/outage'
@@ -74,10 +74,30 @@ describe('the progress of a study', () => {
     expect(timeless(runCraneStudy(input))).toEqual(timeless(study))
   })
 
+  it('crane study: the run as it is, watched for a bay to move, is the run nobody watched', () => {
+    const plain = startRun(four, 2)
+    plain.runUntil({})
+    const known = { events: plain.eventLog().length, hash: plain.eventLogHash() }
+    expect(() => runCraneStudy({ scenario: four, seed: 2, vesselId: 'V001', transfer: true, known })).not.toThrow()
+    expect(() => runCraneStudy({ scenario: four, seed: 2, vesselId: 'V001', transfer: true, known: { ...known, hash: 'x' } })).toThrow()
+  })
+
+  it('crane study: a ship that comes late has shorter other runs', () => {
+    const all: StudyProgress[] = []
+    const late = presets['Small automated']()
+    runCraneStudy({ scenario: late, seed: 1, vesselId: late.vessels[late.vessels.length - 1].id, transfer: false }, (p) => all.push(p))
+    const end = all[all.length - 1]
+    expect(end.work).toBeLessThan(end.of - 0.5)
+    expect(craneWork(late, late.vessels[0].id, false)).toBeGreaterThan(craneWork(late, late.vessels[late.vessels.length - 1].id, false))
+  })
+
   it('crane study: no run is made for a bay that never changes cranes', () => {
-    const study = runCraneStudy({ scenario: fixtures['tracer-1sts-10-boxes'], seed: 1, vesselId: 'V001', transfer: true })
+    const all: StudyProgress[] = []
+    const study = runCraneStudy({ scenario: fixtures['tracer-1sts-10-boxes'], seed: 1, vesselId: 'V001', transfer: true }, (p) => all.push(p))
     expect(study.transfer?.status).toBe('no-opportunity')
     expect(study.arms).toEqual([])
+    // and the progress says so: one run, one run's work
+    expect(all[all.length - 1]).toMatchObject({ run: 1, of: 1, work: 1 })
   })
 
   it('outage study: three runs, and the time up to the stop belongs to the first', () => {
@@ -123,10 +143,10 @@ describe('the time a study takes', () => {
   it('grows with the work, and is a closer guess once measured on the same terminal', () => {
     const d = { fit: 1, calibration: 0, test: 2 }
     const guess = durationOf(forecastWork(lg, d), null)
-    // three days took 9 minutes in a browser
-    expect(guess.lowS).toBeLessThan(540)
-    expect(guess.highS).toBeGreaterThan(540)
-    const measured = durationOf(forecastWork(lg, d), { s: 1e-3, same: true })
+    // three days took 8 minutes in a browser
+    expect(guess.lowS).toBeLessThan(486)
+    expect(guess.highS).toBeGreaterThan(486)
+    const measured = durationOf(forecastWork(lg, d), { perWork: 1e-3, same: true })
     expect(measured.highS - measured.lowS).toBeLessThan(guess.highS - guess.lowS)
     expect(forecastWork(lg, { ...d, test: 4 })).toBeGreaterThan(forecastWork(lg, d))
     expect(outageWork(lg, 3600, 20_000)).toBeLessThan(outageWork(lg, 3600, 40_000))

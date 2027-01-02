@@ -122,18 +122,18 @@ describe('the crane study', () => {
       // at once, before the worker said a thing
       expect(get('step').text()).toBe('Getting ready')
       expect(has('plan')).toBe(false)
-      await tell({ type: 'progress', progress: { run: 1, of: 4, share: 0, step: { kind: 'control' } } })
+      await tell({ type: 'progress', progress: { run: 1, of: 4, work: 4, share: 0, step: { kind: 'control' } } })
       expect(get('step').text()).toBe('Run 1 of 4: the plan as it is')
       expect(get('left').text()).toMatch(/about .* left \(estimate\)/)
       vi.advanceTimersByTime(65_000)
       await nextTick()
       expect(get('elapsed').text()).toBe('1:05 gone')
-      await tell({ type: 'progress', progress: { run: 2, of: 4, share: 0.5, step: { kind: 'split', change: { kind: 'shift', bay: 2, fromStsId: 'STS01', toStsId: 'STS02' } } } })
+      await tell({ type: 'progress', progress: { run: 2, of: 4, work: 4, share: 0.5, step: { kind: 'split', change: { kind: 'shift', bay: 2, fromStsId: 'STS01', toStsId: 'STS02' } } } })
       expect(get('step').text()).toMatch(/^Run 2 of 4: Bay \d+ from STS01 to STS02$/)
       expect(get('step').attributes('role')).toBe('status')
       expect(get('left').text()).toContain('about 1 min')
       // fewer runs or not, never back
-      await tell({ type: 'progress', progress: { run: 2, of: 3, share: 0.4, step: { kind: 'transfer' } } })
+      await tell({ type: 'progress', progress: { run: 2, of: 3, work: 4, share: 0.4, step: { kind: 'transfer' } } })
       expect(get('share').text()).toBe('50% done')
       expect((w.get('progress').element as HTMLProgressElement).value).toBe(0.5)
       // the worker dies

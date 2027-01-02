@@ -144,6 +144,7 @@ function forecast(v: Values, onProgress: OnProgress): Result {
     if (v['peak-preset'] !== undefined) workloads.push({ name: 'peak', scenario: scenarioOf(v, v['peak-preset']) })
     data = simulateForecasts({ workloads, days: { fit: days[0], calibration: days[1], test: days[2] }, seed: number(v.seed, '--seed') ?? scenario.seed, horizonS: number(v.horizon, '--horizon') }, onProgress)
   }
+  notes.push(...(data.failed ?? []).map((f) => `Left out, its run broke a rule: ${f.shift}: ${f.why}`))
   const report = evaluateForecasts(data, minDays === undefined ? {} : { minDays })
   return { lines: [...formatForecastReport(report), ...notes], json: { report, data }, ok: true }
 }
@@ -159,8 +160,8 @@ const stepText = (s: StudyStep): string => {
 function progressLines(print: (line: string) => void): OnProgress {
   let last = ''
   return (p: StudyProgress) => {
-    const key = `${p.run} ${Math.floor(p.share * 10)}`
-    if (key !== last) print(`run ${p.run} of ${p.of}: ${stepText(p.step)}, ${Math.round(p.share * 100)}% done`)
+    const key = `${p.seed ?? ''} ${p.run} ${Math.floor(p.share * 10)}`
+    if (key !== last) print(`${p.seed === undefined ? '' : `seed ${p.seed}, `}run ${p.run} of ${p.of}: ${stepText(p.step)}, ${Math.round(p.share * 100)}% done`)
     last = key
   }
 }

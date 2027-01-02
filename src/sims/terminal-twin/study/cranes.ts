@@ -6,7 +6,7 @@
 import { ENGINE_VERSION, type BayTransfer, type BayTransferProblem, type ConflictWindow, type EngineEvent, type CranePlanReply, type CranePlanRequest, type CranePlanView, type Simulation, type TruckDraw, type TrucksFollowed } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { StudyError, checkKnown, digest, forkOf, ranClean, runOn, startRun, type Fork, type KnownRun, type RunPoint } from './common'
-import { StudyMeter, type OnProgress } from './progress'
+import { StudyMeter, boxMoves, partOf, type OnProgress } from './progress'
 import { craneAlternatives, ownerChanges, planKey, type CraneAlternative } from './craneAlternatives'
 
 export const MAX_REPLAYS = 3
@@ -309,7 +309,7 @@ function atDecision(fork: Fork, decision: Decision): Simulation {
 }
 
 /** The undisturbed run to its end, and the alternatives judged at its crane plan. Apart from the rest so that this long run is let go before the next one starts. */
-function runControl(input: CraneStudyInput, meter: StudyMeter): { fork: Fork; decision: Decision; earlierAsks: number; screened: ScreenedAlternative[]; ranked: Ranked[]; ran: RanArm; draws: readonly TruckDraw[]; transfer: TransferTrial | null } {
+function runControl(input: CraneStudyInput, meter: StudyMeter): { fork: Fork; decision: Decision; earlierAsks: number; screened: ScreenedAlternative[]; ranked: Ranked[]; ran: RanArm; draws: readonly TruckDraw[]; transfer: TransferTrial | null; rest: number } {
   const started = performance.now()
   const { scenario, seed, vesselId, horizonS } = input
   const sim = startRun(scenario, seed)
@@ -317,6 +317,9 @@ function runControl(input: CraneStudyInput, meter: StudyMeter): { fork: Fork; de
   const { decision, earlierAsks } = toCranePlan(sim, vesselId, horizonS, tick)
   const { request, reply } = decision
   const fork = forkOf(sim)
+  // the other runs start here, so each is this much of a whole one
+  const rest = 1 - partOf(sim, boxMoves(scenario), horizonS)
+  meter.plan([1, ...Array<number>(MAX_REPLAYS + (input.transfer ? 1 : 0)).fill(rest)])
   sim.recordTrucks()
   const rail = new Map(request.cranes.map((c) => [c.stsId, c.railIndex]))
   const estimateOf = (r: CranePlanReply): PlanEstimate | null =>
@@ -354,7 +357,7 @@ function runControl(input: CraneStudyInput, meter: StudyMeter): { fork: Fork; de
   const found = transfer && nextTransfer(sim, input, transfer, each)
   if (transfer && found) transfer.status = 'transferred'
   runOn(sim, horizonS, each)
-  return { fork, decision, earlierAsks, screened, ranked, ran: measure(sim, vesselId, { id: 'control', change: 'control', estimate }, null, started), draws: sim.truckRecord(), transfer }
+  return { fork, decision, earlierAsks, screened, ranked, ran: measure(sim, vesselId, { id: 'control', change: 'control', estimate }, null, started), draws: sim.truckRecord(), transfer, rest }
 }
 
 /** One other split, put in at the crane plan. */
@@ -372,12 +375,12 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
   const { scenario, seed, vesselId, horizonS } = input
   if (!scenario.vessels.some((v) => v.id === vesselId)) throw new StudyError('unknown-vessel', `no ship ${vesselId} in this scenario`)
   const meter = new StudyMeter(onProgress, Array(1 + MAX_REPLAYS + (input.transfer ? 1 : 0)).fill(1))
-  const { fork, decision, earlierAsks, screened, ranked, ran: control, draws, transfer: seen } = runControl(input, meter)
+  const { fork, decision, earlierAsks, screened, ranked, ran: control, draws, transfer: seen, rest } = runControl(input, meter)
   const compared = (ran: RanArm): CraneStudy['arms'][number] => ({ ...ran.arm, comparison: compareArm(control.arm, ran.arm, sameTrucks(control, ran)) })
   const arms: CraneStudy['arms'] = []
   const chosen = rankAlternatives(ranked.filter((r) => !input.only || r.alternative.change.kind === input.only)).slice(0, MAX_REPLAYS)
   const movesBay = seen?.status === 'transferred'
-  meter.plan(Array(1 + chosen.length + (movesBay ? 1 : 0)).fill(1))
+  meter.plan([1, ...Array<number>(chosen.length + (movesBay ? 1 : 0)).fill(rest)])
   for (const best of chosen) {
     arms.push(compared(runAlternative(input, fork, decision, draws, best, (sim) => meter.run(1 + arms.length, { kind: 'split', change: best.alternative.change }, sim, horizonS))))
     ;(screened.find((s) => s.id === best.alternative.id) as ScreenedAlternative).status = 'replayed'

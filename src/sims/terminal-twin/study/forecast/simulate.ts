@@ -104,15 +104,13 @@ export function simulateForecasts(input: ForecastStudyInput, onProgress: OnProgr
   const metaOf = ({ id, name, group, n, day, demand }: PlannedDay): ShiftMeta => ({ id, group, day: demand, workload: name, layout: layoutOf(day), seed: seed + n, configDigest: digest(day) })
   // in the order of the plan, whatever order they ran in
   const soFar = (): ForecastData => {
-    const done = plan.filter((p) => ran.has(p))
-    const good = done.flatMap((p) => {
-      const r = ran.get(p) as CapturedShift | { why: string }
-      return 'why' in r ? [] : [{ p, r }]
-    })
-    const failed = done.flatMap((p) => {
-      const r = ran.get(p) as CapturedShift | { why: string }
-      return 'why' in r ? [{ shift: p.id, why: r.why }] : []
-    })
+    const good: { p: PlannedDay; r: CapturedShift }[] = []
+    const failed: NonNullable<ForecastData['failed']> = []
+    for (const p of plan) {
+      const r = ran.get(p)
+      if (r && 'why' in r) failed.push({ shift: p.id, why: r.why })
+      else if (r) good.push({ p, r })
+    }
     return {
       study: workloads.map((w) => w.scenario.name).join(' + '),
       basis: 'simulated',

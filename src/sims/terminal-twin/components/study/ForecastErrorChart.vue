@@ -8,7 +8,7 @@ import type { ForecastReport, ForecastScore } from '../../study/forecast/evaluat
 const props = defineProps<{ report: ForecastReport; scores: ForecastScore[] }>()
 const { span, signed, num } = useStudyText()
 
-const SCALES_S = [300, 600, 1200, 1800, 3600, 7200, 14_400, 21_600, 28_800, 43_200, 86_400]
+const SCALES_S = [300, 600, 1200, 1800, 3600, 7200, 14_400, 21_600, 28_800, 43_200, 64_800, 86_400]
 /** Marks lie on a few lines under each other, so that equal errors do not hide one another. */
 const LINES = 5
 
@@ -29,7 +29,9 @@ const x = (s: number): string => `${50 + (s / scaleS.value) * 50}%`
 const ticks = computed(() => [-1, -0.5, 0, 0.5, 1].map((f) => ({ f, text: f === 0 ? t('study.forecast.chart.zero') : signed(f * scaleS.value) })))
 const name = (s: ForecastScore): string => t('study.forecast.chart.row', { by: t(`study.forecast.by.${s.predictor}`), at: t(`study.forecast.at.${s.checkpoint}`) })
 const middle = (s: ForecastScore): string => (s.medianS === null ? t('study.forecast.chart.none') : t('study.forecast.chart.middle', { time: signed(s.medianS) }))
-const open = (s: ForecastScore): string => (s.unfinished > 0 ? tCount('study.forecast.chart.open', s.unfinished, { n: num(s.unfinished) }) : '')
+/** The ships without a mark. */
+const open = (s: ForecastScore): string =>
+  [s.unfinished > 0 ? tCount('study.forecast.chart.open', s.unfinished, { n: num(s.unfinished) }) : '', s.missing > 0 ? tCount('study.forecast.chart.missing', s.missing, { n: num(s.missing) }) : ''].filter(Boolean).join(', ')
 const words = ({ s, band, inside }: (typeof rows.value)[number]): string =>
   [tCount('study.forecast.chart.ships', s.calls, { n: num(s.calls) }), middle(s), band ? t('study.forecast.chart.inside', { n: num(inside), of: num(s.ranges), from: signed(band.lowS), to: signed(band.highS) }) : '', open(s)].filter(Boolean).join(', ')
 const markText = (m: { id: string; errorS: number }): string => `${m.id}: ${m.errorS === 0 ? t('study.forecast.chart.zero') : t(m.errorS > 0 ? 'study.cranes.later' : 'study.cranes.earlier', { time: span(m.errorS) })}`
@@ -79,7 +81,7 @@ const markText = (m: { id: string; errorS: number }): string => `${m.id}: ${m.er
           :style="{ left: x(r.s.medianS) }"
         />
       </span>
-      <span class="when">{{ middle(r.s) }}<small v-if="r.s.unfinished">{{ open(r.s) }}</small></span>
+      <span class="when">{{ middle(r.s) }}<small v-if="open(r.s)">{{ open(r.s) }}</small></span>
     </div>
     <div
       class="row axis"
@@ -89,7 +91,7 @@ const markText = (m: { id: string; errorS: number }): string => `${m.id}: ${m.er
         v-for="k in ticks"
         :key="k.f"
         :class="{ half: Math.abs(k.f) === 0.5 }"
-        :style="{ left: `${50 + k.f * 50}%`, transform: `translateX(${-50 - k.f * 50}%)` }"
+        :style="{ left: `${50 + k.f * 50}%`, transform: `translateX(${-50 - Math.trunc(k.f) * 50}%)` }"
       >{{ k.text }}</span></span>
     </div>
   </figure>

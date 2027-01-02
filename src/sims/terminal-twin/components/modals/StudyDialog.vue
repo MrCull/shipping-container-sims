@@ -180,7 +180,7 @@ function download(name: string, content: unknown): void {
           </p>
         </template>
         <div
-          v-if="plan && !c.running && !c.result"
+          v-if="plan && !c.running"
           class="plan"
           data-testid="tt-study-plan"
         >

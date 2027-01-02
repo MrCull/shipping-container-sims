@@ -46,6 +46,6 @@ export function summariseSeeds(studies: readonly CraneStudy[]): CraneSeedSummary
 
 export function runCraneSeeds(input: Omit<CraneStudyInput, 'seed'>, seeds: readonly number[], onProgress: OnProgress = () => {}): CraneSeedStudy {
   if (seeds.length === 0 || new Set(seeds).size !== seeds.length) throw new StudyError('bad-seeds', 'give different seeds')
-  const studies = seeds.map((seed, i) => runCraneStudy({ ...input, seed }, (p) => onProgress({ ...p, run: i * p.of + p.run, of: seeds.length * p.of, share: (i + p.share) / seeds.length })))
+  const studies = seeds.map((seed, i) => runCraneStudy({ ...input, seed }, (p) => onProgress({ ...p, seed, share: (i + p.share) / seeds.length })))
   return { kind: 'crane-seeds', studies, summary: summariseSeeds(studies) }
 }

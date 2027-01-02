@@ -98,6 +98,12 @@ pnpm run tt:study forecast --preset "TTI Algeciras, peak day" --moves-scale 0.3 
 Each JSON file has the split by day, the rates, the offsets and every ship. Runtime: 15 minutes for the normal days and 45 for the peak days, next
 to other work.
 
+### London Gateway in a browser (2 January 2027)
+
+Normal day, 1 day to learn the rate and 2 to judge, run from the app in headless Chromium (#685): finished in 8 min 6 s, the page at
+about 2.5 GB. All 8 ships were done later than the crane plan first said: the middle one 1 h 46 min, the worst about 13 h. The
+usual rate was off the other way, by 2 h 22 min for the middle ship, but it was learned from one day. Two days judge nothing finely.
+
 ## Limits
 
 - Few seeds for the cranes, one run for the outage.

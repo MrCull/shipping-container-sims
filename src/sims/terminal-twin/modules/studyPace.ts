@@ -18,8 +18,8 @@ function read(): Record<string, unknown> {
 /** Of this terminal, else of the last study on any other; null before the first. */
 export function studyPace(terminal: string): Pace | null {
   const kept = read()
-  if (sound(kept[terminal])) return { s: kept[terminal], same: true }
-  return sound(kept[LAST]) ? { s: kept[LAST], same: false } : null
+  if (sound(kept[terminal])) return { perWork: kept[terminal], same: true }
+  return sound(kept[LAST]) ? { perWork: kept[LAST], same: false } : null
 }
 
 export function keepStudyPace(terminal: string, secondsPerWork: number): void {

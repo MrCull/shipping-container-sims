@@ -18,6 +18,10 @@ export interface StudyProgress {
   of: number
   /** Of all the work, 0 to 1. Never goes back. */
   share: number
+  /** All the work, where a first run of its own weight counts as 1: 2.5 = two and a half such runs. */
+  work: number
+  /** With several seeds, the one this run belongs to; `run` and `of` then count within it. */
+  seed?: number
   step: StudyStep
 }
 export type OnProgress = (p: StudyProgress) => void
@@ -31,13 +35,14 @@ export const boxMoves = (s: ScenarioConfig): number =>
   s.vessels.reduce((n, v) => n + v.discharge + v.load + v.transshipment + (v.empties ?? []).reduce((k, r) => k + r.count, 0), 0)
 
 /** Share of a run that is over: by its moves or by its clock, whichever is further. */
-function partOf(sim: Simulation, moves: number, horizonS: number | undefined): number {
+export function partOf(sim: Simulation, moves: number, horizonS: number | undefined): number {
   const endS = Math.min(horizonS ?? Infinity, sim.config.endConditions.simDurationS ?? Infinity)
   return Math.min(1, Math.max(moves > 0 ? sim.query.completed().moves / moves : 0, sim.now / endS))
 }
 
 export class StudyMeter {
   private share = 0
+  private at: { run: number; step: StudyStep } | null = null
 
   /** `weights`: the work of each run, in any unit. */
   constructor(
@@ -47,20 +52,29 @@ export class StudyMeter {
     private readonly everyEvents = EVERY_EVENTS,
   ) {}
 
-  /** There turn out to be other runs to make. */
+  /** There turn out to be other runs to make, or smaller ones. */
   plan(weights: number[]): void {
     this.weights = weights
+    this.say()
+  }
+
+  private total(): number {
+    return this.weights.reduce((a, b) => a + b, 0)
+  }
+
+  private say(): void {
+    if (this.at) this.tell({ ...this.at, of: this.weights.length, share: this.share, work: this.total() / this.weights[0] })
   }
 
   /** Run `i` (from 0) starts, from where `sim` stands. Tells so at once; call what comes back after every event. */
   run(i: number, step: StudyStep, sim: Simulation, horizonS?: number): () => void {
     const moves = boxMoves(sim.config)
     const from = partOf(sim, moves, horizonS)
+    this.at = { run: i + 1, step }
     const say = (part: number): void => {
-      const all = this.weights.reduce((a, b) => a + b, 0)
       const before = this.weights.slice(0, i).reduce((a, b) => a + b, 0)
-      this.share = Math.max(this.share, Math.min(1, (before + this.weights[i] * part) / all))
-      this.tell({ run: i + 1, of: this.weights.length, share: this.share, step })
+      this.share = Math.max(this.share, Math.min(1, (before + this.weights[i] * part) / this.total()))
+      this.say()
     }
     say(0)
     let events = 0
