@@ -655,13 +655,21 @@ Did another setting really lead to another choice? **Compare event logs**, on th
 
 ### What-if studies
 
-Three questions about the run on screen. Each is worked out in the background on a copy, and your own run stays as it is. **Stop** or closing the window ends it. **Save the result (JSON)** keeps the figures. On a large terminal a study takes minutes.
+Three questions about the run on screen. Each is worked out in the background on a copy, and your own run stays as it is. **Save the result (JSON)** keeps the figures.
+
+Before you press **Run it**, the window says how many runs it will make, what you get, and roughly how long it takes. A large terminal takes minutes for every run. The first time that is a guess. After one study of a terminal, it goes by how fast your computer was.
+
+While it runs, you see what is being run, how far it is, the time gone and an estimate of the time left. **Stop** or closing the window ends it.
 
 **Try other crane splits**, in the [crane plan](#crane-plan) of a ship:
 
 - It goes back to the moment the ship got its cranes, moves one bay to a neighbour or leaves one crane out, and runs the three most promising plans to the end, beside the run as it was.
 - With **Also try one bay that changes cranes during the work** it also tries one change halfway.
-- A plan is only **Better** if this ship is done earlier and no ship leaves later. The estimates before the run are too early on a busy quay: go by the runs.
+- Every plan gets the same ships and the same trucks at the same times. A truck whose box is not in the yard yet takes another one.
+- **When the ship is done** sets the plans side by side, with a dashed line for the plan as it is. Click a split to see it below.
+- **What each crane does** shows, for the plan as it is and the split you picked, which bay each crane works when. Red stripes mean that it stands still for the crane beside it. The bay that changes cranes has a dark outline.
+- **When the ships leave** shows what the split does to every ship. **All figures** opens the table.
+- A plan is only **Better** if this ship is done earlier and no ship leaves later. Each plan is run once, so a few minutes either way can be chance. The estimates in the table are too early on a busy quay: go by the runs.
 
 **What if this crane stops?**, on the page of a yard crane that shares its block with another:
 
@@ -674,7 +682,9 @@ Three questions about the run on screen. Each is worked out in the background on
 - It takes two forecasts of every ship, when it gets its cranes and an hour later, and compares them with what came of it. Beside them stands the plain way: moves still to do, at the usual pace.
 - The days are made up from your scenario, with other ship sizes and arrival times. That shows how well the forecast knows the simulator, not a real terminal.
 - Or choose a **shift file** of your own. It is read on your computer and sent nowhere. Use made-up ids. **Save an example file** shows what it looks like. Terminal Twin can judge such a file, but not start a run from it.
-- **Inside the 80% range** should be near 80%. The range needs at least 20 days to learn from.
+- The chart has a mark for every judged ship. Left of the line it was done earlier than forecast, right of it later. The shaded range should hold 80% of the ships, and a diamond is a ship outside it.
+- The range needs at least 20 days to learn from. On a large terminal that takes hours, so there the window starts with fewer days and no range. Put in more days if you have the time.
+- **Stop** keeps the days that are done, as soon as one of them can be judged, and says how many the result rests on.
 
 ## Event feed and breakpoints
 

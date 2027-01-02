@@ -66,4 +66,6 @@ export interface ForecastData {
   forecasts: ForecastRow[]
   skipped: SkippedForecast[]
   outcomes: ForecastOutcome[]
+  /** Made-up days whose run broke a rule: their ships are left out. Absent when there are none. */
+  failed?: { shift: string; why: string }[]
 }

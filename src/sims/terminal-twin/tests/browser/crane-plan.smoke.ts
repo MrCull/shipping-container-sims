@@ -114,7 +114,7 @@ test('studies: another crane split, tried in a worker from the crane plan, leave
   await page.getByTestId('tt-bay-mode-crane-plan').click()
   await page.getByTestId('tt-crane-plan-study').click()
   await page.getByTestId('tt-study-start').click()
-  await expect(page.getByTestId('tt-study-finding')).toBeVisible({ timeout: 20_000 }) // five short runs in the worker
+  await expect(page.getByTestId('tt-study-finding')).toBeVisible({ timeout: 20_000 }) // four short runs in the worker
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('tt-study-finding')).toBeHidden()
   await expect(page.getByTestId('tt-crane-plan')).toBeVisible()

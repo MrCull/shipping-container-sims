@@ -58,7 +58,7 @@ import type {
   SimState,
   TruckLeg,
   TruckPlannedEvent,
-  TruckState,
+  TruckState, TruckScript,
   TruckStatus,
   VesselSlotState,
 } from '../state'
@@ -410,8 +410,18 @@ function drawTransaction(ctx: EngineContext, forced: TruckTransactionKind | unde
   return { transaction: drawn, fallback: total === 0 && Object.values(landsideOf(ctx.config).mix).some((w) => (w ?? 0) > 0) }
 }
 
-/** Build the legs of a transaction at `ctx.state.now`, creating the boxes that ride in and claiming the ones that leave. */
-function makeLegs(ctx: EngineContext, truck: string, transaction: TruckTransactionKind): TruckLeg[] {
+/** What-if studies (#663): the box this truck came for in the other run. When it is not there, one that no later truck of that run comes for. */
+function followedBox(script: TruckScript, candidates: ContainerState[], draw: (list: ContainerState[]) => ContainerState): ContainerState | undefined {
+  const own = script.draws[script.at].picks
+  const same = candidates.find((c) => own.includes(c.id))
+  if (same) return same
+  const later = new Set(script.draws.slice(script.at + 1).flatMap((d) => d.picks))
+  const free = candidates.filter((c) => !later.has(c.id))
+  return free.length > 0 ? draw(free) : undefined
+}
+
+/** Build the legs of a transaction at `ctx.state.now`, creating the boxes that ride in and claiming the ones that leave (`followed`: as the truck of another run did, if it can be had). */
+function makeLegs(ctx: EngineContext, truck: string, transaction: TruckTransactionKind, followed?: TruckScript): TruckLeg[] {
   const { state } = ctx
   const rng = () => landsideRandom(state)
   const legs: TruckLeg[] = []
@@ -450,7 +460,9 @@ function makeLegs(ctx: EngineContext, truck: string, transaction: TruckTransacti
   }
   const pick = (purpose: 'import' | 'empty') => {
     const candidates = eligiblePickups(state, purpose === 'import')
-    const box = candidates[Math.min(candidates.length - 1, Math.floor(rng() * candidates.length))]
+    const draw = (list: ContainerState[], r: number): ContainerState => list[Math.min(list.length - 1, Math.floor(r * list.length))]
+    const r = rng()
+    const box = (followed && followedBox(followed, candidates, (list) => draw(list, r))) ?? draw(candidates, r)
     box.truckClaim = truck
     legs.push({ kind: 'pick', purpose, containerId: box.id, done: false })
   }
@@ -1637,11 +1649,23 @@ export const landsideReactors: ReactorMap = {
   TruckArrivalDue: (e, ctx) => {
     const { state } = ctx
     const ls = landside(state)
-    const plan = drawTransaction(ctx, e.payload.transaction)
+    const script = ls.truckScript
+    const same = script?.draws[script.at]
+    // its export still comes when the import it was to take back is not there
+    const errand = same?.transaction === 'dual' && !feasibleKinds(ctx).dual ? 'dropExport' : same?.transaction
+    const plan = drawTransaction(ctx, errand ?? e.payload.transaction)
+    if (same) ls.rngState = same.rngState
+    const rngState = ls.rngState
     const booking = bookingOf(state, e.payload.appointmentId)
     if (booking) booking.arrivedAtS = e.t
     const id = truckId(++ls.nextTruck)
-    const legs = makeLegs(ctx, id, plan.transaction)
+    const legs = makeLegs(ctx, id, plan.transaction, same && script)
+    const picks = legs.filter((l) => l.kind === 'pick').map((l) => l.containerId)
+    if (script && same) {
+      script.at++
+      if (plan.transaction !== same.transaction) script.otherErrand++
+      else if (picks.some((p) => !same.picks.includes(p))) script.otherBox++
+    }
     const graph = graphOf(ctx)
     const truck: TruckState = {
       id,
@@ -1700,9 +1724,11 @@ export const landsideReactors: ReactorMap = {
     })
     // the next arrival of the Poisson process (scripted trucks were scheduled at the start)
     if (e.payload.transaction === undefined && !landsideOf(ctx.config).appointments) {
-      const next = nextPoissonArrival(ctx, e.t)
+      const drawn = nextPoissonArrival(ctx, e.t)
+      const next = same?.nextS === undefined ? drawn : same.nextS
       if (next !== null) ctx.schedule('TruckArrivalDue', next, {}, {})
-    }
+      ls.truckRecord?.push({ transaction: plan.transaction, picks, rngState, nextS: next })
+    } else ls.truckRecord?.push({ transaction: plan.transaction, picks, rngState })
   },
 
   TruckArrived: (e, ctx) => {

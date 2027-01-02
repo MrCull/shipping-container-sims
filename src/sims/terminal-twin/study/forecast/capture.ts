@@ -30,7 +30,7 @@ export function openWork(sim: Simulation, vesselId: string): { remainingMoves: n
  * Runs the shift to `horizonS` (or its end) and takes both forecasts of every ship. The run stops early once every ship's
  * work is done: nothing later changes a row.
  */
-export function captureShift(sim: Simulation, shift: string, horizonS?: number): CapturedShift {
+export function captureShift(sim: Simulation, shift: string, horizonS?: number, tick: () => void = () => {}): CapturedShift {
   const out: CapturedShift = { forecasts: [], skipped: [], outcomes: [] }
   const calls = sim.config.vessels.map((v) => v.id)
   const committedAt = new Set<string>()
@@ -56,6 +56,7 @@ export function captureShift(sim: Simulation, shift: string, horizonS?: number):
     const { reason } = sim.runUntil({
       ...(next < Infinity ? { time: next } : {}),
       predicate: (ev) => {
+        tick()
         // the plan stands once the reply was taken; a ship that gets no cranes yet is asked for again later
         if (ev.type === 'DecisionResolved' && ev.payload.decisionPoint === 'cranePlan') {
           const { request, reply } = ev.payload

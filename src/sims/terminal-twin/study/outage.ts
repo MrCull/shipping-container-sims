@@ -5,7 +5,8 @@
  */
 import { ENGINE_VERSION, type AscOutageProblem, type AscOutageView, type Simulation } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
-import { StudyError, checkKnown, digest, forkOf, quantile, ranClean, replayTo, runOn, startRun, type KnownRun, type OnProgress, type RunPoint, hasPairedTrucks } from './common'
+import { StudyError, checkKnown, digest, forkOf, quantile, ranClean, replayTo, runOn, startRun, type KnownRun, type RunPoint, hasPairedTrucks } from './common'
+import { StudyMeter, boxMoves, type OnProgress, type StudyStep } from './progress'
 import { RECOVERY_HOLD_S, RECOVERY_JOBS, excessJobSeconds, queueRecoveryS, type QueueStep, valueAt } from './queue'
 
 export const OUTAGE_INPUT_FORMAT = 'terminal-twin-outage-study'
@@ -183,13 +184,14 @@ interface RanArm {
   wallMs: number
 }
 
-function runArm(sim: Simulation, horizonS: number, stop: { ascId: string; durationS: number; divert: boolean } | null, known?: KnownRun): RanArm {
+function runArm(sim: Simulation, horizonS: number, stop: { ascId: string; durationS: number; divert: boolean } | null, tick: () => void, known?: KnownRun): RanArm {
   const started = performance.now()
   const watch = new Watch(sim)
   if (stop) sim.inject('AscOutageRequested', sim.now, { equipment: [stop.ascId] }, stop)
   runOn(sim, horizonS, () => {
     watch.look()
     checkKnown(sim, known)
+    tick()
   })
   const ran: RanArm = {
     hash: sim.eventLogHash(),
@@ -228,7 +230,6 @@ function measure(id: ArmId, scenario: ScenarioConfig, ran: RanArm, from: number,
     inside.delete(truckId)
     if (t > from) visits.push(t - at)
   }
-  const calls = scenario.vessels.reduce((n, v) => n + v.discharge + v.load + v.transshipment + (v.empties ?? []).reduce((k, r) => k + r.count, 0), 0)
   return {
     id,
     hash: ran.hash,
@@ -243,7 +244,7 @@ function measure(id: ArmId, scenario: ScenarioConfig, ran: RanArm, from: number,
     queue: watch.queue,
     blockQueues: watch.blocks,
     moves: valueAt(watch.moves, cutoffS) - valueAt(watch.moves, from),
-    shipBoxesLeft: calls - valueAt(watch.moves, cutoffS),
+    shipBoxesLeft: boxMoves(scenario) - valueAt(watch.moves, cutoffS),
     yardJobsLeft: valueAt(watch.jobs, cutoffS),
     downtimeS: backS === null || stoppedAtS === null ? 0 : Math.max(0, Math.min(backS, cutoffS) - stoppedAtS),
     partnerBlockedS: excessJobSeconds([], watch.blocked, from, cutoffS),
@@ -280,10 +281,11 @@ const MEASURES: [OutageMeasure, 'higher' | 'lower', (a: OutageArm) => number | n
 const minus = (x: number | null, y: number | null): number | null => (x === null || y === null ? null : x - y)
 
 /** A run that stands at the moment of the request, where the stop can be asked for. */
-function standAt({ scenario, seed, ascId, at, known }: OutageRequest, durationS: number): Simulation {
-  const sim = typeof at === 'number' ? startRun(scenario, seed) : replayTo(scenario, seed, at)
+function standAt({ scenario, seed, ascId, at, known }: OutageRequest, durationS: number, watch: (sim: Simulation) => () => void): Simulation {
+  const sim = typeof at === 'number' ? startRun(scenario, seed) : replayTo(scenario, seed, at, watch)
   if (typeof at === 'number') {
-    const { reason } = sim.runUntil({ time: at })
+    const tick = watch(sim)
+    const { reason } = sim.runUntil({ time: at, predicate: () => (tick(), false) })
     // ended exactly there is too late as well: nothing follows
     if (!(at >= 0) || reason === 'ended' || reason === 'failed' || sim.now < at) throw new StudyError('not-reached', `the run ends at ${Math.round(sim.now)} s, before the moment asked for (${at} s)`)
   }
@@ -298,8 +300,13 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
   const { scenario, seed, ascId } = req
   const durationS = req.durationS ?? DEFAULT_OUTAGE_S
   if (!hasPairedTrucks(scenario)) throw new StudyError('random-trucks', 'the trucks of this scenario come at random, drawn from what the yard then holds: the runs would not get the same trucks. Use a scenario with booked trucks.')
-  onProgress(0, 3, 'A')
-  let sim: Simulation | null = standAt(req, durationS)
+  const askedS = typeof req.at === 'number' ? req.at : req.at.t
+  const endS = req.horizonS ?? askedS + durationS + FOLLOW_UP_S
+  // the first run also covers the time up to the stop
+  const meter = new StudyMeter(onProgress, [endS, endS - askedS, endS - askedS].map((s) => Math.max(1, s)))
+  const run = (i: number, arm: ArmId) => (s: Simulation) => meter.run(i, { kind: 'outage', arm } satisfies StudyStep, s, endS)
+  let tickA = (): void => {}
+  let sim: Simulation | null = standAt(req, durationS, (s) => (tickA = run(0, 'A')(s)))
   const fork = forkOf(sim)
   const { point } = fork
   const horizonS = req.horizonS ?? point.t + durationS + FOLLOW_UP_S
@@ -317,13 +324,15 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
     horizonS,
     policies: { A: 'none', B: 'outage', C: 'outage-and-divert' },
   }
-  const a = runArm(sim, horizonS, null, req.known)
+  const a = runArm(sim, horizonS, null, tickA, req.known)
   // eslint-disable-next-line no-useless-assignment -- lets its events go before the next run: a large day is some GB
   sim = null
-  onProgress(1, 3, 'B')
-  const b = runArm(fork.open(), horizonS, { ascId, durationS, divert: false })
-  onProgress(2, 3, 'C')
-  const c = runArm(fork.open(), horizonS, { ascId, durationS, divert: true })
+  const from = (i: number, arm: ArmId, divert: boolean): RanArm => {
+    const s = fork.open()
+    return runArm(s, horizonS, { ascId, durationS, divert }, run(i, arm)(s))
+  }
+  const b = from(1, 'B', false)
+  const c = from(2, 'C', true)
   const cutoffS = Math.min(a.endedAtS, b.endedAtS, c.endedAtS)
   const arms = { A: measure('A', scenario, a, point.t, cutoffS), B: measure('B', scenario, b, point.t, cutoffS), C: measure('C', scenario, c, point.t, cutoffS) }
   for (const arm of [arms.B, arms.C]) {
@@ -337,7 +346,6 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
   if (all.some((x) => x.demand !== arms.A.demand)) problems.push('demand-differs')
   if (arms.B.recovery?.status === 'not-observed') problems.push('not-observed')
   else if (arms.B.stoppedAtS !== arms.C.stoppedAtS || arms.B.repairedAtS !== arms.C.repairedAtS) problems.push('stop-differs')
-  onProgress(3, 3, 'done')
   return {
     kind: 'outage',
     input,

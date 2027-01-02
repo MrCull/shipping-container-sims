@@ -1,6 +1,7 @@
 /** The crane study on several seeds (#663): the same change, paired with its own control on each seed. */
 import { meanCi, type MeanCi } from '../experiment/statistics'
-import { StudyError, type OnProgress } from './common'
+import { StudyError } from './common'
+import type { OnProgress } from './progress'
 import { runCraneStudy, type CraneStudy, type CraneStudyInput, type CraneVerdict } from './cranes'
 
 export interface CraneSeedSummary {
@@ -45,6 +46,6 @@ export function summariseSeeds(studies: readonly CraneStudy[]): CraneSeedSummary
 
 export function runCraneSeeds(input: Omit<CraneStudyInput, 'seed'>, seeds: readonly number[], onProgress: OnProgress = () => {}): CraneSeedStudy {
   if (seeds.length === 0 || new Set(seeds).size !== seeds.length) throw new StudyError('bad-seeds', 'give different seeds')
-  const studies = seeds.map((seed, i) => runCraneStudy({ ...input, seed }, (done, of, label) => onProgress(i * of + done, seeds.length * of, `seed ${seed}, ${label}`)))
+  const studies = seeds.map((seed, i) => runCraneStudy({ ...input, seed }, (p) => onProgress({ ...p, seed, share: (i + p.share) / seeds.length })))
   return { kind: 'crane-seeds', studies, summary: summariseSeeds(studies) }
 }

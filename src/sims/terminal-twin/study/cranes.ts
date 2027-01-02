@@ -3,9 +3,10 @@
  * control), up to three other splits put in at the ship's own crane plan, and one bay that changes cranes during the work.
  * Every arm is a run of its own that goes on from the control as it stood when the plan was made, checked to be just that.
  */
-import { ENGINE_VERSION, type BayTransfer, type BayTransferProblem, type ConflictWindow, type EngineEvent, type CranePlanReply, type CranePlanRequest, type CranePlanView, type Simulation } from '../engine'
+import { ENGINE_VERSION, type BayTransfer, type BayTransferProblem, type ConflictWindow, type EngineEvent, type CranePlanReply, type CranePlanRequest, type CranePlanView, type Simulation, type TruckDraw, type TrucksFollowed } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
-import { StudyError, checkKnown, digest, forkOf, hasPairedTrucks, ranClean, runOn, startRun, type Fork, type KnownRun, type OnProgress, type RunPoint } from './common'
+import { StudyError, checkKnown, digest, forkOf, ranClean, runOn, startRun, type Fork, type KnownRun, type RunPoint } from './common'
+import { StudyMeter, boxMoves, partOf, type OnProgress } from './progress'
 import { craneAlternatives, ownerChanges, planKey, type CraneAlternative } from './craneAlternatives'
 
 export const MAX_REPLAYS = 3
@@ -47,11 +48,20 @@ export interface RailWaitSpell {
   toS: number
 }
 
+/** A stretch of one crane's time at the ship: at work in a bay, or standing still for a neighbour. In between it has no work, or is on its way. */
+export interface LaneSpan {
+  kind: 'work' | 'wait'
+  /** Internal index; null = between two bays. */
+  bay: number | null
+  fromS: number
+  toS: number
+}
+
 export interface CraneArm {
   id: string
   change: 'control' | CraneAlternative['change'] | { kind: 'transfer'; transfer: BayTransfer; atS: number }
   /** Cranes in rail order with their bays. */
-  cranes: { stsId: string; bays: number[] }[]
+  cranes: { stsId: string; bays: number[]; spans: LaneSpan[] }[]
   /** At the moment of the change; null when the arm has none. */
   estimate: PlanEstimate | null
   /** End of the ship's last required package, to full precision; null when it did not get that far. */
@@ -62,6 +72,8 @@ export interface CraneArm {
   railWaitS: number
   gantryM: number
   worstWait: RailWaitSpell | null
+  /** The control's trucks, sent in this run too at the same times: null for the control. */
+  trucks: TrucksFollowed | null
   moves: number
   /** Packages of the ship not complete. */
   outstanding: number
@@ -74,7 +86,7 @@ export interface CraneArm {
   wallMs: number
 }
 
-export type CraneVerdict = 'improvement' | 'trade-off' | 'tie' | 'no-gain' | 'other-trucks' | 'incomplete' | 'invalid'
+export type CraneVerdict = 'improvement' | 'trade-off' | 'tie' | 'no-gain' | 'incomplete' | 'invalid'
 
 export interface ArmComparison {
   verdict: CraneVerdict
@@ -113,7 +125,7 @@ export interface CraneStudy {
   point: RunPoint
   /** The plan request it answered: its number, contract version, and the cranes and work offered. */
   decision: { correlationId: string; version: number; offered: string; earlierAsks: number }
-  /** `calibrated`: the terminal's measured pace; `nominal`: textbook cycles, no waiting. */
+  /** `calibrated`: the terminal's measured pace; `nominal`: textbook cycles, no waits for boxes. */
   basis: 'calibrated' | 'nominal'
   screened: ScreenedAlternative[]
   control: CraneArm
@@ -128,29 +140,17 @@ const planEnd = (view: CranePlanView): PlanEstimate | null => {
   return ends.length > 0 && Number.isFinite(finishS) ? { finishS, conflictS: view.conflicts.reduce((n, w: ConflictWindow) => n + w.toS - w.fromS, 0) } : null
 }
 
-/** A truck as it came: when, and for what. */
-type Truck = [t: number, what: string | null]
-
-/** An arm and the trucks of its run up to its end, kept apart: a day's trucks do not belong in the result. */
+/** An arm and when its trucks were due, kept apart: a day's trucks do not belong in the result. */
 interface RanArm {
   arm: CraneArm
-  trucks: Truck[]
+  trucksDue: number[]
   endedAtS: number
 }
 
-/** Booked trucks are compared as they are due: what the yard then gives them may differ. Random ones are compared by the boxes they came for. */
-function trucksOf(sim: Simulation): Truck[] {
-  const booked = hasPairedTrucks(sim.config)
-  return sim.eventLog().flatMap((e): Truck[] => {
-    if (e.type === 'TruckArrivalDue' && booked) return [[e.t, `${e.payload.appointmentId} ${e.payload.transaction}`]]
-    return e.type === 'TruckArrived' && !booked ? [[e.t, JSON.stringify([e.payload.transaction, e.payload.legs])]] : []
-  })
-}
-
-/** The same trucks came in both runs, as far as both went. */
-export function sameTrucks(a: Pick<RanArm, 'trucks' | 'endedAtS'>, b: Pick<RanArm, 'trucks' | 'endedAtS'>): boolean {
+/** Trucks were due at the same times in both runs, as far as both went. */
+export function sameTrucks(a: Pick<RanArm, 'trucksDue' | 'endedAtS'>, b: Pick<RanArm, 'trucksDue' | 'endedAtS'>): boolean {
   const end = Math.min(a.endedAtS, b.endedAtS)
-  const until = (r: Pick<RanArm, 'trucks'>) => JSON.stringify(r.trucks.filter(([t]) => t < end))
+  const until = (r: Pick<RanArm, 'trucksDue'>) => JSON.stringify(r.trucksDue.filter((t) => t < end))
   return until(a) === until(b)
 }
 
@@ -163,14 +163,16 @@ function measure(sim: Simulation, vesselId: string, start: { id: string; change:
   const cranes = (plan?.cranes ?? []).map((c) => ({ stsId: c.stsId, bays: [...c.bays], packageIds: c.packages.map((p) => p.id) }))
   const moved = accepted ? ownerChanges(accepted.cranes, cranes) : { bays: 0, packages: 0 }
   const departures = query.vessels().map((v) => v.departedAt).filter((t): t is number => t !== null)
+  const { spans, ...rail } = railWork(sim, vesselId)
   const arm: CraneArm = {
     ...start,
-    cranes: cranes.map(({ stsId, bays }) => ({ stsId, bays })),
+    cranes: cranes.map(({ stsId, bays }) => ({ stsId, bays, spans: spans.get(stsId) ?? [] })),
     finishS: accuracy?.actualFinishS ?? null,
     calls: query.vessels().map((v) => ({ vesselId: v.id, departedAtS: v.departedAt })),
     lastDepartureS: departures.length > 0 ? Math.max(...departures) : null,
     railWaitS: accuracy?.actualRailWaitS ?? 0,
-    ...railWork(sim, vesselId),
+    ...rail,
+    trucks: accepted ? sim.trucksFollowed() : null,
     moves: query.completed().moves,
     outstanding: packages.filter((p) => p.status !== 'complete').length,
     clean: ranClean(sim),
@@ -183,28 +185,46 @@ function measure(sim: Simulation, vesselId: string, start: { id: string; change:
     packagesMoved: moved.packages,
     wallMs: Math.round(performance.now() - startedMs),
   }
-  return { arm, trucks: trucksOf(sim), endedAtS: sim.now }
+  return { arm, trucksDue: sim.eventLog().filter((e) => e.type === 'TruckArrivalDue').map((e) => e.t), endedAtS: sim.now }
 }
 
-/** Travel of the quay cranes along the rail, and the ship's longest wait of one crane for another. */
-function railWork(sim: Simulation, vesselId: string): Pick<CraneArm, 'gantryM' | 'worstWait'> {
+/** Travel of the quay cranes along the rail, and for the ship: what each crane did when, and the longest wait of one for another. */
+function railWork(sim: Simulation, vesselId: string): Pick<CraneArm, 'gantryM' | 'worstWait'> & { spans: Map<string, LaneSpan[]> } {
   let gantryM = 0
   let worstWait: RailWaitSpell | null = null
   const bay = new Map<string, number | null>()
   const ship = new Map<string, string>()
   const open = new Map<string, RailWaitSpell>()
+  const spans = new Map<string, LaneSpan[]>()
+  const add = (stsId: string, span: LaneSpan): void => {
+    const own = spans.get(stsId) ?? []
+    const same = own.filter((s) => s.kind === span.kind)
+    const last = same[same.length - 1]
+    // packages of one bay follow each other: one stretch
+    if (last && last.bay === span.bay && span.fromS - last.toS < 1) last.toS = span.toS
+    else if (span.toS > span.fromS) own.push(span)
+    spans.set(stsId, own)
+  }
+  const started = new Map<string, number>()
   const bayOf = new Map(sim.query.workPackages().map((p) => [p.id, p.bay]))
   const close = (stsId: string, toS: number): void => {
     const w = open.get(stsId)
     open.delete(stsId)
-    if (w && ship.get(stsId) === vesselId && toS - w.fromS > (worstWait ? worstWait.toS - worstWait.fromS : 0)) worstWait = { ...w, toS }
+    if (!w || ship.get(stsId) !== vesselId) return
+    add(stsId, { kind: 'wait', bay: w.bayWaiting, fromS: w.fromS, toS })
+    if (toS - w.fromS > (worstWait ? worstWait.toS - worstWait.fromS : 0)) worstWait = { ...w, toS }
   }
   for (const e of sim.eventLog()) {
     if (e.type === 'WorkPackageStarted') {
       bay.set(e.payload.stsId, bayOf.get(e.payload.packageId) ?? null)
       ship.set(e.payload.stsId, e.payload.vesselId)
+      started.set(e.payload.stsId, e.t)
       for (const w of open.values()) if (w.waiting === e.payload.stsId) w.bayWaiting = bay.get(e.payload.stsId) ?? null
-    } else if (e.type === 'WorkPackageCompleted') bay.set(e.payload.stsId, null)
+    } else if (e.type === 'WorkPackageCompleted') {
+      const { stsId } = e.payload
+      if (e.payload.vesselId === vesselId) add(stsId, { kind: 'work', bay: bay.get(stsId) ?? null, fromS: started.get(stsId) ?? e.t, toS: e.t })
+      bay.set(stsId, null)
+    }
     const p = e.payload as { stsId?: string; segments?: { axis: string; from: number; to: number; t0: number }[] }
     if (!e.type.startsWith('Sts') || p.stsId === undefined) continue
     if (e.type === 'StsWaitingForRail') {
@@ -220,13 +240,14 @@ function railWork(sim: Simulation, vesselId: string): Pick<CraneArm, 'gantryM' |
     if (travel.length > 0) close(p.stsId, travel[0].t0)
   }
   for (const id of [...open.keys()]) close(id, sim.now)
-  return { gantryM, worstWait }
+  // a package still at work where the run ends
+  for (const [id, b] of bay) if (b !== null && ship.get(id) === vesselId) add(id, { kind: 'work', bay: b, fromS: started.get(id) as number, toS: sim.now })
+  return { gantryM, worstWait, spans }
 }
 
 /**
  * The verdict on one arm. The ship counts by the end of its work, the others (and the ship) by their departure, at full
- * precision. A time that is missing is never a zero: then nothing is concluded. Nor is it when other trucks came: a
- * difference may then be theirs.
+ * precision. A time that is missing is never a zero: then nothing is concluded. Nor is it when trucks came at other times.
  */
 export function compareArm(control: Pick<CraneArm, 'finishS' | 'calls' | 'clean' | 'workload' | 'outstanding'>, arm: Pick<CraneArm, 'finishS' | 'calls' | 'clean' | 'workload' | 'outstanding'>, trucksMatch = true): ArmComparison {
   const gainS = control.finishS !== null && arm.finishS !== null ? control.finishS - arm.finishS : null
@@ -237,9 +258,8 @@ export function compareArm(control: Pick<CraneArm, 'finishS' | 'calls' | 'clean'
     return c.departedAtS === null || other === null || other === c.departedAtS ? [] : [{ vesselId: c.vesselId, laterS: other - c.departedAtS }]
   })
   const verdict = ((): CraneVerdict => {
-    if (!control.clean || !arm.clean || control.workload !== arm.workload || !sameCalls) return 'invalid'
+    if (!control.clean || !arm.clean || control.workload !== arm.workload || !sameCalls || !trucksMatch) return 'invalid'
     if (gainS === null || control.outstanding > 0 || arm.outstanding > 0 || [...control.calls, ...arm.calls].some((c) => c.departedAtS === null)) return 'incomplete'
-    if (!trucksMatch) return 'other-trucks'
     const later = departures.some((d) => d.laterS > 0)
     const earlier = departures.some((d) => d.laterS < 0)
     if (gainS > 0) return later ? 'trade-off' : 'improvement'
@@ -263,7 +283,7 @@ interface Decision {
 }
 
 /** On to the reply that gives the ship its cranes. An empty one means it waits: that is part of the run as it is. */
-function toCranePlan(sim: Simulation, vesselId: string, horizonS: number | undefined): { decision: Decision; earlierAsks: number } {
+function toCranePlan(sim: Simulation, vesselId: string, horizonS: number | undefined, tick: () => void): { decision: Decision; earlierAsks: number } {
   let earlierAsks = 0
   for (;;) {
     const ev = sim.nextCranePlanReply()
@@ -273,6 +293,7 @@ function toCranePlan(sim: Simulation, vesselId: string, horizonS: number | undef
       earlierAsks++
     }
     if ((horizonS !== undefined && sim.now > horizonS) || !sim.step()) throw new StudyError('no-plan', sim.firstError ? `the run failed before ${vesselId} got its cranes: ${sim.firstError.message}` : `${vesselId} gets no cranes in this run`)
+    tick()
   }
 }
 
@@ -288,13 +309,18 @@ function atDecision(fork: Fork, decision: Decision): Simulation {
 }
 
 /** The undisturbed run to its end, and the alternatives judged at its crane plan. Apart from the rest so that this long run is let go before the next one starts. */
-function runControl(input: CraneStudyInput): { fork: Fork; decision: Decision; earlierAsks: number; screened: ScreenedAlternative[]; ranked: Ranked[]; ran: RanArm } {
+function runControl(input: CraneStudyInput, meter: StudyMeter): { fork: Fork; decision: Decision; earlierAsks: number; screened: ScreenedAlternative[]; ranked: Ranked[]; ran: RanArm; draws: readonly TruckDraw[]; transfer: TransferTrial | null; rest: number } {
   const started = performance.now()
   const { scenario, seed, vesselId, horizonS } = input
   const sim = startRun(scenario, seed)
-  const { decision, earlierAsks } = toCranePlan(sim, vesselId, horizonS)
+  const tick = meter.run(0, { kind: 'control' }, sim, horizonS)
+  const { decision, earlierAsks } = toCranePlan(sim, vesselId, horizonS, tick)
   const { request, reply } = decision
   const fork = forkOf(sim)
+  // the other runs start here, so each is this much of a whole one
+  const rest = 1 - partOf(sim, boxMoves(scenario), horizonS)
+  meter.plan([1, ...Array<number>(MAX_REPLAYS + (input.transfer ? 1 : 0)).fill(rest)])
+  sim.recordTrucks()
   const rail = new Map(request.cranes.map((c) => [c.stsId, c.railIndex]))
   const estimateOf = (r: CranePlanReply): PlanEstimate | null =>
     planEnd(sim.estimateCranes(vesselId, r.cranes.map((c) => ({ ...c, railIndex: rail.get(c.stsId) as number })).sort((a, b) => a.railIndex - b.railIndex)))
@@ -322,16 +348,25 @@ function runControl(input: CraneStudyInput): { fork: Fork; decision: Decision; e
     }
   }
   const estimate = estimateOf(reply)
-  runOn(sim, horizonS, () => checkKnown(sim, input.known))
-  return { fork, decision, earlierAsks, screened, ranked, ran: measure(sim, vesselId, { id: 'control', change: 'control', estimate }, null, started) }
+  const each = (): void => {
+    checkKnown(sim, input.known)
+    tick()
+  }
+  // only looked for here: a run of its own is made when there is a bay to move
+  const transfer = input.transfer ? newTrial() : null
+  const found = transfer && nextTransfer(sim, input, transfer, each)
+  if (transfer && found) transfer.status = 'transferred'
+  runOn(sim, horizonS, each)
+  return { fork, decision, earlierAsks, screened, ranked, ran: measure(sim, vesselId, { id: 'control', change: 'control', estimate }, null, started), draws: sim.truckRecord(), transfer, rest }
 }
 
 /** One other split, put in at the crane plan. */
-function runAlternative(input: CraneStudyInput, fork: Fork, decision: Decision, { alternative, estimate }: Ranked): RanArm {
+function runAlternative(input: CraneStudyInput, fork: Fork, decision: Decision, draws: readonly TruckDraw[], { alternative, estimate }: Ranked, watch: (sim: Simulation) => () => void): RanArm {
   const started = performance.now()
   const sim = atDecision(fork, decision)
   sim.substituteCranePlan(alternative.reply)
-  runOn(sim, input.horizonS)
+  sim.followTrucks(draws)
+  runOn(sim, input.horizonS, watch(sim))
   return measure(sim, input.vesselId, { id: alternative.id, change: alternative.change, estimate }, decision.reply, started)
 }
 
@@ -339,25 +374,24 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
   const started = performance.now()
   const { scenario, seed, vesselId, horizonS } = input
   if (!scenario.vessels.some((v) => v.id === vesselId)) throw new StudyError('unknown-vessel', `no ship ${vesselId} in this scenario`)
-  const runs = 1 + MAX_REPLAYS + (input.transfer ? 1 : 0)
-  onProgress(0, runs, 'control')
-  const { fork, decision, earlierAsks, screened, ranked, ran: control } = runControl(input)
+  const meter = new StudyMeter(onProgress, Array(1 + MAX_REPLAYS + (input.transfer ? 1 : 0)).fill(1))
+  const { fork, decision, earlierAsks, screened, ranked, ran: control, draws, transfer: seen, rest } = runControl(input, meter)
   const compared = (ran: RanArm): CraneStudy['arms'][number] => ({ ...ran.arm, comparison: compareArm(control.arm, ran.arm, sameTrucks(control, ran)) })
   const arms: CraneStudy['arms'] = []
-  for (const best of rankAlternatives(ranked.filter((r) => !input.only || r.alternative.change.kind === input.only)).slice(0, MAX_REPLAYS)) {
-    onProgress(1 + arms.length, runs, best.alternative.id)
-    arms.push(compared(runAlternative(input, fork, decision, best)))
+  const chosen = rankAlternatives(ranked.filter((r) => !input.only || r.alternative.change.kind === input.only)).slice(0, MAX_REPLAYS)
+  const movesBay = seen?.status === 'transferred'
+  meter.plan([1, ...Array<number>(chosen.length + (movesBay ? 1 : 0)).fill(rest)])
+  for (const best of chosen) {
+    arms.push(compared(runAlternative(input, fork, decision, draws, best, (sim) => meter.run(1 + arms.length, { kind: 'split', change: best.alternative.change }, sim, horizonS))))
     ;(screened.find((s) => s.id === best.alternative.id) as ScreenedAlternative).status = 'replayed'
   }
 
-  let transfer: TransferTrial | null = null
-  if (input.transfer) {
-    onProgress(runs - 1, runs, 'transfer')
-    const trial = runTransferTrial(input, fork, decision.reply)
+  let transfer = seen
+  if (movesBay) {
+    const trial = runTransferTrial(input, fork, decision.reply, draws, (sim) => meter.run(1 + arms.length, { kind: 'transfer' }, sim, horizonS))
     transfer = trial.trial
     if (trial.ran) arms.push(compared(trial.ran))
   }
-  onProgress(runs, runs, 'done')
   return {
     kind: 'cranes',
     engineVersion: ENGINE_VERSION,
@@ -376,42 +410,54 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
   }
 }
 
-/** The run as it is, until, at one of its cranes' package releases, the plan read says a neighbour would do the next bay sooner. */
-export function runTransferTrial(input: CraneStudyInput, fork: Fork, accepted: CranePlanReply): { trial: TransferTrial; ran: RanArm | null } {
-  const started = performance.now()
-  const { vesselId, horizonS } = input
-  const sim = fork.open()
-  const trial: TransferTrial = { status: 'no-opportunity', moments: 0, unavailable: {} }
-  const no = (why: keyof TransferTrial['unavailable']): void => void (trial.unavailable[why] = (trial.unavailable[why] ?? 0) + 1)
-  let made: { transfer: BayTransfer; atS: number; estimate: PlanEstimate } | null = null
+const newTrial = (): TransferTrial => ({ status: 'no-opportunity', moments: 0, unavailable: {} })
+const notNow = (trial: TransferTrial, why: keyof TransferTrial['unavailable']): void => void (trial.unavailable[why] = (trial.unavailable[why] ?? 0) + 1)
+
+/** On to the first package release of one of the ship's cranes at which the plan read says a neighbour would do the next bay sooner; null at the end of the run. Only reads, so the run goes on as it would have. */
+function nextTransfer(sim: Simulation, { vesselId, horizonS }: CraneStudyInput, trial: TransferTrial, each: () => void): { transfer: BayTransfer; estimate: PlanEstimate } | null {
   // a crane's next package is being decided at the very moment the last one ends: look once that is settled
   const settled = (ev: EngineEvent): boolean => ev.type === 'DecisionResolved' && ev.payload.decisionPoint === 'workPackageRelease' && ev.payload.request.vesselId === vesselId
-  while (!made) {
+  for (;;) {
     let due = false
-    sim.runUntil({ ...(horizonS === undefined ? {} : { time: horizonS }), predicate: (ev) => (due = settled(ev)) })
-    if (!due || sim.status !== 'ready') break
+    sim.runUntil({ ...(horizonS === undefined ? {} : { time: horizonS }), predicate: (ev) => (each(), (due = settled(ev))) })
+    if (!due || sim.status !== 'ready') return null
     trial.moments++
-    const now = planEnd(sim.cranePlan(vesselId) as CranePlanView)
+    const now = planEnd(sim.estimateCranes(vesselId, (sim.cranePlan(vesselId) as CranePlanView).cranes.map((c) => ({ ...c, packageIds: c.packages.map((p) => p.id) }))))
     let best: { transfer: BayTransfer; estimate: PlanEstimate } | null = null
     for (const { transfer, problem, cranes } of sim.bayTransfers(vesselId)) {
       const estimate = problem ? null : planEnd(sim.estimateCranes(vesselId, cranes))
-      if (problem) no(problem)
-      else if (!now || !estimate || now.finishS - estimate.finishS < MIN_TRANSFER_GAIN_S) no('no-predicted-gain')
+      if (problem) notNow(trial, problem)
+      else if (!now || !estimate || now.finishS - estimate.finishS < MIN_TRANSFER_GAIN_S) notNow(trial, 'no-predicted-gain')
       else if (!best || estimate.finishS < best.estimate.finishS) best = { transfer, estimate }
     }
-    if (!best) continue
+    if (best) return best
+  }
+}
+
+/** The run as it is until such a moment; then the bay changes cranes. */
+export function runTransferTrial(input: CraneStudyInput, fork: Fork, accepted: CranePlanReply, draws: readonly TruckDraw[], watch: (sim: Simulation) => () => void): { trial: TransferTrial; ran: RanArm | null } {
+  const started = performance.now()
+  const { vesselId, horizonS } = input
+  const sim = fork.open()
+  sim.followTrucks(draws)
+  const tick = watch(sim)
+  const trial = newTrial()
+  let made: { transfer: BayTransfer; atS: number; estimate: PlanEstimate } | null = null
+  while (!made) {
+    const best = nextTransfer(sim, input, trial, tick)
+    if (!best) break
     sim.inject('CraneBayTransferRequested', sim.now, { equipment: [best.transfer.fromStsId, best.transfer.toStsId], vessels: [vesselId] }, best.transfer)
     const answered = sim.runUntil({ predicate: (ev) => ev.type === 'CraneBayTransferred' || ev.type === 'CraneBayTransferRejected' })
     const log = sim.eventLog()
     const answer = log[log.length - 1]
     if (answered.reason === 'condition' && answer.type === 'CraneBayTransferred') made = { transfer: best.transfer, atS: answer.t, estimate: best.estimate }
     else if (answer.type === 'CraneBayTransferRejected') {
-      no(answer.payload.reason)
+      notNow(trial, answer.payload.reason)
       trial.status = 'rejected'
     }
   }
   if (!made) return { trial, ran: null }
   trial.status = 'transferred'
-  runOn(sim, horizonS)
+  runOn(sim, horizonS, tick)
   return { trial, ran: measure(sim, vesselId, { id: `during work, bay ${made.transfer.bay}: ${made.transfer.fromStsId} to ${made.transfer.toStsId}`, change: { kind: 'transfer', transfer: made.transfer, atS: made.atS }, estimate: made.estimate }, accepted, started) }
 }

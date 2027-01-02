@@ -23,8 +23,6 @@ export class StudyError extends Error {
   }
 }
 
-export type OnProgress = (done: number, of: number, label: string) => void
-
 /** Sweeps only, as the run on screen has it: the event log is the same either way. */
 const CHECKS = { invariants: { perEvent: false } }
 
@@ -33,11 +31,10 @@ export const startRun = (scenario: ScenarioConfig, seed: number): Simulation => 
 export const pointOf = (sim: Simulation): RunPoint => ({ events: sim.eventLog().length, hash: sim.eventLogHash(), t: sim.now })
 
 /** A fresh run that stands at `point`; throws when it did not get there the same way. */
-export function replayTo(scenario: ScenarioConfig, seed: number, point: RunPoint): Simulation {
+export function replayTo(scenario: ScenarioConfig, seed: number, point: RunPoint, watch: (sim: Simulation) => () => void = () => () => {}): Simulation {
   const sim = startRun(scenario, seed)
-  while (sim.eventLog().length < point.events && sim.step()) {
-    // the recorded part, event by event
-  }
+  const tick = watch(sim)
+  while (sim.eventLog().length < point.events && sim.step()) tick()
   if (sim.eventLog().length !== point.events || sim.eventLogHash() !== point.hash) throw new StudyError('prefix-mismatch', `the replay is not the recorded run after ${point.events} events (engine ${ENGINE_VERSION})`)
   // the clock can stand later than the last event
   if (sim.now < point.t) sim.runUntil({ time: point.t })

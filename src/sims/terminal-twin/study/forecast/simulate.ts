@@ -1,9 +1,10 @@
 /** A forecast study on this simulator's own shifts (#665): different made-up days of one terminal, each run once. */
 import { ENGINE_VERSION } from '../../engine'
 import type { ScenarioConfig } from '../../scenario/types'
-import { StudyError, digest, ranClean, startRun, type OnProgress } from '../common'
-import { captureShift } from './capture'
-import { SPLIT_GROUPS, type ForecastData, type SplitGroup } from './types'
+import { StudyError, digest, ranClean, startRun } from '../common'
+import { StudyMeter, boxMoves, type OnProgress } from '../progress'
+import { captureShift, type CapturedShift } from './capture'
+import { SPLIT_GROUPS, type ForecastData, type ShiftMeta, type SplitGroup } from './types'
 
 export interface ForecastStudyInput {
   workloads: { name: string; scenario: ScenarioConfig }[]
@@ -15,7 +16,7 @@ export interface ForecastStudyInput {
 }
 
 /** A day is smaller than the planned one by up to this share, per call, and its ships come up to this much earlier or later. */
-const LEAST_WORK = 0.7
+export const LEAST_WORK = 0.7
 const ETA_SPREAD_S = 3600
 
 /** What was asked of the terminal, not how it was worked: a new seed, strategy or crane does not make another day. */
@@ -53,8 +54,19 @@ export function demandDay(scenario: ScenarioConfig, n: number, seed: number): Sc
 /** Draws to try for one more day before a scenario is said to have too few. */
 const MAX_DRAWS = 200
 
+interface PlannedDay {
+  id: string
+  name: string
+  group: SplitGroup
+  /** Its place in its group, from 1. */
+  inGroup: number
+  n: number
+  day: ScenarioConfig
+  demand: string
+}
+
 /** The days to run, all different: small ships give the same call sizes again and again. Found before anything runs. */
-function planDays({ workloads, days, seed }: ForecastStudyInput): { id: string; name: string; group: SplitGroup; n: number; day: ScenarioConfig; demand: string }[] {
+function planDays({ workloads, days, seed }: ForecastStudyInput): PlannedDay[] {
   const seen = new Set<string>()
   return workloads.flatMap(({ name, scenario }) => {
     let n = 0
@@ -67,7 +79,7 @@ function planDays({ workloads, days, seed }: ForecastStudyInput): { id: string; 
           const demand = demandDayOf(day)
           if (!seen.has(demand)) {
             seen.add(demand)
-            return { id: `${name} ${group} ${i + 1}`, name, group, n, day, demand }
+            return { id: `${name} ${group} ${i + 1}`, name, group, inGroup: i + 1, n, day, demand }
           }
           if (n >= last) throw new StudyError('too-few-days', `${name} has too little work to make up that many different days`)
         }
@@ -78,26 +90,48 @@ function planDays({ workloads, days, seed }: ForecastStudyInput): { id: string; 
 
 const layoutOf = (s: ScenarioConfig): string => (s.site ? `${s.site.terminalId}/${s.site.versionId}` : s.name)
 
-export function simulateForecasts(input: ForecastStudyInput, onProgress: OnProgress = () => {}): ForecastData {
+/** Rate days a little ahead, and for the rest every group in step: a study that is stopped can judge the days it has. */
+const turnOf = (p: PlannedDay, days: Record<SplitGroup, number>): number => (p.inGroup - (p.group === 'fit' ? 1 : 0.5)) / days[p.group]
+
+/** `onDay` gets everything so far after each day, as if the study had ended there. */
+export function simulateForecasts(input: ForecastStudyInput, onProgress: OnProgress = () => {}, onDay: (soFar: ForecastData) => void = () => {}): ForecastData {
   const { workloads, days, seed, horizonS } = input
   for (const g of SPLIT_GROUPS) if (!Number.isInteger(days[g]) || days[g] < 0) throw new StudyError('bad-days', `the number of ${g} days must be a whole number of 0 or more`)
   if (days.test === 0) throw new StudyError('bad-days', 'at least one test day is needed')
   if (new Set(workloads.map((w) => w.name)).size !== workloads.length) throw new StudyError('bad-workload', 'two workloads have the same name')
   const plan = planDays(input)
-  const total = plan.length
-  const data: ForecastData = { study: workloads.map((w) => w.scenario.name).join(' + '), basis: 'simulated', engineVersion: ENGINE_VERSION, shifts: [], forecasts: [], skipped: [], outcomes: [] }
-  plan.forEach(({ id, name, group, n, day, demand }, done) => {
-    onProgress(done, total, id)
-    const runSeed = seed + n
-    const sim = startRun(day, runSeed)
-    data.shifts.push({ id, group, day: demand, workload: name, layout: layoutOf(day), seed: runSeed, configDigest: digest(day) })
-    const { forecasts, skipped, outcomes } = captureShift(sim, id, horizonS)
-    // a run that broke a rule tells nothing about its ships
-    if (!ranClean(sim)) throw new StudyError('run-failed', `${id} (seed ${runSeed}) failed: ${sim.firstError?.message ?? 'a broken invariant'}`)
-    data.forecasts.push(...forecasts)
-    data.skipped.push(...skipped)
-    data.outcomes.push(...outcomes)
+  const ran = new Map<PlannedDay, CapturedShift | { why: string }>()
+  const metaOf = ({ id, name, group, n, day, demand }: PlannedDay): ShiftMeta => ({ id, group, day: demand, workload: name, layout: layoutOf(day), seed: seed + n, configDigest: digest(day) })
+  // in the order of the plan, whatever order they ran in
+  const soFar = (): ForecastData => {
+    const good: { p: PlannedDay; r: CapturedShift }[] = []
+    const failed: NonNullable<ForecastData['failed']> = []
+    for (const p of plan) {
+      const r = ran.get(p)
+      if (r && 'why' in r) failed.push({ shift: p.id, why: r.why })
+      else if (r) good.push({ p, r })
+    }
+    return {
+      study: workloads.map((w) => w.scenario.name).join(' + '),
+      basis: 'simulated',
+      engineVersion: ENGINE_VERSION,
+      shifts: good.map(({ p }) => metaOf(p)),
+      forecasts: good.flatMap(({ r }) => r.forecasts),
+      skipped: good.flatMap(({ r }) => r.skipped),
+      outcomes: good.flatMap(({ r }) => r.outcomes),
+      ...(failed.length > 0 ? { failed } : {}),
+    }
+  }
+  const order = [...plan].sort((a, b) => turnOf(a, days) - turnOf(b, days))
+  const meter = new StudyMeter(onProgress, order.map((p) => boxMoves(p.day)))
+  order.forEach((p, i) => {
+    const sim = startRun(p.day, seed + p.n)
+    const captured = captureShift(sim, p.id, horizonS, meter.run(i, { kind: 'day', group: p.group, n: p.inGroup, of: days[p.group] }, sim, horizonS))
+    // a run that broke a rule tells nothing about its ships: the other days still do
+    ran.set(p, ranClean(sim) ? captured : { why: sim.firstError?.message ?? 'a broken invariant' })
+    onDay(soFar())
   })
-  onProgress(total, total, 'done')
+  const data = soFar()
+  if (!data.shifts.some((s) => s.group === 'test')) throw new StudyError('run-failed', `no day to judge ran to its end: ${data.failed?.map((f) => `${f.shift}: ${f.why}`).join('; ')}`)
   return data
 }

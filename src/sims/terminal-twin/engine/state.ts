@@ -602,7 +602,37 @@ export interface HoldingPositionState {
   truckId: string | null
 }
 
+/** One truck arrival as a run drew it (what-if studies, #663): enough for another run to get the same truck. */
+export interface TruckDraw {
+  transaction: TruckTransactionKind
+  /** The boxes it came to collect. */
+  picks: string[]
+  /** The landside stream just before its boxes were drawn. */
+  rngState: number
+  /** When the hourly process sends the next truck (s), null = never; absent for a truck that was booked or scripted. */
+  nextS?: number | null
+}
+
+/** The arrivals of another run, for this one to get too; `at` = the next of them. Counts the trucks that could not have the same box, or the same errand. */
+export interface TruckScript {
+  draws: readonly TruckDraw[]
+  at: number
+  otherBox: number
+  otherErrand: number
+}
+
+/** Of the trucks followed so far: how many came, and how many could not have the same box, or the same errand. */
+export interface TrucksFollowed {
+  came: number
+  otherBox: number
+  otherErrand: number
+}
+
 export interface LandsideState {
+  /** What-if studies only: the arrivals from a moment on, written down by one run. */
+  truckRecord?: TruckDraw[]
+  /** What-if studies only. */
+  truckScript?: TruckScript
   /**
    * TT-183: sim time of the last truck that left through each outbound lane (absent before the first). An exit-slot wait counts
    * as stranded only when its own lane has not moved for the stall limit: a queue on a lane that keeps moving is congestion,

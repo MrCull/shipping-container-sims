@@ -27,6 +27,7 @@ presets keep their limit of four. Times are hours from the start of the run to t
 - In the full normal day all four ships leave later with four cranes on V001, by 1 to 92 minutes. In the full peak day V001, V002 and
   V005 leave 32 min to 2 h 46 min later, and V003 and V004 leave 25 min and 1 h 56 min earlier. The trucks come at random there and
   were not the same in both runs, so the verdict is `other-trucks`: these two rows prove nothing by themselves.
+- *Added 2 January 2027:* every run of this study now gets the same trucks, and that verdict is gone. The two rows were not run again.
 - The fifth crane still waits a great deal. The worst is between two cranes at bays 1 and 3, or 2 and 3: one stands still for hours
   for the other, 8 h 15 min on normal seed 2, which is the one where four cranes win.
 - The estimates, nominal at this terminal, are 24 minutes to 5 h 27 min too early with five cranes.
@@ -96,6 +97,12 @@ pnpm run tt:study forecast --preset "TTI Algeciras, peak day" --moves-scale 0.3 
 
 Each JSON file has the split by day, the rates, the offsets and every ship. Runtime: 15 minutes for the normal days and 45 for the peak days, next
 to other work.
+
+### London Gateway in a browser (2 January 2027)
+
+Normal day, 1 day to learn the rate and 2 to judge, run from the app in headless Chromium (#685): finished in 8 min 6 s, the page at
+about 2.5 GB. All 8 ships were done later than the crane plan first said: the middle one 1 h 46 min, the worst about 13 h. The
+usual rate was off the other way, by 2 h 22 min for the middle ship, but it was learned from one day. Two days judge nothing finely.
 
 ## Limits
 
