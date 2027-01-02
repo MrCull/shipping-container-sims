@@ -39,7 +39,9 @@ export function replayTo(scenario: ScenarioConfig, seed: number, point: RunPoint
     // the recorded part, event by event
   }
   if (sim.eventLog().length !== point.events || sim.eventLogHash() !== point.hash) throw new StudyError('prefix-mismatch', `the replay is not the recorded run after ${point.events} events (engine ${ENGINE_VERSION})`)
-  sim.runUntil({ time: point.t, maxEvents: 0 })
+  // the clock can stand later than the last event
+  if (sim.now < point.t) sim.runUntil({ time: point.t })
+  if (sim.eventLog().length !== point.events || sim.now !== point.t) throw new StudyError('prefix-mismatch', `the replay does not stand at ${point.t} s after ${point.events} events`)
   return sim
 }
 

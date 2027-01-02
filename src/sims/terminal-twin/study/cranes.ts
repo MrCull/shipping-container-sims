@@ -18,6 +18,8 @@ export interface CraneStudyInput {
   vesselId: string
   /** Stop every run here (s); absent = at the scenario's own end. */
   horizonS?: number
+  /** Run only alternatives of this kind (all are still screened); absent = the best of any kind. */
+  only?: CraneAlternative['change']['kind']
   /** Also try one bay that changes cranes while the ship is being worked. */
   transfer?: boolean
 }
@@ -291,7 +293,7 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
   const controlArm = measure(control, vesselId, { id: 'control', change: 'control', estimate: controlEstimate }, null, started)
 
   const arms: CraneStudy['arms'] = []
-  const best = rankAlternatives(ranked).slice(0, MAX_REPLAYS)
+  const best = rankAlternatives(ranked.filter((r) => !input.only || r.alternative.change.kind === input.only)).slice(0, MAX_REPLAYS)
   best.forEach(({ alternative, estimate }, i) => {
     onProgress(1 + i, runs, alternative.id)
     const armStarted = performance.now()

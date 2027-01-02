@@ -36,6 +36,7 @@
     "tt:experiment": "tsx src/sims/terminal-twin/cli/experimentRun.ts",
     "tt:sts": "tsx src/sims/terminal-twin/cli/sts.ts",
     "tt:plan": "tsx src/sims/terminal-twin/cli/plan.ts",
+    "tt:study": "tsx src/sims/terminal-twin/cli/study.ts",
     "tt:profile": "tsx src/sims/terminal-twin/cli/profile.ts",
     "tt:cpu": "tsx src/sims/terminal-twin/cli/cpuProfile.ts",
     "tt:golden": "tsx src/sims/terminal-twin/cli/golden-cli.ts",
