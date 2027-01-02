@@ -4,7 +4,7 @@
  */
 import type { EngineContext, ReactorMap } from './context'
 import { createDecisionRuntime } from './decisions/runtime'
-import type { AsyncMode } from './decisions/types'
+import type { AsyncMode, CranePlanReply } from './decisions/types'
 import { heapPop, heapPush } from './eventQueue'
 import type { EngineEvent, EventOf, EventPayloads, EventSubjects, EventType } from './events'
 import type { HandlerSet } from './handlers'
@@ -18,11 +18,15 @@ import { createEventJson } from './eventJson'
 import { createPrefillDriver } from './subsystems/prefill'
 import { createEventLogger, type LogOptions } from './logging'
 import { createQuery, type SimQuery } from './query'
-import { planAccuracy, readCranePlan, type CranePlanView, type PlanAccuracy } from './cranePlan/plan'
+import { bayTransferProblem, bayTransferReactors, boundaryTransfers, transferredCranes } from './cranePlan/transfer'
+import type { BayTransfer, BayTransferProblem, PlanCrane } from './cranePlan/types'
+import { estimateCranes, planAccuracy, readCranePlan, type CranePlanView, type PlanAccuracy } from './cranePlan/plan'
 import { drawFrom } from './rng'
 import { createInitialState, resolveSubsystemModes, type CustodyRef, type SimState } from './state'
 import { ascReactors } from './subsystems/asc'
-import { berthReactors } from './subsystems/berth'
+import { berthReactors, cranePlanProblem } from './subsystems/berth'
+import { ascOutageProblem, type AscOutageProblem } from './subsystems/ascOutage'
+import { ascOutageView, type AscOutageView } from './subsystems/ascDispatch'
 import { quayReactors } from './subsystems/quay'
 import { boomReactors } from './subsystems/boom'
 import { loadPrepReactors } from './subsystems/loadPrep'
@@ -146,7 +150,7 @@ export const ENGINE_VERSION = '0.100.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
-const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, cassetteReactors, landCarrierReactors, warmUpReactors]
+const REACTORS: ReactorMap[] = [berthReactors, workPackageReactors, bayTransferReactors, hatchReactors, quayReactors, boomReactors, loadPrepReactors, shcReactors, ascReactors, emptiesReactors, transshipmentReactors, trainReactors, landsideReactors, cassetteReactors, landCarrierReactors, warmUpReactors]
 
 export interface SimulationOptions {
   /** Overrides `config.seed`. */
@@ -315,6 +319,20 @@ export interface Simulation {
   invariantReport(): InvariantReport
   /** A vessel's crane plan with times recalculated from where each crane is now (#288), or null before its split. */
   cranePlan(vesselId: string): CranePlanView | null
+  /** The same read for other crane lists (#663): of a plan that is asked for now, or after a change to the one there is. */
+  estimateCranes(vesselId: string, cranes: PlanCrane[]): CranePlanView
+  /** The crane plan reply that is the next event, or null (#663). */
+  nextCranePlanReply(): EventOf<'DecisionResolved'> | null
+  /** Why that reply could not be `reply`, or null. */
+  cranePlanProblem(reply: CranePlanReply): string | null
+  /** Put `reply` in its place: what-if runs only. The log names the handler `substitute`. */
+  substituteCranePlan(reply: CranePlanReply): void
+  /** The bays at a boundary between two cranes, with the reason a bay cannot change cranes now (#663). */
+  bayTransfers(vesselId: string): { transfer: BayTransfer; problem: BayTransferProblem | null; cranes: PlanCrane[] }[]
+  /** Why a yard crane cannot be taken out of service for `durationS` (#664), or null. */
+  ascOutageProblem(ascId: string, durationS: number): AscOutageProblem | null
+  /** The stop of a yard crane asked for in this run, with what its partner can and cannot reach now; null without one. */
+  ascOutage(): AscOutageView | null
   /** Plan accuracy per vessel with a plan (#288). */
   planAccuracy(): PlanAccuracy[]
   /** Predicted ready times of upcoming boxes (STS ground positions, WTP pads), soonest first (TT-R13). */
@@ -624,6 +642,11 @@ export function createSimulation(
     }
   }
 
+  function nextCranePlanReply(): EventOf<'DecisionResolved'> | null {
+    const ev = state.queue[0]
+    return ev?.type === 'DecisionResolved' && ev.payload.decisionPoint === 'cranePlan' ? ev : null
+  }
+
   // Root event: everything else descends from it. A pre-filled start runs its pre-run phase first (the last
   // pre-run decision schedules ScenarioStarted); a synchronous handler completes it right here, an async one
   // leaves it in flight (the run then reports `waiting-for-decision`).
@@ -727,6 +750,20 @@ export function createSimulation(
     kpiSeries: () => collector.report(measuredNow()),
     invariantReport: () => clone(invariants),
     cranePlan: (vesselId) => readCranePlan({ state, config }, vesselId),
+    estimateCranes: (vesselId, cranes) => estimateCranes({ state, config }, vesselId, cranes),
+    nextCranePlanReply,
+    cranePlanProblem: (reply) => {
+      const ev = nextCranePlanReply()
+      return ev?.payload.decisionPoint === 'cranePlan' ? cranePlanProblem({ state, config }, ev.payload.request, reply) : 'no crane plan is due'
+    },
+    substituteCranePlan(reply) {
+      const ev = nextCranePlanReply()
+      if (ev?.payload.decisionPoint !== 'cranePlan') throw new Error('substituteCranePlan: the next event is no crane plan reply')
+      ev.payload = { ...ev.payload, handler: 'substitute', reply }
+    },
+    bayTransfers: (vesselId) => boundaryTransfers(state, vesselId).map((transfer) => ({ transfer, problem: bayTransferProblem({ state, config }, transfer), cranes: transferredCranes(state, state.cranePlans[vesselId], transfer) })),
+    ascOutageProblem: (ascId, durationS) => ascOutageProblem(state, ascId, durationS),
+    ascOutage: () => ascOutageView({ state, config }),
     planAccuracy: () => planAccuracy(state),
     predictedReady: () => predictedReady({ state, config }),
     invariantStats: () => ({ ...tracker.stats, wallMs: invariantWallMs }),

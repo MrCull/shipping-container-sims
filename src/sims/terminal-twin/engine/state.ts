@@ -255,6 +255,8 @@ export interface ShcJob {
    * `blockRoom` rises), so dispatch and pad selection cannot re-ask each other at the same sim time.
    */
   padWait?: string
+  /** With a yard crane out of service and diversion on (#664): the pad choice may be made again without its block; `from` = the pad first chosen there, `tried` = it has been. */
+  divert?: { from: string | null; tried?: true }
 }
 
 export interface WtpPadState {
@@ -330,6 +332,23 @@ export interface AscState {
   motion: MotionSegment[]
   /** Remaining phase events of the current cycle. */
   plan: AscPlannedEvent[]
+}
+
+/** One finite stop of one crane of a twin-ASC block (#664). The crane finishes what it is doing first. */
+export interface AscOutage {
+  ascId: string
+  blockId: string
+  requestedAt: number
+  durationS: number
+  /** When it stood still for the repair (null: still at work), and when it was back in service (null: not yet). */
+  stoppedAt: number | null
+  repairedAt: number | null
+  /** While it stands still, new discharge boxes go to other blocks where they can. */
+  divert: boolean
+  /** Boxes the pad choice first had for the block and that went elsewhere, that found no other block, and whose other block was gone by the time they were sent. */
+  diversions: number
+  fallbacks: number
+  returns: number
 }
 
 /**
@@ -1309,6 +1328,8 @@ export interface SimState {
   nextReservationId: number
   /** Trucks in the terminal (removed when they leave), TT-13. */
   trucks: Record<string, TruckState>
+  /** The planned stop of one yard crane (#664, `subsystems/ascOutage.ts`): kept once it is over, absent without one. */
+  ascOutage?: AscOutage
   /** Gate and stall state (present when the landside is on). */
   landside: LandsideState | null
   /** Trains and the rail pad (#564); present only with `config.rail`. */

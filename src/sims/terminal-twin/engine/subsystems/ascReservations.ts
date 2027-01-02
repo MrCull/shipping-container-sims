@@ -8,6 +8,7 @@
  */
 import type { EngineContext } from '../context'
 import { ascKpi, blockOf, isTruckJob, kinematics, partnerOf, stallOf, yardSlotBaseY } from './ascStorage'
+import { outOfService } from './ascOutage'
 import { truckStallEta } from './landside'
 import { planSegment, positionAt, type AxisProfile, type MotionSegment } from '../kinematics'
 import { blockPadPlace } from '../landCarrierGraph'
@@ -392,7 +393,7 @@ export function planJob(ctx: EngineContext, asc: AscState, job: AscJob): JobPlan
   let start = earliestStartAmong(others, check, state.now)
   let yielded: YieldPlan | null = null
   if (isBlockedStart(start)) {
-    if (partner.status !== 'idle') return null
+    if (partner.status !== 'idle' || outOfService(state, partner.id)) return null
     yielded = planYield(ctx, partner, asc, sweepOf(pieces))
     if (!yielded) return null
     others = withYield(others, yielded)

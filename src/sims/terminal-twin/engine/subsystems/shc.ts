@@ -49,6 +49,7 @@ import { DEFAULT_SHC_CORNER, DEFAULT_SHC_KINEMATICS } from '../../scenario/build
 import { DEFAULT_PREDISPATCH_MARGIN_S, type ContainerSize, type ShcKinematics } from '../../scenario/types'
 import { predictedReady } from '../predictions'
 import { resumeStsWaitingForBox, resumeStsWaitingForGroundPosition } from './quay'
+import { countDiversion, divertPad, mayDivert } from './ascOutage'
 import { maybeDispatchAsc } from './asc'
 import { incomingLandBoxes } from './landCarriers'
 import { pumpLoadPrep } from './loadPrep'
@@ -910,6 +911,7 @@ function requestPadSelection(ctx: EngineContext, shc: ShcState, job: ShcJob): vo
   shc.status = 'waiting-for-pad'
   const second = shc.twinJobId ? state.shcJobs[shc.twinJobId] : null
   const boxes = [job, ...(second ? [second] : [])].map((j) => state.containers[j.containerId])
+  mayDivert(state, job)
   ctx.requestDecision(
     'wtpPadSelection',
     {
@@ -1315,8 +1317,14 @@ export const shcReactors: ReactorMap = {
       return
     }
     if (e.payload.decisionPoint === 'wtpPadSelection') {
-      const { request, reply } = e.payload
+      const { request } = e.payload
       const shc = ctx.state.shcs[request.shcId]
+      const around = divertPad(ctx.state, request, e.payload.reply.wtpPadId)
+      if (around.ask) {
+        ctx.requestDecision('wtpPadSelection', around.ask, { equipment: [shc.id] })
+        return
+      }
+      const reply = { wtpPadId: around.padId }
       if (reply.wtpPadId === null && shc.carrying) {
         shc.status = 'queuing-for-pad' // asked from a queue spot: keep waiting there
         ctx.state.shcJobs[request.jobId].padWait = padRoomKey(ctx) // #218: not asked again until a pad frees or block room rises
@@ -1338,6 +1346,7 @@ export const shcReactors: ReactorMap = {
         requestPadSelection(ctx, shc, ctx.state.shcJobs[request.jobId])
         return
       }
+      countDiversion(ctx.state, [request.jobId, shc.twinJobId], reply.wtpPadId)
       assignJob(ctx, shc, request.jobId, reply.wtpPadId)
       maybeDispatch(ctx)
     }

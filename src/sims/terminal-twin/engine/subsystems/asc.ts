@@ -28,6 +28,7 @@
 import type { EngineContext, ReactorMap } from '../context'
 import { ascPoseAt, type PlannedType } from './ascReservations'
 import { maybeDispatchAsc, resolveDispatch } from './ascDispatch'
+import { endAscOutage, requestAscOutage, stopWhenAsked } from './ascOutage'
 import { claimSlot, placeInStack, removeFromStack, jobOfBox, isTruckJob, pumpAllocation, reopenFullJobs, resolveRehandleTarget } from './ascStorage'
 import { dropMetFull, stallRoomAppeared } from './landside'
 export { ascPoseAt, maybeDispatchAsc, pumpAllocation, isTruckJob }
@@ -325,5 +326,18 @@ export const ascReactors: ReactorMap = {
     }
     pumpLoadPrep(ctx) // an export box a truck delivered (empty start) may be the next one to load
   }),
-  AscReady: phase((e, ctx) => maybeDispatchAsc(ctx, e.payload.blockId)),
+  AscReady: phase((e, ctx) => {
+    stopWhenAsked(ctx, e.payload.ascId) // #664: before the crane can be given another job
+    maybeDispatchAsc(ctx, e.payload.blockId)
+  }),
+  AscOutageRequested: (e, ctx) => {
+    requestAscOutage(ctx, e.payload)
+    maybeDispatchAsc(ctx, ctx.state.ascs[e.payload.ascId].blockId) // the partner may have work the crane was to do
+  },
+  AscOutageEnded: (e, ctx) => {
+    endAscOutage(ctx)
+    maybeDispatchAsc(ctx, e.payload.blockId)
+    pumpLoadPrep(ctx)
+    maybeDispatch(ctx)
+  },
 }

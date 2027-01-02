@@ -122,6 +122,8 @@ export interface WtpPadSelectionRequest {
   wtpPads: ShcDispatchPad[]
   /** #207: each block's load at the time of the request (the `balanced` strategy reads it). */
   blockLoad?: Record<string, BlockLoad>
+  /** #664: asked again without the pads of this block, whose yard crane is out of service. */
+  avoidBlockId?: string
 }
 
 /** A block's load for pad selection: share of its cells in use (0 to 1) and its ASC jobs not yet done (stack, retrieve and rehandle). */
