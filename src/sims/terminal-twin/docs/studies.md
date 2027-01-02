@@ -20,6 +20,12 @@ one question about one run. To find out which setting is better in general, over
   result therefore holds figures, never a simulation.
 - The run on screen is never touched. The app sends its scenario, seed and point to `worker/study.worker.ts`; closing the
   window ends that worker, and so does **Stop**. Where the shown run is used as the control, its hash must match (`checkKnown`).
+- **Progress** (`progress.ts`, #685): every run tells what it is for and how far it is, at most four times a second: by its box
+  moves or its clock, whichever is further, from where the run started. Each run weighs as much as its work, and the
+  share never goes back. It only reads the run.
+- **How long it will take** (`estimate.ts`): a run costs about its box moves to the power 1.5. That held against runs of 80 to
+  4,500 moves, but another computer can be twice as fast or slow, so the window shows a range. The pace of a finished study
+  is kept in this browser (`modules/studyPace.ts`) and makes the next range closer.
 - Policies are never changed for the process (`setReplanPolicy` is not used), so two studies cannot affect each other.
 
 ## Crane splits
@@ -43,7 +49,8 @@ one question about one run. To find out which setting is better in general, over
   takes another that no later truck comes for, or brings an empty when there is none; `arm.trucks` counts both. After the control's last truck
   the draws are the run's own. One seed is still one day: a difference of a few minutes can be chance.
 - **For the charts**: `arm.cranes[].spans` holds when each crane worked which bay and when it stood still for a neighbour.
-- **A bay that changes cranes during the work** (`--transfer`, `runTransferTrial`): the control is followed to each
+- **A bay that changes cranes during the work** (`--transfer`, `runTransferTrial`): looked for inside the control run, and only
+  given a run of its own when there is one. The control is followed to each
   `WorkPackageCompleted`. Once the release it set off is answered, the study looks for an untouched bay beside the
   boundary that saves `MIN_TRANSFER_GAIN_S` (60 s) by the estimate, with only what is known then. One transfer at
   most; the engine's rules for it are in [subsystems/quay.md](subsystems/quay.md), **Moving one bay during the work**.
@@ -69,6 +76,10 @@ one question about one run. To find out which setting is better in general, over
 - **Days** go to one of three groups: fit (the rate), calibration (the errors) and test (judged). A whole demand day is in one
   group. Another seed of the same demand is the same day, and in a shift file so are two shifts that start on one date.
   Made-up days are all different: too little work to vary is refused before anything runs (`too-few-days`).
+- **Order of the days**: the groups run in step, rates first, so a study that is stopped in the app can judge the days it has
+  (`partial`). A day whose run breaks a rule is left out and listed (`data.failed`); with no judged day left it is an error.
+- **Days to start with** in the app: 5, 20 and 10, or 2, 0 and 4 where that would take over half an hour. Fewer than 20 days
+  to learn the errors means no range.
 - **Range**: the 10% and 90% points of the calibration errors per terminal, workload, moment and forecast, and only from 20 days
   (`MIN_CALIBRATION_DAYS`) or more. Score: width plus ten times what lies outside, lower is better.
 - **Made-up days** (`simulate.ts#demandDay`): calls 70% to 100% of their size and up to an hour earlier or later. They show how

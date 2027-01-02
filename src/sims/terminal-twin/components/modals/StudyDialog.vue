@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import CraneStudyResult from '../study/CraneStudyResult.vue'
 import ForecastStudyResult from '../study/ForecastStudyResult.vue'
 import OutageStudyResult from '../study/OutageStudyResult.vue'
+import StudyProgress from '../study/StudyProgress.vue'
 import { useStudyText } from '../../composables/useStudyText'
 import { hasMessage, t, type MessageKey } from '../../i18n/messages'
 import { yardCraneNameOf } from '../../modules/yardCraneText'
@@ -14,7 +15,7 @@ import { hasPairedTrucks } from '../../study/common'
 import { MAX_SHIFT_FILE_BYTES, useStudyStore } from '../../store/studyStore'
 
 const c = useStudyStore()
-const { clock } = useStudyText()
+const { clock, roughly } = useStudyText()
 const dialog = ref<HTMLElement | null>(null)
 const openedFrom = document.activeElement
 onMounted(() => dialog.value?.focus())
@@ -36,9 +37,27 @@ const refusal = computed(() => {
   const r = c.refusal
   if (!r) return null
   const key = `study.refused.${r.code}`
-  return hasMessage(key) ? t(key as MessageKey) : t('study.refused.failed', { why: r.message })
+  return t(hasMessage(key) ? (key as MessageKey) : 'study.refused.failed', { why: r.message })
 })
-const progress = computed(() => (c.progress.of > 0 ? t('study.progress', { done: c.progress.done, of: c.progress.of }) : t('study.running')))
+/** What will be run, what comes out, and roughly how long it takes. */
+const plan = computed(() => {
+  if (c.problem || (!c.run && !c.file)) return null
+  const n = c.runs
+  if (kind.value === 'cranes') return [t(c.transfer ? 'study.plan.cranesTransfer' : 'study.plan.cranes', { n }), t('study.plan.cranesOut')]
+  if (kind.value === 'outage') return [t('study.plan.outage', { end: clock(c.outageEndS ?? 0) }), t('study.plan.outageOut')]
+  if (c.file) return [t('study.plan.file')]
+  const days = c.days!
+  return [t('study.plan.forecast', { n, ...days }), t('study.plan.forecastOut'), ...(days.calibration < MIN_CALIBRATION_DAYS ? [t('study.plan.noRange', { n: MIN_CALIBRATION_DAYS })] : [])]
+})
+const eta = computed(() => {
+  const e = c.estimate
+  if (!e) return null
+  const [low, high] = [roughly(e.lowS), roughly(e.highS)]
+  return {
+    time: e.highS < 60 ? t('study.eta.short') : e.lowS < 60 || low === high ? t('study.eta.upTo', { high }) : t('study.eta', { low, high }),
+    more: [...(e.long ? [t('study.eta.long')] : []), ...(e.highS < 60 ? [] : [t(e.measured ? 'study.eta.measured' : 'study.eta.guess'), t('study.eta.stay')]), ...(kind.value === 'forecast' ? [t('study.eta.keeps')] : [])].join(' '),
+  }
+})
 
 function download(name: string, content: unknown): void {
   const url = URL.createObjectURL(new Blob([JSON.stringify(content, null, 1)], { type: 'application/json' }))
@@ -138,12 +157,6 @@ function download(name: string, content: unknown): void {
               >
             </label>
           </div>
-          <p
-            v-if="c.run && !c.file"
-            class="muted"
-          >
-            {{ t('study.forecast.daysNote', { n: MIN_CALIBRATION_DAYS }) }}
-          </p>
           <label>
             <span>{{ t('study.forecast.file') }}</span>
             <input
@@ -166,15 +179,29 @@ function download(name: string, content: unknown): void {
             </button>
           </p>
         </template>
+        <div
+          v-if="plan && !c.running && !c.result"
+          class="plan"
+          data-testid="tt-study-plan"
+        >
+          <p>{{ plan.join(' ') }}</p>
+          <p
+            v-if="eta"
+            data-testid="tt-study-eta"
+            :data-long="c.estimate?.long"
+          >
+            <b>{{ eta.time }}</b> {{ eta.more }}
+          </p>
+        </div>
         <div class="go">
           <button
             v-if="c.running"
             type="button"
             class="btn"
             data-testid="tt-study-stop"
-            @click="c.cancel()"
+            @click="c.stop()"
           >
-            {{ t('study.stop') }}
+            {{ t(c.canJudge ? 'study.stopAndJudge' : 'study.stop') }}
           </button>
           <button
             v-else
@@ -185,17 +212,7 @@ function download(name: string, content: unknown): void {
           >
             {{ t('study.start') }}
           </button>
-          <template v-if="c.running">
-            <progress
-              :max="Math.max(1, c.progress.of)"
-              :value="c.progress.done"
-              :aria-label="t('study.running')"
-            />
-            <span
-              class="muted"
-              role="status"
-            >{{ progress }}</span>
-          </template>
+          <StudyProgress v-if="c.running" />
         </div>
         <p
           v-if="c.problem"
@@ -288,6 +305,22 @@ function download(name: string, content: unknown): void {
 .file {
   height: auto;
   padding: 0.5rem;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.8rem;
+  font-size: var(--tt-text-sm);
+  line-height: 1.5;
+  background: var(--tt-surface-sunken);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+}
+
+.plan [data-long='true'] {
+  color: var(--tt-warn);
 }
 
 .link {

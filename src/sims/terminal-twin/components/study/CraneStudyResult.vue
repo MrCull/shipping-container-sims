@@ -2,10 +2,9 @@
 /** What other crane splits would have done for one ship, and for the others (#663). */
 import { computed, ref } from 'vue'
 import CraneLanes from './CraneLanes.vue'
-import { vesselClass } from '../../scenario/vesselClasses'
-import { vesselBayNumber } from '../../modules/locationNotation'
+import { useSplitText } from '../../composables/useSplitText'
 import { useStudyText } from '../../composables/useStudyText'
-import type { CraneArm, CraneStudy, CraneVerdict, LaneSpan } from '../../study/cranes'
+import type { CraneStudy, CraneVerdict, LaneSpan } from '../../study/cranes'
 import { t, tCount } from '../../i18n/messages'
 import type { ScenarioConfig } from '../../scenario/types'
 
@@ -13,25 +12,19 @@ const props = defineProps<{ study: CraneStudy; scenario: ScenarioConfig }>()
 const { clock, span, signed, num, metres } = useStudyText()
 
 const shipName = (id: string): string => props.scenario.vessels.find((v) => v.id === id)?.name ?? id
-const bays = computed(() => vesselClass(props.scenario.vessels.find((v) => v.id === props.study.vesselId)!.sizeClass).bays)
-const bayName = (bay: number): string => String(vesselBayNumber(bay, bays.value, null)).padStart(2, '0')
+const { bayName, nameOf: name } = useSplitText(() => ({ scenario: props.scenario, vesselId: props.study.vesselId }))
 
 const atBay = (bay: number | null): string => (bay === null ? t('study.cranes.betweenBays') : t('study.cranes.atBay', { bay: bayName(bay) }))
 const laneText = (crane: string, s: LaneSpan): string => t(`study.cranes.lane.${s.kind}`, { crane, bay: atBay(s.bay), from: clock(s.fromS), to: clock(s.toS), time: span(s.toS - s.fromS) })
 
-function name(change: CraneArm['change']): string {
-  if (change === 'control') return t('study.cranes.control')
-  if (change.kind === 'fewer-cranes') return tCount('study.cranes.fewer', change.cranes, { n: change.cranes })
-  const move = change.kind === 'transfer' ? change.transfer : change
-  const at = { bay: bayName(move.bay), from: move.fromStsId, to: move.toStsId }
-  return change.kind === 'transfer' ? t('study.cranes.during', { ...at, time: clock(change.atS) }) : t('study.cranes.shift', at)
-}
+const departures = (arm: CraneStudy['arms'][number]): { later: boolean; text: string }[] =>
+  arm.comparison.departures.map((d) => ({ later: d.laterS > 0, text: t(d.laterS > 0 ? 'study.cranes.leavesLater' : 'study.cranes.leavesEarlier', { ship: shipName(d.vesselId), time: span(d.laterS) }) }))
 
 const arms = computed(() => [{ arm: props.study.control, verdict: null, gainS: null, later: '' }, ...props.study.arms.map((arm) => ({
   arm,
   verdict: arm.comparison.verdict,
   gainS: arm.comparison.gainS,
-  later: arm.comparison.departures.map((d) => t(d.laterS > 0 ? 'study.cranes.leavesLater' : 'study.cranes.leavesEarlier', { ship: shipName(d.vesselId), time: span(d.laterS) })).join(', '),
+  later: departures(arm).map((d) => d.text).join(', '),
 }))])
 
 /** The best there is: an improvement, and of those the largest. */
@@ -43,7 +36,8 @@ const finding = computed(() => {
   if (best.value) return t('study.cranes.better', { change: name(best.value.change), time: span(best.value.comparison.gainS!) })
   if (props.study.arms.length === 0) return t('study.cranes.nothing')
   if (judged.value.length === 0) return t('study.cranes.notJudged')
-  if (judged.value.some((a) => a.comparison.gainS! > 0)) return t('study.cranes.tradeOff')
+  const costly = judged.value.filter((a) => a.comparison.verdict === 'trade-off' && a.comparison.gainS! > 0).sort((a, b) => b.comparison.gainS! - a.comparison.gainS!)[0]
+  if (costly) return t('study.cranes.tradeOff', { change: name(costly.change), time: span(costly.comparison.gainS!), ships: departures(costly).filter((d) => d.later).map((d) => d.text).join(', ') })
   const next = closest.value
   return next && next.comparison.gainS! < 0 ? t('study.cranes.planBest', { change: name(next.change), time: span(next.comparison.gainS!) }) : t('study.cranes.noneBetter')
 })

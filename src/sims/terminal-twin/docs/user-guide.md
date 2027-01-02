@@ -655,7 +655,11 @@ Did another setting really lead to another choice? **Compare event logs**, on th
 
 ### What-if studies
 
-Three questions about the run on screen. Each is worked out in the background on a copy, and your own run stays as it is. **Stop** or closing the window ends it. **Save the result (JSON)** keeps the figures. On a large terminal a study takes minutes.
+Three questions about the run on screen. Each is worked out in the background on a copy, and your own run stays as it is. **Save the result (JSON)** keeps the figures.
+
+Before you press **Run it**, the window says how many runs it will make, what you get, and roughly how long it takes. A large terminal takes minutes for every run. The first time that is a guess. After one study of a terminal, it goes by how fast your computer was.
+
+While it runs, you see what is being run, how far it is, the time gone and an estimate of the time left. **Stop** or closing the window ends it.
 
 **Try other crane splits**, in the [crane plan](#crane-plan) of a ship:
 
@@ -678,7 +682,9 @@ Three questions about the run on screen. Each is worked out in the background on
 - It takes two forecasts of every ship, when it gets its cranes and an hour later, and compares them with what came of it. Beside them stands the plain way: moves still to do, at the usual pace.
 - The days are made up from your scenario, with other ship sizes and arrival times. That shows how well the forecast knows the simulator, not a real terminal.
 - Or choose a **shift file** of your own. It is read on your computer and sent nowhere. Use made-up ids. **Save an example file** shows what it looks like. Terminal Twin can judge such a file, but not start a run from it.
-- **Inside the 80% range** should be near 80%. The range needs at least 20 days to learn from.
+- The chart has a mark for every judged ship. Left of the line it was done earlier than forecast, right of it later. The shaded range should hold 80% of the ships, and a diamond is a ship outside it.
+- The range needs at least 20 days to learn from. On a large terminal that takes hours, so there the window starts with fewer days and no range. Put in more days if you have the time.
+- **Stop** keeps the days that are done, as soon as one of them can be judged, and says how many the result rests on.
 
 ## Event feed and breakpoints
 
