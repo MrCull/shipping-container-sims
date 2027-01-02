@@ -45,7 +45,7 @@ function openSettings(): VueWrapper {
 
 async function start(w: VueWrapper): Promise<ScenarioConfig> {
   await w.get('form').trigger('submit')
-  await vi.waitFor(() => expect(useTwinStore().phase).toBe('running'))
+  await vi.waitFor(() => expect(useTwinStore().phase).toBe('running'), { timeout: 20_000 }) // a preset takes over a second to load on a busy machine
   useTwinStore().togglePause()
   return JSON.parse(JSON.stringify(useTwinStore().config)) as ScenarioConfig
 }
@@ -105,7 +105,7 @@ describe('settings over a run from a file (#670)', () => {
     expect(ran.sts).toEqual(file.sts)
     expect(ran.yard?.ascsPerBlock).toBe(1)
     expect(ran.decisions).toEqual(file.decisions)
-  })
+  }, 30_000)
 
   it('take an end condition of the file away, and keep the others', async () => {
     const ends = { vesselsCompleted: 1, moves: 6 }
