@@ -118,6 +118,13 @@ describe('a shift file', () => {
     expect(evaluateForecasts(r.data!).basis).toBe('observed')
     // nothing measured at all: not an observed study
     expect(wrong((f) => (f.basis = 'observed'))).toEqual([['outcomes', 'no-measured-outcome']])
+    // nor with one of a shift that is only learned from, or of a ship still at work
+    for (const [i, at] of [[0, undefined], [53, null]] as const)
+      expect(wrong((f) => {
+        f.basis = 'observed'
+        f.outcomes[i].provenance = 'measured'
+        if (at === null) f.outcomes[i].at = null
+      })).toEqual([['outcomes', 'no-measured-outcome']])
   })
 
   it('anything else than a shift file is refused, not thrown', () => {

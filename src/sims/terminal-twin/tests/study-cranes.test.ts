@@ -163,7 +163,7 @@ describe('a crane study', () => {
       expect(s.arms[0].comparison.gainS).not.toBeNull()
       return s.arms[0].comparison.verdict
     }
-    expect([40, 120].map(verdictAt)).toEqual(['no-gain', 'other-trucks'])
+    expect([0, 40].map(verdictAt)).toEqual(['no-gain', 'other-trucks'])
   })
 
   it('one crane on one bay has no other split', () => {

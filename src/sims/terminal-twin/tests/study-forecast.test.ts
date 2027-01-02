@@ -44,17 +44,16 @@ describe('taking the forecasts', () => {
 
   it('a plan that changes a second later leaves the second one as it was taken', () => {
     const four = { ...ship, vessels: ship.vessels.map((v) => ({ ...v, discharge: 400 })) }
-    const sim = startRun(four, 2)
-    sim.runUntil({ time: 4201 })
-    const open = sim.bayTransfers('V001').find((x) => x.problem === null)
+    const probe = startRun(four, 2)
+    probe.runUntil({ time: 4201 })
+    const open = probe.bayTransfers('V001').find((x) => x.problem === null)
     expect(open).toBeDefined()
+    const sim = startRun(four, 2)
     sim.inject('CraneBayTransferRequested', 4201, {}, open!.transfer)
-    sim.runUntil({ eventType: 'CraneBayTransferred' })
-    expect(sim.cranePlan('V001')!.revision).toBeGreaterThan(1)
-    const captured = captureShift(startRun(four, 2), 's', 4200).forecasts
-    expect(captured.map((f) => f.atS)).toEqual([600, 4200])
-    // the first one is the plan's own, and the change did not touch it
-    expect(sim.planAccuracy()[0].predictedFinishS).toBe(captured[0].finishS)
+    const { forecasts } = captureShift(sim, 's')
+    expect(sim.eventLog().some((e) => e.type === 'CraneBayTransferred' && e.t === 4201)).toBe(true)
+    expect(forecasts.map((f) => f.atS)).toEqual([600, 4200])
+    expect(forecasts).toEqual(captureShift(startRun(four, 2), 's').forecasts)
   })
 
   it('a ship that is done first, or a run that stops first, has no second one, and the reason', () => {

@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { vesselClass } from '../../scenario/vesselClasses'
 import { vesselBayNumber } from '../../modules/locationNotation'
 import { useStudyText } from '../../composables/useStudyText'
-import type { CraneArm, CraneStudy } from '../../study/cranes'
+import type { CraneArm, CraneStudy, CraneVerdict } from '../../study/cranes'
 import { t, tCount } from '../../i18n/messages'
 import type { ScenarioConfig } from '../../scenario/types'
 
@@ -35,8 +35,8 @@ const best = computed(() => props.study.arms.filter((a) => a.comparison.verdict 
 const finding = computed(() => {
   if (best.value) return t('study.cranes.better', { change: name(best.value.change), time: span(best.value.comparison.gainS!) })
   if (props.study.arms.length === 0) return t('study.cranes.nothing')
-  if (props.study.arms.every((a) => a.comparison.verdict === 'other-trucks')) return t('study.cranes.otherTrucks')
-  return t(props.study.arms.some((a) => a.comparison.verdict === 'trade-off') ? 'study.cranes.tradeOff' : 'study.cranes.noneBetter')
+  const has = (verdict: CraneVerdict): boolean => props.study.arms.some((a) => a.comparison.verdict === verdict)
+  return t(has('trade-off') ? 'study.cranes.tradeOff' : has('other-trucks') ? 'study.cranes.otherTrucks' : 'study.cranes.noneBetter')
 })
 
 const count = (status: string): number => props.study.screened.filter((s) => s.status === status).length

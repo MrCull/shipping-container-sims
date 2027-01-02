@@ -329,6 +329,12 @@ function findDays(r: Reader, data: ForecastData): void {
   for (const s of data.shifts) s.day = dayOf.get(s.day) as string
 }
 
+/** At least one forecast that is to be judged has its measured end. */
+function hasObservedComparison(data: ForecastData): boolean {
+  const test = new Set(data.shifts.filter((s) => s.group === 'test').map((s) => s.id))
+  return data.outcomes.some((o) => o.finishS !== null && test.has(o.shift) && data.forecasts.some((f) => f.shift === o.shift && f.call === o.call))
+}
+
 /** A ship that was done within the hour after its first forecast could have no second one: that is no gap in the record. */
 function explainMissing(data: ForecastData): void {
   const first = new Map(data.forecasts.filter((f) => f.checkpoint === 'initial').map((f) => [JSON.stringify([f.shift, f.call]), f.atS]))
@@ -411,7 +417,7 @@ export function readShiftFile(file: unknown, layoutOf: (preset: string) => Scena
     findDays(r, data)
     readOutcomes(r, r.list(f.outcomes, 'outcomes'), shifts, data)
     explainMissing(data)
-    if (data.basis === 'observed' && data.outcomes.length === 0) r.error('outcomes', 'no-measured-outcome', 'an observed study needs measured ends of cargo work: this file has none')
+    if (data.basis === 'observed' && !hasObservedComparison(data)) r.error('outcomes', 'no-measured-outcome', 'an observed study needs a test shift with a forecast and the measured end of that cargo work: this file has none')
     checkOrder(r, data)
   }
   return give(data)

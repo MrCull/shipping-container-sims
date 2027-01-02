@@ -138,12 +138,12 @@ interface RanArm {
   endedAtS: number
 }
 
-/** Booked trucks are compared as they are due: what the yard then gives them may differ. Random ones are compared by what they came for. */
+/** Booked trucks are compared as they are due: what the yard then gives them may differ. Random ones are compared by the boxes they came for. */
 function trucksOf(sim: Simulation): Truck[] {
   const booked = hasPairedTrucks(sim.config)
   return sim.eventLog().flatMap((e): Truck[] => {
     if (e.type === 'TruckArrivalDue' && booked) return [[e.t, `${e.payload.appointmentId} ${e.payload.transaction}`]]
-    return e.type === 'TruckArrived' && !booked ? [[e.t, `${e.payload.transaction}${e.payload.fallback ? ' fallback' : ''}`]] : []
+    return e.type === 'TruckArrived' && !booked ? [[e.t, JSON.stringify([e.payload.transaction, e.payload.legs])]] : []
   })
 }
 

@@ -61,7 +61,7 @@ export interface OutageArm {
   downtimeS: number
   /** While the crane stood still, its partner was free with waiting jobs it could not reach. */
   partnerBlockedS: number
-  /** The other crane of the block while this one stood still: the bays it could get to, and the most jobs it could not at once. Null without a stop. */
+  /** The other crane of the block while this one stood still: the bays it could get to, and the most jobs out of its reach at any moment it was free. Null without a stop. */
   partner: { id: string; bays: { from: number; to: number } | null; mostBlocked: number } | null
   diversions: number
   fallbacks: number
