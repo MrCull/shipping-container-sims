@@ -21,6 +21,7 @@ A throwaway probe: [proving-changes.md](proving-changes.md), **Any other questio
 | `tt:run` | `cli/run.ts` -> `cli/runCli.ts#runCli` | Headless run of a fixture, preset, JSON config or snapshot |
 | `tt:diff` | `cli/diff.ts` -> `cli/diffCli.ts#runDiffCli` | First diverging event between two logs or two runs |
 | `tt:experiment` | `cli/experimentRun.ts` -> `cli/experimentCli.ts#runExperimentCli` (core: `cli/experiment.ts#runExperiment` over `experiment/`) | Run configs x seeds in parallel under the heavy lock and compare each config with the baseline, paired by seed (spec #309) |
+| `tt:study` | `cli/study.ts` -> `cli/studyCli.ts#runStudyCli` (core: `study/`) | What-if studies of one run: `cranes`, `outage`, `forecast` ([studies.md](studies.md)) |
 | `tt:golden` | `cli/golden-cli.ts` -> `cli/golden.ts#runGoldenCli` | Check or rewrite fixture golden summaries |
 | `tt:fixtures` | `cli/build-fixtures.ts` | Regenerate every fixture JSON from `definitions.ts` |
 | `tt:sts` | `cli/sts.ts#runStsCli` | STS productivity buckets from a saved event log; `--rail-classes` classifies the rail wait (#417) |

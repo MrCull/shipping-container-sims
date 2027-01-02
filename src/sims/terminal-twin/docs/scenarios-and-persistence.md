@@ -313,6 +313,8 @@ not stored (pass the same `--handlers` when resuming). Snapshots past a few sim 
 
 ## Saves (browser)
 
+A shift file (#665, [studies.md](studies.md)) is not a save: it can be judged, but no run can start from the boxes listed in it.
+
 One JSON envelope (`persistence/saves.ts#SaveFile`), in IndexedDB and as a downloadable file:
 `{ kind: 'terminal-twin-save', schemaVersion: SAVE_SCHEMA_VERSION (2), type: 'config' | 'snapshot', name, savedAt,
 config, seed, snapshot?, simTimeS?, engineVersion? }`.

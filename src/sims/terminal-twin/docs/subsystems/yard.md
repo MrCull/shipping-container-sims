@@ -213,6 +213,19 @@ moved too. With the setting on, a retrieval for a ship notes its slot in `AscJob
 - Twin-block KPIs add `railWaitS`, `busyS` (cycle plus yield seconds; divide by elapsed time for utilisation) and
   `yields`; single-ASC blocks keep `jobs gantryM trolleyM hoistM padWaitS`.
 
+### A crane that is out of service (`engine/subsystems/ascOutage.ts`, #664)
+
+One planned, finite stop of one crane of a twin block, asked for by the outage study ([studies.md](../studies.md)).
+
+- `AscOutageRequested` (injected): the crane takes no new job and steps aside for nobody, but finishes its lift, trip or step-aside.
+  Then `AscOutageStarted`, and `AscOutageEnded` after `durationS`.
+- It keeps its place on the rail, so its partner can only work what lies on its own side. With a stop `maybeDispatchAsc` looks past
+  a job the partner cannot reach; without one the order of work is as always.
+- `divert`: a discharge box whose pad choice falls on the block while the crane stands still is asked again without its pads
+  (`avoidBlockId`, [decision-points.md](../decision-points.md)). Boxes already sent stay as they are. With no pad elsewhere the
+  first choice stands. Counted: `diversions`, `fallbacks`, `returns`.
+- Invariants: `asc.out-of-service`; `yard.no-progress` and `landside.stranded-truck` count from the end of the stop.
+
 ## ASC dispatch and job priority
 
 `maybeDispatchAsc(ctx, blockId)` runs on every change that could free work (`AscReady`, `ShcCleared`, allocation and

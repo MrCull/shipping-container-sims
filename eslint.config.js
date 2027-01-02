@@ -68,7 +68,7 @@ export default tseslint.config(
   // block wins), so every block below lists all the patterns that apply to its files.
   // - Everyone: no useGodModeHotkey (it clashes with the D/O shortcuts).
   // - Everyone outside engine/ and scenario/: import the engine only through engine/index.ts.
-  // - engine/, scenario/, worker/, experiment/ and the data half of terminals/: no DOM, Vue, Three.js or Node built-ins.
+  // - engine/, scenario/, worker/, experiment/, study/ and the data half of terminals/: no DOM, Vue, Three.js or Node built-ins.
   // - Imports go one way: engine, scenario, terminals' data, then their looks.
   {
     files: ['src/sims/terminal-twin/**/*.{ts,vue}'],
@@ -84,11 +84,11 @@ export default tseslint.config(
     rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ...ENGINE_PURITY, NO_LOOKS] }] },
   },
   {
-    files: ['src/sims/terminal-twin/worker/**/*.ts', 'src/sims/terminal-twin/experiment/**/*.ts'],
+    files: ['src/sims/terminal-twin/worker/**/*.ts', 'src/sims/terminal-twin/experiment/**/*.ts', 'src/sims/terminal-twin/study/**/*.ts'],
     rules: { 'no-restricted-imports': ['error', { patterns: [GOD_MODE_HOTKEY, ENGINE_BARREL_ONLY, ...ENGINE_PURITY] }] },
   },
   {
-    files: ['src/sims/terminal-twin/engine/**/*.ts', 'src/sims/terminal-twin/scenario/**/*.ts', 'src/sims/terminal-twin/worker/**/*.ts', 'src/sims/terminal-twin/experiment/**/*.ts', ...TERMINAL_DATA],
+    files: ['src/sims/terminal-twin/engine/**/*.ts', 'src/sims/terminal-twin/scenario/**/*.ts', 'src/sims/terminal-twin/worker/**/*.ts', 'src/sims/terminal-twin/experiment/**/*.ts', 'src/sims/terminal-twin/study/**/*.ts', ...TERMINAL_DATA],
     ignores: TERMINAL_LOOKS,
     rules: {
       'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'process'],

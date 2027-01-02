@@ -57,7 +57,8 @@ function t975(df: number): number {
   return z + (z ** 3 + z) / (4 * df) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * df * df)
 }
 
-function meanCi(xs: number[]): MeanCi & { sd: number | null } {
+/** Mean and 95% interval of its own values; no interval from fewer than two. */
+export function meanCi(xs: number[]): MeanCi & { sd: number | null } {
   const n = xs.length
   if (n === 0) return { n, mean: null, ci: null, sd: null }
   const mean = xs.reduce((a, b) => a + b, 0) / n

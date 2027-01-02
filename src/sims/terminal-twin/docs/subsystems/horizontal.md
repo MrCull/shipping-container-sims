@@ -223,6 +223,9 @@ loaded SHC -> keep waiting there with `padWait` set; `null` otherwise -> job giv
 (0.1) of its cells (#165: full-size calls on a 60 % pre-filled yard starved the quay by filling the first block's pads
 with boxes that had no slot).
 
+While a yard crane stands still and the stop says `divert`, a pad in its block is asked for again without that block (#664,
+[yard.md](yard.md), **A crane that is out of service**).
+
 ### `shcDispatch` strategies (`engine/decisions/strategies.ts`, default `oldest-job`)
 
 | Strategy | Handler picks | Engine behaviour keyed on the name |

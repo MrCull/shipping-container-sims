@@ -272,7 +272,8 @@ export function maybeReplan(ctx: PlanCtx, vesselId: string): void {
   if (!next) return
   const packages = planPackages(ctx.state, vesselId)
   const previous = Object.fromEntries(plan.cranes.map((c) => [c.stsId, c.packageIds]))
-  const workBays = [...new Set(next.flatMap((c) => c.bays))].sort((a, b) => a - b)
+  // the bays of the plan as it is: taken from `next`, a bay dropped with all its packages would pass (#663)
+  const workBays = plan.cranes.flatMap((c) => c.bays).sort((a, b) => a - b)
   const why = validatePlan({ workBays, cranes: next, packages, previous })
   if (why) throw new Error(`cranePlan for ${vesselId}: ${why}`)
   plan.cranes = next
@@ -388,6 +389,20 @@ export function readCranePlan(ctx: PlanCtx, vesselId: string): CranePlanView | n
     bayX,
     minSpacingM: ctx.config.quay.stsMinSpacingM,
   }
+}
+
+/**
+ * The plan read for other crane lists than the vessel's own (#663): before its cranes are assigned (`free` cranes then
+ * count as assigned), or as they would be after a change. Reads only.
+ */
+export function estimateCranes(ctx: PlanCtx, vesselId: string, cranes: PlanCrane[]): CranePlanView {
+  const { state } = ctx
+  const now = state.now
+  const known = state.cranePlans[vesselId]
+  const plan: CranePlanRecord = { ...(known ?? { vesselId, strategy: '', revision: 0, madeAtS: now, predictedConflictS: 0, railWaitStartS: {}, railWaitEndS: {} }), cranes }
+  const sts = { ...state.sts }
+  for (const c of cranes) if (sts[c.stsId].vesselId === null) sts[c.stsId] = { ...sts[c.stsId], vesselId, bays: c.bays, packageIds: c.packageIds, workQueue: [], activePackageId: null }
+  return readCranePlan({ ...ctx, state: { ...state, sts, cranePlans: { ...state.cranePlans, [vesselId]: plan } } }, vesselId) as CranePlanView
 }
 
 // ── plan accuracy ────────────────────────────────────────────────────────

@@ -259,6 +259,7 @@ Every bay of the ship at once, with its progress and how late it is, and the shi
 - A card per crane: how late it is, its boxes an hour, the pace it needs to catch up, and the share of its time spent waiting.
 - Waits are split into **Box to load**, **Room on the quay**, **Hatch cover** and **Another crane**.
 - Predicted conflicts, where two cranes will be in each other's way.
+- **Try other crane splits** and **How good are these forecasts?** start a [what-if study](#what-if-studies).
 
 ## Gatehouse and truck bookings
 
@@ -297,7 +298,7 @@ Press `B`. The Dashboard explains the whole terminal in plain sentences, and eve
 
 - Under Equipment there is a page for all **Quay cranes**, all **Shuttles** and all **Yard cranes**, and a page for each single machine.
 - A machine's page shows what it is doing now, a strip of its last 2 hours, boxes or jobs an hour against the average, and its next or last jobs.
-- A quay crane's page also names the blocks that kept it waiting. A yard crane's page shows the jobs waiting for it and its digging.
+- A quay crane's page also names the blocks that kept it waiting. A yard crane's page shows the jobs waiting for it and its digging. Where a block has two cranes, **What if this crane stops?** starts a [what-if study](#what-if-studies).
 
 ### Yard pages
 
@@ -652,6 +653,29 @@ Did another setting really lead to another choice? **Compare event logs**, on th
 - **First raw difference** compares the events word by word, with up to three events before and after. Here the order in which the parts of an event are written counts too.
 - A log holds the scenario name and the seed, but not the settings or the version of Terminal Twin. Two logs alone do not show that the runs started out the same.
 
+### What-if studies
+
+Three questions about the run on screen. Each is worked out in the background on a copy, and your own run stays as it is. **Stop** or closing the window ends it. **Save the result (JSON)** keeps the figures. On a large terminal a study takes minutes.
+
+**Try other crane splits**, in the [crane plan](#crane-plan) of a ship:
+
+- It goes back to the moment the ship got its cranes, moves one bay to a neighbour or leaves one crane out, and runs the three most promising plans to the end, beside the run as it was.
+- With **Also try one bay that changes cranes during the work** it also tries one change halfway.
+- A plan is only **Better** if this ship is done earlier and no ship leaves later. The estimates before the run are too early on a busy quay: go by the runs.
+
+**What if this crane stops?**, on the page of a yard crane that shares its block with another:
+
+- From now on, the same hours run three times: as it is, with the crane standing still, and with the crane standing still while new import boxes go to other blocks.
+- You see the jobs waiting over time, the ship moves, the truck visits, and how long the queue needs to get back to normal after the repair.
+- It needs booked trucks or no trucks. Trucks that come at random would not be the same three times.
+
+**How good are these forecasts?**, in the crane plan and the [final report](#final-report-and-exports):
+
+- It takes two forecasts of every ship, when it gets its cranes and an hour later, and compares them with what came of it. Beside them stands the plain way: moves still to do, at the usual pace.
+- The days are made up from your scenario, with other ship sizes and arrival times. That shows how well the forecast knows the simulator, not a real terminal.
+- Or choose a **shift file** of your own. It is read on your computer and sent nowhere. Use made-up ids. **Save an example file** shows what it looks like. Terminal Twin can judge such a file, but not start a run from it.
+- **Inside the 80% range** should be near 80%. The range needs at least 20 days to learn from.
+
 ## Event feed and breakpoints
 
 Press `L` for a live list of everything that happens, with a filter by type, box or machine.
@@ -820,6 +844,7 @@ For developers, with the source code. They run the same engine without the 3D vi
 | `pnpm run tt:experiment` | Compare settings over many seeds and say whether the difference is real |
 | `pnpm run tt:diff` | Find the first event at which two runs differ |
 | `pnpm run tt:plan` | Print a ship's crane plan |
+| `pnpm run tt:study` | Run a [what-if study](#what-if-studies) of one run |
 | `pnpm run tt:sts` | Show where the time of the quay cranes went |
 | `pnpm run tt:profile` | Show where the time of a whole run went |
 | `pnpm run tt:cpu` | Show which code takes the computer's time |

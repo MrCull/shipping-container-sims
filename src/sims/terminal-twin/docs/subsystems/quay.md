@@ -144,8 +144,20 @@ report. Each package carries `predictedStartS` / `predictedEndS` (set once, neve
   `as-today` (default), `balanced-moves` (old name, the same plan), `equal-bays`, `hatch-clear` (#419,
   `hatchClearPlan.ts`: the as-today split, each crane ascending or descending by bay against a simulated hatch laydown, the request's `laydown`; params `MIN_GAIN_S`, `MIN_GAIN_SHARE`, `PACE_SLOW_FACTOR`). A strategy may reorder a crane's
   packages in any way `validatePlan` accepts; the re-plan hook stays at `keepPolicy`.
+- Trying other splits on a copy of the run: [studies.md](../studies.md) (#663).
 - Reads: `Simulation.cranePlan(vesselId)`, `planAccuracy()`; worker query kinds `cranePlan`, `planAccuracy`; the bay viewer's
   Crane plan view (`modules/cranePlanView.ts`, `components/CranePlanView.vue`); CLI `pnpm run tt:plan`.
+
+### Moving one bay during the work (`engine/cranePlan/transfer.ts`, #663)
+
+Only a study asks for this; no strategy does. `CraneBayTransferRequested` (injected) gives one whole bay to the neighbouring crane,
+once per ship. `CraneBayTransferred` follows, or `CraneBayTransferRejected` with the reason and the state untouched.
+
+- The bay must be the outermost one of its crane beside the boundary, with every package still `planned`: nothing released, no
+  transport job, no box on its way, no hatch or lashing task queued or at work, no release being asked on either crane.
+- The result is checked against the bays and packages from **before** the change, so a dropped or doubled one is refused.
+- Plan, `sts.bays`, `sts.packageIds`, each package's `stsId` and `seq`, and the revision change together. The predicted times of
+  the first plan stay, so its accuracy is still that of the first plan.
 
 ## Vessel geometry, slots and the hull profile
 
