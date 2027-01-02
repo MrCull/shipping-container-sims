@@ -1,6 +1,6 @@
 # Horizontal transport: SHCs, lane graph, reservations, pads and queues
 
-Checked against ENGINE_VERSION 0.91.0.
+Checked against ENGINE_VERSION 0.101.0.
 
 Read this when you change or tune how shuttle carriers (SHCs) move boxes between the STS ground positions and the WTP
 pads: jobs and dispatch strategies, the waterside lane graph and routing, conflict-zone reservations, pad selection,
@@ -209,7 +209,8 @@ when block room may have risen (`padRoomMayHaveRisen`).
 Reply handling (`DecisionResolved`):
 - `jobId: null`: `goIdle`.
 - A job another SHC took meanwhile, from a built-in strategy (handler id `strategy:*`): ask again (two SHCs asked at
-  the same instant). A custom handler is trusted; invariants catch a double claim.
+  the same instant). So does a fallback reply (0.101.0). A custom handler is trusted; invariants catch a
+  double claim. An external reply is checked against its own offer, and a stale one raises `ShcDispatchStale` ([external-dispatch.md](../external-dispatch.md)).
 - Load job: `assignLoadJob` at once.
 - Discharge job with a free pad: hold the job (`waiting-for-pad`) and ask `wtpPadSelection`. No pad free: with block
   queue spots, `assignQueuedJob` (fetch the box to the nearest block queue spot); without, the SHC idles and the job

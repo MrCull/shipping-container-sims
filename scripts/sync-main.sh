@@ -109,7 +109,7 @@ finish() {
   if [ "$regenerate" = 1 ]; then
     git diff --quiet "$branch" HEAD -- pnpm-lock.yaml || pnpm install --frozen-lockfile
     pnpm run tt:golden --update
-    UPDATE_DRAWN_BOXES=1 UPDATE_PEAK_DAY=1 pnpm exec vitest run --project terminal-twin drawn-boxes yard-peak-day
+    UPDATE_GOLDEN=1 UPDATE_DRAWN_BOXES=1 UPDATE_PEAK_DAY=1 pnpm exec vitest run --project terminal-twin drawn-boxes yard-peak-day external-replay
     git add -u -- ':(glob)src/sims/terminal-twin/**/*.golden.json' "${references[@]}"
     git diff --cached --quiet || fold_into_merge "Regenerate goldens on the merged tree"
   fi

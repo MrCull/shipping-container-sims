@@ -292,6 +292,16 @@ describe('injected timeouts and errors', () => {
   })
 })
 
+describe('two SHCs that fall back to the same job (#666)', () => {
+  it('the second one asks again with what is left, as it does with a built-in strategy', () => {
+    const base = fixtures['shc-paired-dual-cycle']
+    const sim = createSimulation(withDecisions({ ...base.decisions, asyncMode: 'pause', points: { ...base.decisions?.points, shcDispatch: { strategy: 'paired-dual-cycle', latency: { errorPct: 100 } } } }, base))
+    sim.runUntil()
+    expect(sim.firstError).toBeNull() // was: [claim.single-holder]
+    expect(sim.kpiReport().vesselsCompleted).toBe(2)
+  })
+})
+
 describe('async (Promise) handlers', () => {
   /** The event log with DecisionResolved.handler blanked ("custom" vs "strategy:…" is the only expected difference) and the measured wall latency dropped. */
   const withoutHandlerLabel = (sim: { eventLog(): readonly EngineEvent[] }) =>
@@ -381,5 +391,21 @@ describe('async (Promise) handlers', () => {
     expect(resumed.status).toBe('ended')
     expect(resumed.kpiReport().movesCompleted).toBe(10)
     expect(withoutHandlerLabel(resumed)).toEqual(withoutHandlerLabel(reference)) // 1 STS: the reply lands at the request time
+  })
+
+  it('after a restore, a reply to the request sent before it does not answer the one sent again (#666)', async () => {
+    const replies: ((lane: string) => void)[] = []
+    const held: Partial<HandlerSet> = { stsGroundPosition: () => new Promise((resolve) => replies.push((groundPositionId) => resolve({ groundPositionId }))) }
+    const sim = createSimulation(withDecisions({ asyncMode: 'pause' }), held)
+    sim.runUntil()
+    sim.restore(sim.snapshot())
+    expect(replies).toHaveLength(2)
+    replies[0]('STS01-GP10')
+    await new Promise((r) => setTimeout(r, 0))
+    expect(sim.runUntil().reason).toBe('waiting-for-decision')
+    expect(sim.kpiReport().handlers.stsGroundPosition).toMatchObject({ pending: 1, lateReplies: 0 })
+    replies[1]('STS01-GP2')
+    await sim.runUntilAsync(gpEvent('DecisionResolved'))
+    expect(gpOfType(sim, 'DecisionResolved')[0].payload.reply).toEqual({ groundPositionId: 'STS01-GP2' })
   })
 })

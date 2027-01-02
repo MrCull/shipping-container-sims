@@ -3,7 +3,7 @@
  * Worker host and the browser dev API all drive the engine through it.
  */
 import type { EngineContext, ReactorMap } from './context'
-import { createDecisionRuntime } from './decisions/runtime'
+import { createDecisionRuntime, type ExternalDecisionPoint, type ExternalOutcome, type ExternalRequest } from './decisions/runtime'
 import type { AsyncMode, CranePlanReply } from './decisions/types'
 import { heapPop, heapPush } from './eventQueue'
 import type { EngineEvent, EventOf, EventPayloads, EventSubjects, EventType } from './events'
@@ -146,7 +146,9 @@ import { assertValidScenario } from '../scenario/validate'
 // tractor drives (invariant `rail.gantry-clear-of-tractors`). Event logs of scenarios with rail gantries change: London Gateway and `train-with-cassettes`.
 // 0.100.0 (#622): past the gate a truck starts its trip when the whole of it keeps clear of every other trip, as trucks are drawn
 // (`engine/truckClearance.ts`). Event-log hashes and goldens of scenarios in which two trucks would have touched change; others do not.
-export const ENGINE_VERSION = '0.100.0'
+// 0.101.0 (#666): a fallback reply that names a job or pad another SHC has just taken is asked again, as a built-in strategy's reply
+// always was. Runs in which two SHCs fell back to the same job stopped on `claim.single-holder`; they go on now. Others do not change.
+export const ENGINE_VERSION = '0.101.0'
 export const SNAPSHOT_SCHEMA_VERSION = 1
 
 /** Subsystem reactors, in call order (the decision runtime's bookkeeping reactors run first). */
@@ -157,6 +159,11 @@ export interface SimulationOptions {
   seed?: number
   /** Overrides `config.decisions.asyncMode` (default 'keep-running'). */
   asyncMode?: AsyncMode
+  /**
+   * Decision points the host answers itself (#666): no handler is called, and a request waits until `settleExternalDecision`.
+   * Meant for async mode `pause`, where `runUntil` stops with `waiting-for-decision` once nothing else can happen at this time.
+   */
+  externalDecisions?: readonly ExternalDecisionPoint[]
   invariants?: {
     /** Check all invariants after every event (default true). */
     enabled?: boolean
@@ -299,9 +306,13 @@ export interface Simulation {
   step(): EngineEvent | null
   /** Run until the condition, the scenario end, a failure or an empty queue. No condition = to the end. */
   runUntil(condition?: RunCondition): RunResult
-  /** Like runUntil, but awaits async (Promise) handlers instead of stopping with 'waiting-for-decision'. */
+  /** Like runUntil, but awaits async (Promise) handlers instead of stopping with 'waiting-for-decision' (it still stops for `externalDecisions`). */
   runUntilAsync(condition?: RunCondition): Promise<RunResult>
   readonly asyncMode: AsyncMode
+  /** Requests that wait for the host (`externalDecisions`), in the order of their `DecisionRequested` events. */
+  pendingExternalDecisions(): (ExternalRequest & { requestSeq: number })[]
+  /** Answer one of them: its outcome events are due at the current sim time. `wallMs`: how long the answer took. */
+  settleExternalDecision(correlationId: string, outcome: ExternalOutcome, wallMs?: number): void
   snapshot(): SimSnapshot
   /** Replace this simulation's state with a snapshot's (handlers, options and subscribers are kept). */
   /** `adopt: true` takes the snapshot object itself instead of a copy (the caller must not use it again; a large snapshot needs this to fit in memory). */
@@ -391,6 +402,7 @@ export function createSimulation(
     config: config.decisions,
     handlers,
     asyncMode: options.asyncMode ?? config.decisions?.asyncMode ?? 'keep-running',
+    external: options.externalDecisions,
     query,
     scheduleFrom: (causedBy, type, at, subjects, payload) => schedule(makeEvent(type, at, causedBy, subjects, payload) as EngineEvent),
   })
@@ -637,7 +649,7 @@ export function createSimulation(
       const left = cond.maxEvents === undefined ? undefined : cond.maxEvents - processed
       const result = runUntil({ ...cond, maxEvents: left })
       processed += result.eventsProcessed
-      if (result.reason !== 'waiting-for-decision') return { ...result, eventsProcessed: processed }
+      if (result.reason !== 'waiting-for-decision' || decisions.needsHost()) return { ...result, eventsProcessed: processed }
       await decisions.nextSettled()
     }
   }
@@ -684,6 +696,12 @@ export function createSimulation(
       return decisions.asyncMode
     },
     query,
+    pendingExternalDecisions: () =>
+      decisions
+        .pendingExternal()
+        .map((r) => ({ ...r, requestSeq: byId.get(r.requestEventId)?.seq ?? -1 }))
+        .sort((a, b) => a.requestSeq - b.requestSeq),
+    settleExternalDecision: (correlationId, outcome, wallMs = 0) => decisions.settleExternal(correlationId, outcome, wallMs),
     step,
     runUntil,
     runUntilAsync,

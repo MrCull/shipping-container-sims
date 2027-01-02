@@ -1,6 +1,6 @@
 # Terminal Twin docs index
 
-Checked against ENGINE_VERSION 0.94.0.
+Checked against ENGINE_VERSION 0.101.0.
 
 **What the app does, for the people who use it: [user-guide.md](user-guide.md)**, also the **Guide** button in the app and the web page `/sim/terminal-twin/guide`, all from that one file. Everything else here is how it works inside.
 
@@ -35,6 +35,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [cli-and-tooling.md](cli-and-tooling.md) | What does every `tt:*` command and helper script do, with which flags and outputs? |
 | [experiments.md](experiments.md) | How do I find out whether config B is better than A: experiment file, KPI catalogue, verdict rules, example files, reading and reproducing a report? |
 | [studies.md](studies.md) | Would another crane split, a stopped yard crane or a later forecast have changed this run: the what-if studies, their rules and commands? |
+| [external-dispatch.md](external-dispatch.md) | How do I let my own service pick the shuttle carriers' jobs over HTTP, and replay a failure without it? |
 | [browser-host.md](browser-host.md) | How does the browser run the engine (worker), and how do playback, dashboard, debugger, inspector, bay viewer and the `window.__tt` dev API work? |
 | [rendering-3d.md](rendering-3d.md) | How is the 3D scene built and posed each frame: instancing, equipment rigs, hulls, quality tiers, lighting, sound? |
 | [assets-pipeline.md](assets-pipeline.md) | How are the GLB models and sounds generated, budgeted and checked? |
@@ -58,6 +59,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/experiment-train-priority-report.md](reports/experiment-train-priority-report.md) | A train's box against a truck's on shared shuttles: gradual or sudden priority, with five shuttles and with two (#655, engine 0.100.0). |
 | [reports/experiment-keep-off-digs-report.md](reports/experiment-keep-off-digs-report.md) | Keeping new boxes off a stack that is being dug out for a ship, on the shipped day and with a fuller yard (#657, engine 0.100.0). |
 | [reports/studies-report.md](reports/studies-report.md) | Five quay cranes against four at London Gateway again, a yard crane that stops on the TTI peak day, and how far off the finish forecasts are (#663, #664, #665, engine 0.100.0). |
+| [reports/external-dispatch-report.md](reports/external-dispatch-report.md) | The .NET dispatcher against our own nearest-job, and what recording and replay cost (#666, engine 0.101.0). |
 | [reports/experiment-pad-selection-report.md](reports/experiment-pad-selection-report.md) | First measured experiment (#318): WTP pad selection `balanced` vs `nearest-box` on the TTI Algeciras baseline, paired over seeds. |
 
 ## Keeping these docs current

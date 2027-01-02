@@ -132,7 +132,7 @@ export function parseUntil(text: string | undefined): RunCondition {
 }
 
 /** `--end moves:50 --end time:3600`: replaces the scenario's end conditions. */
-function endConditionsFromArgs(args: string[]): EndConditions | undefined {
+export function endConditionsFromArgs(args: string[]): EndConditions | undefined {
   if (args.length === 0) return undefined
   const out: EndConditions = {}
   for (const arg of args) {
@@ -186,7 +186,7 @@ function parseLatency(text: string): { latency: LatencySpec; timeoutMs?: number 
 }
 
 /** Merge --async-mode / --strategy / --param / --latency over the scenario's own decisions config. */
-function decisionsFromArgs(
+export function decisionsFromArgs(
   base: DecisionsConfig | undefined,
   asyncMode: string | undefined,
   strategyArgs: string[],

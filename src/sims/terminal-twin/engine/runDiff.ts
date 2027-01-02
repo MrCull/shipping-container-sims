@@ -35,8 +35,8 @@ export type RunDiff =
     }
 
 /** JSON for comparing events: a measured wall latency (DecisionResolved) is not reproducible, so it never counts as a difference. */
-const comparable = (x: unknown): string => JSON.stringify(x, (k, v) => (k === 'wallLatencyMs' ? undefined : v))
-const same = (x: unknown, y: unknown): boolean => comparable(x) === comparable(y)
+export const diffableText = (x: unknown): string => JSON.stringify(x, (k, v) => (k === 'wallLatencyMs' ? undefined : v))
+const same = (x: unknown, y: unknown): boolean => diffableText(x) === diffableText(y)
 
 /** Dotted paths at which two JSON values differ (leaf-most). */
 export function jsonDifferences(a: unknown, b: unknown, path = ''): string[] {

@@ -46,6 +46,7 @@ export const EVENT_LOG_META: Partial<Record<EventType, { subsystem?: string; lev
   StsMoveStarted: { level: 'debug' },
   StsWaitingForGroundPosition: { level: 'warn' },
   DecisionFailed: { level: 'warn' },
+  ShcDispatchStale: { level: 'warn' },
   InvariantViolated: { subsystem: 'invariants', level: 'error' },
 }
 

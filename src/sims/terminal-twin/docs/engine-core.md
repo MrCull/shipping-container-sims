@@ -1,6 +1,6 @@
 # Engine core: the discrete-event loop
 
-Checked against ENGINE_VERSION 0.99.0.
+Checked against ENGINE_VERSION 0.101.0.
 
 Read this when you change or debug how events are scheduled, processed, hashed, logged, snapshotted or replayed;
 when you add an event type or reactor; or when you hunt headless run time per event. The state the loop mutates is
@@ -123,6 +123,7 @@ runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word
 | STS load | `StsLoadStarted`, `StsWaitingForBox`, `StsBoxWaitEnded`, `StsLoadPicked`, `StsLoaded` | quay |
 | Hatch covers | `StsHatchStarted`, `StsWaitingForHatch`, `HatchLashingReleased`, `HatchLifted`, `HatchSetInLaydown`, `HatchReplaced`, `HatchSecured` | hatch (shc also on `StsHatchStarted`) |
 | SHC trip | `ShcJobAssigned`, `ShcRoutingEmpty`, `ShcPositioningAtPickup`, `ShcLocking`, `ShcPicked`, `ShcPickedAtWtp`, `ShcRoutingLoaded`, `ShcPositioningAtDropoff`, `ShcLowering`, `ShcUnlocking`, `ShcDroppedAtWtp`, `ShcDroppedAtGround`, `ShcCleared` | shc (asc on `ShcDroppedAtWtp`, `ShcCleared`) |
+| SHC dispatch from outside | `ShcDispatchStale` (only with `externalDecisions`) | shc |
 | SHC idle | `ShcRoutingToParking` (with `predicted` for a pre-dispatch), `ShcParked`, `ShcQueued`, `ShcQueueDeparted` | shc |
 | ASC stacking (pad to slot) | `AscJobAssigned`, `AscRoutingToPad`, `AscPositioningAtPad`, `AscLocking`, `AscPicked`, `AscRoutingToSlot`, `AscPositioningAtSlot`, `AscUnlocking`, `AscStacked`, `AscReady` | asc (shc and landside also on `AscJobAssigned`; empties, transshipment, landside on `AscStacked`) |
 | ASC retrieval (slot to pad) | `AscRoutingToStack`, `AscPositioningAtStack`, `AscRetrieved`, `AscRoutingToWtp`, `AscPositioningAtWtp`, `AscDroppedAtWtp` | asc (empties on `AscRetrieved`) |
