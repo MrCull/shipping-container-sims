@@ -11,7 +11,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { mergePatch } from '../experiment/mergePatch'
 import type { ScenarioConfig } from '../scenario/types'
-import { StudyError } from '../study/common'
+import { StudyError, type OnProgress } from '../study/common'
 import { runCraneSeeds } from '../study/craneSeeds'
 import { checkMinDays, evaluateForecasts } from '../study/forecast/evaluate'
 import { exampleShiftFile } from '../study/forecast/example'
@@ -93,13 +93,13 @@ function scenarioOf(v: Values, preset = v.preset): ScenarioConfig {
   return v.patch === undefined ? base : (mergePatch(base, readPatchArg(v.patch)) as ScenarioConfig)
 }
 
-function cranes(v: Values): Result {
+function cranes(v: Values, onProgress: OnProgress): Result {
   if (!v.vessel) throw new UsageError('Missing --vessel')
   if (v.seed !== undefined && v.seeds !== undefined) throw new UsageError('Use either --seed or --seeds, not both')
   if (v.only !== undefined && v.only !== 'shift' && v.only !== 'fewer-cranes') throw new UsageError(`Bad --only "${v.only}" (shift or fewer-cranes)`)
   const scenario = scenarioOf(v)
   const seeds = v.seeds === undefined ? [number(v.seed, '--seed') ?? scenario.seed] : numbers(v.seeds, '--seeds')
-  const result = runCraneSeeds({ scenario, vesselId: v.vessel, horizonS: number(v.horizon, '--horizon'), only: v.only, transfer: v.transfer }, seeds)
+  const result = runCraneSeeds({ scenario, vesselId: v.vessel, horizonS: number(v.horizon, '--horizon'), only: v.only, transfer: v.transfer }, seeds, onProgress)
   return {
     lines: [...result.studies.flatMap((s) => [...formatCraneStudy(s), '']), ...(seeds.length > 1 ? formatCraneSeeds(result) : [])],
     json: result,
@@ -107,7 +107,7 @@ function cranes(v: Values): Result {
   }
 }
 
-function outage(v: Values): Result {
+function outage(v: Values, onProgress: OnProgress): Result {
   let request
   if (v.replay !== undefined) request = outageRequestOf(readJson(v.replay))
   else {
@@ -117,11 +117,11 @@ function outage(v: Values): Result {
     const scenario = scenarioOf(v)
     request = { scenario, seed: number(v.seed, '--seed') ?? scenario.seed, ascId: v.asc, at, durationS: number(v.duration, '--duration'), horizonS: number(v.horizon, '--horizon') }
   }
-  const study = runOutageStudy(request)
+  const study = runOutageStudy(request, onProgress)
   return { lines: formatOutageStudy(study), json: study, ok: study.problems.length === 0 }
 }
 
-function forecast(v: Values): Result {
+function forecast(v: Values, onProgress: OnProgress): Result {
   if (v['write-example'] !== undefined) {
     writeFileSync(v['write-example'], `${JSON.stringify(exampleShiftFile(), null, 1)}\n`)
     return { lines: [`Wrote ${v['write-example']}`], json: null, ok: true }
@@ -141,15 +141,15 @@ function forecast(v: Values): Result {
     const scenario = scenarioOf(v)
     const workloads = [{ name: 'normal', scenario }]
     if (v['peak-preset'] !== undefined) workloads.push({ name: 'peak', scenario: scenarioOf(v, v['peak-preset']) })
-    data = simulateForecasts({ workloads, days: { fit: days[0], calibration: days[1], test: days[2] }, seed: number(v.seed, '--seed') ?? scenario.seed, horizonS: number(v.horizon, '--horizon') })
+    data = simulateForecasts({ workloads, days: { fit: days[0], calibration: days[1], test: days[2] }, seed: number(v.seed, '--seed') ?? scenario.seed, horizonS: number(v.horizon, '--horizon') }, onProgress)
   }
   const report = evaluateForecasts(data, minDays === undefined ? {} : { minDays })
   return { lines: [...formatForecastReport(report), ...notes], json: { report, data }, ok: true }
 }
 
-const STUDIES: Record<string, (v: Values) => Result> = { cranes, outage, forecast }
+const STUDIES: Record<string, (v: Values, onProgress: OnProgress) => Result> = { cranes, outage, forecast }
 
-export function runStudyCli(argv: string[], print: (line: string) => void = console.log): number {
+export function runStudyCli(argv: string[], print: (line: string) => void = console.log, progress: (line: string) => void = () => {}): number {
   try {
     const { values, positionals } = parseArgs({ args: argv, options: OPTIONS, strict: true, allowPositionals: true })
     const v = values as Values
@@ -162,7 +162,7 @@ export function runStudyCli(argv: string[], print: (line: string) => void = cons
     if (!study || rest.length > 0) throw new UsageError('Name one study: cranes, outage or forecast')
     const other = Object.keys(v).find((k) => !COMMON.includes(k) && !OWN[name].includes(k))
     if (other) throw new UsageError(`--${other} is not an option of ${name}`)
-    const { lines, json, ok } = study(v)
+    const { lines, json, ok } = study(v, (done, of, label) => progress(`${done} of ${of}: ${label}`))
     for (const line of lines) print(line)
     if (v.json !== undefined && json !== null) writeFileSync(v.json, `${JSON.stringify(json)}\n`)
     return ok ? 0 : 1

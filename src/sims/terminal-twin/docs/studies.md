@@ -82,7 +82,7 @@ pnpm run tt:study forecast --preset "TTI Algeciras baseline" --moves-scale 0.3 -
 pnpm run tt:study forecast --shifts my-shifts.json
 ```
 
-All flags: `pnpm run tt:study --help`. Exit code 0, 1 when the study cannot be made, 2 for wrong use. One full London Gateway
+All flags: `pnpm run tt:study --help`. What is running is shown on stderr. Exit code 0, 1 when the study cannot be made, 2 for wrong use. One full London Gateway
 run takes about four minutes, so do not put such a study in a test. Measured results: [reports/studies-report.md](reports/studies-report.md).
 
 ## Tests
