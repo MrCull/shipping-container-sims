@@ -4,10 +4,11 @@
  * section component (`components/setup/Setup*Section.vue`) injects it and edits its own part.
  * Readouts and validation messages live next to the sections (`components/setup/*Validation.ts`).
  */
-import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from 'vue'
+import { computed, inject, provide, reactive, ref, shallowRef, watch, type InjectionKey } from 'vue'
 import { randomSeed, resolveScenario, scenarioCatalogue, useTwinStore } from '../store/twinStore'
 import { fromLocalInputValue, toLocalInputValue } from '../modules/time'
 import { BLOCK_ROWS, hatchEnabled, validateScenario, type DecisionsConfig, type ScenarioCheck } from '../engine'
+import { sameJson } from '../modules/eventLogFile'
 import { settingsChanges, type SetupFields } from '../modules/settingsChanges'
 import type { ParamTexts } from '../modules/strategyTuning'
 import { startDateOf } from '../modules/startDate'
@@ -36,6 +37,12 @@ export const MODES = ['real', 'instant', 'off'] as const
 const M_PER_FT = 0.3048
 const M_PER_MILE = 1609.344
 
+/** Two configs differ in nothing but what a run sets for itself: seed, start, display and end conditions have their own fields. */
+function sameTerminal(a: ScenarioConfig, b: ScenarioConfig): boolean {
+  const rest = (c: ScenarioConfig): ScenarioConfig => ({ ...c, seed: 0, startDateTime: '', display: undefined, endConditions: {} })
+  return sameJson(copy(rest(a)), copy(rest(b)))
+}
+
 function createSetupDraft() {
   const store = useTwinStore()
   const catalogue = scenarioCatalogue()
@@ -44,6 +51,11 @@ function createSetupDraft() {
   const seed = ref(store.choice.seed)
   const start = ref(toLocalInputValue(new Date(store.choice.startDateTime)))
   const selected = computed(() => catalogue.find((c) => c.name === name.value))
+
+  /** The config of a loaded file, only where the fields below cannot show all that it has of its own (#670). */
+  const base = shallowRef<ScenarioConfig | null>(null)
+  /** What the edits go on top of: the chosen scenario, or that file. */
+  const ownConfig = (): ScenarioConfig => base.value ?? resolveScenario(name.value)
 
   // Editable quay, cranes and vessel table, initialised from the chosen scenario.
   const quayLengthM = ref(0)
@@ -79,9 +91,9 @@ function createSetupDraft() {
   /** The scenario's ships have hatch covers, so lashing teams have work. */
   const hatchCovers = ref(true)
 
-  function loadDraft(scenario: string, overrides: ScenarioOverrides = {}): void {
+  function loadDraft(overrides: ScenarioOverrides = {}, from?: ScenarioConfig): void {
     try {
-      const config = applyOverrides(resolveScenario(scenario), overrides)
+      const config = applyOverrides(from ?? ownConfig(), overrides)
       quayLengthM.value = config.quay.lengthM
       stsCount.value = config.sts.length
       vessels.value = copy(config.vessels)
@@ -118,13 +130,14 @@ function createSetupDraft() {
   // End conditions: the scenario's own are shown; they only replace it once the user edits a field.
   const scenarioEnd = computed<EndFields>(() => {
     try {
-      return endFieldsOf(resolveScenario(name.value).endConditions)
+      return endFieldsOf(ownConfig().endConditions)
     } catch {
       return { vessels: '', hours: '', moves: '' }
     }
   })
   const endFields = ref<EndFields>({ ...scenarioEnd.value })
-  const endEdited = computed(() => (Object.keys(endFields.value) as (keyof EndFields)[]).some((k) => String(endFields.value[k] ?? '') !== scenarioEnd.value[k]))
+  /** Over a file the number of ships is always sent: new edits would else set it to all of them. */
+  const endEdited = computed(() => (base.value && endFields.value.vessels !== '') || (Object.keys(endFields.value) as (keyof EndFields)[]).some((k) => String(endFields.value[k] ?? '') !== scenarioEnd.value[k]))
 
   const startDate = computed(() => fromLocalInputValue(start.value))
   /** Presets derive their layout (STS and block positions) from the counts; fixtures keep their hand-placed one. */
@@ -133,7 +146,7 @@ function createSetupDraft() {
   // SHC fleet and kinematics (scenarios with SHCs only). Edited in display units, kept in SI.
   const scenarioShcs = computed(() => {
     try {
-      return resolveScenario(name.value).shcs?.length ?? 0
+      return ownConfig().shcs?.length ?? 0
     } catch {
       return 0
     }
@@ -144,23 +157,23 @@ function createSetupDraft() {
   const baseTwinCarry = ref(false)
   const fleetTwinCarry = (shcs: ScenarioConfig['shcs']): boolean => !!shcs?.length && shcs.every((s) => s.twinCarry === true)
   const shcK = ref<ShcKinematics>(copy(DEFAULT_SHC_KINEMATICS))
-  function loadShcDefaults(previous?: ScenarioEdits['shc']): void {
-    let base: ReturnType<typeof resolveScenario> | null
+  function loadShcDefaults(previous?: ScenarioEdits['shc'], from?: ScenarioConfig): void {
+    let config: ScenarioConfig | null
     try {
-      base = resolveScenario(name.value)
+      config = from ?? ownConfig()
     } catch {
-      base = null
+      config = null
     }
-    shcCount.value = previous?.count ?? base?.shcs?.length ?? 0
-    baseTwinCarry.value = fleetTwinCarry(base?.shcs)
+    shcCount.value = previous?.count ?? config?.shcs?.length ?? 0
+    baseTwinCarry.value = fleetTwinCarry(config?.shcs)
     shcTwinCarry.value = previous?.twinCarry ?? baseTwinCarry.value
-    shcK.value = copy(previous?.kinematics ?? base?.kinematics.shc ?? DEFAULT_SHC_KINEMATICS)
+    shcK.value = copy(previous?.kinematics ?? config?.kinematics.shc ?? DEFAULT_SHC_KINEMATICS)
   }
 
   // Yard blocks and ASC kinematics (scenarios with yard blocks only).
   const scenarioBlocks = computed(() => {
     try {
-      return resolveScenario(name.value).yard?.blocks.length ?? 0
+      return ownConfig().yard?.blocks.length ?? 0
     } catch {
       return 0
     }
@@ -179,35 +192,36 @@ function createSetupDraft() {
   const startWarmUpH = ref(DEFAULT_WARM_UP_S / 3600)
   const scenarioHasLandside = computed(() => {
     try {
-      return resolveScenario(name.value).landside !== undefined
+      return ownConfig().landside !== undefined
     } catch {
       return false
     }
   })
-  function loadYardDefaults(previous?: ScenarioEdits['yard']): void {
-    let base: ReturnType<typeof resolveScenario> | null
+  function loadYardDefaults(previous?: ScenarioEdits['yard'], from?: ScenarioConfig): void {
+    let config: ScenarioConfig | null
     try {
-      base = resolveScenario(name.value)
+      config = from ?? ownConfig()
     } catch {
-      base = null
+      config = null
     }
-    yardRows.value = base?.yard?.rows ?? BLOCK_ROWS
+    yardRows.value = config?.yard?.rows ?? BLOCK_ROWS
     yardBlocks.value =
       previous?.blocks.map((b) => ({ ...b })) ??
-      (base?.yard?.blocks ?? []).map((b) => ({
+      (config?.yard?.blocks ?? []).map((b) => ({
         bays: b.bays ?? DEFAULT_BLOCK.bays,
         tiers: b.tiers ?? DEFAULT_BLOCK.tiers,
         wtpPads: b.wtpPads,
         transferStalls: b.transferStalls ?? DEFAULT_BLOCK.transferStalls,
       }))
-    ascK.value = copy(previous?.asc ?? base?.kinematics.asc ?? DEFAULT_ASC_KINEMATICS)
-    ascsPerBlock.value = previous?.ascsPerBlock ?? 2
-    avoidDigs.value = previous?.avoidDigs ?? base?.yard?.avoidDigs ?? false
+    ascK.value = copy(previous?.asc ?? config?.kinematics.asc ?? DEFAULT_ASC_KINEMATICS)
+    // a config without the number has one; for a scenario the dialog suggests two
+    ascsPerBlock.value = previous?.ascsPerBlock ?? (from ? (from.yard?.ascsPerBlock ?? 1) : 2)
+    avoidDigs.value = previous?.avoidDigs ?? config?.yard?.avoidDigs ?? false
     // a preset chooses its own start mode; the dialog's default is pre-filled
-    startMode.value = previous?.start?.mode ?? base?.yardStart?.mode ?? 'prefilled'
-    startTargetPct.value = previous?.start?.targetPct ?? base?.yardStart?.targetPct ?? DEFAULT_YARD_TARGET_PCT
-    startWarmUpH.value = (previous?.start?.warmUpS ?? base?.yardStart?.warmUpS ?? DEFAULT_WARM_UP_S) / 3600
-    if (startMode.value !== 'prefilled' && !scenarioHasLandside.value) startMode.value = 'prefilled'
+    startMode.value = previous?.start?.mode ?? config?.yardStart?.mode ?? 'prefilled'
+    startTargetPct.value = previous?.start?.targetPct ?? config?.yardStart?.targetPct ?? DEFAULT_YARD_TARGET_PCT
+    startWarmUpH.value = (previous?.start?.warmUpS ?? config?.yardStart?.warmUpS ?? DEFAULT_WARM_UP_S) / 3600
+    if (startMode.value !== 'prefilled' && !config?.landside) startMode.value = 'prefilled'
   }
 
   const overrides = computed<ScenarioOverrides>(() => ({
@@ -231,14 +245,14 @@ function createSetupDraft() {
   }))
   function handoverOverride(): Pick<ScenarioOverrides, 'handover'> {
     if (!scenarioHasLandside.value) return {}
-    const own = resolveScenario(name.value).landside?.handover
+    const own = ownConfig().landside?.handover
     if (trucksAt.value === 'blocks') return own ? { handover: null } : {}
     return own?.places === truckPlaces.value && own.carriers === truckShuttles.value ? {} : { handover: { places: truckPlaces.value, carriers: truckShuttles.value } }
   }
   /** The place the scenario stands for allows a second layer of boxes on trains. */
   const mayDoubleStack = computed(() => {
     try {
-      return mayStack(resolveScenario(name.value))
+      return mayStack(ownConfig())
     } catch {
       return false
     }
@@ -247,7 +261,7 @@ function createSetupDraft() {
   const mayHaveTrains = computed(() => {
     if (trucksAt.value === 'gate') return true
     try {
-      const own = resolveScenario(name.value)
+      const own = ownConfig()
       return !own.landside?.handover && trainsCanCome(own)
     } catch {
       return false
@@ -256,7 +270,7 @@ function createSetupDraft() {
   /** What the dialog offers: with the trucks moved beside the gate the short train comes in place of the scenario's own. */
   const trainsOffered = computed(() => {
     try {
-      const own = resolveScenario(name.value)
+      const own = ownConfig()
       return trainChoices(trucksAt.value === 'gate' && !own.landside?.handover && own.rail ? railWithShuttles(own.rail) : own.rail)
     } catch {
       return trainChoices(undefined)
@@ -267,7 +281,7 @@ function createSetupDraft() {
   })
   function trainsOverride(): Pick<ScenarioOverrides, 'trains'> {
     if (!scenarioHasLandside.value || !mayHaveTrains.value) return {}
-    const own = trainSetupOf(resolveScenario(name.value))
+    const own = trainSetupOf(ownConfig())
     const stacked = doubleStack.value && mayDoubleStack.value && trainsPerDay.value > 0
     return own.perDay === trainsPerDay.value && own.stacked === stacked ? {} : { trains: { perDay: trainsPerDay.value, stacked } }
   }
@@ -275,7 +289,7 @@ function createSetupDraft() {
   function vesselPlanningOverrides(): Pick<ScenarioOverrides, 'arrivalStow' | 'loadStowage' | 'lashingTeams'> {
     let own: ScenarioConfig
     try {
-      own = resolveScenario(name.value)
+      own = ownConfig()
     } catch {
       return {}
     }
@@ -304,14 +318,14 @@ function createSetupDraft() {
   /** The scenario as it would start (selected fixture/preset + the edits above): what the plan previews and the checks validate. */
   const draftConfig = computed<ScenarioConfig | null>(() => {
     try {
-      return composeScenario(resolveScenario(name.value), edits.value)
+      return composeScenario(ownConfig(), edits.value)
     } catch {
       return null
     }
   })
   const check = computed<ScenarioCheck>(() => {
     try {
-      return validateScenario(composeScenario(resolveScenario(name.value), edits.value))
+      return validateScenario(composeScenario(ownConfig(), edits.value))
     } catch (err) {
       return { errors: [{ key: 'setup.check.invalid', params: { message: err instanceof Error ? err.message : String(err) } }], warnings: [] }
     }
@@ -319,6 +333,7 @@ function createSetupDraft() {
 
   // Changes stay with the scenario they were made for until the page closes, so a look at another one does not lose them.
   const fields = {
+    base,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays, stsK, moveVariationPct, driverVariabilityPct,
     peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, decisions, paramTexts, modes, arrivalStow,
     loadStowage, lashingTeams, endFields, shcCount, shcTwinCarry, shcK, yardBlocks, ascK, ascsPerBlock, avoidDigs, startMode, startTargetPct, startWarmUpH,
@@ -359,18 +374,37 @@ function createSetupDraft() {
   const changed = computed(() => new Set([...[...store.keptEdits.keys()].filter((n) => n !== name.value), ...(edited.value ? [name.value] : [])]))
 
   function loadShipped(): void {
-    loadDraft(name.value)
+    base.value = null
+    loadDraft()
     endFields.value = { ...scenarioEnd.value }
     loadShcDefaults()
     loadYardDefaults()
     shipped.value = fieldValues()
   }
+  /** The settings of a loaded file. What the fields cannot show stays in `base`, so Start does not lose it. */
+  function loadFile(file: ScenarioConfig): void {
+    let shippedConfig: ScenarioConfig
+    try {
+      shippedConfig = resolveScenario(name.value)
+    } catch {
+      return // not in this version: the dialog cannot start it
+    }
+    loadDraft({}, file)
+    endFields.value = endFieldsOf(file.endConditions)
+    loadShcDefaults(undefined, file)
+    loadYardDefaults(undefined, file)
+    if (!sameTerminal(composeScenario(shippedConfig, edits.value), composeScenario(file, edits.value))) base.value = file
+  }
   loadShipped()
   const { choice } = store
-  if (choice.overrides || choice.shc || choice.yard || choice.endConditions) {
+  if (choice.fromFile && choice.base) {
+    loadFile(choice.base)
+  } else if (choice.base || choice.overrides || choice.shc || choice.yard || choice.endConditions) {
     // the run's own settings, over which the dialog was opened
-    loadDraft(choice.name, choice.overrides)
-    if (choice.endConditions) endFields.value = endFieldsOf(choice.endConditions)
+    base.value = choice.base ?? null
+    loadDraft(choice.overrides)
+    const ends = choice.endConditions ?? choice.base?.endConditions
+    if (ends) endFields.value = endFieldsOf(ends)
     loadShcDefaults(choice.shc)
     loadYardDefaults(choice.yard)
   } else {
@@ -402,7 +436,7 @@ function createSetupDraft() {
   }
 
   return reactive({
-    catalogue, name, seed, start, selected, startDate, isPreset, reroll,
+    catalogue, name, base, seed, start, selected, startDate, isPreset, reroll,
     quayLengthM, stsCount, vessels, dwellMedianH, poolCount, poolAgeDays,
     stsK, moveVariationPct, driverVariabilityPct, peakTrucks, gateIn, gateOut, trucksAt, truckPlaces, truckShuttles, trainsPerDay, doubleStack, mayDoubleStack, mayHaveTrains, trainsOffered, decisions, paramTexts, modes, arrivalStow, loadStowage, lashingTeams, hatchCovers,
     endFields, endEdited,

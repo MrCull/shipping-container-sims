@@ -195,7 +195,8 @@ charts (`dashboardGroup/Bucketing/Rendered`; whether the Dashboard is open, and 
 - Changed settings stay with their scenario until the page closes (`store.keptEdits`, filled by `useSetupDraft` when another
   scenario is picked): the card says "Changed", `tt-home-undo` goes back to the scenario as shipped. A run started with changed
   settings has `choice.edited`, and its default save name and downloads say "(changed)" (`persistence/saves.ts#runName`; the
-  Overview page shows the same name). A save that is loaded again does not carry the mark. `skin.css` (`body:has(.tt-home)`) lays the page header on the picture.
+  Overview page shows the same name). A save that is loaded again does not carry the mark. The settings opened over a run from a file show the file's
+  (`choice.base`, #670); what the fields cannot show stays in the draft's `base`, is listed as "Settings not shown here", and goes with Start. `skin.css` (`body:has(.tt-home)`) lays the page header on the picture.
 - Layout (#161): about 90vw (`width: min(90vw, 1440px, 100%)`), height capped to the sim area; only the tab body
   (`tt-setup-body`) scrolls. Tabs (`role=tab`, `tt-setup-tab-<scenario|vessels|yard|advanced>`, Left/Right arrows;
   panels `v-show` so drafts persist): Scenario (picker and detail), Vessels (`SetupVesselsSection`), Yard and equipment
