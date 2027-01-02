@@ -587,7 +587,9 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
 - **Trains** (`TrainsPage.vue`) and **one train** (`TrainPage.vue`): `modules/trains.ts#collectTrains` (query `trainsPage`), text in
   `modules/trainText.ts`. A box is where its custody history had it at the display time, so the page never runs ahead of the 3D view.
   Expected ready time: the lifts left at the train's own pace (the planned pace before its 8th lift), plus the checks.
-  On a phone nothing scrolls sideways: `TrackDrawing.vue` shows the train in three parts and every other train is a card.
+  The page is `wide` (`pages.ts`), and from 100rem the other trains stand beside the figures. `TrackDrawing.vue` draws the track to scale
+  in as many rows as keep a box readable at the width there is (`modules/trackRows.ts`, #687), with the machines of the 3D view
+  (`RailVehicle.vue`). On a phone nothing scrolls sideways: the train takes more rows and every other train is a card.
 - **Overview:** a Trains stage and a line for the train at the track beside the ships. **Yard:** boxes wanted by the next and by later
   trains (`forTrain`, `trainToDig`, `forLaterTrains` of `modules/yardBlocks.ts`), the bar strip switches between ships and trains, and the
   maps have a **Leaves by** colour. **Yard cranes:** activity `train` next to ship and truck.
@@ -596,7 +598,7 @@ boxes done (`moveTimes` of its crane calls) and the trucks that left each hour (
   through `Delta.bookings`.
 - **Final report:** `KpiReport.rail`. **Setup dialog:** trains a day and one layer or double-stacked (`scenario/railSetup.ts`), only
   with trucks served beside the gate, and no second layer where the scenario's `rail.maxStack` is 1.
-- Tests: `tests/trains-screens.test.ts`.
+- Tests: `tests/trains-screens.test.ts`, `tests/track-rows.test.ts`, `tests/components/track-drawing.test.ts`.
 
 ## Truck bookings (gatehouse)
 
