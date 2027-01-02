@@ -5,8 +5,8 @@
  */
 import { ENGINE_VERSION, type AscOutageProblem, type AscOutageView, type Simulation } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
-import { StudyError, checkKnown, digest, forkOf, quantile, ranClean, replayTo, runOn, startRun, type KnownRun, type OnProgress, type RunPoint } from './common'
-import { RECOVERY_HOLD_S, RECOVERY_JOBS, excessJobSeconds, queueRecoveryS, type QueueStep } from './queue'
+import { StudyError, checkKnown, digest, forkOf, quantile, ranClean, replayTo, runOn, startRun, type KnownRun, type OnProgress, type RunPoint, hasPairedTrucks } from './common'
+import { RECOVERY_HOLD_S, RECOVERY_JOBS, excessJobSeconds, queueRecoveryS, type QueueStep, valueAt } from './queue'
 
 export const OUTAGE_INPUT_FORMAT = 'terminal-twin-outage-study'
 export const OUTAGE_INPUT_VERSION = 1
@@ -61,6 +61,8 @@ export interface OutageArm {
   downtimeS: number
   /** While the crane stood still, its partner was free with waiting jobs it could not reach. */
   partnerBlockedS: number
+  /** The other crane of the block while this one stood still: the bays it could get to, and the most jobs it could not at once. Null without a stop. */
+  partner: { id: string; bays: { from: number; to: number } | null; mostBlocked: number } | null
   diversions: number
   fallbacks: number
   returns: number
@@ -110,9 +112,6 @@ export interface OutageRequest {
   known?: KnownRun
 }
 
-/** Hourly random arrivals are drawn as the run goes, from what the yard then holds: two runs would not get the same trucks. */
-export const hasPairedTrucks = (s: ScenarioConfig): boolean => !s.landside || s.subsystems?.landside === 'off' || s.landside.appointments !== undefined || s.landside.hourlyProfile.every((n) => n === 0)
-
 const WHY: Record<AscOutageProblem, string> = {
   'unknown-crane': 'there is no such yard crane',
   'not-twin-block': 'its block does not have two cranes',
@@ -131,6 +130,7 @@ class Watch {
   readonly moves: QueueStep[] = []
   /** 1 while the partner stands still for the stopped crane. */
   readonly blocked: QueueStep[] = []
+  partner: OutageArm['partner'] = null
   constructor(private readonly sim: Simulation) {
     for (const b of sim.query.yardBlocks()) this.blocks[b.id] = []
     this.look()
@@ -151,6 +151,7 @@ class Watch {
     put(this.moves, t, query.completed().moves)
     for (const id of Object.keys(this.blocks)) put(this.blocks[id], t, per[id] ?? 0)
     const o = this.sim.ascOutage()
+    if (o && o.stoppedAt !== null && o.repairedAt === null) this.partner = { id: o.partnerId, bays: o.partnerBays, mostBlocked: Math.max(this.partner?.mostBlocked ?? 0, o.blocked.length) }
     put(this.blocked, t, o && o.blocked.length > 0 && o.reachable.length === 0 ? 1 : 0)
   }
 }
@@ -164,15 +165,6 @@ function put(line: QueueStep[], t: number, n: number): void {
   } else if (last?.n !== n) line.push({ t, n })
 }
 
-const valueAt = (line: readonly QueueStep[], t: number): number => {
-  let n = 0
-  for (const s of line) {
-    if (s.t > t) break
-    n = s.n
-  }
-  return n
-}
-
 /** What is kept of a run once it is over: a long day's events would not fit in memory three times. */
 interface RanArm {
   hash: string
@@ -181,7 +173,7 @@ interface RanArm {
   clean: boolean
   error: string | null
   outage: AscOutageView | null
-  watch: Pick<Watch, 'queue' | 'blocks' | 'jobs' | 'moves' | 'blocked'>
+  watch: Pick<Watch, 'queue' | 'blocks' | 'jobs' | 'moves' | 'blocked' | 'partner'>
   /** When trucks were due, came and left, and when boxes missed their train. */
   due: [t: number, appointment: string | null, job: string | null][]
   came: [t: number, truckId: string][]
@@ -206,7 +198,7 @@ function runArm(sim: Simulation, horizonS: number, stop: { ascId: string; durati
     clean: ranClean(sim),
     error: sim.firstError?.message ?? null,
     outage: sim.ascOutage(),
-    watch: { queue: watch.queue, blocks: watch.blocks, jobs: watch.jobs, moves: watch.moves, blocked: watch.blocked },
+    watch: { queue: watch.queue, blocks: watch.blocks, jobs: watch.jobs, moves: watch.moves, blocked: watch.blocked, partner: watch.partner },
     due: [],
     came: [],
     left: [],
@@ -255,6 +247,7 @@ function measure(id: ArmId, scenario: ScenarioConfig, ran: RanArm, from: number,
     yardJobsLeft: valueAt(watch.jobs, cutoffS),
     downtimeS: backS === null || stoppedAtS === null ? 0 : Math.max(0, Math.min(backS, cutoffS) - stoppedAtS),
     partnerBlockedS: excessJobSeconds([], watch.blocked, from, cutoffS),
+    partner: watch.partner,
     diversions: o?.diversions ?? 0,
     fallbacks: o?.fallbacks ?? 0,
     returns: o?.returns ?? 0,

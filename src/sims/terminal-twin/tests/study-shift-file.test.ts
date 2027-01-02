@@ -23,6 +23,32 @@ describe('a shift file', () => {
     expect(r.skipped).toEqual([{ workload: 'normal', checkpoint: 'refresh', reason: 'no-observed-state', calls: 1 }])
   })
 
+  it('a ship that was done within the hour has no gap in its record, and is counted', () => {
+    const { data } = read((f) => {
+      const first = f.shifts[26].forecasts.find((x) => x.call === 'call-2')!
+      f.outcomes[53].at = new Date(Date.parse(first.madeAt) + 2400_000).toISOString()
+    })
+    const r = evaluateForecasts(data!)
+    expect(r.skipped).toEqual([{ workload: 'normal', checkpoint: 'refresh', reason: 'completed-before', calls: 1 }])
+    expect(r.censored.finishedBeforeRefresh).toBe(1)
+  })
+
+  it('two shifts that start on one date are one day, whatever their ships', () => {
+    // the morning before one of the evenings, as the clocks at the terminal have it
+    const morning = (k: number, group: 'calibration' | 'test') => (f: ShiftFile) => {
+      const copy = structuredClone(f.shifts[k])
+      const earlier = JSON.parse(JSON.stringify(copy), (_, v) => (typeof v === 'string' && /^\d{4}-.*Z$/.test(v) ? new Date(Date.parse(v) - 12 * 3600_000).toISOString() : v)) as typeof copy
+      earlier.calls[0].discharge++
+      f.shifts.push({ ...earlier, id: 'morning', group })
+    }
+    const same = evaluateForecasts(read(morning(5, 'calibration')).data!)
+    expect(same.split.calibration.shifts).toHaveLength(21)
+    expect(same.split.calibration.days).toHaveLength(20)
+    const across = read(morning(23, 'calibration'))
+    expect(across.errors).toEqual([])
+    expect(() => evaluateForecasts(across.data!)).toThrow('one day cannot be in two groups')
+  })
+
   it('runs past midnight and reads offsets', () => {
     const { data } = read((f) => (f.outcomes[0].at = f.outcomes[0].at!.replace('Z', '+00:00')))
     expect(data).toEqual(read().data)
@@ -90,6 +116,8 @@ describe('a shift file', () => {
     })
     expect(r.excluded.map((e) => [e.record, e.code])).toEqual([['shifts[0].forecasts[1]', 'no-observed-state'], ['outcomes[0]', 'not-measured']])
     expect(evaluateForecasts(r.data!).basis).toBe('observed')
+    // nothing measured at all: not an observed study
+    expect(wrong((f) => (f.basis = 'observed'))).toEqual([['outcomes', 'no-measured-outcome']])
   })
 
   it('anything else than a shift file is refused, not thrown', () => {

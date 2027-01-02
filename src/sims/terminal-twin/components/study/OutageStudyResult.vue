@@ -47,6 +47,12 @@ const facts = computed(() => {
   const { B, C } = props.study.arms
   return t('study.outage.facts', { asc: yardCraneNameOf(props.study.input.ascId, props.study.input.scenario), asked: clock(props.study.input.point.t), stopped: B.stoppedAtS === null ? '–' : clock(B.stoppedAtS), back: B.repairedAtS === null ? '–' : clock(B.repairedAtS), end: clock(props.study.cutoffS), sent: num(C.diversions), nowhere: num(C.fallbacks), returned: num(C.returns) })
 })
+const partner = computed(() => {
+  const p = props.study.arms.B.partner
+  if (!p) return ''
+  const at = { partner: yardCraneNameOf(p.id, props.study.input.scenario), n: num(p.mostBlocked) }
+  return p.bays ? t('study.outage.partner', { ...at, ...p.bays }) : t('study.outage.partnerNone', at)
+})
 const visits = computed(() => t('study.outage.visits', Object.fromEntries(ARMS.map((a) => [a.toLowerCase(), num(props.study.arms[a].trucks.finished)]))))
 </script>
 
@@ -77,7 +83,7 @@ const visits = computed(() => t('study.outage.visits', Object.fromEntries(ARMS.m
       </p>
     </div>
     <p class="muted">
-      {{ facts }}
+      {{ facts }} <span data-testid="tt-study-partner">{{ partner }}</span>
     </p>
     <label class="pick">
       <span>{{ t('study.outage.queueOf') }}</span>

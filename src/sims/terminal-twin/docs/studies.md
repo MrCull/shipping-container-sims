@@ -15,7 +15,7 @@ one question about one run. To find out which setting is better in general, over
 
 - `study/common.ts` holds what they share. `startRun` starts a run, `replayTo` takes it to a recorded point and stops with a
   `StudyError` when its event count, time or hash is another one. `forkOf(sim)` takes one snapshot there, and every arm is
-  restored from it: the run up to that point is made once, and demand, random streams and policies are the same for all.
+  restored from it: the run up to that point is made once, and ships, bookings, random streams and policies are the same for all.
 - The arms run one after another, and each run is let go before the next starts: a full London Gateway day needs about 5 GB. A
   result therefore holds figures, never a simulation.
 - The run on screen is never touched. The app sends its scenario, seed and point to `worker/study.worker.ts`; closing the
@@ -25,8 +25,8 @@ one question about one run. To find out which setting is better in general, over
 ## Crane splits
 
 - **Point**: the first accepted `cranePlan` reply with work in it. Empty replies (wait for cranes) are replayed as they were.
-- **Candidates** (`craneAlternatives.ts`): for the same cranes, one outermost bay across each boundary, both ways; and the split
-  over every run of one crane fewer. Each goes through `validateSplit` and `validatePlan`; duplicates and refusals are counted
+- **Candidates** (`craneAlternatives.ts`): for the same cranes, one outermost bay across each boundary, both ways; and one
+  crane fewer, split over the neighbouring cranes nearest the ship that reach every bay (none: listed as refused). Each goes through `validateSplit` and `validatePlan`; duplicates and refusals are counted
   with their reason.
 - **Order** before running: estimated finish, predicted conflict seconds, packages with another crane, a stable key. At most
   three run, and the control always does. A candidate without an estimate is listed apart.
@@ -34,6 +34,9 @@ one question about one run. To find out which setting is better in general, over
   busy quay and can put candidates in the wrong order, so only the runs decide.
 - **Verdict** (`compareArm`): `improvement` only when the ship's last package ends earlier, no ship of the same set leaves later,
   the same boxes were moved and the run is clean. Else `trade-off`, `tie`, `no-gain`, `incomplete` or `invalid`.
+- **Other trucks** (`other-trucks`): trucks that come at random are drawn from what the yard holds, so another crane plan can
+  bring other trucks. `sameTrucks` compares them; when they differ the gain is shown but proves nothing on one seed. Use several
+  seeds, booked trucks, or the ship alone.
 - **A bay that changes cranes during the work** (`--transfer`, `runTransferTrial`): the control is followed to each
   `WorkPackageCompleted`. Once the release it set off is answered, the study looks for an untouched bay beside the
   boundary that saves `MIN_TRANSFER_GAIN_S` (60 s) by the estimate, with only what is known then. One transfer at
@@ -44,7 +47,8 @@ one question about one run. To find out which setting is better in general, over
 - Three arms from one point: A as it is, B with the stop, C with the stop and `divert`. The engine side is in
   [subsystems/yard.md](subsystems/yard.md), **A crane that is out of service**.
 - **Measures**: completed and outstanding moves, yard jobs open, extra job-seconds in the queue (`excessJobSeconds`), truck visits
-  with the trucks still there, quay waits, rail wait, and boxes diverted, without another block, and sent back.
+  with the trucks still there, boxes that missed their train, what the other crane could reach and how long it was blocked, and
+  boxes diverted, without another block, and sent back.
 - **Recovery** (`queueRecoveryS`): from the repair until the queue has stayed within two jobs of arm A's for ten minutes
   (those ten minutes included; both are trial values). `not-observed` is a result, not a zero.
 - **Trucks must be booked.** Without appointments each truck's arrival is drawn after the one before it, so the three arms would
@@ -57,7 +61,8 @@ one question about one run. To find out which setting is better in general, over
   `capture.ts` writes them down at that moment, and the outcome apart, so nothing known later can get in.
 - **Beside it**: the usual rate, moves to do at the pace earlier ships with as many cranes had.
 - **Days** go to one of three groups: fit (the rate), calibration (the errors) and test (judged). A whole demand day is in one
-  group. Another seed of the same demand is the same day.
+  group. Another seed of the same demand is the same day, and in a shift file so are two shifts that start on one date.
+  Made-up days are all different: too little work to vary is refused before anything runs (`too-few-days`).
 - **Range**: the 10% and 90% points of the calibration errors per terminal, workload, moment and forecast, and only from 20 days
   (`MIN_CALIBRATION_DAYS`) or more. Score: width plus ten times what lies outside, lower is better.
 - **Made-up days** (`simulate.ts#demandDay`): calls 70% to 100% of their size and up to an hour earlier or later. They show how

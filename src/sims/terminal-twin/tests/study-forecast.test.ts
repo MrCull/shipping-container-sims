@@ -42,6 +42,21 @@ describe('taking the forecasts', () => {
     expect(cut.outcomes[0].finishS).toBeNull()
   })
 
+  it('a plan that changes a second later leaves the second one as it was taken', () => {
+    const four = { ...ship, vessels: ship.vessels.map((v) => ({ ...v, discharge: 400 })) }
+    const sim = startRun(four, 2)
+    sim.runUntil({ time: 4201 })
+    const open = sim.bayTransfers('V001').find((x) => x.problem === null)
+    expect(open).toBeDefined()
+    sim.inject('CraneBayTransferRequested', 4201, {}, open!.transfer)
+    sim.runUntil({ eventType: 'CraneBayTransferred' })
+    expect(sim.cranePlan('V001')!.revision).toBeGreaterThan(1)
+    const captured = captureShift(startRun(four, 2), 's', 4200).forecasts
+    expect(captured.map((f) => f.atS)).toEqual([600, 4200])
+    // the first one is the plan's own, and the change did not touch it
+    expect(sim.planAccuracy()[0].predictedFinishS).toBe(captured[0].finishS)
+  })
+
   it('a ship that is done first, or a run that stops first, has no second one, and the reason', () => {
     expect(captureShift(startRun(ship, 1), 's').skipped).toEqual([{ shift: 's', call: 'V001', checkpoint: 'refresh', reason: 'completed-before' }])
     expect(captureShift(startRun(long, 1), 's', 2000).skipped).toEqual([{ shift: 's', call: 'V001', checkpoint: 'refresh', reason: 'stopped-before' }])
@@ -188,6 +203,21 @@ describe('a study of made-up days', () => {
     expect(new Set(days).size).toBe(3)
     expect(demandDay(pair, 2, 1)).toEqual(demandDay(pair, 2, 1))
     for (const [i, v] of demandDay(pair, 2, 1).vessels.entries()) expect(v.discharge).toBeLessThanOrEqual(pair.vessels[i].discharge)
+  })
+
+  it('the same demand under another seed cannot be learned from and judged on', () => {
+    const day = demandDay(pair, 1, 1)
+    const shifts = (['fit', 'test'] as const).map((group, i) => shift(group, group, { day: demandDayOf({ ...day, seed: i }), seed: i }))
+    expect(() => evaluateForecasts(data({ shifts }))).toThrow('one day cannot be in two groups')
+  })
+
+  it('small ships still give days that all differ, or it is refused before anything runs', () => {
+    const small = fixtures['asc-2asc-block-conflict']
+    const d = simulateForecasts({ workloads: [{ name: 'normal', scenario: small }], days: { fit: 1, calibration: 3, test: 2 }, seed: 1 })
+    expect(new Set(d.shifts.map((s) => s.day)).size).toBe(6)
+    let ran = 0
+    expect(() => simulateForecasts({ workloads: [{ name: 'normal', scenario: small }], days: { fit: 5, calibration: 20, test: 10 }, seed: 1 }, () => ran++)).toThrow('too little work')
+    expect(ran).toBe(0)
   })
 
   it('runs every day once, end to end, the same each time', () => {

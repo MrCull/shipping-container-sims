@@ -132,12 +132,12 @@ export interface EventPayloads {
    * gantry to the bay (rail reserved), trolley out, hoist down, lock.
    */
   StsMoveStarted: { stsId: string; vesselId: string; containerIds: string[]; segments: MotionSegment[] }
-  /** The STS cannot gantry to its next bay yet: a neighbouring crane is in the way. */
   /** #663, injected: give one whole bay that nobody has touched to the neighbouring crane (`cranePlan/transfer.ts`). */
   CraneBayTransferRequested: BayTransfer
   CraneBayTransferred: BayTransfer & { packageIds: string[] }
   /** The plan moved on before the request was handled: nothing changed. */
   CraneBayTransferRejected: BayTransfer & { reason: BayTransferProblem }
+  /** The STS cannot gantry to its next bay yet: a neighbouring crane is in the way. */
   StsWaitingForRail: { stsId: string; targetX: number; blockedBy: string }
   /** A free STS gantries out of a neighbour's way. */
   StsRepositionStarted: { stsId: string; toX: number }

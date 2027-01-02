@@ -35,6 +35,7 @@ const best = computed(() => props.study.arms.filter((a) => a.comparison.verdict 
 const finding = computed(() => {
   if (best.value) return t('study.cranes.better', { change: name(best.value.change), time: span(best.value.comparison.gainS!) })
   if (props.study.arms.length === 0) return t('study.cranes.nothing')
+  if (props.study.arms.every((a) => a.comparison.verdict === 'other-trucks')) return t('study.cranes.otherTrucks')
   return t(props.study.arms.some((a) => a.comparison.verdict === 'trade-off') ? 'study.cranes.tradeOff' : 'study.cranes.noneBetter')
 })
 

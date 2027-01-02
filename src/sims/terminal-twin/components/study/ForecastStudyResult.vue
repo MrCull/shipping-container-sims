@@ -101,7 +101,7 @@ const finding = computed(() => {
       v-if="report.censored.finishedBeforeRefresh > 0"
       class="muted"
     >
-      {{ tCount('study.forecast.early2', report.censored.finishedBeforeRefresh, { n: num(report.censored.finishedBeforeRefresh) }) }}
+      {{ tCount('study.forecast.doneWithinHour', report.censored.finishedBeforeRefresh, { n: num(report.censored.finishedBeforeRefresh) }) }}
     </p>
     <details>
       <summary>{{ t('study.forecast.each') }}</summary>

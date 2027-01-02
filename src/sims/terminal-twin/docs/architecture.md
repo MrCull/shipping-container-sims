@@ -14,10 +14,10 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
 | Headless engine | `engine/` | Node, Web Worker | `engine/`, `scenario/` only | `createSimulation`, event loop, reactors (`engine/subsystems/`), `SimState`, invariants, KPIs, logging, diff |
 | Decisions (TOS seams) | `engine/decisions/` | with the engine | engine | 12 decision points, built-in strategies, async/latency runtime |
 | Experiments | `experiment/` | Node, Web Worker, main thread | `engine/index.ts`, `scenario/`, `terminals/presets.ts`, `modules/unfinishedWork.ts` (pure) | plan, replicate, KPIs, statistics and trains one by one of paired-seed experiments; what a run that goes to its own end got done |
-| Studies | `study/` | Node, Web Worker | `engine/index.ts`, `scenario/`, `experiment/statistics.ts` | what-if studies of one run: crane splits, a stopped yard crane, forecasts ([studies.md](studies.md)) |
+| Studies | `study/` | Node, Web Worker, main thread (types and pure helpers) | `engine/index.ts`, `scenario/`, `experiment/statistics.ts` | what-if studies of one run: crane splits, a stopped yard crane, forecasts ([studies.md](studies.md)) |
 | CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, `experiment/`, `study/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
-| Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, `experiment/`, some pure `modules/` | one `Simulation` (a second worker runs the replicates of a strategy comparison and the tries of the shuttle challenge, a third compares two event-log files, a fourth runs a what-if study), request/reply protocol, compact `Delta` per request, checkpoints |
-| Browser host | `store/`, `components/`, `composables/`, `modules/` | main thread | `engine/index.ts` only (no other engine file), `experiment/` | playback clock, `SceneModel`, Three.js renderers, dashboard, debugger, inspector, setup dialog |
+| Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, `experiment/`, `study/`, `terminals/presets.ts`, some pure `modules/` | one `Simulation` (a second worker runs the replicates of a strategy comparison and the tries of the shuttle challenge, a third compares two event-log files, a fourth runs a what-if study), request/reply protocol, compact `Delta` per request, checkpoints |
+| Browser host | `store/`, `components/`, `composables/`, `modules/` | main thread | `engine/index.ts` only (no other engine file), `experiment/`, `study/` | playback clock, `SceneModel`, Three.js renderers, dashboard, debugger, inspector, setup dialog |
 | Persistence | `persistence/` | main thread | `engine/index.ts` | save formats and migrations (pure), IndexedDB list |
 | Terminals, data | `terminals/` except the files below | anywhere | `scenario/`, `engine/` leaf files, nothing UI | every terminal, version, layout and day; the presets built from them |
 | Terminals, looks | `terminals/looks.ts`, `pictures.ts`, `<id>/scenery.ts` and its parts | main thread | terminals' data, `modules/` | scenery (loaded on demand) and start screen pictures |
@@ -78,7 +78,7 @@ terminal-twin/
 engine/
 ├── index.ts            Public API barrel (the only import path for code outside engine/ and scenario/)
 ├── simulation.ts       createSimulation / restoreSimulation, step loop, commit, snapshot/restore, why, subscribe, ENGINE_VERSION
-├── events.ts           Event envelope + EventPayloads catalogue (104 event types)
+├── events.ts           Event envelope + EventPayloads catalogue (137 event types)
 ├── eventQueue.ts       Binary min-heap over a plain array, ordered (t, id)
 ├── context.ts          EngineContext, Reactor, ReactorMap
 ├── handlers.ts         HandlerSet re-exports + defaultHandlers
@@ -120,7 +120,7 @@ engine/
 ├── runDiff.ts          diffEventLogs, jsonDifferences
 ├── stsProductivity.ts  Crane time buckets from an event log (tt:sts, tt:profile)
 ├── stsRailClasses.ts   Rail-wait classes from an event log
-├── cranePlan/          Crane plan per vessel: build, validate, estimate times, predict conflicts
+├── cranePlan/          Crane plan per vessel: build, validate, estimate times, predict conflicts, move one bay (#663)
 ├── boxWaits.ts         Per-box waits from an event log (tt:profile)
 ├── decisions/          types.ts (request/reply catalogue, contract versions), strategies.ts (registry),
 │                       runtime.ts (dispatch, async, timeouts, KPIs), latency.ts (injector, own RNG stream),
@@ -135,7 +135,7 @@ engine/
     ├── rail.ts         Shared STS rail: reservations, waits, step-aside
     ├── loadPrep.ts     Export load preparation: load orders, pad staging ahead
     ├── shc.ts          SHC jobs, pull dispatch, whole-trip planning, queue areas, parking, pre-dispatch
-    ├── asc.ts          ASC reactors and phase chain (hub); ascStorage.ts, ascReservations.ts, ascDispatch.ts, ascRail.ts
+    ├── asc.ts          ASC reactors and phase chain (hub); ascStorage.ts, ascReservations.ts, ascDispatch.ts, ascRail.ts, ascOutage.ts (one planned stop, #664)
     ├── rehandle.ts     Blockers, boxesAbove, retrievalRanks (cached), rehandle room
     ├── empties.ts      Empty allocation for load packages
     ├── transshipment.ts Dwell then TransshipmentReady

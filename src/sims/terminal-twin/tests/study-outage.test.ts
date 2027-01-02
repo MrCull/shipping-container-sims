@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
 import { ScenarioBuilder } from '../scenario/builder'
-import { StudyError, startRun } from '../study/common'
-import { hasPairedTrucks, outageRequestOf, runOutageStudy, type OutageStudy } from '../study/outage'
+import { StudyError, hasPairedTrucks, startRun } from '../study/common'
+import { outageRequestOf, runOutageStudy, type OutageStudy } from '../study/outage'
 import { excessJobSeconds, queueRecoveryS, type QueueStep } from '../study/queue'
 
 const code = (f: () => unknown): string => {
@@ -73,6 +73,17 @@ describe('an outage study', () => {
       const at = (line: QueueStep[], t: number) => line.filter((s) => s.t <= t).pop()?.n ?? 0
       for (const t of times) expect(Object.values(arm.blockQueues).reduce((n, q) => n + at(q, t), 0)).toBe(at(arm.queue, t))
     }
+  })
+
+  it('shows the queue where the boxes went, and what the other crane could reach', () => {
+    const { B, C } = study.arms
+    const most = (line: QueueStep[]): number => Math.max(...line.map((q) => q.n))
+    expect(C.diversions).toBeGreaterThan(0)
+    expect(most(C.blockQueues.B02)).toBeGreaterThan(most(B.blockQueues.B02))
+    expect(B.partner).toMatchObject({ id: 'B01-ASC2', bays: { to: 10 } })
+    expect(B.partner!.bays!.from).toBeGreaterThan(1)
+    expect(B.partner!.mostBlocked).toBeGreaterThan(0)
+    expect(study.arms.A.partner).toBeNull()
   })
 
   it('measures what diverting does, for better or worse, against the same stop', () => {

@@ -1,6 +1,6 @@
 /** One yard crane of a twin block that stands still for a while (#664). */
 import { describe, expect, it } from 'vitest'
-import { createSimulation, restoreSimulation, type Simulation } from '../engine'
+import { checkInvariants, createSimulation, restoreSimulation, type Simulation } from '../engine'
 import { ScenarioBuilder } from '../scenario/builder'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
@@ -133,6 +133,74 @@ describe('a yard crane outage', () => {
       again.runUntil()
       expect(again.eventLogHash()).toBe(sim.eventLogHash())
     }
+  })
+
+  it('finishes a step aside it was asked for, and is not sent aside again', () => {
+    const sim = at(conflict, 300)
+    sim.runUntil({ eventType: 'AscYieldAssigned' })
+    const yielded = first(sim, 'AscYieldAssigned')!.payload as { ascId: string; toZ: number }
+    stop(sim, yielded.ascId, 600)
+    sim.runUntil({ eventType: 'AscOutageStarted' })
+    expect(sim.now).toBeGreaterThan(first(sim, 'AscOutageRequested')!.t)
+    expect(sim.query.asc(yielded.ascId).gantryZ).toBeCloseTo(yielded.toZ)
+    sim.runUntil()
+    clean(sim)
+    expect(sim.query.completed().moves).toBe(30)
+  })
+
+  it('a job that is being given out as the crane stops is done once, also from a save at that moment', () => {
+    let seen = 0
+    for (const asc of ['B01-ASC1', 'B01-ASC2']) {
+      const sim = at(conflict, 600)
+      const asked = (): string | undefined => sim.query.ascJobs().find((j) => j.dispatch === 'asked')?.id
+      sim.runUntil({ predicate: () => asked() !== undefined && sim.query.asc(asc).status === 'idle' })
+      const job = asked()!
+      stop(sim, asc, 900)
+      const again = restoreSimulation(sim.snapshot())
+      for (const s of [sim, again]) {
+        s.runUntil()
+        clean(s)
+        expect(s.eventLog().filter((e) => e.type === 'AscStacked' && e.payload.jobId === job)).toHaveLength(1)
+        expect(s.query.completed().moves).toBe(30)
+      }
+      expect(again.eventLogHash()).toBe(sim.eventLogHash())
+      seen++
+    }
+    expect(seen).toBe(2)
+  })
+
+  it('a repair at the same moment as another event, and work that waited for it starts then', () => {
+    const plain = at(conflict, 1200)
+    stop(plain, 'B01-ASC1', 1800)
+    plain.runUntil({ eventType: 'AscOutageStarted' })
+    const from = plain.now
+    // work is out of reach, and something else happens then
+    plain.runUntil({ predicate: (e) => e.t > from + 300 && (plain.ascOutage()?.blocked.length ?? 0) > 0 })
+    const other = plain.eventLog().at(-1)!
+    const sim = at(conflict, 1200)
+    stop(sim, 'B01-ASC1', other.t - from)
+    sim.runUntil({ eventType: 'AscOutageEnded' })
+    expect(sim.now).toBeCloseTo(other.t, 6)
+    const end = sim.now
+    sim.runUntil()
+    expect(sim.eventLog().some((e) => e.type === 'AscJobAssigned' && e.t === end)).toBe(true)
+    clean(sim)
+    expect(sim.query.completed().moves).toBe(30)
+  })
+
+  it('a stopped crane that moves, or has a job, breaks a rule', () => {
+    const sim = at(conflict, 1200)
+    stop(sim, 'B01-ASC1')
+    sim.runUntil({ eventType: 'AscOutageStarted' })
+    const rule = (change: (s: SimState) => void): number => {
+      const s = sim.snapshot().state
+      change(s)
+      return checkInvariants(s, conflict).filter((v) => v.invariant === 'asc.out-of-service').length
+    }
+    expect(rule(() => {})).toBe(0)
+    expect(rule((s) => (s.ascs['B01-ASC1'].status = 'retrieving' as never))).toBe(1)
+    expect(rule((s) => (s.ascs['B01-ASC1'].jobId = 'A1'))).toBe(1)
+    expect(rule((s) => s.ascs['B01-ASC1'].motion.push({ entityId: 'B01-ASC1', axis: 'gantry', from: 0, to: 9, t0: sim.now, t1: sim.now + 9 } as never))).toBe(1)
   })
 
   it('is refused for a crane, a block or a time that does not fit', () => {

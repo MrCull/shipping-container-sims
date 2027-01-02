@@ -2,7 +2,7 @@
 /** Yard crane jobs that wait, over time, in the three runs of an outage study (#664). The stop is the shaded band. */
 import { computed, ref } from 'vue'
 import type { ArmId, OutageStudy } from '../../study/outage'
-import type { QueueStep } from '../../study/queue'
+import { valueAt, type QueueStep } from '../../study/queue'
 import { useStudyText } from '../../composables/useStudyText'
 import { t } from '../../i18n/messages'
 
@@ -10,7 +10,7 @@ const props = defineProps<{ study: OutageStudy; lines: Record<ArmId, readonly Qu
 const { clock, num } = useStudyText()
 const W = 720
 const H = 210
-const [L, R, TOP, B] = [34, 12, 12, 24]
+const [LEFT, RIGHT, TOP, BOTTOM] = [34, 12, 12, 24]
 const ARMS: readonly ArmId[] = ['A', 'B', 'C']
 
 const from = computed(() => props.study.input.point.t)
@@ -18,8 +18,8 @@ const to = computed(() => props.study.cutoffS)
 const inView = (line: readonly QueueStep[]): QueueStep[] => line.filter((s) => s.t <= to.value)
 /** Even, so that the line halfway is a whole number of jobs. */
 const max = computed(() => 2 * Math.ceil(Math.max(4, ...ARMS.flatMap((a) => inView(props.lines[a]).map((s) => s.n))) / 2))
-const x = (s: number): number => L + ((s - from.value) / (to.value - from.value)) * (W - L - R)
-const y = (n: number): number => H - B - (n / max.value) * (H - B - TOP)
+const x = (s: number): number => LEFT + ((s - from.value) / (to.value - from.value)) * (W - LEFT - RIGHT)
+const y = (n: number): number => H - BOTTOM - (n / max.value) * (H - BOTTOM - TOP)
 
 /** A value holds until the next one: steps, not slopes. */
 function path(line: readonly QueueStep[]): string {
@@ -38,16 +38,8 @@ const band = computed(() => {
 const hoverS = ref<number | null>(null)
 function move(e: PointerEvent): void {
   const box = (e.currentTarget as SVGElement).getBoundingClientRect()
-  const s = from.value + (((e.clientX - box.left) / box.width) * W - L) / (W - L - R) * (to.value - from.value)
+  const s = from.value + (((e.clientX - box.left) / box.width) * W - LEFT) / (W - LEFT - RIGHT) * (to.value - from.value)
   hoverS.value = Math.min(to.value, Math.max(from.value, s))
-}
-const valueAt = (line: readonly QueueStep[], s: number): number => {
-  let n = 0
-  for (const step of line) {
-    if (step.t > s) break
-    n = step.n
-  }
-  return n
 }
 const readout = computed(() => {
   const s = hoverS.value
@@ -78,7 +70,7 @@ const readout = computed(() => {
         :x="band.from"
         :y="TOP"
         :width="Math.max(1, band.to - band.from)"
-        :height="H - B - TOP"
+        :height="H - BOTTOM - TOP"
       />
       <g
         v-for="n in grid"
@@ -86,14 +78,14 @@ const readout = computed(() => {
       >
         <line
           class="grid"
-          :x1="L"
-          :x2="W - R"
+          :x1="LEFT"
+          :x2="W - RIGHT"
           :y1="y(n)"
           :y2="y(n)"
         />
         <text
           class="axis end"
-          :x="L - 6"
+          :x="LEFT - 6"
           :y="y(n) + 4"
         >{{ num(n) }}</text>
       </g>
@@ -117,7 +109,7 @@ const readout = computed(() => {
         :x1="x(hoverS)"
         :x2="x(hoverS)"
         :y1="TOP"
-        :y2="H - B"
+        :y2="H - BOTTOM"
       />
     </svg>
   </div>

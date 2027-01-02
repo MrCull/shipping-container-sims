@@ -83,6 +83,9 @@ export function checkKnown(sim: Simulation, known: KnownRun | undefined): void {
   if (known && sim.eventLog().length === known.events && sim.eventLogHash() !== known.hash) throw new StudyError('other-run', 'the run on screen was changed by hand, so it cannot be made again from its scenario and seed')
 }
 
+/** Hourly random arrivals are drawn as the run goes, from what the yard then holds: two runs do not get the same trucks. */
+export const hasPairedTrucks = (s: ScenarioConfig): boolean => !s.landside || s.subsystems?.landside === 'off' || s.landside.appointments !== undefined || s.landside.hourlyProfile.every((n) => n === 0)
+
 /** Ran to its horizon or end, without an engine error or a broken invariant. */
 export const ranClean = (sim: Simulation): boolean => sim.firstError === null && sim.status !== 'failed' && sim.invariantReport().violations.length === 0
 

@@ -81,6 +81,7 @@ export function formatOutageStudy(s: OutageStudy): string[] {
     ]),
     '',
     `Queue recovery (within ${s.thresholds.jobs} jobs of A for ${s.thresholds.holdS} s): B ${recoveryText(arms.B.recovery)}; C ${recoveryText(arms.C.recovery)}`,
+    ...(arms.B.partner ? [`Other crane in B: ${arms.B.partner.id}, ${arms.B.partner.bays ? `bays ${arms.B.partner.bays.from} to ${arms.B.partner.bays.to} in reach` : 'no bay in reach'}, at most ${arms.B.partner.mostBlocked} jobs at once out of reach`] : []),
     `Diversion in C: ${arms.C.diversions} boxes sent elsewhere, ${arms.C.fallbacks} had nowhere else to go, ${arms.C.returns} sent back`,
     `Truck visits finished: ${list.map((a) => `${a.id} ${a.trucks.finished}`).join(', ')}`,
     `Hashes: ${list.map((a) => `${a.id} ${a.hash} (${a.events} events)`).join(', ')}`,

@@ -309,10 +309,35 @@ function readShift(r: Reader, s: Record<string, unknown>, at: string, layout: Sc
     return false
   })
   if (origin === null || r.errors.length > before) return null
-  // the same ships and trucks under another name or date are the same day
   data.shifts.push({ id, group, day: digest([demand, visits]), workload, layout: layout.name, originMs: origin })
   data.forecasts.push(...kept)
   return { id, originMs: origin, calls, forecasts: kept }
+}
+
+/** Shifts are of one day when they start on the same date, whatever the group, or have the same ships and trucks under another name or date. */
+function findDays(r: Reader, data: ForecastData): void {
+  const dayOf = new Map<string, string>() // a date or a demand -> its day
+  for (const s of [...data.shifts].sort((a, b) => (a.originMs as number) - (b.originMs as number))) {
+    const date = new Date(wallClock(s.originMs as number, r.timeZone)).toISOString().slice(0, 10)
+    const [known, other] = [dayOf.get(date), dayOf.get(s.day)]
+    const day = known ?? other ?? date
+    // two days that turn out to be one
+    if (known !== undefined && other !== undefined) for (const [k, d] of dayOf) if (d === other) dayOf.set(k, day)
+    dayOf.set(date, day)
+    dayOf.set(s.day, day)
+  }
+  for (const s of data.shifts) s.day = dayOf.get(s.day) as string
+}
+
+/** A ship that was done within the hour after its first forecast could have no second one: that is no gap in the record. */
+function explainMissing(data: ForecastData): void {
+  const first = new Map(data.forecasts.filter((f) => f.checkpoint === 'initial').map((f) => [JSON.stringify([f.shift, f.call]), f.atS]))
+  const done = new Map(data.outcomes.map((o) => [JSON.stringify([o.shift, o.call]), o.finishS]))
+  for (const s of data.skipped) {
+    const key = JSON.stringify([s.shift, s.call])
+    const [atS, finishS] = [first.get(key), done.get(key)]
+    if (s.checkpoint === 'refresh' && atS !== undefined && typeof finishS === 'number' && finishS <= atS + REFRESH_AFTER_S) s.reason = 'completed-before'
+  }
 }
 
 function readOutcomes(r: Reader, list: Record<string, unknown>[], shifts: Map<string, ReadShift>, data: ForecastData): void {
@@ -383,7 +408,10 @@ export function readShiftFile(file: unknown, layoutOf: (preset: string) => Scena
   })
   // with a broken shift its outcomes would only repeat the message
   if (r.errors.length === 0) {
+    findDays(r, data)
     readOutcomes(r, r.list(f.outcomes, 'outcomes'), shifts, data)
+    explainMissing(data)
+    if (data.basis === 'observed' && data.outcomes.length === 0) r.error('outcomes', 'no-measured-outcome', 'an observed study needs measured ends of cargo work: this file has none')
     checkOrder(r, data)
   }
   return give(data)

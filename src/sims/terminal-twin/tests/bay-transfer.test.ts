@@ -19,6 +19,7 @@ function toOpportunity(sim: Simulation): BayTransfer {
     if (!sim.step()) throw new Error('no bay can change cranes')
   }
 }
+const first = (sim: Simulation, type: string) => sim.eventLog().find((e) => e.type === type)
 const ask = (sim: Simulation, tr: BayTransfer) => {
   sim.inject('CraneBayTransferRequested', sim.now, {}, tr)
   const before = sim.eventLog().length
@@ -68,6 +69,18 @@ describe('a bay that changes cranes', () => {
     while (plain.eventLog().length < asked.eventLog().length) plain.step()
     ask(asked, { ...tr, toStsId: 'STS01', fromStsId: 'STS04' })
     for (const sim of [plain, asked]) sim.runUntil()
+    const own = asked.eventLog().filter((e) => !e.type.startsWith('CraneBayTransfer')).map((e) => [e.t, e.type, e.payload])
+    expect(own).toEqual(plain.eventLog().map((e) => [e.t, e.type, e.payload]))
+  })
+
+  it('nor does one at the very moment a package ends, while the next is being decided', () => {
+    const [plain, asked] = [start(), start()]
+    asked.runUntil({ predicate: (e) => e.type === 'WorkPackageCompleted' && asked.bayTransfers(V).some((x) => x.problem === 'release-pending') })
+    const { transfer } = asked.bayTransfers(V).find((x) => x.problem === 'release-pending')!
+    while (plain.eventLog().length < asked.eventLog().length) plain.step()
+    asked.inject('CraneBayTransferRequested', asked.now, {}, { ...transfer, revision: transfer.revision + 1 })
+    for (const sim of [plain, asked]) sim.runUntil()
+    expect(first(asked, 'CraneBayTransferRejected')).toBeDefined()
     const own = asked.eventLog().filter((e) => !e.type.startsWith('CraneBayTransfer')).map((e) => [e.t, e.type, e.payload])
     expect(own).toEqual(plain.eventLog().map((e) => [e.t, e.type, e.payload]))
   })

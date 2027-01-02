@@ -15,7 +15,7 @@ export const CHECKPOINTS: readonly Checkpoint[] = ['initial', 'refresh']
 export interface ShiftMeta {
   id: string
   group: SplitGroup
-  /** Digest of the demand: a rerun with another seed or policy is still the same day. */
+  /** Shifts with the same value are one day: the digest of the demand (a rerun with another seed or policy is no other day), or in a file the date. */
   day: string
   workload: string
   layout: string

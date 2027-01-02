@@ -306,21 +306,24 @@ export interface AscOutageView extends AscOutage {
   partnerId: string
   /** Gantry positions (Z, m) the partner can get to, or null when it has no room at all. */
   partnerReach: { fromZ: number; toZ: number } | null
+  /** The bays it can work from there, or null when there is none. */
+  partnerBays: { from: number; to: number } | null
   /** Jobs of the block no crane works on yet: those the partner could start now, and those the stopped crane is in the way of. */
   reachable: string[]
   blocked: string[]
 }
 
 /** Reads only: the same plan the dispatch makes, on copies. */
-export function ascOutageView(ctx: Pick<EngineContext, 'state' | 'config'>): AscOutageView | null {
+export function ascOutageView(read: Pick<EngineContext, 'state' | 'config'>): AscOutageView | null {
+  const ctx = read as EngineContext // planning a job uses nothing else of it
   const { state } = ctx
   const o = state.ascOutage
   if (!o) return null
   const stopped = state.ascs[o.ascId]
   const partner = ascsOfBlock(state, o.blockId).find((a) => a.id !== o.ascId) as AscState
-  const view: AscOutageView = { ...o, partnerId: partner.id, partnerReach: null, reachable: [], blocked: [] }
+  const view: AscOutageView = { ...o, partnerId: partner.id, partnerReach: null, partnerBays: null, reachable: [], blocked: [] }
   if (o.stoppedAt === null || o.repairedAt !== null) return view
-  const block = blockOf(ctx as EngineContext, o.blockId)
+  const block = blockOf(ctx, o.blockId)
   // whole rail segments are reserved around a crane, so the nearest place is found by trying
   const held = new Set(parkWindows(block, stopped.gantryZ, 0).map((w) => w.zone))
   const clear = (z: number) => parkWindows(block, z, 0).every((w) => !held.has(w.zone))
@@ -329,12 +332,15 @@ export function ascOutageView(ctx: Pick<EngineContext, 'state' | 'config'>): Asc
   let z = stopped.gantryZ
   while ((landside ? z <= end : z >= end) && !clear(z)) z += landside ? 1 : -1
   if (landside ? z <= end : z >= end) view.partnerReach = landside ? { fromZ: z, toZ: end } : { fromZ: end, toZ: z }
+  const reach = view.partnerReach
+  const bays = reach ? Array.from({ length: block.bays }, (_, i) => i + 1).filter((b) => slotZ(block, b, 1) >= reach.fromZ && slotZ(block, b, 1) <= reach.toZ) : []
+  if (bays.length > 0) view.partnerBays = { from: bays[0], to: bays[bays.length - 1] }
   if (partner.status !== 'idle') return view // what it could start depends on where it ends up
   for (const job of Object.values(state.ascJobs)) {
-    if (job.blockId !== o.blockId || job.ascId !== null || !isReady(ctx as EngineContext, job)) continue
-    const pad = job.kind === 'retrieve' && !isTruckJob(job) ? freePadFor(ctx as EngineContext, job) : job.wtpPadId
+    if (job.blockId !== o.blockId || job.ascId !== null || !isReady(ctx, job)) continue
+    const pad = job.kind === 'retrieve' && !isTruckJob(job) ? freePadFor(ctx, job) : job.wtpPadId
     if (pad === null) continue
-    ;(planJob(ctx as EngineContext, partner, { ...job, wtpPadId: pad }) ? view.reachable : view.blocked).push(job.id)
+    ;(planJob(ctx, partner, { ...job, wtpPadId: pad }) ? view.reachable : view.blocked).push(job.id)
   }
   return view
 }

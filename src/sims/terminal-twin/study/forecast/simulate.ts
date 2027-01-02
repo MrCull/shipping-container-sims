@@ -1,7 +1,7 @@
 /** A forecast study on this simulator's own shifts (#665): different made-up days of one terminal, each run once. */
 import { ENGINE_VERSION } from '../../engine'
 import type { ScenarioConfig } from '../../scenario/types'
-import { StudyError, digest, startRun, type OnProgress } from '../common'
+import { StudyError, digest, ranClean, startRun, type OnProgress } from '../common'
 import { captureShift } from './capture'
 import { SPLIT_GROUPS, type ForecastData, type SplitGroup } from './types'
 
@@ -50,6 +50,32 @@ export function demandDay(scenario: ScenarioConfig, n: number, seed: number): Sc
   return { ...scenario, vessels }
 }
 
+/** Draws to try for one more day before a scenario is said to have too few. */
+const MAX_DRAWS = 200
+
+/** The days to run, all different: small ships give the same call sizes again and again. Found before anything runs. */
+function planDays({ workloads, days, seed }: ForecastStudyInput): { id: string; name: string; group: SplitGroup; n: number; day: ScenarioConfig; demand: string }[] {
+  const seen = new Set<string>()
+  return workloads.flatMap(({ name, scenario }) => {
+    let n = 0
+    return SPLIT_GROUPS.flatMap((group) =>
+      Array.from({ length: days[group] }, (_, i) => {
+        const last = n + MAX_DRAWS
+        for (;;) {
+          n++
+          const day = demandDay(scenario, n, seed)
+          const demand = demandDayOf(day)
+          if (!seen.has(demand)) {
+            seen.add(demand)
+            return { id: `${name} ${group} ${i + 1}`, name, group, n, day, demand }
+          }
+          if (n >= last) throw new StudyError('too-few-days', `${name} has too little work to make up that many different days`)
+        }
+      }),
+    )
+  })
+}
+
 const layoutOf = (s: ScenarioConfig): string => (s.site ? `${s.site.terminalId}/${s.site.versionId}` : s.name)
 
 export function simulateForecasts(input: ForecastStudyInput, onProgress: OnProgress = () => {}): ForecastData {
@@ -57,31 +83,21 @@ export function simulateForecasts(input: ForecastStudyInput, onProgress: OnProgr
   for (const g of SPLIT_GROUPS) if (!Number.isInteger(days[g]) || days[g] < 0) throw new StudyError('bad-days', `the number of ${g} days must be a whole number of 0 or more`)
   if (days.test === 0) throw new StudyError('bad-days', 'at least one test day is needed')
   if (new Set(workloads.map((w) => w.name)).size !== workloads.length) throw new StudyError('bad-workload', 'two workloads have the same name')
-  const perWorkload = SPLIT_GROUPS.reduce((n, g) => n + days[g], 0)
-  const total = perWorkload * workloads.length
+  const plan = planDays(input)
+  const total = plan.length
   const data: ForecastData = { study: workloads.map((w) => w.scenario.name).join(' + '), basis: 'simulated', engineVersion: ENGINE_VERSION, shifts: [], forecasts: [], skipped: [], outcomes: [] }
-  let done = 0
-  for (const { name, scenario } of workloads) {
-    let n = 0
-    for (const group of SPLIT_GROUPS) {
-      for (let i = 0; i < days[group]; i++) {
-        n++
-        const id = `${name} ${group} ${i + 1}`
-        onProgress(done, total, id)
-        const day = demandDay(scenario, n, seed)
-        const runSeed = seed + n
-        const sim = startRun(day, runSeed)
-        data.shifts.push({ id, group, day: demandDayOf(day), workload: name, layout: layoutOf(scenario), seed: runSeed, configDigest: digest(day) })
-        const { forecasts, skipped, outcomes } = captureShift(sim, id, horizonS)
-        // a run that broke tells nothing about the ships it did not finish
-        if (sim.firstError) throw new StudyError('run-failed', `${id} (seed ${runSeed}) failed: ${sim.firstError.message}`)
-        data.forecasts.push(...forecasts)
-        data.skipped.push(...skipped)
-        data.outcomes.push(...outcomes)
-        done++
-      }
-    }
-  }
+  plan.forEach(({ id, name, group, n, day, demand }, done) => {
+    onProgress(done, total, id)
+    const runSeed = seed + n
+    const sim = startRun(day, runSeed)
+    data.shifts.push({ id, group, day: demand, workload: name, layout: layoutOf(day), seed: runSeed, configDigest: digest(day) })
+    const { forecasts, skipped, outcomes } = captureShift(sim, id, horizonS)
+    // a run that broke a rule tells nothing about its ships
+    if (!ranClean(sim)) throw new StudyError('run-failed', `${id} (seed ${runSeed}) failed: ${sim.firstError?.message ?? 'a broken invariant'}`)
+    data.forecasts.push(...forecasts)
+    data.skipped.push(...skipped)
+    data.outcomes.push(...outcomes)
+  })
   onProgress(total, total, 'done')
   return data
 }

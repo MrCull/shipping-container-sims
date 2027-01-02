@@ -10,7 +10,7 @@ import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { exampleShiftFile } from '../../study/forecast/example'
 import { MIN_CALIBRATION_DAYS } from '../../study/forecast/evaluate'
 import { SPLIT_GROUPS } from '../../study/forecast/types'
-import { hasPairedTrucks } from '../../study/outage'
+import { hasPairedTrucks } from '../../study/common'
 import { MAX_SHIFT_FILE_BYTES, useStudyStore } from '../../store/studyStore'
 
 const c = useStudyStore()

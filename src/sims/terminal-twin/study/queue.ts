@@ -9,6 +9,16 @@ export interface QueueStep {
   n: number
 }
 
+/** The line at a moment; 0 before it starts. */
+export function valueAt(line: readonly QueueStep[], t: number): number {
+  let n = 0
+  for (const s of line) {
+    if (s.t > t) break
+    n = s.n
+  }
+  return n
+}
+
 /** At most this many jobs more than the undisturbed run … */
 export const RECOVERY_JOBS = 2
 /** … for this long without a break (s). Both are trial values. */

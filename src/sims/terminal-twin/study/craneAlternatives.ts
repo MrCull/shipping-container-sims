@@ -1,12 +1,12 @@
 /** Other ways to split a ship between its cranes (#663), from the plan request and the plan that was accepted. Pure. */
 import { balancedMovesSplit, type CranePlanReply, type CranePlanRequest } from '../engine'
 
-export interface CraneAlternative {
+export type CraneAlternative = {
   /** Stable name: what was changed. */
   id: string
   change: { kind: 'shift'; bay: number; fromStsId: string; toStsId: string } | { kind: 'fewer-cranes'; cranes: number }
-  reply: CranePlanReply
-}
+  /** `null` = there is no such split, and `why`. */
+} & ({ reply: CranePlanReply } | { reply: null; why: string })
 
 const railIndexOf = (req: CranePlanRequest): Map<string, number> => new Map(req.cranes.map((c) => [c.stsId, c.railIndex]))
 
@@ -60,7 +60,8 @@ export function craneAlternatives(req: CranePlanRequest, accepted: CranePlanRepl
   if (line.length > 1) {
     const cranes = line.length - 1
     const split = balancedMovesSplit({ ...req, maxSts: cranes })
-    if (split.length === cranes) out.push({ id: `${cranes} cranes`, change: { kind: 'fewer-cranes', cranes }, reply: withBays(req, accepted, split) })
+    const fewer = { id: `${cranes} cranes`, change: { kind: 'fewer-cranes', cranes } as const }
+    out.push(split.length === cranes ? { ...fewer, reply: withBays(req, accepted, split) } : { ...fewer, reply: null, why: `no ${cranes} cranes side by side can reach all bays` })
   }
   return out
 }

@@ -106,7 +106,7 @@ set: the run ends when every vessel has departed. A warm-up start counts nothing
 
 ## Event catalogue
 
-108 types in `engine/events.ts#EventPayloads`. "Reacts" lists the reactor maps that handle the type (decision
+137 types in `engine/events.ts#EventPayloads`. "Reacts" lists the reactor maps that handle the type (decision
 runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word of the type unless
 `EVENT_LOG_META` says otherwise.
 

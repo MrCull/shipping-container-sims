@@ -17,7 +17,7 @@ const EPS_S = 1e-6
 
 /** `plan`: the crane plan (or the planner, for observed data). `rate`: remaining moves at the usual rate. */
 export type Predictor = 'plan' | 'rate'
-export type NoRangeReason = 'too-few-days' | 'no-forecast' | 'collapsed'
+export type NoRangeReason = 'too-few-days' | 'collapsed'
 
 export interface RateEntry {
   layout: string
