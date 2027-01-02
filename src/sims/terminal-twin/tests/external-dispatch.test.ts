@@ -76,6 +76,54 @@ describe('one batch, two carriers, two jobs', () => {
     clean(r)
   })
 
+  it('both time out and fall back to J1: the second fallback is stale too, and its carrier asks again', async () => {
+    const { clock, r, ended, idA, idB } = await start()
+    await clock.advance(100)
+    await ended
+    expect(byId(r, idA).consequence).toMatchObject({ answeredBy: 'fallback:oldest-job', result: 'assigned', jobIds: ['J1'] })
+    expect(byId(r, idB).consequence).toMatchObject({ answeredBy: 'fallback:oldest-job', result: 'stale', staleReason: 'job-taken' })
+    expect(byId(r, byId(r, idB).consequence.askedAgainAs as string)).toMatchObject({ request: { jobs: [{ jobId: 'J2' }] } })
+    expect(handlers(r)).toMatchObject({ timeouts: 2, fallbacks: 2 })
+    clean(r)
+  })
+
+  it.each(['job-taken', 'no-access'] as const)('a carrier whose only job is gone (%s) waits instead of asking again', (reason) => {
+    const sim = createSimulation(scenario(TWO_SHCS), {}, { asyncMode: 'pause', externalDecisions: ['shcDispatch'] })
+    sim.runUntil()
+    const [{ message }] = sim.pendingExternalDecisions()
+    const { jobs, shcId } = message.payload as { shcId: string; jobs: { jobId: string }[] }
+    expect(jobs).toHaveLength(1)
+    const snapshot = sim.snapshot()
+    const job = snapshot.state.shcJobs[jobs[0].jobId]
+    if (reason === 'job-taken') job.shcId = Object.keys(snapshot.state.shcs).find((id) => id !== shcId) as string
+    else job.padWait = 'another request'
+    sim.restore(snapshot)
+    sim.settleExternalDecision(message.correlationId, { reply: { jobId: jobs[0].jobId } })
+    sim.step()
+    sim.step()
+    expect(sim.eventLog().find((e) => e.type === 'ShcDispatchStale')?.payload).toMatchObject({ shcId, reason, next: 'wait' })
+    expect(sim.pendingExternalDecisions().filter((p) => (p.message.payload as { shcId: string }).shcId === shcId)).toEqual([])
+    expect(sim.query.shc(shcId).jobId).toBeNull()
+  })
+
+  it('a stop while the answers go in finishes the batch: the checkpoint is whole and goes on to the same end', async () => {
+    const whole = await start()
+    for (const c of [whole.a, whole.b]) c.reply(answer(c.envelope, { jobId: 'J1' }))
+    await whole.ended
+    const { r, ended, a, b } = await start()
+    const off = r.sim.subscribe(() => r.stop(), { types: ['DecisionResolved'] })
+    for (const c of [a, b]) c.reply(answer(c.envelope, { jobId: 'J1' }))
+    expect(await ended).toBe('stopped')
+    off()
+    const checkpoint = JSON.parse(JSON.stringify(r.checkpoint()))
+    expect(checkpoint.open).toBeNull()
+    r.restore(checkpoint)
+    expect(await r.run()).toBe('ended')
+    expect(r.bundle().calls).toEqual(whole.r.bundle().calls)
+    expect(r.sim.eventLogHash()).toBe(whole.r.sim.eventLogHash())
+    clean(r)
+  })
+
   it('applies in request order whatever the order of arrival', async () => {
     const runs = await Promise.all(
       [false, true].map(async (reversed) => {

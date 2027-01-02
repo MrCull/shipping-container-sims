@@ -112,7 +112,9 @@ describe('the address', () => {
 })
 
 it('a place that cannot be written is wrong use, said before the run', async () => {
-  const lines: string[] = []
-  const code = await runExternalCli(['record', '--out', 'no-such-folder/a.json', '--fixture', 'shc-1sts-2shc-1wtp', '--in-process', 'nearest-job'], (line) => lines.push(line))
-  expect([code, lines[0]]).toEqual([2, expect.stringMatching(/Cannot write no-such-folder/)])
+  for (const out of ['no-such-folder/a.json', 'package.json/a.json', 'src']) {
+    const lines: string[] = []
+    const code = await runExternalCli(['record', '--out', out, '--fixture', 'shc-1sts-2shc-1wtp', '--in-process', 'nearest-job'], (line) => lines.push(line))
+    expect([code, lines[0]]).toEqual([2, expect.stringContaining(`Cannot write ${out}`)])
+  }
 })

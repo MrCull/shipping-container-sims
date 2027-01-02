@@ -122,6 +122,7 @@ function checkWritable(file: string): void {
   try {
     const there = statSync(file, { throwIfNoEntry: false })
     if (there?.isDirectory()) throw new Error('it is a folder')
+    if (!there && !statSync(dirname(resolve(file))).isDirectory()) throw new Error('its folder is a file')
     accessSync(there ? file : dirname(resolve(file)), constants.W_OK)
   } catch (err) {
     throw new UsageError(`Cannot write ${file}: ${(err as Error).message}`)
