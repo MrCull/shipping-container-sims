@@ -84,7 +84,7 @@ export interface Recorder {
   checkpoint(): Checkpoint
   /**
    * Go back (or on) to a checkpoint; call `run` again after it. Only requests without an answer are sent, under the same
-   * identity. Pass another `branchId` when the first way on is still in use.
+   * identity. Going back to before calls that were sent needs another `branchId`: the same name may not ask something else.
    */
   restore(checkpoint: Checkpoint, options?: { branchId?: string }): void
   bundle(): Bundle
@@ -128,6 +128,9 @@ export function createRecorder(options: RecorderOptions): Recorder {
   let giveUp = new Set<() => void>()
   let wake: (() => void) | null = null
   let running = false
+  /** Branch and correlation ID of every call sent from here. */
+  const sentNames = new Set<string>()
+  const nameOf = (branch: string, correlationId: string): string => `${branch} ${correlationId}`
 
   function send(entry: OpenBatch['calls'][number]): void {
     const { call } = entry
@@ -136,6 +139,7 @@ export function createRecorder(options: RecorderOptions): Recorder {
     entry.branchId = branchId
     const { correlationId, batch: inBatch, index, requestSeq, simTimeS, request } = call
     const envelope: RequestEnvelope = { schemaVersion: CONTRACT_VERSION, runId, branchId, correlationId, decisionPoint: DECISION_POINT, decisionVersion: DECISION_VERSION, simTimeS, order: { batch: inBatch, index, requestSeq }, request }
+    sentNames.add(nameOf(branchId, correlationId))
     const sentAt = clock.now()
     let answers = 0
     let abort: (() => void) | null = null
@@ -180,12 +184,12 @@ export function createRecorder(options: RecorderOptions): Recorder {
     if (entry.outcome?.kind === 'timeout') abort()
   }
 
-  function note(): void {
+  function recordNewEvents(): void {
     const log = sim.eventLog()
     for (let i = start.events + events.length; i < log.length; i++) events.push(eventRef(log[i]))
   }
 
-  function drop(): void {
+  function abandonOpenCalls(): void {
     generation++
     for (const end of [...giveUp]) end()
     giveUp = new Set()
@@ -197,13 +201,14 @@ export function createRecorder(options: RecorderOptions): Recorder {
     sim,
     async run() {
       if (running) throw new Error('This recorder is running already')
+      if (stopReason === 'stopped') throw new Error('This recorder was stopped: restore a checkpoint to go on')
       running = true
       const mine = generation
       try {
         for (;;) {
           if (!open) {
             const next = nextBatch(sim, batch, untilS)
-            note()
+            recordNewEvents()
             if ('stopped' in next) return (stopReason = next.stopped)
             open = { calls: next.calls.map((call) => ({ call, branchId, wallMs: 0 })) }
           }
@@ -213,11 +218,11 @@ export function createRecorder(options: RecorderOptions): Recorder {
           wake = null
           for (const { call, branchId: sentFor, outcome, wallMs } of open.calls) {
             const consequence = applyOutcome(sim, call, outcome as CallOutcome, wallMs)
-            if (!consequence) break // the engine failed: the next step reports it
             calls.push({ ...call, branchId: sentFor, outcome: outcome as CallOutcome, consequence })
             diagnostics.wallMs.push(wallMs)
+            if (sim.status !== 'ready') break
           }
-          note()
+          recordNewEvents()
           open = null
           batch++
         }
@@ -226,19 +231,22 @@ export function createRecorder(options: RecorderOptions): Recorder {
       }
     },
     stop() {
-      drop()
+      abandonOpenCalls()
       running = false
       stopReason = 'stopped'
     },
     checkpoint: () => copy({ snapshot: sim.snapshot(), runId, branchId, batch, open, calls, events, diagnostics }),
     restore(checkpoint, restoreOptions) {
       if (checkpoint.snapshot.seed !== sim.seed || JSON.stringify(checkpoint.snapshot.config) !== JSON.stringify(config)) throw new Error('This checkpoint is of another scenario, seed or timeout')
-      drop()
+      const branch = restoreOptions?.branchId ?? checkpoint.branchId
+      const known = new Set([...checkpoint.calls, ...(checkpoint.open?.calls ?? []).map((c) => c.call)].map((c) => nameOf(branch, c.correlationId)))
+      if (runId === checkpoint.runId && [...sentNames].some((n) => n.startsWith(`${branch} `) && !known.has(n))) throw new Error(`Branch "${branch}" has gone past this checkpoint: give another branchId`)
+      abandonOpenCalls()
       running = false
       const c = copy(checkpoint)
       sim.restore(c.snapshot, { adopt: true })
       ;({ runId, batch, open, calls, events, diagnostics } = c)
-      branchId = restoreOptions?.branchId ?? c.branchId
+      branchId = branch
       stopReason = null
     },
     bundle: () => {

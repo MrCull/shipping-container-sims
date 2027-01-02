@@ -22,7 +22,7 @@
  * Promises, which live only in this runtime (a restore re-sends them).
  *
  * A decision point named in `externalDecisions` (#666) calls no handler: its requests stay pending until the host
- * answers them with `settleExternal`. The host owns transport, deadline and restore (`external/batchRunner.ts`).
+ * answers them with `settleExternal`. The host owns transport, deadline and restore (`external/recorder.ts`).
  */
 import type { EngineContext, ReactorMap } from '../context'
 import type { EventPayloads, EventSubjects, EventType } from '../events'
@@ -121,11 +121,14 @@ const outcomeSubjects = (p: PendingDecision): EventSubjects => (p.containers ? {
 
 type Outcome = { reply: unknown } | { failure: 'timeout' | 'error'; message: string }
 
+/** The points a host may answer itself: only these check a reply again when it is applied (`engine/subsystems/shc.ts#staleChoice`). */
+export type ExternalDecisionPoint = 'shcDispatch'
+
 /** What the host answers to an open request of an external decision point: the reply, or why there is none (the fallback then answers). */
-export type ExternalOutcome<K extends DecisionPointId = DecisionPointId> = { reply: DecisionReplies[K] } | { failure: 'timeout' | 'error'; message: string }
+export type ExternalOutcome<K extends ExternalDecisionPoint = ExternalDecisionPoint> = { reply: DecisionReplies[K] } | { failure: 'timeout' | 'error'; message: string }
 
 /** An open request of an external decision point. The message is the one in the event log: read only. */
-export interface ExternalRequest<K extends DecisionPointId = DecisionPointId> {
+export interface ExternalRequest<K extends ExternalDecisionPoint = ExternalDecisionPoint> {
   message: Readonly<DecisionRequestMessage<K>>
   /** Event id of its `DecisionRequested`. */
   requestEventId: number
@@ -140,7 +143,7 @@ export interface DecisionRuntimeDeps {
   handlers: Partial<HandlerSet>
   asyncMode: AsyncMode
   /** Decision points the host answers itself (#666). */
-  external?: readonly DecisionPointId[]
+  external?: readonly ExternalDecisionPoint[]
   query: SimQuery
   /** Schedule an event caused by `causedBy` (used when draining async replies). */
   scheduleFrom: <K extends EventType>(
@@ -197,7 +200,7 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
   // strategy name fails at createSimulation rather than mid-run.
   const resolved = {} as Record<DecisionPointId, { fn: DecisionHandler<DecisionPointId>; name: string }>
   const fallbacks = {} as Record<DecisionPointId, { fn: DecisionHandler<DecisionPointId>; name: string }>
-  const external = new Set(deps.external)
+  const external = new Set<DecisionPointId>(deps.external)
   for (const dp of DECISION_POINT_IDS) {
     const cfg = pointConfig(dp)
     const custom = deps.handlers[dp]
@@ -439,7 +442,7 @@ export function createDecisionRuntime(deps: DecisionRuntimeDeps): DecisionRuntim
     pendingExternal: () =>
       Object.values(getState().decisions.pending)
         .filter((p) => p.awaitingExternal && external.has(p.decisionPoint))
-        .map((p) => ({ message: p.message, requestEventId: p.requestEventId, equipment: p.equipment })),
+        .map((p) => ({ message: p.message as DecisionRequestMessage<ExternalDecisionPoint>, requestEventId: p.requestEventId, equipment: p.equipment })),
     needsHost: () => inflight.size === 0 && inbox.length === 0 && Object.values(getState().decisions.pending).some((p) => p.awaitingExternal && external.has(p.decisionPoint)),
     settleExternal(correlationId, outcome, wallMs) {
       const p = getState().decisions.pending[correlationId]

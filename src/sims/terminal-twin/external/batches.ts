@@ -15,8 +15,8 @@ export interface Consequence {
   /** Who chose: `external`, or `fallback:<strategy>`. */
   answeredBy: string
   choice: ShcDispatchReply
-  /** `no-pad`: the choice was valid, but no pad and no waiting spot was free, so the job stays open. */
-  result: 'assigned' | 'declined' | 'stale' | 'no-pad'
+  /** `no-pad`: valid, but no pad and no waiting spot was free, so the job stays open. `engine-stopped`: an error, a broken invariant or the end of the run came first. */
+  result: 'assigned' | 'declined' | 'stale' | 'no-pad' | 'engine-stopped'
   /** `assigned`: the jobs the carrier now holds. */
   jobIds?: string[]
   /** `stale`: why, and the request that followed (null: the carrier waits). */
@@ -42,7 +42,7 @@ export function nextBatch(sim: Simulation, batch: number, untilS: number | null)
   const { reason } = sim.runUntil(untilS === null ? {} : { time: untilS })
   if (reason !== 'waiting-for-decision') return { stopped: reason }
   const calls = sim.pendingExternalDecisions().map(({ message, requestSeq }, index): OpenCall => {
-    const request = message.payload as ShcDispatchRequest
+    const request = message.payload
     return { correlationId: message.correlationId, batch, index, requestSeq, simTimeS: message.t, equipment: request.shcId, request }
   })
   return { calls }
@@ -54,8 +54,8 @@ const engineOutcome = (o: CallOutcome): ExternalOutcome<typeof DECISION_POINT> =
   return { failure: 'error', message: `${o.code}: ${o.detail}` }
 }
 
-/** Give one answer to the engine and let everything it sets off at this time happen, before the next one of the batch. */
-export function applyOutcome(sim: Simulation, call: OpenCall, outcome: CallOutcome, wallMs = 0): Consequence | null {
+/** Give one answer to the engine and let everything it sets off at this time happen, before the next one of the batch. Once the run has stopped, the rest of its batch is not applied. */
+export function applyOutcome(sim: Simulation, call: OpenCall, outcome: CallOutcome, wallMs = 0): Consequence {
   const from = sim.eventLog().length
   // read right after the reply was applied: a carrier without drive times could have finished the job by the end of this step
   let held: string[] = []
@@ -73,9 +73,10 @@ export function applyOutcome(sim: Simulation, call: OpenCall, outcome: CallOutco
 
   const events = sim.eventLog().slice(from)
   const resolved = events.find((e): e is EventOf<'DecisionResolved'> => e.type === 'DecisionResolved' && e.payload.correlationId === call.correlationId)
-  if (resolved?.payload.decisionPoint !== DECISION_POINT) return null // the engine stopped before it got there
+  if (resolved?.payload.decisionPoint !== DECISION_POINT) return { appliedAtS: sim.now, answeredBy: 'nobody', choice: { jobId: null }, result: 'engine-stopped' }
   const { reply, handler } = resolved.payload
   const base = { appliedAtS: resolved.t, answeredBy: handler, choice: reply }
+  if (sim.status === 'failed') return { ...base, result: 'engine-stopped' }
   if (reply.jobId === null) return { ...base, result: 'declined' }
   const stale = events.find((e): e is EventOf<'ShcDispatchStale'> => e.type === 'ShcDispatchStale' && e.payload.correlationId === call.correlationId)
   if (stale) {

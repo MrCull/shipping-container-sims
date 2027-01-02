@@ -2,7 +2,7 @@
 import { ENGINE_VERSION, type RunSummary } from '../engine'
 import type { Bundle } from '../external/bundle'
 import type { CallRecord, Diagnostics } from '../external/recorder'
-import type { Divergence } from '../external/replay'
+import type { ArmDifference, Divergence } from '../external/replay'
 import { formatSimTime } from './runCli'
 
 const show = (v: unknown): string => {
@@ -20,6 +20,7 @@ const choiceText = ({ consequence: c }: CallRecord): string => {
   if (c.result === 'declined') return 'declined, parks'
   const choice = `${c.choice.jobId}${c.choice.twinCarry === undefined ? '' : ` (twinCarry ${c.choice.twinCarry})`}`
   if (c.result === 'assigned') return `takes ${c.jobIds?.join(' and ')}`
+  if (c.result === 'engine-stopped') return 'the engine stopped here'
   if (c.result === 'no-pad') return `${choice}, but no pad or waiting spot is free`
   return `${choice} is stale (${c.staleReason}), ${c.askedAgainAs ? `asks again as ${c.askedAgainAs}` : 'waits'}`
 }
@@ -74,7 +75,7 @@ export function formatDivergence(d: Divergence | null, bundle: Bundle): string[]
   return [row('First divergence', WHAT[d.kind]), `  where:    ${place}`, `  field:    ${d.field}`, `  recorded: ${show(d.recorded)}`, `  replayed: ${show(d.replayed)}`]
 }
 
-export function formatComparison(d: { kind: string; entry?: number; correlationId?: string; field: string; recorded: unknown; replayed: unknown } | null, a: Bundle, b: Bundle): string[] {
+export function formatComparison(d: ArmDifference | null, a: Bundle, b: Bundle): string[] {
   if (d) return [row('First difference', d.kind === 'call' ? `entry ${d.entry} (${d.correlationId})` : 'the results'), `  field: ${d.field}`, `  A:     ${show(d.recorded)}`, `  B:     ${show(d.replayed)}`]
   const [x, y] = [a.result.summary.eventLogHash, b.result.summary.eventLogHash]
   return [row('First difference', `none: ${a.calls.length} requests, choices and the results are the same`), row('Event logs', x === y ? `same hash, ${x}` : `${x} and ${y}`)]

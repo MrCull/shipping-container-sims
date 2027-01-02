@@ -3,8 +3,8 @@
  * Worker host and the browser dev API all drive the engine through it.
  */
 import type { EngineContext, ReactorMap } from './context'
-import { createDecisionRuntime, type ExternalOutcome, type ExternalRequest } from './decisions/runtime'
-import type { AsyncMode, CranePlanReply, DecisionPointId } from './decisions/types'
+import { createDecisionRuntime, type ExternalDecisionPoint, type ExternalOutcome, type ExternalRequest } from './decisions/runtime'
+import type { AsyncMode, CranePlanReply } from './decisions/types'
 import { heapPop, heapPush } from './eventQueue'
 import type { EngineEvent, EventOf, EventPayloads, EventSubjects, EventType } from './events'
 import type { HandlerSet } from './handlers'
@@ -163,7 +163,7 @@ export interface SimulationOptions {
    * Decision points the host answers itself (#666): no handler is called, and a request waits until `settleExternalDecision`.
    * Meant for async mode `pause`, where `runUntil` stops with `waiting-for-decision` once nothing else can happen at this time.
    */
-  externalDecisions?: readonly DecisionPointId[]
+  externalDecisions?: readonly ExternalDecisionPoint[]
   invariants?: {
     /** Check all invariants after every event (default true). */
     enabled?: boolean

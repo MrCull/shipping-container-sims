@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
-import { diffEventLogs } from '../engine'
+import { diffEventLogs, strategies } from '../engine'
 import { bundleText, runExternalCli } from '../cli/externalCli'
 import { parseBundle, type Bundle } from '../external/bundle'
 import { compareBundles, replayBundle, valueAt } from '../external/replay'
@@ -65,6 +65,40 @@ describe('replay', () => {
     expect(divergence((b) => void (b.calls[i].request.jobs[0].distanceM += 1))).toMatchObject({ kind: 'request', entry: i + 1, correlationId, equipment, simTimeS, field: 'request.jobs.0.distanceM' })
     // a field that is null is not one that is left out
     expect(divergence((b) => void delete (b.calls[i].request.wtpPads[0] as Partial<Bundle['calls'][0]['request']['wtpPads'][0]>).claimedBy)).toMatchObject({ kind: 'request', field: 'request.wtpPads.0.claimedBy', recorded: undefined })
+  })
+
+  it('names the field also when the engine, not the file, asks something else', () => {
+    const { correlationId, equipment } = parseBundle(text).calls[5]
+    // as if an older engine had recorded it: the question and the event that holds it
+    const other = divergence((b) => {
+      b.calls[5].request.jobs[0].distanceM += 1
+      const i = b.calls[5].requestSeq - b.start.events
+      b.events[i] = `${b.events[i].slice(0, -1)}x`
+    })
+    expect(other).toMatchObject({ kind: 'request', entry: 6, correlationId, equipment, field: 'request.jobs.0.distanceM' })
+  })
+
+  it('makes a run again that the engine stopped in the middle of a batch', async () => {
+    const { strategies: pads } = strategies.wtpPadSelection
+    const original = pads['first-free']
+    pads['first-free'] = { ...original, handler: () => ({ wtpPadId: 'nowhere' }) } // the engine throws on a pad it does not know
+    try {
+      const s = pairOfCalls()
+      const config = scenario('shc-1sts-2shc-1wtp')
+      const r = recorder({ config: { ...config, decisions: { ...config.decisions, points: { ...config.decisions?.points, wtpPadSelection: { strategy: 'first-free' } } } }, transport: s.transport })
+      const ended = r.run()
+      await flush()
+      const [a, b] = s.open()
+      for (const c of [a, b]) c.reply(answer(c.envelope, { jobId: 'J1' }))
+      expect(await ended).toBe('failed')
+      const bundle = r.bundle()
+      expect(bundle.calls.at(-1)).toMatchObject({ correlationId: a.envelope.correlationId, consequence: { result: 'engine-stopped', choice: { jobId: 'J1' } } })
+      const { sim, divergence: none } = replayBundle(bundle)
+      expect(none).toBeNull()
+      expect(sim.firstError).toEqual(r.sim.firstError)
+    } finally {
+      pads['first-free'] = original
+    }
   })
 
   it('stops at the first of two entries that changed places', () => {

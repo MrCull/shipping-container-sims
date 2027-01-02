@@ -63,7 +63,8 @@ rules agree. `shc-paired-dual-cycle` is one of those. `shc-queue-chained` and `s
 - A field that does not apply is left out, not `null`. `null` is used only where the schema says so (`occupiedBy`, `claimedBy`).
 - A field the contract does not know is an error on both sides, so a misspelt `twinCarry` is never passed over.
 - `external/examples/messages.json` holds good and bad messages. The TypeScript tests read it, and so does the .NET example:
-  `dotnet run --project src/sims/terminal-twin/external/dotnet/ShcDispatcher -- --check src/sims/terminal-twin/external/examples`.
+  `dotnet run --project src/sims/terminal-twin/external/dotnet/ShcDispatcher -- --check src/sims/terminal-twin/external/examples`
+  (it also checks repeated and changed questions).
 
 A change of the request or reply shape (`DECISION_CONTRACT_VERSIONS.shcDispatch`) needs a new contract version and new schema files.
 
@@ -112,14 +113,16 @@ and another body under the same name gets HTTP 409. It compares the JSON, whatev
 
 - `checkpoint()` holds the engine snapshot, the calls so far and the answers of the open batch that are in already.
 - `restore(checkpoint)` sends only the questions without an answer. Callbacks from before it are ignored, though the IDs are the same.
-- To go on twice from one checkpoint, give the second one its own name: `restore(checkpoint, { branchId: 'b' })`.
+- To go on twice from one checkpoint, give the second one its own name: `restore(checkpoint, { branchId: 'b' })`. A recorder refuses to take one branch back past
+  calls it has sent; a new process cannot know, so there it is up to you.
+- `stop()` ends a recording for good, unless a checkpoint is restored after it.
 
 ## The file
 
 One JSON file, one call and one event per line. It holds the whole scenario, the seed, the engine and contract versions, and:
 
 - `calls`: the question, the first `outcome`, and the `consequence` the engine made of it (who chose, what, `assigned`,
-  `declined`, `stale` or `no-pad`).
+  `declined`, `stale`, `no-pad` or `engine-stopped`).
 - `start` and `events`: one hash for the filling of the yard before the start, then time, type and hash of every event. Only the
   measured `wallLatencyMs` is left out of a hash.
 - `result`: the run summary. `diagnostics`: wall time and arrivals, never compared.
@@ -127,7 +130,7 @@ One JSON file, one call and one event per line. It holds the whole scenario, the
 It never holds the address of the service, a header or what a broken answer said. It does hold the scenario, so look at a scenario of your own before you share it.
 
 A replay takes the same path as the recording (`batches.ts`), with no transport and no timer. It compares each question before it
-gives the recorded answer, then the consequence, then the events, and at the end the results. It stops at the first difference
+gives the recorded answer, then the consequence and the events, and at the end the results. It stops at the first difference
 and names the entry, carrier, simulated time and field. To see the whole event that differs, write both logs (`--events`, and
 `tt:external replay` on the other version) and use `tt:diff`.
 

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace ShcDispatcher;
 
@@ -11,7 +12,7 @@ public static class ExampleCheck
 
     private sealed record Examples(IReadOnlyList<Example> Requests, IReadOnlyList<Example> Replies, IReadOnlyList<Choice> NearestJob);
 
-    public static int Run(string folder)
+    public static async Task<int> Run(string folder)
     {
         var examples = JsonSerializer.Deserialize<Examples>(File.ReadAllText(Path.Combine(folder, "messages.json")), JsonSerializerOptions.Web)!;
         var wrong = 0;
@@ -37,8 +38,38 @@ public static class ExampleCheck
             if (chosen != example.JobId) wrong++;
             Console.WriteLine($"{(chosen == example.JobId ? "ok   " : "WRONG")} nearest-job {example.Name}: {chosen ?? "null"}");
         }
+        void Expect(bool ok, string what)
+        {
+            if (!ok) wrong++;
+            Console.WriteLine($"{(ok ? "ok   " : "WRONG")} {what}");
+        }
+        var body = examples.Requests[0].Message;
+        var question = body.Deserialize<DispatchRequest>(Contract.Json)!;
+        var started = new TaskCompletionSource();
+        var book = new AnswerBook(async asked =>
+        {
+            await started.Task;
+            return new DispatchReply { SchemaVersion = Contract.Version, RunId = asked.RunId, BranchId = asked.BranchId, CorrelationId = asked.CorrelationId, Reply = NearestJob.Choose(asked.Request) };
+        });
+        var (first, second) = (Task.Run(() => book.Answer(question, body)), Task.Run(() => book.Answer(question, Reversed(body))));
+        started.SetResult();
+        Expect(await first is not null && await first == await second && book.Computed == 1, "the same question twice at once: one computation, one answer");
+        Expect(await book.Answer(question, Changed(body)) is null, "another list of jobs under the same name: refused");
+        var branch = question with { BranchId = "b" };
+        Expect(await book.Answer(branch, JsonSerializer.SerializeToElement(branch, Contract.Json)) is not null && book.Computed == 2, "the same question for another branch: its own answer");
         Console.WriteLine(wrong == 0 ? "All examples as expected." : $"{wrong} examples are not as expected.");
         return wrong == 0 ? 0 : 1;
+    }
+
+    /// <summary>The same object with its keys the other way round.</summary>
+    private static JsonElement Reversed(JsonElement message) =>
+        JsonSerializer.SerializeToElement(message.EnumerateObject().Reverse().ToDictionary(p => p.Name, p => p.Value));
+
+    private static JsonElement Changed(JsonElement message)
+    {
+        var node = JsonNode.Parse(message.GetRawText())!;
+        node["request"]!["jobs"]!.AsArray().RemoveAt(0);
+        return JsonSerializer.SerializeToElement(node);
     }
 
     /// <summary>A message that is read must be written again as it was: a null that matters is kept, and nothing is added.</summary>

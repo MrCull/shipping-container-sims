@@ -150,6 +150,7 @@ describe('one batch, two carriers, two jobs', () => {
     await clock.advance(1000)
     expect(r.sim.eventLog().length).toBe(before)
     expect(() => r.bundle()).toThrow(/not come to its end/)
+    await expect(r.run()).rejects.toThrow(/restore a checkpoint/)
   })
 
   it('restore sends only what has no answer, and the old call cannot answer the new one', async () => {
@@ -189,6 +190,16 @@ describe('one batch, two carriers, two jobs', () => {
     expect(new Set(other.sent.map((c) => c.envelope.branchId))).toEqual(new Set(['second']))
     expect(fresh.sim.eventLogHash()).toBe(r.sim.eventLogHash())
     expect(byId(fresh, idB).branchId).toBe('main')
+  })
+
+  it('a branch that went on cannot be asked again from before: the second way needs its own name', async () => {
+    const { r, ended, a, b } = await start()
+    const checkpoint = r.checkpoint()
+    for (const c of [a, b]) c.reply(answer(c.envelope, { jobId: c === a ? 'J1' : 'J2' }))
+    await ended
+    expect(() => r.restore(checkpoint)).toThrow(/another branchId/)
+    r.restore(checkpoint, { branchId: 'b' })
+    expect(r.sim.now).toBe(checkpoint.snapshot.state.now)
   })
 
   it('refuses a checkpoint of another run', async () => {

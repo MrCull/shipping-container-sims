@@ -5,7 +5,7 @@
 import { jsonDifferences, summarizeRun, type Simulation } from '../engine'
 import { applyOutcome, eventRef, nextBatch, startRef, type OpenCall } from './batches'
 import { BundleError, comparableSummary, type Bundle } from './bundle'
-import { choiceProblem } from './contract'
+import { choiceProblem, DECISION_POINT } from './contract'
 import { externalConfig, externalSimulation, type CallRecord } from './recorder'
 
 export interface Divergence {
@@ -68,7 +68,17 @@ export function replayBundle(bundle: Bundle): ReplayResult {
       const e = log[start.events + events]
       const replayed = eventRef(e)
       const recorded = bundle.events[events]
-      if (recorded !== replayed) return { kind: 'event', simTimeS: e.t, seq: e.seq, field: `events.${events}`, recorded, replayed, equipment: e.subjects.equipment?.[0] }
+      if (recorded === replayed) continue
+      // a question that changed is told as such, field by field: its hash says no more than that it did
+      if (e.type === 'DecisionRequested' && e.payload.decisionPoint === DECISION_POINT) {
+        const { correlationId, request } = e.payload
+        const named = bundle.calls.findIndex((c) => c.correlationId === correlationId)
+        const at = named < 0 ? calls.length : named
+        const entry = bundle.calls[at]
+        const asked = entry && firstDifference({ correlationId: entry.correlationId, simTimeS: entry.simTimeS, request: entry.request }, { correlationId, simTimeS: e.t, request })
+        if (asked) return { kind: 'request', simTimeS: e.t, entry: at + 1, correlationId, equipment: request.shcId, ...asked }
+      }
+      return { kind: 'event', simTimeS: e.t, seq: e.seq, field: `events.${events}`, recorded, replayed, equipment: e.subjects.equipment?.[0] }
     }
     return null
   }
@@ -101,13 +111,19 @@ export function replayBundle(bundle: Bundle): ReplayResult {
       if (made) return done({ ...at, kind: 'consequence', ...made })
       calls.push({ ...entry })
       const after = eventDivergence()
-      if (after) return done({ ...at, ...after })
+      if (after) return done(after.kind === 'event' ? { ...at, ...after } : after)
+      if (sim.status !== 'ready') break // as the recorder does: the rest of this batch was never applied
     }
   }
 }
 
+/** `recorded` is arm A, `replayed` arm B. */
+export interface ArmDifference extends Pick<Divergence, 'field' | 'recorded' | 'replayed' | 'entry' | 'correlationId'> {
+  kind: 'call' | 'summary'
+}
+
 /** What two arms disagree on first: requests in order, choices, then the operational result. Run and branch names are left out. */
-export function compareBundles(a: Bundle, b: Bundle): { kind: 'call' | 'summary'; entry?: number; correlationId?: string; field: string; recorded: unknown; replayed: unknown } | null {
+export function compareBundles(a: Bundle, b: Bundle): ArmDifference | null {
   for (let i = 0; i < Math.max(a.calls.length, b.calls.length); i++) {
     const [x, y] = [a.calls[i], b.calls[i]]
     const view = (c: CallRecord | undefined) => c && { ...question(c), consequence: c.consequence }

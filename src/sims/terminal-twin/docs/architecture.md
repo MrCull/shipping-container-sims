@@ -12,11 +12,11 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
 |---|---|---|---|---|
 | Scenario | `scenario/` | anywhere | `engine/` leaf files, nothing UI | `ScenarioConfig` (SI units, `schemaVersion` 1), builder, fixtures, bay plan, container factory, validation, layout derivation |
 | Headless engine | `engine/` | Node, Web Worker | `engine/`, `scenario/` only | `createSimulation`, event loop, reactors (`engine/subsystems/`), `SimState`, invariants, KPIs, logging, diff |
-| Decisions (TOS seams) | `engine/decisions/` | with the engine | engine | 12 decision points, built-in strategies, async/latency runtime |
+| Decisions (TOS seams) | `engine/decisions/` | with the engine | engine | 14 decision points, built-in strategies, async/latency runtime |
 | Experiments | `experiment/` | Node, Web Worker, main thread | `engine/index.ts`, `scenario/`, `terminals/presets.ts`, `modules/unfinishedWork.ts` (pure) | plan, replicate, KPIs, statistics and trains one by one of paired-seed experiments; what a run that goes to its own end got done |
 | Studies | `study/` | Node, Web Worker, main thread (types and pure helpers) | `engine/index.ts`, `scenario/`, `experiment/statistics.ts` | what-if studies of one run: crane splits, a stopped yard crane, forecasts ([studies.md](studies.md)) |
 | Outside dispatch | `external/` | Node (pure: no Node built-ins, no network) | `engine/index.ts`, `scenario/` | record and replay a run whose shuttle jobs an outside program picks ([external-dispatch.md](external-dispatch.md)); `external/dotnet/` is the example service |
-| CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, `experiment/`, `study/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
+| CLI | `cli/` | Node | `engine/index.ts`, `scenario/`, `experiment/`, `study/`, `external/`, Node built-ins | `tt:*` commands, goldens, profiler, bench, asset and sound builds |
 | Worker | `worker/` | Web Worker | `engine/index.ts`, `scenario/`, `experiment/`, `study/`, `terminals/presets.ts`, some pure `modules/` | one `Simulation` (a second worker runs the replicates of a strategy comparison and the tries of the shuttle challenge, a third compares two event-log files, a fourth runs a what-if study), request/reply protocol, compact `Delta` per request, checkpoints |
 | Browser host | `store/`, `components/`, `composables/`, `modules/` | main thread | `engine/index.ts` only (no other engine file), `experiment/`, `study/` | playback clock, `SceneModel`, Three.js renderers, dashboard, debugger, inspector, setup dialog |
 | Persistence | `persistence/` | main thread | `engine/index.ts` | save formats and migrations (pure), IndexedDB list |
@@ -31,7 +31,7 @@ or what you must not break to keep runs reproducible. It is the map; the loop it
   `engine/vesselOrdering`, `engine/yardLayout`, `engine/kinematics`, `engine/state` types,
   `engine/decisions/types`) because the engine imports `scenario/` and the barrel would cycle.
 - **One way**: `engine/`, `scenario/`, then the terminals' data, then their looks. `engine/` and `scenario/` never import `terminals/`; data never imports looks.
-- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/`, `worker/`, `experiment/` and the terminals' data (every file in `terminals/` that is not in `TERMINAL_LOOKS`, so name a new scenery file there) import no `vue`, `pinia`, `three`,
+- **Engine purity** (`ENGINE_PURITY`): `engine/`, `scenario/`, `worker/`, `experiment/`, `study/`, `external/` and the terminals' data (every file in `terminals/` that is not in `TERMINAL_LOOKS`, so name a new scenery file there) import no `vue`, `pinia`, `three`,
   Node built-ins, `@/*` or `cli/`. They may not touch the globals `window`, `document`, `localStorage`, `process`,
   and may not call `Math.random` (`no-restricted-properties`).
 - **Type-checking:** `cli/`, `*.test.ts` and `*.smoke.ts` are checked by `tsconfig.tools.json` (Node types plus DOM
@@ -80,7 +80,7 @@ terminal-twin/
 engine/
 ├── index.ts            Public API barrel (the only import path for code outside engine/ and scenario/)
 ├── simulation.ts       createSimulation / restoreSimulation, step loop, commit, snapshot/restore, why, subscribe, ENGINE_VERSION
-├── events.ts           Event envelope + EventPayloads catalogue (137 event types)
+├── events.ts           Event envelope + EventPayloads catalogue (138 event types)
 ├── eventQueue.ts       Binary min-heap over a plain array, ordered (t, id)
 ├── context.ts          EngineContext, Reactor, ReactorMap
 ├── handlers.ts         HandlerSet re-exports + defaultHandlers
@@ -222,6 +222,7 @@ the worker's Delta), container `props` (no event carries them), derived indexes,
 ```ts
 const sim = createSimulation(config, handlers?, {
   seed?, asyncMode?,                                   // 'keep-running' (default) | 'pause'
+  externalDecisions?,                                  // points the host answers itself (#666)
   invariants?: { enabled?, failFast?, sweepEvery?, perEvent? },   // defaults true, true, DEFAULT_SWEEP_EVERY (1000), true
   subsystems?,                                         // override config.subsystems
   log?: { verbosity?: 'sts=debug,*=warn', write(record) },
@@ -230,6 +231,7 @@ sim.step()                                   // one event, or null
 sim.runUntil({ time?, eventType?, vesselsCompleted?, moves?, maxEvents?, predicate? })
   // -> { reason: 'condition'|'ended'|'failed'|'idle'|'max-events'|'waiting-for-decision', eventsProcessed, now }
 await sim.runUntilAsync(cond?)               // same, awaits async (Promise) handlers
+sim.pendingExternalDecisions(); sim.settleExternalDecision(id, outcome, wallMs?)  // only with externalDecisions
 sim.status; sim.now; sim.firstError; sim.asyncMode; sim.config; sim.seed
 sim.snapshot(); sim.restore(snap, { adopt? }); restoreSimulation(snap, handlers?, options?, { adopt? })
 checkSnapshotCompat(snap)   // {ok:true} | {ok:false, reason, savedEngineVersion, currentEngineVersion}; restore throws SnapshotCompatError

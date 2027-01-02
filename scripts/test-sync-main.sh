@@ -21,7 +21,7 @@ cat > "$scratch/bin/pnpm" <<EOF
 case "\$*" in
   "run tt:golden --update") echo regenerated > $gf ;;
   "exec vitest run --project terminal-twin drawn-boxes yard-peak-day external-replay")
-    [ "\${UPDATE_DRAWN_BOXES:-}\${UPDATE_PEAK_DAY:-}" = 11 ] && echo regenerated | tee $db > $pd ;;
+    [ "\${UPDATE_GOLDEN:-}\${UPDATE_DRAWN_BOXES:-}\${UPDATE_PEAK_DAY:-}" = 111 ] && echo regenerated | tee $db > $pd ;;
 esac
 exit 0
 EOF

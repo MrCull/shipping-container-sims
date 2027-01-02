@@ -2,10 +2,13 @@
 import { createServer, type RequestListener, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
+import { getStrategy } from '../engine'
+import { inProcessTransport } from '../external/inProcess'
+import { compareBundles } from '../external/replay'
 import { dispatchUrl, httpTransport, MAX_REPLY_BYTES, wallClock } from '../cli/externalHttp'
 import { replyEnvelope, type RequestEnvelope } from '../external/contract'
 import type { CallOutcome } from '../external/batches'
-import { nearest, recorder, scenario } from './external-harness'
+import { recorder, scenario } from './external-harness'
 
 let server: Server | null = null
 afterEach(() => {
@@ -32,7 +35,17 @@ async function firstOutcome(handler: RequestListener, timeoutMs = 2000): Promise
   return { outcome: calls[0].outcome, requests }
 }
 
-it('a whole run over HTTP', async () => {
+/** Written apart from our own nearest-job, as an outside service would be. */
+function nearestOf({ request }: RequestEnvelope): string | null {
+  let best = request.jobs[0]
+  for (const j of request.jobs) {
+    const d = [j.distanceM - best.distanceM, j.readyAt - best.readyAt, j.jobId < best.jobId ? -1 : 0].find((x) => x !== 0) ?? 0
+    if (d < 0) best = j
+  }
+  return best?.jobId ?? null
+}
+
+it('a whole run over HTTP is the run of our own nearest-job', async () => {
   const seen: { method?: string; url?: string; type?: string }[] = []
   const url = await listen((req, res) => {
     let body = ''
@@ -40,11 +53,17 @@ it('a whole run over HTTP', async () => {
     req.on('end', () => {
       seen.push({ method: req.method, url: req.url, type: req.headers['content-type'] })
       const envelope = JSON.parse(body) as RequestEnvelope
-      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(replyEnvelope(envelope, nearest(envelope.request))))
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8' }).end(JSON.stringify(replyEnvelope(envelope, { jobId: nearestOf(envelope) })))
     })
   })
-  const r = recorder({ config: scenario('shc-1sts-2shc-1wtp'), transport: httpTransport(url), clock: wallClock })
+  const config = scenario('shc-queue-chained') // here a carrier can choose between jobs
+  const r = recorder({ config, transport: httpTransport(url), clock: wallClock })
   expect(await r.run()).toBe('ended')
+  const own = recorder({ config, runId: 'run-2', transport: inProcessTransport(getStrategy('shcDispatch', 'nearest-job')), clock: wallClock })
+  await own.run()
+  expect(Math.max(...own.bundle().calls.map((c) => c.request.jobs.length))).toBeGreaterThan(1)
+  expect(compareBundles(r.bundle(), own.bundle())).toBeNull()
+  expect(r.sim.eventLogHash()).toBe(own.sim.eventLogHash())
   expect(r.bundle().calls.every((c) => c.outcome.kind === 'reply')).toBe(true)
   expect(seen[0]).toEqual({ method: 'POST', url: '/v1/shc-dispatch', type: 'application/json' })
   expect(r.sim.kpiReport().handlers.shcDispatch.wallLatencyMs.max).toBeGreaterThan(0)

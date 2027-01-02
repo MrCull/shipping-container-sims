@@ -59,6 +59,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/experiment-train-priority-report.md](reports/experiment-train-priority-report.md) | A train's box against a truck's on shared shuttles: gradual or sudden priority, with five shuttles and with two (#655, engine 0.100.0). |
 | [reports/experiment-keep-off-digs-report.md](reports/experiment-keep-off-digs-report.md) | Keeping new boxes off a stack that is being dug out for a ship, on the shipped day and with a fuller yard (#657, engine 0.100.0). |
 | [reports/studies-report.md](reports/studies-report.md) | Five quay cranes against four at London Gateway again, a yard crane that stops on the TTI peak day, and how far off the finish forecasts are (#663, #664, #665, engine 0.100.0). |
+| [reports/external-dispatch-report.md](reports/external-dispatch-report.md) | The .NET dispatcher against our own nearest-job, and what recording and replay cost (#666, engine 0.101.0). |
 | [reports/experiment-pad-selection-report.md](reports/experiment-pad-selection-report.md) | First measured experiment (#318): WTP pad selection `balanced` vs `nearest-box` on the TTI Algeciras baseline, paired over seeds. |
 
 ## Keeping these docs current

@@ -2,7 +2,7 @@ using System.Text.Json;
 using ShcDispatcher;
 
 // dotnet run -- --check <folder>: read the contract's example files and stop.
-if (args is ["--check", var folder]) return ExampleCheck.Run(folder);
+if (args is ["--check", var folder]) return await ExampleCheck.Run(folder);
 
 var builder = WebApplication.CreateBuilder(args);
 if (builder.Configuration["urls"] is null) builder.WebHost.UseUrls("http://127.0.0.1:5188");
