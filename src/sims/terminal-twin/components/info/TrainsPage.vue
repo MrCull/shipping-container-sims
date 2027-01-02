@@ -82,7 +82,13 @@ const share = computed((): string => {
           :waits-on="data.waitsOn"
         />
       </section>
-      <div class="columns half">
+    </template>
+
+    <div class="rest">
+      <div
+        v-if="current"
+        class="columns half"
+      >
         <section class="card">
           <h3>{{ t('info.train.liftsOf', { n: count(current.boxes.length) }) }}</h3>
           <LiftsChart
@@ -126,128 +132,128 @@ const share = computed((): string => {
           </table>
         </section>
       </div>
-    </template>
 
-    <section class="card">
-      <h3>{{ t('info.train.others') }}</h3>
-      <div class="scroll">
-        <table
-          class="others"
-          data-testid="tt-info-train-table"
-        >
-          <thead>
-            <tr>
-              <th
-                v-for="c in COLUMNS"
-                :key="c"
-                scope="col"
-              >
-                {{ t(`info.train.col.${c}`) }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="x in others"
-              :key="x.id"
-              :data-id="x.id"
-            >
-              <td
-                v-for="(cell, i) in cells(x)"
-                :key="COLUMNS[i]"
-                :data-label="t(`info.train.col.${COLUMNS[i]}`)"
-              >
-                <InfoLink
-                  v-if="i === 0"
-                  :to="{ page: 'train', id: x.id }"
-                >
-                  {{ cell }}
-                </InfoLink>
-                <template v-else>
-                  {{ cell }}
-                </template>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-    <div class="columns three">
-      <section
-        class="card"
-        data-testid="tt-info-stackers"
-      >
-        <h3>{{ t(data.waitsOn === 'cassettes' ? 'info.train.gantries' : 'info.train.stackers') }}</h3>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">
-                {{ t(data.waitsOn === 'cassettes' ? 'info.train.col.gantry' : 'info.train.col.stacker') }}
-              </th>
-              <th scope="col">
-                {{ t('info.train.col.hour') }}
-              </th>
-              <th scope="col">
-                {{ t('info.train.col.start') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="s in data.stackers"
-              :key="s.id"
-            >
-              <td>{{ s.id }}</td><td>{{ count(s.liftsHour) }}</td><td>{{ count(s.lifts) }}</td>
-            </tr>
-          </tbody>
-        </table>
-        <p class="note below">
-          {{ t(`info.train.carried.${data.waitsOn}`, { n: count(data.carriedHour) }) }}
-          <InfoLink
-            v-if="data.waitsOn === 'ground'"
-            :to="{ panel: 'gate', view: 'overview' }"
+      <section class="card coming">
+        <h3>{{ t('info.train.others') }}</h3>
+        <div class="scroll">
+          <table
+            class="others"
+            data-testid="tt-info-train-table"
           >
-            {{ t('info.shc.forTrucksLink') }}
-          </InfoLink>
-        </p>
+            <thead>
+              <tr>
+                <th
+                  v-for="c in COLUMNS"
+                  :key="c"
+                  scope="col"
+                >
+                  {{ t(`info.train.col.${c}`) }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="x in others"
+                :key="x.id"
+                :data-id="x.id"
+              >
+                <td
+                  v-for="(cell, i) in cells(x)"
+                  :key="COLUMNS[i]"
+                  :data-label="t(`info.train.col.${COLUMNS[i]}`)"
+                >
+                  <InfoLink
+                    v-if="i === 0"
+                    :to="{ page: 'train', id: x.id }"
+                  >
+                    {{ cell }}
+                  </InfoLink>
+                  <template v-else>
+                    {{ cell }}
+                  </template>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </section>
-      <section class="card">
-        <h3>{{ t('info.train.hourly') }}</h3>
-        <HourBars
-          :values="data.hourly"
-          :label="t('info.train.hourly')"
-          state="train"
-        />
-      </section>
-      <section
-        class="card"
-        data-testid="tt-info-by-land"
-      >
-        <h3>{{ t('info.train.byLand') }}</h3>
-        <table>
-          <thead>
-            <tr>
-              <th /><th scope="col">
-                {{ t('info.train.col.in') }}
-              </th><th scope="col">
-                {{ t('info.train.col.out') }}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="r in landRows"
-              :key="r.id"
+
+      <div class="columns three">
+        <section
+          class="card"
+          data-testid="tt-info-stackers"
+        >
+          <h3>{{ t(data.waitsOn === 'cassettes' ? 'info.train.gantries' : 'info.train.stackers') }}</h3>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">
+                  {{ t(data.waitsOn === 'cassettes' ? 'info.train.col.gantry' : 'info.train.col.stacker') }}
+                </th>
+                <th scope="col">
+                  {{ t('info.train.col.hour') }}
+                </th>
+                <th scope="col">
+                  {{ t('info.train.col.start') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="s in data.stackers"
+                :key="s.id"
+              >
+                <td>{{ s.id }}</td><td>{{ count(s.liftsHour) }}</td><td>{{ count(s.lifts) }}</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="note below">
+            {{ t(`info.train.carried.${data.waitsOn}`, { n: count(data.carriedHour) }) }}
+            <InfoLink
+              v-if="data.waitsOn === 'ground'"
+              :to="{ panel: 'gate', view: 'overview' }"
             >
-              <td>{{ r.label }}</td><td>{{ count(r.in) }}</td><td>{{ count(r.out) }}</td>
-            </tr>
-            <tr>
-              <td>{{ t('info.train.share') }}</td><td /><td>{{ share }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </section>
+              {{ t('info.shc.forTrucksLink') }}
+            </InfoLink>
+          </p>
+        </section>
+        <section class="card">
+          <h3>{{ t('info.train.hourly') }}</h3>
+          <HourBars
+            :values="data.hourly"
+            :label="t('info.train.hourly')"
+            state="train"
+          />
+        </section>
+        <section
+          class="card"
+          data-testid="tt-info-by-land"
+        >
+          <h3>{{ t('info.train.byLand') }}</h3>
+          <table>
+            <thead>
+              <tr>
+                <th /><th scope="col">
+                  {{ t('info.train.col.in') }}
+                </th><th scope="col">
+                  {{ t('info.train.col.out') }}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr
+                v-for="r in landRows"
+                :key="r.id"
+              >
+                <td>{{ r.label }}</td><td>{{ count(r.in) }}</td><td>{{ count(r.out) }}</td>
+              </tr>
+              <tr>
+                <td>{{ t('info.train.share') }}</td><td /><td>{{ share }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </section>
+      </div>
     </div>
   </div>
 </template>
@@ -319,6 +325,30 @@ const share = computed((): string => {
   .others td:not(:first-child)::before {
     content: attr(data-label);
     color: var(--tt-text-muted);
+  }
+}
+
+.rest {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* on a wide page the list of trains stands beside the figures, not stretched below them */
+@container info (min-width: 100rem) {
+  .rest {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+
+  .coming {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  .rest > .columns {
+    grid-column: 1;
   }
 }
 

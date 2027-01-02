@@ -66,6 +66,7 @@ export const waitsOn = (rail: Pick<RailConfig, 'carriers'>): WaitsOn => (rail.ca
 export interface RowPlaceView {
   id: string
   containerId: string | null
+  size: ContainerSize | null
   way: 'in' | 'out' | null
 }
 
@@ -201,7 +202,7 @@ export function collectTrains(q: SimQuery, config: ScenarioConfig, nowS: number)
     waitsOn: waitsOn(rail),
     row: (layout.rowIsVehicles ? q.trucks().flatMap((x) => (x.tractor ? [x.id] : [])) : layout.rowOf.flat().map((p) => p.id)).map((id) => {
       const containerId = onRow.get(id) ?? null
-      return { id, containerId, way: containerId === null ? null : (wayOf.get(containerId) ?? 'in') }
+      return { id, containerId, size: containerId === null ? null : q.container(containerId).size, way: containerId === null ? null : (wayOf.get(containerId) ?? 'in') }
     }),
     stackers: q.stackers().map((s) => {
       const times = lifts.get(s.id) ?? []

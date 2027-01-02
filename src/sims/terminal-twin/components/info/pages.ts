@@ -133,7 +133,7 @@ function blockPageDef(page: InfoPage & { page: 'block' }, config: ScenarioConfig
 function trainPageDef(page: InfoPage & { page: 'trains' | 'train' }, config: ScenarioConfig): InfoPageDef | null {
   if (!config.rail) return null
   const all: InfoLinkTo = { to: { page: 'trains' }, label: t('info.train.trains') }
-  if (page.page === 'trains') return { view: 'TrainsPage', title: all.label, path: [HOME], tabs: mainTabs(config), tab: page, machines: [], query: 'trainsPage', entityId: null }
+  if (page.page === 'trains') return { view: 'TrainsPage', title: all.label, path: [HOME], tabs: mainTabs(config), tab: page, machines: [], query: 'trainsPage', entityId: null, wide: true }
   const ids = trainIds(config)
   if (!ids.includes(page.id)) return null
   return {
