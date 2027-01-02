@@ -425,7 +425,7 @@ export function readCranePlan(ctx: PlanCtx, vesselId: string, withWaits = false)
 /**
  * The plan read for other crane lists than the vessel's own (#663): before its cranes are assigned (`free` cranes then
  * count as assigned), or as they would be after a change. Cranes that wait for each other count in the times on every
- * terminal, with a measured pace or not: without that, splits that share a busy crane all end at the same time. Reads only.
+ * terminal, with a measured pace or not, and so does where in its bay a 20 ft box lies (`liftRanges`): without that, splits that share a busy crane all end at the same time. Reads only.
  */
 export function estimateCranes(ctx: PlanCtx, vesselId: string, cranes: PlanCrane[]): CranePlanView {
   const { state } = ctx

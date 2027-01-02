@@ -22,7 +22,7 @@ import { bayTransferProblem, bayTransferReactors, boundaryTransfers, transferred
 import type { BayTransfer, BayTransferProblem, PlanCrane } from './cranePlan/types'
 import { estimateCranes, planAccuracy, readCranePlan, type CranePlanView, type PlanAccuracy } from './cranePlan/plan'
 import { drawFrom } from './rng'
-import { createInitialState, resolveSubsystemModes, type CustodyRef, type SimState, type TruckDraw } from './state'
+import { createInitialState, resolveSubsystemModes, type CustodyRef, type SimState, type TruckDraw, type TrucksFollowed } from './state'
 import { ascReactors } from './subsystems/asc'
 import { berthReactors, cranePlanProblem } from './subsystems/berth'
 import { ascOutageProblem, type AscOutageProblem } from './subsystems/ascOutage'
@@ -332,8 +332,7 @@ export interface Simulation {
   truckRecord(): readonly TruckDraw[]
   /** What-if runs: from now on the trucks of another run come, recorded from this same moment. */
   followTrucks(draws: readonly TruckDraw[]): void
-  /** Of the trucks followed so far: how many came, and how many found their box, or any box of its kind, not there yet. */
-  trucksFollowed(): { came: number; otherBox: number; otherErrand: number }
+  trucksFollowed(): TrucksFollowed
   /** The bays at a boundary between two cranes, with the reason a bay cannot change cranes now (#663). */
   bayTransfers(vesselId: string): { transfer: BayTransfer; problem: BayTransferProblem | null; cranes: PlanCrane[] }[]
   /** Why a yard crane cannot be taken out of service for `durationS` (#664), or null. */

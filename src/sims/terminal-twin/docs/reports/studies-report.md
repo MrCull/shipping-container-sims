@@ -26,7 +26,8 @@ presets keep their limit of four. Times are hours from the start of the run to t
   earlier. That shows no clear difference. **Peak day, alone, three pairs**: 2 h 43 min later, interval 16 min to 5 h 09 min later.
 - In the full normal day all four ships leave later with four cranes on V001, by 1 to 92 minutes. In the full peak day V001, V002 and
   V005 leave 32 min to 2 h 46 min later, and V003 and V004 leave 25 min and 1 h 56 min earlier. The trucks come at random there and
-  were not the same in both runs, so these two rows prove nothing by themselves. Since then every run of this study gets the same trucks; the rows were not run again.
+  were not the same in both runs, so the verdict is `other-trucks`: these two rows prove nothing by themselves.
+- *Added 2 January 2027:* every run of this study now gets the same trucks, and that verdict is gone. The two rows were not run again.
 - The fifth crane still waits a great deal. The worst is between two cranes at bays 1 and 3, or 2 and 3: one stands still for hours
   for the other, 8 h 15 min on normal seed 2, which is the one where four cranes win.
 - The estimates, nominal at this terminal, are 24 minutes to 5 h 27 min too early with five cranes.

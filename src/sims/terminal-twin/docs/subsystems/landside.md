@@ -180,6 +180,9 @@ those pads as it works the waterside ones. Absent, everything above and below ab
 - **Poisson** (default): `nextPoissonArrival` draws a piecewise-constant Poisson process over the hourly profile from
   the landside's own RNG stream (`LandsideState.rngState`, `landsideRandom`), so other subsystems' draws never
   change. Each `TruckArrivalDue` schedules the next. Scripted trucks are scheduled at `ScenarioStarted`.
+- **The trucks of another run** (what-if studies only, #663): `sim.recordTrucks` writes down each arrival (`TruckDraw`), and
+  `sim.followTrucks` sends the same trucks in another run from the same moment: time, errand and box. A box that is not there is
+  replaced by one that no later truck of the list comes for; a `dual` without its import still brings its export.
 - **Feasibility** (`feasibleKinds`): `pickImport` / `pickEmpty` need a box in its own slot with `pickupReadyAt <= now`,
   no `truckClaim`, not `allocatedTo` a package (`eligiblePickups`); `dropExport` needs an export vessel
   (`exportVessels`) or `exportsForLaterCalls`; `dual` = both; `dropEmpty` is always possible. The mix is restricted to feasible kinds; nothing

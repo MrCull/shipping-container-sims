@@ -3,11 +3,11 @@
 import { computed } from 'vue'
 import { craneColour } from '../../modules/cranePlanView'
 import { useStudyText } from '../../composables/useStudyText'
-import type { CraneArm } from '../../study/cranes'
+import type { CraneArm, LaneSpan } from '../../study/cranes'
 import { t } from '../../i18n/messages'
 
-const props = defineProps<{ arm: CraneArm; title: string; fromS: number; toS: number; markS: number | null; movedBays: readonly number[]; bayName: (bay: number) => string }>()
-const { clock, span } = useStudyText()
+const props = defineProps<{ arm: CraneArm; title: string; fromS: number; toS: number; markS: number | null; movedBays: readonly number[]; bayName: (bay: number) => string; laneText: (crane: string, span: LaneSpan) => string }>()
+const { clock } = useStudyText()
 const W = 720
 const [LEFT, RIGHT, ROW, BAR, BOTTOM] = [52, 8, 21, 15, 18]
 
@@ -19,8 +19,7 @@ const lanes = computed(() => props.arm.cranes.map((c, i) => ({
   y: i * ROW + 2,
   spans: c.spans.map((s) => {
     const width = Math.max(1, x(s.toS) - x(s.fromS))
-    const bay = s.bay === null ? t('study.cranes.betweenBays') : t('study.cranes.atBay', { bay: props.bayName(s.bay) })
-    return { ...s, x: x(s.fromS), width, label: s.kind === 'work' && s.bay !== null && width > 18 ? props.bayName(s.bay) : '', moved: s.kind === 'work' && s.bay !== null && props.movedBays.includes(s.bay), tip: t(`study.cranes.lane.${s.kind}`, { crane: c.stsId, bay, from: clock(s.fromS), to: clock(s.toS), time: span(s.toS - s.fromS) }) }
+    return { ...s, x: x(s.fromS), width, label: s.kind === 'work' && s.bay !== null && width > 18 ? props.bayName(s.bay) : '', moved: s.kind === 'work' && s.bay !== null && props.movedBays.includes(s.bay), tip: props.laneText(c.stsId, s) }
     // waits lie over the work they interrupt, and the outline of the moved bay over its neighbours
   }).sort((a, b) => Number(a.moved) - Number(b.moved) || Number(a.kind === 'wait') - Number(b.kind === 'wait')),
 })))
@@ -132,6 +131,7 @@ figcaption {
 svg {
   display: block;
   width: 100%;
+  min-width: 36rem; /* narrower, the lettering gets too small: it scrolls */
 }
 
 .grid {

@@ -8,6 +8,7 @@ import type { StudyWorker } from '../../modules/studyWorker'
 import { fixtures } from '../../scenario/fixtures'
 import type { ScenarioConfig } from '../../scenario/types'
 import { exampleShiftFile } from '../../study/forecast/example'
+import { runCraneStudy, type CraneStudy } from '../../study/cranes'
 import { answerStudyRequest, type StudyAnswer, type StudyRequest } from '../../worker/study'
 
 interface Stub extends StudyWorker {
@@ -24,6 +25,7 @@ vi.mock('../../modules/studyWorker', () => ({
   },
 }))
 
+const { default: CraneStudyResult } = await import('../../components/study/CraneStudyResult.vue')
 const { default: StudyDialog } = await import('../../components/modals/StudyDialog.vue')
 const { useStudyStore } = await import('../../store/studyStore')
 const { useTwinStore } = await import('../../store/twinStore')
@@ -221,5 +223,34 @@ describe('the forecast study', () => {
     await start()
     await work()
     expect(get('refusal').attributes('data-code')).toBe('no-json')
+  })
+})
+
+describe('the result of a crane study', () => {
+  const four = { ...fixtures['crane-split-4sts'], seed: 2 }
+  const shown = (change: (s: CraneStudy) => void) => {
+    const study = structuredClone(ran)
+    change(study)
+    return mount(CraneStudyResult, { props: { study, scenario: four }, global: { plugins: [createPinia()] } })
+  }
+  const ran = runCraneStudy({ scenario: four, seed: 2, vesselId: 'V001' })
+  const finding = (r: ReturnType<typeof shown>) => r.get('[data-testid=tt-study-finding]').text()
+
+  it('names the closest when none gets the ship done sooner', () => {
+    const r = shown((s) => s.arms.forEach((a, i) => (a.comparison = { verdict: 'no-gain', gainS: -600 * (i + 1), departures: [] })))
+    expect(finding(r)).toMatch(/^None of these gets the ship done sooner.*10 min later/)
+  })
+  it('a run that cannot be judged is no answer, and a ship that never left is not on time', () => {
+    const r = shown((s) => {
+      for (const a of s.arms) {
+        a.comparison = { verdict: 'incomplete', gainS: null, departures: [] }
+        a.finishS = null
+        a.calls = a.calls.map((c) => ({ ...c, departedAtS: null }))
+      }
+    })
+    expect(finding(r)).toMatch(/^No answer/)
+    expect(r.findAll('button[data-testid=tt-study-bar]').every((b) => b.attributes('data-sign') === '0' && b.text().includes('cannot be judged'))).toBe(true)
+    expect(r.get('[data-testid=tt-study-ships]').text()).toContain('not known')
+    expect(r.get('[data-testid=tt-study-ships]').text()).not.toContain('same time')
   })
 })

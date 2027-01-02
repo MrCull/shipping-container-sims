@@ -3,7 +3,7 @@
  * control), up to three other splits put in at the ship's own crane plan, and one bay that changes cranes during the work.
  * Every arm is a run of its own that goes on from the control as it stood when the plan was made, checked to be just that.
  */
-import { ENGINE_VERSION, type BayTransfer, type BayTransferProblem, type ConflictWindow, type EngineEvent, type CranePlanReply, type CranePlanRequest, type CranePlanView, type Simulation, type TruckDraw } from '../engine'
+import { ENGINE_VERSION, type BayTransfer, type BayTransferProblem, type ConflictWindow, type EngineEvent, type CranePlanReply, type CranePlanRequest, type CranePlanView, type Simulation, type TruckDraw, type TrucksFollowed } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { StudyError, checkKnown, digest, forkOf, ranClean, runOn, startRun, type Fork, type KnownRun, type OnProgress, type RunPoint } from './common'
 import { craneAlternatives, ownerChanges, planKey, type CraneAlternative } from './craneAlternatives'
@@ -71,8 +71,8 @@ export interface CraneArm {
   railWaitS: number
   gantryM: number
   worstWait: RailWaitSpell | null
-  /** The control's trucks, sent in this run too at the same times: how many, and how many of them found their box, or any box of its kind, not in the yard yet. Null for the control. */
-  trucks: { came: number; otherBox: number; otherErrand: number } | null
+  /** The control's trucks, sent in this run too at the same times: null for the control. */
+  trucks: TrucksFollowed | null
   moves: number
   /** Packages of the ship not complete. */
   outstanding: number
@@ -124,7 +124,7 @@ export interface CraneStudy {
   point: RunPoint
   /** The plan request it answered: its number, contract version, and the cranes and work offered. */
   decision: { correlationId: string; version: number; offered: string; earlierAsks: number }
-  /** `calibrated`: the terminal's measured pace; `nominal`: textbook cycles, no waiting. */
+  /** `calibrated`: the terminal's measured pace; `nominal`: textbook cycles, no waits for boxes. */
   basis: 'calibrated' | 'nominal'
   screened: ScreenedAlternative[]
   control: CraneArm
@@ -239,6 +239,8 @@ function railWork(sim: Simulation, vesselId: string): Pick<CraneArm, 'gantryM' |
     if (travel.length > 0) close(p.stsId, travel[0].t0)
   }
   for (const id of [...open.keys()]) close(id, sim.now)
+  // a package still at work where the run ends
+  for (const [id, b] of bay) if (b !== null && ship.get(id) === vesselId) add(id, { kind: 'work', bay: b, fromS: started.get(id) as number, toS: sim.now })
   return { gantryM, worstWait, spans }
 }
 
@@ -396,7 +398,7 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
 }
 
 /** The run as it is, until, at one of its cranes' package releases, the plan read says a neighbour would do the next bay sooner. */
-export function runTransferTrial(input: CraneStudyInput, fork: Fork, accepted: CranePlanReply, draws: readonly TruckDraw[] = []): { trial: TransferTrial; ran: RanArm | null } {
+export function runTransferTrial(input: CraneStudyInput, fork: Fork, accepted: CranePlanReply, draws: readonly TruckDraw[]): { trial: TransferTrial; ran: RanArm | null } {
   const started = performance.now()
   const { vesselId, horizonS } = input
   const sim = fork.open()

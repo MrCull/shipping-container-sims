@@ -172,7 +172,11 @@ describe('a crane study', () => {
     expect(s.control.trucks).toBeNull()
     expect(s.arms).toHaveLength(1)
     expect(s.arms[0]).toMatchObject({ clean: true, workload: s.control.workload, comparison: { verdict: 'no-gain' } })
-    expect(s.arms[0].trucks!.came).toBeGreaterThan(50)
+    const { came, otherBox, otherErrand } = s.arms[0].trucks!
+    expect(came).toBeGreaterThan(50)
+    // one crane brings the boxes ashore later: some are not there yet when their truck comes
+    expect(otherBox + otherErrand).toBeGreaterThan(0)
+    expect(otherBox + otherErrand).toBeLessThan(came / 2)
   })
 
   it('a run that follows the trucks of another and changes nothing is that run, event for event', () => {
@@ -209,7 +213,6 @@ describe('a crane study', () => {
     const waitS = (r: CranePlanReply): number =>
       sim.estimateCranes('V001', r.cranes.map((c) => ({ ...c, railIndex: rail.get(c.stsId)! }))).conflicts.reduce((n, w) => n + w.toS - w.fromS, 0)
     expect(waitS(reply)).toBeLessThan(1800)
-    // in a full run this split waited 17 hours
     expect(waitS(craneAlternatives(request, reply).find((a) => a.id === 'bay 4: STS02 to STS01')!.reply!)).toBeGreaterThan(8 * 3600)
   })
 
@@ -223,6 +226,8 @@ describe('a crane study', () => {
     const s = runCraneStudy({ scenario: four, seed: 2, vesselId: 'V001', horizonS: 1500 })
     expect(s.control.finishS).toBeNull()
     expect(s.arms.every((a) => a.comparison.verdict === 'incomplete' && a.comparison.gainS === null)).toBe(true)
+    // the work in hand where the run ends is in the picture too
+    expect(Math.max(...s.control.cranes.flatMap((c) => c.spans.map((x) => x.toS)))).toBeCloseTo(1500, 0)
   })
 
   it('says so when there is no such ship, it gets no cranes, or the run on screen was changed', () => {

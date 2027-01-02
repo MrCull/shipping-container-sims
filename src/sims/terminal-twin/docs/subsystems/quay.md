@@ -129,11 +129,12 @@ report. Each package carries `predictedStartS` / `predictedEndS` (set once, neve
   (`PlanPaceConfig`, the TTI presets: `layout.today.ts#TTI_PLAN_PACE`, #423) `workTime` adds up every lift: the nominal cycle to
   its own cell at the crane's own safe hoist, a twin-20 pair as one lift, plus the measured waits (extra per lift, first
   boxes of a load package, box per load lift, hatch cover, lashing release) and the securing time before a deck load.
-- `railWalk.ts` (#423, only with a pace): `walkRail` walks the open packages of **every** crane on the quay with the rail
+- `railWalk.ts` (#423; for a plan and the plan read only with a pace, for `estimateCranes` always): `walkRail` walks the open packages of **every** crane on the quay with the rail
   rules below, so a crane that queues for its neighbour starts later. Its waits are the plan's conflict windows
   (`ConflictWindow.waiting`) and `predictedConflictS` is their sum for the vessel's own cranes. Cranes loading together
   share `loadBoxesPerHour`, of which each discharged box uses `dischargeLoadShare`; vessels mooring or berthed without a plan count
   through `expectedCranes`. The plan and the plan read use the same walk. It costs the events nothing: predictions only.
+  `estimateCranes` (what-if studies, #663) also takes 20 ft boxes from where they lie, off the middle of the bay (`liftX`).
 - `laydown.ts`: `claimSite`, where a removed cover goes; shared by the walk and `hatch-clear`.
 - `validate.ts`: `validatePlan` (bays covered once in rail order,
   each crane's packages are exactly its bays', hatch off before hold work and on after hold load, a shared cell's

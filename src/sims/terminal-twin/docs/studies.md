@@ -36,10 +36,11 @@ one question about one run. To find out which setting is better in general, over
   estimates are far too early and can put close candidates in the wrong order, so only the runs decide. The crane plan
   window itself keeps its own times (`readCranePlan`), which on a nominal terminal leave these waits out.
 - **Verdict** (`compareArm`): `improvement` only when the ship's last package ends earlier, no ship of the same set leaves later,
-  the same boxes were moved and the run is clean. Else `trade-off`, `tie`, `no-gain`, `incomplete` or `invalid`.
+  the same boxes were moved and the run is clean. Else `trade-off`, `tie`, `no-gain`, `incomplete` or `invalid` (also when
+  trucks were due at other times).
 - **The same trucks**: the control writes down every truck from the plan on (`sim.recordTrucks`), and each other run gets them at
   the same times, for the same thing and the same box (`sim.followTrucks`). Where that box is not in the yard yet, the truck
-  takes another of its kind, or brings an empty when there is none; `arm.trucks` counts both. After the control's last truck
+  takes another that no later truck comes for, or brings an empty when there is none; `arm.trucks` counts both. After the control's last truck
   the draws are the run's own. One seed is still one day: a difference of a few minutes can be chance.
 - **For the charts**: `arm.cranes[].spans` holds when each crane worked which bay and when it stood still for a neighbour.
 - **A bay that changes cranes during the work** (`--transfer`, `runTransferTrial`): the control is followed to each

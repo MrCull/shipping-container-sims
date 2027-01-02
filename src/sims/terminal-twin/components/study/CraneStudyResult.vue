@@ -5,7 +5,7 @@ import CraneLanes from './CraneLanes.vue'
 import { vesselClass } from '../../scenario/vesselClasses'
 import { vesselBayNumber } from '../../modules/locationNotation'
 import { useStudyText } from '../../composables/useStudyText'
-import type { CraneArm, CraneStudy } from '../../study/cranes'
+import type { CraneArm, CraneStudy, CraneVerdict, LaneSpan } from '../../study/cranes'
 import { t, tCount } from '../../i18n/messages'
 import type { ScenarioConfig } from '../../scenario/types'
 
@@ -15,6 +15,9 @@ const { clock, span, signed, num, metres } = useStudyText()
 const shipName = (id: string): string => props.scenario.vessels.find((v) => v.id === id)?.name ?? id
 const bays = computed(() => vesselClass(props.scenario.vessels.find((v) => v.id === props.study.vesselId)!.sizeClass).bays)
 const bayName = (bay: number): string => String(vesselBayNumber(bay, bays.value, null)).padStart(2, '0')
+
+const atBay = (bay: number | null): string => (bay === null ? t('study.cranes.betweenBays') : t('study.cranes.atBay', { bay: bayName(bay) }))
+const laneText = (crane: string, s: LaneSpan): string => t(`study.cranes.lane.${s.kind}`, { crane, bay: atBay(s.bay), from: clock(s.fromS), to: clock(s.toS), time: span(s.toS - s.fromS) })
 
 function name(change: CraneArm['change']): string {
   if (change === 'control') return t('study.cranes.control')
@@ -34,19 +37,24 @@ const arms = computed(() => [{ arm: props.study.control, verdict: null, gainS: n
 /** The best there is: an improvement, and of those the largest. */
 const best = computed(() => props.study.arms.filter((a) => a.comparison.verdict === 'improvement').sort((a, b) => b.comparison.gainS! - a.comparison.gainS!)[0] ?? null)
 /** With none better: the one that ends first. */
-const closest = computed(() => props.study.arms.filter((a) => a.comparison.gainS !== null).sort((a, b) => b.comparison.gainS! - a.comparison.gainS!)[0] ?? null)
+const judged = computed(() => props.study.arms.filter((a) => !['invalid', 'incomplete'].includes(a.comparison.verdict)))
+const closest = computed(() => [...judged.value].sort((a, b) => b.comparison.gainS! - a.comparison.gainS!)[0] ?? null)
 const finding = computed(() => {
   if (best.value) return t('study.cranes.better', { change: name(best.value.change), time: span(best.value.comparison.gainS!) })
   if (props.study.arms.length === 0) return t('study.cranes.nothing')
-  if (props.study.arms.some((a) => a.comparison.verdict === 'trade-off' && a.comparison.gainS! > 0)) return t('study.cranes.tradeOff')
+  if (judged.value.length === 0) return t('study.cranes.notJudged')
+  if (judged.value.some((a) => a.comparison.gainS! > 0)) return t('study.cranes.tradeOff')
   const next = closest.value
   return next && next.comparison.gainS! < 0 ? t('study.cranes.planBest', { change: name(next.change), time: span(next.comparison.gainS!) }) : t('study.cranes.noneBetter')
 })
 
 // ── the pictures ──
 const startS = computed(() => props.study.point.t)
-const endS = computed(() => Math.max(startS.value + 1, ...arms.value.map(({ arm }) => arm.finishS ?? 0)))
+const endS = computed(() => Math.max(startS.value + 1, ...arms.value.flatMap(({ arm }) => [arm.finishS ?? 0, ...arm.cranes.flatMap((c) => c.spans.map((s) => s.toS))])))
 const share = (s: number): string => `${((s - startS.value) / (endS.value - startS.value)) * 100}%`
+/** Only a verdict colours a bar: a gain that costs another ship, or proves nothing, is no win. */
+const signOf = (verdict: CraneVerdict | null, gainS: number | null): number => (verdict === 'improvement' ? 1 : verdict === 'no-gain' || (verdict === 'trade-off' && gainS! < 0) ? -1 : 0)
+const outcome = (verdict: CraneVerdict, gainS: number | null): string => (verdict === 'invalid' || verdict === 'incomplete' ? t(`study.verdict.${verdict}`) : gainText(gainS))
 const gainText = (gainS: number | null): string => (gainS === null ? t('study.cranes.noTime') : gainS === 0 ? t('study.cranes.sameTime') : t(gainS > 0 ? 'study.cranes.earlier' : 'study.cranes.later', { time: span(gainS) }))
 /** The plan shown beside the run as it is: the one that was clicked, else the best or the closest. */
 const pickedId = ref<string | null>(null)
@@ -57,11 +65,19 @@ const movedBays = computed(() => {
   return [change.kind === 'transfer' ? change.transfer.bay : change.bay]
 })
 const ships = computed(() => {
-  const later = new Map(picked.value?.comparison.departures.map((d) => [d.vesselId, d.laterS]))
-  const all = props.study.control.calls.map((c) => ({ id: c.vesselId, name: shipName(c.vesselId), laterS: later.get(c.vesselId) ?? 0 }))
-  const most = Math.max(600, ...all.map((s) => Math.abs(s.laterS)))
-  return all.map((s) => ({ ...s, width: `${(Math.abs(s.laterS) / most) * 50}%` }))
+  const left = new Map(picked.value?.calls.map((c) => [c.vesselId, c.departedAtS]))
+  const all = props.study.control.calls.map((c) => {
+    const other = left.get(c.vesselId) ?? null
+    return { id: c.vesselId, name: shipName(c.vesselId), laterS: c.departedAtS === null || other === null ? null : other - c.departedAtS }
+  })
+  const most = Math.max(600, ...all.map((s) => Math.abs(s.laterS ?? 0)))
+  return all.map(({ laterS, ...s }) => {
+    const width = `${(Math.abs(laterS ?? 0) / most) * 50}%`
+    return { ...s, width, left: (laterS ?? 0) < 0 ? `calc(50% - ${width})` : '50%', gainS: laterS === null ? null : -laterS }
+  })
 })
+/** The lanes in words: a picture's own notes reach neither touch nor a screen reader. */
+const perCrane = computed(() => (picked.value ? [props.study.control, picked.value] : [props.study.control]).flatMap((arm) => arm.cranes.flatMap((c) => [...c.spans].sort((a, b) => a.fromS - b.fromS).map((s, i) => ({ id: `${arm.id} ${c.stsId} ${i}`, text: `${name(arm.change)}: ${laneText(c.stsId, s)}` })))))
 const trucks = computed(() => picked.value?.trucks ?? null)
 
 const count = (status: string): number => props.study.screened.filter((s) => s.status === status).length
@@ -69,8 +85,7 @@ const screened = computed(() => t('study.cranes.screened', { all: props.study.sc
 const waits = computed(() => arms.value.flatMap(({ arm }) => {
   const w = arm.worstWait
   if (!w) return []
-  const bay = (b: number | null): string => (b === null ? t('study.cranes.betweenBays') : t('study.cranes.atBay', { bay: bayName(b) }))
-  return [{ id: arm.id, text: t('study.cranes.wait', { change: name(arm.change), waiting: w.waiting, at: bay(w.bayWaiting), blockedBy: w.blockedBy, other: bay(w.bayBlocking), time: span(w.toS - w.fromS), from: clock(w.fromS) }) }]
+  return [{ id: arm.id, text: t('study.cranes.wait', { change: name(arm.change), waiting: w.waiting, at: atBay(w.bayWaiting), blockedBy: w.blockedBy, other: atBay(w.bayBlocking), time: span(w.toS - w.fromS), from: clock(w.fromS) }) }]
 }))
 </script>
 
@@ -100,19 +115,23 @@ const waits = computed(() => arms.value.flatMap(({ arm }) => {
           class="bar"
           :type="verdict ? 'button' : undefined"
           :aria-pressed="verdict ? picked?.id === arm.id : undefined"
-          :data-sign="Math.sign(gainS ?? 0)"
+          :data-sign="signOf(verdict, gainS)"
           data-testid="tt-study-bar"
           @click="verdict && (pickedId = arm.id)"
         >
           <span class="name">{{ name(arm.change) }}</span>
           <span class="track">
-            <i :style="{ width: share(arm.finishS ?? endS) }" />
-            <s
+            <i
+              :class="{ open: arm.finishS === null }"
+              :style="{ width: share(arm.finishS ?? endS) }"
+            />
+            <span
               v-if="study.control.finishS !== null"
+              class="line"
               :style="{ left: share(study.control.finishS) }"
             />
           </span>
-          <span class="when">{{ arm.finishS === null ? t('study.cranes.unfinished', { n: num(arm.outstanding) }) : clock(arm.finishS) }}<b v-if="verdict">{{ gainText(gainS) }}</b></span>
+          <span class="when">{{ arm.finishS === null ? t('study.cranes.unfinished', { n: num(arm.outstanding) }) : clock(arm.finishS) }}<b v-if="verdict">{{ outcome(verdict, gainS) }}</b></span>
         </component>
       </div>
       <p class="muted">
@@ -137,6 +156,7 @@ const waits = computed(() => arms.value.flatMap(({ arm }) => {
         :mark-s="study.control.finishS"
         :moved-bays="movedBays"
         :bay-name="bayName"
+        :lane-text="laneText"
       />
     </div>
     <div
@@ -148,11 +168,14 @@ const waits = computed(() => arms.value.flatMap(({ arm }) => {
         v-for="s in ships"
         :key="s.id"
         class="bar ship"
-        :data-sign="-Math.sign(s.laterS)"
+        :data-sign="Math.sign(s.gainS ?? 0)"
       >
         <span class="name">{{ s.name }}</span>
-        <span class="track"><i :style="{ width: s.width, left: s.laterS < 0 ? `calc(50% - ${s.width})` : '50%' }" /><s style="left: 50%" /></span>
-        <span class="when">{{ gainText(-s.laterS) }}</span>
+        <span class="track"><i :style="{ width: s.width, left: s.left }" /><span
+          class="line"
+          style="left: 50%"
+        /></span>
+        <span class="when">{{ gainText(s.gainS) }}</span>
       </div>
     </div>
     <p class="muted">
@@ -204,6 +227,18 @@ const waits = computed(() => arms.value.flatMap(({ arm }) => {
           </tbody>
         </table>
       </div>
+      <h3>{{ t('study.cranes.perCrane') }}</h3>
+      <ul
+        class="muted"
+        data-testid="tt-study-per-crane"
+      >
+        <li
+          v-for="l in perCrane"
+          :key="l.id"
+        >
+          {{ l.text }}
+        </li>
+      </ul>
       <p class="muted">
         {{ t('study.cranes.gainNote') }} {{ t(`study.cranes.basis.${study.basis}`) }}
       </p>
@@ -294,17 +329,21 @@ button.bar[aria-pressed='true'] {
   background: var(--tt-data-discharge);
 }
 
+.track i.open {
+  background: repeating-linear-gradient(90deg, var(--tt-data-done) 0 4px, transparent 4px 8px);
+}
+
 .ship .track i {
   border-radius: 4px;
 }
 
-.track s {
+.track .line {
   position: absolute;
   inset: -0.35rem auto -0.35rem 0;
   border-left: 2px dashed var(--tt-text);
 }
 
-.ship .track s {
+.ship .track .line {
   border-left: 1px solid var(--tt-border-strong);
 }
 
@@ -321,6 +360,10 @@ button.bar[aria-pressed='true'] {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.lanes > :deep(figure) {
+  overflow-x: auto;
 }
 
 .lanes h3 {
