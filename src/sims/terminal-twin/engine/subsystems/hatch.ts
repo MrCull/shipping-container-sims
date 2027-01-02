@@ -27,7 +27,7 @@ import {
   laydownTopY,
   type HatchSettings,
 } from '../hatch'
-import { craneWaitEnds, finishLashing, requestLashing } from '../lashing'
+import { craneWaitEnds, finishLashing, measured, requestLashing } from '../lashing'
 import { hatchPanelId, hatchPanelOfRow, vesselClass } from '../../scenario/vesselClasses'
 import { canLowerAt, clearBetween, passSuperstructure } from './boom'
 import { continueWork, gantryStopped, stsKinematics, variation, wakeQuayRail } from './quay'
@@ -172,11 +172,14 @@ export function waitForHatch(ctx: EngineContext, sts: StsState, panelId: string,
   if (reason === 'securing') sts.hatchWaitPanel = panelId
 }
 
-/** End a crane's hatch wait: add the idle time to the KPIs. Call it before clearing what the crane waited for. */
+/**
+ * End a crane's hatch wait: add the idle time in the measured period to the KPIs. Call it before clearing what the crane
+ * waited for. The wait starts when the crane is free to go on, which can be later than `at`: then it did not wait (#680).
+ */
 function endWait(ctx: EngineContext, sts: StsState, at: number): void {
   if (sts.hatchWaitSince == null) return
   craneWaitEnds(ctx.state, sts, at)
-  const waited = at - sts.hatchWaitSince
+  const waited = measured(ctx.state, sts.hatchWaitSince, at)
   sts.hatchWaitSince = null
   hatchKpi(ctx, sts.id).waitS += waited
   hatchTotals(ctx).waitS += waited

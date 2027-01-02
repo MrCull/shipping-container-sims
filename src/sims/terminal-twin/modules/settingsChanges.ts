@@ -5,7 +5,7 @@
  */
 import { DECISION_POINT_IDS, type DecisionPointId, type DecisionsConfig, type LatencyDelay } from '../engine'
 import type { YardSetup } from '../scenario/builder'
-import type { ArrivalStow, AscKinematics, LoadStowage, ShcKinematics, StsKinematics, SubsystemMode, VesselConfig, YardStartMode } from '../scenario/types'
+import type { ArrivalStow, AscKinematics, LoadStowage, ScenarioConfig, ShcKinematics, StsKinematics, SubsystemMode, VesselConfig, YardStartMode } from '../scenario/types'
 import { VESSEL_CLASSES } from '../scenario/vesselClasses'
 import type { Formatter } from '../i18n/format'
 import { declaredParams, paramLabel, paramNumber, setParam, strategyOf } from './strategyTuning'
@@ -47,6 +47,8 @@ export interface SetupFields {
   startMode: YardStartMode
   startTargetPct: number
   startWarmUpH: number
+  /** The config of a file, where it has more of its own than these fields show (#670). */
+  base?: ScenarioConfig | null
 }
 
 export interface SettingsContext {
@@ -98,6 +100,7 @@ export function settingsChanges(from: SetupFields, to: SetupFields, c: SettingsC
   const speed = (key: MessageKey, of: (f: SetupFields) => number) => both(t(key, { unit: speedUnit }), (f) => of(f) * c.speedFactor)
   const accel = (key: MessageKey, of: (f: SetupFields) => number) => both(t(key, { unit: accelUnit }), (f) => of(f) * c.accelFactor)
 
+  if (to.base) group(t('setup.changes.file'), [[t('setup.changes.fileOther'), t('setup.changes.fileShipped'), t('setup.changes.fileOwn')]])
   vesselChanges(from.vessels, to.vessels, c, group)
   group(t('setup.flows.title'), [
     both(t('setup.flows.dwellMedianH'), (f) => f.dwellMedianH),

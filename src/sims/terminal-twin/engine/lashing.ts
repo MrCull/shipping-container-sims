@@ -13,7 +13,7 @@ import { LASHING_WORK, type LashingKpiCounters, type LashingPool, type LashingTa
 const windowStart = (state: SimState): number => (state.warmUp?.ended ? state.warmUp.durationS : 0)
 
 /** Seconds of `[from, to)` in the measured period. */
-const measured = (state: SimState, from: number, to: number): number => Math.max(0, to - Math.max(from, windowStart(state)))
+export const measured = (state: SimState, from: number, to: number): number => Math.max(0, to - Math.max(from, windowStart(state)))
 
 const poolOf = (state: SimState, vesselId: string): LashingPool => ((state.lashing ??= {})[vesselId] ??= { active: [], queue: [] })
 

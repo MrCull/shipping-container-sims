@@ -197,6 +197,24 @@ describe('hatch-cover-cycle: remove, hold work, replace, deck load in one bay', 
     expect(k?.waitS).toBeGreaterThan(0) // the first lashing release is waited for
   })
 
+  it('a crane that finds the panel ready has waited 0 s, never less (#680)', () => {
+    const k = run(withHatch(cycle, { lashingReleaseS: 0, lashingSecureS: 0 })).kpiReport().hatch
+    expect(k?.moves).toBeGreaterThan(0)
+    expect(k?.waitS).toBe(0)
+    expect(Object.values(k?.sts ?? {}).map((s) => s.waitS)).toEqual([0])
+  })
+
+  it('a wait counts only from the start of the measured period (#680)', () => {
+    const warmUpS = 300
+    const waitOf = (s: Simulation) => s.kpiReport().hatch?.waitS as number
+    const warm = run({ ...cycle, measurementWarmUpS: warmUpS })
+    const since = firstOf(hatchEvents(sim), 'StsWaitingForHatch').t
+    expect(since).toBeLessThan(warmUpS)
+    expect(firstOf(hatchEvents(sim), 'HatchLashingReleased').t).toBeGreaterThan(warmUpS)
+    expect(waitOf(warm)).toBeCloseTo(waitOf(sim) - (warmUpS - since), 2)
+    expect(warm.kpiReport().hatch?.sts.STS01.waitS).toBeCloseTo(waitOf(warm), 3)
+  })
+
   it('every panel is secured and the laydown is empty when the vessel leaves', () => {
     const state = sim.snapshot().state
     expect(Object.values(state.hatchPanels).every((p) => p.status === 'secured')).toBe(true)
