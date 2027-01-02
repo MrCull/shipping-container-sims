@@ -1,10 +1,11 @@
 /** One yard crane of a twin block that stands still for a while (#664). */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, restoreSimulation, type Simulation } from '../engine'
-import type { SimState } from '../engine/state'
 import { ScenarioBuilder } from '../scenario/builder'
 import { fixtures } from '../scenario/fixtures'
 import type { ScenarioConfig } from '../scenario/types'
+
+type SimState = ReturnType<Simulation['snapshot']>['state']
 
 const conflict = fixtures['asc-2asc-block-conflict']
 /** The same work with a second block, so that there is somewhere else to go. */

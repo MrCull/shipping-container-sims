@@ -260,9 +260,14 @@ function pairedOf(pairs: [reference: number, candidate: number][], key: Pick<Pai
   return { ...key, calls: pairs.length, gainS: mean(gains), better: gains.filter((g) => g > 0).length, worse: gains.filter((g) => g < 0).length, equal: gains.filter((g) => g === 0).length }
 }
 
+/** Asked before the days are simulated too, which takes minutes. */
+export function checkMinDays(minDays: number): void {
+  if (!Number.isInteger(minDays) || minDays < 2) throw new StudyError('bad-floor', 'the least number of calibration days must be a whole number of 2 or more')
+}
+
 export function evaluateForecasts(data: ForecastData, options: { minDays?: number } = {}): ForecastReport {
   const minDays = options.minDays ?? MIN_CALIBRATION_DAYS
-  if (!Number.isInteger(minDays) || minDays < 2) throw new StudyError('bad-floor', 'the least number of calibration days must be a whole number of 2 or more')
+  checkMinDays(minDays)
   checkSplit(data.shifts)
   const joined = join(data)
   const inGroup = (g: SplitGroup): Joined[] => joined.filter((j) => j.shift.group === g)

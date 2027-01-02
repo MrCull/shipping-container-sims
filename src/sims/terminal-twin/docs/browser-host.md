@@ -243,6 +243,16 @@ experiment. What it measures and its relation to `tt:experiment`: [experiments.m
   is dropped. A worker that breaks down costs its own replicate (invalid) and the rest go on in a new one.
 - The store keeps a comparison going while the dialog is closed. Leaving Terminal Twin ends it; nothing is saved.
 
+## What-if studies
+
+**Try other crane splits**, **What if this crane stops?** and **How good are these forecasts?** ([studies.md](studies.md);
+`components/modals/StudyDialog.vue`, `components/study/`, `store/studyStore.ts`).
+
+- `modules/studyWorker.ts` starts one `worker/study.worker.ts` per study with the scenario, the seed and the point of the run on screen, and
+  ends it on **Stop**, on closing and on leaving Terminal Twin. An answer that was on its way is dropped.
+- The dialog pauses nothing and changes nothing in the run. Results are not kept; **Save the result (JSON)** downloads them.
+- A shift file is read in that worker, on this computer only.
+
 ## Shuttle challenge
 
 **Beat the baseline** (#659, `components/modals/ChallengeDialog.vue`, `store/challengeStore.ts`, `modules/shuttleChallenge.ts`) turns

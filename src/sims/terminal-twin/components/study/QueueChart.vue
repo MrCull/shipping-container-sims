@@ -16,7 +16,8 @@ const ARMS: readonly ArmId[] = ['A', 'B', 'C']
 const from = computed(() => props.study.input.point.t)
 const to = computed(() => props.study.cutoffS)
 const inView = (line: readonly QueueStep[]): QueueStep[] => line.filter((s) => s.t <= to.value)
-const max = computed(() => Math.max(4, ...ARMS.flatMap((a) => inView(props.lines[a]).map((s) => s.n))))
+/** Even, so that the line halfway is a whole number of jobs. */
+const max = computed(() => 2 * Math.ceil(Math.max(4, ...ARMS.flatMap((a) => inView(props.lines[a]).map((s) => s.n))) / 2))
 const x = (s: number): number => L + ((s - from.value) / (to.value - from.value)) * (W - L - R)
 const y = (n: number): number => H - B - (n / max.value) * (H - B - TOP)
 
@@ -27,7 +28,7 @@ function path(line: readonly QueueStep[]): string {
   return `M${x(steps[0].t).toFixed(1)},${y(steps[0].n).toFixed(1)}${steps.slice(1).map((s) => `H${x(s.t).toFixed(1)}V${y(s.n).toFixed(1)}`).join('')}H${x(to.value).toFixed(1)}`
 }
 const paths = computed(() => ARMS.map((arm) => ({ arm, d: path(props.lines[arm]) })))
-const grid = computed(() => [0, Math.round(max.value / 2), max.value])
+const grid = computed(() => [0, max.value / 2, max.value])
 const times = computed(() => Array.from({ length: 5 }, (_, i) => from.value + ((to.value - from.value) * i) / 4))
 const band = computed(() => {
   const at = props.study.arms.B.stoppedAtS
@@ -208,8 +209,10 @@ path.arm-A {
   stroke-dasharray: 5 4;
 }
 
+/* wider than C, which is drawn over it: both show where they are the same */
 path.arm-B {
   stroke: var(--tt-data-1);
+  stroke-width: 5;
 }
 
 path.arm-C {

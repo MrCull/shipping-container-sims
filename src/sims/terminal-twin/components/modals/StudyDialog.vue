@@ -6,6 +6,7 @@ import ForecastStudyResult from '../study/ForecastStudyResult.vue'
 import OutageStudyResult from '../study/OutageStudyResult.vue'
 import { useStudyText } from '../../composables/useStudyText'
 import { hasMessage, t, type MessageKey } from '../../i18n/messages'
+import { yardCraneNameOf } from '../../modules/yardCraneText'
 import { exampleShiftFile } from '../../study/forecast/example'
 import { MIN_CALIBRATION_DAYS } from '../../study/forecast/evaluate'
 import { SPLIT_GROUPS } from '../../study/forecast/types'
@@ -25,8 +26,8 @@ const SHOWN_ISSUES = 50
 const kind = computed(() => c.subject?.kind ?? 'forecast')
 const intro = computed(() => {
   const s = c.subject
-  if (s?.kind === 'cranes') return t('study.cranes.intro', { ship: s.vesselId })
-  if (s?.kind === 'outage') return t('study.outage.intro', { asc: s.ascId, time: clock(c.run?.atS ?? 0) })
+  if (s?.kind === 'cranes') return t('study.cranes.intro', { ship: c.run?.scenario.vessels.find((v) => v.id === s.vesselId)?.name ?? s.vesselId })
+  if (s?.kind === 'outage') return t('study.outage.intro', { asc: c.run ? yardCraneNameOf(s.ascId, c.run.scenario) : s.ascId, time: clock(c.run?.atS ?? 0) })
   return t('study.forecast.intro')
 })
 /** Said before anything is run: the trucks of the three runs would not be the same. */

@@ -11,6 +11,7 @@ const SHOWN_CALLS = 200
 const report = computed(() => props.result.report)
 const time = (s: number | null): string => (s === null ? '–' : span(s))
 const change = (s: number | null): string => (s === null ? '–' : signed(s))
+const gain = (s: number | null): string => (s === null ? '–' : t(s < 0 ? 'study.forecast.bigger' : 'study.forecast.smaller', { time: span(Math.abs(s)) }))
 const split = computed(() => t('study.forecast.split', { fit: report.value.split.fit.days.length, calibration: report.value.split.calibration.days.length, test: report.value.split.test.days.length }))
 const noRange = computed(() => report.value.scores.some((s) => s.calls > 0 && s.ranges === 0))
 const rows = computed(() => report.value.rows.slice(0, SHOWN_CALLS))
@@ -86,7 +87,7 @@ const finding = computed(() => {
         v-for="p in report.paired.filter((x) => x.calls > 0)"
         :key="`${p.layout}-${p.workload}-${p.checkpoint}-${p.against}`"
       >
-        {{ p.workload }}, {{ p.checkpoint === 'both' ? '' : `${t(`study.forecast.at.${p.checkpoint}`)}, ` }}{{ t(`study.forecast.pair.${p.against}`, { better: num(p.better), calls: num(p.calls), gain: change(p.gainS) }) }}
+        {{ p.workload }}, {{ p.checkpoint === 'both' ? '' : `${t(`study.forecast.at.${p.checkpoint}`)}, ` }}{{ t(`study.forecast.pair.${p.against}`, { better: num(p.better), calls: num(p.calls), gain: gain(p.gainS) }) }}
       </li>
     </ul>
     <p

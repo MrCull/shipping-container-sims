@@ -11,6 +11,7 @@ import type { ScenarioConfig } from '../../scenario/types'
 const props = defineProps<{ study: CraneStudy; scenario: ScenarioConfig }>()
 const { clock, span, signed, num, metres } = useStudyText()
 
+const shipName = (id: string): string => props.scenario.vessels.find((v) => v.id === id)?.name ?? id
 const bays = computed(() => vesselClass(props.scenario.vessels.find((v) => v.id === props.study.vesselId)!.sizeClass).bays)
 const bayName = (bay: number): string => String(vesselBayNumber(bay, bays.value, null)).padStart(2, '0')
 
@@ -26,7 +27,7 @@ const arms = computed(() => [{ arm: props.study.control, verdict: null, gainS: n
   arm,
   verdict: arm.comparison.verdict,
   gainS: arm.comparison.gainS,
-  later: arm.comparison.departures.map((d) => t('study.cranes.departure', { ship: d.vesselId, time: signed(d.laterS) })).join(', '),
+  later: arm.comparison.departures.map((d) => t(d.laterS > 0 ? 'study.cranes.leavesLater' : 'study.cranes.leavesEarlier', { ship: shipName(d.vesselId), time: span(d.laterS) })).join(', '),
 }))])
 
 /** The best there is: an improvement, and of those the largest. */
@@ -89,7 +90,7 @@ const waits = computed(() => arms.value.flatMap(({ arm }) => {
             <td>{{ gainS === null ? '–' : signed(gainS) }}</td>
             <td>{{ span(arm.railWaitS) }}</td>
             <td>{{ metres(arm.gantryM) }}</td>
-            <td>{{ t('study.cranes.moved', { bays: arm.baysMoved, packages: arm.packagesMoved }) }}</td>
+            <td>{{ verdict ? t('study.cranes.moved', { bays: arm.baysMoved, packages: arm.packagesMoved }) : '–' }}</td>
             <td>{{ arm.lastDepartureS === null ? '–' : clock(arm.lastDepartureS) }}</td>
             <td class="note">
               <template v-if="verdict">

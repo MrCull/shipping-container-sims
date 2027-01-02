@@ -1,8 +1,9 @@
 /** One bay that changes cranes during the work (#663): what is allowed, what it changes, and that a refusal changes nothing. */
 import { describe, expect, it } from 'vitest'
 import { createSimulation, restoreSimulation, transferredCranes, bayTransferProblem, type BayTransfer, type Simulation } from '../engine'
-import type { SimState } from '../engine/state'
 import { fixtures } from '../scenario/fixtures'
+
+type SimState = ReturnType<Simulation['snapshot']>['state']
 
 const config = fixtures['crane-split-4sts']
 const V = 'V001'

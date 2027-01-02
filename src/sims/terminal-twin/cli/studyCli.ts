@@ -13,7 +13,7 @@ import { mergePatch } from '../experiment/mergePatch'
 import type { ScenarioConfig } from '../scenario/types'
 import { StudyError } from '../study/common'
 import { runCraneSeeds } from '../study/craneSeeds'
-import { evaluateForecasts } from '../study/forecast/evaluate'
+import { checkMinDays, evaluateForecasts } from '../study/forecast/evaluate'
 import { exampleShiftFile } from '../study/forecast/example'
 import { readShiftFile } from '../study/forecast/shiftFile'
 import { simulateForecasts } from '../study/forecast/simulate'
@@ -127,6 +127,7 @@ function forecast(v: Values): Result {
     return { lines: [`Wrote ${v['write-example']}`], json: null, ok: true }
   }
   const minDays = number(v['min-days'], '--min-days')
+  if (minDays !== undefined) checkMinDays(minDays)
   const notes: string[] = []
   let data: ForecastData
   if (v.shifts !== undefined) {

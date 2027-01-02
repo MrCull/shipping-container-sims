@@ -10,6 +10,8 @@ cannot. Terms: [GLOSSARY.md](../../../../GLOSSARY.md), section **Experiments**. 
 replicate, KPIs, statistics; no Node, shared with the browser), `cli/experiment.ts` (the run over two checkouts and the
 report), `cli/experimentCli.ts` (CLI, workers, cost guard, heavy lock).
 
+One run and one choice in it (another crane split, a yard crane that stops, a forecast) is a study: [studies.md](studies.md).
+
 ## Did my change help? This checkout against another commit
 
 ```

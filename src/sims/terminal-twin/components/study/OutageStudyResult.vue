@@ -3,6 +3,7 @@
 import { computed, ref } from 'vue'
 import QueueChart from './QueueChart.vue'
 import { useStudyText } from '../../composables/useStudyText'
+import { yardCraneNameOf } from '../../modules/yardCraneText'
 import type { ArmId, OutageMeasure, OutageStudy } from '../../study/outage'
 import { t } from '../../i18n/messages'
 
@@ -44,7 +45,7 @@ function recovery(arm: ArmId): string {
 }
 const facts = computed(() => {
   const { B, C } = props.study.arms
-  return t('study.outage.facts', { asc: props.study.input.ascId, asked: clock(props.study.input.point.t), stopped: B.stoppedAtS === null ? '–' : clock(B.stoppedAtS), back: B.repairedAtS === null ? '–' : clock(B.repairedAtS), end: clock(props.study.cutoffS), sent: num(C.diversions), nowhere: num(C.fallbacks), returned: num(C.returns) })
+  return t('study.outage.facts', { asc: yardCraneNameOf(props.study.input.ascId, props.study.input.scenario), asked: clock(props.study.input.point.t), stopped: B.stoppedAtS === null ? '–' : clock(B.stoppedAtS), back: B.repairedAtS === null ? '–' : clock(B.repairedAtS), end: clock(props.study.cutoffS), sent: num(C.diversions), nowhere: num(C.fallbacks), returned: num(C.returns) })
 })
 const visits = computed(() => t('study.outage.visits', Object.fromEntries(ARMS.map((a) => [a.toLowerCase(), num(props.study.arms[a].trucks.finished)]))))
 </script>

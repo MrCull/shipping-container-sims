@@ -325,7 +325,8 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
     policies: { A: 'none', B: 'outage', C: 'outage-and-divert' },
   }
   const a = runArm(sim, horizonS, null, req.known)
-  sim = null // its events are not needed any more
+  // eslint-disable-next-line no-useless-assignment -- lets its events go before the next run: a large day is some GB
+  sim = null
   onProgress(1, 3, 'B')
   const b = runArm(fork.open(), horizonS, { ascId, durationS, divert: false })
   onProgress(2, 3, 'C')

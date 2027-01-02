@@ -5,6 +5,14 @@ ul {
   list-style: disc;
 }
 
+tbody th {
+  min-width: 9rem;
+}
+
+td:not(.note) {
+  white-space: nowrap;
+}
+
 td.note b {
   color: var(--tt-text);
   font-weight: 650;
