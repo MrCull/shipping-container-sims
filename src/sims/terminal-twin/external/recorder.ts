@@ -128,9 +128,9 @@ export function createRecorder(options: RecorderOptions): Recorder {
   let giveUp = new Set<() => void>()
   let wake: (() => void) | null = null
   let running = false
-  /** Branch and correlation ID of every call sent from here. */
-  const sentNames = new Set<string>()
-  const nameOf = (branch: string, correlationId: string): string => `${branch} ${correlationId}`
+  /** Every call sent from here, by what names it to the service. */
+  const sent = new Map<string, { runId: string; branchId: string }>()
+  const nameOf = (run: string, branch: string, correlationId: string): string => JSON.stringify([run, branch, correlationId])
 
   function send(entry: OpenBatch['calls'][number]): void {
     const { call } = entry
@@ -139,7 +139,7 @@ export function createRecorder(options: RecorderOptions): Recorder {
     entry.branchId = branchId
     const { correlationId, batch: inBatch, index, requestSeq, simTimeS, request } = call
     const envelope: RequestEnvelope = { schemaVersion: CONTRACT_VERSION, runId, branchId, correlationId, decisionPoint: DECISION_POINT, decisionVersion: DECISION_VERSION, simTimeS, order: { batch: inBatch, index, requestSeq }, request }
-    sentNames.add(nameOf(branchId, correlationId))
+    sent.set(nameOf(runId, branchId, correlationId), { runId, branchId })
     const sentAt = clock.now()
     let answers = 0
     let abort: (() => void) | null = null
@@ -181,7 +181,8 @@ export function createRecorder(options: RecorderOptions): Recorder {
         else settle({ kind: 'failure', code, detail }, afterMs, false)
       },
     })
-    if (entry.outcome?.kind === 'timeout') abort()
+    // the transport may have called `stop` or answered too late before it returned
+    if (!current() || entry.outcome?.kind === 'timeout') abort()
   }
 
   function recordNewEvents(): void {
@@ -208,15 +209,20 @@ export function createRecorder(options: RecorderOptions): Recorder {
         for (;;) {
           if (!open) {
             const next = nextBatch(sim, batch, untilS)
+            if (mine !== generation) return 'stopped'
             recordNewEvents()
             if ('stopped' in next) return (stopReason = next.stopped)
             open = { calls: next.calls.map((call) => ({ call, branchId, wallMs: 0 })) }
           }
-          for (const entry of open.calls) if (!entry.outcome) send(entry)
-          if (open.calls.some((c) => !c.outcome)) await new Promise<void>((resolve) => (wake = resolve))
+          const now: OpenBatch = open
+          for (const entry of now.calls) {
+            if (!entry.outcome) send(entry)
+            if (mine !== generation) return 'stopped'
+          }
+          if (now.calls.some((c) => !c.outcome)) await new Promise<void>((resolve) => (wake = resolve))
           if (mine !== generation) return 'stopped'
           wake = null
-          for (const { call, branchId: sentFor, outcome, wallMs } of open.calls) {
+          for (const { call, branchId: sentFor, outcome, wallMs } of now.calls) {
             const consequence = applyOutcome(sim, call, outcome as CallOutcome, wallMs)
             calls.push({ ...call, branchId: sentFor, outcome: outcome as CallOutcome, consequence })
             diagnostics.wallMs.push(wallMs)
@@ -225,12 +231,24 @@ export function createRecorder(options: RecorderOptions): Recorder {
           recordNewEvents()
           open = null
           batch++
+          // a stop while the answers went in: the batch is finished first, so a checkpoint is whole
+          if (mine !== generation) return 'stopped'
         }
+      } catch (err) {
+        // leaves no timer or connection behind; only a restore can go on
+        if (mine === generation) {
+          abandonOpenCalls()
+          running = false
+          stopReason = 'stopped'
+        }
+        throw err
       } finally {
         if (mine === generation) running = false
       }
     },
     stop() {
+      // a run that came to its end stays whole
+      if (stopReason !== null) return
       abandonOpenCalls()
       running = false
       stopReason = 'stopped'
@@ -239,8 +257,8 @@ export function createRecorder(options: RecorderOptions): Recorder {
     restore(checkpoint, restoreOptions) {
       if (checkpoint.snapshot.seed !== sim.seed || JSON.stringify(checkpoint.snapshot.config) !== JSON.stringify(config)) throw new Error('This checkpoint is of another scenario, seed or timeout')
       const branch = restoreOptions?.branchId ?? checkpoint.branchId
-      const known = new Set([...checkpoint.calls, ...(checkpoint.open?.calls ?? []).map((c) => c.call)].map((c) => nameOf(branch, c.correlationId)))
-      if (runId === checkpoint.runId && [...sentNames].some((n) => n.startsWith(`${branch} `) && !known.has(n))) throw new Error(`Branch "${branch}" has gone past this checkpoint: give another branchId`)
+      const known = new Set([...checkpoint.calls, ...(checkpoint.open?.calls ?? []).map((c) => ({ ...c.call, branchId: c.branchId }))].map((c) => nameOf(checkpoint.runId, c.branchId, c.correlationId)))
+      if ([...sent].some(([name, s]) => s.runId === checkpoint.runId && s.branchId === branch && !known.has(name))) throw new Error(`Branch "${branch}" has gone past this checkpoint: give another branchId`)
       abandonOpenCalls()
       running = false
       const c = copy(checkpoint)

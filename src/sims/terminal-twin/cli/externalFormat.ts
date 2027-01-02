@@ -54,8 +54,8 @@ export function formatRun(calls: CallRecord[], summary: RunSummary, stopReason: 
 export function formatDiagnostics({ wallMs, arrivals }: Diagnostics): string[] {
   const sorted = [...wallMs].sort((a, b) => a - b)
   const at = (share: number) => (sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))] ?? 0).toFixed(1)
-  const of = (as: string) => arrivals.filter((a) => a.as === as).length
-  return [row('Wall time', sorted.length === 0 ? 'no calls' : `${at(0.5)} ms median, ${at(0.95)} ms at 95 %, ${at(1)} ms longest per call`), row('Extra answers', `${of('late')} late, ${of('duplicate')} duplicate (ignored)`)]
+  const extra = arrivals.filter((a) => a.as !== 'used').length
+  return [row('Wall time', sorted.length === 0 ? 'no calls' : `${at(0.5)} ms median, ${at(0.95)} ms at 95 %, ${at(1)} ms longest per call`), ...(extra > 0 ? [row('Extra answers', `${extra} late or duplicate (ignored)`)] : [])]
 }
 
 const WHAT: Record<Divergence['kind'], string> = {

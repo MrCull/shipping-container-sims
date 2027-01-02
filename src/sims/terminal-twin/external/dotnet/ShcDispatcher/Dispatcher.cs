@@ -40,6 +40,16 @@ public sealed class AnswerBook(Func<DispatchRequest, Task<DispatchReply>> answer
             return answer(request);
         })));
         // the order of keys does not count; the order in a list does, and so does null against left out
-        return JsonElement.DeepEquals(entry.Body, body) ? await entry.Reply.Value : null;
+        if (!JsonElement.DeepEquals(entry.Body, body)) return null;
+        try
+        {
+            return await entry.Reply.Value;
+        }
+        catch
+        {
+            // a failure is not an answer: the next request with this identity computes again
+            entries.TryRemove(KeyValuePair.Create(key, entry));
+            throw;
+        }
     }
 }

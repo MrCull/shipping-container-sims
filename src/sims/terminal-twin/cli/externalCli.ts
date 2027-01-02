@@ -8,7 +8,8 @@
  * Exit codes: 0 ok, 1 mismatch, broken invariant or engine error, 2 wrong use. Guide: `docs/external-dispatch.md`.
  */
 import { randomUUID } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { accessSync, constants, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { DECISION_POINT_IDS, getStrategy, strategies, summarizeRun, type DecisionHandler, type Simulation } from '../engine'
 import { mergePatch } from '../experiment/mergePatch'
@@ -116,11 +117,23 @@ async function transportOf(values: Values): Promise<{ transport: Transport; cloc
 const failed = (sim: Simulation): boolean => sim.firstError !== null || sim.invariantReport().violations.length > 0
 const quoted = (file: string): string => (/^[\w./\\:-]+$/.test(file) ? file : `"${file}"`)
 
+/** Wrong use when `file` cannot be written: said before a long run, not after it. */
+function checkWritable(file: string): void {
+  try {
+    const there = statSync(file, { throwIfNoEntry: false })
+    if (there?.isDirectory()) throw new Error('it is a folder')
+    accessSync(there ? file : dirname(resolve(file)), constants.W_OK)
+  } catch (err) {
+    throw new UsageError(`Cannot write ${file}: ${(err as Error).message}`)
+  }
+}
+
 async function record(values: Values, print: (line: string) => void): Promise<number> {
   const { out } = values
   if (!out) throw new UsageError('record needs --out <file>')
   const until = parseUntil(values.until)
   if (values.until !== undefined && until.time === undefined) throw new UsageError('record takes only --until time:<s>')
+  checkWritable(out)
   const config = scenarioOf(values)
   const seed = number(values.seed, '--seed')
   const { transport, clock, source } = await transportOf(values)
@@ -157,6 +170,7 @@ const readBundle = (file: string): Bundle => {
 
 function replay(files: string[], values: Values, print: (line: string) => void): number {
   if (files.length !== 1) throw new UsageError('replay needs one file')
+  if (values.events) checkWritable(values.events)
   const bundle = readBundle(files[0])
   const { sim, divergence, calls } = replayBundle(bundle)
   const stopReason = divergence ? 'at the first divergence' : bundle.result.stopReason

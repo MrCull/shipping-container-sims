@@ -91,7 +91,7 @@ late. The request is then given up. Nothing is sent twice, and redirects are not
 | A usable answer | `reply` | the choice is checked and carried out |
 | No whole answer in time | `timeout` | `DecisionFailed`, the fallback strategy answers (`--fallback`) |
 | No connection, not HTTP 200, not JSON, wrong identity or version, unknown field, a job or pair that was not offered | `failure` with a code (`contract.ts#FAILURE_CODES`) | same |
-| A late or second answer | not in the call; counted in `diagnostics` | nothing |
+| A late or second answer | not in the call; counted in `diagnostics` when the transport sees it. Over HTTP it does not: the connection is closed at the deadline | nothing |
 
 ## When the choice is out of date
 
@@ -115,7 +115,7 @@ and another body under the same name gets HTTP 409. It compares the JSON, whatev
 - `restore(checkpoint)` sends only the questions without an answer. Callbacks from before it are ignored, though the IDs are the same.
 - To go on twice from one checkpoint, give the second one its own name: `restore(checkpoint, { branchId: 'b' })`. A recorder refuses to take one branch back past
   calls it has sent; a new process cannot know, so there it is up to you.
-- `stop()` ends a recording for good, unless a checkpoint is restored after it.
+- `stop()` ends a recording for good, unless a checkpoint is restored after it. After the end of the run it does nothing.
 
 ## The file
 
@@ -131,8 +131,8 @@ It never holds the address of the service, a header or what a broken answer said
 
 A replay takes the same path as the recording (`batches.ts`), with no transport and no timer. It compares each question before it
 gives the recorded answer, then the consequence and the events, and at the end the results. It stops at the first difference
-and names the entry, carrier, simulated time and field. To see the whole event that differs, write both logs (`--events`, and
-`tt:external replay` on the other version) and use `tt:diff`.
+and names the entry, carrier, simulated time and field. To see the whole event that differs, replay the file with `--events` here and in a
+checkout where it still fits (same `ENGINE_VERSION`), and give both logs to `tt:diff`.
 
 A file replays only with the `ENGINE_VERSION` it was made with. `external/examples/recording.golden.json` is a small one with a
 timeout, a broken answer and a stale choice: `pnpm run tt:external replay src/sims/terminal-twin/external/examples/recording.golden.json`.

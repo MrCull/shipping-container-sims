@@ -202,6 +202,66 @@ describe('one batch, two carriers, two jobs', () => {
     expect(r.sim.now).toBe(checkpoint.snapshot.state.now)
   })
 
+  it('the name of a branch is compared whole, and with its run', async () => {
+    const { r, ended, a, b } = await start()
+    const checkpoint = r.checkpoint()
+    for (const c of [a, b]) c.reply(answer(c.envelope, { jobId: c === a ? 'J1' : 'J2' }))
+    await ended
+    const end = r.checkpoint()
+    // "main 2" is not "main"
+    r.restore(checkpoint, { branchId: 'main 2' })
+    const second = r.run()
+    await flush()
+    r.stop()
+    await second
+    r.restore(end)
+    // calls made as "main" do not make the same calls of "main 2" known
+    expect(() => r.restore(end, { branchId: 'main 2' })).toThrow(/another branchId/)
+    // another run may use the same names
+    const otherRun = { ...checkpoint, runId: 'run-2' }
+    r.restore(otherRun)
+    r.restore(otherRun)
+    expect(() => r.restore(checkpoint)).toThrow(/another branchId/)
+  })
+
+  it('a stop from inside the transport sends nothing more and leaves nothing open', async () => {
+    const clock = fakeClock()
+    let aborted = 0
+    let sent = 0
+    const r = recorder({
+      config: scenario(TWO_SHCS),
+      clock,
+      transport: () => {
+        sent++
+        r.stop()
+        return () => void aborted++
+      },
+    })
+    expect(await r.run()).toBe('stopped')
+    expect([sent, aborted, clock.timers()]).toEqual([1, 1, 0])
+  })
+
+  it('a transport that throws ends the recording and leaves nothing open', async () => {
+    const clock = fakeClock()
+    const s = pairOfCalls()
+    const transport: typeof s.transport = (envelope, on) => {
+      const giveUp = s.transport(envelope, on)
+      if (s.open().length === 2) throw new Error('broken transport')
+      return giveUp
+    }
+    const r = recorder({ config: scenario(TWO_SHCS), clock, transport })
+    await expect(r.run()).rejects.toThrow('broken transport')
+    expect([s.open()[0].aborted, clock.timers()]).toEqual([true, 0])
+    await expect(r.run()).rejects.toThrow(/restore a checkpoint/)
+  })
+
+  it('a stop after the end keeps the run', async () => {
+    const r = recorder({ config: scenario(TWO_SHCS), transport: service((e) => answer(e, nearest(e.request))).transport })
+    expect(await r.run()).toBe('ended')
+    r.stop()
+    expect(r.bundle().result.stopReason).toBe('ended')
+  })
+
   it('refuses a checkpoint of another run', async () => {
     const { r } = await start()
     const other = recorder({ config: scenario(TWO_SHCS), seed: 7, transport: service(() => null).transport })

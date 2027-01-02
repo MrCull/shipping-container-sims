@@ -57,6 +57,13 @@ public static class ExampleCheck
         Expect(await book.Answer(question, Changed(body)) is null, "another list of jobs under the same name: refused");
         var branch = question with { BranchId = "b" };
         Expect(await book.Answer(branch, JsonSerializer.SerializeToElement(branch, Contract.Json)) is not null && book.Computed == 2, "the same question for another branch: its own answer");
+        var tries = 0;
+        var shaky = new AnswerBook(asked => ++tries == 1
+            ? Task.FromException<DispatchReply>(new InvalidOperationException("first try"))
+            : Task.FromResult(new DispatchReply { SchemaVersion = Contract.Version, RunId = asked.RunId, BranchId = asked.BranchId, CorrelationId = asked.CorrelationId, Reply = NearestJob.Choose(asked.Request) }));
+        var threw = false;
+        try { await shaky.Answer(question, body); } catch (InvalidOperationException) { threw = true; }
+        Expect(threw && await shaky.Answer(question, body) is not null, "a rule that failed once: asked again, not remembered");
         Console.WriteLine(wrong == 0 ? "All examples as expected." : $"{wrong} examples are not as expected.");
         return wrong == 0 ? 0 : 1;
     }

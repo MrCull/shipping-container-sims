@@ -9,6 +9,7 @@ import { dispatchUrl, httpTransport, MAX_REPLY_BYTES, wallClock } from '../cli/e
 import { replyEnvelope, type RequestEnvelope } from '../external/contract'
 import type { CallOutcome } from '../external/batches'
 import { recorder, scenario } from './external-harness'
+import { runExternalCli } from '../cli/externalCli'
 
 let server: Server | null = null
 afterEach(() => {
@@ -108,4 +109,10 @@ describe('the address', () => {
   it.each(['https://127.0.0.1', 'http://10.0.0.5:80', 'http://127.0.0.1.example.com', 'http://localhost@example.com', 'http://u:p@127.0.0.1', 'http://127.0.0.1/other', 'http://127.0.0.1/?key=1', 'nonsense'])('%s is refused', (text) => {
     expect(() => dispatchUrl(text)).toThrow()
   })
+})
+
+it('a place that cannot be written is wrong use, said before the run', async () => {
+  const lines: string[] = []
+  const code = await runExternalCli(['record', '--out', 'no-such-folder/a.json', '--fixture', 'shc-1sts-2shc-1wtp', '--in-process', 'nearest-job'], (line) => lines.push(line))
+  expect([code, lines[0]]).toEqual([2, expect.stringMatching(/Cannot write no-such-folder/)])
 })
