@@ -227,18 +227,6 @@ const waits = computed(() => arms.value.flatMap(({ arm }) => {
           </tbody>
         </table>
       </div>
-      <h3>{{ t('study.cranes.perCrane') }}</h3>
-      <ul
-        class="muted"
-        data-testid="tt-study-per-crane"
-      >
-        <li
-          v-for="l in perCrane"
-          :key="l.id"
-        >
-          {{ l.text }}
-        </li>
-      </ul>
       <p class="muted">
         {{ t('study.cranes.gainNote') }} {{ t(`study.cranes.basis.${study.basis}`) }}
       </p>
@@ -274,6 +262,20 @@ const waits = computed(() => arms.value.flatMap(({ arm }) => {
       >
         {{ tCount('study.cranes.noTransfer', study.transfer.moments, { n: num(study.transfer.moments) }) }}
       </p>
+    </details>
+    <details>
+      <summary>{{ t('study.cranes.perCrane') }}</summary>
+      <ul
+        class="muted"
+        data-testid="tt-study-per-crane"
+      >
+        <li
+          v-for="l in perCrane"
+          :key="l.id"
+        >
+          {{ l.text }}
+        </li>
+      </ul>
     </details>
   </section>
 </template>
