@@ -148,6 +148,7 @@ async function submit(): Promise<void> {
     .startScenario({
       endConditions: end?.ok ? end.value : undefined,
       name: d.name,
+      ...(d.base ? { base: d.base } : {}),
       ...(d.edited ? { edited: true } : {}),
       seed: d.seed,
       startDateTime: startAt.toISOString(),

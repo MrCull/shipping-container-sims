@@ -360,7 +360,7 @@ Open **Save / Load** in the top bar.
 
 - **Save config**: the settings and the seed. Small, and it plays the same run again from the start.
 - **Save snapshot**: the whole run as it stands. Loading it carries on from exactly there.
-- Saves are kept in this browser only. **Export config file** and **Export snapshot file** write a file to keep or share, and **Import file…** reads one.
+- Saves are kept in this browser only. **Export config file** and **Export snapshot file** write a file to keep or share, and **Import file…** reads one. **New scenario** over that run opens with the settings of the file. What the file has and the settings have no field for is listed as **Settings not shown here**, and the new run keeps it.
 - **Rewind**: the run keeps a rewind point every 15 simulated minutes. Jump to any of them, or change the interval, which counts from the next load, reset or rewind.
 
 A snapshot made by another version of the engine cannot be resumed exactly. You are then offered a restart from its settings instead.

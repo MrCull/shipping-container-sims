@@ -85,6 +85,8 @@ export interface ScenarioChoice {
   edited?: boolean
   /** The settings came from a saved or imported file, which does not say how they differ from the scenario it names. */
   fromFile?: boolean
+  /** The config of a saved or imported file, in place of the scenario it names: the edits below go on top of it (#670). */
+  base?: ScenarioConfig
   seed: number
   /** ISO date-time of sim t = 0. */
   startDateTime: string
@@ -683,7 +685,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   }
 
   async function startScenario(next: ScenarioChoice, options: { autoplay?: boolean } = {}): Promise<void> {
-    const base = composeScenario(resolveScenario(next.name), next)
+    const base = composeScenario(next.base?.name === next.name ? next.base : resolveScenario(next.name), next)
     const runConfig = runConfigFor(base, next.startDateTime, display.value)
     await launch(runConfig, next, (c) => c.load(runConfig, next.seed, strictChecks.value), options)
   }
@@ -1093,7 +1095,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
   /** Start a run from a config and seed (paused at t = 0). */
   async function startFromConfig(cfg: ScenarioConfig, seed: number): Promise<void> {
     const runConfig = adoptDisplay(JSON.parse(JSON.stringify(cfg)) as ScenarioConfig)
-    await launch(runConfig, { name: runConfig.name, fromFile: true, seed, startDateTime: runConfig.startDateTime }, (c) => c.load(runConfig, seed, strictChecks.value), { autoplay: false })
+    await launch(runConfig, { name: runConfig.name, fromFile: true, base: markRaw(runConfig), seed, startDateTime: runConfig.startDateTime }, (c) => c.load(runConfig, seed, strictChecks.value), { autoplay: false })
   }
 
   /** Apply a parsed save: start the config, resume the snapshot, or (other engine version) ask first. */
@@ -1111,7 +1113,7 @@ export const useTwinStore = defineStore('terminal-twin', () => {
     }
     const snap = plan.snapshot
     const runConfig = adoptDisplay(JSON.parse(JSON.stringify(snap.config)) as ScenarioConfig)
-    await launch(runConfig, { name: runConfig.name, fromFile: true, seed: snap.seed, startDateTime: runConfig.startDateTime }, (c) => c.restore({ ...snap, config: runConfig }, strictChecks.value), { autoplay: false })
+    await launch(runConfig, { name: runConfig.name, fromFile: true, base: markRaw(runConfig), seed: snap.seed, startDateTime: runConfig.startDateTime }, (c) => c.restore({ ...snap, config: runConfig }, strictChecks.value), { autoplay: false })
     savesInfo('saves.loadedSnapshot', { name: file.name })
     return 'loaded'
   }
