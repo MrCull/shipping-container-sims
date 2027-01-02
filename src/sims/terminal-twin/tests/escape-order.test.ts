@@ -10,6 +10,7 @@ const closed: EscapeState = {
   hasScenario: true,
   loading: false,
   guideOpen: false,
+  studyOpen: false,
   logCompareOpen: false,
   compareOpen: false,
   challengeOpen: false,
@@ -29,6 +30,7 @@ const closed: EscapeState = {
 /** The flag each target clears when Esc closes it (what the shortcut handler does to the store). */
 const CLEARS: Record<Exclude<EscapeTarget, 'setup'>, keyof EscapeState> = {
   guide: 'guideOpen',
+  study: 'studyOpen',
   logCompare: 'logCompareOpen',
   compare: 'compareOpen',
   challenge: 'challengeOpen',
@@ -90,6 +92,10 @@ describe('escapeTarget', () => {
     expect(pressUntilClear({ ...closed, logCompareOpen: true, infoOpen: true })).toEqual(['logCompare', 'info'])
   })
 
+  it('closes a study before the window it was opened from', () => {
+    expect(pressUntilClear({ ...closed, studyOpen: true, infoOpen: true, bayViewerOpen: true })).toEqual(['study', 'info', 'bayViewer'])
+  })
+
   it('closes the shuttle challenge before the start screen it was opened from', () => {
     expect(pressUntilClear({ ...closed, phase: 'setup', challengeOpen: true })).toEqual(['challenge', 'setup'])
   })
@@ -115,6 +121,7 @@ describe('escapeTarget', () => {
       hasScenario: true,
       loading: false,
       guideOpen: true,
+      studyOpen: true,
       logCompareOpen: true,
       compareOpen: true,
       challengeOpen: true,
@@ -130,7 +137,7 @@ describe('escapeTarget', () => {
       inspectorOpen: true,
       selected: true,
     }
-    expect(pressUntilClear(all)).toEqual(['guide', 'logCompare', 'compare', 'challenge', 'saves', 'benchmarkAsk', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
+    expect(pressUntilClear(all)).toEqual(['guide', 'study', 'logCompare', 'compare', 'challenge', 'saves', 'benchmarkAsk', 'runTo', 'hudMenu', 'help', 'info', 'colourBy', 'gatehouse', 'bayViewer', 'inspector', 'selection'])
   })
 
   it('puts the popups before the bay viewer, help over them all, and both before the inspector', () => {

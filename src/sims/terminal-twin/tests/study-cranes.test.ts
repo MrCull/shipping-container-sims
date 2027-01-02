@@ -33,7 +33,10 @@ function decisionOf(scenario = four, seed = scenario.seed): { request: CranePlan
 
 describe('the other splits', () => {
   const { request, reply } = decisionOf()
-  const list = craneAlternatives(request, reply)
+  const list = craneAlternatives(request, reply).map((a) => {
+    if (a.reply === null) throw new Error(a.why)
+    return { ...a, reply: a.reply }
+  })
 
   it('one bay over each boundary both ways, and one crane fewer', () => {
     expect(list).toHaveLength(7)
@@ -52,6 +55,12 @@ describe('the other splits', () => {
       }
       expect(a.reply.cranes.flatMap((c) => c.packageIds).every((id) => place.has(id))).toBe(true)
     }
+  })
+
+  it('a crane fewer that leaves a bay out of reach is listed, with the reason', () => {
+    // the second crane reaches nothing, and every three in a row have it
+    const far = { ...request, cranes: request.cranes.map((c, i) => ({ ...c, unreachableBays: i === 1 ? request.bays.map((b) => b.bay) : [] })) }
+    expect(craneAlternatives(far, reply).at(-1)).toMatchObject({ id: '3 cranes', reply: null, why: expect.stringContaining('can reach all bays') })
   })
 
   it('a plan is the same plan whatever order its cranes are listed in', () => {
@@ -167,7 +176,7 @@ describe('a crane study', () => {
   })
 
   it('one crane on one bay has no other split', () => {
-    const one = new ScenarioBuilder('one', 'one crane').hatch({ enabled: false }).seed(1).quay(400, { mooringS: 60, unmooringS: 60 }).sts('STS01', { gantryX: 60 }).vesselCall('V001', { sizeClass: 'feeder', discharge: 4, maxSts: 1, sizeMix: { '20': 1 } }).endWhen({ vesselsCompleted: 1 }).build()
+    const one = new ScenarioBuilder('one', 'one crane').hatch({ enabled: false }).seed(1).quay(400, { mooringS: 60, unmooringS: 60 }).sts('STS01', { gantryX: 60, groundPositions: 3 }).vesselCall('V001', { sizeClass: 'feeder', discharge: 4, maxSts: 1, sizeMix: { '20': 1 } }).endWhen({ vesselsCompleted: 1 }).build()
     const s = runCraneStudy({ scenario: one, seed: 1, vesselId: 'V001', transfer: true })
     expect(s).toMatchObject({ screened: [], arms: [], transfer: { status: 'no-opportunity' } })
   })
