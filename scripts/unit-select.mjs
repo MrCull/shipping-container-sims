@@ -193,6 +193,12 @@ export function resolveBase(root, given) {
   return { sha, how }
 }
 
+/**
+ * Where this branch left `base` (default `origin/main`): what the branch itself changed is everything since. Unlike
+ * `resolveBase` it holds after a merge of main into the branch, where `HEAD^1` would show what main brought in.
+ */
+export const forkPoint = (root, base = 'origin/main') => git(root, ['merge-base', base, 'HEAD']).trim()
+
 /** Every path changed since `base`: committed, staged, unstaged and untracked. */
 export function changedFiles(root, base) {
   const text = [
