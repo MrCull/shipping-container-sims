@@ -11,6 +11,7 @@ import { onBeforeUnmount, onMounted } from 'vue'
 import { cameraKeyFor, isTypingTarget, shortcutFor, type ShortcutAction } from '../modules/shortcuts'
 import { escapeTarget, type EscapeState, type EscapeTarget } from '../modules/escape'
 import { useLogCompareStore } from '../store/logCompareStore'
+import { useStudyStore } from '../store/studyStore'
 import { usePerfStore } from '../store/perfStore'
 import { useHudStore } from '../store/hudStore'
 import { useChallengeStore } from '../store/challengeStore'
@@ -30,6 +31,7 @@ export function useTwinShortcuts(): void {
   const info = useInfoStore()
   const compare = useCompareStore()
   const logCompare = useLogCompareStore()
+  const study = useStudyStore()
   const challenge = useChallengeStore()
 
   function perform(action: ShortcutAction): void {
@@ -83,6 +85,7 @@ export function useTwinShortcuts(): void {
       hasScenario: store.hasScenario,
       loading: store.loading,
       guideOpen: store.guideOpen,
+      studyOpen: study.subject !== null,
       logCompareOpen: logCompare.open,
       compareOpen: compare.open,
       challengeOpen: challenge.open,
@@ -104,6 +107,9 @@ export function useTwinShortcuts(): void {
     switch (target) {
       case 'guide':
         store.setGuideOpen(false)
+        break
+      case 'study':
+        study.close()
         break
       case 'logCompare':
         logCompare.close()
@@ -170,7 +176,7 @@ export function useTwinShortcuts(): void {
       return
     }
     if (store.phase !== 'running' || !store.hasScenario) return
-    if (store.guideOpen || logCompare.open) return // arrows, Page Up and Down and Space belong to what lies over the run
+    if (store.guideOpen || logCompare.open || study.subject) return // arrows, Page Up and Down and Space belong to what lies over the run
     // Camera keys are held state (moved each frame by the scene loop), not key repeat.
     const cameraKey = cameraKeyFor(event)
     if (cameraKey) {

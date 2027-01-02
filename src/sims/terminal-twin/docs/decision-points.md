@@ -142,6 +142,8 @@ function. Shapes are abbreviated; full types are in `engine/decisions/types.ts`.
   `engine/subsystems/shc.ts#blockRoom` keeps `BLOCK_FREE_RESERVE` = 0.1 of a block's cells free for rehandles and load, #165).
   `balanced` (#207) cost = plan distance + `BALANCED_FILL_M` (6000 m) x block fill + `BALANCED_QUEUED_M` (60 m) x queued ASC
   jobs; the TTI presets use it (the nearest pad sent every box to the blocks by the cranes).
+- **wtpPadSelection**, `avoidBlockId` (#664): only in the second request for a box that is kept from a block whose yard crane stands still;
+  `wtpPads` then has no pads of that block. A reply without a pad leaves the first choice standing.
 - **yardAllocation**: every strategy picks from `engine/yardLayout.ts#candidateSlots(request)` (legal slots; reefers only beside
   reefer racks or in powered rows, other boxes never beside racks: `reeferRacks` in the request). `nearest-wtp` cost = distance + `TIER_COST_M` (6 m) per tier + bay pairing (`MISALIGNED_40_COST_M` 30,
   `BREAK_EMPTY_PAIR_COST_M` 12) + `POWERED_ROW_COST_M` (60) for a plain box in a powered row. `grouped` (#106, #111) adds

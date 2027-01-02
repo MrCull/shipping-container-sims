@@ -37,6 +37,7 @@ strategy that looks at state, debugging a snapshot, or replacing a whole-state s
 | `queueClaims` | `Record<nodeId, shcId>` | queue spots held from assignment to departure (exclusive) |
 | `wtpPads` | record | waterside pads |
 | `ascs`, `ascJobs`, `nextAscJob`, `nextClaimSeq` | records, counters | stacking cranes, yard jobs (`A<n>`), slot claim order |
+| `ascOutage?` | `AscOutage` | the planned stop of one yard crane (#664), kept once it is over; absent without one |
 | `yardBlocks`, `yardSlots` | records | stack heights per block; stacked boxes |
 | `workPackages`, `nextWorkPackage` | record, counter | STS work packages (`WP<n>`) |
 | `hatchPanels`, `hatchLaydown`, `lashing?` | records | hatch panels; quay laydown bays in use; lashing teams' work by vessel |

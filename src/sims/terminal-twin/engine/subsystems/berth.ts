@@ -256,7 +256,7 @@ function trySplit(ctx: EngineContext): void {
  * Reject a crane plan that would make cranes pass each other, leave work uncovered, or break the plan rules
  * (`validatePlan`: each stack bottom up, hatch order, every work bay once, contiguous rail order).
  */
-function validateSplit(ctx: EngineContext, req: CranePlanRequest, reply: CranePlanReply): void {
+function validateSplit(ctx: Pick<EngineContext, 'state' | 'config'>, req: CranePlanRequest, reply: CranePlanReply): void {
   const fail = (why: string) => {
     throw new Error(`cranePlan for ${req.vesselId}: ${why}`)
   }
@@ -302,6 +302,21 @@ function validateSplit(ctx: EngineContext, req: CranePlanRequest, reply: CranePl
     packages,
   })
   if (why) fail(why)
+}
+
+/** Why a crane plan for the ship asked about cannot be used, or null (#663): the rules above, and each crane's reach along the rail. */
+export function cranePlanProblem(ctx: Pick<EngineContext, 'state' | 'config'>, req: CranePlanRequest, reply: CranePlanReply): string | null {
+  if (reply.cranes.length === 0) return 'no crane has work'
+  for (const c of reply.cranes) {
+    const out = req.cranes.find((x) => x.stsId === c.stsId)?.unreachableBays?.find((b) => c.bays.includes(b))
+    if (out !== undefined) return `${c.stsId} cannot reach bay ${out} along the rail`
+  }
+  try {
+    validateSplit(ctx, req, reply)
+    return null
+  } catch (err) {
+    return (err as Error).message
+  }
 }
 
 export const berthReactors: ReactorMap = {

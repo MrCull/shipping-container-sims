@@ -6,6 +6,7 @@
  * reactor/subscriber types pick it up automatically.
  */
 import type { DecisionPointId, DecisionReplies, DecisionRequests } from './decisions/types'
+import type { BayTransfer, BayTransferProblem } from './cranePlan/types'
 import type { MotionSegment } from './kinematics'
 import type { Reservation } from './reservations'
 import type { CustodyRef, WorkPackageKind } from './state'
@@ -131,6 +132,11 @@ export interface EventPayloads {
    * gantry to the bay (rail reserved), trolley out, hoist down, lock.
    */
   StsMoveStarted: { stsId: string; vesselId: string; containerIds: string[]; segments: MotionSegment[] }
+  /** #663, injected: give one whole bay that nobody has touched to the neighbouring crane (`cranePlan/transfer.ts`). */
+  CraneBayTransferRequested: BayTransfer
+  CraneBayTransferred: BayTransfer & { packageIds: string[] }
+  /** The plan moved on before the request was handled: nothing changed. */
+  CraneBayTransferRejected: BayTransfer & { reason: BayTransferProblem }
   /** The STS cannot gantry to its next bay yet: a neighbouring crane is in the way. */
   StsWaitingForRail: { stsId: string; targetX: number; blockedBy: string }
   /** A free STS gantries out of a neighbour's way. */
@@ -284,6 +290,11 @@ export interface EventPayloads {
   AscStacked: AscPhasePayload & { yardSlotId: string; /** A rehandle (TT-12): a blocker set down in its new slot, not a productive move. */ rehandle?: true }
   /** Spreader back at travel height: the ASC is available for its next box. */
   AscReady: { ascId: string; blockId: string; segments: MotionSegment[] }
+  /** #664, injected: take a yard crane of a twin block out of service for `durationS`, once it has finished what it is doing. */
+  AscOutageRequested: { ascId: string; durationS: number; divert: boolean }
+  /** The crane stands still and holds its place on the rail until `until`. */
+  AscOutageStarted: { ascId: string; blockId: string; until: number }
+  AscOutageEnded: { ascId: string; blockId: string }
   /** An STS load pick from a WTP pad by an SHC: custody WTP pad → SHC; the pad is free. */
   ShcPickedAtWtp: ShcPhasePayload & { wtpPadId: string }
   /** Export box released on an STS ground position: custody SHC → ground position. */

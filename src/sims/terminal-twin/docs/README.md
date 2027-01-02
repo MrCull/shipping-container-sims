@@ -34,6 +34,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [proving-changes.md](proving-changes.md) | Which command proves which kind of change, and what does "works" look like? |
 | [cli-and-tooling.md](cli-and-tooling.md) | What does every `tt:*` command and helper script do, with which flags and outputs? |
 | [experiments.md](experiments.md) | How do I find out whether config B is better than A: experiment file, KPI catalogue, verdict rules, example files, reading and reproducing a report? |
+| [studies.md](studies.md) | Would another crane split, a stopped yard crane or a later forecast have changed this run: the what-if studies, their rules and commands? |
 | [browser-host.md](browser-host.md) | How does the browser run the engine (worker), and how do playback, dashboard, debugger, inspector, bay viewer and the `window.__tt` dev API work? |
 | [rendering-3d.md](rendering-3d.md) | How is the 3D scene built and posed each frame: instancing, equipment rigs, hulls, quality tiers, lighting, sound? |
 | [assets-pipeline.md](assets-pipeline.md) | How are the GLB models and sounds generated, budgeted and checked? |
@@ -56,6 +57,7 @@ Written for AI agents that need to learn the Terminal Twin quickly and help deci
 | [reports/bridge-forward-report.md](reports/bridge-forward-report.md) | The largest ships with the bridge forward: moves per hour, boom passes and drawing cost before and after (engine 0.89.0). |
 | [reports/experiment-train-priority-report.md](reports/experiment-train-priority-report.md) | A train's box against a truck's on shared shuttles: gradual or sudden priority, with five shuttles and with two (#655, engine 0.100.0). |
 | [reports/experiment-keep-off-digs-report.md](reports/experiment-keep-off-digs-report.md) | Keeping new boxes off a stack that is being dug out for a ship, on the shipped day and with a fuller yard (#657, engine 0.100.0). |
+| [reports/studies-report.md](reports/studies-report.md) | Five quay cranes against four at London Gateway again, a yard crane that stops on the TTI peak day, and how far off the finish forecasts are (#663, #664, #665, engine 0.100.0). |
 | [reports/experiment-pad-selection-report.md](reports/experiment-pad-selection-report.md) | First measured experiment (#318): WTP pad selection `balanced` vs `nearest-box` on the TTI Algeciras baseline, paired over seeds. |
 
 ## Keeping these docs current

@@ -46,6 +46,7 @@ import {
   type YardSlotState,
 } from './state'
 import { ascPoseAt } from './subsystems/asc'
+import { heldUpUntil } from './subsystems/ascOutage'
 import { ascHoistAt } from './subsystems/ascReservations'
 import { blockedByOlderClaim, isRetrievable, isTruckJob } from './subsystems/ascStorage'
 import { boomObstacles } from './subsystems/boom'
@@ -619,6 +620,14 @@ const freeLandPad = (state: SimState, blockId: string): boolean =>
 /** #577: the land-side carrier that stands on, or is still driving off, a pad or truck place. */
 const carrierAt = (state: SimState, placeId: string) => Object.values(state.landside?.gateArea?.carriers ?? {}).find((c) => c.standingAt === placeId)
 
+/** Since when a truck at its stall waits for a yard crane that could come: a planned stop in one of its blocks (#664) does not count. */
+function waitingSince(state: SimState, t: TruckState, atStallAt: number): number {
+  const stopped = state.ascOutage?.blockId
+  if (stopped === undefined) return atStallAt
+  const concerned = state.landside?.stalls[t.stallId ?? '']?.blockId === stopped || Object.values(state.ascJobs).some((j) => j.truckId === t.id && j.blockId === stopped)
+  return concerned ? Math.max(atStallAt, heldUpUntil(state, stopped)) : atStallAt
+}
+
 /** TT-183: is an event waiting in the queue whose subjects name one of `ids` (an ASC, job, box, truck or stall of the block)? */
 function pendingEventFor(state: SimState, ids: ReadonlySet<string>): boolean {
   return state.queue.some(
@@ -670,7 +679,7 @@ export function stuckYardBlocks(state: SimState, config: ScenarioConfig, now: nu
       workSince = Math.min(workSince, truck ? (truck.gateInAt ?? Infinity) : -Infinity)
     }
     if (workSince === Infinity) continue
-    const progressAt = Math.max(state.yardBlocks[blockId]?.progressAt ?? 0, workSince)
+    const progressAt = Math.max(state.yardBlocks[blockId]?.progressAt ?? 0, workSince, heldUpUntil(state, blockId)) // #664: a planned stop is no deadlock
     if (now - progressAt <= minIdleS) continue
     const ascs = Object.values(state.ascs).filter((a) => a.blockId === blockId)
     if (ascs.length === 0 || ascs.some((a) => a.status !== 'idle')) continue
@@ -733,7 +742,7 @@ export function invariantDeadline(state: SimState, config: ScenarioConfig, horiz
   const candidates: number[] = []
   for (const t of Object.values(state.trucks)) {
     if ((t.status !== 'at-stall' && t.status !== 'being-served') || t.stallId === null || t.atStallAt === null) continue
-    const since = t.legs.every((l) => l.done) ? exitSince(state, t) : t.atStallAt
+    const since = t.legs.every((l) => l.done) ? exitSince(state, t) : waitingSince(state, t, t.atStallAt)
     candidates.push(since + STALL_STRAND_LIMIT_S + 1)
   }
   for (const t of Object.values(state.rail?.tractors ?? {})) candidates.push(tractorDueAt(state, t) + 1)
@@ -1001,6 +1010,18 @@ export const INVARIANTS: Invariant[] = [
         }
       }
       return messages
+    },
+  },
+  {
+    id: 'asc.out-of-service',
+    reads: ['equipment'],
+    description: 'A yard crane that is out of service (#664) has no job, carries nothing and stands still from the moment it stops until it is back.',
+    check(state) {
+      const o = state.ascOutage
+      if (!o || o.stoppedAt === null || o.repairedAt !== null) return []
+      const a = state.ascs[o.ascId]
+      const moves = a.motion.some((m) => m.t1 > (o.stoppedAt as number) + 1e-6)
+      return a.status === 'idle' && a.jobId === null && a.carrying === null && !moves ? [] : [`${a.id} is out of service since t=${o.stoppedAt} s but is ${a.status}${a.jobId ? ` on ${a.jobId}` : ''}${moves ? ' and moves' : ''}`]
     },
   },
   {
@@ -1569,7 +1590,7 @@ export const INVARIANTS: Invariant[] = [
             )
           continue
         }
-        const waitedS = state.now - t.atStallAt
+        const waitedS = state.now - waitingSince(state, t, t.atStallAt)
         if (waitedS <= STALL_STRAND_LIMIT_S) continue
         const blockId = ls.stalls[t.stallId]?.blockId
         if (blockId === undefined) continue

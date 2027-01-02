@@ -106,7 +106,7 @@ set: the run ends when every vessel has departed. A warm-up start counts nothing
 
 ## Event catalogue
 
-102 types in `engine/events.ts#EventPayloads`. "Reacts" lists the reactor maps that handle the type (decision
+137 types in `engine/events.ts#EventPayloads`. "Reacts" lists the reactor maps that handle the type (decision
 runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word of the type unless
 `EVENT_LOG_META` says otherwise.
 
@@ -116,6 +116,7 @@ runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word
 | Decisions | `DecisionRequested`, `DecisionFailed` (level `warn`), `DecisionResolved` (union per decision point, `request` + `reply`, `outcome`, `handler`, optional `wallLatencyMs`, `preRun`) | decision runtime; `DecisionResolved` also berth, workPackages, quay, loadPrep, shc, asc, empties, landside, pre-fill driver |
 | Vessel and berth | `VesselArrived`, `VesselAtAnchorage`, `BerthAllocated`, `VesselBerthed`, `VesselWorkComplete`, `VesselDeparted` | berth (shc also on `VesselWorkComplete`) |
 | Work packages | `WorkPackageReleased`, `WorkPackageStarted`, `WorkPackageCompleted` | workPackages |
+| A bay to another crane (#663, injected by a study) | `CraneBayTransferRequested`, `CraneBayTransferred`, `CraneBayTransferRejected` | berth |
 | STS discharge | `StsMoveStarted` (level `debug`), `StsPicked`, `StsGrounded`, `StsWaitingForGroundPosition` (level `warn`), `StsGroundPositionWaitBackoff`, `StsGroundPositionWaitEnded`, `StsWorkComplete` | quay (shc also on `StsMoveStarted`, `StsGrounded`; berth on `StsWorkComplete`) |
 | STS rail | `StsWaitingForRail`, `StsRepositionStarted`, `StsRepositionCompleted` | quay |
 | STS boom (#298, boom mode real only) | `StsBoomStarted` (`{stsId, op: raise or lower, toDeg, segments}`), `StsBoomCompleted`, `StsGantryBlocked` (#302, `{stsId, vesselId, targetX}`: a bridge or funnel crossing with `canGantryWithBoomRaised` false; raised by quay) | boom |
@@ -126,6 +127,7 @@ runtime = `engine/decisions/runtime.ts`). Log subsystem = lower-cased first word
 | ASC stacking (pad to slot) | `AscJobAssigned`, `AscRoutingToPad`, `AscPositioningAtPad`, `AscLocking`, `AscPicked`, `AscRoutingToSlot`, `AscPositioningAtSlot`, `AscUnlocking`, `AscStacked`, `AscReady` | asc (shc and landside also on `AscJobAssigned`; empties, transshipment, landside on `AscStacked`) |
 | ASC retrieval (slot to pad) | `AscRoutingToStack`, `AscPositioningAtStack`, `AscRetrieved`, `AscRoutingToWtp`, `AscPositioningAtWtp`, `AscDroppedAtWtp` | asc (empties on `AscRetrieved`) |
 | ASC truck interchange | `AscRoutingToTruck`, `AscPositioningAtTruck`, `AscPickedFromTruck`, `AscRoutingToStall`, `AscPositioningAtStall`, `AscDroppedAtStall` | asc, landside |
+| A yard crane that stops (#664, injected by a study) | `AscOutageRequested`, `AscOutageStarted`, `AscOutageEnded` | asc |
 | Yard extras | `RehandleRequired`, `AscYieldAssigned` | asc |
 | Empties and transshipment | `EmptiesRequired`, `EmptiesAllocated`, `TransshipmentReady` | empties, transshipment |
 | Landside | `TruckArrivalDue`, `TruckArrived`, `TruckGateStarted`, `TruckGateIn`, `TruckStallReserved`, `TruckHoldingAssigned`, `TruckHeldOutside`, `TruckRoutingToHolding`, `TruckAtHolding`, `TruckWaitingForStall`, `TruckReachedGateHead`, `TruckStallAssigned`, `TruckRoutingToStall`, `TruckReversingIntoStall`, `TruckAtStall`, `TruckInterchangeDone`, `TruckRoutingToExit`, `TruckGateOut`, `TruckDeparted`; tractors of the rail terminal (#600): `TruckRoutingToTrack`, `TruckAtTrack`; cassettes (#602): `CassetteTractorAssigned`, `CassetteLifted`, `CassetteLeft` | landside |

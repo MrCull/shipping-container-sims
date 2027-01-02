@@ -2,6 +2,7 @@
 import TtIcon from './ui/TtIcon.vue'
 import { computed, ref } from 'vue'
 import type { ExportKind } from '../engine'
+import { useStudyStore } from '../store/studyStore'
 import { useLogCompareStore } from '../store/logCompareStore'
 import { useTwinStore } from '../store/twinStore'
 import { describeEndReason } from '../modules/endReason'
@@ -23,6 +24,7 @@ import { useFloatingPanel } from '../composables/useFloatingPanel'
 const props = defineProps<{ embedded?: boolean }>()
 const store = useTwinStore()
 const logCompare = useLogCompareStore()
+const study = useStudyStore()
 
 /** Over the scene the report can be dragged by its header. */
 const panelEl = ref<HTMLElement | null>(null)
@@ -503,6 +505,13 @@ const EXPORTS: { kind: ExportKind; label: Parameters<typeof t>[0] }[] = [
             @click="logCompare.open = true"
           >
             {{ t('logs.open') }}
+          </button>
+          <button
+            class="export-btn"
+            data-testid="tt-report-forecast-study"
+            @click="study.show({ kind: 'forecast' })"
+          >
+            {{ t('study.forecast.open') }}
           </button>
         </div>
       </section>

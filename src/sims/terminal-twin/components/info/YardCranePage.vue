@@ -9,6 +9,7 @@ import StateStrip from './StateStrip.vue'
 import { aroundLink, minutes, minutesSeconds, periodText } from '../../modules/infoText'
 import { averageYardCrane, yardJobRate, yardJobTime, worksJob, type YardCranesData } from '../../modules/yardCranes'
 import { waitingJobText, yardActivityLabel, yardCraneDoing, yardCraneName, yardCraneShort, yardStates } from '../../modules/yardCraneText'
+import { useStudyStore } from '../../store/studyStore'
 import { useTwinStore } from '../../store/twinStore'
 import { t } from '../../i18n/messages'
 
@@ -16,6 +17,7 @@ const SHOWN_JOBS = 6
 
 const props = defineProps<{ data: YardCranesData; id: string }>()
 const store = useTwinStore()
+const study = useStudyStore()
 
 const crane = computed(() => props.data.cranes.find((c) => c.id === props.id)!)
 const other = computed(() => props.data.cranes.find((c) => c.blockId === crane.value.blockId && c.id !== props.id) ?? null)
@@ -68,6 +70,15 @@ const waitingTitle = aroundLink('info.asc.waiting')
         />
         <span>{{ yardCraneDoing(crane, data.nowS) }} {{ whyIdle }}</span>
       </p>
+      <button
+        v-if="other && !store.runEnded"
+        type="button"
+        class="study"
+        data-testid="tt-info-outage-study"
+        @click="study.show({ kind: 'outage', ascId: id })"
+      >
+        {{ t('study.outage.open') }}
+      </button>
     </div>
 
     <div class="facts">
@@ -244,6 +255,21 @@ const waitingTitle = aroundLink('info.asc.waiting')
 
 <style scoped src="./infoPage.css"></style>
 <style scoped>
+.study {
+  margin-top: 0.6rem;
+  padding: 0.35rem 0.8rem;
+  font: inherit;
+  font-size: var(--tt-text-sm);
+  color: var(--tt-text);
+  background: var(--tt-control);
+  border: 1px solid var(--tt-border);
+  border-radius: var(--tt-radius-sm);
+}
+
+.study:hover {
+  background: var(--tt-control-hover);
+}
+
 .job {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

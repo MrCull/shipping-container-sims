@@ -400,6 +400,12 @@ Domain terms used in code, tests, docs and conversations. Most are from **Termin
 - **Look-ahead:** how far the engine runs ahead of the displayed time while playing (1.5 wall seconds of playback, `TwinController`), requested in slices that each cost the worker about 150 ms. A box in flight at the displayed time is posed from motion planned in the look-ahead.
 - **Achieved speed:** the sim seconds per wall second playback really runs at. Equal to the chosen speed unless the engine cannot supply it; then the engine's measured rate, shown in the top bar next to the chosen speed when more than 10 % below it. *Avoid:* "FPS" for it.
 - **Benchmark (#254):** the performance panel's one-click frame-rate tour on a production build: the TTI baseline run to 7,200 s, then 20 timed stages (five camera views at Low, Medium and High, then five speed steps), downloaded as one JSON with per-stage fps, frame-time p50/p95/p99/longest, pose time, draw calls, triangles, boxes posed and **achieved speed** (`modules/frameBenchmark.ts`, `composables/useFrameBenchmark.ts`). Not the engine benchmark `tt:bench`.
+- **Study (#663, #664, #665):** one question about one run, answered by running copies of it on from the same moment with one other choice (`study/`, `tt:study`). *Avoid:* "experiment", which compares two configs over many seeds.
+- **Arm:** one of the runs of a study. The *control* (A in an outage study) is the run as it is.
+- **Yard crane outage (#664):** one planned stop of one crane of a twin block. It keeps its place on the rail (`state.ascOutage`). *Diversion* sends new import boxes to other blocks meanwhile. *Avoid:* "breakdown", nothing fails at random.
+- **Queue recovery (#664):** the yard jobs that wait are within two of the undisturbed run's for ten minutes. It says nothing of work still to be done.
+- **Bay transfer (#663):** one whole untouched bay given to the neighbouring crane during the work, in a study only. Not the neighbour bay a crane takes over when its own work is done (`neighbourBays.ts`).
+- **Demand day (#665):** the ships, trucks and trains a shift had to serve. Another seed or strategy on it is the same day.
 
 ## Yardshift (`src/sims/yardshift/`)
 

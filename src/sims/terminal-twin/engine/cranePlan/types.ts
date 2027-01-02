@@ -44,7 +44,35 @@ export interface CranePlanRecord {
   /** Per crane: its `kpis.perSts[id].railWaitS` when it was assigned, and when it finished (null while working). */
   railWaitStartS: Record<string, number>
   railWaitEndS: Record<string, number | null>
+  /** The bay given to a neighbour while work went on (#663): one at most. Apart from `revision`, which other changes raise too. */
+  transfer?: BayTransfer & { atS: number }
 }
+
+/** One whole bay that goes from a crane to the one next to it (#663), against plan revision `revision`. */
+export interface BayTransfer {
+  vesselId: string
+  revision: number
+  bay: number
+  fromStsId: string
+  toStsId: string
+}
+
+/** Why a bay cannot change cranes: the first rule that says no. */
+export type BayTransferProblem =
+  | 'no-plan'
+  | 'stale-revision'
+  | 'already-transferred'
+  | 'not-neighbours'
+  | 'not-boundary-bay'
+  | 'crane-elsewhere'
+  | 'crane-finishing'
+  | 'release-pending'
+  | 'bay-started'
+  | 'boxes-committed'
+  | 'hatch-committed'
+  | 'work-behind-bay'
+  | 'out-of-reach'
+  | 'invalid-plan'
 
 /** A predicted time interval of one package. */
 export interface PackageTime {
