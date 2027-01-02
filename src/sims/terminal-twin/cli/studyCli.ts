@@ -11,7 +11,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { mergePatch } from '../experiment/mergePatch'
 import type { ScenarioConfig } from '../scenario/types'
-import { StudyError, type OnProgress } from '../study/common'
+import { StudyError } from '../study/common'
+import type { OnProgress, StudyProgress, StudyStep } from '../study/progress'
 import { runCraneSeeds } from '../study/craneSeeds'
 import { checkMinDays, evaluateForecasts } from '../study/forecast/evaluate'
 import { exampleShiftFile } from '../study/forecast/example'
@@ -143,11 +144,27 @@ function forecast(v: Values, onProgress: OnProgress): Result {
     if (v['peak-preset'] !== undefined) workloads.push({ name: 'peak', scenario: scenarioOf(v, v['peak-preset']) })
     data = simulateForecasts({ workloads, days: { fit: days[0], calibration: days[1], test: days[2] }, seed: number(v.seed, '--seed') ?? scenario.seed, horizonS: number(v.horizon, '--horizon') }, onProgress)
   }
+  notes.push(...(data.failed ?? []).map((f) => `Left out, its run broke a rule: ${f.shift}: ${f.why}`))
   const report = evaluateForecasts(data, minDays === undefined ? {} : { minDays })
   return { lines: [...formatForecastReport(report), ...notes], json: { report, data }, ok: true }
 }
 
 const STUDIES: Record<string, (v: Values, onProgress: OnProgress) => Result> = { cranes, outage, forecast }
+
+const stepText = (s: StudyStep): string => {
+  if (s.kind === 'split') return s.change.kind === 'shift' ? `bay ${s.change.bay}: ${s.change.fromStsId} to ${s.change.toStsId}` : `${s.change.cranes} cranes`
+  if (s.kind === 'outage') return `arm ${s.arm}`
+  return s.kind === 'day' ? `${s.group} day ${s.n} of ${s.of}` : s.kind
+}
+/** A line for every run, and for every tenth of the work. */
+function progressLines(print: (line: string) => void): OnProgress {
+  let last = ''
+  return (p: StudyProgress) => {
+    const key = `${p.seed ?? ''} ${p.run} ${Math.floor(p.share * 10)}`
+    if (key !== last) print(`${p.seed === undefined ? '' : `seed ${p.seed}, `}run ${p.run} of ${p.of}: ${stepText(p.step)}, ${Math.round(p.share * 100)}% done`)
+    last = key
+  }
+}
 
 export function runStudyCli(argv: string[], print: (line: string) => void = console.log, progress: (line: string) => void = () => {}): number {
   try {
@@ -162,7 +179,7 @@ export function runStudyCli(argv: string[], print: (line: string) => void = cons
     if (!study || rest.length > 0) throw new UsageError('Name one study: cranes, outage or forecast')
     const other = Object.keys(v).find((k) => !COMMON.includes(k) && !OWN[name].includes(k))
     if (other) throw new UsageError(`--${other} is not an option of ${name}`)
-    const { lines, json, ok } = study(v, (done, of, label) => progress(`${done} of ${of}: ${label}`))
+    const { lines, json, ok } = study(v, progressLines(progress))
     for (const line of lines) print(line)
     if (v.json !== undefined && json !== null) writeFileSync(v.json, `${JSON.stringify(json)}\n`)
     return ok ? 0 : 1

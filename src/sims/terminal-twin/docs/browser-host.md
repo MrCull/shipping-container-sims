@@ -251,6 +251,10 @@ experiment. What it measures and its relation to `tt:experiment`: [experiments.m
 
 - `modules/studyWorker.ts` starts one `worker/study.worker.ts` per study with the scenario, the seed and the point of the run on screen, and
   ends it on **Stop**, on closing and on leaving Terminal Twin. An answer that was on its way is dropped.
+  A forecast study that is stopped, or whose worker fails, still judges the days it sent (`days` messages), once one of them can be judged.
+- Before a study starts the dialog says what it will run and roughly how long (`study/estimate.ts`); while it runs, `StudyProgress.vue`
+  shows the step, the share, the time gone and the time left. The pace of a finished study is kept per scenario name in `localStorage`
+  (`terminal-twin.study-pace`, `modules/studyPace.ts`, every access guarded).
 - Opening the dialog pauses the run on screen and changes nothing else in it. Results are not kept; **Save the result (JSON)** downloads them.
 - A shift file is read in that worker, on this computer only.
 

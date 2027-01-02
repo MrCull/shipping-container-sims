@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** How good the forecasts of a ship's finish were (#665): per workload and moment, beside a simple rate. */
 import { computed } from 'vue'
+import ForecastErrorChart from './ForecastErrorChart.vue'
 import { useStudyText } from '../../composables/useStudyText'
 import type { ForecastResult } from '../../worker/study'
 import { t, tCount } from '../../i18n/messages'
@@ -20,8 +21,15 @@ const rows = computed(() => report.value.rows.slice(0, SHOWN_CALLS))
 const finding = computed(() => {
   const first = report.value.scores.filter((s) => s.checkpoint === 'initial' && s.predictor === 'plan' && s.medianS !== null)
   if (first.length === 0) return t('study.forecast.nothing')
-  return first.map((s) => t(s.medianS! > 0 ? 'study.forecast.late' : 'study.forecast.early', { workload: s.workload, time: span(Math.abs(s.medianS!)), calls: s.calls })).join(' ')
+  return first.map((s) => {
+    const rate = report.value.scores.find((r) => r.layout === s.layout && r.workload === s.workload && r.checkpoint === 'initial' && r.predictor === 'rate')
+    const said = t(s.medianS! > 0 ? 'study.forecast.late' : 'study.forecast.early', { workload: s.workload, time: span(s.medianS!), calls: s.calls })
+    // over the same ships only
+    return rate?.medianSizeS != null && rate.calls === s.calls ? `${said} ${t('study.forecast.closer', { plan: span(s.medianSizeS!), rate: span(rate.medianSizeS) })}` : said
+  }).join(' ')
 })
+/** One chart for each terminal and workload. */
+const charts = computed(() => [...new Set(report.value.scores.map((s) => `${s.layout} ${s.workload}`))].map((id) => ({ id, scores: report.value.scores.filter((s) => `${s.layout} ${s.workload}` === id) })))
 </script>
 
 <template>
@@ -37,9 +45,35 @@ const finding = computed(() => {
     >
       {{ finding }}
     </p>
+    <p
+      v-if="result.partial"
+      data-testid="tt-study-partial"
+    >
+      {{ t('study.forecast.partial', { done: result.partial.done, of: result.partial.of }) }}
+    </p>
+    <p
+      v-if="result.data.failed"
+      class="error"
+      data-testid="tt-study-failed-days"
+    >
+      {{ tCount('study.forecast.failed', result.data.failed.length, { n: num(result.data.failed.length) }) }}
+    </p>
+    <ForecastErrorChart
+      v-for="c in charts"
+      :key="c.id"
+      :report="report"
+      :scores="c.scores"
+    />
+    <p
+      v-if="charts.length"
+      class="muted"
+    >
+      {{ t('study.forecast.chart.note') }}
+    </p>
     <p class="muted">
       <b data-testid="tt-study-basis">{{ t(`study.forecast.basis.${report.basis}`) }}</b> {{ split }}
     </p>
+    <h3>{{ t('study.forecast.figures') }}</h3>
     <div class="scroll">
       <table>
         <thead>

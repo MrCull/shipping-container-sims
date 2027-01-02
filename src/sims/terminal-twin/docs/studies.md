@@ -20,6 +20,12 @@ one question about one run. To find out which setting is better in general, over
   result therefore holds figures, never a simulation.
 - The run on screen is never touched. The app sends its scenario, seed and point to `worker/study.worker.ts`; closing the
   window ends that worker, and so does **Stop**. Where the shown run is used as the control, its hash must match (`checkKnown`).
+- **Progress** (`progress.ts`, #685): every run tells what it is for and how far it is, at most four times a second: by its box
+  moves or its clock, whichever is further, from where the run started. Each run weighs as much as its work, and the
+  share never goes back. It only reads the run.
+- **How long it will take** (`estimate.ts`): a run costs about its box moves to the power 1.5. That held against runs of 80 to
+  4,500 moves, but another computer can be twice as fast or slow, so the window shows a range. The pace of a finished study
+  is kept in this browser (`modules/studyPace.ts`) and makes the next range closer.
 - Policies are never changed for the process (`setReplanPolicy` is not used), so two studies cannot affect each other.
 
 ## Crane splits
@@ -30,14 +36,21 @@ one question about one run. To find out which setting is better in general, over
   with their reason.
 - **Order** before running: estimated finish, predicted conflict seconds, packages with another crane, a stable key. At most
   three run, and the control always does. A candidate without an estimate is listed apart.
-- **Estimate**: calibrated where the scenario has `quay.planPace` (TTI), else nominal. Nominal estimates are far too early on a
-  busy quay and can put candidates in the wrong order, so only the runs decide.
+- **Estimate** (`sim.estimateCranes`): always the rail walk, so cranes that wait for each other count, and 20 ft boxes are
+  taken from where they lie, about 3 m off the middle of the bay: two cranes two bays apart then have too little room. The
+  cycles are the measured ones where the scenario has `quay.planPace` (TTI), else nominal without waits for boxes. Nominal
+  estimates are far too early and can put close candidates in the wrong order, so only the runs decide. The crane plan
+  window itself keeps its own times (`readCranePlan`), which on a nominal terminal leave these waits out.
 - **Verdict** (`compareArm`): `improvement` only when the ship's last package ends earlier, no ship of the same set leaves later,
-  the same boxes were moved and the run is clean. Else `trade-off`, `tie`, `no-gain`, `incomplete` or `invalid`.
-- **Other trucks** (`other-trucks`): trucks that come at random are drawn from what the yard holds, so another crane plan can
-  bring other trucks. `sameTrucks` compares them; when they differ the gain is shown but proves nothing on one seed. Use several
-  seeds, booked trucks, or the ship alone.
-- **A bay that changes cranes during the work** (`--transfer`, `runTransferTrial`): the control is followed to each
+  the same boxes were moved and the run is clean. Else `trade-off`, `tie`, `no-gain`, `incomplete` or `invalid` (also when
+  trucks were due at other times).
+- **The same trucks**: the control writes down every truck from the plan on (`sim.recordTrucks`), and each other run gets them at
+  the same times, for the same thing and the same box (`sim.followTrucks`). Where that box is not in the yard yet, the truck
+  takes another that no later truck comes for, or brings an empty when there is none; `arm.trucks` counts both. After the control's last truck
+  the draws are the run's own. One seed is still one day: a difference of a few minutes can be chance.
+- **For the charts**: `arm.cranes[].spans` holds when each crane worked which bay and when it stood still for a neighbour.
+- **A bay that changes cranes during the work** (`--transfer`, `runTransferTrial`): looked for inside the control run, and only
+  given a run of its own when there is one. The control is followed to each
   `WorkPackageCompleted`. Once the release it set off is answered, the study looks for an untouched bay beside the
   boundary that saves `MIN_TRANSFER_GAIN_S` (60 s) by the estimate, with only what is known then. One transfer at
   most; the engine's rules for it are in [subsystems/quay.md](subsystems/quay.md), **Moving one bay during the work**.
@@ -52,7 +65,7 @@ one question about one run. To find out which setting is better in general, over
 - **Recovery** (`queueRecoveryS`): from the repair until the queue has stayed within two jobs of arm A's for ten minutes
   (those ten minutes included; both are trial values). `not-observed` is a result, not a zero.
 - **Trucks must be booked.** Without appointments each truck's arrival is drawn after the one before it, so the three arms would
-  not get the same trucks. Such a scenario is refused (`random-trucks`).
+  not get the same trucks. Such a scenario is refused (`random-trucks`): this study does not use `followTrucks` yet.
 - `--json` saves the request with the result, and `--replay` makes it again: same hashes, or an error.
 
 ## How good the forecasts are
@@ -63,6 +76,10 @@ one question about one run. To find out which setting is better in general, over
 - **Days** go to one of three groups: fit (the rate), calibration (the errors) and test (judged). A whole demand day is in one
   group. Another seed of the same demand is the same day, and in a shift file so are two shifts that start on one date.
   Made-up days are all different: too little work to vary is refused before anything runs (`too-few-days`).
+- **Order of the days**: the groups run in step, rates first, so a study that is stopped in the app can judge the days it has
+  (`partial`). A day whose run breaks a rule is left out and listed (`data.failed`); with no judged day left it is an error.
+- **Days to start with** in the app: 5, 20 and 10, or 2, 0 and 4 where that would take over half an hour. Fewer than 20 days
+  to learn the errors means no range.
 - **Range**: the 10% and 90% points of the calibration errors per terminal, workload, moment and forecast, and only from 20 days
   (`MIN_CALIBRATION_DAYS`) or more. Score: width plus ten times what lies outside, lower is better.
 - **Made-up days** (`simulate.ts#demandDay`): calls 70% to 100% of their size and up to an hour earlier or later. They show how

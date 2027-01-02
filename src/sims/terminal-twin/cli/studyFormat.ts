@@ -22,7 +22,7 @@ const count = (list: CraneStudy['screened'], status: string): number => list.fil
 export function formatCraneStudy(s: CraneStudy): string[] {
   const lines = [
     `Crane study: ${s.vesselId} in ${s.scenario}, seed ${s.seed}, engine ${s.engineVersion}, ${s.wallMs} ms`,
-    `Plan made at ${clock(s.point.t)} (after ${s.point.events} events, hash ${s.point.hash}); estimates are ${s.basis === 'calibrated' ? 'at the pace measured for this terminal' : 'nominal: textbook cycles without waiting'}`,
+    `Plan made at ${clock(s.point.t)} (after ${s.point.events} events, hash ${s.point.hash}); estimates are ${s.basis === 'calibrated' ? 'at the pace measured for this terminal' : 'nominal: textbook cycles without waits for boxes'}`,
     `Screened ${s.screened.length}: ${s.screened.filter((x) => x.status === 'replayed').length} run, ${count(s.screened, 'not-replayed')} not run, ${count(s.screened, 'rejected')} rejected, ${count(s.screened, 'duplicate')} the same as another, ${count(s.screened, 'no-estimate')} without an estimate`,
   ]
   for (const x of s.screened) if (x.reason) lines.push(`  rejected ${x.id}: ${x.reason}`)
@@ -36,6 +36,7 @@ export function formatCraneStudy(s: CraneStudy): string[] {
   ]))
   for (const a of [s.control, ...s.arms]) {
     if (a.worstWait) lines.push(`  ${a.id}: longest wait ${a.worstWait.waiting} (bay ${a.worstWait.bayWaiting ?? '-'}) for ${a.worstWait.blockedBy} (bay ${a.worstWait.bayBlocking ?? '-'}), ${clock(a.worstWait.fromS)} to ${clock(a.worstWait.toS)}`)
+    if (a.trucks && a.trucks.came > 0) lines.push(`  ${a.id}: the control's ${a.trucks.came} trucks came too, ${a.trucks.otherBox} for another box, ${a.trucks.otherErrand} on another errand`)
     if (a.error) lines.push(`  ${a.id}: ${a.error}`)
   }
   if (s.transfer) {

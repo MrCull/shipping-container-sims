@@ -3,6 +3,12 @@ import { hoursMinutes } from '../modules/cranePlanText'
 import { t } from '../i18n/messages'
 import { useTwinStore } from '../store/twinStore'
 
+/** Time a study will take is never known to the minute: to 5 min from ten minutes on, to a quarter from an hour, to half an hour from three. */
+function rounded(s: number): number {
+  const to = s < 600 ? 60 : s < 3600 ? 300 : s < 10_800 ? 900 : 1800
+  return Math.max(60, Math.round(s / to) * to)
+}
+
 export function useStudyText() {
   const store = useTwinStore()
   const num = (n: number): string => store.fmt.number(n, 0)
@@ -12,6 +18,7 @@ export function useStudyText() {
     num,
     metres: (m: number): string => store.fmt.length(m, 0),
     span,
+    roughly: (s: number): string => hoursMinutes(rounded(s)),
     clock: (s: number): string => {
       const at = store.fmt.shortClock(store.choice.startDateTime, s)
       return `${at.day} ${at.time}`
