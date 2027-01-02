@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_PX_M, minPxPerM, trackRows } from '../modules/trackRows'
+import { MAX_PX_M, trackRows } from '../modules/trackRows'
 
 const LONG = { wagons: 30, pitchM: 19.64, locoM: 23, places: 50 }
 
 describe('the rows of the track drawing', () => {
-  it.each([350, 1180, 1830, 2460])('keeps a 30-wagon train readable at %i px', (widthPx) => {
+  it.each([[350, 4], [1180, 7], [1830, 8], [2460, 11]])('keeps a 30-wagon train readable at %i px', (widthPx, pxPerM) => {
     const t = trackRows({ ...LONG, widthPx })
-    expect(t.pxPerM).toBeGreaterThanOrEqual(minPxPerM(widthPx))
+    expect(t.pxPerM).toBeGreaterThanOrEqual(pxPerM)
     // every wagon and place once, in order
     expect(t.rows.flatMap((r) => Array.from({ length: r.wagons }, (_, i) => r.first + i))).toEqual(Array.from({ length: 30 }, (_, i) => i))
     expect(t.rows.flatMap((r) => r.places.map((p) => p.index))).toEqual(Array.from({ length: 50 }, (_, i) => i))
@@ -18,9 +18,9 @@ describe('the rows of the track drawing', () => {
   })
 
   it('takes fewer rows on a wider page', () => {
-    const rows = [350, 1180, 1830, 2460].map((widthPx) => trackRows({ ...LONG, widthPx }).rows.length)
+    const rows = Array.from({ length: 110 }, (_, i) => 320 + 20 * i).map((widthPx) => trackRows({ ...LONG, widthPx }).rows.length)
     expect(rows).toEqual([...rows].sort((a, b) => b - a))
-    expect(rows[3]).toBe(3)
+    expect(rows[0]).toBeGreaterThan(rows[rows.length - 1])
   })
 
   it('leaves a short train in one row, not blown up', () => {
@@ -30,6 +30,8 @@ describe('the rows of the track drawing', () => {
   })
 
   it('has an answer for a track too narrow for one wagon', () => {
-    expect(trackRows({ ...LONG, widthPx: 10 }).rows).toHaveLength(30)
+    const t = trackRows({ wagons: 2, pitchM: 90, locoM: 23, places: 0, widthPx: 10 })
+    expect(t.rows.map((r) => r.wagons)).toEqual([1, 1])
+    expect(t.pxPerM).toBeGreaterThan(0)
   })
 })

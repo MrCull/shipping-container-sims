@@ -3,8 +3,12 @@
  * rows as keep the scale above a minimum for the width there is. Every row has the same scale. Pure.
  */
 
-/** Pixels a metre: the least for the width there is (on a phone a box may lose its text), and the most, for a short train. */
-export const minPxPerM = (widthPx: number): number => (widthPx < 640 ? 4 : widthPx < 1600 ? 6.5 : 8)
+/**
+ * Most metres in a row for the width there is: at least 3.5 pixels a metre on a phone (a box may lose its text), 6.5 at 1,200 px, 8 at 2,460.
+ * It rises smoothly, so that a wider page never takes more rows.
+ */
+const mostM = (widthPx: number): number => 63 + 0.1 * widthPx
+/** Pixels a metre at most, for a short train. */
 export const MAX_PX_M = 12
 
 export interface TrackRow {
@@ -25,11 +29,10 @@ export interface TrackRows {
 }
 
 export function trackRows(o: { wagons: number; pitchM: number; locoM: number; places: number; widthPx: number }): TrackRows {
-  const least = minPxPerM(o.widthPx)
   const widthOf = (per: number, n: number): number => Math.max(n > 1 ? per * o.pitchM : 0, (o.wagons - per * (n - 1)) * o.pitchM + o.locoM)
   let per = o.wagons
   let widthM = widthOf(per, 1)
-  for (let n = 2; n <= o.wagons && o.widthPx / widthM < least; n++) {
+  for (let n = 2; n <= o.wagons && widthM > mostM(o.widthPx); n++) {
     // the last row also holds the locomotive, so it may have fewer wagons, but at least one
     for (let p = 1; p * (n - 1) < o.wagons; p++) {
       const w = widthOf(p, n)

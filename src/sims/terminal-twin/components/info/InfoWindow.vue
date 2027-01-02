@@ -225,6 +225,7 @@ watch(current, async () => {
 .scroll {
   height: 100%;
   overflow-y: auto;
+  scrollbar-gutter: stable; /* a drawing sized by the width must not make the bar come and go */
 }
 
 .page {
