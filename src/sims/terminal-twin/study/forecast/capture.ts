@@ -13,7 +13,7 @@ export interface CapturedShift {
 
 const isHatch = (kind: string): boolean => kind === 'hatch-remove' || kind === 'hatch-replace'
 
-/** Box moves left on the ship, and when its last open package ends by the plan as it is read now; null without open work. */
+/** Box moves left on the ship, and when its last open package ends by the plan as it is read now; null without open work. A package is done once its last box is handled, which is shortly before its end is logged. */
 export function openWork(sim: Simulation, vesselId: string): { remainingMoves: number; finishS: number; view: CranePlanView } | null {
   const view = sim.cranePlan(vesselId)
   const open = view?.cranes.flatMap((c) => c.packages).filter((p) => p.status !== 'complete') ?? []

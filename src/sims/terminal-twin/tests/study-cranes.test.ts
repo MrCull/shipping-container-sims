@@ -1,0 +1,172 @@
+/** Other crane splits for one ship, run beside the plan (#663). */
+import { describe, expect, it } from 'vitest'
+import { ScenarioBuilder } from '../scenario/builder'
+import { fixtures } from '../scenario/fixtures'
+import { startRun } from '../study/common'
+import { compareArm, rankAlternatives, runCraneStudy, type CraneArm } from '../study/cranes'
+import { runCraneSeeds } from '../study/craneSeeds'
+import { craneAlternatives, planKey } from '../study/craneAlternatives'
+import type { CranePlanReply, CranePlanRequest } from '../engine'
+
+const four = fixtures['crane-split-4sts']
+const pair = fixtures['two-vessels-compete-for-berth']
+
+/** The plan request and the reply of the first ship that gets cranes. */
+function decisionOf(scenario = four, seed = scenario.seed): { request: CranePlanRequest; reply: CranePlanReply } {
+  const sim = startRun(scenario, seed)
+  for (;;) {
+    const ev = sim.nextCranePlanReply()
+    if (ev?.payload.decisionPoint === 'cranePlan' && ev.payload.reply.cranes.length > 0) return { request: ev.payload.request, reply: ev.payload.reply }
+    if (!sim.step()) throw new Error('no plan')
+  }
+}
+
+describe('the other splits', () => {
+  const { request, reply } = decisionOf()
+  const list = craneAlternatives(request, reply)
+
+  it('one bay over each boundary both ways, and one crane fewer', () => {
+    expect(list).toHaveLength(7)
+    expect(list.filter((a) => a.change.kind === 'shift')).toHaveLength(6)
+    expect(list[6].reply.cranes).toHaveLength(3)
+  })
+
+  it('have every bay and package once, in the order of the plan', () => {
+    const place = new Map(request.order.map((id, i) => [id, i]))
+    const sorted = (r: CranePlanReply) => [r.cranes.flatMap((c) => c.bays).sort((a, b) => a - b), r.cranes.flatMap((c) => c.packageIds).sort()]
+    for (const a of list) {
+      expect(sorted(a.reply)).toEqual(sorted(reply))
+      for (const was of reply.cranes) for (const c of a.reply.cranes) {
+        const kept = c.packageIds.filter((id) => was.packageIds.includes(id))
+        expect(kept).toEqual(was.packageIds.filter((id) => kept.includes(id)))
+      }
+      expect(a.reply.cranes.flatMap((c) => c.packageIds).every((id) => place.has(id))).toBe(true)
+    }
+  })
+
+  it('a plan is the same plan whatever order its cranes are listed in', () => {
+    expect(planKey(request, { cranes: [...reply.cranes].reverse() })).toBe(planKey(request, reply))
+    expect(new Set(list.map((a) => planKey(request, a.reply))).size).toBe(7)
+  })
+
+  it('a plan that loses or repeats work, or leaves a crane out of work, is refused with the reason', () => {
+    const sim = startRun(four, four.seed)
+    while (!sim.nextCranePlanReply()) sim.step()
+    const [a, b, ...rest] = reply.cranes
+    expect(sim.cranePlanProblem(reply)).toBeNull()
+    expect(sim.cranePlanProblem({ cranes: [{ ...a, packageIds: a.packageIds.slice(1) }, b, ...rest] })).toBeTruthy()
+    expect(sim.cranePlanProblem({ cranes: [{ ...a, packageIds: [...a.packageIds, a.packageIds[0]] }, b, ...rest] })).toBeTruthy()
+    expect(sim.cranePlanProblem({ cranes: [{ ...a, bays: a.bays.slice(1), packageIds: a.packageIds }, b, ...rest] })).toBeTruthy()
+    expect(sim.cranePlanProblem({ cranes: [{ ...a, bays: [], packageIds: [] }, b, ...rest] })).toContain('has no bays')
+  })
+
+  it('ties are ranked the same whichever came first', () => {
+    const ranked = list.map((alternative) => ({ alternative, estimate: { finishS: 100, conflictS: 0 }, packagesMoved: 2, key: planKey(request, alternative.reply) }))
+    expect(rankAlternatives([...ranked].reverse()).map((r) => r.key)).toEqual(rankAlternatives(ranked).map((r) => r.key))
+    ranked[4].packagesMoved = 1
+    ranked[2].estimate.finishS = 99
+    expect(rankAlternatives(ranked).slice(0, 2).map((r) => r.key)).toEqual([ranked[2].key, ranked[4].key])
+  })
+})
+
+describe('the verdict', () => {
+  type Arm = Pick<CraneArm, 'finishS' | 'calls' | 'clean' | 'workload' | 'outstanding'>
+  const arm = (finishS: number | null, a: number | null, b: number | null, more: Partial<Arm> = {}): Arm => ({ finishS, calls: [{ vesselId: 'A', departedAtS: a }, { vesselId: 'B', departedAtS: b }], clean: true, workload: 'w', outstanding: 0, ...more })
+  const control = arm(1000, 1600, 2000)
+  const verdict = (x: Arm) => compareArm(control, x).verdict
+
+  it('needs a gain for the ship and no later departure at all', () => {
+    expect(compareArm(control, arm(880, 1480, 2001))).toMatchObject({ verdict: 'trade-off', gainS: 120, departures: [{ vesselId: 'A', laterS: -120 }, { vesselId: 'B', laterS: 1 }] })
+    expect(verdict(arm(880, 1480, 2000))).toBe('improvement')
+    expect(verdict(arm(880, 1600.001, 2000))).toBe('trade-off')
+  })
+  it('makes nothing of a time that is missing', () => {
+    expect(verdict(arm(880, 1480, null))).toBe('incomplete')
+    expect(compareArm(control, arm(null, null, 2000))).toMatchObject({ verdict: 'incomplete', gainS: null })
+    expect(verdict(arm(880, 1480, 2000, { outstanding: 1 }))).toBe('incomplete')
+  })
+  it('refuses another workload, other ships or a broken rule', () => {
+    expect(verdict(arm(880, 1480, 2000, { workload: 'x' }))).toBe('invalid')
+    expect(verdict(arm(880, 1480, 2000, { clean: false }))).toBe('invalid')
+    expect(verdict(arm(880, 1480, 2000, { calls: [{ vesselId: 'A', departedAtS: 1480 }] }))).toBe('invalid')
+  })
+  it('tells no difference from a loss', () => {
+    expect(verdict(arm(1000, 1600, 2000))).toBe('tie')
+    expect(verdict(arm(1001, 1601, 2000))).toBe('no-gain')
+    expect(verdict(arm(1001, 1601, 1900))).toBe('trade-off')
+  })
+})
+
+describe('a crane study', () => {
+  const study = runCraneStudy({ scenario: four, seed: 2, vesselId: 'V001', transfer: true })
+
+  it('its control is the plain run, and every arm does the same work cleanly', () => {
+    const plain = startRun(four, 2)
+    plain.runUntil()
+    expect(study.control.finishS).toBe(plain.planAccuracy()[0].actualFinishS)
+    for (const a of study.arms) {
+      expect(a).toMatchObject({ clean: true, outstanding: 0, workload: study.control.workload, moves: study.control.moves })
+      expect(a.packagesMoved).toBeGreaterThan(0)
+    }
+  })
+
+  it('finds a split that helps, and runs three at most besides the change during the work', () => {
+    expect(study.arms.map((a) => a.comparison.verdict)).toContain('improvement')
+    expect(study.screened.filter((s) => s.status === 'replayed')).toHaveLength(3)
+    expect(study.transfer).toMatchObject({ status: 'transferred' })
+    expect(study.arms).toHaveLength(4)
+    expect(study.arms[3].change).toMatchObject({ kind: 'transfer' })
+  })
+
+  it('comes out the same again, also with another study running beside it', () => {
+    const strip = (x: unknown): unknown => JSON.parse(JSON.stringify(x, (k, v) => (k === 'wallMs' ? undefined : v)))
+    runCraneStudy({ scenario: pair, seed: 1, vesselId: 'V001' })
+    expect(strip(runCraneStudy({ scenario: four, seed: 2, vesselId: 'V001', transfer: true }))).toEqual(strip(study))
+  })
+
+  it('a second crane helps, and the other ship is looked at too', () => {
+    const s = runCraneStudy({ scenario: pair, seed: pair.seed, vesselId: 'V001' })
+    const one = s.arms.find((a) => a.cranes.length === 1)!
+    expect(one.comparison.gainS).toBeLessThan(-600)
+    expect(s.arms.find((a) => a.comparison.verdict === 'trade-off')!.comparison.departures.some((d) => d.vesselId === 'V002' && d.laterS > 0)).toBe(true)
+  })
+
+  it('two hatches leave no bay to shift: refused, each with its reason', () => {
+    const s = runCraneStudy({ scenario: fixtures['hatch-lashing-team'], seed: 1, vesselId: 'V001' })
+    expect(s.screened.filter((x) => x.status === 'rejected').map((x) => x.reason)).toEqual([expect.stringContaining('cannot reach bay'), expect.stringContaining('has no bays')])
+  })
+
+  it('one crane on one bay has no other split', () => {
+    const one = new ScenarioBuilder('one', 'one crane').hatch({ enabled: false }).seed(1).quay(400, { mooringS: 60, unmooringS: 60 }).sts('STS01', { gantryX: 60 }).vesselCall('V001', { sizeClass: 'feeder', discharge: 4, maxSts: 1, sizeMix: { '20': 1 } }).endWhen({ vesselsCompleted: 1 }).build()
+    const s = runCraneStudy({ scenario: one, seed: 1, vesselId: 'V001', transfer: true })
+    expect(s).toMatchObject({ screened: [], arms: [], transfer: { status: 'no-opportunity' } })
+  })
+
+  it('an unfinished ship is not judged', () => {
+    const s = runCraneStudy({ scenario: four, seed: 2, vesselId: 'V001', horizonS: 1500 })
+    expect(s.control.finishS).toBeNull()
+    expect(s.arms.every((a) => a.comparison.verdict === 'incomplete' && a.comparison.gainS === null)).toBe(true)
+  })
+
+  it('says so when there is no such ship, it gets no cranes, or the run on screen was changed', () => {
+    const code = (f: () => unknown): string => {
+      try {
+        f()
+      } catch (e) {
+        return (e as { code: string }).code
+      }
+      return 'none'
+    }
+    expect(code(() => runCraneStudy({ scenario: four, seed: 1, vesselId: 'V9' }))).toBe('unknown-vessel')
+    expect(code(() => runCraneStudy({ scenario: four, seed: 1, vesselId: 'V001', horizonS: 10 }))).toBe('no-plan')
+    expect(code(() => runCraneStudy({ scenario: four, seed: 1, vesselId: 'V001', known: { events: 300, hash: 'other' } }))).toBe('other-run')
+  })
+
+  it('pairs each seed with its own control', () => {
+    const s = runCraneSeeds({ scenario: pair, vesselId: 'V001', only: 'fewer-cranes' }, [1, 2, 3])
+    expect(s.summary).toHaveLength(1)
+    expect(s.summary[0]).toMatchObject({ id: '1 cranes', seeds: 3, gainS: { n: 3 }, verdicts: { 'no-gain': 3 } })
+    expect(s.summary[0].gainS.ci![1]).toBeLessThan(0)
+    expect(() => runCraneSeeds({ scenario: pair, vesselId: 'V001' }, [1, 1])).toThrow('different seeds')
+  })
+})

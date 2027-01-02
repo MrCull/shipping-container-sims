@@ -3,7 +3,7 @@
  * boxes elsewhere? Three runs with the same ships, trucks and trains: A undisturbed, B with the stop, C with the stop and
  * with diversion. They are the same run up to the chosen moment; all figures end at one common time.
  */
-import { ENGINE_VERSION, type AscOutageProblem, type EngineEvent, type Simulation } from '../engine'
+import { ENGINE_VERSION, type AscOutageProblem, type AscOutageView, type Simulation } from '../engine'
 import type { ScenarioConfig } from '../scenario/types'
 import { StudyError, checkKnown, digest, forkOf, quantile, ranClean, replayTo, runOn, startRun, type KnownRun, type OnProgress, type RunPoint } from './common'
 import { RECOVERY_HOLD_S, RECOVERY_JOBS, excessJobSeconds, queueRecoveryS, type QueueStep } from './queue'
@@ -173,9 +173,21 @@ const valueAt = (line: readonly QueueStep[], t: number): number => {
   return n
 }
 
+/** What is kept of a run once it is over: a long day's events would not fit in memory three times. */
 interface RanArm {
-  sim: Simulation
-  watch: Watch
+  hash: string
+  events: number
+  endedAtS: number
+  clean: boolean
+  error: string | null
+  outage: AscOutageView | null
+  watch: Pick<Watch, 'queue' | 'blocks' | 'jobs' | 'moves' | 'blocked'>
+  /** When trucks were due, came and left, and when boxes missed their train. */
+  due: [t: number, appointment: string | null, job: string | null][]
+  came: [t: number, truckId: string][]
+  left: [t: number, truckId: string][]
+  missed: number[] | null
+  trains: [id: string, arriveS: number, departS: number][]
   wallMs: number
 }
 
@@ -187,58 +199,70 @@ function runArm(sim: Simulation, horizonS: number, stop: { ascId: string; durati
     watch.look()
     checkKnown(sim, known)
   })
-  return { sim, watch, wallMs: Math.round(performance.now() - started) }
-}
-
-/** What was due until `to`, whatever the terminal made of it: ships, truck arrivals (with the drivers' delays) and trains. */
-function demandDigest(sim: Simulation, log: readonly EngineEvent[], to: number): string {
-  const trucks = log.flatMap((e) => (e.type === 'TruckArrivalDue' && e.t <= to ? [[e.t, e.payload.appointmentId ?? null, e.payload.transaction ?? null]] : []))
-  return digest([sim.config.vessels, trucks, sim.query.trains().map((t) => [t.id, t.arriveS, t.departS])])
-}
-
-function measure(id: ArmId, { sim, watch, wallMs }: RanArm, from: number, cutoffS: number): OutageArm {
-  const log = sim.eventLog()
-  const o = sim.ascOutage()
-  const stoppedAtS = o?.stoppedAt ?? null
-  const due = stoppedAtS === null ? null : stoppedAtS + (o as { durationS: number }).durationS
-  const arrived = new Map<string, number>()
-  const visits: number[] = []
-  let missed = 0
-  for (const e of log) {
-    if (e.t > cutoffS) break
-    if (e.type === 'TruckArrived') arrived.set(e.payload.truckId, e.t)
-    else if (e.type === 'TruckGateOut') {
-      const at = arrived.get(e.payload.truckId)
-      arrived.delete(e.payload.truckId)
-      if (at !== undefined && e.t > from) visits.push(e.t - at)
-    } else if (e.type === 'TrainBoxMoved' && e.t > from) missed++
-  }
-  const calls = sim.config.vessels.reduce((n, v) => n + v.discharge + v.load + v.transshipment + (v.empties ?? []).reduce((k, r) => k + r.count, 0), 0)
-  return {
-    id,
+  const ran: RanArm = {
     hash: sim.eventLogHash(),
-    events: log.length,
+    events: sim.eventLog().length,
     endedAtS: sim.now,
     clean: ranClean(sim),
     error: sim.firstError?.message ?? null,
-    demand: demandDigest(sim, log, cutoffS),
+    outage: sim.ascOutage(),
+    watch: { queue: watch.queue, blocks: watch.blocks, jobs: watch.jobs, moves: watch.moves, blocked: watch.blocked },
+    due: [],
+    came: [],
+    left: [],
+    missed: sim.query.trains().length > 0 ? [] : null,
+    trains: sim.query.trains().map((t) => [t.id, t.arriveS, t.departS]),
+    wallMs: 0,
+  }
+  for (const e of sim.eventLog()) {
+    if (e.type === 'TruckArrivalDue') ran.due.push([e.t, e.payload.appointmentId ?? null, e.payload.transaction ?? null])
+    else if (e.type === 'TruckArrived') ran.came.push([e.t, e.payload.truckId])
+    else if (e.type === 'TruckGateOut') ran.left.push([e.t, e.payload.truckId])
+    else if (e.type === 'TrainBoxMoved') ran.missed?.push(e.t)
+  }
+  ran.wallMs = Math.round(performance.now() - started)
+  return ran
+}
+
+function measure(id: ArmId, scenario: ScenarioConfig, ran: RanArm, from: number, cutoffS: number): OutageArm {
+  const { watch, outage: o } = ran
+  const stoppedAtS = o?.stoppedAt ?? null
+  const backS = o && stoppedAtS !== null ? stoppedAtS + o.durationS : null
+  const inside = new Map(ran.came.filter(([t]) => t <= cutoffS).map(([t, truckId]) => [truckId, t]))
+  const visits: number[] = []
+  for (const [t, truckId] of ran.left) {
+    const at = inside.get(truckId)
+    if (t > cutoffS || at === undefined) continue
+    inside.delete(truckId)
+    if (t > from) visits.push(t - at)
+  }
+  const calls = scenario.vessels.reduce((n, v) => n + v.discharge + v.load + v.transshipment + (v.empties ?? []).reduce((k, r) => k + r.count, 0), 0)
+  return {
+    id,
+    hash: ran.hash,
+    events: ran.events,
+    endedAtS: ran.endedAtS,
+    clean: ran.clean,
+    error: ran.error,
+    // whatever the terminal made of it: ships, truck arrivals (with the drivers' delays) and trains
+    demand: digest([scenario.vessels, ran.due.filter(([t]) => t <= cutoffS), ran.trains]),
     stoppedAtS,
-    repairedAtS: due !== null && due <= cutoffS ? due : null,
+    repairedAtS: backS !== null && backS <= cutoffS ? backS : null,
     queue: watch.queue,
     blockQueues: watch.blocks,
     moves: valueAt(watch.moves, cutoffS) - valueAt(watch.moves, from),
     shipBoxesLeft: calls - valueAt(watch.moves, cutoffS),
     yardJobsLeft: valueAt(watch.jobs, cutoffS),
-    downtimeS: due === null || stoppedAtS === null ? 0 : Math.max(0, Math.min(due, cutoffS) - stoppedAtS),
+    downtimeS: backS === null || stoppedAtS === null ? 0 : Math.max(0, Math.min(backS, cutoffS) - stoppedAtS),
     partnerBlockedS: excessJobSeconds([], watch.blocked, from, cutoffS),
     diversions: o?.diversions ?? 0,
     fallbacks: o?.fallbacks ?? 0,
     returns: o?.returns ?? 0,
-    trucks: { finished: visits.length, inside: arrived.size, p95S: quantile(visits, 0.95) },
-    trainBoxesMissed: sim.query.trains().length > 0 ? missed : null,
+    trucks: { finished: visits.length, inside: inside.size, p95S: quantile(visits, 0.95) },
+    trainBoxesMissed: ran.missed && ran.missed.filter((t) => t > from && t <= cutoffS).length,
     recovery: null,
     excessJobMinutes: null,
-    wallMs,
+    wallMs: ran.wallMs,
   }
 }
 
@@ -262,12 +286,8 @@ const MEASURES: [OutageMeasure, 'higher' | 'lower', (a: OutageArm) => number | n
 
 const minus = (x: number | null, y: number | null): number | null => (x === null || y === null ? null : x - y)
 
-export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () => {}): OutageStudy {
-  const started = performance.now()
-  const { scenario, seed, ascId, at } = req
-  const durationS = req.durationS ?? DEFAULT_OUTAGE_S
-  if (!hasPairedTrucks(scenario)) throw new StudyError('random-trucks', 'the trucks of this scenario come at random, drawn from what the yard then holds: the runs would not get the same trucks. Use a scenario with booked trucks.')
-  onProgress(0, 3, 'A')
+/** A run that stands at the moment of the request, where the stop can be asked for. */
+function standAt({ scenario, seed, ascId, at, known }: OutageRequest, durationS: number): Simulation {
   const sim = typeof at === 'number' ? startRun(scenario, seed) : replayTo(scenario, seed, at)
   if (typeof at === 'number') {
     const { reason } = sim.runUntil({ time: at })
@@ -276,7 +296,17 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
   }
   const why = sim.ascOutageProblem(ascId, durationS)
   if (why) throw new StudyError(why, `${ascId}: ${WHY[why]}`)
-  checkKnown(sim, req.known)
+  checkKnown(sim, known)
+  return sim
+}
+
+export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () => {}): OutageStudy {
+  const started = performance.now()
+  const { scenario, seed, ascId } = req
+  const durationS = req.durationS ?? DEFAULT_OUTAGE_S
+  if (!hasPairedTrucks(scenario)) throw new StudyError('random-trucks', 'the trucks of this scenario come at random, drawn from what the yard then holds: the runs would not get the same trucks. Use a scenario with booked trucks.')
+  onProgress(0, 3, 'A')
+  let sim: Simulation | null = standAt(req, durationS)
   const fork = forkOf(sim)
   const { point } = fork
   const horizonS = req.horizonS ?? point.t + durationS + FOLLOW_UP_S
@@ -295,12 +325,13 @@ export function runOutageStudy(req: OutageRequest, onProgress: OnProgress = () =
     policies: { A: 'none', B: 'outage', C: 'outage-and-divert' },
   }
   const a = runArm(sim, horizonS, null, req.known)
+  sim = null // its events are not needed any more
   onProgress(1, 3, 'B')
   const b = runArm(fork.open(), horizonS, { ascId, durationS, divert: false })
   onProgress(2, 3, 'C')
   const c = runArm(fork.open(), horizonS, { ascId, durationS, divert: true })
-  const cutoffS = Math.min(...[a, b, c].map((r) => r.sim.now))
-  const arms = { A: measure('A', a, point.t, cutoffS), B: measure('B', b, point.t, cutoffS), C: measure('C', c, point.t, cutoffS) }
+  const cutoffS = Math.min(a.endedAtS, b.endedAtS, c.endedAtS)
+  const arms = { A: measure('A', scenario, a, point.t, cutoffS), B: measure('B', scenario, b, point.t, cutoffS), C: measure('C', scenario, c, point.t, cutoffS) }
   for (const arm of [arms.B, arms.C]) {
     arm.recovery = recoveryOf(arms.A, arm, cutoffS)
     if (arm.stoppedAtS !== null) arm.excessJobMinutes = excessJobSeconds(arms.A.queue, arm.queue, arm.stoppedAtS, cutoffS) / 60

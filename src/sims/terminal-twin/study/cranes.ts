@@ -258,19 +258,17 @@ function atDecision(fork: Fork, decision: Decision): Simulation {
   return sim
 }
 
-export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = () => {}): CraneStudy {
+/** The undisturbed run to its end, and the alternatives judged at its crane plan. Apart from the rest so that this long run is let go before the next one starts. */
+function runControl(input: CraneStudyInput): { fork: Fork; decision: Decision; earlierAsks: number; screened: ScreenedAlternative[]; ranked: Ranked[]; arm: CraneArm } {
   const started = performance.now()
   const { scenario, seed, vesselId, horizonS } = input
-  if (!scenario.vessels.some((v) => v.id === vesselId)) throw new StudyError('unknown-vessel', `no ship ${vesselId} in this scenario`)
-  const runs = 1 + MAX_REPLAYS + (input.transfer ? 1 : 0)
-  onProgress(0, runs, 'control')
-  const control = startRun(scenario, seed)
-  const { decision, earlierAsks } = toCranePlan(control, vesselId, horizonS)
+  const sim = startRun(scenario, seed)
+  const { decision, earlierAsks } = toCranePlan(sim, vesselId, horizonS)
   const { request, reply } = decision
-  const fork = forkOf(control)
+  const fork = forkOf(sim)
   const rail = new Map(request.cranes.map((c) => [c.stsId, c.railIndex]))
   const estimateOf = (r: CranePlanReply): PlanEstimate | null =>
-    planEnd(control.estimateCranes(vesselId, r.cranes.map((c) => ({ ...c, railIndex: rail.get(c.stsId) as number })).sort((a, b) => a.railIndex - b.railIndex)))
+    planEnd(sim.estimateCranes(vesselId, r.cranes.map((c) => ({ ...c, railIndex: rail.get(c.stsId) as number })).sort((a, b) => a.railIndex - b.railIndex)))
 
   const seen = new Set([planKey(request, reply)])
   const ranked: Ranked[] = []
@@ -280,7 +278,7 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
     const moved = ownerChanges(reply.cranes, alternative.reply.cranes)
     const row = { id, change, estimate: null, baysMoved: moved.bays, packagesMoved: moved.packages }
     const key = planKey(request, alternative.reply)
-    const reason = control.cranePlanProblem(alternative.reply)
+    const reason = sim.cranePlanProblem(alternative.reply)
     if (reason) screened.push({ ...row, status: 'rejected', reason })
     else if (seen.has(key)) screened.push({ ...row, status: 'duplicate' })
     else {
@@ -290,29 +288,41 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
       if (estimate) ranked.push({ alternative, estimate, packagesMoved: moved.packages, key })
     }
   }
-  const controlEstimate = estimateOf(reply)
-  runOn(control, horizonS, () => checkKnown(control, input.known))
-  const controlArm = measure(control, vesselId, { id: 'control', change: 'control', estimate: controlEstimate }, null, started)
+  const estimate = estimateOf(reply)
+  runOn(sim, horizonS, () => checkKnown(sim, input.known))
+  return { fork, decision, earlierAsks, screened, ranked, arm: measure(sim, vesselId, { id: 'control', change: 'control', estimate }, null, started) }
+}
 
+/** One other split, put in at the crane plan. */
+function runAlternative(input: CraneStudyInput, fork: Fork, decision: Decision, { alternative, estimate }: Ranked): CraneArm {
+  const started = performance.now()
+  const sim = atDecision(fork, decision)
+  sim.substituteCranePlan(alternative.reply)
+  runOn(sim, input.horizonS)
+  return measure(sim, input.vesselId, { id: alternative.id, change: alternative.change, estimate }, decision.reply, started)
+}
+
+export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = () => {}): CraneStudy {
+  const started = performance.now()
+  const { scenario, seed, vesselId, horizonS } = input
+  if (!scenario.vessels.some((v) => v.id === vesselId)) throw new StudyError('unknown-vessel', `no ship ${vesselId} in this scenario`)
+  const runs = 1 + MAX_REPLAYS + (input.transfer ? 1 : 0)
+  onProgress(0, runs, 'control')
+  const { fork, decision, earlierAsks, screened, ranked, arm: control } = runControl(input)
   const arms: CraneStudy['arms'] = []
-  const best = rankAlternatives(ranked.filter((r) => !input.only || r.alternative.change.kind === input.only)).slice(0, MAX_REPLAYS)
-  best.forEach(({ alternative, estimate }, i) => {
-    onProgress(1 + i, runs, alternative.id)
-    const armStarted = performance.now()
-    const sim = atDecision(fork, decision)
-    sim.substituteCranePlan(alternative.reply)
-    runOn(sim, horizonS)
-    const arm = measure(sim, vesselId, { id: alternative.id, change: alternative.change, estimate }, reply, armStarted)
-    arms.push({ ...arm, comparison: compareArm(controlArm, arm) })
-    ;(screened.find((s) => s.id === alternative.id) as ScreenedAlternative).status = 'replayed'
-  })
+  for (const best of rankAlternatives(ranked.filter((r) => !input.only || r.alternative.change.kind === input.only)).slice(0, MAX_REPLAYS)) {
+    onProgress(1 + arms.length, runs, best.alternative.id)
+    const arm = runAlternative(input, fork, decision, best)
+    arms.push({ ...arm, comparison: compareArm(control, arm) })
+    ;(screened.find((s) => s.id === best.alternative.id) as ScreenedAlternative).status = 'replayed'
+  }
 
   let transfer: TransferTrial | null = null
   if (input.transfer) {
     onProgress(runs - 1, runs, 'transfer')
-    const trial = runTransferTrial(input, fork, reply)
+    const trial = runTransferTrial(input, fork, decision.reply)
     transfer = trial.trial
-    if (trial.arm) arms.push({ ...trial.arm, comparison: compareArm(controlArm, trial.arm) })
+    if (trial.arm) arms.push({ ...trial.arm, comparison: compareArm(control, trial.arm) })
   }
   onProgress(runs, runs, 'done')
   return {
@@ -324,9 +334,9 @@ export function runCraneStudy(input: CraneStudyInput, onProgress: OnProgress = (
     horizonS: horizonS ?? null,
     point: fork.point,
     decision: { correlationId: decision.correlationId, version: decision.version, offered: offeredDigest(decision), earlierAsks },
-    basis: request.estimator.pace ? 'calibrated' : 'nominal',
+    basis: decision.request.estimator.pace ? 'calibrated' : 'nominal',
     screened,
-    control: controlArm,
+    control,
     arms,
     transfer,
     wallMs: Math.round(performance.now() - started),
